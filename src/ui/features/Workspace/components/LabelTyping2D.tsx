@@ -34,6 +34,8 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { labelBegunOnSelection, labelKey, labelReading } from "../utils/labelTyping";
 import { LabelWords } from "../utils/labelWords";
 import { pageAt } from "../utils/page";
+import { begunOver } from "../utils/wordsTyped";
+import { pageFree } from "../hooks/useSpaceTwice";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { WholeTexts2D } from "./Labels2D";
 import { keyAfterKept, pageField, typedIntoField } from "./pageField";
@@ -85,7 +87,7 @@ export default function LabelTyping2D() {
   // a letter typed begins a label with it: on the atom under the pointer when it is not among those selected, and on a whole
   // structure's atom alone; on several atoms picked together, the pointer on one of them or on the page - the caret on the one
   // nearest the pointer; on nobody with whole structures selected and the pointer on no atom (docs/EDITOR-2D.md, *Labels typed in
-  // place*: utils/labelTyping `labelBegunOnSelection`)
+  // place*: utils/labelTyping `labelBegunOnSelection`) - and, with a reaction arrow chosen alone, a letter, a digit or a sign words over it
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (edit.active) return;
@@ -93,15 +95,22 @@ export default function LabelTyping2D() {
       // (typing into a box elsewhere - a setting beside the canvas - is not typing a label)
       if (typedIntoField(e.target)) return;
       const s = store.getState();
-      if (!s.sel.atoms.size && !s.sel.bonds.size && hoveredAtom == null) return;
-      const ch = labelKey(e);
-      if (!ch) return;
+      if (!s.sel.atoms.size && !s.sel.bonds.size && hoveredAtom == null && !s.selArrows.size) return;
       // (the pointer where it is on the page: which of the selected atoms takes the caret - utils/labelTyping `labelBegunOn`)
       const r = gl.domElement.getBoundingClientRect();
       const q = pointer.x != null && pointer.y != null ? pageAt(((pointer.x - r.left) / r.width) * 2 - 1, -(((pointer.y - r.top) / r.height) * 2 - 1), camera) : null;
-      const on = labelBegunOnSelection(s, hoveredAtom, q ? { x: q.x, y: q.y } : null);
-      if (!on) return;
-      s.beginLabelEdit(on.id, ch, on.atoms ? { atoms: on.atoms } : undefined);
+      const at = q ? { x: q.x, y: q.y } : null;
+      const ch = labelKey(e);
+      const on = ch ? labelBegunOnSelection(s, hoveredAtom, at) : null;
+      if (ch && on) {
+        s.beginLabelEdit(on.id, ch, on.atoms ? { atoms: on.atoms } : undefined);
+        e.preventDefault();
+        return;
+      }
+      // (no atom's: with a reaction arrow chosen alone, words over it, written on in their own field - utils/wordsTyped `begunOver`)
+      const words = pageFree(s) ? begunOver(s, e, at) : null;
+      if (!words) return;
+      s.setCaptionEdit(words);
       e.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);

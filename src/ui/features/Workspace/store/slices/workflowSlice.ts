@@ -31,12 +31,14 @@ import { proceduresSaved } from "../../workflow/procedures";
 import { fitResultSets, placeAsSet, type RunWith } from "../../workflow/run";
 import { framesSettled, setSized } from "../../workflow/fitFrames";
 import type { Side } from "../../pageGl/hits";
-import type { Frame } from "../../workflow/entries";
-import type { DrawnRecord, EditorState, Molecule3D, WireEnd, WorkflowView } from "../types";
+import { placedRecord, structureIdAt, type Frame } from "../../workflow/entries";
+import type { DrawnModel, DrawnRecord, EditorState, Molecule3D, WireEnd, WorkflowView } from "../types";
 import { createStepRuns } from "./stepRuns";
+import { joinedStructures } from "../../utils/joinedParts";
+import { numberedApart } from "../../utils/renumbered";
 import { positionIds } from "../../workflow/substituents";
 import type { CompoundRow } from "../../utils/compoundSet";
-import { chosenAsSet, compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../../utils/compoundSetPage";
+import { chosenAsSet, drawnAsSet, compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../../utils/compoundSetPage";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -98,6 +100,28 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       const made = edit("place structures", (d) =>
         chosenAsSet(d, { ...st.model, relations: d.relations, ringFills: d.ringFills }, chosen, name, (w, h) =>
           freeOutside(pageBoxes(st, styleOf(st.docStyle)), conversationRooms(st), { x0: 0, x1: w, y0: -h, y1: 0 }, { x: from.x1 + GAP, y: from.y1 }, NOMINAL_BOND_LENGTH),
+        ),
+      );
+      return made ? id : undefined;
+    },
+    placeDrawnAsSet: (drawn: readonly DrawnModel[], at: { x: number; y: number }, name: string) => {
+      const st = get();
+      const id = doc.getState().nextWorkflowId ?? 1;
+      // (each a structure of its own, a salt's ions one: utils/joinedParts)
+      const from = numberedApart(drawn.map((m) => joinedStructures(m, m.atoms.map((a) => a.id))));
+      let first = 0;
+      const chosen = drawn.map((m) => ({ ids: from.atoms.slice(first, (first += m.atoms.length)).map((a) => a.id), record: m.record }));
+      const made = edit("place structures", (d) =>
+        drawnAsSet(
+          d,
+          from,
+          chosen,
+          name,
+          (w, h) => {
+            const to = freeOutside(pageBoxes(st, styleOf(st.docStyle)), conversationRooms(st), { x0: -w / 2, x1: w / 2, y0: -h / 2, y1: h / 2 }, at, NOMINAL_BOND_LENGTH);
+            return { x: to.x - w / 2, y: to.y + h / 2 };
+          },
+          (record, model, ids, k) => placedRecord(record, model, ids, (now) => structureIdAt(`set ${id}`, k, now)),
         ),
       );
       return made ? id : undefined;

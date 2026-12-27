@@ -6,11 +6,13 @@ import { connectStoreToDocument, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useClipboardActions } from "./clipboardActions";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
+import { SEVERAL_SMILES } from "./chem/fromClipboard";
 import { resolve } from "./chem/resolve";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { PASTE_STEP } from "./utils/copyPaste";
 import { tooManyCells, tooManyLetters } from "./utils/textOnPage";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
+import type { SmilesList } from "./utils/smilesList";
 
 // What text pasted on empty paper is (docs/EDITOR-2D.md, *Copy, cut and paste*): the hook mounted in a renderer that draws nothing, so
 // that it runs as the page runs it, with Meno's own readers.
@@ -39,9 +41,10 @@ async function pasted(text: string | null, also: Parameters<typeof writeClipboar
   const said: string[] = [];
   const about: (readonly number[] | undefined)[][] = [];
   const shown: CoordinateStructure[] = [];
+  const lists: { list: SmilesList; asText: () => void }[] = [];
   const out: { clip?: ReturnType<typeof useClipboardActions> } = {};
   function Probe() {
-    out.clip = useClipboardActions(store, (m, at, lit) => (said.push(m), about.push([at, lit])), undefined, (s) => shown.push(...s), undefined, undefined, undefined, undefined, seen);
+    out.clip = useClipboardActions(store, (m, at, lit) => (said.push(m), about.push([at, lit])), undefined, (s) => shown.push(...s), undefined, undefined, undefined, undefined, seen, (list, _at, asText) => lists.push({ list, asText }));
     return null;
   }
   const canvas = { style: {}, width: 10, height: 10, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -58,7 +61,7 @@ async function pasted(text: string | null, also: Parameters<typeof writeClipboar
   if (text !== null) await writeClipboard([...also, { flavor: "text", text }]);
   await act(async () => void (await out.clip!.paste({ x: 3, y: 4 })));
   const s = doc.getState();
-  return { doc, store, said, about, shown, clip: out.clip!, atoms: s.model.atoms.map((a) => a.el), captions: s.captions ?? [] };
+  return { doc, store, said, about, shown, lists, clip: out.clip!, atoms: s.model.atoms.map((a) => a.el), captions: s.captions ?? [] };
 }
 const MOL = ["", "  hand-written", "", "  3  2  0  0  0  0  0  0  0  0999 V2000", "    0.0000    0.0000    0.0000 C   0  0", "    1.2990    0.7500    0.0000 C   0  0", "    2.5981    0.0000    0.0000 O   0  0", "  1  2  1  0", "  2  3  1  0", "M  END", ""].join("\n");
 
@@ -85,14 +88,36 @@ describe("text meant as a structure, pasted on empty paper", () => {
     ["a SMILES with a slip in it", "CCQ", "Paste failed: This SMILES could not be read: Q is not an element."],
     ["an InChI", "InChI=1S/CH4/h1H4", "Paste failed: This SMILES could not be read: h is not an element."],
     ["a SMILES with a tab and a name", "CCO\tethanol", NOTHING],
-    ["a list of them", "CCO\tethanol\nCCN\tethylamine", NOTHING],
-    ["a list of SMILES", "CCO\nCCN\n", NOTHING],
-    ["a CSV of SMILES", "SMILES,name\nCCO,ethanol\nCCN,ethylamine", NOTHING],
     ["a CSV with a column of them further on", "name;canonical_smiles\nethanol;CCO", NOTHING],
     ["a spreadsheet's column of them", "entry\tSMILES\tyield\n1\tCCO\t92", NOTHING],
   ])("%s is said, and nothing is put down", async (_what, text, said) => {
     const p = await pasted(text);
     expect([p.atoms, p.captions, p.said]).toEqual([[], [], [said]]);
+  });
+
+  it.each([
+    ["one to a line", "CCO\nCCN\n", ["CCO", "CCN"], { text: "CCO\nCCN" }],
+    ["with names after a tab", "CCO\tethanol\nCCN\tethylamine", ["CCO ethanol", "CCN ethylamine"], { text: "CCO\tethanol\nCCN\tethylamine", grid: { head: 0 } }],
+    ["in a CSV", "SMILES,name\nCCO,ethanol\nCCN,ethylamine", ["CCO ethanol", "CCN ethylamine"], { text: "SMILES,name\nCCO,ethanol\nCCN,ethylamine" }],
+    ["with methanol among them", "CO\nCCO", ["CO", "CCO"], { text: "CO\nCCO" }],
+  ])("a list of SMILES %s is shown first, and nothing put down or said; as text, it is what other text is, one step to undo", async (_what, text, rows, words) => {
+    const p = await pasted(text);
+    expect([p.atoms, p.captions, p.said, p.lists.length]).toEqual([[], [], [], 1]);
+    expect(p.lists[0].list.rows.map((r) => `${r.smiles} ${r.name}`.trim())).toEqual(rows);
+    await act(async () => p.lists[0].asText());
+    const put = p.doc.getState().captions ?? [];
+    expect(put).toMatchObject([{ x: 3, y: 4, ...words }]);
+    expect(put[0].grid).toEqual("grid" in words ? words.grid : undefined);
+    expect([...p.store.getState().selCaptions]).toEqual([put[0].id]);
+    p.doc.undo();
+    expect(p.doc.getState().captions ?? []).toEqual([]);
+    expect(p.said).toEqual([]);
+  });
+
+  it("a list given as SMILES is shown likewise, compounds chemists write so among them; lines of which none or one reads are not", async () => {
+    const p = await pasted("", [{ flavor: "smiles", text: "CO\nNO hydroxylamine" }]);
+    expect([p.said, p.lists[0]?.list.rows.map((r) => r.smiles)]).toEqual([[], ["CO", "NO"]]);
+    expect(await pasted("", [{ flavor: "smiles", text: "CCO\nc1ccc" }])).toMatchObject({ lists: [], atoms: [], said: [`Paste failed: ${SEVERAL_SMILES}`] });
   });
 
   it("a name Quick Add's field draws is drawn, one step to undo, and nothing said; a reagent's other words are words", async () => {
@@ -128,12 +153,11 @@ describe("other text pasted on empty paper", () => {
   });
 
   it("is a table of reagents and yields, though each reagent reads as a SMILES too", async () => {
-    expect((await pasted("NBS\t45\nNCS\t30")).captions[0].grid).toEqual({});
+    expect((await pasted("NBS\t45\nNCS\t30")).captions[0].grid).toEqual({ head: 0 });
   });
 
-  it("is words where every line is a compound chemists write so, each a SMILES too; a list of SMILES with methanol among them is none", async () => {
+  it("is words where every line is a compound chemists write so, each a SMILES too", async () => {
     for (const text of ["CO", "NO", "NBS", "CO\nNO"]) expect(await pasted(text), text).toMatchObject({ atoms: [], said: [], captions: [{ text }] });
-    expect(await pasted("CO\nCCO")).toMatchObject({ atoms: [], captions: [] });
   });
 
   // (by hand: the atoms, and how many H the first has as drawn)
@@ -227,8 +251,13 @@ describe("cells copied as HTML beside their text, pasted on empty paper", () => 
     expect((await pasted(MOL, cell("MOL"))).atoms.join("")).toBe("CCO");
     expect(await pasted("aspirin", cell("aspirin"))).toMatchObject({ captions: [], said: ["Paste failed: Meno has no compound by the name “aspirin”."] });
     const list = html("<table><tr><td>CCO</td><td>ethanol</td></tr><tr><td>CCN</td><td>ethylamine</td></tr></table>");
-    expect(await pasted("CCO\tethanol\nCCN\tethylamine", list)).toMatchObject({ captions: [], said: [NOTHING] });
-    expect(await pasted("", list)).toMatchObject({ captions: [], said: [NOTHING] });
+    // (a list of SMILES, the text's or, where that is empty, the table's: shown first; as text, the table)
+    for (const text of ["CCO\tethanol\nCCN\tethylamine", ""]) {
+      const p = await pasted(text, list);
+      expect([p.captions, p.said, p.lists[0].list.rows.map((r) => r.name)]).toEqual([[], [], ["ethanol", "ethylamine"]]);
+      await act(async () => p.lists[0].asText());
+      expect(p.doc.getState().captions).toMatchObject([{ text: "CCO\tethanol\nCCN\tethylamine", grid: {} }]);
+    }
     const xyz = "O\t0.000\t0.000\t0.000\nH\t0.960\t0.000\t0.000\nH\t-0.240\t0.930\t0.000";
     const water = await pasted(xyz, html(`<table>${xyz.split("\n").map((l) => `<tr>${l.split("\t").map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`));
     expect([water.shown.length, water.captions]).toEqual([1, []]);

@@ -1913,6 +1913,28 @@ field, and what it reads a text as, are the same.
   page as they are meant*): 60dc is 60 °C.
 - *Add text*, on the arrow's own menu under *Add a head* and *Add a
   reaction step*, opens the caret over it.
+- **Typed with the arrow chosen** (the maintainer, 2026-12-27; `begunOver`),
+  as a letter typed with an atom chosen is its label: with one reaction
+  arrow chosen and nothing else, a letter, a digit or a sign opens the words
+  *Add text* opens, what was typed in them already, and they are written on,
+  kept and let go as those are. New words, then, beyond any the arrow has on
+  that side, never on them nor on in them (`captionPlace`); of several
+  heads, by the rule above, the pointer's place read as the key is pressed.
+  Begun past the canvas's edge, the view eases to their caret, as for a
+  label. The key is heard where a label's is (`LabelTyping2D`), and read as
+  a label's is with an input method on, by the key pressed (`wordsKey`): R
+  is r, a capital with Shift, and a digit or a sign that has a key of its
+  own is that; one typed with Shift is what the input method gives, and
+  where it says nothing, nothing.
+  Keys with a meaning of their own keep it: Space, twice for the field;
+  Delete, Enter, Escape and the arrow keys; every key with Ctrl, ⌘ or Alt;
+  with the pointer on an atom, a letter, which is that atom's label, and
+  + and -, its charge; with it on an atom or a bond, 1, 2 and 3 (*Bond
+  keys*). A key held down begins words once. Nothing is begun with
+  more than the arrow chosen, nor over a dipole arrow, which is drawn by a
+  molecule, an electron-pushing arrow or one between atoms; nor with a
+  field or Quick Add open, the pen in hand, a gesture under way, or in a
+  talk, whose keys are its own. A menu open shuts, as for a label.
 
 **The hydrogens an atom carries that are not drawn** are counted by the
 lowest valence its element takes at or above its bonds to non-metals, as
@@ -3151,11 +3173,12 @@ V, as everywhere, and the same from the menus.
   a print frame they lie between its sides, and between its top and its
   bottom, or from the top down where they are higher than it. Words whose
   every line fits have no width, and stay where they were put, as do a
-  table, words typed, and the coordinates' text kept as words. A text that lists structures
-  goes on as neither, and the paste says that it holds none it reads: a
-  SMILES first on every line, alone or before a name, or a column headed
-  SMILES whose first value reads as one. A number after the SMILES on each
-  line, and it is a table: `NBS<tab>45`. A text of one word in the letters a
+  table, words typed, and the coordinates' text kept as words. A list of
+  SMILES is asked about first (*A list of SMILES pasted*, below). One line
+  that is a SMILES before a name, with a tab or a comma between them, or a
+  column headed SMILES with one row under it, goes on as neither a table nor
+  words, and the paste says that it holds none it reads; a number after the
+  SMILES, and it is a table: `NBS<tab>45`. A text of one word in the letters a
   SMILES is written in is read as a SMILES, and what is wrong with it said -
   but one that Quick Add's field takes for a compound before a SMILES (CO, NO,
   NBS: `chem/resolve` `compoundBeforeSmiles`) is words, as CO2 is, and so are
@@ -3170,7 +3193,7 @@ V, as everywhere, and the same from the menus.
   One SMILES broken over two lines, as mail or a PDF breaks it, is read as
   one, pasted here or in Quick Add's SMILES field: each line one word,
   neither a SMILES of its own, the two joined one. Two SMILES on two lines
-  stay two.
+  are a list, and asked about as any list is.
   *Copy as SMILES* of several structures selected together writes each as it is
   written alone, in the order of their first atoms, a dot between them: each is
   worked out by itself, and those alike once (`chem/drawnSmiles` `eachAlone`), so
@@ -3184,6 +3207,56 @@ V, as everywhere, and the same from the menus.
   mistyped, and what is wrong with it said -; else, and where it is names in
   letters with an arrow between them (`I->II`), it is words, as a line of code
   is (utils/looksLikeSmiles).
+- **A list of SMILES pasted** on the page, one to a line, is shown on a card
+  before anything is put down, as coordinates are (docs/FILE-IO.md,
+  *Coordinates in a text*; `SmilesListCard`, its parts and the coordinates'
+  card's one, `FoundCard`). Each line is a row: its name, which can be
+  changed, its formula, and its SMILES; one that does not read is there too,
+  unticked, with why. *Place*, which has the focus, puts those ticked on the
+  page; *Paste as text* puts the whole text there as other text goes, words or
+  a table; *Cancel*, or Escape, neither. Enter is *Place* on both cards
+  wherever in the card the focus is - a name being changed, a tick, which
+  Space turns, or the card itself after a press in it -, but on another button,
+  whose own it is, and while an input method composes
+  (`ui/controls/keys` `enterGoesOn`).
+  - *Placed*, they are one set, *Pasted structures*, in the list's order: each
+    laid out as one SMILES pasted is, a line of several parts - a salt, a
+    hydrate - one structure (as *Make one structure* makes it), with its name
+    as the value `name` of its record (docs/WORKFLOWS.md, *A structure drawn's
+    record*). The set is laid out as a step's results are, its middle
+    where the paste goes or in the free space nearest, never in a
+    conversation's frame; it is selected, the view eases to it, and it is one
+    step to undo. While they are laid out the page says so, with *Stop*
+    ("Laying out 12 structures…"), and an undo meanwhile takes the paste back,
+    as it does one structure's. One that cannot be laid out is left out, and
+    said; the stereo they leave open is counted together. As many lines are
+    taken as there are, as every record of a file is; of a long list, the card
+    draws the rows in view.
+  - *What is a list* (`utils/smilesList`, pure): at least two lines read as a
+    SMILES, and every line does but a heading before them - at one place on
+    each: its first word, its last word, or one column of a table with tabs,
+    semicolons or commas. At least one of them is plainly a SMILES, not what
+    a word looks like as well: of two atoms or more, no compound or group
+    chemists write so (CO, NBS, OCN), and with a double bond, a ring's digit, a
+    branch or a bracket in it - or of letters alone, at least half of them
+    carbon. So CCO and CCN are a list, and so is CO beside CCO; CO and NO,
+    ICON and BOSS, C, N and O, C-C and C-N are words, as are lists of names or
+    formulas, and a paragraph.
+  - A SMILES with a slip in it may stand among them where more lines read than
+    do not, and two are plainly SMILES. A compound's name or formula there, and
+    the text is no list. Under a heading that says SMILES, two that read are
+    enough, whatever the other lines hold, and so are two lines given as SMILES
+    on the clipboard by another program.
+  - The name is the rest of a line of words; of a table, the column headed as
+    one ("name", "compound", "ID"), else the column after the SMILES, or before
+    it, that is not numbers alone. Of several columns of SMILES, the one headed
+    so is taken, else the one more of whose cells are plainly SMILES, counted
+    to five, else the first. The other columns are left, and the card says so,
+    by their headings where they have them; a heading line that says nothing of
+    a SMILES it names as left out too.
+  - Pasted anywhere else - in Quick Add's SMILES field, words being typed, a
+    table's cell, a conversation's box - it goes in as text does there; and a
+    file of them opens in the column of texts.
 - On empty space with nothing selected, a right-click opens *Paste* and
   *Select all*, with the canvas's own items under them (the table of
   menus above); the selection's menu has *Cut*, *Copy* and *Copy as
@@ -3810,7 +3883,9 @@ All hover-based, as above.
     moving does nothing to it: Enter keeps it, a press elsewhere keeps it,
     Escape lets it go. *Edit label* on a selected atom's menu writes on
     every atom selected, the field opened on that atom. Atoms alone take
-    it - bonds, words or a picture selected with them have none - and the
+    it - bonds, words or a picture selected with them have none; with a
+    reaction arrow chosen alone and the pointer on no atom, what is typed is
+    words over the arrow (*Words typed in the field*) - and the
     keys that already mean something - Delete, + and -, the bond keys - mean
     it still. A bond selected alone is not its atoms selected (*Selecting*),
     and a letter typed never goes to a bond's two atoms (the maintainer,
@@ -6401,6 +6476,18 @@ All hover-based, as above.
     with the caret, and back when they are let go of, as for a label
     (*Labels typed in place*, above). Over words selected alone - where a click writes them
     - the pointer is the system's text pointer; over the others, the page's.
+  - New words by an arrow stand where they will be kept - over it or under
+    it, clear of its line, beyond the words it has - from the first: the
+    caret, before any is typed; and while an input method composes them.
+    Nothing moves at Enter. The same by an arrow that slants, stands
+    upright or turns, by one with several heads, and for words written
+    anew. (Until 2026-12-27 new ones stood on the line itself, where they
+    were asked for, until they were kept or went into two lines.) As they
+    go into other lines there - a line started, words too long for the
+    arrow, below - each word goes over from where it is drawn, eased, and
+    the caret and the light round them with them
+    (`components/wordsOnWay`); written on within their lines, they are
+    there at once.
   - Written where they stand, drawn by Meno as they will be kept - set as
     below, broken into lines as wide as they are made - lit round while
     they are written, with the caret, what is selected and what an input
@@ -6523,6 +6610,18 @@ All hover-based, as above.
       bracket, a formula read as that ion, a metal with ligands not stated
       (SO₄ ²⁻, Fe(³⁺), PdL₂ ²⁺) - and stays on its formula's line; C++ and
       a step's 2+ are words.
+    - A SMILES is no formula: a word that reads as one by Meno's own reader,
+      two atoms or more, is set as it is typed, its numbers a ring's and no
+      counts (`lib/chem/smilesWords`, the one place that tells it, for words,
+      a table's cells, a compound's words and their copy; its slashes are
+      its own, and part no words) - CN1C=NC2=C1C(=O)N(C(=O)N2C)C, C1CC1,
+      [NH4+].[Cl-]. The reader itself refuses what reads like a formula
+      (C6H12O6, C6F6, CF2=CF2, C6F5C6F5). A word that is both is the formula
+      where chemists write it so: every number in it, from 2 up, on an
+      oxygen (O₂NNO₂, O₂CCO₂), or in brackets that hold neither a charge nor
+      a hand ([13CH₃]I); and [NH₄+] alone, one atom. A count of one is never
+      written, so that a ring's 1 is always a SMILES's. An atom's own label
+      is a group's, and read by its rules (above).
     - The rule cannot tell some: a locant written as a formula is (C7-H,
       C2-C3, N1-H, 6-H2), set as a formula; a cluster's charge after its
       count (Au25-, set Au₂⁵⁻); names of cells and proteins written as
@@ -6928,7 +7027,12 @@ All hover-based, as above.
     the page's units, and goes with the letters as the style changes.
   - *Its lines*: over it, under its head and at its foot; round every cell;
     or none - *Lines* in its menu, one row that opens in place (*Three*,
-    *All*, *None*). The default stands in one place (`DEFAULT_TABLE_LINES`).
+    *All*, *None*). The first row of a table pasted is
+    its head, unless a cell of it is data of the same kind as those beneath
+    it in that column - a SMILES over SMILES, a number, with its unit or
+    percent too, over numbers, a formula over formulas - with no word over
+    numbers beside it (*Entry* over 1, 2, 3), and the row is not alone set
+    bold (utils/headRow). The default stands in one place (`DEFAULT_TABLE_LINES`).
     They are as wide as the bonds', in the labels' colour, drawn in WebGL
     beside the letters (components/TableRules2D), and lines in a picture.
   - *Typed in* (utils/tableEditor): Tab and Shift+Tab, the next cell and the
@@ -6959,7 +7063,7 @@ All hover-based, as above.
     out tabbed text - a cell in quotes where a line is broken in it or it
     begins with one - and an HTML table with letters as they are seen; pasted
     back it is an equal table, but for its lines, widths, colours, typefaces
-    and what its numbers are tied to. *Copy* puts out what it does of words.
+    and what its numbers are tied to, its head told anew (above). *Copy* puts out what it does of words.
   - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
     as an undo or a choice changes them; more than 400 texts to move are where
     they are to be at once (`MOST_EASED`). Its letters are set about one place

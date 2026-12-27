@@ -14,6 +14,7 @@ import { metal } from "./perception/elements";
 import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
 import { drawnOutFor, headsOf, wordsHead, wordsLines, type LaidArrow } from "./arrowBranches";
 import { wordsLine, type SchemeArrow } from "./reactionScheme";
+import { smilesWord } from "./smilesWords";
 import { letterStarts } from "../text/editing";
 import { tableSet, type CellSpan, type Rule, type WordsGrid } from "./tableWords";
 
@@ -64,10 +65,11 @@ export const WORDS_STEPS: readonly number[] = [6, 7, 8, 9, 10, 11, 12, 14, 16, 1
  * ortho. Words with no letter in them - 60, +, (1:1) - stay as typed; so
  * does a word that is no formula (`formulaUnits`), one of the few written
  * like one (`AS_TYPED_WORDS`), and an element's symbol with a number after
- * it alone (P450, H1, C18) but for an element's own molecules (H2, S8).
+ * it alone (P450, H1, C18) but for an element's own molecules (H2, S8); and
+ * so does a SMILES (./smilesWords).
  */
 function readWord(word: string): TextRun[] {
-  if (!/\p{L}/u.test(word) || AS_TYPED_WORDS.has(word) || /^pH[\d.]+$/.test(word)) return [{ text: word }];
+  if (!/\p{L}/u.test(word) || AS_TYPED_WORDS.has(word) || /^pH[\d.]+$/.test(word) || isSmiles(word)) return [{ text: word }];
   // (a name of the list within brackets, before a stop or a comma, or before a hyphen - (SN2), SN2., SN2-type: as typed, what follows the hyphen as any word)
   const [, open, inner, close] = /^([([]*)(.*?)([)\].,:;!?]*)$/u.exec(word)!;
   const head = inner.split("-")[0];
@@ -145,6 +147,17 @@ function captionUnits(word: string): string[] {
 //  anew and as a table is typed in)
 const wordsRead = { groups: null as ReturnType<typeof customAbbreviations> | null, by: new Map<string, readonly TextRun[]>() };
 const MOST_WORDS_READ = 20000;
+
+// (and each asked once whether it is a SMILES: ./smilesWords)
+const smilesAsked = new Map<string, boolean>();
+function isSmiles(word: string): boolean {
+  let is = smilesAsked.get(word);
+  if (is == null) {
+    if (smilesAsked.size >= MOST_WORDS_READ) smilesAsked.clear();
+    smilesAsked.set(word, (is = smilesWord(word)));
+  }
+  return is;
+}
 
 /** `readWord`, or what it read before. */
 function wordRuns(word: string): readonly TextRun[] {
@@ -392,7 +405,9 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
     else runs.push({ ...r });
   };
   const formula: TextRun[] = [];
-  const pieces = line.split(PARTS);
+  // (with what is left of a word broken on the line before, and the part of one broken after it: each part of a word as it is set whole - its hyphen no charge, a locant no count, a formula's counts low)
+  const [before, after] = [cut?.before ?? "", cut?.after ?? ""];
+  const pieces = partsOf(before + line + after);
   // (a charge behind its formula and a space, raised with that space: SO4 2-)
   const charges = pieces.map((p, k) => (k % 2 === 0 && pieces[k - 1] === " " ? CHARGE_APART.exec(p) : null)).map((m, k) => (m && takesCharge(pieces[k - 2], m[1]) ? m : null));
   pieces.forEach((piece, k) => {
@@ -402,19 +417,17 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
       formula.push({ text: ` ${charge[1].replace("-", "−")}`, sup: true }, ...(charge[2] ? [{ text: charge[2] }] : []));
       return;
     }
-    // (what is left of a word broken on the line before, or the part of one broken after it: that part of the word as it is set whole - its hyphen no charge, a locant no count, a formula's counts low)
-    const before = k === 0 ? (cut?.before ?? "") : "";
-    const after = k === pieces.length - 1 ? (cut?.after ?? "") : "";
     if (k % 2 === 1) formula.push({ text: piece });
-    else formula.push(...runsWithin(wordRuns(before + piece + after), before.length, before.length + piece.length));
+    else formula.push(...wordRuns(piece));
   });
+  const set = before || after ? runsWithin(formula, before.length, before.length + line.length) : formula;
   if (!styles?.some((st) => !looksPlain(st))) {
-    for (const r of formula) push(r);
+    for (const r of set) push(r);
     return runs;
   }
   // (each run cut where the letters' styles change, each piece set as its letters were marked)
   let at = 0;
-  for (const r of formula) {
+  for (const r of set) {
     let k = 0;
     while (k < r.text.length) {
       const st = styles[at + k];
@@ -438,8 +451,10 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
   return runs;
 }
 
-/** What parts a line's words, and the parts of one, each read by itself. */
-const PARTS = /([\s,;/]+)/;
+/** The parts of a line's words, each read by itself, and - every other one, from the second on - what parts them: a slash too, but in a SMILES, whose bond's side it says. */
+function partsOf(text: string): string[] {
+  return text.split(/([\s,;]+)/).flatMap((word, k) => (k % 2 === 0 && word.includes("/") && !isSmiles(word) ? word.split(/(\/+)/) : [word]));
+}
 
 /** The letters `[from, to)` of runs, as they are set among them. */
 function runsWithin(runs: readonly TextRun[], from: number, to: number): TextRun[] {
@@ -484,7 +499,7 @@ type Laid = { text: string; src: number[]; ends: boolean; indent: number; cut?: 
 
 /**
  * Where a line's words were broken (the maintainer, 2026-10-13): what of
- * its first word's part (`PARTS`) is on the lines before, and what of its
+ * its first word's part (`partsOf`) is on the lines before, and what of its
  * last's on those after - each set as it is in the word whole
  * (captionRuns).
  */
@@ -559,6 +574,10 @@ function allFormula(units: readonly string[]): boolean {
   const said = units.filter((u) => /\p{L}/u.test(u));
   return said.length > 0 && units.length > 1 && said.some((u) => /^[\p{Lu}(]/u.test(u)) && said.every((u) => /^[\p{Lu}(]|\d$/u.test(u) || isName(u)) && formulaUnits(units);
 }
+/** Whether a word is a formula of two units or more, as words are set: NaH, PPh3, K2CO3 - not THF, and no SMILES. */
+export function isFormula(word: string, units: readonly string[] = captionUnits(word)): boolean {
+  return units.join("") === word && allFormula(units) && !isSmiles(word);
+}
 
 /**
  * How willingly a word is broken before each of its letters (the ranks above): first where a name is, or between two of its parts one of
@@ -568,7 +587,7 @@ function allFormula(units: readonly string[]): boolean {
  */
 function breakRanks(text: string): number[] {
   const ranks = Array.from({ length: text.length }, (_, k): number => (k > 0 && (text[k] === " " || BREAKS_AFTER.test(text[k - 1]) || BREAKS_BEFORE.test(text[k])) ? 0 : AT_EDGE));
-  const pieces = text.split(PARTS);
+  const pieces = partsOf(text);
   let start = 0;
   let wasFormula = false;
   pieces.forEach((piece, i) => {
@@ -576,7 +595,7 @@ function breakRanks(text: string): number[] {
     start += piece.length;
     if (i % 2 === 1 || !piece) return;
     const units = captionUnits(piece);
-    const formula = units.join("") === piece && allFormula(units);
+    const formula = isFormula(piece, units);
     if (from > 0 && (formula || wasFormula)) ranks[from] = 0;
     wasFormula = formula;
     if (formula) {
@@ -662,7 +681,7 @@ function breakIn(text: string, from: number, ends: readonly number[], room: numb
 function lettersWide(w: { text: string; src: readonly number[] }, styles: readonly (WordsStyle | undefined)[], fontSize: number, set: LabelSet): (from: number, to: number) => number {
   const at = [0];
   let start = 0;
-  for (const p of w.text.split(PARTS)) {
+  for (const p of partsOf(w.text)) {
     const places = runsPlaces(captionRuns(p, w.src.slice(start, start + p.length).map((k) => styles[k])), fontSize, set);
     const before = at[at.length - 1];
     for (let j = 1; j <= p.length; j++) at.push(before + places[Math.min(j, places.length - 1)]);
@@ -715,13 +734,19 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
       let lettersIn: ReturnType<typeof lettersWide> | undefined;
       let ends: number[] = [];
       let ranks: number[] = [];
-      /** What of its part (`PARTS`) there is before a place in it, and after. */
-      const before = (at: number) => {
-        let k = at;
-        while (k > 0 && !PARTS.test(w.text[k - 1])) k--;
-        return w.text.slice(k, at);
+      /** What of its part (`partsOf`) there is before a place in it, and after. */
+      let parts: string[] | undefined;
+      const partAt = (at: number): [number, number] => {
+        let end = 0;
+        for (const p of at > 0 && at < w.text.length ? (parts ??= partsOf(w.text)) : []) {
+          const start = end;
+          end += p.length;
+          if (at <= end) return at < end ? [start, end] : [at, at];
+        }
+        return [at, at];
       };
-      const after = (at: number) => w.text.slice(at).split(PARTS, 1)[0];
+      const before = (at: number) => w.text.slice(partAt(at)[0], at);
+      const after = (at: number) => w.text.slice(at, partAt(at)[1]);
       const wideOf = (to: number) => {
         const x = lettersIn ? lettersIn(from, to) : NaN;
         if (Number.isFinite(x) && Math.abs(x - room()) > 1e-9 * Math.max(1, Math.abs(room()))) return x;

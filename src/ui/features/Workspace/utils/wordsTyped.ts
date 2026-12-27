@@ -1,7 +1,7 @@
 /**
  * Words typed in Quick Add's field (docs/EDITOR-2D.md, *Words typed in the field*): over a reaction arrow - the one selected alone, or
  * the one under the pointer - any text is that arrow's words, over it; at a point, a text that is plainly no structure is words there, and
- * so is a group's ion with nothing it is bonded to, NMe3+.
+ * so is a group's ion with nothing it is bonded to, NMe3+. And words typed with no field open, a reaction arrow chosen (`begunOver`).
  * Read beside what else the text is, by the readers a pasted text is read by (chem/fromClipboard), so that a reagent's words stay words.
  */
 import { headBy, headLines, wordsLines } from "../../../../lib/chem/arrowBranches";
@@ -10,15 +10,19 @@ import { chargeWritten, ionsBeside } from "../../../../lib/chem/chargeWritten";
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
 import { readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { betweenStructures } from "../../../../lib/chem/reactionScheme";
 import { styleOf } from "../../../../lib/chem/style";
+import { chargeStep } from "../../../../lib/doc/shortcuts";
 import { writtenAsMeant } from "../../../../lib/text/smartWords";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { wholeByName } from "../chem/resolve";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { FieldReading, WordsReading, WordsTyped } from "../quickAddSmiles";
-import { selectedOf } from "../store/slices/selectionSlice";
+import { anySelected, selectedOf } from "../store/slices/selectionSlice";
 import type { Arrow, Caption, EditorState } from "../store/types";
 import { seenArrow } from "./arrowWords";
+import { bondKeyOf } from "./bondKinds";
+import { wordsKey } from "./labelTyping";
 import { plainlyNoSmiles, UNIT } from "./looksLikeSmiles";
 import { pastedLines } from "./pastedLines";
 import { putWords, type WordsPut } from "./putRows";
@@ -115,6 +119,24 @@ export function putDownWords(store: Store, asked: EditorState["quickAdd"], r: Wo
 
 /** Where words are opened to be typed over the arrow `a`, over the line of its head the point `by` is by (`headBy`). */
 export const openedOver = (st: EditorState, a: Arrow, by: Pt): Pt => justOver(drawnSo(st, a), headBy(drawnSo(st, a), by));
+
+/** Whether a key has a meaning of its own where the pointer is: 1, 2 and 3 on an atom or a bond (docs/EDITOR-2D.md, *Bond keys*), + and - on an atom, its charge. */
+function meantThere({ hovered }: EditorState, e: Parameters<typeof wordsKey>[0]): boolean {
+  return hovered.atomId != null ? bondKeyOf(e) != null || chargeStep(e) !== 0 : hovered.bondId != null && bondKeyOf(e) != null;
+}
+
+/**
+ * The words the key `e` begins with a reaction arrow chosen and nothing else, as `captionEdit` opens them: where *Add text* opens its
+ * own (`openedOver`), over the line of the head they are for (`headAimed`, the pointer at `on` of the page), what the key gives in
+ * them already. Null for a key that gives nothing to write, one held down and coming again, and one with a meaning of its own there
+ * (`meantThere`); and for a dipole arrow, drawn by a molecule and no reaction's.
+ */
+export function begunOver(st: EditorState, e: Parameters<typeof wordsKey>[0] & { repeat?: boolean }, on: Pt | null): NonNullable<EditorState["captionEdit"]> | null {
+  const begun = e.repeat ? null : wordsKey(e);
+  const a = begun && st.selArrows.size === 1 && !anySelected({ ...st, selArrows: new Set() }) ? st.arrows.find((x) => st.selArrows.has(x.id)) : undefined;
+  if (!begun || !a || !betweenStructures(a) || meantThere(st, e)) return null;
+  return { id: null, at: justOver(drawnSo(st, a), headAimed(st, a.id, on)), begun };
+}
 
 /** Words pasted with the pointer on an arrow, at `at` of the page: over it, as words typed for it are, and their id; null on none, of a table, and of words with a line wider than a page has room for (./pastedLines). */
 export function pastedOver(st: EditorState, words: WordsPut, at: Pt): number | null {

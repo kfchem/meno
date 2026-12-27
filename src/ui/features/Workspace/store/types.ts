@@ -2461,9 +2461,10 @@ export type EditorState = {
    * clear of it and of `clear` (lib/chem/cycle `wordsBeyond`) - the words,
    * kept, those of the cycle's arrow `branch`. `words`, words saved as they
    * were being written (Ctrl/Cmd+S) and written on: what they hold, their
-   * caret and what can be undone of them.
+   * caret and what can be undone of them. `begun`, the letter typed with
+   * an arrow chosen that opened new ones: in them already, typed on after.
    */
-  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; words?: WordsEditor; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
+  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; begun?: string; words?: WordsEditor; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
   setCaptionEdit: (edit: EditorState["captionEdit"]) => void;
   /** The words being written, drawn in place of their caption's own: from now. */
   markCaptionDrawn: (n: number) => void;
@@ -2603,6 +2604,8 @@ export type EditorState = {
    * nearest there; one step (utils/compoundSetPage `chosenAsSet`). The set's id.
    */
   placeChosen: (from: { x1: number; y1: number }, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string) => number | undefined;
+  /** Structures drawn, each with its record where it has one, put on the page as a set of their own in their order, named `name`: its middle at `at`, or the free space nearest it; one step. The set's id. */
+  placeDrawnAsSet: (drawn: readonly DrawnModel[], at: { x: number; y: number }, name: string) => number | undefined;
   /** A chemist's set named anew; an empty name takes its name away (*Input* again). */
   renameSet: (id: number, name: string) => void;
   /** A step's result set kept in the workspace's file, or not: one step. */

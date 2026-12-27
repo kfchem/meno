@@ -8,7 +8,8 @@
  * column's texts are typed through (TextEditor/typingField), kept out of
  * sight and laid at the caret, so that the IME's candidates show there.
  *
- * Where they stand - or, new, where Quick Add or the menu was opened. A
+ * Where they stand - or, new, where Quick Add or the menu was opened, or
+ * over the arrow chosen as a letter was typed (LabelTyping2D). A
  * click among them puts the caret, two select a word, three a line, a drag
  * selects on - the click or the drag that opened them counted among those.
  * Enter keeps them, Shift+Enter starts another line - in a list, its next
@@ -22,8 +23,11 @@
  * a level (docs/EDITOR-2D.md, *Text*). A box given a width keeps its
  * top as it grows. What is typed is written as it is
  * meant, unless Settings say not (lib/text/smartWords): 60dc as 60 °C. New
- * words put down near an arrow go over it or under it; words written anew
- * over an arrow stay clear of it as they grow. Words written away are gone.
+ * words put down near an arrow go over it or under it, and stand there from
+ * the first - the caret, before any is typed -, where they will be kept;
+ * over an arrow, new or written anew, they stay clear of it as they grow,
+ * and go over, eased, into the lines they are laid in there (./wordsOnWay).
+ * Words written away are gone.
  *
  * What is drawn is drawn whole (Labels2D `WholeTexts2D`): the caret and
  * what is selected go with the words as they are drawn, not ahead of them;
@@ -35,7 +39,7 @@
 import * as THREE from "three";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { CAPTION_LINE, captionPlace, captionPlaces, captionSet, keptWords, marksOf, oneFace, WORDS_STEPS, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
+import { CAPTION_LINE, captionPlace, captionPlaces, captionSet, captionWords, keptWords, marksOf, oneFace, WORDS_STEPS, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
 import { LABEL_TYPEFACES } from "../../../../lib/chem/styleFields";
 import { typefaceRead } from "../../../fonts/typefaces";
 import { faceFor } from "../utils/wordsFont";
@@ -64,6 +68,7 @@ import { WholeTexts2D } from "./Labels2D";
 import { usePressAmong, useRoomToWrite, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
 import type { TypingField } from "../../TextEditor/typingField";
 import { enterKey, pageField } from "./pageField";
+import { itemsOnWay, offNow, roomNow, standing, useWordsWay, type Room } from "./wordsOnWay";
 import { PartFramesProvider, usePartFrames } from "./partFrames";
 import { TableEdges2D } from "./TableEdges2D";
 import { TableRules2D } from "./TableRules2D";
@@ -79,6 +84,8 @@ const LEFT_MS = 500;
 
 type Edit = NonNullable<EditorState["captionEdit"]>;
 type Pt = { x: number; y: number };
+/** The words as they are drawn: about which middle, and the room lit round them. */
+type Drawn = WritingDrawn & { mid: Pt; room: Room };
 
 export default function CaptionTyping2D() {
   const edit = useEditor((s) => s.captionEdit);
@@ -108,6 +115,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     // (saved as they were being written: written on as they were)
     const e = edit.words ?? new (caption?.grid ? TableEditor : WordsEditor)(caption?.text ?? "", caption?.marks);
     e.smart = () => useAppSettings.getState().words.smart;
+    // (begun by a key pressed with an arrow chosen: what it gave typed in them already - utils/wordsTyped `begunOver`)
+    if (edit.begun) e.replaceSelection(edit.begun);
     return e;
   });
   const field = useRef<TypingField | null>(null);
@@ -154,20 +163,20 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   // (a table's cells and lines, from its corner: lib/chem/tableWords)
   const table = grid ? tableLaid(tableOf(shownText, shownMarks), fs, ownSet) : null;
   const typed: CaptionSet = table ? { items: table.items, halfW: table.w / 2, halfH: table.h / 2 } : captionSet(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms);
-  // (over an arrow, or going over one as they are kept: in lines in the room there, as they will lie - docs/EDITOR-2D.md, *Text*)
+  // (over an arrow, or going over one as they are kept: there from the first, in lines in the room there, as they will lie - docs/EDITOR-2D.md, *Text*)
   const page = useArrowWordsPage();
   const others = useMemo(() => (page.captions ?? []).filter((o) => o.id !== edit.id).map((o) => ({ ...o, ...halfOf(wordsSet(o, opts, set)) })), [page.captions, edit.id, opts, set]);
   const goes = (() => {
-    if (left || !text.trim() || edit.beyond || (caption ? caption.arrow == null : edit.of)) return null;
+    if (left || edit.beyond || (caption ? caption.arrow == null : edit.of)) return null;
     // (written on, where they will be kept: clear of the arrow as they grow, `finish`)
     const own = caption && page.arrows.filter((a) => a.id === caption.arrow);
-    if (caption && (!own?.length || (text === caption.text && fs === wordsFontPx(caption, opts)))) return { arrow: caption.arrow, x: opened.x, y: opened.y };
+    if (caption && (!own?.length || (shownText === caption.text && fs === wordsFontPx(caption, opts)))) return { arrow: caption.arrow, x: opened.x, y: opened.y };
     return captionPlace(opened, { w: typed.halfW, h: typed.halfH }, own ?? page.arrows, opts.fontPx, others, seenArrow(page, opts));
   })();
   const over = (t: string, m: Caption["marks"]): Caption | null => (goes?.arrow != null ? { ...(caption ?? {}), id: edit.id ?? -1, text: t, x: goes.x, y: goes.y, arrow: goes.arrow, size: own, marks: m, ...(t !== caption?.text ? { stands: undefined } : {}) } : null);
   // (since their arrow was taken from them: in the lines they stand in, as they will - utils/wordsStand)
   const alone = (t: string, m: Caption["marks"]) => (caption?.stands && caption.arrow == null ? asItStands({ ...caption, text: t, size: own, marks: m, stands: standsWritten(caption.stands, caption.text, t) }, opts) : undefined);
-  const there = over(shownText, shownMarks);
+  const there = shownText.trim() ? over(shownText, shownMarks) : null;
   useWordsWriting(there, n);
   const lies = (t: string, m: Caption["marks"]) => (goes?.arrow != null ? wordsLaidAmong(page, over(t, m)!, opts) : left ? wordsAsLaid(page, opts).find((o) => o.id === edit.id) : alone(t, m));
   const lying = lies(shownText, shownMarks);
@@ -188,21 +197,30 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     return caption.arrow == null && wholeInFrame(store.getState(), { x0: caption.x - halfW, y0: caption.y - halfH, x1: caption.x + halfW, y1: caption.y + halfH });
   });
   const inFrame = (half: { w: number; h: number }) => (framed ? wordsInFrame(store.getState(), opened, half, opts.fontPx / 2) : opened);
-  const at = corner ? { x: corner.x + laid.halfW, y: corner.y - laid.halfH } : lying && (caption?.arrow != null || breaks) ? { x: lying.x, y: lying.y } : left && caption ? { x: caption.x, y: caption.y } : tied ? writtenPlace(tied, { w: laid.halfW, h: laid.halfH }) : byArrow ? byArrow({ w: laid.halfW, h: laid.halfH }) : beyond ? wordsBeyond(beyond, { w: laid.halfW, h: laid.halfH }, beyond.clear) : top != null ? { x: opened.x, y: top - laid.halfH } : inFrame({ w: laid.halfW, h: laid.halfH });
+  const at = corner ? { x: corner.x + laid.halfW, y: corner.y - laid.halfH } : lying && ((caption ?? goes)?.arrow != null || breaks) ? { x: lying.x, y: lying.y } : left && caption ? { x: caption.x, y: caption.y } : tied ? writtenPlace(tied, { w: laid.halfW, h: laid.halfH }) : byArrow ? byArrow({ w: laid.halfW, h: laid.halfH }) : beyond ? wordsBeyond(beyond, { w: laid.halfW, h: laid.halfH }, beyond.clear) : top != null ? { x: opened.x, y: top - laid.halfH } : inFrame({ w: laid.halfW, h: laid.halfH });
   // (without what the IME has so far: in lines of their own, where those stand)
   const before = c ? lies(text, marks) : lying;
-  const stood = before?.breaks ? before : at;
+  const stood = before && (before.breaks || goes?.arrow != null) ? before : at;
   const places = corner ? tablePlaces(tableOf(text, marks), fs, ownSet, corner) : captionPlaces(text, stood.x, stood.y, fs, ownSet, width, align, marks, lineEms, before?.breaks, before?.apart);
   const shown = c && corner ? tablePlaces(tableOf(shownText, shownMarks), fs, ownSet, corner) : c ? captionPlaces(shownText, at.x, at.y, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart) : places;
+  // (gone into other lines over their arrow, or over it, or by another arm of it: each word on its way there from where it was drawn)
+  const by = left ? caption?.arrow : goes?.arrow;
+  const stand = standing(shownText, shown, by == null || corner ? null : [by, lying?.apart?.over, lying?.by].join(), { ...at, halfW, halfH });
+  const way = useWordsWay(stand, left);
+  const items = way ? itemsOnWay(way, stand, captionWords(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart).items) : laid.items;
   // what is drawn: the caret, what is selected and the light round them as the words drawn have them - those last given, until they are drawn
-  const latest = useRef<WritingDrawn | null>(null);
-  const drawnNow = useRef<WritingDrawn | null>(null);
-  const now: WritingDrawn = { items: laid.items, places, shown, sel: ed.sel, c, halfW, halfH };
+  const latest = useRef<Drawn | null>(null);
+  const drawnNow = useRef<Drawn | null>(null);
+  const now: Drawn = { items, places, shown, sel: ed.sel, c, halfW, halfH, mid: at, off: way ? (i) => offNow(way, i) : undefined, room: roomNow(way, stand.room) };
   latest.current = now;
+  // (each set given, with what goes with it: drawn once later ones are given too, on their way)
+  const given = useRef(new WeakMap<readonly TextItem[], Drawn>());
+  given.current.set(items, now);
   if (drawnNow.current && sameTexts(drawnNow.current.items, now.items)) drawnNow.current = now;
   const onDrawn = (items: readonly TextItem[]) => {
     const l = latest.current;
     if (l && sameTexts(items, l.items)) drawnNow.current = l;
+    else drawnNow.current = given.current.get(items) ?? drawnNow.current;
     setTick((t) => t + 1);
     // (drawn: the caption's own no longer - until they are kept or let go, when its own are drawn again: Captions2D)
     if (!left) store.getState().markCaptionDrawn(n);
@@ -217,8 +235,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     measure: (t: string) => measured(font, t),
   };
 
-  // (written past the canvas's edge: the view eased along - and back, let go)
-  const toWrite = useRoomToWrite(ed, !left);
+  // (written past the canvas's edge, or begun there by a key: the view eased along - and back, let go)
+  const toWrite = useRoomToWrite(ed, !left, edit.begun != null);
 
   /** Kept, or let go - once: drawn on as their caption now is, until its own are drawn. */
   const finish = (keep: boolean) => {
@@ -443,14 +461,15 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   return (
     <group>
       {/* lit round, as words under the pointer are */}
-      <mesh position={[at.x, at.y, 0.04]} renderOrder={5}>
-        <planeGeometry args={[2 * (lit.halfW + margin), 2 * (lit.halfH + margin)]} />
+      <mesh position={[lit.room.x, lit.room.y, 0.04]} renderOrder={5}>
+        <planeGeometry args={[2 * (lit.room.halfW + margin), 2 * (lit.room.halfH + margin)]} />
         <meshBasicMaterial ref={light} color={COLORS.highlight} transparent opacity={edit.words ? LIT : 0} depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>
       {/* (the type, made as it is first needed, waited for by what draws it: not by the field, which would be taken away meanwhile, and the keys with it) */}
-      <group position={corner ? [corner.x, corner.y, 0] : [at.x, at.y, 0]}>
+      {/* (about the middle of the set that is drawn: one given is drawn a frame or two later - WholeTexts2D -, and that one's middle may be another) */}
+      <group position={corner ? [corner.x, corner.y, 0] : [lit.mid.x, lit.mid.y, 0]}>
         {table && <TableRules2D rules={table.rules} />}
-        <WholeTexts2D texts={laid.items} onDrawn={onDrawn} family={caption?.font} />
+        <WholeTexts2D texts={items} onDrawn={onDrawn} family={caption?.font} />
       </group>
       {grid && caption && !left && (
         <PartFramesProvider value={parts}>

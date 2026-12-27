@@ -335,15 +335,21 @@ type Drawing = Model & { relations?: readonly Relation[]; ringFills?: RingFills 
 
 /**
  * `doc` with structures of a drawing (`from`, each by its atoms' ids, with
- * its record) copied as a set of their own, in their order - the rows
- * chosen in the table of a PDF's compounds, put on the page: each as it is
- * drawn, laid out as a run lays its results, a member with its record - its
- * sources, so its numbers, its pages and why it is to check - but not its
- * lasting id, a copy being another structure. Named `name`, its top left
- * where `placed` says, told how large it is. The set is filled from no PDF
- * (`compounds.pdfs`): it is never taken for the PDF's own.
+ * its record) copied as a set of their own, in their order: each as it is
+ * drawn, laid out as a run lays its results, a member with its record as
+ * `recordOn` gives it, told the page's drawing and its atoms there. Named
+ * `name`, its top left where `placed` says, told how large it is; `also`,
+ * what else the set says of itself.
  */
-export function chosenAsSet(doc: WorkspaceDocument, from: Drawing, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string, placed: (width: number, height: number) => { x: number; y: number }): WorkspaceDocument {
+export function drawnAsSet(
+  doc: WorkspaceDocument,
+  from: Drawing,
+  chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[],
+  name: string,
+  placed: (width: number, height: number) => { x: number; y: number },
+  recordOn: (record: DrawnRecord, model: Model, ids: readonly number[], k: number) => DrawnRecord,
+  also: Partial<WorkflowSet> = {},
+): WorkspaceDocument {
   if (!chosen.length) return doc;
   const parts = chosen.map((c) => partOf(from, new Set(c.ids)));
   const rooms = parts.map((m) => ({ ...boxOf(m), ...noteRoom(m.atoms), chip: 0 }));
@@ -361,12 +367,22 @@ export function chosenAsSet(doc: WorkspaceDocument, from: Drawing, chosen: reado
   const next = appendModel(framed, { ...copied, atoms });
   // (the atoms it added, in the order they were given)
   const added = new Map(next.model.atoms.slice(framed.model.atoms.length).map((a, i) => [atoms[i].id, a.id]));
-  const members = chosen.map(({ ids, record }) => {
-    const { id: _id, ...kept } = record ?? {};
-    return structureMember(ids.map((a) => added.get(a)!), record && kept);
+  const members = chosen.map(({ ids, record }, k) => {
+    const there = ids.map((a) => added.get(a)!);
+    return structureMember(there, record && recordOn(record, next.model, there, k));
   });
-  return framesFitted({ ...next, sets: (next.sets ?? []).map((b) => (b.id === id ? { ...b, members, compounds: { pdfs: [], put: [] } } : b)) }, doc, undefined);
+  return framesFitted({ ...next, sets: (next.sets ?? []).map((b) => (b.id === id ? { ...b, ...also, members } : b)) }, doc, undefined);
 }
+
+/**
+ * The rows chosen in the table of a PDF's compounds, put on the page as a
+ * set of their own (`drawnAsSet`): each with its record - its sources, so
+ * its numbers, its pages and why it is to check - but not its lasting id, a
+ * copy being another structure. The set is filled from no PDF
+ * (`compounds.pdfs`): it is never taken for the PDF's own.
+ */
+export const chosenAsSet = (doc: WorkspaceDocument, from: Drawing, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string, placed: (width: number, height: number) => { x: number; y: number }): WorkspaceDocument =>
+  drawnAsSet(doc, from, chosen, name, placed, ({ id: _id, ...kept }) => kept, { compounds: { pdfs: [], put: [] } });
 
 /** What a set keeps once `rows` were given it: their places and their PDFs among those it had - the same where it had them all. */
 function keptWith(had: CompoundsKept | undefined, rows: readonly CompoundRow[]): CompoundsKept | undefined {

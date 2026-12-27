@@ -467,6 +467,7 @@ describe("words over an arrow as they are written", () => {
     await p.open(p.words);
     expect(p.drawn()).toEqual(lay);
     await p.type(", 12 h", LONG.length);
+    await settled(p);
     const written = p.drawn();
     expect(written.length).toBeGreaterThan(lay.length);
     expect(written.filter((d) => d.y > 0).length - written.filter((d) => d.y < 0).length).toBe(written.length % 2);
@@ -483,6 +484,7 @@ describe("words over an arrow as they are written", () => {
     const p = await page("Ac2O");
     await p.open(p.words);
     await p.type("\nrt", 4);
+    await settled(p);
     const written = p.drawn();
     expect(written.map((d) => d.text)).toEqual(["Ac2O", "rt"]);
     expect(written[1].y).toBeGreaterThanOrEqual(em - 1e-9);
@@ -523,8 +525,11 @@ describe("words over an arrow as they are written", () => {
     await p.beside();
     await p.open(null, em);
     await p.type("Pd(PPh3)4");
-    expect(p.drawn().map((d) => [d.text, d.y])).toEqual([["Pd(PPh3)4", em]]);
+    // (over it from the first, clear of it: where they will be kept)
+    const half = wordsSet({ text: "Pd(PPh3)4", x: 0, y: 0 }, opts, labelSetOf(opts)).halfH;
+    expect(p.drawn().map((d) => [d.text, d.y])).toEqual([["Pd(PPh3)4", expect.closeTo(0.5 * em + half, 6)]]);
     await p.type(", K2CO3, dioxane, 100 °C");
+    await settled(p);
     const written = p.drawn();
     expect(written.map((d) => d.y > 0)).toEqual([true, true, false, false]);
     await p.keep();

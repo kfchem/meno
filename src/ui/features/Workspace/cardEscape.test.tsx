@@ -1,5 +1,5 @@
 /**
- * Escape, and the cards that ask how hydrogens are added (../../controls/useCardEscape): the first one shuts the card, though the
+ * Escape, and the cards that ask how hydrogens are added, or show structures found in a text (../../controls/useCardEscape): the first one shuts the card, though the
  * canvas, which hears the same key before it, lets go of what is chosen and draws the card anew in between. A window's listeners
  * as the DOM has them, stood in for: one taken off while a key is on its way is not asked, and one put on is not either.
  */
@@ -14,8 +14,12 @@ import { inventedChain } from "../../../testing/inventedChain";
 import type { Molecule3D } from "./store/types";
 import { chainsAsked } from "./chem/chainProtonation";
 import { protonationOf } from "./chem/protonate";
+import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import ChainHydrogensCard from "./ChainHydrogensCard";
+import CoordinatesCard from "./CoordinatesCard";
 import ProtonationCard from "./ProtonationCard";
+import SmilesListCard from "./SmilesListCard";
+import { smilesListIn } from "./utils/smilesList";
 
 vi.mock("../../../lib/roles/worker", () => ({ chemWorker: async () => null, chemAtHand: async () => true }));
 vi.mock("../../../lib/net/components", () => ({ componentsNamed: async () => null }));
@@ -71,12 +75,15 @@ async function onCanvas(card: (shut: () => void) => ReactNode, front = true) {
 }
 
 const methylamine: Molecule3D = { id: 1, atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "N", x: 1.47, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 0, y: 0 }, bondOrders: "assigned" };
+const coordinates: CoordinateStructure = { name: "water", bohr: false, atoms: [{ el: "O", x: 0, y: 0, z: 0 }], notes: [], warnings: [] };
 const cards: [string, (shut: () => void) => ReactNode][] = [
-  ["a ligand's or a small molecule's", (shut) => <ProtonationCard protonation={protonationOf(methylamine, null)!} onAdd={async () => {}} onCancel={shut} onMark={() => {}} />],
-  ["a protein's chains'", (shut) => <ChainHydrogensCard asked={chainsAsked({ id: 1, at: { x: 0, y: 0 }, ...inventedChain([{ name: "LYS" }, { name: "GLY", end: true }]) })!} onAdd={async () => {}} onCancel={shut} onMark={() => {}} />],
+  ["a ligand's or a small molecule's hydrogens", (shut) => <ProtonationCard protonation={protonationOf(methylamine, null)!} onAdd={async () => {}} onCancel={shut} onMark={() => {}} />],
+  ["a protein's chains' hydrogens", (shut) => <ChainHydrogensCard asked={chainsAsked({ id: 1, at: { x: 0, y: 0 }, ...inventedChain([{ name: "LYS" }, { name: "GLY", end: true }]) })!} onAdd={async () => {}} onCancel={shut} onMark={() => {}} />],
+  ["structures found in coordinates", (shut) => <CoordinatesCard structures={[coordinates]} onPlace={() => {}} onCancel={shut} />],
+  ["a list of SMILES pasted", (shut) => <SmilesListCard list={smilesListIn("CCO\nCCN")!} onPlace={() => {}} onText={() => {}} onCancel={shut} />],
 ];
 
-describe.each(cards)("Escape on the card of %s hydrogens", (_, card) => {
+describe.each(cards)("Escape on the card of %s", (_, card) => {
   it("shuts it, the first one, though the same key drew it anew before the card heard it", async () => {
     const c = await onCanvas(card);
     const e = await escape();

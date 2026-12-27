@@ -271,6 +271,8 @@ describe("the set of a PDF's compounds, on the page", () => {
     const { doc, id } = made();
     const filled = compoundsFilled(doc, id, [row("a", wide(), [source(0, "1")]), row("b", wide(), [source(1, "2")])]);
     const chosen = chosenAsSet(filled, filled.model, held(filled, id).structures.map((ids) => ({ ids })), "Chosen", () => ({ x: 100, y: 0 }));
+    // (a PDF's compounds still, but filled from none: never taken for the PDF's own)
+    expect(setOf(chosen, id + 1).compounds).toEqual({ pdfs: [], put: [] });
     const checked = setFigureChecked(chosen, chosen.model.atoms.map((a) => a.id), true);
     for (const [at, d] of [[id, filled], [id + 1, chosen], [id + 1, checked]] as const) {
       const set = setOf(d, at);
