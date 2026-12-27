@@ -80,7 +80,7 @@ import { molblockArriving, opensDrawn, smilesArriving, smilesSaid, withoutStereo
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
-import { leftOutOfFileSaid, saidOnCard } from "./utils/leftOutOfFile";
+import { apartFromArrowSaid, leftOutOfFileSaid, saidOnCard } from "./utils/leftOutOfFile";
 import { sdRecordsSaid } from "./utils/sdRecords";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
@@ -212,7 +212,7 @@ import { labelSetOf } from "../../../lib/chem/layout2d";
 import { useDrawingStyle } from "./useDrawingStyle";
 import { DrawnLayoutProvider } from "./components/DrawnLayout";
 import ThingWays2D from "./components/ThingWays2D";
-import { recordsOf } from "./utils/stacks";
+import { recordsOf, seenDrawing } from "./utils/stacks";
 import { startTurnOnce } from "./utils/turnOnce";
 import { useOfficeLink } from "./hooks/useOfficeLink";
 import { useDropZone } from "../../../lib/drop";
@@ -389,7 +389,7 @@ import { morphOffered } from "./presenting/pairs";
 import { stepTargets } from "./presenting/stepThings";
 import { isStandard, reshaped, slideAround, slideInView, STANDARD, WIDE } from "./presenting/slides";
 import { printFrameAround, talkOf, withPaper, isColumn } from "./presenting/printFrames";
-import { columnMeasured, columnSaid } from "./presenting/columnPicture";
+import { columnMeasured, columnSaid, cutSaid } from "./presenting/columnPicture";
 import { partDrawn } from "./presenting/partPdf";
 import { draws, slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
@@ -2335,7 +2335,7 @@ function WorkspaceContent({
     setRendering({ ids: ms.map((m) => m.id), motions, surfaces: ms.some((m) => !!shownRow(m.id)?.surface) });
   };
   // Export: the kind and its options asked in a card over the canvas, then the file's name
-  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside; overWords?: boolean } | null>(null);
+  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside; overWords?: boolean; cut?: string[] } | null>(null);
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
   const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, listed, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
@@ -2361,7 +2361,7 @@ function WorkspaceContent({
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at });
+    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at, ...(taken.part.column ? { cut: cutSaid(state, taken.part.column, styleOf(state.docStyle)) } : {}) });
   };
   // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
   const exportAsk = useEditor((s) => s.exportAsk);
@@ -2783,6 +2783,9 @@ function WorkspaceContent({
               // (how many records an SD file has first; what is chosen and has no room in this kind of file; then what the file does not say of what it holds)
               ...(id === "sdf" ? sdRecordsSaid(exporting.part.part, () => exportedDrawn(store.getState(), exporting.part.part), values.frames === "all") : []),
               ...leftOutOfFileSaid(exporting.writers.find((w) => w.id === id)!, exporting.part.part),
+              // (an RXN file: the structures apart from the arrow; a column of the page as a picture: what its edge cuts)
+              ...(id === "rxn" ? apartFromArrowSaid(exporting.part.part, () => seenDrawing(exportedDrawn(store.getState(), exporting.part.part))) : []),
+              ...(id === "svg" || id === "png" || id === "pdf" ? (exporting.cut ?? []) : []),
               ...(id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : []),
             ]}
             measure={(id) => {

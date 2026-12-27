@@ -5,17 +5,19 @@
  * its edge cut there - with no width to choose.
  */
 import { SolidsNotDrawn } from "../../../../lib/chem/layout2d";
+import { structuresOf } from "../../../../lib/chem/magnified2d";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { toBase64 } from "../../../../lib/clipboard";
 import { withDpi } from "../../../../lib/binary/png";
 import { mmOfPx, type PictureDrawn } from "../../../../lib/picture/askedWidth";
 import type { SvgLetters } from "../../../../lib/chem/layout2d";
 import { pdfOfPages, type PagesDeps } from "../../../../lib/pdf/drawnPages";
-import type { ColumnFrame, EditorState } from "../store/types";
+import type { ColumnFrame, EditorState, Thing, ThingKind } from "../store/types";
 import { notDrawnOn } from "./notDrawn";
 import { PART_DPI } from "./partPdf";
 import { frameContents, printPage, type PageDeps, type PrintPage } from "./printPage";
-import { framePt } from "./printFrames";
+import { boxOfFrame, framePt, named, type Name } from "./printFrames";
+import { boxOfThing } from "./stepThings";
 import { leftOutWords, titleOf } from "./slidesPdf";
 import { leftOutOfPrint } from "./usePrintFrame";
 
@@ -30,6 +32,29 @@ export const columnMeasured = async (f: ColumnFrame, drawn: Promise<PictureDrawn
 
 /** The width a column says on Export's card: "84 mm". */
 export const columnSaid = (f: ColumnFrame): string => `${Number(mmOfPx(columnDrawn(f).width).toFixed(1))} mm`;
+
+/** By how much, in angstroms, a thing reaches past the edge before it is said to be cut: its line drawn on the edge is not. */
+const PAST = 0.05;
+
+/** What the column's edge cuts of what lies in it, in words, as Export's card says it: "Cut at the column's edge: a structure and words." None where it holds all of it whole. */
+export function cutSaid(st: EditorState, f: ColumnFrame, style: DrawingStyle): string[] {
+  const at = boxOfFrame(f);
+  const cut = (t: Thing) => {
+    const b = boxOfThing(st, t, style);
+    if (!b || b.x1 <= at.x0 || b.x0 >= at.x1 || b.y1 <= at.y0 || b.y0 >= at.y1) return false;
+    return b.x0 < at.x0 - PAST || b.x1 > at.x1 + PAST || b.y0 < at.y0 - PAST || b.y1 > at.y1 + PAST;
+  };
+  const of = (thing: ThingKind, xs: readonly { id: number }[], name: Name) => xs.filter((x) => cut({ thing, id: x.id })).map(() => name);
+  const names = named([
+    ...structuresOf(st.model.atoms, st.model.bonds).filter((s) => cut({ structure: st.model.atoms[s[0]].id })).map((): Name => ["a structure", "structures"]),
+    ...of("molecule", st.molecules3d, ["a molecule in 3D", "molecules in 3D"]),
+    ...of("arrow", st.arrows, ["an arrow", "arrows"]),
+    ...of("shape", st.shapes, ["a shape", "shapes"]),
+    ...of("picture", st.pictures, ["a picture", "pictures"]),
+  ]);
+  if (of("caption", st.captions, ["", ""]).length) names.push("words");
+  return names.length ? [`Cut at the column's edge: ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]}.`] : [];
+}
 
 /** A page's size in CSS pixels, as what draws a picture of it reads it (../picture `rasterFrame`), in place of its points. */
 export const inPixels = (svg: string): string => svg.replace(/^<svg\b[^>]*>/, (head) => head.replace(/ (width|height)="([\d.]+)pt"/g, (_, side: string, pt: string) => ` ${side}="${(Number(pt) * 96) / 72}"`));

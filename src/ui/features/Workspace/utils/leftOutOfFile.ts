@@ -6,6 +6,7 @@
 import type { Writer, WriterId } from "../../../../lib/io/writers";
 import { electronArrows, orbitalsOf } from "../../../../lib/chem/relation";
 import { structuresOf } from "../chem/pieces";
+import { notInReaction } from "../chem/reactionFile";
 import { structuresTogether } from "../chem/saltsDrawn";
 import { leftOutOf } from "../presenting/notDrawn";
 import { named, type Name } from "../presenting/printFrames";
@@ -72,6 +73,15 @@ function withoutSetsWritten(part: Drawn): string[] {
 export function leftOutOfFileSaid(writer: Pick<Writer, "id" | "by" | "name">, part: Drawn): string[] {
   const names = leftOutOfFile(writer, part);
   return names.length ? [`Not in the ${writer.name}: ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]}.`] : [];
+}
+
+const apart = new WeakMap<Drawn, string[]>();
+
+/** What stands apart from the arrow of a reaction and so is not in its RXN file, in words, as the card says it before it is written: worked out once for each part chosen, of what is written of it (`written`). */
+export function apartFromArrowSaid(part: Drawn, written: () => Drawn): string[] {
+  let said = apart.get(part);
+  if (!said) apart.set(part, (said = [notInReaction(written(), true)?.said ?? []].flat()));
+  return said;
 }
 
 /** `part` as it is written once the card has said that: a picture's notice after it names what was found as it was written alone, not the same again. */

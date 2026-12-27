@@ -1395,7 +1395,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     file the reaction. A picture's line names what has no drawing in it, as a
     print's does (PRESENTING.md) - what is found only as it is made, a picture
     that cannot be read, is said after it, that alone. An RXN file's
-    structures apart from the arrow are said once it is written, as before.
+    structures apart from the arrow are named there too: "CH5N stands apart
+    from the arrow and what is beside it, so it is not written." - with how
+    to take them in (`apartFromArrowSaid`).
   - **How many records an SD file will have** is said on the card first,
     where more than one structure or molecule is chosen: "5 records in the
     SD file." Those a set holds off the page are counted and named, every

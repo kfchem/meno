@@ -10,7 +10,7 @@ import { readPaper } from "../utils/copyPaste";
 import { selectedBox } from "../utils/extent";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { FOOT_MM, ROOM_MM } from "./columnFrame";
-import { columnDrawn, columnMeasured, columnSaid, inPixels } from "./columnPicture";
+import { columnDrawn, columnMeasured, columnSaid, cutSaid, inPixels } from "./columnPicture";
 import { frameContents, paperSvg, slideExport } from "./printPage";
 import { boxOfFrame, columnAt, frameOfPaper, framePt, mmPt, withPaper } from "./printFrames";
 
@@ -205,6 +205,25 @@ describe("a column", () => {
     other.state().openWorkspace(readWorkspace(text)!, true);
     expect(other.state().slides).toEqual(e.state().slides);
     expect([readPaper({ width: 84 }), readPaper({ width: 1 }), readPaper({ width: "84" }), readPaper({ width: 1e9 })]).toEqual([{ width: 84 }, null, null, null]);
+  });
+
+  it("says what its edge cuts, at its top as at its sides: a thing across it, not one wholly in it, nor one beside it", () => {
+    const said = (put: (e: ReturnType<typeof editor>) => void) => {
+      const e = editor();
+      const id = e.put(84);
+      put(e);
+      const st = e.state();
+      return cutSaid(st, st.slides.find((s) => s.id === id) as ColumnFrame, styleOf(st.docStyle));
+    };
+    expect(said((e) => e.square(5, 10))).toEqual([]);
+    expect(said((e) => e.square(-5, 10))).toEqual(["Cut at the column's edge: a shape."]);
+    expect(said((e) => (e.square(-5, 10), e.square(20, 10, 42)))).toEqual(["Cut at the column's edge: 2 shapes."]);
+    expect(said((e) => e.square(5, 10, 60))).toEqual([]);
+    // (ethanol standing over the top edge, its O's letter alone across it, and words beside it)
+    const ethanol = (e: ReturnType<typeof editor>, y: number) => e.state().putRead({ atoms: [["C", 0, y - 1.5], ["C", 1.3, y - 0.75], ["O", 1.3, y]].map(([el, x, at], i) => ({ id: i + 1, el, x, y: at, r: 0.9 })), bonds: [{ id: 11, a: 1, b: 2, order: 1 }, { id: 12, a: 2, b: 3, order: 1 }] } as never, { arrows: [], pluses: [], captions: [] });
+    expect(said((e) => ethanol(e, -6))).toEqual([]);
+    expect(said((e) => ethanol(e, 0))).toEqual(["Cut at the column's edge: a structure."]);
+    expect(said((e) => (ethanol(e, 0), e.state().addCaption("in water", 6, 0)))).toEqual(["Cut at the column's edge: a structure and words."]);
   });
 
   it("is measured with the typefaces its words are set in, for what Export's card says of an SVG", async () => {

@@ -1426,8 +1426,8 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (a MOL or RXN file - one molfile - cannot hold a set's records: what it holds off the page, said not written)
         const notWritten = kind === "mol" || kind === "rxn" ? heldNotWritten(drawn) : null;
         if (notWritten) sayOfWorkspace({ id: `held-not-written ${path}`, title: "Part of the set not written", text: notWritten }, tabId);
-        // (what stands apart from the reaction's arrow, which is no part of the reaction: said not written)
-        const apart = kind === "rxn" ? notInReaction(seenDrawing(drawn)) : null;
+        // (what stands apart from the reaction's arrow, which is no part of the reaction: said not written - of a part, Export's card has said it)
+        const apart = kind === "rxn" && !part ? notInReaction(seenDrawing(drawn)) : null;
         sayNotIn("Not in the RXN file", apart?.said ?? null, { of: tabId });
         // (a quadruple bond, which none of these kinds of file has: how it is written, said)
         if (kind === "mol" || kind === "rxn" || kind === "sdf") quadrupleNoticed(path, quadrupleSaid(drawn, kind === "sdf"), tabId);
