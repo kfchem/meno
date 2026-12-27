@@ -3367,7 +3367,8 @@ same way.
   the next share a core, the one is drawn becoming the other, as a talk draws
   it (`utils/becoming`; docs/PRESENTING.md, *One thing becoming another*): what
   the two share is one drawing all the way, each atom of it going from where it
-  stood to where it stands in the next, turned as one the shorter way round;
+  stood to where it stands in the next, turned as one the shorter way round,
+  a group whose ends change sides turning over about the bond it hangs by;
   what only the first has goes first, and what only the next has comes last, so
   no moment shows an atom with more bonds than it has in either. Records
   sharing too little - or, where what they share does not lie in one place in

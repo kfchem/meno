@@ -4,26 +4,29 @@
  * way and moves, turned as one. What only the first has goes first; then the letters that differ change; then what only the second has
  * comes: so no moment shows more bonds at an atom than one of the two has there, nor an O with its H and a new bond both. A double bond's
  * second line shrinks as what goes, and grows as what comes. The first may be several structures that become the second together: each
- * then goes to its own part of it, turned as one by itself.
+ * then goes to its own part of it, turned as one by itself. A group whose ends change sides turns over about the bond it hangs by, as a
+ * card does (utils/cardsTurned).
  *
  * Both are laid out once, where they stand, and their ink carried from there with their atoms: at the beginning the drawing is the
  * first, at the end the second, line for line. Pure: no clock, no page.
  */
 import { COLORS } from "../../../theme/colors";
-import { circlePoints, labelSetOf, placeLabel, runsPlaces, type Atom as LAtom, type Bond as LBond, type Circle, type Layout, type LayoutOptions, type LineSeg, type Poly, type TextItem, type TextRun, type Under, type Vec2 } from "../../../../lib/chem/layout2d";
+import { circlePoints, labelSetOf, placeLabel, runsPlaces, wedgeNarrowAtom, type Atom as LAtom, type Bond as LBond, type Circle, type Layout, type LayoutOptions, type LineSeg, type Poly, type TextItem, type TextRun, type Under, type Vec2 } from "../../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { fitOnto, fitted, morphAt, unfitted, type Fit } from "../../../../lib/layout/morph";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { atomsShared, drawing, fitsOf, ordersOf, type Part } from "./atomsShared";
+import { cardsOf, heldAt, placeOn, seenOn, type Cards, type Held, type Told } from "./cardsTurned";
 
 /**
  * How a piece of the drawing is there on the way: all of it `stays`; the first's own `goes`, the second's `comes`; letters changed as
  * those go and before these come (`unwritten`, `written`); a double bond's second line that `shrinks` or `grows`; one drawn another way
- * in the second, `over` it as it is there and `under` it until then - never less than whole together; a ring's second lines that only
+ * in the second, `over` it as it is there and `under` it until then - never less than whole together -, or, on what turns over, the one
+ * up to half way (`before`) and the other from there on (`after`); a ring's second lines that only
  * stand at its other bonds, as many always (`from`, `to`); and, of two that share too little, the one that `leaves` and the one that
  * `arrives`.
  */
-type Way = "stays" | "goes" | "comes" | "unwritten" | "written" | "shrinks" | "grows" | "under" | "over" | "from" | "to" | "leaves" | "arrives";
+type Way = "stays" | "goes" | "comes" | "unwritten" | "written" | "shrinks" | "grows" | "under" | "over" | "before" | "after" | "from" | "to" | "leaves" | "arrives";
 
 /** The times of the way, as shares of it: what goes has gone, and what comes begins to. Between them the letters change. */
 export const GONE = 0.4;
@@ -35,8 +38,12 @@ const ramp = (t: number, from: number, to: number) => {
   return u * u * (3 - 2 * u);
 };
 
-function strength(way: Way, t: number): number {
+function strength(way: Way, t: number, u = t): number {
   switch (way) {
+    case "before":
+      return u < 0.5 ? 1 : 0;
+    case "after":
+      return u < 0.5 ? 0 : 1;
     case "goes":
     case "shrinks":
       return 1 - ramp(t, 0, GONE);
@@ -169,6 +176,8 @@ export type Becoming = {
   /** How the second lies on the first - on each of several by itself -, and by which of these each atom of the one, and of the other, goes. */
   fits: readonly Fit[];
   goesBy: { a: readonly number[]; b: readonly number[] };
+  /** What of it turns over on the way, and which atoms with it; null, where nothing does. */
+  cards: Cards | null;
   /** The first's atoms' in the second (`of`, the other way round). */
   back: number[];
   pieces: Piece[];
@@ -187,21 +196,35 @@ function alikeInk(a: unknown, b: unknown): boolean {
 }
 
 /** `a` becoming `b`, each drawn with `opts` as the page is laid out at `zoom`; `said`, as `atomsShared` takes it; `of`, what that gives, where it is known already. */
-export function becomingOf(a: Part, b: Part, opts: LayoutOptions, zoom: number, said?: ReadonlyMap<number, number> | null, of: number[] | null = atomsShared(a, b, said)): Becoming {
+export function becomingOf(a: Part, b: Part, opts: LayoutOptions, zoom: number, said?: ReadonlyMap<number, number> | null, shared: number[] | null = atomsShared(a, b, said)): Becoming {
   const [A, B] = [laidOut(a, opts, zoom), laidOut(b, opts, zoom)];
   const middle = (l: Laid) => {
     const [xs, ys] = [l.atoms.map((p) => p.x), l.atoms.map((p) => p.y)];
     return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
   };
-  const each = of ? a.each : undefined;
-  const fits = of ? fitsOf(drawing(a), drawing(b), of, each) : [fitOnto([middle(B)], [middle(A)])];
+  const each = shared ? a.each : undefined;
+  const [p, q] = [drawing(a), drawing(b)];
+  // (how the second lies on the first with that turned over which lies the other way over in it)
+  const turned = shared && cardsOf(A, B, shared, each, toldApart(A, p), toldApart(B, q), (is, at) => fitsOf({ ...p, atoms: p.atoms.map((x, i) => ({ ...x, ...at[i] })) }, q, is, each));
+  const of = turned ? turned.of : shared;
+  const fits = turned ? turned.fits : of ? fitsOf(p, q, of, each) : [fitOnto([middle(B)], [middle(A)])];
   const back = A.atoms.map(() => -1);
   of?.forEach((i, j) => i >= 0 && (back[i] = j));
   const goesBy = { a: each ?? A.atoms.map(() => 0), b: each ? withBeside(of!.map((i) => (i >= 0 ? each[i] : -1)), B.near) : B.atoms.map(() => 0) };
-  const w: Becoming = { of, a: A, b: B, fits, goesBy, back, pieces: [], still: false, zoom, opts };
+  const w: Becoming = { of, a: A, b: B, fits, goesBy, cards: turned ? turned.cards : null, back, pieces: [], still: false, zoom, opts };
   w.pieces = of ? paired(w, aromaticBonds(a), aromaticBonds(b)) : [...A.pieces.map((x): Piece => ({ way: "leaves", a: x })), ...B.pieces.map((x): Piece => ({ way: "arrives", b: x }))];
   w.still = A.pieces.length === B.pieces.length && A.pieces.every((x, k) => alikeInk(x.ink, B.pieces[k].ink));
   return w;
+}
+
+/** What the atoms and the bonds of a drawing are told apart by, but for where they stand: a bond of a ring whose double bonds are drawn either way as such. */
+function toldApart(l: Laid, d: ReturnType<typeof drawing>): Told {
+  let bonds: Map<string, string> | undefined;
+  const read = () => {
+    const orders = ordersOf(d);
+    return new Map(l.bonds.flatMap((b) => [[b.a1, b.a2], [b.a2, b.a1]].map(([i, j]) => [`${i} ${j}`, `${orders.get(`${i} ${j}`)} ${drawnAs(b)} ${b.color ?? ""} ${b.highlight ?? ""}`] as const)));
+  };
+  return { atom: (i) => JSON.stringify({ ...l.atoms[i], id: 0, x: 0, y: 0 }), bond: (i, j) => (bonds ??= read()).get(`${i} ${j}`) ?? "" };
 }
 
 /** `goes`, of each atom the structure it goes with, with -1 - an atom that comes - as what it is joined to, the nearest. */
@@ -214,7 +237,18 @@ function withBeside(goes: number[], near: readonly (readonly number[])[]): numbe
 
 /** How the atom `i` of the one goes, or of the other; and an owner's: its atom's, its bond's first, its ring's. */
 const fitAt = (w: Becoming, side: "a" | "b", i: number): Fit => w.fits[w.goesBy[side][i]];
-const fitOfOwner = (w: Becoming, side: "a" | "b", o: Owner): Fit => fitAt(w, side, "atom" in o ? o.atom : "join" in o ? o.join : "ring" in o ? o.ring[0] : w[side].bonds[o.bond].a1);
+const atomOf = (w: Becoming, side: "a" | "b", o: Owner): number => ("atom" in o ? o.atom : "join" in o ? o.join : "ring" in o ? o.ring[0] : w[side].bonds[o.bond].a1);
+/** The card of those that turn over an atom of the one, or of the other, is on; -1, on none. */
+const cardAt = (w: Becoming, side: "a" | "b", i: number): number => w.cards?.[side][i] ?? -1;
+/** The cards at `u` of the way (utils/cardsTurned). */
+const heldBy = (w: Becoming, u: number): Held[] => (w.cards ? heldAt(w.cards, w.fits, u) : []);
+/** Where what goes with the atom `i` of the one, or of the other, is by then: what stands at `p` in the first and at `q` in the second, or at one of them where only that has it. */
+const placeBy = (w: Becoming, side: "a" | "b", i: number, held: readonly Held[], p: Vec2 | null, q: Vec2 | null, u: number): Vec2 => {
+  const [card, fit] = [cardAt(w, side, i), fitAt(w, side, i)];
+  if (card < 0) return morphAt(fit, p ?? fitted(fit, q!), q ?? unfitted(fit, p!), u);
+  const { x, y } = placeOn(card, w.cards!, held, fit, p, q, u);
+  return { x, y };
+};
 
 /** A structure's bonds that are of a ring whose double bonds are drawn either way (`ordersOf`), by their atoms' places. */
 function aromaticBonds(p: Part): (a: number, b: number) => boolean {
@@ -226,18 +260,33 @@ function aromaticBonds(p: Part): (a: number, b: number) => boolean {
 }
 
 /** Where each atom of each of the two stands at `u` of the way (0 to 1). */
-function placesAt(w: Becoming, u: number): { a: Vec2[]; b: Vec2[] } {
+function placesAt(w: Becoming, u: number, held = heldBy(w, u)): { a: Vec2[]; b: Vec2[] } {
   const b = w.b.atoms.map((q, j) => {
     const i = w.of?.[j] ?? -1;
-    const fit = fitAt(w, "b", j);
-    return morphAt(fit, i >= 0 ? w.a.atoms[i] : fitted(fit, q), q, u);
+    return placeBy(w, "b", j, held, i >= 0 ? w.a.atoms[i] : null, q, u);
   });
-  const a = w.a.atoms.map((p, i) => (w.back[i] >= 0 ? b[w.back[i]] : rigid(w, { atom: i }, p, u)));
+  const a = w.a.atoms.map((p, i) => (w.back[i] >= 0 ? b[w.back[i]] : placeBy(w, "a", i, held, p, null, u)));
   return { a, b };
 }
 
-/** What takes a point drawn for `owner` from where its drawing stands to where it is at `u`; `turnOf`, how far what it is of is turned by then. */
-function carrier(l: Laid, to: readonly Vec2[], turnOf: (o: Owner) => number): (o: Owner, p: Vec2) => Vec2 {
+/** From `p`, as far as `v` is in the drawing of the one or of the other, as it is by then with the atom `i` of it: turned with the whole, or as its card is seen. */
+type From = (i: number, p: Vec2, v: Vec2) => Vec2;
+function fromBy(w: Becoming, side: "a" | "b", u: number, held: readonly Held[]): From {
+  const turnOf = turnsBy(w, side, u);
+  return (i, p, v) => {
+    const card = cardAt(w, side, i);
+    if (card >= 0) {
+      const s = seenOn(card, w.cards!, held, side, v);
+      return { x: p.x + s.x, y: p.y + s.y };
+    }
+    const turn = turnOf({ atom: i });
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    return { x: p.x + cos * v.x - sin * v.y, y: p.y + sin * v.x + cos * v.y };
+  };
+}
+
+/** What takes a point drawn for `owner` from where its drawing stands to where it is at `u`; `from`, how what is beside an atom goes with it (`fromBy`). */
+function carrier(l: Laid, to: readonly Vec2[], from: From): (o: Owner, p: Vec2) => Vec2 {
   return (o, p) => {
     if ("bond" in o) {
       // (along the bond as it is longer or shorter; across it, as far as it was)
@@ -250,19 +299,16 @@ function carrier(l: Laid, to: readonly Vec2[], turnOf: (o: Owner) => number): (o
       const across = ((p.y - p1.y) * dx - (p.x - p1.x) * dy) / L;
       return { x: q1.x + along * ex - (across * ey) / M, y: q1.y + along * ey + (across * ex) / M };
     }
-    const turn = turnOf(o);
-    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     if ("ring" in o) {
       const n = o.ring.length;
       const mid = (v: readonly Vec2[]) => ({ x: o.ring.reduce((s, i) => s + v[i].x, 0) / n, y: o.ring.reduce((s, i) => s + v[i].y, 0) / n });
       const [m, q] = [mid(l.atoms), mid(to)];
-      const [x, y] = [p.x - m.x, p.y - m.y];
-      return { x: q.x + cos * x - sin * y, y: q.y + sin * x + cos * y };
+      return from(o.ring[0], q, { x: p.x - m.x, y: p.y - m.y });
     }
     const i = "join" in o ? o.join : o.atom;
     const [x, y] = [p.x - l.atoms[i].x, p.y - l.atoms[i].y];
     // (letters, and the marks beside them, are upright at every moment; a join turns with its bonds)
-    return "join" in o ? { x: to[i].x + cos * x - sin * y, y: to[i].y + sin * x + cos * y } : { x: to[i].x + x, y: to[i].y + y };
+    return "join" in o ? from(i, to[i], { x, y }) : { x: to[i].x + x, y: to[i].y + y };
   };
 }
 
@@ -272,16 +318,25 @@ function carrier(l: Laid, to: readonly Vec2[], turnOf: (o: Owner) => number): (o
  * the whole is, on two as the line between them. Null, where they are not all of that one.
  */
 export function standsAt(w: Becoming, side: "a" | "b", u: number): (atoms: readonly number[], p: Vec2) => { at: Vec2; turn: number } | null {
-  const [l, to] = [w[side], placesAt(w, u)[side]];
+  const held = heldBy(w, u);
+  const [l, to] = [w[side], placesAt(w, u, held)[side]];
   const turnOf = turnsBy(w, side, u);
+  const from = fromBy(w, side, u, held);
   return (atoms, p) => {
     const its = atoms.map((id) => l.atoms.findIndex((x) => x.id === id));
     if (!its.length || its.includes(-1)) return null;
     const mid = (v: readonly Vec2[]) => ({ x: its.reduce((s, i) => s + v[i].x, 0) / its.length, y: its.reduce((s, i) => s + v[i].y, 0) / its.length });
     const line = (v: readonly Vec2[]) => Math.atan2(v[its[1]].y - v[its[0]].y, v[its[1]].x - v[its[0]].x);
-    const turn = its.length > 1 ? line(to) - line(l.atoms) : turnOf({ atom: its[0] });
-    const [m, q, cos, sin] = [mid(l.atoms), mid(to), Math.cos(turn), Math.sin(turn)];
+    const [m, q] = [mid(l.atoms), mid(to)];
     const [x, y] = [p.x - m.x, p.y - m.y];
+    if (its.every((i) => cardAt(w, side, i) >= 0 && cardAt(w, side, i) === cardAt(w, side, its[0]))) {
+      // (on a card: where it is seen there, and turned as the way to it from its atom is seen to turn)
+      const at = from(its[0], q, { x, y });
+      const seen = Math.hypot(x, y) > 1e-9 ? Math.atan2(at.y - q.y, at.x - q.x) - Math.atan2(y, x) : turnOf({ atom: its[0] });
+      return { at, turn: its.length > 1 ? line(to) - line(l.atoms) : seen };
+    }
+    const turn = its.length > 1 ? line(to) - line(l.atoms) : turnOf({ atom: its[0] });
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     return { at: { x: q.x + cos * x - sin * y, y: q.y + sin * x + cos * y }, turn };
   };
 }
@@ -346,15 +401,28 @@ const about = (s: Side): Side => ("line" in s.ink ? { ...s, ink: { line: { ...s.
 const drawnAs = (b: LBond) => [b.stereo ?? "none", b.display ?? "plain", !!b.dative, !!b.hydrogen, !!b.coordination].join(" ");
 const PLAIN = "none plain false false false";
 
+/** Whether a bond of both - its places in the one's list and in the other's - is drawn on what turns over: a wedge goes with the atom it is narrow at. */
+function onCard(w: Becoming, inA: number, inB: number): boolean {
+  const on = (side: "a" | "b", b: LBond) => {
+    const wedge = b.stereo === "up" || b.stereo === "down" || b.stereo === "wavy" || b.display === "wedge";
+    const ends = wedge ? [wedgeNarrowAtom(b, new Map([b.a1, b.a2].map((i) => [i, w[side].near[i].length])))] : [b.a1, b.a2];
+    return ends.some((i) => cardAt(w, side, i) >= 0);
+  };
+  const [a, b] = [w.a.bonds[inA], w.b.bonds[inB]];
+  // (one drawn plain in the other says nothing of its own)
+  return drawnAs(a) === PLAIN ? on("b", b) : drawnAs(b) === PLAIN ? on("a", a) : on("a", a) || on("b", b);
+}
+
 /** Each piece of the two drawings by how it is there on the way, those that are the same in both paired. */
 function paired(w: Becoming, inA: (a: number, b: number) => boolean, inB: (a: number, b: number) => boolean): Piece[] {
   const { a: A, b: B, back } = w;
   const of = w.of!;
   const out: Piece[] = [];
-  const end = placesAt(w, 1);
+  const held = heldBy(w, 1);
+  const end = placesAt(w, 1, held);
   // (compared as the second stands: the first's pieces carried there)
-  const at = carrier(A, end.a, turnsBy(w, "a", 1));
-  const there = (s: Side) => carried(s, at, (o, p) => rigid(w, o, p, 1));
+  const at = carrier(A, end.a, fromBy(w, "a", 1, held));
+  const there = (s: Side) => carried(s, at, (o, p) => placeBy(w, "a", atomOf(w, "a", o), held, p, null, 1));
   const group = (l: Laid) => {
     const g = new Map<string, Side[]>();
     for (const s of l.pieces) {
@@ -405,7 +473,8 @@ function paired(w: Becoming, inA: (a: number, b: number) => boolean, inB: (a: nu
     if (!plain) {
       // (drawn the same way and of as many pieces, each stays; else the one way over the other)
       const same = drawnAs(ba) === drawnAs(bb) && its.length === theirs.length;
-      return pairUp(its, theirs, same ? 0.5 * Math.hypot(B.atoms[bb.a1].x - B.atoms[bb.a2].x, B.atoms[bb.a1].y - B.atoms[bb.a2].y) : -1, "under", "over");
+      const [wayA, wayB]: [Way, Way] = onCard(w, k, m) ? ["before", "after"] : ["under", "over"];
+      return pairUp(its, theirs, same ? 0.5 * Math.hypot(B.atoms[bb.a1].x - B.atoms[bb.a2].x, B.atoms[bb.a1].y - B.atoms[bb.a2].y) : -1, wayA, wayB);
     }
     // the lines both have, nearest first; a line more than the other has shrinks to its middle, or grows from it - but
     // in a ring drawn with its double bonds at its other bonds, goes as another comes
@@ -467,15 +536,9 @@ const angleOf = (f: Fit) => Math.atan2(f.sin, f.cos);
 
 /** How far what an owner is of is turned at `u` of the way, from how its own drawing has it. */
 const turnsBy = (w: Becoming, side: "a" | "b", u: number) => (o: Owner) => {
-  const angle = angleOf(fitOfOwner(w, side, o));
+  const angle = angleOf(fitAt(w, side, atomOf(w, side, o)));
   return side === "a" ? -angle * u : angle * (1 - u);
 };
-
-/** Where a point of the first's drawing that is no atom's is, `u` of the way, turned and moved with the whole of what it is of. */
-function rigid(w: Becoming, o: Owner, p: Vec2, u: number): Vec2 {
-  const fit = fitOfOwner(w, "a", o);
-  return morphAt(fit, p, unfitted(fit, p), u);
-}
 
 /** A label's letters, each a text of its own where it is set in the label; what is drawn of it, not set in type (a charge in its circle), none. */
 function lettersOf(s: Side, opts: LayoutOptions): Side[] {
@@ -500,6 +563,23 @@ function lettersOf(s: Side, opts: LayoutOptions): Side[] {
   });
 }
 
+/** Ink of the bond from `p` to `q`, across it `by` as wide as it is drawn, as on a card that turns over about it; never narrower than a line, `half` of whose width is on each side. */
+function narrowed(ink: Ink, p: Vec2, q: Vec2, by: number, half: number): Ink {
+  const l = Math.hypot(q.x - p.x, q.y - p.y);
+  if (l < 1e-9) return ink;
+  const [nx, ny] = [-(q.y - p.y) / l, (q.x - p.x) / l];
+  const at = (v: Vec2): Vec2 => {
+    const off = (v.x - p.x) * nx + (v.y - p.y) * ny;
+    const less = Math.sign(off) * Math.max(Math.abs(off) * by, Math.min(Math.abs(off), half)) - off;
+    return { x: v.x + less * nx, y: v.y + less * ny };
+  };
+  if ("poly" in ink) return { poly: { ...ink.poly, points: ink.poly.points.map(at) } };
+  if ("cap" in ink) return { cap: { ...ink.cap, c: at(ink.cap.c) } };
+  if (!("line" in ink)) return ink;
+  const [a, b] = [at({ x: ink.line.x1, y: ink.line.y1 }), at({ x: ink.line.x2, y: ink.line.y2 })];
+  return { line: { ...ink.line, x1: a.x, y1: a.y, x2: b.x, y2: b.y } };
+}
+
 /** A piece of the drawing as it is at a moment: how strong it is, and how it is there. Its bond or its atom, in the first and in the second. */
 export type Drawn = { ink: Ink; strength: number; way: Way; a?: Owner; b?: Owner };
 
@@ -508,37 +588,39 @@ export type Drawn = { ink: Ink; strength: number; way: Way; a?: Owner; b?: Owner
  * come by then, as they set out and arrive gently (the caller's easing of `t`).
  */
 export function drawnAt(w: Becoming, t: number, u: number): Drawn[] {
-  const to = placesAt(w, u);
-  const [atA, atB] = [carrier(w.a, to.a, turnsBy(w, "a", u)), carrier(w.b, to.b, turnsBy(w, "b", u))];
+  const held = heldBy(w, u);
+  const to = placesAt(w, u, held);
+  const [atA, atB] = [carrier(w.a, to.a, fromBy(w, "a", u, held)), carrier(w.b, to.b, fromBy(w, "b", u, held))];
+  const line = (w.opts.units === "world" ? w.opts.lineWidthPx : w.opts.lineWidthPx / w.zoom) / 2;
   const plain = w.opts.bondColor ?? COLORS.bond;
   const now = new Map<Piece, Ink>();
   const inkOf = (p: Piece): Ink => {
     const kept = now.get(p);
     if (kept) return kept;
-    const a = p.a && carried(p.a, atA, (o, x) => rigid(w, o, x, u));
-    const b =
-      p.b &&
-      carried(p.b, atB, (o, x) => {
-        const fit = fitOfOwner(w, "b", o);
-        return morphAt(fit, fitted(fit, x), x, u);
-      });
+    const a = p.a && carried(p.a, atA, (o, x) => placeBy(w, "a", atomOf(w, "a", o), held, x, null, u));
+    const b = p.b && carried(p.b, atB, (o, x) => placeBy(w, "b", atomOf(w, "b", o), held, null, x, u));
     let ink = a && b ? inkBetween(a, b, u, "text" in a ? (w.opts.labelColor ?? COLORS.label) : plain) : (a ?? b)!;
     if ((p.way === "shrinks" || p.way === "grows") && "line" in ink) {
       const l = ink.line;
       const [mx, my, k] = [(l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2, strength(p.way, t)];
       ink = { line: { ...l, x1: lerp(mx, l.x1, k), y1: lerp(my, l.y1, k), x2: lerp(mx, l.x2, k), y2: lerp(my, l.y2, k) } };
     }
+    if (p.way === "before" || p.way === "after") {
+      const side = p.a ? "a" : "b";
+      const o = (p.a ?? p.b)!.owner;
+      if ("bond" in o) ink = narrowed(ink, to[side][w[side].bonds[o.bond].a1], to[side][w[side].bonds[o.bond].a2], Math.abs(Math.cos(Math.PI * u)), line);
+    }
     now.set(p, ink);
     return ink;
   };
   return w.pieces.map((p) => {
     let ink = inkOf(p);
-    let s = strength(p.way, t);
+    let s = strength(p.way, t, u);
     if (p.ends && "cap" in ink) {
       // (at the end of its line, wherever that is, and as strong as that is)
       const l = p.ends.line;
       ink = { cap: { ...ink.cap, c: spots(inkOf(l))[p.ends.end] } };
-      if (l.way !== "stays") s = strength(l.way, t);
+      if (l.way !== "stays") s = strength(l.way, t, u);
       if (l.way === "shrinks" || l.way === "grows") s = s > 0 ? 1 : 0;
     } else if (p.way === "shrinks" || p.way === "grows") s = s > 0 ? 1 : 0;
     return { ink, strength: s, way: p.way, ...(p.a ? { a: p.a.owner } : {}), ...(p.b ? { b: p.b.owner } : {}) };
