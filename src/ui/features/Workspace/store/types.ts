@@ -907,6 +907,14 @@ export type Molecule3D = Levelled & {
    */
   partsAlone?: true;
   /**
+   * Copies of one conformer are among its frames (workflow/copies): no share
+   * is shown of it, and Populations and Ensemble refuse it, saying why, until
+   * *Remove duplicates* has been over it. "ask": its geometries are new, and
+   * whether copies are among them is still to be measured - no share until it
+   * is, and nothing said.
+   */
+  mayHoldCopies?: true | "ask";
+  /**
    * How it was made, where something made it - its conformers' method and
    * force field - as rows to show, in the words of what made it; and what
    * its energies are (`energies`), where it gave them: the force field's

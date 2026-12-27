@@ -22,6 +22,7 @@ import { angle, dihedral, distance } from "../../../../lib/steps/measure";
 import { LINE_WITHIN, restraintSaid } from "../../../../lib/steps/restraints";
 import type { JobFile } from "../../../../lib/jobs";
 import { BONDS_CHANGED, bondsChanged, changedText } from "../../../../lib/chem/bondsChanged";
+import { ASK_COPIES } from "./copies";
 import { CALC_CARRIED, calcProperties, setEntries, withoutCarried, type SetEntry } from "./entries";
 import { convergedAt, convergedOf, heldSaid } from "./converged";
 import { ASIDE, asks, asksHydrogens, EVERY, SEVERAL, type Open } from "./asked";
@@ -468,13 +469,16 @@ export function sameCompound(entry: Pick<SetEntry, "atoms" | "xyz" | "charge" | 
  * made, nor its stereo labels: those were of the geometry it came with, not
  * of this one - its configurations are perceived anew from its own. Where
  * its bonds or charge changed, none of them: and it says so, in how it was
- * made.
+ * made. And marked, where its coordinates are new, to be asked whether it
+ * is a copy (./copies).
  */
-function keptAnew(entry: SetEntry, xyz: readonly number[], charge?: number | null): Pick<SetEntry, "keep"> {
+function keptAnew(entry: SetEntry, xyz: readonly number[], charge?: number | null): Pick<SetEntry, "keep" | "mayHoldCopies"> {
   const k = entry.keep;
-  if (!k?.drawnFrom && !k?.drawnAs) return {};
-  if (!sameCompound(entry, xyz, charge)) return { keep: { made: { how: [{ label: "Drawing", text: UNLINKED_WHY }] } } };
-  return { keep: { drawnFrom: k.drawnFrom, drawnAs: k.drawnAs, ...(k.centres?.length ? { centres: k.centres } : {}) } };
+  // (its coordinates new: whether it has come to be another's copy is to be asked)
+  const copies = xyz.length === entry.xyz.length && xyz.every((v, i) => v === entry.xyz[i]) ? {} : ASK_COPIES;
+  if (!k?.drawnFrom && !k?.drawnAs) return copies;
+  if (!sameCompound(entry, xyz, charge)) return { ...copies, keep: { made: { how: [{ label: "Drawing", text: UNLINKED_WHY }] } } };
+  return { ...copies, keep: { drawnFrom: k.drawnFrom, drawnAs: k.drawnAs, ...(k.centres?.length ? { centres: k.centres } : {}) } };
 }
 
 /**
@@ -761,7 +765,7 @@ export function passesAsLone(kind: StepKind, noLoneAtom: boolean | undefined, en
  * conformer through *Conformers*; and said so on it, as how it was made.
  */
 export function passedAsLone(kind: StepKind, entry: SetEntry): Worked {
-  const { partOf: _part, ...from } = entry;
+  const { partOf: _part, mayHoldCopies: _copies, ...from } = entry;
   const kept = keptAnew(entry, entry.xyz).keep;
   return {
     ...anewWithoutEnergy(kind === "conformers" ? from : entry),
@@ -921,13 +925,16 @@ export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: re
   // (what Meno's checks set aside, said in how each one kept was made)
   const aside = kept.how?.filter((r) => r.label === "Set aside") ?? [];
   // (a search of its own: all the conformers it found, whole - whatever the entry it began from was a part of)
-  const { partOf: _part, ...from } = entry;
+  const { partOf: _part, mayHoldCopies: _copies, ...from } = entry;
+  // (and every one it made: whether it made one conformer twice is asked - workflow/copies)
+  const copies = frames.length > 1 ? ASK_COPIES : { mayHoldCopies: undefined };
   return frames.map((f, k) => {
     // (each still linked to the structure drawn the entry was made from, where it is still that compound)
     const anew = keptAnew(entry, f, calc?.charge);
     return {
       ...anewWithoutEnergy(from),
       ...anew,
+      ...copies,
       ...(aside.length ? { keep: { ...anew.keep, made: { ...anew.keep?.made, how: [...(anew.keep?.made?.how ?? []), ...aside] } } } : {}),
       number: k + 1,
       xyz: [...f],

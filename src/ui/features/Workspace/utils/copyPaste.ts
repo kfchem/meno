@@ -1108,6 +1108,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(m.conformerSet === true ? { conformerSet: true } : {}),
     ...(m.partOf === true ? { partOf: true as const } : {}),
     ...(m.partsAlone === true ? { partsAlone: true as const } : {}),
+    ...(m.mayHoldCopies === true || m.mayHoldCopies === "ask" ? { mayHoldCopies: m.mayHoldCopies } : {}),
     ...(centresOf(m.centres, n) ? { centres: centresOf(m.centres, n) } : {}),
     ...(biopolymer ? { biopolymer } : {}),
     ...(fileResidues ? { fileResidues } : {}),

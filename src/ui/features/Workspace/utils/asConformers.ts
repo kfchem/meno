@@ -11,6 +11,7 @@
 import type { Molecule3D } from "../store/types";
 import type { Biopolymer } from "../../../../lib/chem/biopolymer";
 import { recordsIn, withEach } from "../../../../lib/chem/entryRecords";
+import { ASK_COPIES } from "../workflow/copies";
 import { frameBondsOf } from "./molecule3d";
 import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/meno";
 import { frameXyz, howUnlike, recordOfSet, setEntries } from "../workflow/entries";
@@ -187,7 +188,8 @@ export function joined(ms: readonly Molecule3D[]): { set: Molecule3D; said: stri
     countMatched(matched, found);
     return found.order.flatMap((j) => xyz.slice(3 * j, 3 * j + 3));
   };
-  const set = { ...framesJoined(ms, asFirst), conformerSet: true as const };
+  // (whether one of them is another's copy is asked: workflow/copies)
+  const set = { ...framesJoined(ms, asFirst), conformerSet: true as const, ...ASK_COPIES };
   if (why != null) return { why: `${JOIN_REFUSED.atoms} ${why}.` };
   const { moved } = matched;
   const said = [...(moved ? [`atoms of ${moved} ${moved === 1 ? "frame" : "frames"} put in the first's order`] : []), ...matchedSaid(matched, "frame", "frames")];
@@ -244,6 +246,7 @@ function framesJoined(ms: readonly Molecule3D[], placed: (m: Molecule3D, xyz: nu
     noEntryWhy: _noEntryWhy,
     partOf: _partOf,
     partsAlone: _partsAlone,
+    mayHoldCopies: _copies,
     title: _title,
     calc: _calc,
     conformerSet: _conformerSet,

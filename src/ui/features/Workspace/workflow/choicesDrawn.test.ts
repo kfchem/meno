@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { AskedQuestion } from "../store/types";
 import { questionOn, readAsked } from "./asked";
+import { questionCard } from "../pageGl/questionCard";
+import { textWidth } from "../pageGl/texts";
 import { ANSWERS, answersHigh, answersLaid, ASKED, ASKED_W, linesOf } from "./askedCard";
 import { choicesDrawn, entryRow, type EntryIn } from "./entryRows";
 import { PX } from "./look";
@@ -56,9 +58,27 @@ describe("a choice that is no SMILES, called and drawn", () => {
     const words = [["aside", "Set aside"]] as const;
     const wide = answersLaid({ pictures: ["m0", "m1"], called: ["Map 1", "Map 2"], wide: true, words });
     const inner = ASKED_W / PX - 2 * ASKED.side;
-    expect(wide.map((a) => [a.x, a.w === inner, a.h, a.called])).toEqual([[0, true, ANSWERS.pair, "Map 1"], [0, true, ANSWERS.pair, "Map 2"], [0, false, ANSWERS.words, undefined]]);
+    expect(wide.map((a) => [a.x, a.w === inner, a.h, a.called])).toEqual([[0, true, ANSWERS.pair, ["Map 1"]], [0, true, ANSWERS.pair, ["Map 2"]], [0, false, ANSWERS.words, undefined]]);
     expect(wide[1].top - wide[0].top).toBe(ANSWERS.pair + ANSWERS.gap);
     expect(answersHigh(linesOf({ pictures: ["m0", "m1"], wide: true, words }))).toBe(wide[2].top + wide[2].h);
     expect(answersLaid({ pictures: ["a", "b"], words }).map((a) => a.x > 0)).toEqual([false, true, false]);
+  });
+
+  it("says a map's changes of bonds whole, on the lines they need: its box as much taller, those under it as much further down", () => {
+    const long = "C1-C2 breaks, C2-O3 forms, C4-C5 double to single, C5-C6 single to double, C6-C7 double to single, C7-H12 forms, O3-H12 breaks";
+    const offered = { pictures: ["m0", "m1"], called: [long, "C1-C2 breaks"], wide: true, words: [["aside", "Set aside"]] as const };
+    const [first, second, words] = answersLaid(offered);
+    expect(first.called!.length).toBeGreaterThan(1);
+    expect(first.called!.join(" ")).toBe(long);
+    for (const l of first.called!) expect(textWidth(l, ANSWERS.size - 1)).toBeLessThanOrEqual(first.w - 2 * ANSWERS.side);
+    expect([first.h, second.h]).toEqual([ANSWERS.pair + (first.called!.length - 1) * ANSWERS.called, ANSWERS.pair]);
+    expect(second.top).toBe(first.top + first.h + ANSWERS.gap);
+    // (drawn: each line under the pair, none cut, all within its box)
+    const row = { key: "q", row: "q", place: 0, there: 1, slot: 0, said: "2 maps", more: answersHigh(linesOf(offered)), out: 1, offered };
+    const card = questionCard({ key: "k", x: 0, y: 0, asks: "Which map?", waiting: 1, of: 1, rows: [row] as never, count: 1, all: { there: 0, more: 0 }, earlier: 0, later: 0, pointed: () => 0 });
+    const lines = card.texts.filter((t) => t.key.includes(":called") && first.called!.includes(t.text));
+    expect(lines.map((t) => t.text)).toEqual(first.called);
+    expect(lines.every((t, k) => k === 0 || t.y < lines[k - 1].y)).toBe(true);
+    expect(words.top).toBe(second.top + second.h + ANSWERS.gap);
   });
 });

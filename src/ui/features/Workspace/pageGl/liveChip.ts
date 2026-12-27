@@ -15,6 +15,7 @@ import { failureSaid, UNREAD_SAID } from "../workflow/failures";
 import { greatest } from "../../../../lib/chem/lists";
 import type { CardGroups } from "../components/PointedCard3D";
 import { FRAMES_CHIP_GAP } from "../utils/molecule3d";
+import { COPIES_SAID, COPIES_WHY } from "../workflow/copies";
 import { CHIP, CHIP_SHUT, chipLine } from "./chips";
 import type { Rect, Region } from "./hits";
 import type { PageIcon } from "./icons";
@@ -208,6 +209,10 @@ export type ChipState = {
   tones?: readonly number[];
   /** Its dot, where its search found what the chemist has not seen (utils/chipSaid `found`): which it tells, how far it has eased in, and whether it is pointed at. */
   mark?: { kind: "lower" | "window"; shown: number; pointed: boolean };
+  /** How far its share has eased in, where it came after the rest: whole, where it does not say. */
+  sharesShown?: number;
+  /** Pointed at, shut, off its dot. */
+  pointedAt?: boolean;
   /** Its widths, eased: shut, opened to its bars, its details - its sides with each. */
   widths: { shut: number; open: number; details: number };
   /** Its words can be clicked to shut it (a set's, opened); it can be clicked to open (a set's shut) or pin (a single geometry's with more to say). */
@@ -358,7 +363,7 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
     for (const [i, l] of m.lines.entries()) runsAt(`said:${i}`, -l.width / 2, y + i * CHIP.line, l.runs);
   } else {
     const line = chipLine(m.runs);
-    line.runs.forEach((r, i) => text(`${i}`, -line.width / 2 + r.from, y, CHIP.line, r.text, CHIP.size, TONE[r.tone], 1));
+    line.runs.forEach((r, i) => text(`${i}`, -line.width / 2 + r.from, y, CHIP.line, r.text, CHIP.size, TONE[r.tone], m.runs[i].share ? (s.sharesShown ?? 1) : 1));
   }
   y += saidH;
   if (s.shuts) regions.push({ key: s.key, part: "said", rect: { x0: box.x0, x1: box.x1, y0: top - P(y), y1: top - P(saidTop) }, z: zBase + 1, cursor: "pointer" });
@@ -401,6 +406,8 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
     if (s.mark.shown > 0.5) regions.push({ key: s.key, part: "mark", rect: { x0: d.x - P(LIVE.markHit / 2), x1: d.x + P(LIVE.markHit / 2), y0: d.y - P(LIVE.markHit / 2), y1: d.y + P(LIVE.markHit / 2) }, z: zBase + 3, cursor: "pointer" });
     if (s.mark.pointed && s.mark.shown >= 1 && !tip) tip = { key: `${s.key}:mark`, text: s.mark.kind === "window" ? OUT_OF_WINDOW : LOWER_FOUND, x: d.x, y: d.y, w: P(LIVE.mark), h: P(LIVE.mark) };
   }
+  // (shut and pointed at, a set with no shares while copies of one conformer may be in it: where they come from - opened, its rows say it)
+  if (s.pointedAt && s.seen && s.read.grown === 0 && c.noShares === COPIES_WHY && !tip) tip = { key: `${s.key}:shares`, text: COPIES_SAID, x: cx, y: at.y - P(FRAMES_CHIP_GAP + height / 2), w: P(width), h: P(height) };
   return { shapes, texts, icons, polys, regions: regionsSeen(), box, heightPx: height, bars: barsAt, slider: sliderAt, ...(tip ? { tip } : {}) };
 
   /** Runs one after another from `x`, their line's top at `top0`. */

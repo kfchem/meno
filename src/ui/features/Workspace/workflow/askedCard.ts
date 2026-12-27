@@ -65,16 +65,22 @@ export const answersHigh = (lines: readonly number[]): number => lines.reduce((s
 
 /** An open row's answers, as they are offered: those to be drawn - each called as `called` says, a stereoisomer nothing; `wide`, one to a line - then those in words; `of`, what is asked, which says what one drawn and called nothing is (asked `drawnNamed`). */
 export type Offered = { of?: AskedQuestion["kind"]; pictures: readonly string[]; words: readonly (readonly [choice: string, name: string])[]; called?: readonly string[]; wide?: boolean };
-/** How tall each line of them is. */
 /** The one answer a question offers, in words, where it has no other: its row's line is that answer, pressed at once - nothing to choose among. */
 export const soleAnswer = (o: Offered | undefined): readonly [choice: string, name: string] | undefined => (o && !o.pictures.length && o.words.length === 1 ? o.words[0] : undefined);
-export const linesOf = (o: Offered): number[] => [...(o.wide ? o.pictures.map(() => ANSWERS.pair as number) : []), ...answerLines(o.wide ? 0 : o.pictures.length, o.words.map(([, name]) => name))];
+/** What one drawn is called, on the lines it needs where it has a line of the card to itself - a map's changes of bonds, whole -, else on one. */
+const calledOn = (o: Offered, i: number): string[] => {
+  const called = o.called?.[i];
+  if (called == null) return [];
+  return o.wide ? wrapText(called, ANSWERS.size - 1, ASKED_W / PX - 2 * ASKED.side - 2 * ANSWERS.side).map((l) => l.text) : [called];
+};
+/** How tall each line of them is. */
+export const linesOf = (o: Offered): number[] => [...(o.wide ? o.pictures.map((_, i) => ANSWERS.pair + Math.max(0, calledOn(o, i).length - 1) * ANSWERS.called) : []), ...answerLines(o.wide ? 0 : o.pictures.length, o.words.map(([, name]) => name))];
 
 /** Where each answer's box lies, all of them open, in the order they are offered: right of the choices' left edge and below their closed row, in page px. */
-export function answersLaid(o: Offered): { choice: string; name?: string; called?: string; x: number; top: number; w: number; h: number }[] {
+export function answersLaid(o: Offered): { choice: string; name?: string; called?: string[]; x: number; top: number; w: number; h: number }[] {
   const lines = linesOf(o);
   const w = (ASKED_W / PX - 2 * ASKED.side - ANSWERS.gap) / 2;
-  const each = [...o.pictures.map((choice, i) => ({ choice, ...(o.called ? { called: o.called[i] } : {}) })), ...o.words.map(([choice, name]) => ({ choice, name }))];
+  const each = [...o.pictures.map((choice, i) => ({ choice, ...(o.called ? { called: calledOn(o, i) } : {}) })), ...o.words.map(([choice, name]) => ({ choice, name }))];
   const alone = o.wide ? o.pictures.length : 0;
   return each.map((a, i) => {
     const [line, right] = i < alone ? [i, 0] : [alone + Math.floor((i - alone) / 2), (i - alone) % 2];

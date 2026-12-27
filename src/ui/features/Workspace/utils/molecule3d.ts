@@ -1,4 +1,5 @@
 import { boltzmann } from "../../../../lib/boltzmann";
+import { COPIES_WHY } from "../workflow/copies";
 import { imaginaryWords } from "../../../../lib/calc/output";
 import { FAILURE_WORDS, failureSaid, RECORD_UNREAD, WHY_SHUT } from "../workflow/failures";
 import { easeInOut, easeOut } from "../../../theme/motion";
@@ -285,9 +286,10 @@ export function populations(energies: readonly number[], degeneracies?: readonly
 /** Why a structure of several parts, each searched alone, has no shares, nor Populations or Ensemble of it (docs/WORKSPACE.md, *A structure of several parts*). */
 export const PARTS_ALONE_WHY = "each part's conformers are its own: no shares of the whole are given";
 
-export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet" | "partOf" | "partsAlone" | "energies" | "degeneracies" | "failed" | "imaginary" | "numbers" | "marksUnread">): number[] | undefined {
+export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet" | "partOf" | "partsAlone" | "mayHoldCopies" | "energies" | "degeneracies" | "failed" | "imaginary" | "numbers" | "marksUnread">): number[] | undefined {
   const n = 1 + (m.frames?.length ?? 0);
-  if (sharesWithheld(m)) return undefined;
+  // (nor while whether copies are among them is still being asked: withheld, and nothing said - workflow/copies)
+  if (m.mayHoldCopies || sharesWithheld(m)) return undefined;
   if (m.shares?.length === n) return m.shares;
   // (shares need every conformer's energy: a frame its file gave none leaves them out - each frame keeping its own)
   return m.conformerSet && !m.partOf && m.energies?.length === n && m.energies.every(Number.isFinite) ? populations(m.energies, m.degeneracies) : undefined;
@@ -296,18 +298,25 @@ export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet
 /** Whether *Paleness by share* is offered on a molecule's menu: its conformers are shown together (`together`), and it has shares for them to be as pale as. */
 export const byShareOffered = (m: Parameters<typeof sharesOf>[0], together: boolean): boolean => together && (m.frames?.length ?? 0) > 0 && !!sharesOf(m);
 
+/** Why *Paleness by share* cannot be, on the menu of a set that would have shares but for the copies among them (workflow/copies): none, where it is offered or where it has none to give - nor while they are asked for. */
+export const byShareWhy = (m: Parameters<typeof sharesOf>[0], together: boolean): string | undefined =>
+  m.mayHoldCopies === true && byShareOffered({ ...m, mayHoldCopies: undefined }, together) ? COPIES_WHY : undefined;
+
 /**
  * Why a conformer set shows no shares: a frame that is no minimum - its
  * optimisation did not converge, or its calculation judged it has an
  * imaginary frequency - whose energy weighed as a minimum's would share
  * out nothing real, named by its number, as *Populations* names one it
  * refuses (workflow/meno `notAllMinima`); or that its file's marks of that
- * did not read (`marksUnread`); or a frame its file gave no energy. None
+ * did not read (`marksUnread`); or a frame its file gave no energy; or that
+ * copies of one conformer are among them (`mayHoldCopies`). None
  * where each frame is one, with its energy.
  */
-export function sharesWithheld(m: Pick<Molecule3D, "frames" | "failed" | "imaginary" | "numbers" | "marksUnread" | "partsAlone"> & Partial<Pick<Molecule3D, "energies">>): string | null {
+export function sharesWithheld(m: Pick<Molecule3D, "frames" | "failed" | "imaginary" | "numbers" | "marksUnread" | "partsAlone" | "mayHoldCopies"> & Partial<Pick<Molecule3D, "energies">>): string | null {
   // (a structure of several parts, each searched alone: one part varied at a time, the rest at their lowest - no compound's population)
   if (m.partsAlone) return PARTS_ALONE_WHY;
+  // (copies of one conformer, each weighed apart: a share of nothing - workflow/copies)
+  if (m.mayHoldCopies === true) return COPIES_WHY;
   // (its file's marks of which frames failed did not read: whether each is a minimum is not known)
   if (m.marksUnread) return `whether each frame finished, and so is a minimum, is not known: ${RECORD_UNREAD} - no shares are given`;
   const n = 1 + (m.frames?.length ?? 0);

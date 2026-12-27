@@ -11,6 +11,8 @@ import { readStructures } from "../../../lib/io/structures";
 import { conformersOffered, framesAlike, joinable, joined, joinKnownNot, joinOffered, lowestFrame, notOneCompound, oneCompound, sameAtomsInOrder } from "./utils/asConformers";
 import { setEntries } from "./workflow/entries";
 import { runMeno } from "./workflow/meno";
+import { copiesAmong, copiesMeasured, withCopiesKnown } from "./workflow/copies";
+import { frameXyz } from "./workflow/entries";
 import { byShareOffered, sharesOf, sharesWithheld } from "./utils/molecule3d";
 import { processFileContent } from "./utils/io";
 import type { Molecule3D } from "./store/types";
@@ -21,9 +23,9 @@ import { chipWide, hasChip } from "./workflow/selectionSet";
 import { xyzFileText } from "./fileActions";
 import { readWorkspace, workspaceText } from "./utils/workspace";
 
-/** Invented water, three frames: each with both O-H joins, the third's energy the lowest. */
+/** Invented water, three frames: each with both O-H joins, the third's energy the lowest; one O-H of each its own, far enough from the others' that no two are one conformer. */
 const block = (comment: string, x: number) => `3\n${comment}\nO 0 0 0\nH ${x} 0 0\nH -0.24 0.93 0\n`;
-const alike = block("E = -76.40 Eh a", 0.96) + block("E = -76.41 Eh b", 0.97) + block("E = -76.42 Eh c", 0.95);
+const alike = block("E = -76.40 Eh a", 0.96) + block("E = -76.41 Eh b", 1.0) + block("E = -76.42 Eh c", 0.92);
 /** The same, its second frame's hydrogen gone 3 Å away: a join broken - a path, not conformers. */
 const broken = block("a", 0.96) + block("b", 3.5) + block("c", 0.95);
 
@@ -45,6 +47,12 @@ function editor() {
     return state().molecules3d[state().molecules3d.length - 1].id;
   };
   return { doc, state, add };
+}
+
+/** A set as the page has it once it has measured whether copies of one conformer are in it (workflow/copiesWatch): its shares come then. */
+function measured<M extends Parameters<typeof withCopiesKnown>[0] & Parameters<typeof frameXyz>[0] & { bonds: { a1: number; a2: number; order: number }[] }>(m: M): M {
+  copiesMeasured(m.frames!, copiesAmong({ atoms: m.atoms, bonds: m.bonds, frames: [frameXyz(m, 0), ...m.frames!] }));
+  return withCopiesKnown(m);
 }
 
 describe("frames taken as conformers, on purpose", () => {
@@ -75,7 +83,8 @@ describe("frames taken as conformers, on purpose", () => {
     expect(state().molecules3d[0].conformerSet).toBe(true);
     expect(state().frames3d[id]).toBe(2);
     // (a conformer set with every energy: shares)
-    expect(sharesOf(state().molecules3d[0])).toHaveLength(3);
+    expect(sharesOf(state().molecules3d[0])).toBeUndefined();
+    expect(sharesOf(measured(state().molecules3d[0]))).toHaveLength(3);
     doc.undo();
     expect(state().molecules3d[0].conformerSet).toBeUndefined();
     doc.redo();
@@ -439,7 +448,7 @@ describe("Join as conformers on a menu open while a large molecule's constitutio
 
 describe("a join keeps what each molecule held of its own geometry", () => {
   /** An invented file of water in two shapes, each frame's comment line its energy and its name. */
-  const file = (lines: [string, string], hx: number) => block(lines[0], hx) + block(lines[1], hx + 0.005);
+  const file = (lines: [string, string], hx: number) => block(lines[0], hx) + block(lines[1], hx + 0.04);
   const opened = async (name: string, text: string): Promise<Omit<Molecule3D, "id">> => ({
     ...((await processFileContent(name, text)).molecules3d![0] as unknown as Molecule3D),
     at: { x: 0, y: 0 },
@@ -448,7 +457,7 @@ describe("a join keeps what each molecule held of its own geometry", () => {
   it("gives each frame its name and energy, shows the lowest with shares; undone each molecule is as it was; redone joined again", async () => {
     const { doc, state, add } = editor();
     const a = add(await opened("one.xyz", file(["E = -76.40 Eh one, made up", "E = -76.41 Eh two, made up"], 0.96)));
-    const b = add({ ...(await opened("two.xyz", file(["E = -76.43 Eh three, made up", "E = -76.42 Eh four, made up"], 0.95))), at: { x: 7, y: 2 } });
+    const b = add({ ...(await opened("two.xyz", file(["E = -76.43 Eh three, made up", "E = -76.42 Eh four, made up"], 0.88))), at: { x: 7, y: 2 } });
     const before = state().molecules3d;
     expect(await state().joinAsConformers([a, b], teller())).toBeNull();
     const m = state().molecules3d[0];
@@ -456,7 +465,7 @@ describe("a join keeps what each molecule held of its own geometry", () => {
     expect(m.frameNames).toEqual(["one, made up", "two, made up", "three, made up", "four, made up"]);
     expect(m.energies).toEqual([-76.4, -76.41, -76.43, -76.42]);
     expect(state().frames3d[a]).toBe(2);
-    expect(sharesOf(m)).toHaveLength(4);
+    expect(sharesOf(measured(m))).toHaveLength(4);
     const runs = setChipRuns({ count: 4, frame: 2, energies: m.energies, names: m.frameNames });
     expect(runs.map((r) => r.text).join("")).toBe("3 / 4three, made up · 0.00 kcal/mol");
     doc.undo();
@@ -495,14 +504,14 @@ describe("a join keeps what each molecule held of its own geometry", () => {
   it("joins two one-frame files into frames with their names and energies, the lowest shown, shares given; undone, two molecules without chips, each holding what it read", async () => {
     const { doc, state, add } = editor();
     const a = add(await opened("w1.xyz", block("E = -76.42 Eh shape one, made up", 0.96)));
-    const b = add({ ...(await opened("w2.xyz", block("E = -76.40 Eh shape two, made up", 0.95))), at: { x: 7, y: 2 } });
+    const b = add({ ...(await opened("w2.xyz", block("E = -76.40 Eh shape two, made up", 0.9))), at: { x: 7, y: 2 } });
     const before = state().molecules3d;
     expect(await state().joinAsConformers([a, b], teller())).toBeNull();
     const m = state().molecules3d[0];
     expect(m.frameNames).toEqual(["shape one, made up", "shape two, made up"]);
     expect(m.energies).toEqual([-76.42, -76.4]);
     expect(state().frames3d[a] ?? 0).toBe(0);
-    const shares = sharesOf(m)!;
+    const shares = sharesOf(measured(m))!;
     expect(shares).toHaveLength(2);
     const runs = setChipRuns({ count: 2, frame: 0, energies: m.energies, names: m.frameNames, populations: shares });
     expect(runs.map((r) => r.text).join("")).toBe(`1 / 2shape one, made up · 0.00 kcal/mol${runs[runs.length - 1].text}`);

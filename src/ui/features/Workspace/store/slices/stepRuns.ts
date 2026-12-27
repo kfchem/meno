@@ -70,6 +70,8 @@ import { comingIntoView } from "../../utils/appear";
 import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
 import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { beside3dSaid } from "../../workflow/beside3d";
+import { copiesMark } from "../../workflow/copies";
+import { copiesMeasuredFirst } from "../../workflow/copiesWatch";
 import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
@@ -426,6 +428,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       };
       if ((stereo || keys) && !(await askedFirst(id, at, 0, asked))) return;
     }
+    // (a step that weighs conformers: whether copies of one are among them, where that is not known yet, measured first off the page's
+    //  thread - workflow/copies `copiesThere` then knows it)
+    const weighed = by !== "meno" ? null : step.kind === "populations" || step.kind === "ensemble" ? input3d : step.kind === "onto-structures" ? inputOf(d, id, "results") : null;
+    const unmeasured = weighed?.molecules.filter((m) => copiesMark(m) === "ask") ?? [];
+    if (unmeasured.length && !(await askedFirst(id, at, 0, (_known, left) => copiesMeasuredFirst(unmeasured, left)))) return;
     if (by === "meno" && step.kind === "repeat") return runRepeat(id, at);
     if (by === "meno" && (step.kind === "duplicates" || (step.kind === "as-conformers" && inputOf(doc.getState(), id)?.holds !== "structures"))) return menoInTurns(id, at);
     if (by === "meno" && step.kind === "atom-map") return menoAtomMap(id, at);

@@ -2608,7 +2608,8 @@ describe("a step that runs a plugin's program", () => {
 /** A page with three conformers of water, energies apart, in a set: wired into As conformers, then Energy window, then Populations - Meno's. */
 function chain() {
   const doc = createWorkspaceDocument();
-  const geo = (k: number) => [0, 0, 0, 0, 0.76 + 0.02 * k, 0.59, 0, -0.76, 0.59];
+  // (each further from the others than copies of one conformer lie: 0.01 A)
+  const geo = (k: number) => [0, 0, 0, 0, 0.76 + 0.06 * k, 0.59, 0, -0.76, 0.59];
   doc.edit("water", (d) =>
     addMolecule3d(d, {
       atoms: [

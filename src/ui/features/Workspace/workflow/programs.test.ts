@@ -284,7 +284,7 @@ describe("what a plugin reads back of a job", () => {
       "made_from.smiles": { value: "O", unit: "none" as const, status: "computed" as const },
     };
     const drawn: SetEntry = { ...WATER, properties, keep: { drawnFrom: [11, 12, 13], drawnAs: "drawn" } };
-    const searched = conformersWorked(drawn, { schema: 1, program: "Sketchkit", atoms: ["O", "H", "H"], frames: [WATER.xyz as number[], [0, 0, 0.02, 0, 0.75, 0.6, 0, -0.75, 0.6]], energies: [-1, -0.99] }, []);
+    const searched = conformersWorked(drawn, { schema: 1, program: "Sketchkit", atoms: ["O", "H", "H"], frames: [WATER.xyz as number[], [0, 0, 0.02, 0, 0.9, 0.4, 0, -0.75, 0.6]], energies: [-1, -0.99] }, []);
     if (isFailure(searched)) throw new Error(searched.why);
     const conformers = resultsOf({ ok: true, holds: "conformers", kept: searched.map((e) => ({ ...e, keep: drawn.keep })), aside: [], said: "" }, "conformers").molecules;
     const optimised = setEntries(conformers.map((m, i) => ({ ...m, id: i + 1, at: { x: 0, y: 0 } })), "conformers").map((e) => {
@@ -294,7 +294,10 @@ describe("what a plugin reads back of a job", () => {
     });
     const mols = resultsOf({ ok: true, holds: "conformers", kept: optimised, aside: [], said: "" }, "conformers").molecules;
     expect(mols.map((m) => [m.drawnFrom, m.drawnAs])).toEqual([[[11, 12, 13], "drawn"]]);
-    const populated = runMeno("populations", setEntries(mols.map((m, i) => ({ ...m, id: i + 1, at: { x: 0, y: 0 } })), "conformers"), "conformers");
+    // (each kept once first: a search's conformers have no shares while copies may be among them - workflow/copies)
+    const once = runMeno("duplicates", setEntries(mols.map((m, i) => ({ ...m, id: i + 1, at: { x: 0, y: 0 } })), "conformers"), "conformers");
+    if (!once.ok) throw new Error(once.said);
+    const populated = runMeno("populations", once.kept as SetEntry[], "conformers");
     if (!populated.ok) throw new Error(populated.said);
     const shared = resultsOf(populated, "populations").molecules;
     expect(shared.map((m) => [m.drawnFrom, m.drawnAs, m.shares?.length])).toEqual([[[11, 12, 13], "drawn", 2]]);

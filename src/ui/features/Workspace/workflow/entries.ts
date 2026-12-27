@@ -5,6 +5,7 @@
  * set that is; and its entries, each a structure with what has been found of
  * it.
  */
+import { copiesMark, copiesThere, COPIES_SAID } from "./copies";
 import { FAILURE_WORDS, RECORD_UNREAD, UNREAD_STATE, type Failure } from "./failures";
 import { convergedOf, type Converged } from "./converged";
 import { COORDINATION_BOND, type ParsedAtom, type ParsedBond } from "../../../../lib/chem/molecule";
@@ -871,6 +872,8 @@ export type SetEntry = {
   partOf?: true;
   /** It is a conformer of a structure of several parts, each searched alone (`Molecule3D.partsAlone`): never weighed as one compound's (`PARTS_ALONE_REFUSED`). */
   partsAlone?: true;
+  /** Copies of one conformer are among its compound's (`Molecule3D.mayHoldCopies`): never weighed (`notWeighed`) until *Remove duplicates* has been over them. "ask": whether they are is not measured yet. */
+  mayHoldCopies?: true | "ask";
   /**
    * What the calculation it was read from says - the program, the method
    * its energy is of - and what its molecule keeps besides (`keptOf`): the
@@ -1226,6 +1229,7 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
     };
     const keep = keptOf(m);
     // (what its calculation read is of one geometry - its last: an earlier frame carries the calculation without it)
+    const copies = copiesMark(m);
     const calcBefore = m.calc ? (({ results: _r, imaginary: _i, ...rest }) => rest)(m.calc) : undefined;
     // (those asked for - Take frames' - else a path's last frame alone; an opened optimisation or scan, the frames it converged on)
     const taken = frames ? frames(m) : m.path ? [n - 1] : (m.entryFrames ?? Array.from({ length: n }, (_, k) => k));
@@ -1250,6 +1254,7 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
         ...(properties && Object.keys(properties[f]).length ? { properties: properties[f] } : {}),
         ...(m.partOf ? { partOf: true as const } : {}),
         ...(m.partsAlone ? { partsAlone: true as const } : {}),
+        ...(copies ? { mayHoldCopies: copies } : {}),
         ...(m.calc ? { calc: f === calcFrame(m, n) ? calcOfFrame(m.calc, f, n) : calcBefore } : {}),
         ...(m.failed?.[f] ? { failed: m.failed[f]! } : {}),
         ...(m.converged?.length === n && m.converged[f] ? { converged: m.converged[f]! } : {}),
@@ -1758,3 +1763,14 @@ export function heldOwn(page: Page, set: WorkflowSet): string | undefined {
 
 /** Why a step that weighs a set's frames as one compound's conformers - Populations, Ensemble - refuses those of a structure of several parts, each searched alone (`SetEntry.partsAlone`): one part varied at a time, the rest at their lowest, its shares would be of nothing. */
 export const PARTS_ALONE_REFUSED = "A structure of several parts, each searched alone: each part's conformers are its own, and no shares of the whole are given";
+
+/** Why entries are not weighed as one compound's conformers - by Populations, by Ensemble: each part of theirs searched alone, or copies of one conformer among them (workflow/copies) - measured here, where the page has not yet. None where they are. */
+export const notWeighed = (entries: readonly SetEntry[]): string | null => (entries.some((e) => e.partsAlone) ? PARTS_ALONE_REFUSED : copiesThere(entries) ? COPIES_SAID : null);
+
+/** Entries that were weighed (`notWeighed`): no copy among them, so none marked. */
+export const weighedOnce = (entries: readonly SetEntry[]): SetEntry[] =>
+  entries.map((e) => {
+    if (!e.mayHoldCopies) return e;
+    const { mayHoldCopies: _asked, ...once } = e;
+    return once;
+  });

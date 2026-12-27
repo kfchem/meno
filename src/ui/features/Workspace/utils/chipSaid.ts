@@ -16,7 +16,7 @@ export function share(p: number): string {
 }
 
 /** A run of what a chip says: its words, its tone - quiet (grey), ink (black) or attention - and, before it, room (`gapPx`), and the most it is drawn wide, cut past it (`mostPx`) and never broken across lines. */
-export type SaidRun = { text: string; tone: "quiet" | "ink" | "attention"; gapPx?: number; mostPx?: number };
+export type SaidRun = { text: string; tone: "quiet" | "ink" | "attention"; gapPx?: number; mostPx?: number; /** Its share, which may come after the rest (workflow/copies). */ share?: true };
 
 /** What the page's tip says over a set's chip's dot, where, since a conformer was picked, a later round of its search found a conformer lower than the lowest it had: pressed, the dot shows the lowest (docs/WORKSPACE.md, *As its search goes on*). */
 export const LOWER_FOUND = "Lower conformer found";
@@ -77,7 +77,7 @@ export function setChipRuns(c: SetChip): SaidRun[] {
     const said = at != null ? (c.fromStart && above[0] != null ? `ΔE ${aboveText(at - above[0])} from its start` : aboveText(at)) : noneSaid(bars, told);
     runs.push({ text: ` · ${said}`, tone: "ink" });
   }
-  if (c.populations?.[told] != null) runs.push({ text: ` · ${share(c.populations[told])}`, tone: "ink" });
+  if (c.populations?.[told] != null) runs.push({ text: ` · ${share(c.populations[told])}`, tone: "ink", share: true });
   if (marks) runs.push({ text: ` · ${marks}`, tone: "attention" });
   return runs;
 }

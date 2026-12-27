@@ -1302,8 +1302,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   two hydrogens beside a stereocentre, count as alike: which of them moves is
   not asked. The card, *Which map?*, shows one pair to a line, each atom with
   its map number, called by the bonds the map changes, each with its atoms'
-  map numbers beside it (*C-O (2-12) formed*), then *Every map*, one
-  of each choice, and *Set aside*. A side that waits is in no exit and not
+  map numbers beside it (*C-O (2-12) formed*) - whole, on the lines they
+  need, their box as much taller -, then *Every map*, one of each choice, and *Set aside*. A side that waits is in no exit and not
   counted among those mapped; one answered says which map of how many and who
   chose it (`map_chosen`), and keeps the numbers the card showed. A
   conformer goes in one compound with the first of its compound whose map
@@ -2101,6 +2101,51 @@ conformers given, part of a search"), and which energy (*Which energy*,
 above). (Until
 2026-10-21 Meno showed shares worked out again over what these steps
 kept.)
+
+**No shares while copies are there** (the maintainer's ruling). One
+conformer several times in a set, each copy weighed apart, would have a
+share for each time it was found, which says how the search went and not
+how much of it there is. So while copies of one conformer are in a set, no
+share of it is given; its shares come after *Remove duplicates*. A set with
+no copies has nothing to take out, and its shares are shown - a program's
+own populations as it gave them.
+
+Whether copies are there is measured, wherever the set comes from. A set of
+conformers whose geometries are new to the page is marked to be asked of
+(`mayHoldCopies: "ask"`): a search's, an optimisation's or that of any step
+that moves atoms, frames taken as conformers, single molecules put together
+as conformers, those kept or chosen from a set with copies, and every set
+of a file of an older form (docs/FILE-IO.md). The page measures it by
+itself, off its drawing thread (workflow/copiesWatch), by the measure of
+*Remove duplicates* - all atoms within 0.01 Å RMSD (workflow/sameConformer) -
+and ends at the first two alike (workflow/copies `copiesAmong`; 5,000
+conformers of 62 atoms with no copies among them, half of them mirror images
+of the others: 0.14 s, measured). Copies there: the mark is `true`; none: it
+goes. The answer is learnt of the document and not done to it: no step to
+undo, the past states with it, the workspace as saved as it was. It holds
+for the frames it was measured of and no others: two conformers optimised
+into one after *Remove duplicates* have no share until it is run again. What
+*Remove duplicates* keeps is not asked of (compared in each value of a
+property, only where all of a compound's conformers have one value: else a
+conformer may be there once for each). The page's own 3D structure keeps
+each conformer once as it is made, and has no mark.
+
+Until the answer is there no share is given and nothing is said of copies;
+then the share eases in. A step that weighs a set still to be asked of
+measures it first, by the same function, and refuses it only for copies it
+finds: a search wired to *Populations* runs through where it made each
+conformer once. While copies are there, each place asks the one rule
+(workflow/copies) and says the same words, "copies of one conformer are
+among these: shares come after Remove duplicates":
+- the set's chip says its number and energy alone ("1 / 100 · 0.00
+  kcal/mol"), the page's tip over it says why, shut, and its details,
+  opened, and its Copy; *Copy energies* has no column of shares;
+- a set's table keeps its column of shares, empty, and the column's head
+  says why in its tip;
+- *Paleness by share* is on the menu, not to be chosen, saying why;
+- *Populations* and *Ensemble energy* refuse the set, saying why;
+- *3D results onto structures* gives no share among isomers where the
+  conformers of one of them are such a set, saying why in its place.
 
 Meno's own steps take no time to speak of and are done at once, all but
 Remove duplicates (2026-10-14) and As conformers. Thousands of conformers
@@ -5071,8 +5116,10 @@ is the decimal mark; one column's name may hold a semicolon) - read as
 RFC 4180 has it (quoted fields may hold the delimiter, line breaks and
 doubled quotes); a byte-order mark before it is left out.
 - The first line names the columns, each with its unit in brackets:
-  "energy (kcal/mol)", "T [K]", "count (none)". A unit Meno's units table
-  does not know is said, and its column is read as text.
+  "energy (kcal/mol)", "T [K]", "count (none)". Whatever else a bracket
+  holds - a unit Meno's units table does not have, a share, a compound's
+  number - is the column's name, whole: "Time (h)", "yield (%)", "ee [%]",
+  "Ligand (2a)"; its cells say whether it is of numbers.
 - A column is of numbers where its header gives a unit, or where every
   cell it has reads as one; of true or false where every one says so;
   else of text - and where some of its cells are numbers, why ("read as

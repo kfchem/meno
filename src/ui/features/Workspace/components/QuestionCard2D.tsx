@@ -117,7 +117,7 @@ export function ChoiceButtons({ label, offered, chosen, at, onShut, onPick, onPo
     <div style={onLayer(at.x, at.y)} onPointerDown={(e) => e.stopPropagation()}>
       <button aria-label={label} aria-expanded onClick={onShut} {...button("line", { x: 0, top: -ASKED.choice, w: ASKED_W / PX - 2 * ASKED.side, h: ASKED.choice })} />
       {answersLaid(offered).map(({ choice, name, called, ...box }, i) => (
-        <button key={choice} aria-label={name ?? called ?? drawnNamed(offered.of, i, offered.pictures.length)} aria-current={choice === chosen || undefined} onClick={() => onPick(choice)} {...button(i, box)} />
+        <button key={choice} aria-label={name ?? called?.join(" ") ?? drawnNamed(offered.of, i, offered.pictures.length)} aria-current={choice === chosen || undefined} onClick={() => onPick(choice)} {...button(i, box)} />
       ))}
     </div>
   );

@@ -93,7 +93,7 @@ ORグループのある構造式（2つの立体異性体のどちらか一方�
 ## エネルギー {#energies}
 
 - 「Energy window」は、エネルギーを持つ配座のセット、または分子を受け取ります。最も低いエネルギーから「Within」に入力した値（kcal/mol）以内のエントリーを主出力に、それより高いエントリーを理由を付けて「Outside it」出力ポートに振り分けます。基準とする最低値は「From the lowest in」で選びます。「Each compound」（化合物ごと）か、「Each value of a property」（「The property」で指定。たとえば経路ごと、生成物ごと）です。「Within」の入力欄は値を入力するまで空欄で、下に説明が表示されます。
-- 「Populations」は、配座のセットの各配座に、化合物内でのボルツマン分布による存在比を、「At」の温度（K）で求めて付けます。
+- 「Populations」は、配座のセットの各配座に、化合物内でのボルツマン分布による存在比を、「At」の温度（K）で求めて付けます。同じ配座がセットに複数含まれている間は、「Populations」と「Ensemble energy」は実行できず、セットのチップにも存在比は表示されません。先に「Remove duplicates」で重複を除いてください。重複のないセットでは、この操作は必要ありません。
 - 「3D results onto structures」は、3D構造で求めた結果を、その元になった構造式に戻します。構造式を「Structures」に、配座のセットを「3D results」につなぎます。各構造式には、セット内の配座の数、最も低いエネルギーの値、「Shares at」の温度での同じ分子式の構造式の中での割合が付きます。除外される構造式はありません。
 - 「Barrier」は、各鞍点に、出発点からの障壁の高さ（kcal/mol）を書き込みます。「Saddle points」と「Starts」をつなぎます。「Of」は「Free energy G」か「Electronic energy E」で、「G is」にはGを持つプロパティの名前を書きます。「Rotational symmetry」は「As each program read it」か「Left out (σ = 1 on both sides)」です。「Pairs」は「In order」「Each with each」、または「Matched on」（「Property」で指定）です。鞍点は虚振動を1つだけ持つ収束した構造、出発点は収束した最適化の結果である必要があります。そうでない場合、鞍点は理由を付けて「Failed」出力ポートに送られます。
 - 「Number」は入力を受け取らず、数値を1つ出力します。「Number」は「Standard state, 1 atm to 1 mol/L」か「Typed」です。「Standard state, 1 atm to 1 mol/L」は、標準状態を1 atmから1 mol/Lに変えるときの自由エネルギーの項で、「At」の温度で求めます。「Typed」では「Value」と「Unit」を入力します。

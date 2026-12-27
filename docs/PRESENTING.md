@@ -49,7 +49,8 @@ page; a talk is a way through it.
   Gone while a talk is given, and never in a picture of the page. A number
   being dragged onto another slide is at its own size.
 - **Made** round what is selected (the selection's menu, *Slide around
-  these*: as wide as it needs, a little room about it; a set of a workflow,
+  these*: as wide as it needs, a little room about it, the orbitals on it
+  held whole as in an export's picture; a set of a workflow,
   a table's too, by its frame, a step by its card - `utils/roomSelected.ts`,
   for a print frame and a box round them as well), or from Quick Add
   (*Scheme*, *Slide*: a slide of what is seen, a little in from its edges - or, its middle

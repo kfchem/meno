@@ -3339,7 +3339,9 @@ Both go together, because both touch every layer.
   the space between two letters' tops stops nothing (IUPAC GR-2.1.5: a
   bond comes close to its label without touching its letters). Where the
   labels at a bond's two ends would leave less than a third of it seen,
-  that rule stands over the clearance (`BOND_SEEN_LEAST`, docs/LAYOUT-2D.md).
+  that rule stands over the clearance (`BOND_SEEN_LEAST`, docs/LAYOUT-2D.md),
+  save for the lines of a multiple bond between two metals, which always end
+  at the letters.
   The page, a copied picture and a saved picture draw the same ends.
 - **Units.** Every length can be given in points or as a fraction of the bond
   length, whichever the user prefers.
@@ -6230,8 +6232,9 @@ All hover-based, as above.
     are wider than the words are made; a word wider than that broken at
     their edge - after a hyphen, a comma or a closing bracket, or before an
     opening one, where one fits, as a chemical name is broken (the
-    maintainer, 2026-10-13) - the comma after a closing bracket stays with
-    it: "(5 mol%)," begins no line with its comma. A formula is broken only where nothing else
+    maintainer, 2026-10-13). No line begins with a comma, a stop, a colon or
+    a closing bracket, in a caption, in a table's cell or at an arrow: it
+    stays with the letter before it, as in "(5 mol%),". A formula is broken only where nothing else
     fits, a comma or a slash beside it first: at a bracket or between its
     groups, the outermost first (Pd | (OAc)2, K2 | CO3, BF3· | OEt2), in a
     group only where that alone does not fit. Each part is set as it is in

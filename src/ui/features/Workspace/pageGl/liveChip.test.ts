@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { COPIES_WHY } from "../workflow/copies";
 import { colourHex, COLORS } from "../../../theme/colors";
 import type { ChipFacts } from "../utils/chipSaid";
 import { FRAMES_CHIP_GAP } from "../utils/molecule3d";
@@ -354,5 +355,21 @@ describe("a press on a chip", () => {
     expect(chipPressed({ ...at, single: true }, "chip")).toEqual({ expanded: false, pinned: false, fold: false });
     // (a press on its bars or its slider shows a frame, and neither pins it nor opens it)
     for (const part of ["bars", "slider"]) expect(chipPressed({ ...at, single: true, hasMore: true }, part), part).toEqual({ expanded: false, pinned: false, fold: false });
+  });
+});
+
+describe("a set whose copies of one conformer may be there", () => {
+  const at = { x: 0, y: 0 };
+  const c: ChipFacts = { count: 100, frame: 0, conformers: true, energies: Array.from({ length: 100 }, () => -1), noShares: COPIES_WHY };
+  it("says in the page's tip, shut and pointed at, that shares come after Remove duplicates - and nothing of the kind otherwise", () => {
+    expect(liveChip(state(c, { pointedAt: true }), at, VIEW).tip?.text).toBe("Copies of one conformer are among these: shares come after Remove duplicates");
+    expect(liveChip(state(c), at, VIEW).tip).toBeUndefined();
+    expect(liveChip(state({ ...c, noShares: undefined }, { pointedAt: true }), at, VIEW).tip).toBeUndefined();
+    // (its share, come after the rest, eases in alone)
+    const eased = liveChip(state({ ...c, noShares: undefined, populations: Array.from({ length: 100 }, () => 0.01) }, { sharesShown: 0.4 }), at, VIEW).texts;
+    const seen = (what: RegExp) => eased.find((t) => what.test(t.text))!.opacity!;
+    expect(seen(/%/) / seen(/kcal/)).toBeCloseTo(0.4, 10);
+    // (opened, its rows say it)
+    expect(liveChip(state(c, { pointedAt: true, read: { grown: 1, shown: 1 } }), at, VIEW).tip).toBeUndefined();
   });
 });

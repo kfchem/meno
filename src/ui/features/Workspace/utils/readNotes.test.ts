@@ -146,14 +146,14 @@ describe("a conformer that does not read", () => {
   });
 
   it("whose marks did not read is saved so and opened again whole - its frames still not taken for minima by any step or its chip", () => {
-    const opened = readWorkspace(workspace({ molecules3d: [molecule(0, { frames: [frame(0.01)], energies: [-1, -2], conformerSet: true, failed: [null] })] }))!;
+    const opened = readWorkspace(workspace({ molecules3d: [molecule(0, { frames: [frame(0.1)], energies: [-1, -2], conformerSet: true, failed: [null] })] }))!;
     const doc = createWorkspaceDocument();
     const store = createEditorStore(doc);
     connectStoreToDocument(store, doc);
     store.getState().pasteModel({ atoms: [], bonds: [], molecules3d: opened.drawn.molecules3d! });
     const again = readWorkspace(workspaceText(store.getState()))!;
     const [m2] = again.drawn.molecules3d!;
-    expect(m2).toMatchObject({ atoms, frames: [frame(0.01)], energies: [-1, -2], conformerSet: true, marksUnread: true });
+    expect(m2).toMatchObject({ atoms, frames: [frame(0.1)], energies: [-1, -2], conformerSet: true, marksUnread: true });
     // (said once, as it was first read: saved, it reads as kept)
     expect(again.leftOut ?? {}).toEqual({});
     const entries = setEntries([{ ...m2, id: 1 } as Molecule3D], "conformers");
@@ -164,7 +164,9 @@ describe("a conformer that does not read", () => {
       expect(out.said, kind).toContain(MARKS_UNREAD);
     }
     expect(sharesOf(m2)).toBeUndefined();
-    expect(sharesOf({ ...m2, marksUnread: undefined })).toHaveLength(2);
+    // (nor, a file being read, before copies are looked for among them)
+    expect(sharesOf({ ...m2, marksUnread: undefined })).toBeUndefined();
+    expect(sharesOf({ ...m2, marksUnread: undefined, mayHoldCopies: undefined })).toHaveLength(2);
   });
 
   it("is counted with the frames its file left out, and said", () => {

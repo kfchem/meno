@@ -33,6 +33,7 @@ import { mapOnto, type BondChangeRow } from "../../../../lib/chem/reactionMap";
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { atomsOfRows, type Table } from "../../../../lib/table";
 import { displacedEntry } from "../../../../lib/steps/vibrations";
+import { ASK_COPIES } from "./copies";
 import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
 import { countMatched, entryPlaced, entryRenumbered, matchedSaid, noneMatched, numberedAnew, orderedLike } from "./renumbered";
 import { asks, MAPS, nothingAsked, SEVERAL } from "./asked";
@@ -986,7 +987,7 @@ export function displacedSet(entries: readonly SetEntry[], holds: Holds3D, o: { 
     }
     if (r.said) notes.add(r.said);
     const made = setEntryOfEntry(r.entry, { compound: e.compound, number: e.number }, e);
-    if (made) kept.push(made);
+    if (made) kept.push({ ...made, ...ASK_COPIES });
   });
   const line = [`${holds === "conformers" ? plural(kept.length, "frame") : plural(kept.length, "entry", "entries")} displaced`];
   if (aside.length) line.push(`${aside.length} not displaced`);

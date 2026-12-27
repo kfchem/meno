@@ -11,6 +11,7 @@
 import { arrangementsUntold, savedUnmarked } from "./arrangementsUntold";
 import { arrowsDrawnOut } from "./arrowsDrawnOut";
 import { cageCentresMarked } from "./cageCentresMarked";
+import { conformersAsked } from "./conformersAsked";
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
 import { electronsAsRelations } from "./electronsAsRelations";
 import { electronsOfMetals } from "./electronsOfMetals";
@@ -48,8 +49,8 @@ const ELECTRONS_MARKED: Step = [electronsAsRelations, savedUnmarked];
  */
 const FROM_0_1_37: Step = [cageCentresMarked, groupsBoundAsDrawn, electronsOfMetals];
 
-/** Each arrow's atom map of its own structures, and each arrow as long as its words drew it: marked, for the page that opens it. */
-const ARROWS_MARKED: Step = [mapsOfEarlierForm, arrowsDrawnOut];
+/** Each arrow's atom map of its own structures, each arrow as long as its words drew it, and each set of conformers copies may be in: marked, for the page that opens it. */
+const MARKED_TO_READ: Step = [mapsOfEarlierForm, arrowsDrawnOut, conformersAsked];
 
 /**
  * Each kind's forms: the first a file of it may be in - a file that says no form is in it - and the converters, in order, each step from
@@ -65,13 +66,14 @@ export const FORMS: Readonly<Record<SavedKind, { readonly first: number; readonl
     // on a carbon a metal has it of, bound face-on;
     // 6 to 7: what the file leaves unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H
     // drawn on it, said to be so (a file of form 2 or before marked none of those it drew: said as it leaves that form); 7 to 8: each
-    // arrow's atom map of its own structures, and each arrow as long as it is drawn
-    converters: [setsFoundFromFrames, ELECTRONS_MARKED, conversationToolsAsOneTable, numbersAsKinds, FROM_0_1_37, arrangementsUntold, ARROWS_MARKED],
+    // arrow's atom map of its own structures, each arrow as long as it is drawn, and whether copies of one
+    // conformer are in a set of them
+    converters: [setsFoundFromFrames, ELECTRONS_MARKED, conversationToolsAsOneTable, numbersAsKinds, FROM_0_1_37, arrangementsUntold, MARKED_TO_READ],
   },
   // 1 to 2: electron-pushing arrows as relations; 2 to 3: atom numbers as kinds; 3 to 4, from what version 0.1.37 wrote: a cage's
   // stereocentre on a ring that looks flat, then a group under a label and an electron a metal has, as a workspace's; 4 to 5: what it leaves unsaid of the arrangement
-  // round such a centre; 5 to 6: each arrow's atom map of its own structures, and each as long as it is drawn
-  [RECORD]: { first: 1, converters: [ELECTRONS_MARKED, numbersAsKinds, FROM_0_1_37, arrangementsUntold, ARROWS_MARKED] },
+  // round such a centre; 5 to 6: each arrow's atom map of its own structures, and each as long as it is drawn, and whether copies are in a set of conformers
+  [RECORD]: { first: 1, converters: [ELECTRONS_MARKED, numbersAsKinds, FROM_0_1_37, arrangementsUntold, MARKED_TO_READ] },
 };
 
 /** The form a kind is written in by this Meno. */

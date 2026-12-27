@@ -8,7 +8,11 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { cardHighOf } from "../workflow/kinds";
 import { CARD_W } from "../workflow/look";
 import { addStep, addTableSet } from "../workflow/model";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { flattenedCurve } from "../../../../lib/chem/shapes";
+import { editorLayoutOptions } from "../layoutOptions";
 import { selectedBox } from "./extent";
+import { orbitalShapes } from "./orbitals";
 import { roomSelected } from "./roomSelected";
 
 function page() {
@@ -20,7 +24,7 @@ function page() {
   const st = () => store.getState();
   st().addBondedPair({ x: -4, y: 0 }, { x: -2, y: 0 });
   st().clearSel();
-  return { st, room: () => roomSelected(st(), styleOf(st().docStyle)) };
+  return { st, store, room: () => roomSelected(st(), styleOf(st().docStyle)) };
 }
 
 it("what is put round what is selected takes a table's room, and a step's: alone, and with what is drawn", () => {
@@ -50,4 +54,27 @@ it("a slide, a print frame and a box round what is selected are all put round th
     const from = text.indexOf(`          ${row}={`);
     expect([row, /\b(roomSelected|selectedBox)\(/.exec(text.slice(from))?.[1]]).toEqual([row, "roomSelected"]);
   }
+});
+
+it("holds the orbitals on what is selected: a p orbital's lobes over and under a bond are in the slide round it, as in an export's picture", () => {
+  const { st, store, room } = page();
+  const { atoms, bonds } = st().model;
+  const pick = (ids: number[]) => store.setState({ sel: { atoms: new Set(ids), bonds: new Set() } });
+  pick(atoms.map((a) => a.id));
+  const bare = room()!;
+  st().addOrbitals("pi", [{ bond: bonds[0].id }]);
+  st().addOrbitals("p", [{ atom: atoms[0].id }]);
+  pick(atoms.map((a) => a.id));
+  const opts = editorLayoutOptions(styleOf(st().docStyle));
+  const edges = orbitalShapes(st().relations, st().model.atoms, st().model.bonds, { texts: [] }, opts, opts.fontPx, NOMINAL_BOND_LENGTH).map((o) => o.lobes.flatMap((l) => flattenedCurve(l.curve)));
+  expect(edges).toHaveLength(2);
+  const ys = edges.flat().map((p) => p.y);
+  const b = room()!;
+  // (each lobe's edge and half its line in the room; without them it was the bond's alone)
+  expect(b.y1).toBeCloseTo(Math.max(...ys) + opts.lineWidthPx / 2, 6);
+  expect(b.y0).toBeCloseTo(Math.min(...ys) - opts.lineWidthPx / 2, 6);
+  expect(b.y1 - bare.y1).toBeGreaterThan(0.3);
+  // (one on atoms that are not selected is not counted)
+  pick([atoms[1].id]);
+  expect(room()!.y1).toBeLessThan(b.y1 - 0.3);
 });

@@ -5,6 +5,7 @@ import { connectStoreToDocument, createEditorStore } from ".";
 import { addMolecule3d, createWorkspaceDocument, schemeOf } from "../document";
 import { molecules3dIn } from "../utils/selection";
 import { readRecord, recordText } from "../utils/copyPaste";
+import { menuWords } from "../../../../lib/doc/stepWords";
 import { linkOf, signatureOf } from "../utils/drawnLink";
 import type { CalcInfo } from "../../../../lib/calc/output";
 import type { Turn3D } from "./types";
@@ -324,7 +325,8 @@ describe("molecules in 3D and their drawings", () => {
       { m: { ...water, at: { x: 14, y: 0 } }, turn: [0, 1, 0, 0], from: { x: 1, y: 1 } },
     ]);
     expect(ids).toEqual([3, 4]);
-    expect(doc.history().undoLabel).toBe("make 3D structures");
+    expect(doc.history().undoLabel).toBe("make 2 3D structures");
+    expect(menuWords(doc.history().undoLabel)).toBe("2 structures in 3D");
     expect(state().turns3d[4]).toEqual([0, 1, 0, 0]);
     expect(state().rising3d[4].start).toBeGreaterThan(state().rising3d[3].start);
     state().risen3d(3);
