@@ -386,7 +386,10 @@ model could ask the person instead.
   set, and one step of the page's history, kept under a key of its own.
   It never joins the person's edits, before or after.
 - **Who made it.** Every edit says who made it, and the history keeps it,
-  so that an undo says *Undo: the conversation's 3 structures and a step*.
+  and its step is called by what the set did, as the card counts it: the
+  menu says *Undo Put down 3 structures and a step*, the history's list and
+  the button's tip whose it is besides (*Put down a structure, by a session
+  outside Meno*). One session or conversation is called as another is.
 - **Kept or discarded.** The change set is shown on the page and in the
   column, with *Keep* and *Discard*. *Discard* takes it back, whatever was
   done since outside its conversation's own frame (*Keep and Discard*);

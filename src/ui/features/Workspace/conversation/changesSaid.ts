@@ -138,6 +138,12 @@ const RELATION_NOUN: Record<string, readonly [string, string]> = { link: ["arrow
  * `was` is the page before its first change, `now` after its last; `shown`, the molecules in 3D they turned or showed another frame of.
  */
 export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
+  const said = changesDone(was, now, shown);
+  return `${said[0].toUpperCase()}${said.slice(1)}, as one undo step.`;
+}
+
+/** The same without what it is one step of, as its step in the history is called: "put down a structure and an arrow". */
+export function changesDone(was: Page, now: Page, shown?: Shown3D): string {
   const atWas = new Map(was.model.atoms.map((a) => [a.id, a]));
   const atNow = new Map(now.model.atoms.map((a) => [a.id, a]));
   const bondsWas = new Map(was.model.bonds.map((b) => [b.id, b]));
@@ -357,6 +363,5 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...(removed.length ? [`removed ${listed(removed)}`] : []),
     ...(it ? [] : leftEmpty),
   ];
-  const said = clauses.length ? listed(clauses) : "changed the page";
-  return `${said[0].toUpperCase()}${said.slice(1)}, as one undo step.`;
+  return clauses.length ? listed(clauses) : "changed the page";
 }

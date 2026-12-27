@@ -22,6 +22,7 @@ import { workspaceText } from "../utils/workspace";
 import { conversationTabs, statusOf } from "./tabs";
 import { entryOf, TOOL_NAMES, toolsFor, type Args } from "./table";
 import { NOT_SAID } from "./unread";
+import { editMenuState } from "../../../../lib/doc/editMenu";
 import {
   cancelSession,
   callScope,
@@ -176,6 +177,9 @@ describe("a session joined to a conversation", () => {
     expect(t.changes).toMatch(/atoms.*arrow/);
     expect(r.smilesIn(r.A, r.structureOf(r.A))?.smiles).toBe(MESYLATE);
     r.store.getState().discardConversationChanges(r.A);
+    // (its step called by what it did, as the card counts it)
+    expect(`${r.doc.history().undoLabel}, as one undo step.`.toLowerCase()).toBe(t.changes!.toLowerCase());
+    expect(editMenuState(r.doc.history(), null).undoName).toMatch(/^(Changed|Added|Removed|Put down) /);
     expect(r.page()).toBe(was);
   });
 

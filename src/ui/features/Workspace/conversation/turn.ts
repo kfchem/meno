@@ -13,6 +13,7 @@
 import type { DocumentStore } from "../../../../lib/doc";
 import type { AskCalls } from "./ask";
 import { amendedState, changeSet, goneOn } from "../../../../lib/doc/document";
+import { CONVERSATION_STEP } from "../../../../lib/doc/stepWords";
 import type { WorkspaceDocument } from "../document";
 import { CHANGED_SINCE, type Changed, type Lit, type PageCalls, type Shown3D } from "./change";
 import { noteTurns } from "../store/turnJournal";
@@ -23,7 +24,7 @@ import { namesSeen, thingsTold } from "./thingsTold";
 import type { View3D } from "./tools";
 import { questionsThing, stepsHanded } from "./questions";
 import { rowsThing, setsHanded } from "./rowsQuestions";
-import { withStepsGone } from "./changesSaid";
+import { changesDone, withStepsGone } from "./changesSaid";
 import { addSaid, notSent, saidInstead } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { exchangeRows } from "./said";
@@ -473,7 +474,7 @@ export function changeSetOf(
     // (gone on with only where the page is as its last change left it: else this one is a step of its own - `was` below)
     const goesOn = madeAny && after !== null && amendedState(after) === before;
     const step = goesOn || !madeAny ? own : `${key}:${begun + 1}`;
-    doc.actAs("conversation", goesOn ? goneOn(changeSet(step, by)) : changeSet(step, by), () => {
+    doc.actAs(CONVERSATION_STEP, goesOn ? goneOn(changeSet(step, by)) : changeSet(step, by), () => {
       out = make();
       return undefined;
     });
@@ -495,6 +496,8 @@ export function changeSetOf(
       for (const m of out.lit?.molecules3d ?? []) lit.molecules3d.add(m);
       noteShown(out);
       made?.(shownSoFar());
+      // (the step called by what the set did, as its card counts it: what Undo and Redo name)
+      doc.named(changesDone(was!, after, shownSoFar().shown), after);
     }
     return out;
   };
