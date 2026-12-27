@@ -241,6 +241,8 @@ A macrocyclic lactone - a ring of twelve or more atoms with an ester in it, such
 
 A nucleoside is drawn as nucleosides are always drawn: the ring O of its five-membered sugar ring at the top, C-1' on the right with the base to its right, and C-5' up and to the left of C-4', so that the phosphates of a nucleotide such as ATP run off to the left. Adenosine, guanosine, uridine, thymidine and cyclic AMP are drawn so, and a nucleoside within a larger molecule as on its own. NAD+ is drawn with its two nucleosides one above the other, each drawn as above, and the diphosphate upright on the left between them.
 
+A porphyrin such as heme is drawn as a square: a pyrrole at each corner, its N pointing to the middle, and the metal, where there is one, in the middle. Heme's two propionic acids hang at the bottom. The ring of vitamin B12 is drawn in the same way, as nearly as its one shorter side lets it, with that side on the left.
+
 Some bridged and compact ring systems are drawn the one way their class is usually drawn, whatever groups they carry: ingenol with its five-membered ring at the left and its cyclopropane ring at the upper right; saxitoxin with the carbamate arm on C-6 pointing up, the five-membered ring's guanidine on the right and the pyrrolidine ring below; artemisinin with its peroxide at the left, its cyclohexane ring to the right and its lactone below; gibberellic acid with ring A at the left, rings C and D at the upper right and the carboxyl on C-6 pointing down. A derivative is drawn as its parent: ingenol 3-angelate as ingenol, dihydroartemisinin as artemisinin. Only the way the ring system lies and which face of it is shown are chosen; the rings keep their shapes.
 
 A single group on an atom of a ring drawn flat stands out from the ring, within 30 degrees of the line straight out (24 on a five-membered ring), wherever there is room for it. Where a group beside it is in the way, that group is turned aside or drawn a little longer instead: ouabain's 1-OH stands out from ring A, and the CH2OH on C-19 beside it is moved.
@@ -273,4 +275,5 @@ Copy what is chosen (⌘C, or Ctrl+C) and paste it into a Word document or a Pow
 
 - On a Mac: to change it, copy it in Word or PowerPoint - or drag it - back onto Meno's page. It comes back as the structure it was; change it, and copy it over again.
 - On Windows: double-click it in Word or PowerPoint, and Meno opens it. What you change there goes back into the document.
+- A molecule in 3D goes in as a picture. Settings, *Copied pictures*, *Resolution*, sets how fine it is.
 - The labels are set in IBM Plex Sans, Meno's label font. Meno installs it for you - on Windows when Meno is installed, on a Mac when Meno first starts - and Settings, *Copied pictures*, says whether it is installed. To send a presentation to someone who does not have it, turn on PowerPoint's *Embed fonts in the file* (in *Options*, *Save*) before saving, and the labels look the same on their computer.
