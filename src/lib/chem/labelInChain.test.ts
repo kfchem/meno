@@ -1,0 +1,92 @@
+/**
+ * A label written in the middle of a chain (./layout2d `buildTextLabels`): an atom with what it carries - CHPh, CMe2, CO2Me - keeps its symbol on
+ * its atom, and where its row would lie over the chain's next bond the rest stands on a line of its own, under the symbol in a valley and over it
+ * at a peak, as a CH2's H do (IUPAC GR-2.1.7). Known answer: no letter lies on a line drawn, in any of the styles.
+ */
+import { describe, expect, it } from "vitest";
+import { buildTextLabels, labelHulls, labelSetOf, layoutMolecule, placeLabel, type Atom, type Bond, type LayoutOptions } from "./layout2d";
+import { NOMINAL_BOND_LENGTH as L } from "./acs";
+import { insidePolygon } from "../layout/geometry";
+import { layoutOptionsFor, STYLE_PRESETS } from "./style";
+
+type Drawn = { atoms: Atom[]; bonds: Bond[] };
+/** A zigzag of five atoms, the label in its middle: in a valley, or at a peak. */
+const chain = (el: string, peak: boolean): Drawn => ({
+  atoms: [0, 1, 2, 3, 4].map((i) => ({ id: i + 1, x: (i - 2) * L * Math.cos(Math.PI / 6), y: i % 2 ? (peak ? -L / 2 : L / 2) : 0, el: i === 2 ? el : "C" })),
+  bonds: [0, 1, 2, 3].map((i) => ({ a1: i, a2: i + 1, order: 1 })),
+});
+/** A six-membered ring, the label at its foot; `beside`, a methyl on the atom at its right. */
+const ring = (el: string, beside = false): Drawn => {
+  const at = (deg: number) => ({ x: L * Math.cos((deg * Math.PI) / 180), y: L * Math.sin((deg * Math.PI) / 180) });
+  const atoms: Atom[] = [0, 1, 2, 3, 4, 5].map((i) => ({ id: i + 1, ...at(60 * i - 90), el: i ? "C" : el }));
+  const bonds: Bond[] = [0, 1, 2, 3, 4, 5].map((i) => ({ a1: i, a2: (i + 1) % 6, order: 1 }));
+  if (!beside) return { atoms, bonds };
+  return { atoms: [...atoms, { id: 7, x: atoms[1].x * 2, y: atoms[1].y - L / 2, el: "C" }], bonds: [...bonds, { a1: 1, a2: 6, order: 1 }] };
+};
+const labelOf = (d: Drawn, el: string, o: LayoutOptions) => {
+  const i = d.atoms.findIndex((a) => a.el === el);
+  return buildTextLabels(d.atoms, o, d.bonds).find((t) => t.atom === i)!;
+};
+/** The letters of the label `el` a line of the drawing runs over: any but the near ends of its own bonds, which may touch them where a third of the bond is seen. */
+const lettersMet = (d: Drawn, el: string, o: LayoutOptions): number => {
+  const at = d.atoms.find((a) => a.el === el)!;
+  const l = layoutMolecule(d.atoms, d.bonds, o, 40);
+  const points = l.lines.flatMap((s) => Array.from({ length: 81 }, (_, k) => ({ x: s.x1 + ((s.x2 - s.x1) * k) / 80, y: s.y1 + ((s.y2 - s.y1) * k) / 80 }))).filter((p) => Math.hypot(p.x - at.x, p.y - at.y) > (5 / 6) * L);
+  return l.texts.flatMap((t) => labelHulls(t, o.fontPx, labelSetOf(o)).map((hull) => hull.map((p) => ({ x: p.x + t.x, y: p.y + t.y })))).filter((hull) => points.some((p) => insidePolygon(p, hull))).length;
+};
+/** A label as it is set, line by line. */
+const lines = (d: Drawn, el: string, o: LayoutOptions): string[] => {
+  const runs = placeLabel(labelOf(d, el, o), o.fontPx, labelSetOf(o));
+  const rows: { y: number; text: string }[] = [];
+  for (const r of runs) {
+    const row = rows.find((q) => Math.abs(q.y - r.y) < 0.4 * o.fontPx);
+    if (row) row.text += r.text;
+    else rows.push({ y: r.y, text: r.text });
+  }
+  return rows.sort((p, q) => q.y - p.y).map((r) => r.text);
+};
+
+const STYLES = STYLE_PRESETS.map((p) => [p.id, layoutOptionsFor(p.style, L)] as const);
+const ATOMS_WITH = ["CHPh", "CHOMe", "CHCO2Me", "CMe2", "CF2", "SiMe2", "NBoc", "NiPr", "NMe", "SO2", "CO", "CHOH", "CO2Me", "PPh3Br"];
+
+describe("a label in the middle of a chain", () => {
+  it.each(STYLES)("lies clear of the chain's bonds in %s, in a valley and at a peak, its symbol on its atom", (_, o) => {
+    for (const el of ATOMS_WITH)
+      for (const peak of [false, true]) {
+        const d = chain(el, peak);
+        expect(lettersMet(d, el, o), `${el} ${peak}`).toBe(0);
+        const t = labelOf(d, el, o);
+        const symbol = placeLabel(t, o.fontPx, labelSetOf(o))[t.anchorRun!];
+        expect(el.startsWith(symbol.text[0]), el).toBe(true);
+        // (its first letter centred on the atom, as every label's is: as an element's own there)
+        const alone = placeLabel({ x: 0, y: 0, text: symbol.text, fontPx: o.fontPx, runs: [{ text: symbol.text }], anchorRun: 0 }, o.fontPx, labelSetOf(o))[0];
+        expect(symbol.x).toBeCloseTo(alone.x, 6);
+        expect(symbol.y).toBeCloseTo(alone.y, 6);
+        // (and a third of each of its bonds is seen)
+        for (const l of layoutMolecule(d.atoms, d.bonds, o, 40).lines) expect(Math.hypot(l.x2 - l.x1, l.y2 - l.y1)).toBeGreaterThan(L / 3 - 1e-6);
+      }
+  });
+
+  it("stands in two lines, read from the symbol on: under it in a valley, over it at a peak", () => {
+    const o = STYLES[0][1];
+    for (const [el, symbol, rest] of [["CHPh", "C", "HPh"], ["CO2Me", "C", "O2Me"], ["CMe2", "C", "Me2"], ["SiMe2", "Si", "Me2"], ["NBoc", "N", "Boc"], ["CHiPr", "C", "HiPr"], ["SO2", "S", "O2"]]) {
+      expect(lines(chain(el, false), el, o)).toEqual([symbol, rest]);
+      expect(lines(chain(el, true), el, o)).toEqual([rest, symbol]);
+    }
+  });
+
+  it("stays in a row where that lies on no bond: NMe and CO in a chain, NBoc at a ring's foot, and any at a chain's end", () => {
+    const o = STYLES[0][1];
+    for (const el of ["NMe", "CO"]) expect(lines(chain(el, false), el, o)).toEqual([el]);
+    expect(lines(ring("NBoc"), "NBoc", o)).toEqual(["NBoc"]);
+    // (not where a bond leaves the atom beside it into the row)
+    expect(lines(ring("NBoc", true), "NBoc", o)).toEqual(["N", "Boc"]);
+    const end: Drawn = { atoms: [{ id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: L, y: 0, el: "CHPh2" }], bonds: [{ a1: 0, a2: 1, order: 1 }] };
+    expect(lines(end, "CHPh2", o)).toEqual(["CHPh2"]);
+  });
+
+  it("is one row where it is a piece of the chain, whose last atom has the bond at the row's end, and where it is a name of its own", () => {
+    const o = STYLES[0][1];
+    for (const el of ["OCH2O", "CONH", "C(O)O", "CH2CH2", "Boc", "Ph"]) expect(lines(chain(el, false), el, o)).toEqual([el]);
+  });
+});

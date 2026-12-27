@@ -7912,7 +7912,11 @@ lipids each have their own way of being drawn, which it should know.
      drawing's atoms, bonds and labels as far as their letters are set -
      turned, or seen in a mirror where it has no stereo of its own, only
      where it is not clear as laid out; nothing else moves
-     (`utils/expandPlace.ts`). It still draws all of it; what is shown by name
+     (`utils/expandPlace.ts`). On the end of a chain, right or left, the
+     group's own chain goes on in the zigzag, as one typed there does
+     (`utils/zigzag` `onInZigzag`): an OMe's methyl, a CO2Me's O with its
+     methyl; a group held as it was drawn lies as it was drawn. It still
+     draws all of it; what is shown by name
      is Clean-up's to decide, by what the group does and how much of the
      molecule it is:
      - a protecting, activating or leaving group (`role` in

@@ -1,6 +1,7 @@
 import { buildTextLabels, labelHulls, labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { chemistry } from "../../../../lib/chem/molecule";
 import type { DrawingStyle } from "../../../../lib/chem/style";
+import { isName } from "../../../../lib/layout/names";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import type { Model } from "../store/types";
 
@@ -36,7 +37,9 @@ export function labelBoxesIn(model: Pick<Model, "atoms" | "bonds">, opts: Layout
 /**
  * The part of a drawing whose labels can reach past half a bond: its atoms
  * that may carry one - all but plain carbons - and those bonded to them,
- * which decide where its letters go. A carbon written bare is no further
+ * which decide where its letters go; of a group's name between two bonds
+ * (CHPh in a chain) those bonded to these too, whose bonds its letters keep
+ * off. A carbon written bare is no further
  * than half a bond round its atom, which every atom is given anyway; so a
  * thousand records of a stack are not all set out in letters to be
  * measured, only their labels' atoms.
@@ -45,9 +48,19 @@ export function labelledPart(model: Model): Model {
   const labelled = new Set(model.atoms.filter((a) => a.el !== "C" || a.charge || a.isotope || a.radical || a.hCount != null).map((a) => a.id));
   if (!labelled.size) return { atoms: [], bonds: [] };
   const near = new Set(labelled);
+  const named = new Set(model.atoms.filter((a) => isName(a.el)).map((a) => a.id));
+  const byName = new Set<number>();
   for (const b of model.bonds) {
-    if (labelled.has(b.a)) near.add(b.b);
-    if (labelled.has(b.b)) near.add(b.a);
+    for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) {
+      if (labelled.has(p)) near.add(q);
+      if (named.has(p)) byName.add(q);
+    }
+  }
+  if (byName.size) {
+    for (const b of model.bonds) {
+      if (byName.has(b.a)) near.add(b.b);
+      if (byName.has(b.b)) near.add(b.a);
+    }
   }
   return { atoms: model.atoms.filter((a) => near.has(a.id)), bonds: model.bonds.filter((b) => near.has(b.a) && near.has(b.b)) };
 }
