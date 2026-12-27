@@ -91,6 +91,14 @@ describe("look: the picture the person sees", () => {
     expect(looked.svg).not.toBe(await seenDrawingSvg(partTaken(both)!.part, both, styleOf(both.docStyle), "drawn"));
   });
 
+  it("stands on white, all of it: read on a black ground too", async () => {
+    const { store, scope } = page();
+    let drawn = "";
+    await lookAt(store.getState(), scope(), { names: false }, async (svg) => ((drawn = svg), null));
+    const [x, y, w, h] = /viewBox="([^"]+)"/.exec(drawn)![1].split(" ");
+    expect(drawn).toMatch(new RegExp(`^[^<]*(<\\?[^>]*>\\s*)?<svg[^>]*><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffffff"/>`));
+  });
+
   it("carries no typeface: it is made a bitmap, whose first drawing would not wait for one", async () => {
     registerEmbeddableFace("IBM Plex Sans", {}, new Uint8Array(readFileSync(new URL("../../../../../src-tauri/resources/fonts/IBMPlexSans-Regular.ttf", import.meta.url))));
     const { store, scope } = page();

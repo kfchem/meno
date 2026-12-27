@@ -94,6 +94,13 @@ function svgSize(svg: string): { width: number; height: number } {
   return { width: attr("width"), height: attr("height") };
 }
 
+/** The drawing on a white ground: the page's, without which black lines are lost where a picture is shown on black. */
+const onWhite = (svg: string): string =>
+  svg.replace(/<svg\b[^>]*>/, (root) => {
+    const [x, y, width, height] = (/viewBox="([^"]+)"/.exec(root)?.[1] ?? "0 0 0 0").trim().split(/[\s,]+/);
+    return `${root}<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#ffffff"/>`;
+  });
+
 /** A PNG's size in pixels, from its header. */
 function pngSize(png: Uint8Array): { width: number; height: number } {
   const v = new DataView(png.buffer, png.byteOffset, png.byteLength);
@@ -113,7 +120,7 @@ export async function lookAt(state: EditorState, scope: Scope, asked: LookAsked,
   }
   if ("why" in made) return { ok: false, why: made.why };
   const size = svgSize(made.svg);
-  const png = await draw(made.svg, lookDpi(size.width, size.height, useAppSettings.getState().pictures.dpi)).catch(() => null);
+  const png = await draw(onWhite(made.svg), lookDpi(size.width, size.height, useAppSettings.getState().pictures.dpi)).catch(() => null);
   if (!png) return { ok: false, why: "No picture was made: there is no page here to draw one on" };
   const { width, height } = pngSize(png.png);
   return {
