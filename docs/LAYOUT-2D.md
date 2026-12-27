@@ -63,6 +63,41 @@ another order. Where the rules below leave a tie, it is settled so:
   structure leaves alike - the drawings either way the same, or mirror
   images.
 
+*One drawing however the double bonds are written* (2026-12-27,
+`oneForm.ts`). An aromatic ring's double bonds can be written on either
+three of its bonds, a naphthalene's in three ways, and texts and files
+have now one, now another. Everything above looks at the bonds, so a
+catechin written the other way had its catechol turned over. The layout
+therefore reads each such ring in one form, whichever it is given; the
+double bonds given stay the ones drawn, and only the places do not follow
+them.
+
+- *Which rings.* A bond on a ring of single and double bonds in turn, as
+  the core has it (`perception/aromatic.ts` `aromaticForm`), in a ring of
+  seven atoms or fewer. In a larger one - cyclooctatetraene, an annulene,
+  the bridge of a phane - a double bond is cis or trans, or its place makes
+  another isomer, and it stays where it is given. A tetrapyrrole's ring is
+  read so too (*Rings of rings*).
+- *Which form.* The atoms by their ranks with those bonds alike, the first
+  paired with the first it can have. No double bond goes on a bond the ring
+  shares with a small ring that is not aromatic, where that can be: a ring
+  with a double bond of its own is drawn flat, and one with a benzene ring
+  on it takes the shape its solid has, so triptycene's cage is a boat
+  however its three benzene rings are written.
+- *Atoms alike but for those bonds* - a phenyl's two ortho carbons - go
+  where the form has its bonds as they are given, and else by the order of
+  the structure as given, so which bonds of a drawing are double is the
+  same in any order of the atoms.
+- *An axis's wedge* goes on a single bond of the bonds given: where the one
+  the layout chose is a double one there, on the other ring bond of that
+  end, with the mark that says the same axis (`axesOnSingle`).
+- *Folding a drawing toward a shape* and *laying out a part* read the same
+  form.
+
+Not read as one: a charge written on another atom of the ring (a
+tropylium's, an unsymmetrical imidazolium's), two tautomers, and rings that
+alternate only through a ring of more than seven.
+
 The benchmark's measure reads a drawing the same way however its atoms
 are listed: in a bridged system it reads every ring as small as one of
 its smallest set, not the set alone - quinuclidine has three
@@ -637,11 +672,11 @@ they hang from.
 
   *One drawing of one compound* (2026-12-27, `tetrapyrroleForm.ts`). The
   double bonds of such a ring can be written in several ways - a haem's in
-  twelve, on any two of its four N - and texts and files have now one, now
-  another. The layout reads one of them whichever it is given, so the
-  drawing is the same; its bonds stay as they were given, and where the ring
-  is alike all round (porphine) they are in one place in it whatever order
-  the atoms came in. Whether a label
+  twelve, on any two of its four N. The layout reads one of them whichever
+  it is given, as it does an aromatic ring's (above, *One drawing however
+  the double bonds are written*): the drawing is the same, its bonds stay as
+  they were given, and where the ring is alike all round (porphine) they are
+  in one place in it whatever order the atoms came in. Whether a label
   inside the ring has room is asked with the ring's bonds single, for the
   same reason.
 
