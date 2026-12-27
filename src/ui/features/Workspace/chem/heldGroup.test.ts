@@ -15,6 +15,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { readDrawn, recordText } from "../utils/copyPaste";
 import { editorModelOf, processFileContent } from "../utils/io";
+import { selectionMover } from "../utils/dragSelection";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { compoundNumbers } from "../utils/compoundNumbers";
@@ -781,6 +782,24 @@ describe("a group bonded out by several of its atoms", () => {
       whole.g().turnMolecules3d([{ id: view.id, at: { x: 25, y: 3 }, turn: [0, 1, 0, 0] }], "turn", to);
       expect(whole.doc.getState()).toBe(was);
       expect(whole.g().turns3d).toEqual({});
+      // (let go there: why is said, once, in the words the same turn of the drawing alone has; let go of a frame that was drawn: nothing)
+      const alone = page(held);
+      const said = (end: () => void) => {
+        useNotices.setState({ notices: [] });
+        end();
+        return useNotices.getState().notices.map((x) => `${x.title}: ${x.text}`);
+      };
+      alone.g().moveAtoms(to, "turn-1");
+      const words2d = said(() => alone.g().settleMove("turn-1", [methyl.id]));
+      expect(words2d).toHaveLength(1);
+      expect(words2d[0]).toMatch(/^Not turned so far: /);
+      const turnWhole = (moves: { id: number; x: number; y: number }[]) => whole.g().turnMolecules3d([{ id: view.id, at: { x: 20, y: 0 }, turn: [0, 0, 0, 1] }], "turn-1", moves);
+      expect(said(() => turnWhole(to))).toEqual([]);
+      expect(said(() => whole.g().settleTurn3d("turn-1"))).toEqual(words2d);
+      expect(said(() => whole.g().settleTurn3d("turn-1"))).toEqual([]);
+      turnWhole(to);
+      turnWhole([{ id: methyl.id, x: methyl.x, y: methyl.y }]);
+      expect(said(() => whole.g().settleTurn3d("turn-1"))).toEqual([]);
       // (moved by a conversation together with a step: the step goes, and the answer names what did not)
       const talk = page(held);
       talk.doc.edit("add", (d) => ({ ...d, steps: [{ id: 700, kind: "filter", x: 5, y: 5 }] }) as never);
@@ -1517,6 +1536,46 @@ describe("a part of a structure not turned over for a group under a label", () =
     p.g().turnOver(new Set([held.atoms[1].id, l0, l1]), "horizontal");
     expect(p.model()).toBe(held);
     expect(useNotices.getState().notices).toEqual([]);
+  });
+
+  // (a drag's last place, or an atom's, that a group could say in no place: the drawing stays where the frame before it left it)
+  it("nor moved by hand to such a place: said once, as the drag is let go there, and not where it goes on to another", async () => {
+    const held = await opens("C[C@H](O)/C(C)=C(/F)CC", [[1, 2, 3, 4]]);
+    const label = held.atoms.find((a) => a.abbrev)!.id;
+    const part = new Set([1, 3, 4].map((i) => held.atoms[i].id));
+    const drag = (m: Model, places: [number, number][]) => {
+      const p = page(m);
+      useNotices.setState({ notices: [] });
+      p.store.setState({ sel: { atoms: new Set(part), bonds: new Set() } });
+      const mover = selectionMover(p.store, "move-1");
+      for (const [x, y] of places) mover.to(x, y);
+      expect(useNotices.getState().notices).toEqual([]);
+      mover.settle();
+      return { p, told: useNotices.getState().notices.map((n) => [n.title, n.text]) };
+    };
+    const [there, near]: [number, number][] = [[2.19, -1.87], [0.1, 0]];
+    const words = [["Not moved there", "With only this part moved there, a double bond or a centre at L0 would no longer be what it is. Expand abbreviation on L0 draws it out; the part can then be moved there."]];
+    expect(drag(held, [there]).told).toEqual(words);
+    const stopped = drag(held, [near, there, there]);
+    expect(stopped.told).toEqual(words);
+    expect(stopped.p.model().atoms.find((a) => a.id === label)!.x).toBeCloseTo(held.atoms.find((a) => a.id === label)!.x + 0.1, 9);
+    expect(drag(held, [there, near]).told).toEqual([]);
+    // (a conversation's move says it in its answer)
+    const p = page(held);
+    useNotices.setState({ notices: [] });
+    p.g().moveDrawn(part, { x: there[0], y: there[1] });
+    expect([p.model() === held, useNotices.getState().notices]).toEqual([true, []]);
+  });
+
+  it("nor one atom dragged there; let go elsewhere it moves, and nothing is said", async () => {
+    const held = await opens("CC/C(C)=C(/C)CC", [[2, 3], [4, 5]]);
+    const atom = held.atoms[3];
+    for (const [by, title] of [[{ x: -1.465, y: -2.962 }, ["Not moved there"]], [{ x: 0.1, y: 0.1 }, []]] as const) {
+      const p = page(held);
+      useNotices.setState({ notices: [] });
+      p.g().moveAtom(atom.id, atom.x + by.x, atom.y + by.y);
+      expect([p.model() === held, useNotices.getState().notices.map((n) => n.title)]).toEqual([title.length > 0, title]);
+    }
   });
 });
 

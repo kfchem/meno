@@ -1,17 +1,19 @@
-import type { DrawingStyle } from "../../../../lib/chem/style";
+import { isConditionWord } from "../../../../lib/chem/conditionWords";
+import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { readClipboard, readDrop, type ClipItem, type Flavor } from "../../../../lib/clipboard";
 import { structureInPicture } from "../picture";
 import type { Drawn } from "../store/types";
 import { readRecord } from "../utils/copyPaste";
 import { drawnOf, processFileContent } from "../utils/io";
-import { joinedSmiles, looksLikeSmiles } from "../utils/looksLikeSmiles";
+import { joinedSmiles, looksLikeSmiles, plainlyNoSmiles } from "../utils/looksLikeSmiles";
+import { namedArriving } from "../utils/quickAddSmiles";
 import { noCompoundSaid, readsAsName } from "../utils/readsAsName";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
-import { resolve } from "./resolve";
+import { compoundBeforeSmiles, isPeptideLine, wholeByName } from "./resolve";
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
-import { smilesArriving, type Arrived } from "./fromSmiles";
+import { opensDrawn, smilesArriving, type Arrived } from "./fromSmiles";
 
 /**
  * The structure on the clipboard, if there is one, from the first of:
@@ -24,7 +26,9 @@ import { smilesArriving, type Arrived } from "./fromSmiles";
  * - a MOL file another program put there;
  * - a SMILES, given as one;
  * - plain text, read as what it is (lib/io/kinds) - an RXN, MOL, SD or XYZ
- *   file, a calculation's output, Meno's own record - or else as a SMILES.
+ *   file, a calculation's output, Meno's own record - or else as a SMILES,
+ *   but for a compound chemists write so (./resolve `compoundBeforeSmiles`),
+ *   or a molecule the dictionary has by that name (./resolve `wholeByName`).
  * Null when there is nothing that reads as a structure. A SMILES comes laid
  * out, the stereo it leaves open still to be asked (`Arrived.opens`); what
  * is worked out for it is dropped with `signal`, and `laying` told as its
@@ -83,12 +87,33 @@ async function structureIn(
   const kind = (await kindOfFile("", text)) ?? (item.flavor === "mol" ? MENO_KINDS.mol : null);
   if (kind) return asKind(text, kind, "clipboard");
   const smiles = looksLikeSmiles(text) ? text.trim() : joinedSmiles(text);
-  if (!smiles) return null;
-  // (a name rather than a SMILES with a slip in it: said as Quick Add's field says it - but never of a name that field reads)
+  // (no SMILES: what Quick Add's field makes of it - a molecule of the dictionary's by its name, drawn as the field draws it; its other
+  //  words for one - THF, K2CO3 - words, as they came; and a name rather than a SMILES with a slip in it said as the field says it)
+  const byName = async (label: string) => {
+    laying?.();
+    const drawn = await namedArriving(label, style ?? styleOf(DEFAULT_STYLE_CHOICE), signal);
+    return { ...drawn, opens: opensDrawn(drawn) };
+  };
+  if (!smiles) {
+    const known = NAME.test(text.trim()) ? wholeByName(text) : null;
+    return known?.named ? byName(known.label) : null;
+  }
+  // (a reagent's formula that is a SMILES too - CO, NBS - is words, as CO2 is; given as a SMILES, it is that)
+  if (compoundBeforeSmiles(smiles)) return null;
   return arriving(smiles).catch((e: unknown) => {
-    throw e instanceof SmilesNotRead && readsAsName(smiles) && !resolve(smiles, "molecule").readings.length ? new Error(noCompoundSaid(smiles)) : e;
+    if (!(e instanceof SmilesNotRead)) throw e;
+    const known = wholeByName(smiles);
+    if (known) return known.named ? byName(known.label) : null;
+    // (a scheme's words - reflux, overnight, rt, 10%, a peptide's line - are words)
+    if (isConditionWord(smiles)) return null;
+    if (readsAsName(smiles)) throw new Error(noCompoundSaid(smiles));
+    if (plainlyNoSmiles(smiles) || isPeptideLine(smiles)) return null;
+    throw e;
   });
 }
+
+/** A text short enough, on its one line, to be a name with a comma or a space in it: 1,4-dioxane. */
+const NAME = /^.{1,80}$/;
 
 /** A calculation's output in a text (lib/calc/probe `outputKindIn`) - pasted, or a text's in the column - read as a file of its kind opened is, named as where it came from is (`from`: "Pasted text", the text's own name): its reader's, or, where only a plugin not added reads it, failing with what says which, by that name. */
 export async function structureInOutput(text: string, kind: Kind, from: string): Promise<Drawn | null> {

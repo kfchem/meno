@@ -92,10 +92,13 @@ describe("text meant as a structure, pasted on empty paper", () => {
     expect([p.atoms, p.captions, p.said]).toEqual([[], [], [said]]);
   });
 
-  it("a name Quick Add's field draws is never said to be none Meno has", async () => {
+  it("a name Quick Add's field draws is drawn, one step to undo, and nothing said; a reagent's other words are words", async () => {
     expect(resolve("toluene", "molecule").readings).toHaveLength(1);
-    const { said, atoms } = await pasted("toluene");
-    expect([atoms, said.length, said[0].includes("no compound")]).toEqual([[], 1, false]);
+    const { doc, said, atoms, captions } = await pasted("toluene");
+    expect([atoms.join(""), captions, said]).toEqual(["CCCCCCC", [], []]);
+    doc.undo();
+    expect(doc.getState().model.atoms).toEqual([]);
+    expect(await pasted("THF")).toMatchObject({ atoms: [], said: [], captions: [{ text: "THF" }] });
   });
 
   it("coordinates are shown first, with tabs between them too", async () => {
@@ -125,8 +128,13 @@ describe("other text pasted on empty paper", () => {
     expect((await pasted("NBS\t45\nNCS\t30")).captions[0].grid).toEqual({});
   });
 
+  it("is words where every line is a compound chemists write so, each a SMILES too; a list of SMILES with methanol among them is none", async () => {
+    for (const text of ["CO", "NO", "NBS", "CO\nNO"]) expect(await pasted(text), text).toMatchObject({ atoms: [], said: [], captions: [{ text }] });
+    expect(await pasted("CO\nCCO")).toMatchObject({ atoms: [], captions: [] });
+  });
+
   it("is words where it has none, as typed, and a list with its levels", async () => {
-    for (const text of ["acetic acid", "Reagents and conditions: a) NaH, THF, 0 °C\nb) MeI, 2 h", "• one\n\t• two"]) {
+    for (const text of ["acetic acid, water", "Reagents and conditions: a) NaH, THF, 0 °C\nb) MeI, 2 h", "• one\n\t• two"]) {
       const p = await pasted(`${text}\n`);
       expect([p.said, p.captions.length, p.captions[0].text, p.captions[0].grid]).toEqual([[], 1, text, undefined]);
     }

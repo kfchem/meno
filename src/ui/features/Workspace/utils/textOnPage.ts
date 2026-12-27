@@ -7,6 +7,7 @@ import { listItem, type WordsMark } from "../../../../lib/chem/captions";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { tableText, type WordsGrid } from "../../../../lib/chem/tableWords";
 import { delimiterOf, records } from "../../../../lib/table";
+import { compoundBeforeSmiles } from "../chem/resolve";
 import { namesByArrows } from "./looksLikeSmiles";
 import { tableOfHtml } from "./tableOnClipboard";
 
@@ -34,7 +35,8 @@ function isSmiles(said: string): boolean {
 
 /**
  * Whether a text lists structures as SMILES: a column headed so ("SMILES", "canonical_smiles") whose first value reads as one; or, with no
- * such head, a SMILES first on every line, alone or before a name - a number after it, and it is a table's row (NBS and its yield).
+ * such head, a SMILES first on every line, alone or before a name - a number after it, and it is a table's row (NBS and its yield) -,
+ * not each of them a compound chemists write so (CO: chem/resolve `compoundBeforeSmiles`), which are words.
  */
 export function listsStructures(text: string): boolean {
   const lines = text.replace(/^\uFEFF/, "").split(/\r\n?|\n/).filter((l) => l.trim());
@@ -42,7 +44,7 @@ export function listsStructures(text: string): boolean {
   const rows = records(lines.slice(0, LINES_READ).join("\n"), delimiterOf(lines[0], lines[1])).map((r) => r.map((f) => f.trim()));
   const headed = rows[0].findIndex((f) => /(^|[^a-z])smiles?($|[^a-z])/i.test(f));
   if (headed >= 0 && rows.length > 1) return isSmiles(rows[1][headed] ?? "");
-  return rows.every((r) => isSmiles(r[0]) && r.length <= 2 && !/^[\d.,\s%–-]+$/.test(r[1] || "a"));
+  return rows.every((r) => isSmiles(r[0]) && r.length <= 2 && !/^[\d.,\s%–-]+$/.test(r[1] || "a")) && !rows.every((r) => compoundBeforeSmiles(r[0]));
 }
 
 /** What `text`, pasted where nothing in it reads as a structure, is put on the page as: none where it holds nothing, or lists structures. */

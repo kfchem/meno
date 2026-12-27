@@ -1,19 +1,20 @@
 import { motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { chargeText } from "../../../lib/chem/molecule";
-import { formName, keptAsDictionary, protonatedSpecies, siteName, type Protonation } from "./chem/protonate";
+import { atomsNamed, formName, keptAsDictionary, protonatedSpecies, siteName, type Protonation } from "./chem/protonate";
 import Select from "../../controls/Select";
 import { useCardEscape } from "../../controls/useCardEscape";
+import type { CardBeside } from "./components/cardBeside";
 
 const SPINS = ["", "singlet", "doublet", "triplet", "quartet"];
 
 /**
  * How a molecule without its hydrogens is protonated, chosen by the chemist
  * before they are added (docs/WORKSPACE.md, *How it is protonated*): a card
- * over the canvas, as the SMILES card is, so that the molecule stays in
+ * over the canvas, beside what it asks about (`beside`), which stays in
  * view. A row for each site, its forms to choose from - each tautomer one
  * of them, by where its hydrogens are - and the site lit on the molecule
- * while the pointer is over its row; other atoms charged on request; what
+ * while the pointer is over its row, or the atom a row of a list open names; other atoms charged on request; what
  * the molecule's charge and spin then are. Its hydrogens are added only
  * once every site is chosen, and the forms can all be drawn.
  */
@@ -22,8 +23,11 @@ export default function ProtonationCard({
   onAdd,
   onCancel,
   onMark,
+  beside,
 }: {
   protonation: Protonation;
+  /** Where it stands; none told, at the canvas's top. */
+  beside?: CardBeside;
   onAdd: (forms: (number | null)[], charges: Map<number, number>) => Promise<void>;
   onCancel: () => void;
   onMark: (atoms: number[] | null) => void;
@@ -74,7 +78,8 @@ export default function ProtonationCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-      className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[440px] max-w-[90%] max-h-[80%] flex flex-col rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black"
+      style={beside}
+      className={`absolute ${beside ? "" : "top-3 left-1/2 -translate-x-1/2 max-h-[80%]"} z-50 w-[440px] max-w-[90%] flex flex-col rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black`}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
@@ -99,6 +104,7 @@ export default function ProtonationCard({
               placeholder="Choose…"
               options={s.forms.map((f, j) => ({ value: String(j), label: formName(f) }))}
               onChange={(v) => setForms((was) => was.map((f, j) => (j === k ? Number(v) : f)))}
+              onLit={(v) => onMark(v == null ? null : atomsNamed(s, Number(v)).flatMap((a) => p.atoms[a] ?? []))}
               className="flex-1"
             />
           </label>
@@ -139,6 +145,7 @@ export default function ProtonationCard({
               const o = p.others.find((x) => x.atom === Number(v));
               if (o) setCharges((was) => new Map(was).set(o.atom, o.now));
             }}
+            onLit={(v) => onMark(v == null ? null : [p.atoms[Number(v)]])}
             className="mt-1 self-start border-dashed"
           />
         )}

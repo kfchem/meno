@@ -38,6 +38,7 @@ describe("the reagents", () => {
     imidazole: "C3H4N2", LDA: "C6H14LiN", LiHMDS: "C6H18LiNSi2", NaHMDS: "C6H18NNaSi2", KHMDS: "C6H18KNSi2",
     LiTMP: "C9H18LiN",
     TFA: "C2HF3O2", PTSA: "C7H8O3S", CSA: "C10H16O4S", PPTS: "C12H13NO3S", H2SO4: "H2O4S",
+    HNO3: "HNO3", HNO2: "HNO2", H3PO4: "H3O4P", HClO4: "ClHO4", HBF4: "BF4H", HPF6: "F6HP", NH4Cl: "ClH4N", NH4OAc: "C2H7NO2", NH4OH: "H5NO", NH4HCO3: "CH5NO3", "(NH4)2SO4": "H8N2O4S", NH4F: "FH4N", NH4Br: "BrH4N", HCO2NH4: "CH5NO2", SO2Cl2: "Cl2O2S", Na2S2O3: "Na2O3S2",
     DCC: "C13H22N2", DIC: "C7H14N2", EDC: "C8H17N3", HATU: "C10H15F6N6OP",
     HBTU: "C11H16F6N5OP", TBTU: "C11H16BF4N5O", COMU: "C12H19F6N4O4P", PyBOP: "C18H28F6N6OP2", BOP: "C12H22F6N6OP2",
     T3P: "C9H21O6P3", CDI: "C7H6N4O", DMTMM: "C10H17ClN4O3", Oxyma: "C5H6N2O3", NHS: "C4H5NO3",
@@ -64,6 +65,9 @@ describe("the reagents", () => {
     diglyme: "C6H14O3", DCM: "CH2Cl2", DCE: "C2H4Cl2", MTBE: "C5H12O", CPME: "C6H12O", "2-MeTHF": "C5H10O",
     dioxane: "C4H8O2", acetone: "C3H6O", toluene: "C7H8", benzene: "C6H6", hexane: "C6H14",
     pentane: "C5H12", IPA: "C3H8O", HFIP: "C3H2F6O", TFE: "C2H3F3O",
+    heptane: "C7H16", cyclohexane: "C6H12", "o-xylene": "C8H10", "m-xylene": "C8H10", "p-xylene": "C8H10", mesitylene: "C9H12", "ethylene glycol": "C2H6O2",
+    piperidine: "C5H11N", pyrrolidine: "C4H9N", morpholine: "C4H9NO", naphthalene: "C10H8", furan: "C4H4O", pyrrole: "C4H5N", thiophene: "C4H4S",
+    indole: "C8H7N", quinoline: "C9H7N", styrene: "C8H8", urea: "CH4N2O",
     "Burgess reagent": "C8H18N2O4S", "Martin sulfurane": "C30H20F12O2S", "Lawesson's reagent": "C14H14O2P2S4",
     "Bestmann–Ohira reagent": "C5H9N2O4P", "Me3S(O)I": "C3H9IOS", TBAF: "C16H36FN", TBAI: "C16H36IN", TBAB: "C16H36BrN",
   };

@@ -51,12 +51,12 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
  * charge leave it nothing to bond (I-, Na+, OH-, NH3).
  */
 export function wholeLabel(label: string): boolean {
-  const r = labelReading(label);
+  const r = labelReading(label, true);
   if (!r) return false;
   if (r.whole) return true;
   const m = /^(?:H(\d*))?([A-Z][a-z]?)(?:H(\d*))?([+-]*\d*[+-]*)$/.exec(label);
   if (!r.element || !m || m[2] !== r.element) return false;
-  const read = readLabel(label, isElementSymbol);
+  const read = readLabel(label, isElementSymbol, true);
   const hs = (s: string | undefined) => (s == null ? 0 : s === "" ? 1 : Number.parseInt(s));
   return read.kind === "element" && implicitHydrogens(read.el, 0, read.charge ?? 0) === hs(m[1]) + hs(m[3]);
 }
@@ -64,7 +64,7 @@ export function wholeLabel(label: string): boolean {
 export const figureLabels: LabelReader = (label) => {
   // (a metal with its ligands not stated - LnPd, MgX - read as written: the metal, in that state - lib/chem/ligandsNotStated)
   if (metalNotStated(label)) return { el: label };
-  const reading = labelReading(label);
+  const reading = labelReading(label, true);
   // (a label of one atom that writes a D on it and takes two bonds or more, CD2, or its mass number after its H, or a D alone: its atoms, as drawn out)
   const heavy = !reading || reading.carrying ? heavyLabel(label) : null;
   if (!reading && !heavy) return null;
@@ -72,7 +72,7 @@ export const figureLabels: LabelReader = (label) => {
     const { el, charge, isotope, deuterium } = heavy;
     return { el, ...(charge ? { charge } : {}), ...(isotope ? { isotope } : {}), ...(deuterium ? { deuterium } : {}) };
   }
-  const r = readLabel(label, isElementSymbol);
+  const r = readLabel(label, isElementSymbol, true);
   // (a group's label that is also an element's symbol - Pr, Ac, Ts, Fm, At - is the group, as it is typed: read on as its name, never
   //  as the element, and held as the group where the structure is made, `modelOf` - foundation part 3, B2)
   if (r.kind === "element" && r.el === label && abbreviationOf(label)) return { el: heldName(label) };

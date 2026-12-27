@@ -19,7 +19,7 @@
 import { metalNotStated } from "./ligandsNotStated";
 import { readSmiles, smilesWritten, type Smiles, type SmilesRead } from "./smiles";
 import { substitutedAryl } from "./substitutedAryl";
-import { anionStructure, condensedStructure, metalSaltStructure } from "./condensed";
+import { anionStructure, condensedStructure, halidesOnMetal, metalSaltStructure } from "./condensed";
 import { chainGroup, chainsInward, type GroupsAt } from "./chain";
 import { complexStructure, DONOR_TEXT_METAL, forgetComplexReadings, LIGAND_UNITS, ligandStructure, namedLigand, takesTert, type GroupStructure } from "./ligands";
 import { precatalystPicture, precatalystStructure, REAGENT_UNITS, reagentOf, reagentStructure } from "./reagents";
@@ -1144,11 +1144,15 @@ export function bondedAbbreviationOf(label: string): Abbreviation | undefined {
   return BONDED.get(l);
 }
 
-/** The structure a label stands for where it is bonded (`BONDED`), or null where it reads the same bonded or alone. */
+/** The structure a label stands for where it is bonded (`BONDED`; a group 2 metal's halide, ions alone, with its halides on it: MgBr2), or null where it reads the same bonded or alone. */
 export function bondedAbbreviationStructure(label: string): GroupStructure | null {
   const a = bondedAbbreviationOf(label);
-  return a ? smilesGroup(a.smiles) : null;
+  if (a) return smilesGroup(a.smiles);
+  const alone = METAL_HALIDE.test(label) ? abbreviationStructure(label) : null;
+  return alone && halidesOnMetal(alone);
 }
+/** A metal and two halides, or the halides first: MgBr2, CaCl2, Cl2Ca. */
+const METAL_HALIDE = /^\s*(?:(?:Be|Mg|Ca|Sr|Ba)(?:(?:F|Cl|Br|I)2|(?:F|Cl|Br|I){2})|(?:(?:F|Cl|Br|I)2|(?:F|Cl|Br|I){1,2})(?:Be|Mg|Ca|Sr|Ba)(?:F|Cl|Br|I)?)\s*$/;
 
 /**
  * A group's SMILES as its structure, the "*" taken out of it wherever it is

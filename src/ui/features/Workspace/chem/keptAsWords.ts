@@ -90,7 +90,8 @@ export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number, b
   if (endsUntold(a, ways)) return "ends";
   const charge = chargeWanted(a, ways);
   if (charge) return charge > 0 ? "+" : "-";
-  if (readsAsNothing(a.el)) return "nothing";
+  // (what stands alone for a small molecule - CO2, N2 - is that: lib/chem/labelOnBonds `moleculeAlone`)
+  if (readsAsNothing(a.el)) return ways.length || !labelRead(a, ways) ? "nothing" : null;
   return ways.length && abbreviationOf(a.el) ? (a.charge ? "charged" : "compound") : null;
 }
 

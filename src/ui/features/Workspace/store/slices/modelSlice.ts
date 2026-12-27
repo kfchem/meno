@@ -36,7 +36,8 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import { removeConversations } from "../../conversation/ops";
 import { depthStored, recognisedDepthOf } from "../../chem/depthHeld";
-import { heldDrawnOut, heldSaying, heldTurnedOver, heldTurnedSaying, labelsTurnedWhole } from "../../chem/heldGroup";
+import { keepBack, nextFrame, notMade, sayKeptBack } from "../keptBack";
+import { heldDrawnOut, heldFrom, heldSaying, heldTurnedOver, heldTurnedSaying, labelsTurnedWhole } from "../../chem/heldGroup";
 import { renumbering } from "../../chem/atomMap";
 import { crossingsApart, whileMoving } from "../../chem/crossings";
 import { useReadings } from "../../../../../lib/calc/readings";
@@ -259,13 +260,6 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   return heldBy;
 }
 
-/** Why part of a structure was not turned over from the menu, the groups under the labels `heldBy` in the way. */
-const notTurnedOver = (heldBy: readonly string[]) => {
-  const labels = [...new Set(heldBy)];
-  const [named, them] = labels.length > 1 ? [`${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`, "them"] : [labels[0], "it"];
-  return { id: "not-turned-over", title: "Not turned over", text: `With only this part turned over, a double bond or a centre at ${named} would no longer be what it is. Expand abbreviation on ${named} draws ${them} out; the part can then be turned over.` };
-};
-
 const UNDO = {
   drawn: "Undo takes the bond away.",
   changed: "Undo brings the bond back as it was.",
@@ -382,7 +376,13 @@ export const createModelSlice = (
   moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: ops.MarkPlaces) => {
     // (a frame of a drag or a turn: a mark between bonds it leaves apart kept until it ends - `settleMove`)
     if (movedFrom.get(doc)?.gesture !== gesture) movedFrom.set(doc, { gesture, model: get().model });
-    whileMoving(() => doc.edit(gestureLabel(gesture), (d) => ops.movedWith(d, moves, marks), gestureStep(`move-atoms:${gesture}`)));
+    nextFrame(doc);
+    const moved = (d: WorkspaceDocument) => {
+      const to = ops.movedWith(d, moves, marks);
+      if (to === d) keepBack(doc, gesture, d, moves);
+      return to;
+    };
+    whileMoving(() => doc.edit(gestureLabel(gesture), moved, gestureStep(`move-atoms:${gesture}`)));
   },
 
   editMoving: (gesture: string, to: (d: WorkspaceDocument) => WorkspaceDocument) => {
@@ -432,12 +432,15 @@ export const createModelSlice = (
     if (held.size) doc.edit(gestureLabel(gesture), (d) => depthStored(d, held), gestureStep(`move-atoms:${gesture}`));
   },
 
-  settleMove: (gesture: string, atoms: Iterable<number>) => {
+  settleMove: (gesture: string, atoms: Iterable<number>, byHand = true) => {
     // (a mark between two bonds the move has left apart - one with an atom it moved - taken away, in the move's own step: chem/crossings
     // `crossingsApart`)
     // (and each label side set by hand the move has left on a bond let go, in the same step: utils/labelSide `labelSidesKept`)
     const moved = new Set(atoms);
     if (!moved.size) return;
+    // (let go where a group under a label could say in no place what it says - a drag, a turn -: the drawing is not there, and why is said,
+    //  once; a conversation says it in its answer)
+    sayKeptBack(doc, gesture, byHand);
     // (and a group of a cage led to a place that says something, or away to where nothing is said: projections/shownByPlace)
     const from = movedFrom.get(doc)?.gesture === gesture ? movedFrom.get(doc)!.model : get().model;
     movedFrom.delete(doc);
@@ -456,7 +459,7 @@ export const createModelSlice = (
     const one = oneAtomOrBond(get());
     const turning = one == null ? taken : fragmentOf(model, one);
     const heldBy = turnOverIn(doc, { ...get(), sel: { atoms: turning, bonds: one == null ? sel.bonds : new Set(model.bonds.filter((b) => turning.has(b.a)).map((b) => b.id)) } }, turning, axis);
-    if (heldBy.length) useNotices.getState().show(notTurnedOver(heldBy));
+    if (heldBy.length) useNotices.getState().show(notMade(heldBy, "turned over"));
   },
 
   turnOver: (atoms: ReadonlySet<number>, axis: "vertical" | "horizontal") => {
@@ -477,7 +480,7 @@ export const createModelSlice = (
     get().holdRecognisedDepth(turning, gesture);
     const at = turnOf({ ...get(), ...NOTHING_ELSE_SELECTED, sel: { atoms: turning, bonds: bondsAmong(get().model, turning) } }, turning, about)(angle);
     get().moveAtoms(at.moves, gesture, at.marks);
-    get().settleMove(gesture, turning);
+    get().settleMove(gesture, turning, false);
   },
 
   moveDrawn: (atoms: ReadonlySet<number>, by: { x: number; y: number }) => {
@@ -495,7 +498,7 @@ export const createModelSlice = (
       captions: among.captions.map(shifted),
       wordsLeft: wordsLeft(st.captions, among.arrows, among.captions),
     });
-    get().settleMove(gesture, moving);
+    get().settleMove(gesture, moving, false);
   },
 
   deleteNamed: (parts: { atoms?: Iterable<number>; bonds?: Iterable<number>; arrows?: Iterable<number>; pluses?: Iterable<number>; captions?: Iterable<number> }) => {
@@ -581,9 +584,15 @@ export const createModelSlice = (
   },
 
   moveAtom: (id: number, x: number, y: number, along?: { id: number; x: number; y: number }[]) => {
-    doc.edit("move atom", (d) => ops.moveAtom(d, id, x, y, along), {
+    const { model } = doc.getState();
+    const done = doc.edit("move atom", (d) => ops.moveAtom(d, id, x, y, along), {
       coalesceKey: `move-atom:${id}`,
     });
+    // (kept where it is by a group under a label, as in `settleMove`)
+    const atom = done ? undefined : model.atoms.find((a) => a.id === id);
+    if (!atom || (atom.x === x && atom.y === y)) return;
+    const heldBy = heldFrom(model, ops.placeAtoms(doc.getState(), [{ id, x, y }, ...(along ?? [])]).model);
+    if (heldBy.length) useNotices.getState().show(notMade(heldBy, "moved there"));
   },
 
   setAtomNumbers: (of: Parameters<typeof ops.setAtomNumbers>[1], show: boolean, drawn: readonly number[] = []) => {

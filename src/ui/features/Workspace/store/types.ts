@@ -660,7 +660,9 @@ export type PdfPageSel = { id: number; page: number };
  * window's pixels, and how many pixels a unit of the page was there -
  * where it was pressed, and when. `now` is changed in place as the pointer
  * goes, and read each frame: where it is, whether over the canvas, the
- * picture as it is shown, once drawn, and how it ends. `landing`: the
+ * picture as it is shown, once drawn, and how it ends - on the page, how
+ * far from where it is let go it goes (`by`, in units of the page), where
+ * a conversation's frame has it go elsewhere. `landing`: the
  * picture on the page it has become, not drawn until this has settled.
  */
 export type PictureFlight = {
@@ -670,7 +672,7 @@ export type PictureFlight = {
   from: { left: number; top: number; k: number };
   grab: { x: number; y: number };
   start: number;
-  now: { x: number; y: number; over: boolean; shown: ImageBitmap | null; end: { to: "page" | "back"; start: number } | null };
+  now: { x: number; y: number; over: boolean; shown: ImageBitmap | null; end: { to: "page" | "back"; start: number; by?: { x: number; y: number } } | null };
   landing?: number | null;
 };
 
@@ -1048,7 +1050,7 @@ export type PdfLens = { id: number; sha256: string; label: string; word: { left:
  * PDF*): Meno's drawing of it (SVG, its size in the drawing's units), where
  * it lay in the window when it was pressed, where it was pressed, when it
  * set off, where the pointer is and whether over the canvas, and how it
- * ends - put down on the page, or gone back.
+ * ends - put down on the page, as a picture is (`by`), or gone back.
  */
 export type StructureFlight = {
   svg: string;
@@ -1057,7 +1059,7 @@ export type StructureFlight = {
   from: { left: number; top: number; width: number; height: number };
   grab: { x: number; y: number };
   start: number;
-  now: { x: number; y: number; over: boolean; end: { to: "page" | "back"; start: number } | null };
+  now: { x: number; y: number; over: boolean; end: { to: "page" | "back"; start: number; by?: { x: number; y: number } } | null };
 };
 export type PdfSelection = { id: number; anchor: WordPlace; focus: WordPlace };
 
@@ -1077,7 +1079,7 @@ export type PdfFlight = { id: number; page: number; to: "column" | "page"; start
  * was there - where they were pressed, and when. `now` is changed in place
  * as the pointer goes, and read each frame: where it is, whether over the
  * canvas, where under it they are held - set once they are, in units of the
- * page from their middle - and how they end. `landing`: the words on the
+ * page from their middle - and how they end, as a picture does (`by`). `landing`: the words on the
  * page they have become, not drawn until these have settled where they are.
  */
 export type WordsFlight = {
@@ -1088,7 +1090,7 @@ export type WordsFlight = {
   from: { left: number; top: number; k: number };
   grab: { x: number; y: number };
   start: number;
-  now: { x: number; y: number; over: boolean; held: { x: number; y: number } | null; end: { to: "page" | "back"; start: number } | null };
+  now: { x: number; y: number; over: boolean; held: { x: number; y: number } | null; end: { to: "page" | "back"; start: number; by?: { x: number; y: number } } | null };
   landing?: number | null;
 };
 
@@ -2005,6 +2007,8 @@ export type EditorState = {
     drawing?: { id: number; x: number; y: number }[],
     marks?: MarkPlaces,
   ) => void;
+  /** A turn made with turnMolecules3d (`gesture`) let go: where a group under a label kept its last frame back, why is said, once, in the words a turn of a drawing alone has (`settleMove`). */
+  settleTurn3d: (gesture: string) => void;
   /** A turn made with turnMolecules3d (`gesture`) let go of by Escape: taken back, nothing left to redo, and the molecules turned as they were (`turnsBefore`). */
   dropTurnMolecules3d: (gesture: string, turnsBefore: Record<number, Turn3D | undefined>) => void;
   /**
@@ -3008,7 +3012,7 @@ export type EditorState = {
   /** A group joined to an atom by a new bond and drawn out as its atoms and bonds - typed in Quick Add's field with the atom selected (../document `joinGroup`) - as one undo step (`GROUP_STEP`), at true size. */
   joinGroup: (atomId: number, group: GroupStructure) => void;
   /** A move's end: a mark between two bonds it has left apart - one with an atom among `atoms`, those it moved - taken away, in the move's own step (chem/crossings `crossingsApart`). */
-  settleMove: (gesture: string, atoms: Iterable<number>) => void;
+  settleMove: (gesture: string, atoms: Iterable<number>, byHand?: boolean) => void;
   /** A move or a turn made with moveAtoms (`gesture`) let go of by Escape: taken back, nothing left to redo. */
   dropMoveAtoms: (gesture: string) => void;
   /** A drag's own run of edits, named as its slice names it (`arrow:<id>:<gesture>`, `caption:<id>:<gesture>`, a 3D move's `gesture`), taken back as the copy key turns the drag into a copy (utils/dragCopy `copyTakesOver`): nothing left to redo. */

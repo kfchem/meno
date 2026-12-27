@@ -302,6 +302,9 @@ stops being part of the work.
   place in Meno's lines, following the pointer.
   - Let go on the canvas, they settle there as words on the page (as
     #177 made them), in the drawing's type.
+  - Let go by a conversation's frame, they lie whole in it or outside it,
+    never across its side, as words pasted there do (docs/CONVERSATIONS.md,
+    *The frame is its scope*); so does a picture carried out.
   - Let go anywhere else, they go back.
   - The words keep where they came from: *Show in the PDF* in their
     right-click menu shows that place, marked for a moment.

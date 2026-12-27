@@ -438,6 +438,9 @@ export function heldSaying<M extends Model>(before: Model, after: M): M {
   return withGroupsPut(after, groups, outer);
 }
 
+/** The labels whose groups are held in a structure drawn anew. */
+const labelsOf = (part: Redrawn): string[] => part.was.atoms.flatMap((a) => (part.ids.has(a.id) ? [a.el] : []));
+
 /** Some atoms of the page turned over, their groups with them, left to right (`vertical`) or top to bottom. */
 type Over = { atoms: ReadonlySet<number>; axis: "vertical" | "horizontal" };
 
@@ -460,7 +463,7 @@ export function heldTurnedSaying<M extends Model>(before: Model, after: M, over:
     if (heldPut(part, own, wedges, { ...sightOf(part, over), finer: true })) {
       own.forEach((g, id) => groups.set(id, g));
       wedges.forEach((w, id) => outer.set(id, w));
-    } else if (!whole) return { heldBy: part.was.atoms.flatMap((a) => (part.ids.has(a.id) ? [a.el] : [])) };
+    } else if (!whole) return { heldBy: labelsOf(part) };
   }
   return inLineMarked(parts, withGroupsPut(after, groups, outer), over.atoms);
 }
@@ -493,6 +496,15 @@ export function heldMoved<M extends Model>(before: Model, after: M): M | null {
     if (!sight.unchanged() && !heldPut(part, groups, outer, sight)) return null;
   }
   return inLineMarked(parts, withGroupsPut(after, groups, outer));
+}
+
+/** The labels of the structure whose groups could say it in no place, so that `heldMoved` makes no move from `before` to `after`: none where it does. */
+export function heldFrom(before: Model, after: Model): string[] {
+  const stays = redrawn(before, after).find((part) => {
+    const sight = sightOf(part);
+    return !sight.unchanged() && !heldPut(part, new Map(), new Map(), sight);
+  });
+  return stays ? labelsOf(stays) : [];
 }
 
 /** The bond with the mark `mark`, or with none. */

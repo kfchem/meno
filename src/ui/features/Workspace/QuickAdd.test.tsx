@@ -99,13 +99,14 @@ describe("what the SMILES field's text will be drawn as", () => {
     return renderToString(<DrawAs offered={readings} chosen={readings[choice]} onChoose={none} />);
   };
 
-  it("NBS: the SMILES and N-bromosuccinimide each offered, with its formula, the one chosen in Meno's colour", () => {
+  it("NBS: N-bromosuccinimide and the SMILES each offered, with its formula, the one chosen in Meno's colour", () => {
     const html = drawAs("NBS");
     expect([...html.matchAll(/role="radio" aria-checked="(\w+)"/g)].map((m) => m[1])).toEqual(["true", "false"]);
     expect(html).toContain("SMILES");
     expect(html).toContain("N-bromosuccinimide");
     expect(html.match(/border-accel-base/g)).toHaveLength(1);
-    expect(drawAs("NBS", 1).match(/aria-checked="true"[^>]*>N-bromosuccinimide/)).not.toBeNull();
+    expect(html.match(/aria-checked="true"[^>]*>N-bromosuccinimide/)).not.toBeNull();
+    expect(drawAs("NBS", 1).match(/aria-checked="true"[^>]*>SMILES/)).not.toBeNull();
   });
 
   it("the text looked up as a name: a row of its own, last; chosen in Meno's colour; dimmed where it cannot go out", () => {

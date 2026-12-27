@@ -1140,7 +1140,9 @@ stereoisomer is meant, and only of the structures that leave something open.
   waits). Those that have an answer stand folded under one line at the foot
   of the card, *3 answered*, which eases open on them in place, three at a
   time: each with the answer it has beside its structure, drawn or in words,
-  and the same row of choices, the one it has lit. Where none waits the card
+  and the same row of choices, the one it has lit. An answer longer than that
+  row's line - a map's changes of bonds - is whole, on the lines it needs, the
+  rows under it lower by them (askedCard `lineOver`). Where none waits the card
   is that line alone. Another choice is one step of the history; the step
   says *Changed*, and is as it was run once more where the first is chosen
   again. *Run* works at what comes of it: a plugin's jobs already done are

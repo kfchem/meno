@@ -197,6 +197,12 @@ export function siteName(p: Protonation, s: Site): string {
   return alike.length > 1 ? `${s.title} (${alike.indexOf(s) + 1} of ${alike.length})` : s.title;
 }
 
+/** The atoms a form's choice names, by where its hydrogens are (`formName`), in the part's numbers: all of the site's, where it has none. */
+export function atomsNamed(s: Site, form: number): number[] {
+  const holding = s.forms[form]?.at.flatMap((a) => (a.h ? [a.atom] : [])) ?? [];
+  return holding.length ? holding : s.atoms;
+}
+
 /** A form as its choice says it: what it is, its charge, where its hydrogens are - "Imidazole - H on atom 3". */
 export const formName = (f: Site["forms"][number]) => `${f.name}${f.charge ? ` (${chargeText(f.charge)})` : ""} - ${f.where}`;
 

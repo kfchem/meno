@@ -5,6 +5,7 @@ import { chargeText } from "../../../lib/chem/molecule";
 import { FORMS, type SiteKind } from "../../../lib/chem/chainHydrogens";
 import MenuChoice, { ChoicesEasing, type ChoiceSet } from "./MenuChoice";
 import { ChoicesOpen } from "./choicesOpen";
+import type { CardBeside } from "./components/cardBeside";
 import { chosenOf, EACH, KIND_NAME, residueName, rowsOf, saidOfChains, saidOfWaters, totalOf, WATERS_AS, type ChainsAsked, type WatersAs } from "./chem/chainProtonation";
 
 /**
@@ -14,15 +15,15 @@ import { chosenOf, EACH, KIND_NAME, residueName, rowsOf, saidOfChains, saidOfWat
  * opens in place to the ways it can be - for all of them, or one by one,
  * each residue then a row of its own under it - and lights them on the
  * molecule while the pointer is over it. Every kind stands chosen but
- * histidine, and the hydrogens are added only once that is. It stands at the
- * canvas's side, the residues it lights beside it. Under the rows,
+ * histidine, and the hydrogens are added only once that is. It stands beside
+ * the entry (`beside`), or at the canvas's side where that fills the view, the residues it lights beside it. Under the rows,
  * what of the chains is left as it is, by name; and the hydrogens and the
  * charge the choice gives. An entry with waters has a row for them, last:
  * as in the entry, with hydrogens, or taken off - alone, where its chains
  * have hydrogens already. While they are added it says what is being done,
  * its choices still; let go then, nothing is added.
  */
-export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark }: { asked: ChainsAsked; onAdd: (chosen: (string | null)[], waters: WatersAs) => Promise<void>; onCancel: () => void; onMark: (atoms: number[] | null) => void }) {
+export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark, beside }: { asked: ChainsAsked; beside?: CardBeside; onAdd: (chosen: (string | null)[], waters: WatersAs) => Promise<void>; onCancel: () => void; onMark: (atoms: number[] | null) => void }) {
   const { sites } = p.survey;
   const [chosen, setChosen] = useState<(string | null)[]>(() => sites.map((s) => s.start));
   const [watersAs, setWatersAs] = useState<WatersAs>("entry");
@@ -114,7 +115,8 @@ export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark }
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-      className="absolute top-3 right-3 z-50 w-[360px] max-w-[90%] max-h-[90%] flex flex-col rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black"
+      style={beside}
+      className={`absolute ${beside ? "" : "top-3 right-3 max-h-[90%]"} z-50 w-[360px] max-w-[90%] flex flex-col rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black`}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >

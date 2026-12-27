@@ -10,6 +10,7 @@ import type { Caption, PdfItem, PdfSelection, WordsFlight, WordsFrom } from "../
 import { blockOf, marksBetween, textOf, wordBoxesBetween, type Block, type PageText } from "../../../../lib/pdf/text";
 import { pdfRoom, POINT, pointOf } from "../../../../lib/pdf/layout";
 import { onPage, ordered, selectedWords } from "../utils/pdfSelection";
+import { carriedTo, wordsRoom } from "../utils/putRows";
 
 /** Where the canvas is, and the page under a point of the window: what words let go are put down by. */
 type CanvasPlace = { canvas: () => HTMLElement | null; worldAt: (clientX: number, clientY: number) => { x: number; y: number } | null };
@@ -135,16 +136,25 @@ export async function dragWords(store: EditorStore, pdf: Pick<PdfItem, "id" | "s
   function land(f: WordsFlight, e: PointerEvent) {
     const world = putAt(e);
     const held = f.now.held ?? { x: 0, y: 0 };
-    f.now.end = { to: world ? "page" : "back", start: performance.now() };
-    if (!world) return;
-    const id = store.getState().addCaption(words, world.x - held.x, world.y - held.y, undefined, source, set.width, set.align);
+    if (!world) {
+      f.now.end = { to: "back", start: performance.now() };
+      return;
+    }
+    const at = { x: world.x - held.x, y: world.y - held.y };
+    const { id, to } = putThere(at, world);
+    f.now.end = { to: "page", start: performance.now(), by: { x: to.x - at.x, y: to.y - at.y } };
     store.getState().setPdfWords({ ...f, landing: id });
+  }
+  /** The words on the page, their middle at `at` where the pointer is at `by`: in a conversation's frame where they have room, else outside, never across its side - as words pasted there. */
+  function putThere(at: { x: number; y: number }, by: { x: number; y: number }) {
+    const { to, put } = carriedTo(store, wordsRoom(store, words, set), at, by);
+    return { to, id: put(() => store.getState().addCaption(words, to.x, to.y, undefined, source, set.width, set.align)) };
   }
 
   // (let go before they were read: put down where it was let go, at once, or not at all)
   if (letGo) {
     const world = putAt(letGo);
-    if (world) store.getState().addCaption(words, world.x, world.y, undefined, source, set.width, set.align);
+    if (world) putThere(world, world);
     return;
   }
   flight = {

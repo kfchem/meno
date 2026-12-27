@@ -147,6 +147,8 @@ export default function PictureFlight({ f }: { f: Flight }) {
       const s = inOut((now - end.start) / SETTLE_MS);
       m.k = m.end.k + (zoom - m.end.k) * s;
       lift *= 1 - s;
+      // (going on to where it goes, where a conversation's frame has it go elsewhere)
+      if (end.by) pointer = { x: pointer.x + end.by.x * m.k * s, y: pointer.y - end.by.y * m.k * s };
       if (s >= 1) {
         m.settled ??= now;
         if (m.handed == null && f.landing != null) {

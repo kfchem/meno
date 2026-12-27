@@ -4,7 +4,7 @@ import { smilesMadeDrawn } from "../chem/fromSmiles";
 import { styleOf } from "../../../../lib/chem/style";
 import { EASE, eased } from "../../../theme/motion";
 import { MOV_PX } from "../constants";
-import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, proposedHigh, ROWS_SHOWN, soleAnswer, type Offered, type ProposedShown } from "../workflow/askedCard";
+import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, lineOver, linesOf, proposedHigh, ROWS_SHOWN, soleAnswer, type Offered, type ProposedShown } from "../workflow/askedCard";
 import { answersOn } from "../workflow/answerOn";
 import { answerNamed, askedAs, drawnForAll, drawnNamed, offeredAll, offeredOf, type Answered, type Waiting } from "../workflow/asked";
 import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
@@ -262,6 +262,7 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
       ["hadPaged", seen && answered.length > ROWS_SHOWN ? 1 : 0],
       ...rows.flatMap((r): [string, number][] => [[`proposed:${r.key}`, proposed?.[r.key] ? 1 : 0], [`paged:${r.key}`, r.item.paged ? 1 : 0]]),
       ...every.flatMap((r): [string, number][] => [[`slot:${r.key}`, r.item.slot], [`open:${r.key}`, !r.leaving && open === r.key ? 1 : 0]]),
+      ...hadRows.map((r): [string, number] => [`line:${r.key}`, lineOver(answerNamed(r.item.w, r.item.w.answer.choice))]),
       ...every.flatMap((r) => r.item.w.question.choices.map((choice): [string, number] => [`drawn:${r.key}:${choice}`, answerModel(choice, r.key) ? 1 : 0])),
       ...(all && waiting.length ? waiting[0].question.choices.map((choice): [string, number] => [`drawn:all:${choice}`, answerModel(choice, "all") ? 1 : 0]) : []),
     ]),
@@ -331,7 +332,10 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
       out: eased(EASE, values.get("seen")!),
       rows: hadRows.map((r) => {
         const { answer, question, drawn } = r.item.w;
-        return { ...faced(r), answer: { choice: answer.choice, name: answerNamed(r.item.w, answer.choice), drawn: !drawn && question.choices.includes(answer.choice) } };
+        // (its answer whole, on the lines it needs, the rows under it eased down for them)
+        const row = faced(r);
+        const line = values.get(`line:${r.key}`)! * r.opacity;
+        return { ...row, more: row.more + line, line, answer: { choice: answer.choice, name: answerNamed(r.item.w, answer.choice), drawn: !drawn && question.choices.includes(answer.choice) } };
       }),
       count: values.get("hadRows")!,
       paged: values.get("hadPaged")!,

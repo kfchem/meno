@@ -39,8 +39,10 @@ export default function StructureFlight() {
   const ry = f.from.height > 0 ? (f.grab.y - f.from.top) / f.from.height : 0.5;
   const back = f.now.end?.to === "back";
   const landed = f.now.end?.to === "page";
-  const left = back ? f.from.left : f.now.x - rx * width;
-  const top = back ? f.from.top : f.now.y - ry * height;
+  // (going on to where it goes, where a conversation's frame has it go elsewhere)
+  const by = (k && f.now.end?.by) || { x: 0, y: 0 };
+  const left = back ? f.from.left : f.now.x - rx * width + by.x * (k ?? 0);
+  const top = back ? f.from.top : f.now.y - ry * height - by.y * (k ?? 0);
   const shown = back ? f.from : { width, height };
   const ms = back ? BACK_MS : landed ? HANDOVER_MS : SIZE_MS;
   return (
@@ -63,8 +65,8 @@ export default function StructureFlight() {
         filter: lifted && !back && !landed ? "drop-shadow(var(--meno-lift))" : "none",
         // (Meno's easing, and its leaving one for what goes - theme/motion, App.css)
         transition: [
-          `left ${back ? BACK_MS : 0}ms var(--ease-meno)`,
-          `top ${back ? BACK_MS : 0}ms var(--ease-meno)`,
+          `left ${back ? BACK_MS : by.x || by.y ? HANDOVER_MS : 0}ms var(--ease-meno)`,
+          `top ${back ? BACK_MS : by.x || by.y ? HANDOVER_MS : 0}ms var(--ease-meno)`,
           `width ${ms}ms var(--ease-meno)`,
           `height ${ms}ms var(--ease-meno)`,
           `opacity ${ms}ms ${back || landed ? "var(--ease-meno-leave)" : "var(--ease-meno)"}`,

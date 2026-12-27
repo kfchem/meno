@@ -21,6 +21,19 @@ export function looksLikeSmiles(text: string): boolean {
   return reads(t) || [...t.matchAll(/\[\d*([A-Z][a-z]?)/g)].some(([, el]) => metal.has(el));
 }
 
+/** A number and nothing, or a unit, after it: 8, 10%, 80C, 2h. */
+const AMOUNT = /^[-+~]?\d+(?:\.\d+)?(?:%|mol%|C|F|K|h|min|s|d|mL|g|mg|eq|equiv|M|mM|nm|W|V|bar|atm|psi)?$/;
+
+/**
+ * Whether a text is no SMILES, not even one with a slip in it, so that nothing is said of it as of one: a number, alone or with its unit
+ * (10%, 80); a word in small letters (rt, no), as an aromatic atom is in a ring, which is written with digits - but one of three or more
+ * that are all atoms' (bonco), which may be a chain typed small; or a text with no letter of an atom's (Rt).
+ */
+export function plainlyNoSmiles(text: string): boolean {
+  const t = text.normalize("NFKC").trim();
+  return AMOUNT.test(t) || (/^\p{Ll}+$/u.test(t) && (t.length < 3 || /[^bcnops]/.test(t))) || !/[BCNOPSFIbcnops[*]/.test(t);
+}
+
 /**
  * A SMILES broken over two lines, as mail or a PDF breaks one, joined: two lines of one word each, neither a SMILES of its own, the two
  * together one. None else: two SMILES on two lines are two.

@@ -6,6 +6,7 @@
  * call (`grow`, conversation/grow), so the two cannot come apart.
  */
 import { groupFormula, resolve, ringReading, RING_LEAST, RING_MOST, spiroReading, type Reading } from "../chem/resolve";
+import { wordNoFormula } from "../../../../lib/chem/compoundNames";
 import { structureFormula, type GroupStructure } from "../../../../lib/chem/ligands";
 import { joinRefused, ringOnAtom, ringOnBond, ringThroughAtom, type RingJoined } from "./ringBySize";
 import { ringGraph } from "./ringsByHand";
@@ -64,6 +65,8 @@ export function groupRead(text: string, on: GrowsOn, others: boolean, inRing: ()
   if (!r) return text.normalize("NFKC").includes("*") ? { problem: problem! } : null;
   // (an element's symbol is a group only on an atom - C, methyl; alone it is a SMILES, read as before)
   if (on !== "atom" && (others || r.as === "element")) return null;
+  // (nor is a word a group on its own, letter by letter - no, bath, some: lib/chem/compoundNames)
+  if (on !== "atom" && r.as === "label" && wordNoFormula(text, r.label)) return null;
   const g = r.as === "element" ? elementGroup(r) : r;
   if (on !== "point" || g.as === "ring" || g.as === "peptide") return g;
   const whole: GroupStructure = { ...g.group, attach: [] };

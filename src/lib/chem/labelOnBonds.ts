@@ -303,8 +303,35 @@ export function bondsWantedAlone(label: string): number | null {
   return /^CH[A-Z(]/.test(text) && abbreviationOf(text)?.kind === "reagent" && !reagentOf(text) ? (atomWritten(text)?.takes ?? null) : null;
 }
 
-/** Groups' labels that stand alone for a molecule of their own, each with an electron unpaired: nitric oxide and nitrogen dioxide, no HNO and no HNO2. */
-const MOLECULE_ALONE: ReadonlyMap<string, string> = new Map([["NO", "[N]=O"], ["NO2", "[N+](=O)[O-]"]]);
+/**
+ * Labels that stand alone for a small molecule, by its SMILES and its name, and are a group or nothing on a bond: nitric oxide and nitrogen
+ * dioxide, each with an electron unpaired, no HNO and no HNO2; sulfur dioxide, no sulfonyl; and the gases whose formula no group has.
+ */
+const MOLECULE_ALONE: ReadonlyMap<string, { smiles: string; name: string }> = new Map([
+  ["NO", { smiles: "[N]=O", name: "nitric oxide" }],
+  ["NO2", { smiles: "[N+](=O)[O-]", name: "nitrogen dioxide" }],
+  ["N2O", { smiles: "[N-]=[N+]=O", name: "nitrous oxide" }],
+  ["CO", { smiles: "[C-]#[O+]", name: "carbon monoxide" }],
+  ["CO2", { smiles: "O=C=O", name: "carbon dioxide" }],
+  ["SO2", { smiles: "O=S=O", name: "sulfur dioxide" }],
+  ["SO3", { smiles: "O=S(=O)=O", name: "sulfur trioxide" }],
+  ["N2", { smiles: "N#N", name: "nitrogen" }],
+  ["O2", { smiles: "O=O", name: "oxygen" }],
+  ["CS2", { smiles: "S=C=S", name: "carbon disulfide" }],
+  ["N2H4", { smiles: "NN", name: "hydrazine" }],
+  ["NH2OH", { smiles: "NO", name: "hydroxylamine" }],
+]);
+
+/**
+ * The small molecule a text stands for alone (`MOLECULE_ALONE`), its label, name and structure: as its formula is written, or in small
+ * letters where a digit says that it is one - co2, n2; no "no" and no "co". Null for any other text.
+ */
+export function moleculeAlone(text: string): { label: string; name: string; group: GroupStructure } | null {
+  const t = text.trim();
+  const label = /\d/.test(t) && t === t.toLowerCase() ? t.toUpperCase() : t;
+  const known = MOLECULE_ALONE.get(label);
+  return known ? { label, name: known.name, group: { ...smilesGroup(known.smiles), attach: [] } } : null;
+}
 
 /**
  * What a label stands for on no bond, or null for one that says nothing there (`bondsWantedAlone`): a group with an H where it would be
@@ -314,10 +341,10 @@ const MOLECULE_ALONE: ReadonlyMap<string, string> = new Map([["NO", "[N]=O"], ["
 export function readAlone(label: Labelled): GroupStructure | null {
   const text = (typeof label === "string" ? label : label.el).trim();
   if (bondsWantedAlone(text) != null) return null;
-  const molecule = MOLECULE_ALONE.get(text);
+  const molecule = MOLECULE_ALONE.has(text) ? moleculeAlone(text) : null;
   if (!molecule) return abbreviationStructure(text);
   const charge = chargeOf(label);
-  if (!charge) return { ...smilesGroup(molecule), attach: [] };
+  if (!charge) return molecule.group;
   const ion = groupWith(text, charge);
   return ion && !ion.takes ? ion.s : null;
 }

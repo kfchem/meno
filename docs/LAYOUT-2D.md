@@ -3568,7 +3568,11 @@ differ: a structure placed keeps every group drawn out.
   then every group on the skeleton is one part, the skeleton the rest held
   (`FixedDrawing.held`, *The rest held*): `chem/skeletonKept.ts` says which
   atoms are which, and takes a double bond from a group to the skeleton
-  as a single one while the group is set down.
+  as a single one while the group is set down. Where names are written,
+  the skeleton is that of the drawing with every label drawn out
+  (chem/cleanUp `groupsLaid`): the atom a name is written at is held with
+  it, but where the name so lies on something (`liesOnItself`) and laid
+  out again does not.
 - **The rest of the page is as it was.** What is drawn out of a label takes
   ids free on the whole page (`From.ids`, chem/cleanUp `freeIdsOf`), one
   run of them for all the structures laid out in one step: the first id

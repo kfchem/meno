@@ -42,6 +42,19 @@ export function putPictures(store: Store, pictures: PictureToAdd[], at: Pt, unpo
   return putAbout(store, laid, bare, at, (to) => store.getState().addPictures(pictures, to), unpointed);
 }
 
+/**
+ * What is carried out of a PDF and let go on the page (components/boxDrag, wordsDrag), its middle at `at` and the pointer at `by`, a box
+ * `room` about its middle: where it goes (./freePlace `pointedPlace`), just there but for a conversation's frame, and how it is put there.
+ */
+export function carriedTo(store: Store, room: Box, at: Pt, by: Pt): { to: Pt; put: <R>(put: () => R) => R } {
+  const st = store.getState();
+  const to = pointedPlace(st, room, at, styleOf(st.docStyle), room, by);
+  return { to, put: (put) => (to === at ? put() : putAndShown(store, put)) };
+}
+
+/** The room words set so (`set`: as wide, and lying, as their lines were) take about their middle. */
+export const wordsRoom = (store: Store, text: string, set: Pick<Caption, "width" | "align">): Box => captionBox({ text, ...set, x: 0, y: 0 }, editorLayoutOptions(styleOf(store.getState().docStyle)));
+
 /** PDFs in a row from `at` (`addPdfs`), each with its name. */
 export function putPdfs(store: Store, pdfs: Parameters<ReturnType<Store["getState"]>["addPdfs"]>[0], at: Pt): void {
   const st = store.getState();
