@@ -18,6 +18,7 @@ import { callTool, NO_SUCH, LIST_MOST } from "./tools";
 import { callLine, exchangeRows } from "./said";
 import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
+import { workspaceText } from "../utils/workspace";
 import { conversationTabs, statusOf } from "./tabs";
 import { entryOf, TOOL_NAMES, toolsFor, type Args } from "./table";
 import { NOT_SAID } from "./unread";
@@ -703,6 +704,26 @@ describe("the start and the codes", () => {
     expect(JSON.stringify(saidToSend(r.doc.getState(), r.conv(r.A)))).not.toContain('"list"');
     const back = readConversations(JSON.parse(JSON.stringify(r.doc.getState().conversations)))[r.A - 1];
     expect(back.said.filter((s) => "outside" in s && s.outside)).toHaveLength(4);
+  });
+
+  it("what is kept of a session has neither its folder nor its code nor its key: not in the page, nor in its file read as text; the row shows them while it is joined", async () => {
+    const r = await rig();
+    const KEY = "QF7M-3XKD-9T2P-R4WC";
+    const p = await r.join(r.A, { client: "A client", folder: "/Users/someone/A project not told" });
+    const { code } = r.state(r.A) as Extract<Outside, { kind: "joined" }>;
+    const told = await r.call(p, r.A, "joined");
+    // (the session is told them, as ever)
+    expect(told?.text).toContain("/Users/someone/A project not told");
+    expect(told?.text).toContain(code);
+    // (a call that gives the code, or a key, where it is not asked for: neither kept)
+    await r.call(p, r.A, "list", { code, key: KEY });
+    await r.call(p, r.A, "read", { id: r.structureOf(r.A), key: KEY });
+    await r.call(p, r.A, "joined");
+    for (const text of [JSON.stringify(r.doc.getState()), workspaceText(r.store.getState())]) {
+      for (const own of ["/Users/someone", "A project not told", code, KEY, "A client"]) expect(text).not.toContain(own);
+      expect(text).toContain("This session may read and propose changes here.");
+    }
+    expect(joinedLine(r.state(r.A) as Extract<Outside, { kind: "joined" }>)).toContain(`A project not told · since`);
   });
 
   it("the log names what each call held: a list's first things alone, though more lie there, and what a change told", async () => {

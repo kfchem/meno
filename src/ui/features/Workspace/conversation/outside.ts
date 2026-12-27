@@ -402,8 +402,14 @@ export function rightsSaid(r: Conversation["rights"]): string {
 
 /** The answer to `joined`: the code it joined with and since when, where its program was started, what the conversation reaches, and what it may do. */
 export function joinedSaid(s: { code: string; at: number; folder: string }, scope: OutsideScope, rights: Conversation["rights"]): string {
-  return [`Joined with the code ${s.code} since ${clockOf(s.at)}${s.folder ? `, started in ${s.folder}` : ""}.`, WORKS[scope], rightsSaid(rights)].join(" ");
+  return [`Joined with the code ${s.code} since ${clockOf(s.at)}${s.folder ? `, started in ${s.folder}` : ""}.`, joinedKept(scope, rights)].join(" ");
 }
+
+/** What of that answer is kept with what was said, and so in the file: never the code, nor the folder the program was started in - a path on this computer, the person's name in it more often than not. The row shows both while the session is joined. */
+const joinedKept = (scope: OutsideScope, rights: Conversation["rights"]): string => [WORKS[scope], rightsSaid(rights)].join(" ");
+
+/** A call's arguments as they are kept, likewise: without a key or a code given where it is none's to give. */
+const argsKept = (args: Record<string, unknown>) => Object.fromEntries(Object.entries(args).filter(([name]) => name !== "key" && name !== "code"));
 
 /** The text an answer is given to a session as: its words, or - where it is no plain words - JSON. */
 const textOf = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v ?? null));
@@ -443,7 +449,8 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
   live.told = scope;
   const call: ToolCall = { tool: String(tool).slice(0, 40), ...(args && typeof args === "object" && Object.keys(args).length ? { args } : {}) };
   const keep = (said: Said[], sent: Sent[] = []) => ws.doc.amend((d) => addSaid(d, id, said, sent), { unsaved: true });
-  keep([{ by: "model", text: "", calls: [call], at: now(), outside: true }]);
+  const kept = argsKept(call.args ?? {});
+  keep([{ by: "model", text: "", calls: [{ tool: call.tool, ...(Object.keys(kept).length ? { args: kept } : {}) }], at: now(), outside: true }]);
   let got: Answer;
   if (call.tool === "joined") {
     const s = stateOf(ws.tab, id);
@@ -486,7 +493,7 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
   const text = switched ? `${switched}\n\n${told}` : told;
   const answered = ws.pairs.get(id) === live;
   keep(
-    [{ by: "tool", tool: call.tool, answer: got.answer, ok: got.ok, ...(things.length ? { things } : {}), ...(got.picture ? { picture: got.picture } : {}), at: now(), outside: true }],
+    [{ by: "tool", tool: call.tool, answer: call.tool === "joined" ? joinedKept(scope, c.rights) : got.answer, ok: got.ok, ...(things.length ? { things } : {}), ...(got.picture ? { picture: got.picture } : {}), at: now(), outside: true }],
     answered
       ? [
           {

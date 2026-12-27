@@ -558,7 +558,12 @@ send log. A .meno shared carries them, so *Save as* warns of that once, saying w
 the file will hold: what was said, the model's words, and where they
 were sent.
 Deleting the object deletes them. Its connection is saved by name, never
-with its key. A picture a look made is not saved: the send log keeps its
+with its key. Nor is anything of a session outside Meno joined to it
+but its calls and their answers: not the folder its program was started
+in, its code, its key or its program's name - `joined`'s answer, which
+gives the session the first two, is kept without them from the start, so
+that no file, recovery or copy has them; the row shows them while the
+session is joined. A picture a look made is not saved: the send log keeps its
 line, and the conversation, opened again, tells the model to look again.
 A file saved before the seven tools (its form 3) is converted as it opens
 (docs/FILE-IO.md, *Files saved by earlier builds*): each call a model made
