@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COLORS } from "../../../theme/colors";
 import { DURATION } from "../../../theme/motion";
-import { checkName, exitChip, exitNames, nameBacks, EXIT_CHIP_OUT, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE } from "./exitNames";
+import { checkName, exitChip, exitNames, nameBacks, nameLines, EXIT_CHIP_OUT, EXIT_NAME_LINE, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE, EXIT_NAME_ROOM } from "./exitNames";
+import { exitsOf, KINDS } from "./kinds";
 import { pagePx } from "../pageGl/units";
 import { textWidth } from "../pageGl/texts";
 import { CARD_W, GAP, PORT_STEP, portDown, PX, wirePath } from "./look";
@@ -25,14 +26,42 @@ describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () 
     expect(exitNames([steps[2]], () => "x")).toEqual([]);
   });
 
-  it("stands outside the card's right side, just above its own port - nearer it than the port above - in the quiet words an input's name is in - the first cut short of where its frame would stand", () => {
+  it("stands outside the card's right side, just above its own port - nearer it than the port above - in the quiet words an input's name is in", () => {
     const [first, second] = exitNames([steps[1]], () => "x");
     expect([first.x, first.y, second.y]).toEqual([20 + CARD_W + EXIT_NAME_OUT * PX, -10 - portDown(0) + EXIT_NAME_RISE * PX, -10 - portDown(1) + EXIT_NAME_RISE * PX]);
     // (nearer its own port's wire than the port above's)
     expect(EXIT_NAME_RISE * PX).toBeLessThan(PORT_STEP / 2);
     expect([first.anchor, first.baseline, first.sizePx, first.color, EXIT_NAME_PX]).toEqual(["start", "middle", 10, COLORS.quiet, 10]);
-    expect(first.maxWidthPx).toBe(GAP / PX - 2 * EXIT_NAME_OUT);
-    expect(second.maxWidthPx).toBeUndefined();
+  });
+
+  it("is never cut: the first on the lines it needs, over its port and short of where its frame would stand; those under it on one", () => {
+    const s = { id: 2, x: 20, y: -10, kind: "stereoisomers" as const };
+    const at = (name: string) => exitNames([s], (_, exit) => (exit === "out" ? name : null));
+    expect(at("Stereoisomers").map((t) => t.text)).toEqual(["Stereo-", "isomers"]);
+    expect(at("Within 3 kcal/mol").map((t) => t.text)).toEqual(["Within 3", "kcal/mol"]);
+    expect(at("Non-covalent interactions").map((t) => t.text)).toEqual(["Non-", "covalent", "interactions"]);
+    expect(at("Frequencies").map((t) => t.text)).toEqual(["Frequencies"]);
+    // (its last line where a name of one line stands, the others over it, each with a key of its own)
+    const [over, last] = at("Stereoisomers");
+    expect(last.y).toBeCloseTo(s.y - portDown(0) + EXIT_NAME_RISE * PX);
+    expect((over.y - last.y) / PX).toBeCloseTo(EXIT_NAME_LINE);
+    expect(EXIT_NAME_LINE).toBeGreaterThanOrEqual(EXIT_NAME_PX);
+    expect(over.key).not.toBe(last.key);
+    // (a name the chemist gave, a word wider than a line: every letter of it there)
+    const own = at("Electronicenergydifference of both").map((t) => t.text);
+    expect(own.join("").replace(/ /g, "")).toBe("Electronicenergydifferenceofboth");
+    for (const l of own) expect(textWidth(l, EXIT_NAME_PX)).toBeLessThanOrEqual(EXIT_NAME_ROOM);
+    // (what each kind calls its first exit: whole words, or a word broken after a hyphen)
+    for (const k of KINDS.filter((x) => exitsOf(x.kind).length > 1)) {
+      const lines = nameLines(k.made);
+      for (const l of lines) expect(textWidth(l, EXIT_NAME_PX), `${k.made}: ${l}`).toBeLessThanOrEqual(EXIT_NAME_ROOM);
+      const read = lines.reduce((all, l) => (all.endsWith("-") ? all + l : `${all} ${l}`));
+      expect([k.made, k.made.replace("Stereoisomers", "Stereo-isomers")]).toContain(read);
+    }
+    expect(EXIT_NAME_OUT + EXIT_NAME_ROOM).toBe(GAP / PX);
+    // (one under it: beside its own port alone, so on one line, however long)
+    const [under] = exitNames([s], (_, exit) => (exit === "out" ? null : "Failed and set aside"));
+    expect([under.text, under.maxWidthPx]).toEqual(["Failed and set aside", undefined]);
   });
 
   it("is read where the wire of the exit above runs through it, to a set put below or beside: a piece of the page under its letters, over the wires - and clear of its own port's wire", () => {

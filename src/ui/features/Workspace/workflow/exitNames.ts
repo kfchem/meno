@@ -7,7 +7,7 @@ import { COLORS } from "../../../theme/colors";
 import { CHIP, chipLine } from "../pageGl/chips";
 import type { Drawn } from "../pageGl/PagePlaced";
 import type { Box } from "../pageGl/shapes";
-import { fitted, textWidth, type PageText } from "../pageGl/texts";
+import { textWidth, type PageText } from "../pageGl/texts";
 import { pagePx } from "../pageGl/units";
 import { exitsOf } from "./kinds";
 import { CARD_W, GAP, portDown, PX } from "./look";
@@ -17,6 +17,48 @@ export const EXIT_NAME_OUT = 8;
 export const EXIT_NAME_PX = 10;
 /** How far above its port's wire a name's middle stands, in page px: nearer its own port than the port above it, which a port's step (20) would make no nearer. */
 export const EXIT_NAME_RISE = 6;
+/** From one line of a first exit's name to the next, in page px. */
+export const EXIT_NAME_LINE = 11;
+/** How long a line of a first exit's name may be, in page px: to where its set's frame, or the next step's card, would stand (`GAP` out from the card). */
+export const EXIT_NAME_ROOM = GAP / PX - EXIT_NAME_OUT;
+
+/** Where a word of a step's own names goes on to a second line, where it is wider than one. */
+const WORD_BREAKS: Readonly<Record<string, readonly string[]>> = { Stereoisomers: ["Stereo-", "isomers"] };
+
+/**
+ * A name on the lines it needs, each no wider than `roomPx`: broken at its
+ * spaces, and after a hyphen; a word wider than a line where `WORD_BREAKS`
+ * has it go on, else - a name the chemist gave - where its line is full. All
+ * its letters are there: a name is never cut.
+ */
+export function nameLines(name: string, roomPx = EXIT_NAME_ROOM): string[] {
+  const wide = (t: string) => textWidth(t, EXIT_NAME_PX);
+  const lines: string[] = [];
+  let line = "";
+  const put = (part: string, gap: string) => {
+    if (line && wide(line + gap + part) <= roomPx) line += gap + part;
+    else {
+      if (line) lines.push(line);
+      line = part;
+    }
+  };
+  for (const word of name.trim().split(/\s+/)) {
+    const parts = wide(word) <= roomPx ? [word] : (WORD_BREAKS[word] ?? word.split(/(?<=-)(?=[^-])/));
+    parts.forEach((part, k) => {
+      put(part, k === 0 ? " " : "");
+      while (wide(line) > roomPx) {
+        const letters = [...line];
+        let n = Math.max(1, letters.length - 1);
+        while (n > 1 && wide(letters.slice(0, n).join("")) > roomPx) n--;
+        if (n === letters.length) break;
+        lines.push(letters.slice(0, n).join(""));
+        line = letters.slice(n).join("");
+      }
+    });
+  }
+  if (line) lines.push(line);
+  return lines;
+}
 
 /**
  * Each exit's name, where its step has more than one exit and its set is on
@@ -27,9 +69,10 @@ export const EXIT_NAME_RISE = 6;
  * it than the port above, so that no name reads as the one beside the other
  * - between the wire that leaves its port level and the line above, through
  * neither, and over any that turns down past it (`nameBacks`). In the quiet
- * words an input's name is in. The first cut with an ellipsis short of
- * where its set's frame would stand (`GAP` out), as a wire leaves it level
- * there; those under it whole.
+ * words an input's name is in. The first on the lines it needs short of
+ * where its set's frame would stand (`GAP` out: `nameLines`), its last just
+ * above its port and the others over it, where no port is; those under it on
+ * one line. None is cut.
  */
 export function exitNames(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | "kind">[], named: (step: number, exit: string) => string | null): PageText[] {
   return steps.flatMap((s) => {
@@ -37,21 +80,22 @@ export function exitNames(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
     if (exits.length < 2) return [];
     return exits.flatMap((x, k): PageText[] => {
       const name = named(s.id, x.id);
-      return name
-        ? [
-            {
-              key: `exit:${s.id}:${x.id}`,
-              x: s.x + CARD_W + EXIT_NAME_OUT * PX,
-              y: s.y - portDown(k) + EXIT_NAME_RISE * PX,
-              anchor: "start",
-              baseline: "middle",
-              text: name,
-              sizePx: EXIT_NAME_PX,
-              color: COLORS.quiet,
-              ...(k === 0 ? { maxWidthPx: GAP / PX - 2 * EXIT_NAME_OUT } : {}),
-            },
-          ]
-        : [];
+      if (!name) return [];
+      const lines = k === 0 ? nameLines(name) : [name];
+      return lines.map((text, i) => {
+        // (how many lines stand under it)
+        const under = lines.length - 1 - i;
+        return {
+          key: `exit:${s.id}:${x.id}${under ? `:${under}` : ""}`,
+          x: s.x + CARD_W + EXIT_NAME_OUT * PX,
+          y: s.y - portDown(k) + (EXIT_NAME_RISE + under * EXIT_NAME_LINE) * PX,
+          anchor: "start",
+          baseline: "middle",
+          text,
+          sizePx: EXIT_NAME_PX,
+          color: COLORS.quiet,
+        };
+      });
     });
   });
 }
@@ -66,7 +110,7 @@ export const NAME_CLEAR = { side: 2, over: 6, under: 4.5 } as const;
  */
 export function nameBacks(names: readonly PageText[]): Box[] {
   return names.map((t) => {
-    const w = textWidth(fitted(t.text, t.sizePx, 400, t.maxWidthPx), t.sizePx);
+    const w = textWidth(t.text, t.sizePx);
     return { kind: "box", key: `back:${t.key}`, x0: t.x - NAME_CLEAR.side * PX, x1: t.x + (w + NAME_CLEAR.side) * PX, y0: t.y - NAME_CLEAR.under * PX, y1: t.y + NAME_CLEAR.over * PX, radiusPx: 0, fill: COLORS.background, fillAlpha: 1 };
   });
 }

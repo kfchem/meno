@@ -7641,7 +7641,7 @@ hundred some minutes, so a layout a person asked for has ten
   same two. A Clean-up and *Draw flat*, whose drawing stands on the page
   meanwhile, are said there from a second on: "Cleaning up…", "Drawing
   flat…" (`chem/useCleanUpUnderWay.ts`). As its words change, the line eases
-  to their width (`components/LayingPill`). One line a kind, and nothing twice:
+  to their width, as the other lines there do (`ui/CornerStack` `PillWords`). One line a kind, and nothing twice:
   what the field or a look-up's own card says is not said again
   (`layingOut.ts`).
 - *Stop lets it go, and says nothing more.* The page is as it was; a

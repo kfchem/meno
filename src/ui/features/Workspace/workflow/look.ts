@@ -423,6 +423,15 @@ function routeOf(p: Pt, q: Pt, ends?: { from?: Side; to?: Side; lead?: number },
     //  frame by frame)
     return back ? straight({ pts: shape, way: back.side, corners: back.corners }) : { pts: shape, way: "plain", ...(steep ? { corners: steep } : {}) };
   }
+  // (what it would run behind standing so close to what it comes into that no way half a bond clear lies between them - a step's questions,
+  //  beside the set the step gives: down between the two, midway, not round them both)
+  const tight = q.x > p.x && ends.to ? Math.max(...crossed.filter((f) => f.x1 < q.x && f.x1 > p.x && q.x - f.x1 < BETWEEN - 1e-9).map((f) => f.x1)) : -Infinity;
+  if (Number.isFinite(tight)) {
+    const x = (tight + q.x) / 2;
+    const corners = turnsOf([p, { x, y: p.y }, { x, y: q.y }, q]);
+    const pts = rounded(corners, WIRE_ROOM, DENSE);
+    if (!pts.some((pt) => others.some((f) => within(f, pt)))) return { pts, way: "straight", corners };
+  }
   // (every level it may cross at, gone round all it would cross - the shortest first, by its corners, and no further than the first clear of all,
   //  and of the side it passed before; where none is clear, again with what any of them crosses then, twice at most)
   type Tried = { pts: Pt[]; corners: Pt[]; side: WireSide; box: Side; over: number; length: number };

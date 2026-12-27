@@ -115,15 +115,26 @@ type Taken = { frames: (Frame & { card?: number })[]; round: Frame[]; points: Pt
 /** How far a structure's ink may reach past its atoms, about: its labels' letters - "OSiPh2tBu" written out from its O. A structure whose atoms lie further than this from where a frame is looked for cannot reach it. */
 const INK_REACH = 8 * NOMINAL_BOND_LENGTH;
 
-/** Where the questions a step's run left waiting stand, and those answered (workflow/askedCard): under the step's card, as tall as they are closed, those answered folded; none where there are neither. */
-export function askedFrame(s: WorkflowStep): Frame[] {
+/** Where the questions a step's run left waiting stand, and those answered (workflow/askedCard): under the step's card, as tall as they are closed, those answered folded; none where there are neither. Its top at `y`, where the step's card as it is now leaves it; else under the tallest its card gets closed. */
+export function askedFrame(s: WorkflowStep, y = s.y - CARD_TALL - ASKED_GAP): Frame[] {
   const n = unanswered(s).length;
   const had = answeredOnes(s).length > 0;
   if (!n && !had) return [];
   // (and what is proposed in the rows it shows, at its tallest, and its foot)
   const proposed = Object.values(s.proposed ?? {}).map(proposedHigh).sort((a, b) => b - a).slice(0, ROWS_SHOWN);
   const more = proposed.reduce((sum, h) => sum + h, 0) + (proposed.length > 1 ? FOOT.line : 0) + (s.handed != null ? FOOT.line : 0) + (had ? FOOT.line : 0);
-  return [frameAt(s.x, s.y - CARD_TALL - ASKED_GAP, ASKED_W, askedHigh(n, more))];
+  return [frameAt(s.x, y, ASKED_W, askedHigh(n, more))];
+}
+
+/**
+ * What the page's wires go round (look `wireRoute`): its sets `shown`, its
+ * steps' cards, each shut, and under them the cards of the questions they
+ * left waiting (`askedFrame`) - those of `askedAt` alone, by step, each its
+ * top where it is drawn, where given.
+ */
+export function wiresPass(shown: readonly Frame[], steps: readonly WorkflowStep[], askedAt?: ReadonlyMap<number, number>): Frame[] {
+  const asking = askedAt ? steps.filter((s) => askedAt.has(s.id)) : steps;
+  return [...shown, ...steps.map(cardFrameOf), ...asking.flatMap((s) => askedFrame(s, askedAt?.get(s.id)))];
 }
 
 /** Where the card of a set's rows to check stands, folded (workflow/rowsAsked): beside that exit, while it gives any. */
@@ -158,9 +169,9 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   const unseen = unseenSets(doc);
   const shown = (doc.sets ?? []).filter((b) => !own(b.id) && !unseen.has(b.id));
   // (what wires go round: the sets and cards, as Workflow2D has them go round - look `wireCurve`)
-  const round: Frame[] = [...shown, ...(doc.steps ?? []).map(cardFrameOf)];
+  const round = wiresPass(shown, doc.steps ?? []);
   // (and what is kept clear of: each card as tall as its words can draw it closed - look `CARD_TALL`)
-  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap(askedFrame), ...shown.flatMap((b) => checkFrame(doc, b)), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
+  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => askedFrame(s)), ...shown.flatMap((b) => checkFrame(doc, b)), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
   const points: Pt[] = [...doc.model.atoms.map((a) => ({ x: a.x, y: a.y })), ...(doc.molecules3d ?? []).filter((m) => !self?.molecules?.has(m.id)).map((m) => m.at)];
   const to: Taken["to"] = [];
   // (each wire from a set into a step's input - a step's result set's from its exit's port on the card, which a frame placed does
