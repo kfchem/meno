@@ -29,6 +29,7 @@ import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
 import { TAU, follow } from "../../../theme/motion";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
+import { drawnBack } from "../utils/arrowsClear";
 import { glidden, poseOf, type Pose } from "../utils/arrowGlide";
 import { ThingGroup } from "../presenting/AwayGroup";
 
@@ -573,6 +574,8 @@ export default function Arrows2D() {
         handleLevel.current.delete(made.id);
       } else if (!moved && !goesTo.current.has(made.id) && !glides.current.has(made.id) && JSON.stringify(arrowLines(before.drawn)) !== JSON.stringify(arrowLines(drawn))) glides.current.set(made.id, poseOf(from));
     }
+    // (drawn back off a structure a Clean up laid out, or that undone: gone over to, as the structure goes)
+    if (drawn && before && was && was !== made && drawnBack(was, made)) glides.current.set(made.id, poseOf(glides.current.get(made.id) ?? before.drawn));
     if (drawn) lastDrawn.current.set(made.id, { made, drawn });
     if (drawn && (remade || !shownLength.current.has(made.id))) shownLength.current.set(made.id, drawn.length);
   }

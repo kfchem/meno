@@ -104,6 +104,7 @@ async function page() {
   const at = (x: number) => ({ clientX: 400 + 40 * x, clientY: 300, pointerId: 1, button: 0 });
   const fire = (type: string, x: number) => act(async () => [...(listeners.get(type) ?? [])].forEach((f) => f(at(x))));
   return {
+    doc,
     st,
     arrow,
     frames,
@@ -157,6 +158,32 @@ describe("a reaction arrow drawn as long as its words", () => {
     expect(back[60]).toBeCloseTo(4, 3);
     expect(eased(back)).toBe(true);
     expect(p.st().arrows[0].length).toBe(4);
+  });
+
+  it("drawn back off a structure Clean up laid out over its tail, goes there eased, its point still; and back as that is undone", async () => {
+    const p = await page();
+    await act(async () => {
+      const a = p.st().addAtom(-5, 0, "C");
+      p.st().addAtomBonded(a, -3.6, 0);
+    });
+    await p.frames(5);
+    const seen = [p.drawn().x1];
+    const goes = async (change: () => void) => {
+      await act(async () => change());
+      seen.splice(0, seen.length, p.drawn().x1);
+      for (let i = 0; i < 60; i++) {
+        await p.frames(1);
+        seen.push(p.drawn().x1);
+        expect(p.drawn().x2).toBeCloseTo(2, 6);
+      }
+      expect(eased(seen)).toBe(true);
+    };
+    await goes(() => p.st().relayout({ change: { atoms: p.st().model.atoms.map((a) => ({ id: a.id, x: a.x + 1.1, y: 0 })), bonds: [] }, labels: [], drawnOut: [] }));
+    expect(seen[0]).toBe(-2);
+    // (as far off its end, at -2.5, as it stood before)
+    expect(seen[60]).toBeCloseTo(-0.9, 3);
+    await goes(() => p.doc.undo());
+    expect([seen[0], seen[60]]).toEqual([expect.closeTo(-0.9, 3), expect.closeTo(-2, 3)]);
   });
 
   it("dragged away from its words, goes back to the length it was made as it goes, eased", async () => {

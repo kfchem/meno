@@ -641,7 +641,8 @@ function placePiece(
   }
   const f = ids.map((_, i) => ({ x: laid.x[i], y: laid.y[i] }));
   const scale = length / (median(fragBonds.map((b) => ownMath.hypot(f[b.a].x - f[b.b].x, f[b.a].y - f[b.b].y))) || 1);
-  const placedAtoms = [...at].map(([id, p]) => ({ id, ...p }));
+  // (with what each is: a new bond goes straight on from an atom drawn straight through)
+  const placedAtoms = [...at].map(([id, p]) => ({ ...byId.get(id), id, ...p }));
   const placedBonds = bonds.filter((b) => at.has(b.a) && at.has(b.b));
   const bonded = (p: number, q: number) => bonds.some((b) => (b.a === p && b.b === q) || (b.b === p && b.a === q));
   const clearance = (out: Map<number, Pt>) => {
@@ -671,7 +672,8 @@ function placePiece(
     // (away from the middle of what is drawn: where a double-click's new bond is drawn, round the atom's own room)
     const mid = placedAtoms.reduce((m, p) => ({ x: m.x + p.x / placedAtoms.length, y: m.y + p.y / placedAtoms.length }), { x: 0, y: 0 });
     const away = ownMath.hypot(kp.x - mid.x, kp.y - mid.y) > 1e-6 ? { x: kp.x + (kp.x - mid.x), y: kp.y + (kp.y - mid.y) } : { x: kp.x + 1, y: kp.y };
-    const end = newBondFrom(placedAtoms, placedBonds, k, away, length);
+    const joined = out.length === 1 ? bonds.find((b) => (b.a === k && b.b === out[0]) || (b.b === k && b.a === out[0])) : undefined;
+    const end = newBondFrom(placedAtoms, placedBonds, k, away, length, joined?.order);
     if (!end) return null;
     const want = ownMath.atan2(end.y - kp.y, end.x - kp.x);
     let best: { out: Map<number, Pt>; clear: number } | null = null;

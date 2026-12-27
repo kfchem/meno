@@ -424,6 +424,25 @@ describe("a rewrite with a quadruple bond", () => {
   });
 });
 
+describe("a group a rewrite adds to a chain's end", () => {
+  it("goes straight on from a triple bond's end, an allene's middle and a nitrile's N, and round the corner from any other", () => {
+    /** The angle at atom 2 between atom 1 and what `text` adds. */
+    const corner = (el: string, order: 1 | 2 | 3, text: string) => {
+      const model: Model = { atoms: [{ id: 1, el: "C", x: 0, y: 0, r: 0.3 }, { id: 2, el, x: L, y: 0, r: 0.3 }], bonds: [{ id: 3, a: 1, b: 2, order }] };
+      const d = rewritten(model, 10, [1, 2], "structure:1", text, { room: null, roomSaid: "", inFrame: [] });
+      if (!d.ok) throw new Error(`${d.said} ${d.more}`);
+      const added = d.edit.bonds.find((b) => b.id !== 3 && (b.a === 2 || b.b === 2))!;
+      const end = d.edit.atoms.find((a) => a.id === (added.a === 2 ? added.b : added.a))!;
+      return Math.round(Math.abs((Math.atan2(end.y, end.x - L) * 180) / Math.PI - 180) % 360);
+    };
+    expect(corner("C", 3, "[CH:1]#[C:2]CC")).toBe(180);
+    expect(corner("C", 2, "[CH2:1]=[C:2]=CC")).toBe(180);
+    expect(corner("N", 3, "[CH:1]#[N+:2]CC")).toBe(180);
+    expect([120, 240]).toContain(corner("C", 2, "[CH2:1]=[CH:2]CC"));
+    expect([120, 240]).toContain(corner("C", 1, "[CH3:1][CH2:2]CC"));
+  });
+});
+
 describe("a large rewrite", () => {
   it("plans a group on a 200-atom chain in work a plan made once can take - counted, not timed", () => {
     // (a zigzag chain of 200 carbons, an OH at its end: made a mesylate)

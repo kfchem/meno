@@ -68,6 +68,16 @@ describe("structures superposed, rendered", () => {
     expect([...colours(one, roots(one)[0])]).toEqual(plain);
   });
 
+  it("have one ball where two lie on each other, the first's, and every bond - the second's too where they stand apart", () => {
+    const [one, two] = [0, 6].map((x) => {
+      const g = parse(renderScene([{ m: laid(1, { at: { x: 0, y: 0, z: 90 } }) }, { m: laid(2, { at: { x, y: 0, z: 90 } }) }], STYLE_3D, PICTURE).gltf);
+      return roots(g).map((r: Json) => { const nodes = r.children.map((i: number) => g.nodes[i]); const balls = nodes.filter((n: Json) => n.extras?.meno?.element).length; return [balls, nodes.length - balls]; });
+    });
+    expect(two[0]).toEqual(two[1]);
+    expect(two[0][0]).toBe(ethene().atoms.length);
+    expect(one).toEqual([two[0], [0, two[0][1]]]);
+  });
+
   /** What a film moves of each molecule: its turn and its centre at each frame, none where it has no channel for it; and where atom `i` of it is at frame `s`. */
   const filmed = (g: Json) => {
     const bytes = Buffer.from(g.buffers[0].uri.split(",")[1], "base64");

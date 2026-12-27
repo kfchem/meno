@@ -1611,6 +1611,8 @@ export default function PartMenu({
           ...(shownOnPage ? [{ name: "Show on the page", keys: "", run: () => shownOnPage.set(!shownOnPage.shown), checked: shownOnPage.shown }] : []),
           ...(setCleanUp ? [{ name: "Clean up its structures", keys: setCleanUp.key ? cleanUpKey : "", run: setCleanUp.run }] : []),
           ...(onOpenAsTable ? [{ name: "Open as a table", keys: "", run: onOpenAsTable }] : []),
+          // (what it holds on the page written, or a picture of it - as the menus of what lies in it have it)
+          ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
           ...(setHoldsOwn ? [] : [{ ...del("Delete set"), divider: !!onOpenAsTable }]),
           ...(onSaveProcedure ? [{ name: "Save as procedure…", keys: "", run: onSaveProcedure }] : []),
           ...(keepInFile ? [{ name: "Don't keep in the file", keys: "", run: () => keepInFile.set(!keepInFile.kept), checked: !keepInFile.kept, divider: true }] : []),

@@ -5109,7 +5109,7 @@ the card shows only that way's options (`Option.when`).
   position given a group and handing it to R groups' `joined`, so there is one
   join, one numbering and one identity for both ways. At a heavy atom the R
   goes where `calculateNewBondPosition` (the canvas's extend gesture) puts a
-  new bond with no pointer to follow; a drawn H is made the R in place.
+  new bond with no pointer to follow, straight on from a triple bond's end; a drawn H is made the R in place.
 - **Positions are an `atoms` option**: the chosen atoms' ids, never
   remembered for another step (`rememberable`), and not shown in Settings.
   Copied and pasted, a step names the pasted atoms, and a procedure none

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { noticesWith, useNotices } from "./notices";
+import { noticesWith, sayOfWorkspace, useNotices } from "./notices";
 import { usePresentingWindow } from "./presenting";
 import { tried, triedNow } from "./tried";
 
-afterEach(() => useNotices.setState({ notices: [] }));
+afterEach(() => useNotices.setState({ notices: [], front: null }));
 
 describe("notices in the corner", () => {
   it("say one of the same id again in its place, among the others - a new one after them", () => {
@@ -37,6 +37,22 @@ describe("notices in the corner", () => {
     closed("tab 3");
     usePresentingWindow.setState({ on: false });
     expect(useNotices.getState().notices.map((n) => n.id)).toEqual(["window", "two", "held too"]);
+  });
+
+  it("about a workspace are of the one given, or of the one in front as they are said; one workspace's never takes another's place", () => {
+    const seen = () => useNotices.getState().notices.map((n) => [n.of, n.text]);
+    useNotices.setState({ front: "tab 1" });
+    sayOfWorkspace({ id: "map", title: "Atom map", text: "In front." });
+    // (a map that comes once another tab is in front)
+    useNotices.setState({ front: "tab 2" });
+    sayOfWorkspace({ id: "map", title: "Atom map", text: "Late.", stays: true }, "tab 1");
+    sayOfWorkspace({ id: "map", title: "Atom map", text: "Here.", stays: true });
+    expect(seen()).toEqual([["tab 1", "Late."], ["tab 2", "Here."]]);
+    expect(noticesWith(useNotices.getState().notices, "tab 2").map((n) => n.text)).toEqual(["Here."]);
+    // (none in front, as while the window is made: the window's)
+    useNotices.setState({ notices: [], front: null });
+    sayOfWorkspace({ id: "map", title: "Atom map", text: "Said." });
+    expect(seen()).toEqual([[undefined, "Said."]]);
   });
 
   it("asked for while something is only tried are not shown, nor held to show after; asked for after, they are", () => {

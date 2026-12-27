@@ -415,6 +415,7 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
   const marks: StereoMark[] = [];
   const notShown: NotShown[] = [];
   let classes: number[] | undefined;
+  const alike = () => (classes ??= symmetryClasses({ atoms: atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogens[i] })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) }));
   const keepsPyramid = g.marks.size
     ? lonePairCentres(
         atoms.map((a) => ({ el: a.el, charge: a.charge, hs: a.hs ?? 0 })),
@@ -459,7 +460,8 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
         if (neighbours.length !== CLASS_NEIGHBOURS.TB) throw count(CLASS_NEIGHBOURS.TB);
         shaped.push(shapedBy({ atom: at, class: cls, number: written.number, neighbours })!);
         keep(neighbours);
-        notShown.push({ atom: at, said: notShownSaid({ atom: at, class: cls }, said.written)!, ...said.place });
+        // (five groups alike by the molecule's symmetry - Fe(CO)5's -: every order of them is the one arrangement, and nothing is missing)
+        if (new Set(neighbours.map((n) => alike()[n])).size > 1) notShown.push({ atom: at, said: notShownSaid({ atom: at, class: cls }, said.written)!, ...said.place });
         continue;
       }
       // (a metal's @SP or @OH, or the @OH of a main-group atom that takes six bonds - SF4Cl2's: its neighbours across, from the order they
@@ -478,7 +480,7 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
       keep(neighbours);
       // (an octahedron's hand, said only where its mirror image is another arrangement: not where its groups, alike by the molecule's
       //  symmetry and joined as its chelates join them, give it a mirror plane - cis-[Co(NH3)4Cl2] - but [Co(en)3]'s, and six unlike)
-      if (whole && handMatters(whole, (classes ??= symmetryClasses({ atoms: atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogens[i] })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) })), around))
+      if (whole && handMatters(whole, alike(), around))
         notShown.push({ atom: at, said: notShownSaid({ atom: at, class: cls }, said.written)!, ...said.place });
     } catch (e) {
       if (!(e instanceof SmilesError)) throw e;

@@ -5,6 +5,8 @@ import { connectStoreToDocument, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { holdPicture } from "../../../../lib/picture/held";
 import { useNotices } from "../../../notices";
+import { ONE } from "./testdata/oneOfEach";
+import { sayNotIn } from "./notInSaid";
 import { leftOutOfPrint, usePrintFrame } from "./usePrintFrame";
 import type { PictureItem } from "../store/types";
 
@@ -41,6 +43,55 @@ describe("a print with a picture whose image cannot be had", () => {
     expect(useNotices.getState().notices[0].id).toContain("tab 1");
     expect(printed.svgs).toHaveLength(1);
     expect(printed.svgs[0]).not.toContain("<image");
+  });
+
+  it("says so until none of what it speaks of is on the page: the picture taken away, the frame, the words moved out of it - and not for a change of anything else", async () => {
+    const said = () => useNotices.getState().notices.map((n) => [n.of, n.text]);
+    const printed = async (words: boolean) => {
+      useNotices.setState({ notices: [] });
+      const doc = createWorkspaceDocument();
+      const store = storeOf(doc);
+      connectStoreToDocument(store, doc);
+      const st = store.getState();
+      if (!words) doc.edit("pictures", (d) => ({ ...d, pictures: [700, 701].map((id) => ({ id, name: "p", sha256: "0".repeat(64), media: "image/png" as const, px: [4, 2] as [number, number], x: 0, y: 0, w: 8, h: 4 })) }));
+      st.addSlide({ x: 0, y: 0, w: 32, h: 18, paper: { size: "a4" } });
+      if (words) doc.edit("text", ONE.texts);
+      let print: ((id: number) => Promise<void>) | undefined;
+      function Probe() {
+        print = usePrintFrame(store, "tab 1", (w) => expect(w).toBeNull());
+        return null;
+      }
+      renderToString(<Probe />);
+      const frame = store.getState().slides[0].id;
+      await print!(frame);
+      // (what is put on the page takes nothing away)
+      store.getState().addAtom(3, 3, "N");
+      return { doc, st: () => store.getState(), frame, print: () => print!(frame) };
+    };
+    const pictures = await printed(false);
+    const both = [["tab 1", "2 pictures could not be read."]];
+    expect(said()).toEqual(both);
+    pictures.doc.edit("delete", (d) => ({ ...d, pictures: d.pictures!.filter((p) => p.id !== 700) }));
+    expect(said()).toEqual(both);
+    pictures.doc.edit("delete", (d) => ({ ...d, pictures: [] }));
+    expect(said()).toEqual([]);
+
+    const frame = await printed(false);
+    expect(said()).toEqual(both);
+    frame.doc.edit("delete", (d) => ({ ...d, slides: [] }));
+    expect(said()).toEqual([]);
+
+    const words = await printed(true);
+    expect(said()).toEqual([["tab 1", "A text on the page."]]);
+    words.doc.edit("move", (d) => ({ ...d, texts: d.texts!.map((t) => ({ ...t, at: { x: 500, y: 0 } })) }));
+    expect(said()).toEqual([]);
+    // (put away by hand and something else said in its place: that is not looked after)
+    words.doc.undo();
+    await words.print();
+    useNotices.setState({ notices: [] });
+    sayNotIn("Not in the PNG", "A text on the page.", { of: "tab 1" });
+    words.doc.edit("delete", (d) => ({ ...d, texts: [] }));
+    expect(said()).toEqual([["tab 1", "A text on the page."]]);
   });
 
   it("names each kind once, after the PDFs that may not be printed", () => {

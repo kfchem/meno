@@ -7,7 +7,7 @@
  * and to is read from where things lie, as ever: every side stands as far
  * from its arrow as before.
  */
-import { useNotices } from "../../../notices";
+import { sayOfWorkspace } from "../../../notices";
 import { structuresNamed } from "../chem/atomMap";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { halfAt, onRow, type RoomBox, type Row } from "../../../../lib/chem/schemeRoom";
@@ -26,7 +26,7 @@ type Pt = { x: number; y: number };
 /** What is said as a step is put in, once: the compounds that went on without another at their arrow, and what is `said` of the room made (./stepRows). Nothing, where every arrow has what it had and all has its place. */
 export function sayStep(st: EditorState, { parted }: Pick<MovedOn, "parted">, more: readonly string[] = []): void {
   const said = parted.map(({ stay, go }) => `${structuresNamed(st.model, go)} went on with the row, and ${structuresNamed(st.model, stay)} stayed. Drag the arrow between them so that it reaches both again.`).concat(more);
-  if (said.length) useNotices.getState().show({ id: "step-put-in", title: "Reaction step added", text: said.join(" ") });
+  if (said.length) sayOfWorkspace({ id: "step-put-in", title: "Reaction step added", text: said.join(" ") });
 }
 
 /** An arrow of `a`'s form, look and colour, straight as `at` says: no words, no map, no corners, no other heads. */

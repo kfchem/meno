@@ -3132,6 +3132,17 @@ below).
   hydrogen, which a look may leave out, beside anything else. Or by
   paleness: the first as it is and the others paler, as conformers shown together are. *Told apart by* on their menu chooses. Each keeps its own
   look either way, and separated, its own colours are back.
+- **One ball where two lie on each other.** Two balls whose middles are
+  within 0.1 angstrom of each other cut through each other in stripes of
+  both colours. Where they are of one element, one is drawn, always that of
+  the structure that comes first, however they are turned
+  (`utils/superposition3d` `ballsUnder`): the other goes as its structure is
+  laid there, eased, and comes back as they are taken apart. Its bonds are
+  drawn as ever. Two of different elements are both drawn: that the
+  structures differ there is what is looked for. An atom whose ball is not
+  drawn is shown while its atom in the drawing is pointed at. Pictures and
+  renders are drawn so too; in a film through their frames, where they come
+  apart and together, all are.
 - **Its chip**, under the lowest of them, says the RMSD and over how many
   atoms - for chains, over the alpha carbons kept - and for three or more,
   from the least to the most. Clicked, it has a row for each by its

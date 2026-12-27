@@ -829,6 +829,12 @@ describe("a set's menu", () => {
     expect(menu(set, { onOpenAsTable: none }).listed).not.toContain("Clean up its structures");
   });
 
+  it("writes out what a set holds, beside its table - and only where there is anything to write", () => {
+    const set = target({ kind: "set", id: 4 });
+    expect(menu(set, { onOpenAsTable: none, onExport: none, onSaveProcedure: none }).listed).toEqual(["Open as a table", "Export…", "Save as procedure…"]);
+    expect(menu(set, { onOpenAsTable: none, onExport: undefined }).listed).not.toContain("Export…");
+  });
+
   it("offers on a wire from a result set held off the page to show its results, and Delete wire still", () => {
     const wire = target({ kind: "wire", id: 9 });
     const held = menu(wire, { shownOnPage: { shown: false, set: none } });

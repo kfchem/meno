@@ -509,6 +509,9 @@ export function solidOf(m: Molecule3D, given: Style3D): Solid {
   return solid;
 }
 
+/** How large each atom's ball is drawn in the look `m` has: 0, one that look leaves out. The same list while neither changes. */
+export const ballsDrawn = (m: Carried3D, style: Style3D): ArrayLike<number> => solidOf({ ...m, id: 0 }, style).radii[lookOf(m)];
+
 /**
  * How much of atoms `atoms` is seen as a molecule goes over from its
  * primary look to its secondary (`fill`, 0 to 1), from how much of each atom

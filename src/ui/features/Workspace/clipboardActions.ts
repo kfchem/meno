@@ -17,7 +17,7 @@ import { notInReaction, reactionForSmiles } from "./chem/reactionFile";
 import { metalsWhy, middleWhy, smilesToCopy } from "./chem/drawnSmiles";
 import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
-import { useNotices } from "../../notices";
+import { sayOfWorkspace } from "../../notices";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles";
 import type { useLayingOut } from "./layingOut";
@@ -147,6 +147,8 @@ export function useClipboardActions(
   /** A copy the system refused, said till one works (utils/tiedSaying `useFailedSaying`): none, said as anything else is. */
   sayFailed?: (at: string, message: string) => void,
   works?: (at: string) => void,
+  /** The workspace's tab, whose notices what a copy lacks is said in: none given, the one in front. */
+  tab?: string,
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -228,10 +230,10 @@ export function useClipboardActions(
       }
       // (a picture for other programs that lacks some of what was copied: said, as of a file exported - the copy itself has it, for Meno)
       const lacks = pictures.length && !alone ? onPageAlone(leftOutOf(p, "copy")) : null;
-      sayNotIn("Not in the copied picture", lacks);
+      sayNotIn("Not in the copied picture", lacks, { of: tab });
       // (a quadruple bond, which the MOL file copied has none of: said, as it is of a file saved)
       const quadruple = quadrupleCopied(p);
-      if (quadruple) useNotices.getState().show({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple });
+      if (quadruple) sayOfWorkspace({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple }, tab);
       works?.("copy");
       return true;
     } catch (e) {
@@ -240,7 +242,7 @@ export function useClipboardActions(
       else onError(why);
       return false;
     }
-  }, [part, busy, onError, store, sayFailed, works]);
+  }, [part, busy, onError, store, sayFailed, works, tab]);
   // (what is selected now, put on the clipboard once its pictures are drawn: a paste meanwhile waits for it)
   const copy = useCallback(
     (only?: number, taken?: ReturnType<typeof part>) =>

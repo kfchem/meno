@@ -14,7 +14,7 @@ import { MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { selectionHeld, type SelectionHeld } from "../store/oneSelection";
-import { frameOf, lookOf, nearestAtom, onMolecule, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
+import { ballsDrawn, frameOf, lookOf, nearestAtom, onMolecule, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { movingFor, placesOf, valueOf } from "../utils/edit3d";
 import { kindOf, type MeasureKind } from "../utils/measure3d";
 import { frontOf } from "./frontPart";
@@ -53,7 +53,7 @@ import { showsOneAtATime } from "../workflow/heldView";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { editorLayoutOptions } from "../layoutOptions";
 import { MARK_SCALE } from "../chem/marks";
-import { superpositionsIn } from "../utils/superposition3d";
+import { ballsUnder, superpositionsIn } from "../utils/superposition3d";
 import { SuperposedGlide } from "../utils/superposedGlide";
 import { memberStyle } from "../utils/memberLook";
 import SuperposedChip3D from "./SuperposedChip3D";
@@ -199,6 +199,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const [heldTurning, setHeldTurning] = useState(false);
   const heldAny = useEditor((s) => s.sets.some(showsOneAtATime));
   const frames = useEditor((s) => s.frames3d);
+  // (of balls that lie on each other the first's alone is drawn)
+  const under = new Map(laid.flatMap((of) => [...ballsUnder(of, frames, (m) => ballsDrawn(m, style))]));
   const hovered = useEditor((s) => s.hovered3d);
   const sel3d = useEditor((s) => s.sel3d);
   // (made or changed by a conversation, its changes waiting: lit under it, at full strength, till kept or discarded)
@@ -852,6 +854,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             onTheirWay={onTheirWay}
             glide={glide}
             pale={paler.has(m.id)}
+            under={under.get(m.id)}
             chipRow={chipRows.get(m.id)}
             lit={litOf(m.id)}
             selected={sel3d.has(m.id)}

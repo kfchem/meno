@@ -149,6 +149,15 @@ and in particular:
     out of the rings (utils/ringsByHand `roomOutsideRings`, from
     utils/geometry `newBondFrom`). Out of an atom in no ring, or one whose
     every room is a ring's, the bond goes where it went before.
+  - **Straight on from an end atom drawn straight through**: once the new
+    bond is there - a triple bond's end, an allene's middle (a double bond
+    out of a double bond's end, the 2 key), an azide's N+, gold - it goes on
+    along the atom's one bond, as Clean-up draws it, and at 120 degrees from
+    any other's: C=C with a single bond, S=O with another double one, whose S
+    keeps a lone pair. One rule (utils/ringBySize `throughEnd`), which a
+    double-click, a click with Option held, a group typed, a conversation's
+    rewrite and a group put on a chosen position (`straightOn`) all go by.
+    With an atom standing there already, the bond steers clear of it.
   - **A ligand bound through a ring or chain of its atoms** (eta: Cp,
     benzene, allyl; the maintainer, 2026-10-17) is one bond: a line from
     the metal to the centre of the ring. A bond drawn from a metal that
@@ -761,7 +770,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), the atom map of the arrow between two structures on it (docs/ATOM-MAPPING.md, *On a catalytic cycle*), number compounds (the structures on it, from the number typed in the field it opens), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is), add a step (one row; on a slide) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | line up (several; one row), add a step (one row; on a slide) |
-| A set, a wire | Delete | of a set: clean up its structures, open as a table (each where it holds any), save as procedure |
+| A set, a wire | Delete | of a set: clean up its structures, open as a table (each where it holds any), export (where anything it holds lies on the page), save as procedure |
 
 *Bring to front* and *Send to back* are listed after *Line up*, or where it
 would be, for a shape always and for whole structures, arrows of every kind,
@@ -3001,8 +3010,8 @@ V, as everywhere, and the same from the menus.
   in full is drawn from the dictionary, as Quick Add's field draws it, both by
   one reader (`chem/resolve` `wholeByName`): toluene, water, acetic acid. What
   else is written for a reagent - THF, dmf, K2CO3 -, a number with its unit or
-  none, a short word such as rt, and a peptide's line (Boc-Ala-OH) are words
-  on the page.
+  none, a short word such as rt, and a peptide's line (Boc-Ala-OH; Ac-Phe-OMe
+  too, whose letters are a name's) are words on the page.
   One SMILES broken over two lines, as mail or a PDF breaks it, is read as
   one, pasted here or in Quick Add's SMILES field: each line one word,
   neither a SMILES of its own, the two joined one. Two SMILES on two lines
@@ -5480,6 +5489,19 @@ All hover-based, as above.
     reaction with one drawn by a molecule is still one reaction. It says
     nothing of which end is negative: two conventions are in use, pointing
     opposite ways, so that the sense drawn is the chemist's to say.
+  - **Beside a structure Clean up lays out** (`utils/arrowsClear`, in the
+    same edit). Each structure is laid out about its own middle and may come
+    to lie wider than it stood: over the arrow beside it, which then starts
+    under an OH or on an electron arrow's lone pair. An end of an arrow that
+    comes nearer than a third of a bond to a bond, a label or a lone pair of
+    a structure laid out anew, whose middle lies beyond that end, is drawn
+    back along its line until it stands as far off as it did, up to a bond's
+    length (`LEAST_GAP`) - a bond, where it touched before. It goes there
+    eased, its other end still and its words with its middle, and is one
+    step to undo with the Clean up; a second one changes nothing. A bond and
+    a half of its stretch is left at the least, and an arrow a structure
+    comes to lie right across stays as it is: no structure is moved for it.
+    What stands over or under an arrow is none at its ends.
   - **Heads**, a reaction's and a crossed-out one's: at its point, or at
     both ends (a resonance arrow). A plain line with no head is a shape
     (docs/PRESENTING.md, *Shapes*).
@@ -7767,7 +7789,9 @@ lipids each have their own way of being drawn, which it should know.
        turned over." (`utils/labelMarks.ts`). Copy, 3D and files give the
        group as the page has it until then. A label is ringed only where
        the two readings are two compounds, by the structure drawn out
-       whole; one whose bond is neither level nor upright and lies as it
+       whole. Of a double bond with an end under such a label, that label
+       alone is ringed, not one beside the other end, which turns about
+       its own bond. One whose bond is neither level nor upright and lies as it
        did when the label was made was not turned over, and is not
        ringed. One made with its bond level or upright cannot be told
        from one turned over, and is. A group that says no way out - a

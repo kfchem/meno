@@ -105,10 +105,10 @@ async function structureIn(
     if (!(e instanceof SmilesNotRead)) throw e;
     const known = wholeByName(smiles);
     if (known) return known.named ? byName(known.label) : null;
-    // (a scheme's words - reflux, overnight, rt, 10%, a peptide's line - are words)
-    if (isConditionWord(smiles)) return null;
+    // (a scheme's words - reflux, overnight, rt, 10%, a peptide's line - are words: Ac-Phe-OMe, whose letters are a name's, too)
+    if (isConditionWord(smiles) || isPeptideLine(smiles)) return null;
     if (readsAsName(smiles)) throw new Error(noCompoundSaid(smiles));
-    if (plainlyNoSmiles(smiles) || isPeptideLine(smiles)) return null;
+    if (plainlyNoSmiles(smiles)) return null;
     throw e;
   });
 }

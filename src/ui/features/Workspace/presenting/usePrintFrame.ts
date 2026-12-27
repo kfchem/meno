@@ -41,7 +41,20 @@ export function leftOutOfPrint({ undrawn = [], refused, missing }: Pick<PrintPag
   return [onPageAlone(undrawn), ...said, ...(missing.length ? [couldNotBeRead(missing)] : [])].filter(Boolean).join(" ") || null;
 }
 
-/** Prints a print frame, by its id: the system's dialog on its paper; what is not in it said in a notice, as of an SVG - which stays, the dialog lying over the window meanwhile, with the workspace the frame is in, by its `tab` - and `say` told why it could not be printed. */
+/** Whether the print frame `id` is on the page still, and in it something a print has no drawing of (`undrawn`), or on the page one of the PDFs and pictures it was made `without`. */
+function stillThere(id: number, undrawn: boolean, without: ReadonlySet<number>): (st: EditorState) => boolean {
+  let [seen, there] = [null as EditorState | null, true];
+  return (st) => {
+    // (asked at every change of the store: looked at again only where the page's own lists are others)
+    if (seen && LISTS.every((k) => seen![k] === st[k])) return there;
+    seen = st;
+    const f = st.slides.find((x) => x.id === id);
+    return (there = !!f && ((undrawn && notDrawnOn(st, f).length > 0) || [...st.pdfs, ...st.pictures].some((p) => without.has(p.id))));
+  };
+}
+const LISTS = ["slides", "texts", "conversations", "sets", "steps", "wires", "pdfs", "pictures"] as const;
+
+/** Prints a print frame, by its id: the system's dialog on its paper; what is not in it said in a notice, as of an SVG - which stays, the dialog lying over the window meanwhile, with the workspace the frame is in, by its `tab`, until what it speaks of is gone - and `say` told why it could not be printed. */
 export function usePrintFrame(store: EditorStore, tab: string, say: (words: string) => void, works?: () => void): (id: number) => Promise<void> {
   const busy = useRef(false);
   return useCallback(
@@ -57,8 +70,9 @@ export function usePrintFrame(store: EditorStore, tab: string, say: (words: stri
         // (the faces whose letters its words carry, ready to be cut)
         await embeddableFacesReady();
         const page = await printPage(frameContents(st, f, style), f, pageDeps(st, style, held));
-        const left = leftOutOfPrint({ ...page, undrawn: notDrawnOn(st, f) });
-        sayNotIn("Not in the print", left, { stays: true, of: tab });
+        const undrawn = notDrawnOn(st, f);
+        const left = leftOutOfPrint({ ...page, undrawn });
+        sayNotIn("Not in the print", left, { stays: true, of: tab, while: { store, there: stillThere(id, undrawn.length > 0, new Set(page.without)) } });
         await showPageToPrinter(page.svg, framePt({ ...f, paper: f.paper }));
         works?.();
       } catch (e) {

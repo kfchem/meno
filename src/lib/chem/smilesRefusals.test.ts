@@ -230,6 +230,12 @@ describe("SO-Q3 (B): an arrangement the drawing does not show, read and said in 
     ]);
   });
 
+  it("says nothing of a trigonal bipyramid of five groups alike, which has one arrangement - and says it of one of two kinds, at its axis or round it", () => {
+    const said = (smiles: string) => readSmiles(smiles).notShown.length;
+    expect(["O=C=[Fe@TB1](=C=O)(=C=O)(=C=O)=C=O", "[O+]#C[Fe@TB1](C#[O+])(C#[O+])(C#[O+])C#[O+]", "F[P@TB7](F)(F)(F)F"].map(said)).toEqual([0, 0, 0]);
+    expect(["[O+]#C[Fe@TB1](C#[O+])(C#[O+])(C#[O+])P", "F[P@TB1](F)(F)(F)Cl"].map(said)).toEqual([1, 1]);
+  });
+
   it("says an octahedron's hand is not shown - its pairs across are", () => {
     const r = readSmiles("C[Co@OH1](F)(Cl)(Br)(I)S");
     expect(r.notShown.map((n) => n.said)).toEqual(["the drawing shows which groups at its 2nd atom, [Co@OH1], are across, but not which of two mirror images it is"]);

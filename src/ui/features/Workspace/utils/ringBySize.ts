@@ -14,6 +14,7 @@ import { bondLengthFrom } from "./magnified";
 import { ringGraph, roomOutsideRings } from "./ringsByHand";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { canTakeBond, type Radical } from "../../../../lib/chem/perception/hydrogens";
+import { linearMiddle } from "../../../../lib/chem/perception/stereo/runs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readAs, valenceTakenAt } from "../chem/drawing";
 import * as ownMath from "../../../../lib/ownMath";
@@ -290,13 +291,17 @@ const UNSEEN = Math.PI / 12;
 const BESIDE_END = 4;
 
 /**
- * Whether an atom with one bond is drawn straight through once it has a second: by a triple bond (an alkyne's carbon, a nitrile's N+), and
- * a metal ligands are drawn round (the core's `drawnRoundMetal`: Au, Hg, Pd), as Clean-up draws them. The end of a double bond is not,
- * an allene's end CH2 among them: its new bond is a single one.
+ * Whether an atom with one bond is drawn straight through once it has a second, of the order `order`, as Clean-up draws it: by a triple
+ * bond (an alkyne's carbon, a nitrile's N+), by two double ones that leave it no lone pair (an allene's middle, an azide's N+: the core's
+ * `linearMiddle`; not SO2's S), and a metal ligands are drawn round (the core's `drawnRoundMetal`: Au, Hg, Pd). The end of a double bond
+ * is not where the new one is single, an allene's end CH2 among them. The one rule of it: a group typed, a bond drawn with none leading
+ * it and a conversation's rewrite (./geometry `straightOn`) ask it.
  */
-function throughEnd(drawing: Drawing, x: Drawing["atoms"][number]): boolean {
-  if (x.el && drawnRoundMetal.has(readAs(x as { el: string; abbrev?: unknown }))) return true;
-  return drawing.bonds.some((b) => (b.a === x.id || b.b === x.id) && b.order === 3);
+export function throughEnd(drawing: Pick<Drawing, "bonds">, x: Omit<Drawing["atoms"][number], "x" | "y">, order = 1): boolean {
+  const el = x.el ? readAs(x as { el: string; abbrev?: unknown }) : undefined;
+  if (el && drawnRoundMetal.has(el)) return true;
+  const orders = [...drawing.bonds.flatMap((b) => (b.a === x.id || b.b === x.id ? [b.order ?? 1] : [])), order];
+  return orders.includes(3) || linearMiddle({ ...(el ? { el } : {}), ...(x.charge ? { charge: x.charge } : {}) }, orders);
 }
 
 /**

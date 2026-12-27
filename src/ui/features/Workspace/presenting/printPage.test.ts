@@ -8,6 +8,7 @@ import type { EditorState, PdfItem, PictureItem } from "../store/types";
 import { frameOfPaper } from "./printFrames";
 import { draws, frameContents, inPlace, pagesShown, paperSvg, printPage, slideExport, PAPER_DPI, type PageDeps } from "./printPage";
 import { partTaken } from "../utils/partTaken";
+import { set, TABLE } from "./testdata/oneOfEach";
 
 function editor() {
   const doc = createWorkspaceDocument();
@@ -243,5 +244,26 @@ describe("a print frame's print document", () => {
     const page = await printPage({ part: { atoms: [], bonds: [] }, pictures, pdfs: [pdf] }, f, deps);
     // (from the back: the drawing sent to the back, the picture where pictures lie, the one brought in front of it with the drawing on its level over it, and the PDF over all)
     expect([...page.svg.matchAll(/href="([^"]+)"|<path d="([^"]+)"/g)].map((m) => m[1] ?? m[2])).toEqual(["M1 1", "usual", "over", "M2 2", "image/png"]);
+  });
+});
+
+describe("what a set's own menu has to export", () => {
+  it("is what it holds on the page, though nothing but the set is selected - and nothing, of a set that is a table", () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const [a, b] = [store.getState().addAtom(0, 0, "C"), store.getState().addAtom(1.5, 0, "O")];
+    store.getState().addBond(a, b, 1);
+    store.getState().addAtom(40, 0, "N");
+    doc.edit("sets", (d) => ({ ...d, sets: [set({ id: 90, members: [{ structure: [a, b] }] }), set({ id: 91, x0: 60, x1: 70, table: TABLE })] }));
+    const taken = (id: number) => {
+      store.getState().selectAlone("set", id);
+      expect(store.getState().sel.atoms.size).toBe(0);
+      return partTaken(store.getState());
+    };
+    const held = taken(90)!;
+    expect([held.part.atoms.map((x) => x.el).sort(), draws(held.part)]).toEqual([["C", "O"], true]);
+    const table = taken(91);
+    expect(!!table && draws(table.part)).toBe(false);
   });
 });

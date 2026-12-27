@@ -5,7 +5,7 @@ import { roleOptionsRole } from "../../../../lib/plugins/roles";
 import { chemWorker, rolePlugin } from "../../../../lib/roles/worker";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { useNotices } from "../../../notices";
+import { sayOfWorkspace } from "../../../notices";
 import type { EditorState, Model } from "../store/types";
 import type { CycleStep } from "../utils/cycles";
 import { linkOf, signatureOf } from "../utils/drawnLink";
@@ -40,6 +40,8 @@ export function useAtomMaps(
   /** Said of atoms, and of an arrow: gone with them (utils/tiedSaying). None given, said as anything else is. */
   sayAbout: (text: string, atoms: Iterable<number>) => void = setChemError,
   sayAboutThing: (text: string, id: number, among: "arrows") => void = setChemError,
+  /** The workspace's tab, whose notices they are, whatever is in front as a map comes: none given, the one in front. */
+  tab?: string,
 ) {
   const [mapping, setMapping] = useState<Mapping | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
@@ -127,7 +129,7 @@ export function useAtomMaps(
         const kept = keptMap(now.model, result, rs, ps, [...left, ...either].flat(), doubted.flat());
         now.setAtomMap(arrowId, kept);
         const said = mapMadeSaid(model, read, kept);
-        if (said) useNotices.getState().show({ id: "atom-map", title: "Atom map", text: said });
+        if (said) sayOfWorkspace({ id: "atom-map", title: "Atom map", text: said }, tab);
       } catch (e: unknown) {
         if (!(e instanceof MappingStopped) && !stopped) sayAboutThing(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`, arrowId, "arrows");
       } finally {
@@ -135,7 +137,7 @@ export function useAtomMaps(
         setMapping(null);
       }
     },
-    [store, setChemError, sayAboutThing, sideOf],
+    [store, setChemError, sayAboutThing, sideOf, tab],
   );
 
   /**
@@ -209,7 +211,7 @@ export function useAtomMaps(
         now.addStructureMaps(made, replacing, maps.map((m) => m.cycle));
         // (each map's drawn atoms without a counterpart: on the page Before and After, a cycle's step its reactants and products)
         const partial = new Set(made.flatMap((k, i) => partialSaid(k, maps[i].cycle == null ? ["Before", "After"] : ["the reactants", "the products"]) ?? []));
-        if (partial.size) useNotices.getState().show({ id: "atom-map", title: "Atom map", text: [...partial].join(" ") });
+        if (partial.size) sayOfWorkspace({ id: "atom-map", title: "Atom map", text: [...partial].join(" ") }, tab);
       } catch (e: unknown) {
         if (!(e instanceof MappingStopped) && !stopped) sayAbout(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`, ids);
       } finally {
@@ -217,7 +219,7 @@ export function useAtomMaps(
         setMapping(null);
       }
     },
-    [store, setChemError, sayAbout, sideOf],
+    [store, setChemError, sayAbout, sideOf, tab],
   );
 
   const stopMapping = useCallback(() => stopRef.current?.(), []);

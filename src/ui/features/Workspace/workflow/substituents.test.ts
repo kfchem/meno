@@ -228,6 +228,19 @@ describe("the positions chosen, marked on the drawing", () => {
     }
   });
 
+  it("straight on from an alkyne's CH, the mark and the group alike", () => {
+    const propyne = drawnFromSmiles("CC#C");
+    const [, c2, c3] = propyne.atoms;
+    /** How far `p` lies off the line through the triple bond, on past its end, in the bond's own length. */
+    const off = (p: { x: number; y: number }) => Math.hypot(p.x - c3.x, p.y - c3.y) - ((p.x - c3.x) * (c3.x - c2.x) + (p.y - c3.y) * (c3.y - c2.y)) / Math.hypot(c3.x - c2.x, c3.y - c2.y);
+    const [mark] = positionMarks(propyne, [step(4, { way: "substituents", positions: String(c3.id) })], new Set([4]));
+    expect(off(mark)).toBeCloseTo(0, 6);
+    const [{ drawn: butyne }] = ok(substituted(propyne, [c3.id], "Me", "one")).made;
+    const [was2, was3] = [c2.id, c3.id];
+    const b = butyne.bonds.find((x) => [x.a, x.b].includes(was3) && ![x.a, x.b].includes(was2))!;
+    expect(off(butyne.atoms.find((a) => a.id === (b.a === was3 ? b.b : b.a))!)).toBeCloseTo(0, 6);
+  });
+
   it("only for a step by substituents that is shown - selected, open or chosen for - and only atoms still drawn", () => {
     expect(positionMarks(drawn, steps, new Set())).toEqual([]);
     expect(positionMarks(drawn, steps, new Set([2]))).toEqual([]);

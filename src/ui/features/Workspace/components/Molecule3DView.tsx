@@ -234,6 +234,8 @@ export type Molecule3DViewProps = {
   glide?: SuperposedGlide;
   /** One of several superposed that are told apart by paleness, and not the first of them: drawn paler (utils/memberLook). */
   pale?: boolean;
+  /** One of several superposed: its atoms whose ball is not drawn, an earlier structure's lying there (utils/superposition3d `ballsUnder`) - gone, and back, as a ball swells. */
+  under?: ReadonlySet<number>;
   /** Which of its superposition's structures' own chips its frames chip is, from the top: they hang in a column under the superposition's. */
   chipRow?: number;
   /** How lit its outline is: 0 not at all, 1 hovered or turning, 2 moving. */
@@ -797,12 +799,20 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // the atom under the pointer swells - or the one whose drawing's atom is -
   // and the one it leaves goes back
   const linkedAtom = props.linkedAtom ?? null;
+  const { under } = props;
+  const swollen = useRef(false);
   useEffect(() => {
     const lit = [hoverAtom, linkedAtom].filter((i): i is number => i != null);
-    for (const [i, s] of swell.current) s.to = lit.includes(i) ? ATOM_SWELL : 1;
-    for (const i of lit) if (!swell.current.has(i)) swell.current.set(i, { v: 1, vel: 0, to: ATOM_SWELL });
+    // (one under another's ball: shown while it is pointed at in its drawing, else none)
+    const to = (i: number) => (lit.includes(i) ? ATOM_SWELL : under?.has(i) ? 0 : 1);
+    // (put on the page so: there from the first, not seen to go)
+    const first = !swollen.current;
+    swollen.current = true;
+    for (const [i, s] of swell.current) s.to = to(i);
+    for (const i of [...lit, ...(under ?? [])]) if (!swell.current.has(i)) swell.current.set(i, { v: first ? to(i) : 1, vel: 0, to: to(i) });
+    if (first && under) dirty.current = true;
     invalidate();
-  }, [hoverAtom, linkedAtom, invalidate]);
+  }, [hoverAtom, linkedAtom, under, invalidate]);
   const onHoverAtom = props.onHoverAtom;
   useEffect(() => onHoverAtom?.(hoverAtom), [hoverAtom, onHoverAtom]);
 
@@ -1339,7 +1349,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const p = sizes.primary[i] * (1 - left.primary[i]);
       return p + (sizes.secondary[i] * (1 - left.secondary[i]) - p) * fill.current;
     };
-    const radius = (i: number) => radiusAtRest(i) * (swell.current.get(i)?.v ?? 1) * risen.current;
+    const radius = (i: number) => radiusAtRest(i) * Math.max(0, swell.current.get(i)?.v ?? 1) * risen.current;
     const fromR = bondRadiusOf(style.primary);
     const bondR = (fromR + (bondRadiusOf(style.secondary) - fromR) * fill.current) * WORLD_PER_ANGSTROM * risen.current;
     const bondsShown = bondR > 1e-6;
@@ -1847,7 +1857,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
     // molecule keep clear of
     const ribbonReach = ribbonsShown ? ribbonScale : 0;
     const reachOf = (i: number) => {
-      const r = radius(i);
+      // (one whose ball is not drawn, another's lying there: that one's reach)
+      const r = under?.has(i) ? radiusAtRest(i) * risen.current : radius(i);
       return r > 0 ? r : solid.extent[look][i] > 0 ? solid.extent[look][i] * ribbonReach : 0;
     };
     // how far it reaches on the page as it is seen now: its lowest and highest points, and its rightmost - where its marks and its chip stand

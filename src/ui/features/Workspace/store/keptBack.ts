@@ -1,6 +1,6 @@
 /** What a group under a label keeps from being drawn (document `heldAsMoved`), and why that is said as the hand lets go. */
 import type { DocumentStore } from "../../../../lib/doc";
-import { useNotices } from "../../../notices";
+import { sayOfWorkspace } from "../../../notices";
 import { heldFrom } from "../chem/heldGroup";
 import * as ops from "../document";
 import type { WorkspaceDocument } from "../document";
@@ -31,5 +31,5 @@ export const nextFrame = (doc: DocumentStore<WorkspaceDocument>) => void keptBac
 export function sayKeptBack(doc: DocumentStore<WorkspaceDocument>, gesture: string, byHand = true): void {
   const kept = keptBack.get(doc);
   keptBack.delete(doc);
-  if (byHand && kept?.gesture === gesture) useNotices.getState().show(notMade(heldFrom(kept.from, kept.to), gesture.startsWith("turn") ? "turned so far" : "moved there"));
+  if (byHand && kept?.gesture === gesture) sayOfWorkspace(notMade(heldFrom(kept.from, kept.to), gesture.startsWith("turn") ? "turned so far" : "moved there"));
 }
