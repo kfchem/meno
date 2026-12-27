@@ -9,7 +9,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
-import { drawnRoundMetal } from "../chem/perception/elements";
+import { ELEMENTS } from "../chem/elements";
+import { bindsRingNamed, drawnRoundMetal } from "../chem/perception/elements";
 import { arrangementsUntold } from "./arrangementsUntold";
 import { currentForm, inCurrentForm, RECORD, WORKSPACE, type SavedData } from "./index";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../../ui/features/Workspace/document";
@@ -213,6 +214,15 @@ describe("what an earlier form leaves unsaid of a centre's arrangement", () => {
     };
     expect([...drawnRoundMetal].filter((el) => !keyed(el))).toEqual([]);
     expect(["C", "S", "Sn", "Al", "Na", "Mg", "Rf"].filter(keyed)).toEqual([]);
+  });
+
+  it("asks for the key of a structure with a cyclopentadienyl typed on a metal it is bound to by its ring now, and by one carbon then", () => {
+    const keyed = (el: string, label: string) => {
+      const page = { atoms: [{ id: 1, x: 0, y: 0, el }, { id: 2, x: 1.5, y: 0, el: label }], bonds: [{ id: 3, a: 1, b: 2, order: 1 }], sets: [{ members: [{ structure: [1, 2], record: { of: "k" } }] }] };
+      return (arrangementsUntold(page as unknown as SavedData) as Json).sets[0].members[0].record.ofUntold === true;
+    };
+    for (const label of ["Cp", "C5H5"]) expect(ELEMENTS.map((e) => e.symbol).filter((el) => !drawnRoundMetal.has(el) && keyed(el, label)).sort()).toEqual([...bindsRingNamed].sort());
+    expect(["Li", "Mg"].filter((el) => keyed(el, "allyl"))).toEqual([]);
   });
 
   it("is settled in a copy pasted as in a file opened", () => {

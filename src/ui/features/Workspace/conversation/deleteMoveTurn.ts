@@ -20,6 +20,7 @@ import { readRef, refText } from "../../../../lib/chem/reference";
 import { isFree, relationAtoms, type FreeOrbital, type Relation } from "../../../../lib/chem/relation";
 import { freeOrbitalBox } from "../utils/orbitals";
 import { refPageOf } from "../utils/relations";
+import { atOnce, type Steps } from "../utils/inTurns";
 import { atomsMiddle } from "../utils/turnBy";
 import { atomsTaken, turned } from "../utils/selection";
 import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
@@ -68,13 +69,21 @@ const NOTHING_READ: ReadNow = { atoms: [], bonds: [], relations: [] };
 /** The structures of scope `s` holding any of `atoms`, read as `read` gives each, put together: what `readsOtherwise` compares. */
 export function readsOf(page: WorkspaceDocument, s: InScope, atoms: Iterable<number>): ReadNow {
   // (a change only tried reads nothing: its answer is let go of with the copy it was made on - ../../../tried)
-  if (triedNow()) return NOTHING_READ;
+  return triedNow() ? NOTHING_READ : atOnce(readingOf(page, s, atoms));
+}
+
+/** `readsOf` in steps, a structure in each (utils/inTurns): for one who reads many before they are asked for. */
+export function* readingOf(page: WorkspaceDocument, s: InScope, atoms: Iterable<number>): Steps<ReadNow> {
   const ids = new Set<number>();
   for (const a of atoms) {
     const id = structureHolding(s, a);
     if (id !== undefined) ids.add(id);
   }
-  const reads = [...ids].map((id) => structureRead(page, id, s.structureAtoms.get(id)!, s));
+  const reads: ReturnType<typeof structureRead>[] = [];
+  for (const id of ids) {
+    reads.push(structureRead(page, id, s.structureAtoms.get(id)!, s));
+    yield;
+  }
   return { atoms: reads.flatMap((r) => r.atoms), bonds: reads.flatMap((r) => r.bonds), relations: reads.flatMap((r) => r.relations ?? []) };
 }
 

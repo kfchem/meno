@@ -53,7 +53,7 @@ import { keptAs, picturesKept, runMolecules } from "../workflow/runGave";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
 import { inRoom, jobFilesNamed, jobFilesNotHadUnsaved, goneOf, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
-import { currentForm, electronsSaid, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
+import { currentForm, electronsSaid, inCurrentForm, pairsSaid, WORKSPACE, type PairsTaken } from "../../../../lib/fileForms";
 import { levelRead, type Levelled } from "../../../../lib/doc/level";
 
 export { WORKSPACE };
@@ -69,6 +69,8 @@ export type Workspace = {
   ofEarlierForm?: true;
   /** The atoms of its page an unpaired electron was taken off as it was read (lib/fileForms/electronsOfMetals): what its steps ran on had them marked. */
   electronsTaken?: number[];
+  /** The bonds of its page made pairs lent to a metal as it was read, and what their donors had (lib/fileForms/pairsLentToMetals): what its steps ran on had them plain. */
+  pairsTaken?: PairsTaken;
   drawn: Drawn;
   /** The workspace's drawing style; a file saved without one (a procedure's) opens in Settings'. */
   style?: StyleChoice;
@@ -586,7 +588,8 @@ function readWorkspaceNoting(text: string): Workspace | null {
   if ("problem" in current) return null;
   leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
-  const { data: said, taken: electronsTaken } = electronsSaid(arrangementsSettled(current.data, readDrawn));
+  const { data: unmarked, taken: electronsTaken } = electronsSaid(arrangementsSettled(current.data, readDrawn));
+  const { data: said, lent: pairsTaken } = pairsSaid(unmarked);
   const data = handsSettled(said, readDrawn);
   const r = data as {
     nextId?: unknown;
@@ -666,6 +669,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   return {
     ...(current.data === parsed ? {} : { ofEarlierForm: true as const }),
     ...(electronsTaken.length ? { electronsTaken } : {}),
+    ...(pairsTaken ? { pairsTaken } : {}),
     drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
     ...(workflow ? { workflow: { ...workflow, sets: conversationsNumbered(workflow.sets, placeRead), steps: conversationsNumbered(workflow.steps, placeRead) } } : {}),

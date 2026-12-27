@@ -5,6 +5,7 @@
 // name gives now; what was measured of each is still its own. A mark that is not of just that pattern is a person's, and stays.
 import { describe, expect, it } from "vitest";
 import saved from "../../../../lib/fileForms/testdata/namedFaceOnOfForm5.json?raw";
+import onMainGroup from "../../../../lib/fileForms/testdata/ringNamedOfForm5.json?raw";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { DrawnRecord, WorkflowStep } from "../store/types";
@@ -107,4 +108,21 @@ describe("the unpaired electron marked on a carbon its metal has it of", () => {
     const other = opened(page("another")).now;
     expect(stateOf(other, other.steps![0], byOf(other.steps![0]))).toBe("changed");
   });
+});
+
+it("CpLi, Cp2Mg, CpMgBr, Cp*Li and CpSnMe3 typed on a page of version 0.1.37 (ringNamedOfForm5.json, by its own code) keep what was measured and run of them: Cp was bound there by one carbon on Li and Mg", () => {
+  const page = JSON.parse(onMainGroup) as Json;
+  expect(page.version).toBe(5);
+  const first = opened(page);
+  expect(first.values).toEqual([1, 2, 3, 4, 5]);
+  const state = (now: typeof first.now) => stateOf(now, now.steps![0], byOf(now.steps![0]));
+  expect(state(first.now)).toBe("done");
+  // (saved again and opened, they stay)
+  const again = opened(first.page);
+  expect(again.values).toEqual([1, 2, 3, 4, 5]);
+  expect(state(again.now)).toBe("done");
+  // (another metal since is another compound, and the run is of what is no longer there)
+  const sodium = opened({ ...page, atoms: page.atoms.map((a) => (a.el === "Li" ? { ...a, el: "Na" } : a)) });
+  expect(sodium.values).toEqual([undefined, 2, 3, undefined, 5]);
+  expect(state(sodium.now)).not.toBe("done");
 });

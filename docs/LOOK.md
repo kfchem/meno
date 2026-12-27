@@ -292,9 +292,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   stands under it in one short line - *A whole number from 1 to 100* - and
   goes with it (`ui/controls/Takes`); no word of why. So too the fields of
   their own (`ui/controls/refused`): a number of a drawing style and a
-  colour's red, green and blue, which the page follows as they are typed and
-  which go back to what they were before; the page to go to and a
-  measurement's value, which stay open.
+  colour's hex (*A colour as #1e90ff*), red, green and blue, which the page
+  follows as they are typed and which go back to what they were before; the page to go to and a
+  measurement's value, which stay open. A style's name says so under its
+  field for as long as it cannot be kept: *A style needs a name.*, *Another
+  style has this name.*
 
 Each is reachable by keyboard and shows focus with an `accel-base` border.
 

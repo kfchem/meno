@@ -138,6 +138,13 @@ export function cagesCorner(donors: readonly number[], around: (i: number) => re
  */
 export const bridgesToMetal: ReadonlySet<string> = new Set(["Li", "Na", "K", "Mg", "Ca", "Zn", "Al", "Ga", "In"]);
 
+/**
+ * The metals of groups 1 and 2 that bind a cyclopentadienyl named on them by its whole ring, as a transition metal does: CpLi, CpNa, Cp2Mg,
+ * Cp2Ca. Not Be, one of whose two rings in beryllocene is bound by one carbon. The metals of groups 13 to 15 bind it either way - Cp2Sn by
+ * its rings, CpSnMe3 by one carbon - so there the name alone does not say.
+ */
+export const bindsRingNamed: ReadonlySet<string> = new Set(["Li", "Na", "K", "Rb", "Cs", "Mg", "Ca", "Sr", "Ba"]);
+
 /** The charges of the ions groups 1 and 2 make: a halide of one is a salt, written as its ions (lib/chem/smilesWhy). */
 export const ionic: ReadonlyMap<string, number> = new Map([
   ...["Li", "Na", "K", "Rb", "Cs", "Fr"].map((el) => [el, 1] as const),

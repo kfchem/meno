@@ -7,16 +7,20 @@ import { MotionGlobalConfig } from "motion/react";
 import CornersCard from "../features/Workspace/CornersCard";
 import MeasureField from "../features/Workspace/components/MeasureField";
 import { ColourFields } from "../features/SettingsPanel/ColourSettings";
-import { Numeric } from "../features/StyleEditor/StyleEditor";
+import { NameField, Numeric } from "../features/StyleEditor/StyleEditor";
+import { Name } from "../features/StyleEditor/StylePicker3D";
 import { PageNumber } from "../features/Workspace/TextColumn";
 import { readerOf } from "../features/Workspace/components/pdfColumnReader";
 import { createWorkspaceDocument } from "../features/Workspace/document";
+import { DEFAULT_STYLE_3D_CHOICE, styles3d } from "../../lib/chem/style3d";
 import { EditorProvider, storeOf } from "../features/Workspace/store";
 import NumberField from "./NumberField";
 import { takesSaid } from "./number";
 
 // What a number field takes, said under it as long as its edge says that it refused what was typed (docs/LOOK.md, Controls).
 
+// (the molecule drawn in space beside a style's name asks for a whole browser)
+vi.mock("../features/StyleEditor/Preview3D", () => ({ default: () => null }));
 MotionGlobalConfig.skipAnimations = true;
 Object.assign(FakeNode.prototype, { getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }), select: () => undefined });
 const roots: Root[] = [];
@@ -130,6 +134,47 @@ describe("a number field that refuses", () => {
     await at.type("7");
     await at.leave();
     expect([colour, at.text(), at.red(), at.said()]).toEqual(["#071428", "7", false, []]);
+  });
+
+  it("in a colour's hex: the colour as it was, what a colour is typed as said; with its # or without it, one is taken", async () => {
+    let colour = "#c81428";
+    const Fields = () => {
+      const [c, setC] = useState(colour);
+      return <ColourFields colour={c} onChange={(x) => setC((colour = x))} />;
+    };
+    const at = await mounted(<Fields />, "Hex");
+    await at.focusWithin();
+    await at.type("#1E90FF");
+    expect(colour).toBe("#1e90ff");
+    await at.type("#1e90f");
+    await at.leave();
+    expect([colour, at.text(), at.red(), at.said()]).toEqual(["#c81428", "#c81428", true, ["A colour as #1e90ff"]]);
+    await at.type("1e90ff");
+    await at.leave();
+    expect([colour, at.text(), at.red(), at.said()]).toEqual(["#1e90ff", "#1e90ff", false, []]);
+    await at.focusWithin();
+    await at.type("#1e90fg");
+    await at.leave();
+    expect([colour, at.red()]).toEqual(["#1e90ff", true]);
+  });
+
+  it.each(["a drawing style", "a style in 3D"])("over the name of %s: why it cannot be kept, as long as it cannot", async (of) => {
+    const done: (string | null)[] = [];
+    const [{ id, name: mine }, { name: other }] = styles3d(DEFAULT_STYLE_3D_CHOICE);
+    const f = await mounted(
+      of === "a style in 3D" ? <Name id={id} choice={DEFAULT_STYLE_3D_CHOICE} renaming onDone={(n) => done.push(n)} /> : <NameField name={mine} taken={(n) => n === other} onDone={(n) => done.push(n)} />,
+    );
+    expect(f.said()).toEqual([]);
+    await f.type(other);
+    expect(f.said()).toEqual(["Another style has this name."]);
+    await f.type(" ");
+    expect(f.said()).toEqual(["A style needs a name."]);
+    await f.enter();
+    expect(done).toEqual([]);
+    await f.type("Mine");
+    expect(f.said()).toEqual([]);
+    await f.leave();
+    expect(done).toEqual(["Mine"]);
   });
 
   it("over a measurement: open still, with the value it is; one that is a number is set", async () => {

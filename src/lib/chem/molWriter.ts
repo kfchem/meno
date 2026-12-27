@@ -23,7 +23,7 @@ import { groupBrackets } from "./brackets";
 import { isMetal } from "../layout/perceive";
 import { openDoubleBonds } from "../layout/drawn";
 import { takesLentPair } from "./perception/elements";
-import { boundLigandStructure } from "./boundLigand";
+import { boundByName, boundLigandStructure } from "./boundLigand";
 import { openInLine } from "./openAtLabel";
 import { atomParities } from "./ctfileParity";
 
@@ -196,7 +196,7 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
     const toward = beside(a.id);
     const first = toward.length ? toward[0] : null;
     // (a label on a metal that names a ligand bound so - Cp, allyl, CO - written out as bound: lib/chem/boundLigand)
-    const bound = !a.abbrev && touching.length === 1 && first && isMetal(byId.get(first.id)!.el) ? boundLigandStructure(a, first) : null;
+    const bound = !a.abbrev && touching.length === 1 && first && boundByName(a, byId.get(first.id)!.el) ? boundLigandStructure(a, first) : null;
     const structure: AbbreviationStructure | null =
       (a.abbrev && heldAsItLies(a.abbrev, first)) ??
       bound ??

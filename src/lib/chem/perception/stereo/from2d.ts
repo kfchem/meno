@@ -1724,7 +1724,8 @@ export function lineOpenSaid(words: string): string {
  * saying why (`why`, by the centre): between two stereocentres; to an allene's end, which end it belongs to not said; or two lines of one
  * kind at it; or along a ring bond - a hashed one a ring's far edge in perspective, no configuration of either
  * end, nor a hashed wedge so. A bold ring bond is the near edge of a ring in perspective (ST-3.3), never a wedge: at a centre with a
- * depth the reading in perspective reads it, and nothing is said here; at one with none it states neither end. The end of a cumulated
+ * depth the reading in perspective reads it, and nothing is said here; at one with none it states neither end, and in a ring of five or
+ * six it is only bold, no second line at the atom: a bold line to a group there is read as any. The end of a cumulated
  * double bond (an allene's) is no end group: a wedge out of it states the allene's axis. A solid wedge the wrong way round stays unread,
  * as ever. A ring of three is the one ring read (`threeRings`; the maintainer, 2026-12-03): its two bonds to its apex - its hetero atom, or
  * a cyclopropane's carbon - both hashed lines or both bold, each comes back as the wedge it states at the ring's other atom, narrow there
@@ -1748,21 +1749,20 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
   // (an end of a cumulated double bond - a double bond to an atom with a double bond of its own: an allene's - is no end group)
   const doubled = (i: number) => bonds.filter((b) => b.order === 2 && (b.a === i || b.b === i)).map((b) => (b.a === i ? b.b : b.a));
   const cumulatedEnd = (i: number) => doubled(i).some((m) => doubled(m).length >= 2);
-  // (a bond in a ring: another way round from one end to the other)
-  const ringBond = (b: DrawnBond) => {
-    const seen = new Set([b.a]);
-    const todo = [b.a];
-    while (todo.length) {
-      const n = todo.pop()!;
+  // (the size of the smallest ring a bond is in, by the shortest other way round from one end to the other; 0, in none)
+  const ringOf = (b: DrawnBond) => {
+    const far = new Map([[b.a, 1]]);
+    for (const [n, size] of far)
       for (const m of around[n]) {
-        if ((n === b.a && m === b.b) || seen.has(m)) continue;
-        if (m === b.b) return true;
-        seen.add(m);
-        todo.push(m);
+        if ((n === b.a && m === b.b) || far.has(m)) continue;
+        if (m === b.b) return size + 1;
+        far.set(m, size + 1);
       }
-    }
-    return false;
+    return 0;
   };
+  const ringBond = (b: DrawnBond) => ringOf(b) > 0;
+  // (a bold bond of a ring of five or six, at an atom of it with no depth: only bold there, one made in a step, say - no line of the atom's)
+  const onlyBold = (b: DrawnBond, i: number) => boldLine(b) && atoms[i].z == null && (ringOf(b) === 5 || ringOf(b) === 6);
   // (the core's one answer for where a stereocentre is - perception/stereo/open, nothing read)
   const centre = lineCentres(atoms, bonds);
   // (its other groups not hydrogens, the bond to `from` aside)
@@ -1799,7 +1799,7 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
     const kind = KINDS.find((x) => x.is(b));
     if (!kind || pairBond.has(k)) return;
     // (at a three-membered ring's apex, its pair's lines are no lines of its own)
-    const linesAt = (i: number) => bonds.filter((x, j) => kind.is(x) && (x.a === i || x.b === i) && !(pairBond.has(j) && toApex.get(j) === i));
+    const linesAt = (i: number) => bonds.filter((x, j) => kind.is(x) && (x.a === i || x.b === i) && !(pairBond.has(j) && toApex.get(j) === i) && !onlyBold(x, i));
     const ends = [b.a, b.b].filter((c) => centre(c) && !wedged(c));
     const inRing = ends.length > 0 && ringBond(b);
     for (const c of ends) {
@@ -1826,6 +1826,9 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
       if (!readFrom(far, c)) say(c, centre(far) ? kind.between : kind.large);
     }
   });
+  // (such a bond at a centre a line to a group says: nothing is open there)
+  const lineAt = (c: number) => out.some((x, k) => x !== bonds[k] && x.wedge?.narrow === c);
+  for (const [c, words] of why) if (words === BOLD_RING && lineAt(c) && !boldMarked.has(c)) why.delete(c);
   // (a three-membered ring's pair, after every line to a group: each carbon a centre read from its bond to the apex - the apex behind
   //  it on a hashed line, in front of it on a bold one - unless a wedge, or a line read as one, has the say there, or it is
   //  open already, a second line of the kind at it; a carbon with a depth as any line along a ring bond is, a hashed one's words said)

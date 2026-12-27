@@ -3,7 +3,10 @@
  * reads a drawing with depth (docs/EDITOR-2D.md, *Drawn in perspective*). A ring system of six-rings drawn as chairs - one ring, or chairs
  * fused on bonds - a ring of five or six drawn as a Haworth ring, or a bridged system or a cage drawn as a view of the engine's solid for
  * it, a bold bond its near edge, a bond drawn broken where another crosses it the farther there; no atom of it with a depth already, no wedge at any of its atoms (a wedge reads as it always did) but
- * one out of a cage from an atom on a ring that looks flat, which takes its mark there (./cageMarks); anything else is as drawn. The
+ * one out of a cage from an atom on a ring that looks flat, which takes its mark there (./cageMarks); anything else is as drawn. A Haworth
+ * ring's groups stand up and down by plain lines: a ring of five or six with a wedge, hashes or a hashed or bold line out of it from one of
+ * its own atoms is an ordinary flat drawing, a bold bond in it - one made in a step, say - only bold; a wedge narrow at an atom beside the
+ * ring, a sugar's C-6 with its own configuration, is that atom's, and the ring is one still. The
  * drawing is not changed: its atoms come back with a depth, and as stereocentres, for the reading - each but those ./cageMarks names,
  * which only a mark says.
  *
@@ -55,7 +58,7 @@ const kept = new WeakMap<readonly DrawnAtom[], { bonds: readonly DrawnBond[]; pl
 
 function recognition(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], cageViews: CageViewsOf | undefined, words: boolean): Recognition {
   // (the places, depths and bonds as they are now: an array changed in place is read again)
-  const places = atoms.map((a) => `${a.x} ${a.y} ${a.z ?? ""}`).join(";") + "|" + bonds.map((b) => `${b.a} ${b.b} ${b.order} ${b.bold ? 1 : 0} ${b.wedge ? 1 : 0} ${b.behind?.join(",") ?? ""}`).join(";");
+  const places = atoms.map((a) => `${a.x} ${a.y} ${a.z ?? ""}`).join(";") + "|" + bonds.map((b) => `${b.a} ${b.b} ${b.order} ${b.bold ? 1 : 0} ${b.hashed ? 1 : 0} ${b.wedge?.narrow ?? ""} ${b.behind?.join(",") ?? ""}`).join(";");
   const before = kept.get(atoms);
   if (before && before.bonds === bonds && before.places === places && before.views === cageViews && (before.words || !words)) return before.got;
   const got = recognise(atoms, bonds, cageViews, words);
@@ -98,11 +101,13 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
     // (the atoms of a cage that take their mark on the bond out of it, as they lie: asked for only where it is one)
     let byMark: ReadonlySet<number> | null = null;
     const marked = () => (byMark ??= markedInCages(graph(), (i) => atoms[i], (i) => sys.atoms.includes(i)));
-    // (a wedge at any atom of it, but such a mark, narrow there - one along a bond of the cage is wide at its other atom: read as it always was)
-    const wedgeAt = (i: number, n: number) => bondOf.get(key(i, n))?.wedge;
-    if (sys.atoms.some((i) => neighbours[i].some((n) => wedgeAt(i, n) && (wedgeAt(i, n)!.narrow !== i || !marked().has(i))))) continue;
     // (each ring's atoms in order round it, as places in the system)
     const local = new Map(sys.atoms.map((i, k) => [i, k]));
+    // (a wedge at any atom of it, but such a mark, narrow there - one along a bond of the cage is wide at its other atom: read as it always was.
+    //  `beside`: one narrow at an atom beside a lone ring, of that atom - asked of below, a Haworth ring's alone)
+    const wedges = sys.atoms.flatMap((i) => neighbours[i].flatMap((n) => ((w) => (w ? [{ at: i, own: w.narrow === i || local.has(n), mark: w.narrow === i }] : []))(bondOf.get(key(i, n))?.wedge)));
+    const beside = sys.rings.length === 1 && wedges.some((w) => !w.own);
+    if (wedges.some((w) => (w.own || !beside) && !(w.mark && marked().has(w.at)))) continue;
     const rings = sys.rings.map((r) => allRings[r]);
     const places = sys.atoms.map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
     const bold = sys.atoms.flatMap((i) =>
@@ -135,8 +140,12 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
     // (chairs first - one, or fused; then a lone ring of five or six as a Haworth ring, with the page directions of the groups out of it)
     let haworthRing = false;
     let got: Recognised = rings.every((r) => r.length === 6) ? recogniseChairs(places, rings.map((r) => r.map((i) => local.get(i)!)), bold) : { kind: "flat" };
+    // (a chair with a wedge at an atom beside it: read as it always was)
+    if (beside && got.kind !== "flat") continue;
     if (got.kind === "flat" && rings.length === 1) {
       const order = rings[0];
+      // (a hashed or a bold line out of it, read as the wedge it stands for: no Haworth ring's group)
+      if (order.some((i) => neighbours[i].some((v) => !local.has(v) && ((b) => b?.hashed || b?.bold)(bondOf.get(key(i, v)))))) continue;
       const n = order.length;
       const edges = order.flatMap((_, k) => (bondOf.get(key(order[k], order[(k + 1) % n]))?.bold ? [k] : []));
       const groups = order.flatMap((i) => neighbours[i].filter((v) => !order.includes(v)).map((v) => ({ x: atoms[v].x - atoms[i].x, y: atoms[v].y - atoms[i].y })));

@@ -391,7 +391,7 @@ finds is kept as its own (`combine`); Meno checks every answer (`checked`,
 | **Save, Save As** (`fileActions.ts`) | main thread, then Meno's writer of documents (`writeDocument`, `src-tauri/src/savefile.rs`) | `.meno` only | everything on the page, with the files it keeps |
 | **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ, SVG, PNG and PDF by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone, an entry's in its residues; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, pictures as they are, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record; PNG the same picture in pixels; PDF one page as large as it, the pages of PDFs among it too; each as wide as asked (*Save and Export*) |
 | **Copy, Cut** (`clipboardActions.ts`) | TS makes each flavour but the DIB, Rust makes the DIB from the PNG (`dib.rs`) and puts them all on the clipboard (`clipboard.rs`) | Mac: the record, MOL, RXN, GVML (with EMF; with the PNG for molecules in 3D alone), PNG. Windows: the record, MDLCT and MOL, RXN, GVML, PNG, EMF, DIB, or an OLE object in place of GVML and PNG | the record carries molecules in 3D and their results; a surface promised stays a promise |
-| **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms - one that names a ligand bound to a metal face-on, Cp, Cp*, allyl or cod, bound as the same ligand drawn on its middle is -, configurations as Meno reads them of the drawing, an allene's hand by an `@` or `@@` on its middle atom (`CC=[C@]=CC`) and a butatriene's cis or trans by a `/` or `\` at each end (`C/C=C=C=C/C`) among them - and where the drawing states stereo that this SMILES does not write (a biaryl's axis, a square pyramid's, an AND or OR group's, one N of a diaziridine's two, a wedge at a centre two of whose groups are alike, such as a tert-butyl's carbon), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated. A ring, a chain or a double bond bound to a metal at its middle is written with a bond from the metal to each of its atoms, the text the same compound has when it is drawn so (`chem/etaLines`); where the ring's groups make its two faces unlike and the drawing shows which one its metal is on, each atom of that ring is marked `@` or `@@`, and it is read back as the same hand. A bond to some one of several atoms, or to the middle of atoms no metal is on, is refused ("Copy as SMILES: a bond to the middle of several atoms has a SMILES only where a metal is bound to all of them.") | the selection's structure |
+| **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms - one that names a ligand bound to a metal face-on, Cp, Cp*, allyl or cod, bound as the same ligand drawn on its middle is, on a main-group metal too (Cp*Li, Cp2Mg, Cp*2Sn) -, configurations as Meno reads them of the drawing, an allene's hand by an `@` or `@@` on its middle atom (`CC=[C@]=CC`) and a butatriene's cis or trans by a `/` or `\` at each end (`C/C=C=C=C/C`) among them - and where the drawing states stereo that this SMILES does not write (a biaryl's axis, a square pyramid's, an AND or OR group's, one N of a diaziridine's two, a wedge at a centre two of whose groups are alike, such as a tert-butyl's carbon), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated. A ring, a chain or a double bond bound to a metal at its middle is written with a bond from the metal to each of its atoms, the text the same compound has when it is drawn so (`chem/etaLines`); where the ring's groups make its two faces unlike and the drawing shows which one its metal is on, each atom of that ring is marked `@` or `@@`, and it is read back as the same hand. A bond to some one of several atoms, or to the middle of atoms no metal is on, is refused ("Copy as SMILES: a bond to the middle of several atoms has a SMILES only where a metal is bound to all of them.") | the selection's structure |
 | **Copy as text**, in a table's menu | `tableAsText` (`utils/tableOnClipboard.ts`), then the clipboard | tabbed text and an HTML table | the whole table; raised, lowered, bold and italic letters in the HTML |
 | **Office live link** (Windows) | TS, then Rust `ole_update` | the record and EMF in the object | as `.meno` does, the surface shown included |
 
@@ -2004,6 +2004,7 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 5 | 6 | in a cage, each stereocentre on a ring that looks flat, saved with a plain bond and said to be shown by the drawing (`stereoCentre`), gets the wedge or hashes that state the configuration it keeps (`config`), and is no longer said so; in a flat drawing kept under a chair (`flatKept`) as well |
   | Workspace | 5 | 6 | after that, each group held under a label: the atoms its bonds out leave by (`attach`, and the electrons they lend, `lends`) in the order of the label's bonds, and which way the first of those went (`toward`), as the lengths of the bonds out tell them; what they leave open - turned over or not, another order that fits as well - and how the file had it, said beside it for the opening (`since`), and not in the file once it is saved again (docs/EDITOR-2D.md, *A group held under its label*); each label with no group under it said to come from that version (`labelSince`), for the opening to ask whether it reads otherwise now; so too in the structures a workflow keeps off the page, a large set's (`drawnCollection`) and those an earlier run of a step gave |
   | Workspace | 5 | 6 | and an unpaired electron marked on the odd carbon of what a metal holds face-on - a ring's fifth, an allyl's end - taken off, where every one that metal holds has it (`electronsOfMetals`) |
+  | Workspace | 5 | 6 | and a pair lent to a metal, kept as a plain bond where a SMILES with its arrow was put down, made a coordination bond, drawn as the same line (`pairsLentToMetals`, below) |
   | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
   | Workspace | 7 | 8 | nothing in the data: a page with a mapped reaction arrow has its arrows' maps gone through as it opens, each to be of the arrow's own structures (docs/ATOM-MAPPING.md, *A mapped reaction copied*) |
   | Workspace | 7 | 8 | whether copies of one conformer are in a set of conformers (`mayHoldCopies`): each such set, on the page, held by a set off it, or given by a run kept of a step, marked to be asked of, and measured by the page that opens it (docs/WORKFLOWS.md, *No shares while copies are there*); its shares come where there are none. And nothing else in the data: a page with words over or under a reaction arrow has each arrow made as long as those words drew it, as it opens (docs/EDITOR-2D.md, *Text*) |
@@ -2076,6 +2077,9 @@ opens: it is converted to the form this build saves as it is read, once.
     steps it went into, stay its. Only where every odd carbon of all that its
     metal holds face-on is marked so: any other mark was made by a person, and
     stays;
+  - a cyclopentadienyl typed on a metal of group 1 or 2 (CpLi, Cp2Mg) was
+    bound there by one carbon and is by its ring now: its record's key is
+    asked for as that Meno made it, and is given the key of now;
   - any other step's record is marked too (`ofUntold: "cut"`): that Meno's
     search for a structure's identity ran out of steps where many groups are
     alike - ten valines in a row, Pd(PtBu3)2 - and its key was then made of the
@@ -2088,11 +2092,29 @@ opens: it is converted to the form this build saves as it is read, once.
     more to open, once. The keys kept with a flat drawing under a chair, and
     with a value worked out in 3D, hold no drawing and are as they were.
 
+  A pair lent to a metal: version 0.1.37 put a SMILES's `->` and `<-` down
+  as plain bonds, and copied a PPh3 on palladium as a phosphorus of four
+  bonds. As such a file opens, a plain bond to a metal is a coordination
+  bond where nothing else can be meant (`lib/fileForms/pairsLentToMetals`):
+  its donor, of a ligand with no charge, has its whole valence without it -
+  an N, P or As of three bonds, an O or S of two, a sulfoxide's S, its
+  hydrogens as the file says them; the C of CO or CN-R; a carbon with two
+  bonds, one to an N, O or S, said to have no H, and a ring carbene drawn by
+  hand on a transition metal. One that may have a bond of its own to the
+  metal keeps it: an amide's N, a phosphide's P, an alkoxide's O, an acyl's
+  C; so does one with a charge or an electron a person put there, one
+  between two metals with one pair to give, and one whose neighbour the same
+  metal holds as well. The line is drawn as it was saved, the values of a
+  step stay the structure's, and the file saved again holds the bond as it
+  is now, so that it is asked once. A complex drawn in this version by plain
+  lines is as it is drawn, and so is a molecule in 3D saved in that one.
+
   What version 0.1.37 wrote, a workspace of form 5 or a record of form 3,
-  is brought to the form after it by two converters in one step, in this
-  order: a cage's centres (`cageCentresMarked`), then the labels
-  (`groupsBoundAsDrawn`); the arrangements and the maps follow in steps of
-  their own. Each asks its own thing once, and one that cannot read the file
+  is brought to the form after it by four converters in one step, in this
+  order: a cage's centres (`cageCentresMarked`), the labels
+  (`groupsBoundAsDrawn`), the electrons a metal has (`electronsOfMetals`)
+  and the pairs lent to one (`pairsLentToMetals`); the arrangements and the
+  maps follow in steps of their own. Each asks its own thing once, and one that cannot read the file
   leaves the others to run.
 
   A workspace of form 3 also keeps the page's counter of ids (`nextId`),

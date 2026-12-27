@@ -287,9 +287,6 @@ function ringsByAtoms(given: Model, from?: Map<number, number>) {
 export const oxygenOnMetals = (i: number, bonds: readonly SmilesBond[], el: (i: number) => string): boolean =>
   el(i) === "O" && bonds.every((b) => (b.a1 !== i && b.a2 !== i) || b.order === 2 || metal.has(el(b.a1 === i ? b.a2 : b.a1)));
 
-/** Why a drawing with a bond to the middle of several atoms has no SMILES, in a sentence's end (./etaLines `middleLeft`): null where it has none left, a ferrocene's iron to its rings written as a line to each atom. */
-export const middleWhy = (given: Model): string | null => (given.bonds.some((b) => b.endpoints?.length) && middleLeft(linesToMiddles(labelsDrawnOut(given))) ? MIDDLE_WHY : null);
-
 /** Why a drawing with a label of several metals whose formula does not say which ligands hold them together - Pd2(dba)3, read in pieces to be counted by (lib/chem/ligands `untold`) - has no SMILES, in a sentence's end: null where it has none such. */
 export function metalsWhy(given: Model): string | null {
   const beside = standingBeside(given);
@@ -304,10 +301,10 @@ export const drawnSmiles = (drawn: Model): string => drawnWritten(drawn).smiles;
 /** Whether a structure's drawing carries stereo that its SMILES from the drawing does not write (`drawnWritten`). */
 export const drawnStereo = (drawn: Model): boolean => drawnWritten(drawn).left;
 
-/** A structure drawn as SMILES to be copied (`drawnWritten`), and the atoms at which the drawing states stereo it does not write, a bond by its two ends. */
-export function smilesToCopy(drawn: Model): { smiles: string; left: number[] } {
-  const { smiles, unwritten } = drawnWritten(drawn);
-  return { smiles, left: [...new Set([...unwritten.atoms, ...drawn.bonds.flatMap((b) => (unwritten.bonds.includes(b.id) ? [b.a, b.b] : []))])] };
+/** A structure drawn as SMILES to be copied (`drawnWritten`), and the atoms at which the drawing states stereo it does not write, a bond by its two ends; `why`, where it has none, in a sentence's end. */
+export function smilesToCopy(drawn: Model): { smiles: string; left: number[]; why?: string } {
+  const { smiles, unwritten, why } = drawnWritten(drawn);
+  return { ...(why ? { why } : {}), smiles, left: [...new Set([...unwritten.atoms, ...drawn.bonds.flatMap((b) => (unwritten.bonds.includes(b.id) ? [b.a, b.b] : []))])] };
 }
 
 /**

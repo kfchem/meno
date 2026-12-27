@@ -12,7 +12,9 @@
  * it changes nothing - "chairs" where no structure holds a sugar ring - as the screen never offers it.
  *
  * First a plan: Clean-up run on the page as it is, its one page call kept and not made - off the drawing's thread, as the person's is.
- * Then that call (store `relayout`), at once, in the turn's change set.
+ * What it puts on is made ready then too, in turns (store `relayoutAhead`), as the person's is, and what the answer reads of the
+ * structures with it, as they are and as they will be: a page of many does not stand still. Then that call (store `relayout`), at once, in
+ * the turn's change set.
  */
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
@@ -24,8 +26,8 @@ import { listSaid } from "../chem/nameLookup";
 import type { LaidAnew, WorkspaceDocument } from "../document";
 import type { Bond, Model } from "../store/types";
 import { labelTextOf } from "../utils/labelTyping";
-import { no, readsOtherwise, type Changed, type PageCalls, type Planned } from "./change";
-import { notThere, readsOf } from "./deleteMoveTurn";
+import { no, readsOtherwise, type Changed, type PageCalls, type Planned, type ReadNow } from "./change";
+import { notThere, readingOf, readsOf } from "./deleteMoveTurn";
 import { inScope, structureHolding, type InScope, type Scope } from "./scope";
 
 /** Calls that work: what a refusal ends with. */
@@ -48,7 +50,10 @@ export const CLEAN_UP_FIELDS = CLEAN_UP_ROWS.map((r) => `"${r.field}"`).join(", 
  * structure it lays out, and of those it lays out by a part; whether every label was asked to be drawn out; and what it left as
  * drawn, in its own words.
  */
-export type CleanUpPlan = { laid: LaidAnew; atoms: number[]; byPart: number[]; drawnOut: boolean; left?: { said: string; atoms: readonly number[] } };
+export type CleanUpPlan = { laid: LaidAnew; atoms: number[]; byPart: number[]; drawnOut: boolean; left?: { said: string; atoms: readonly number[] }; ready?: Ready };
+
+/** The structures cleaned up, read as they are drawn on the page planned on (`on`) and as they are on the page made ready (`out`): what the answer tells apart. */
+type Ready = { on: Model; before: ReadNow; out: Model; after: ReadNow };
 
 /** A Clean-up's words without the full stop that ends them: a refusal's first sentence. */
 const sentence = (said: string) => said.replace(/\.$/, "");
@@ -64,10 +69,10 @@ function nothingMoved(s: InScope, atoms: readonly number[], left: NonNullable<Cl
 /**
  * `clean_up` planned: each name in scope - a structure, or atoms and bonds of one - and the options read from the table; then Clean-up
  * run as the person's own is, on the page as it is (`expanded`: what *Expand abbreviation* has just drawn out, kept drawn out, as the
- * key keeps it), its page call kept, nothing changed. Refused where a name is not in scope, an option is not one of the table's or
+ * key keeps it), its page call kept, nothing changed - and made ready, where it moves many atoms (`ahead`: chem/cleanUp). Refused where a name is not in scope, an option is not one of the table's or
  * changes nothing for what is cleaned up, or nothing would be laid out.
  */
-export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, expanded: () => ReadonlySet<number>): Promise<Planned<CleanUpPlan>> {
+export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, expanded: () => ReadonlySet<number>, ahead?: PageCalls["relayoutAhead"]): Promise<Planned<CleanUpPlan>> {
   const read = optionsRead(args.options);
   if (!read.ok) return no(read.why, "", OPTIONS_EXAMPLE);
   const options: CleanUpOptions = read.options;
@@ -112,6 +117,9 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
   const reaction = options.reaction === "alike" ? stepsHolding(mappedSteps(page.model, page.arrows, page.pluses, page.cycles), structures.flatMap((f) => [...f])).flatMap((st) => [...st.before, ...st.after].flat()) : [];
   // (Clean-up itself, as the person's runs: on the page as it is, its one page call kept to be made in the change set)
   let kept: LaidAnew | null = null;
+  let ready: Ready | undefined;
+  // (every structure cleaned up - and, drawn alike across the arrow, every one of the reaction, with them)
+  const all = [...new Set([...structures.flatMap((f) => [...f]), ...(reaction.length ? fragmentsHolding(page.model, reaction, false).flatMap((f) => [...f]) : [])])];
   const onPage: CleanUpPage = {
     getState: () => ({
       model: page.model,
@@ -128,6 +136,14 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
       relayout: (laid) => {
         kept = laid;
       },
+      ...(ahead
+        ? {
+            relayoutAhead: function* (laid) {
+              const out = yield* ahead(laid);
+              if (out) ready = { on: page.model, before: yield* readingOf(page, s, all), out: out.model, after: yield* readingOf(out, inScope(out, scope), standing(page.model, out.model, all)) };
+            },
+          }
+        : {}),
     }),
   };
   let left: CleanUpPlan["left"];
@@ -146,10 +162,14 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
       ? no("It is drawn so already: nothing was moved", "", CLEAN_UP_EXAMPLE)
       : no("There is nothing to clean up: an atom alone is drawn as it is", "", CLEAN_UP_EXAMPLE);
   }
-  // (and, drawn alike across the arrow, every structure of the reaction, cleaned up with them)
-  const all = [...new Set([...structures.flatMap((f) => [...f]), ...(reaction.length ? fragmentsHolding(page.model, reaction, false).flatMap((f) => [...f]) : [])])];
-  return { ok: true, plan: { laid: made, atoms: all, byPart: byPart.flatMap((f) => [...f]), drawnOut: options.labels === "drawnOut", ...(left ? { left } : {}) } };
+  return { ok: true, plan: { laid: made, atoms: all, byPart: byPart.flatMap((f) => [...f]), drawnOut: options.labels === "drawnOut", ...(left ? { left } : {}), ...(ready ? { ready } : {}) } };
 }
+
+/** Of `atoms`, those still in `after`, and with them every atom it has that `before` had not. */
+const standing = (before: Model, after: Model, atoms: readonly number[]): number[] => {
+  const [was, there] = [new Set(before.atoms.map((a) => a.id)), new Set(after.atoms.map((a) => a.id))];
+  return [...atoms.filter((id) => there.has(id)), ...after.atoms.flatMap((a) => (was.has(a.id) ? [] : [a.id]))];
+};
 
 /**
  * `clean_up` made: the one page call Clean-up ends in (store `relayout`), as it was planned - in the change set; every structure it
@@ -161,7 +181,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
  */
 export function makeCleanUp(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: CleanUpPlan): Changed {
   const before = d();
-  const readBefore = readsOf(before, inScope(before, scope), p.atoms);
+  const readBefore = p.ready?.on === before.model ? p.ready.before : readsOf(before, inScope(before, scope), p.atoms);
   calls.relayout(p.laid);
   const after = d();
   const s = inScope(after, scope);
@@ -174,7 +194,7 @@ export function makeCleanUp(d: () => WorkspaceDocument, calls: PageCalls, scope:
   const deleted = p.atoms.filter((id) => !there.has(id));
   const named = (ids: readonly number[]) => [...new Set(ids.flatMap((id) => (there.has(id) && !unlaid.has(id) ? [structureHolding(s, id)] : [])).filter((x): x is number => x !== undefined))].sort((x, y) => x - y).map((id) => refText({ structure: id }));
   const gone = new Set(deleted.map((id) => refText({ atom: id })));
-  const reads = readsOtherwise(readBefore, readsOf(after, s, [...kept, ...added]), { gone: (ref) => gone.has(ref) });
+  const reads = readsOtherwise(readBefore, p.ready?.out === after.model ? p.ready.after : readsOf(after, s, standing(before.model, after.model, p.atoms)), { gone: (ref) => gone.has(ref) });
   const changed = structuresChanged(before.model, after.model, s);
   const parts = named(p.byPart.filter((id) => changed.has(id)));
   // (a structure may hold none of the atoms it had: a methyl on the label OBz, written CO2Me on a phenyl drawn out)

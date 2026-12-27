@@ -174,7 +174,14 @@ and in particular:
     reaches the centre itself, where the CTfile's star stands, as the bond
     is to the system as a whole (IUPAC GR-1.7); it is not stopped short at
     the ring's edge or its circle. A label on a metal - Cp, allyl - stays a
-    label, and written out it is this bond.
+    label, and written out it is this bond: on a transition metal every
+    name of a ligand bound so, Cp* on any metal, and Cp on the metals of
+    groups 1 and 2 too (CpLi, CpNa, Cp2Mg, Cp2Ca; `boundByName`), the one
+    rule for the page's identity, Copy as SMILES, a file and the 3D. An
+    allyl on magnesium is the group, bound by one carbon; so is Cp on
+    beryllium and on a metal of groups 13 to 15, which binds it either way
+    (Cp2Sn by its rings, CpSnMe3 by one carbon): the name alone does not
+    say, and the ring drawn bound by its middle does.
   - **An η3-allyl** (the maintainer, 2026-10-18; IUPAC 2008 GR-1.7.2 and
     GR-6) is drawn as its three carbons - a bent chain of two single
     bonds, its middle carbon away from the metal - with its delocalisation
@@ -3292,7 +3299,9 @@ Both go together, because both touch every layer.
   of a ring read in perspective it is read as that edge, and nothing is
   said of it; at a centre of a ring drawn flat it states neither end ("a
   bold bond along a ring bond states neither end"), a centre left open for
-  it not marked on the canvas, as it is no line out of the centre. A ring
+  it not marked on the canvas, as it is no line out of the centre. In a
+  flat ring of five or six it is only bold, no second line at its atoms:
+  a bold line from one of them to a group is read as any other. A ring
   of three is the one ring read (the maintainer, 2026-12-03): where its
   two bonds to one atom - its hetero atom (an epoxide's O, an aziridine's
   N, a thiirane's S), or in a ring of three carbons the carbon the two
@@ -7071,6 +7080,13 @@ lipids each have their own way of being drawn, which it should know.
        that edge (1.5 level bonds for a six-ring, 1.34 for a five-ring): a
        regular ring is a flat drawing that happens to lie so, and nothing is
        guessed - or a near edge marked bold, at any height (a mark, ST-3.3).
+       A Haworth ring's groups stand up and down by plain lines: a ring of
+       five or six with a wedge, hashes, or a hashed or bold line out of it,
+       at one of its own atoms is an ordinary flat drawing (the maintainer's
+       ruling), and a bold bond in it - a bond made in a step is often drawn
+       so - is only bold and states no centre. A wedge narrow at an atom
+       beside the ring, a sugar's C-6 with a configuration of its own, is
+       that atom's: the ring is a Haworth ring still.
        Never the shape alone (Brecher 2006, ST-1.9: such a drawing is
        ambiguous). No ring O at the back is needed: each of the
        twelve representations 2-Carb-5.4 names, the ring turned and turned

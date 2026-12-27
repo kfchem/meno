@@ -15,7 +15,7 @@ import { isWorkspaceFile } from "./utils/workspace";
 import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
 import { notInReaction, reactionForSmiles } from "./chem/reactionFile";
-import { metalsWhy, middleWhy, smilesToCopy } from "./chem/drawnSmiles";
+import { metalsWhy, smilesToCopy } from "./chem/drawnSmiles";
 import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
 import { sayOfWorkspace } from "../../notices";
@@ -484,11 +484,10 @@ export function useClipboardActions(
             onError(`Copy as SMILES: ${why}.`);
             return;
           }
-          // (nor has a bond to some one of several atoms, or to the middle of a ring that no metal is on: chem/etaLines)
           // (nor has a label whose formula does not say which ligands hold its metals together, Pd2(dba)3: chem/drawnSmiles)
-          const middle = metalsWhy(p) ?? middleWhy(p);
-          if (middle) {
-            onError(`Copy as SMILES: ${middle}.`);
+          const untold = metalsWhy(p);
+          if (untold) {
+            onError(`Copy as SMILES: ${untold}.`);
             return;
           }
           const reaction = reactionForSmiles(p);
@@ -497,7 +496,12 @@ export function useClipboardActions(
             return;
           }
           // (the text Meno writes of the drawing, the structures table's: chem/drawnSmiles)
-          const { smiles, left } = reaction ?? smilesToCopy(p);
+          const { smiles, left, why: none } = reaction ? { ...reaction, why: undefined } : smilesToCopy(p);
+          // (nor has a bond to some one of several atoms, or to the middle of a ring that no metal is on: chem/etaLines - never a copy of nothing)
+          if (none) {
+            onError(`Copy as SMILES: ${none}.`);
+            return;
+          }
           // (begun only now that there is something to write: one refused above takes the clipboard from no copy begun before it)
           // (one that is a reagent's formula too - methanol's CO - said to be a SMILES, for a paste in Meno: chem/fromClipboard)
           await putNow([...(compoundBeforeSmiles(smiles) ? [markedSmiles(smiles)] : []), { flavor: "text", text: smiles }]);

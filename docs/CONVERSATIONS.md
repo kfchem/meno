@@ -1298,7 +1298,10 @@ frame anew by Meno's rules, `{"command": "clean_up", "ids":
 ["structure:12"]}`, by the very call the person's Clean-up key and *Clean
 up with options* run (chem/cleanUp `cleanUp`, through the one door,
 [`LAYOUT-2D.md`](LAYOUT-2D.md), *One door*), so that it draws what the
-person's draws, atom for atom.
+person's draws, atom for atom. Of many atoms it is made ready in turns
+before it is put on, as the person's is (store `relayoutAhead`), and what
+its answer reads of the structures with it, as they are and as they will be,
+so that the page does not stand still then.
 
 - **Options**, `{"options": {"labels": "drawnOut"}}`: those *Clean up with
   options* takes (EDITOR-2D.md, *Clean up with options*), read from the
