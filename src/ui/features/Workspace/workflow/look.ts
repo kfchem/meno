@@ -254,10 +254,10 @@ const DENSE = 256;
 
 /**
  * What a wire runs between, where that is known: the frame it leaves and the one it comes into - a set's, a step's card -, how far it runs
- * level into an input named beside it (`inputLead`), and the words beside the ports of the card it leaves (workflow/exitNames
- * `exitWords`), none of which it runs through.
+ * level into an input named beside it (`inputLead`), the words beside the ports of the card it leaves (workflow/exitNames
+ * `exitWords`), and the names of the inputs of the card it comes into (workflow/inputNames `inputRoomsOf`), none of which it runs through.
  */
-export type WireEnds = { from?: Side; to?: Side; lead?: number; words?: readonly Side[] };
+export type WireEnds = { from?: Side; to?: Side; lead?: number; words?: readonly Side[]; names?: readonly Side[] };
 
 /** A wire's path (`wireCurve`) as `DENSE` + 1 points or so, close enough everywhere to stand for it. */
 export function wirePath(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = []): Pt[] {
@@ -301,7 +301,7 @@ const ROUTES_MOST = 20_000;
 /** All a wire's way depends on, as a key: its ends, the frames it leaves and comes into, its lead, what it goes round, the way it went before. */
 function routeKey(p: Pt, q: Pt, ends: WireEnds | undefined, around: readonly Side[], was?: WireWay): string {
   const side = (f?: Side) => (f ? `${f.x0},${f.x1},${f.y0},${f.y1}` : "-");
-  return `${p.x},${p.y};${q.x},${q.y};${side(ends?.from)};${side(ends?.to)};${ends?.lead ?? "-"};${(ends?.words ?? []).map(side).join("+")};${was ?? "-"};${ends ? "e" : "-"};${around.map(side).join("|")}`;
+  return `${p.x},${p.y};${q.x},${q.y};${side(ends?.from)};${side(ends?.to)};${ends?.lead ?? "-"};${(ends?.words ?? []).map(side).join("+")};${(ends?.names ?? []).map(side).join("+")};${was ?? "-"};${ends ? "e" : "-"};${around.map(side).join("|")}`;
 }
 
 /** The least room a wire is turned in, up or down, between a word beside the port it leaves and what it goes into. */
@@ -384,10 +384,27 @@ function routeOf(p: Pt, q: Pt, ends?: WireEnds, around: readonly Side[] = [], wa
     return { pts: Array.from({ length: DENSE + 1 }, (_, i) => ({ x: p.x + ((q.x - p.x) * i) / DENSE, y: p.y + ((q.y - p.y) * i) / DENSE })), way: "plain" };
   // (into an input named beside it: level for as long as its name - under it, never through it - the rest as any wire to where that begins)
   if (ends?.lead) {
-    const at = { x: q.x - ends.lead, y: q.y };
-    const to = ends.to && { ...ends.to, x0: Math.min(ends.to.x0, at.x) };
-    const r = wireRoute(p, at, { from: ends.from, to }, around, was);
-    return { pts: [...r.pts, q], way: r.way, ...(r.corners ? { corners: [...r.corners, q] } : {}) };
+    const { from, to, names = [] } = ends;
+    const levelFrom = (x: number): WireRouted => {
+      // (too near the names to turn as any wire: up or down in the room short of them, `WORD_TURN` at least. Nearer still, in that much beside
+      //  where it leaves, behind a name it crosses there (workflow/inputNames `inputBacks`) - not all round the card)
+      const near = x - p.x < WIRE_TURNS && q.x - p.x >= WORD_TURN ? turnedIn(p, { x: Math.max(x, p.x + WORD_TURN), y: q.y }, q, ends, around) : null;
+      if (near) return near;
+      const r = wireRoute(p, { x, y: q.y }, { from, to: to && { ...to, x0: Math.min(to.x0, x) } }, around, was);
+      return { pts: [...r.pts, q], way: r.way, ...(r.corners ? { corners: [...r.corners, q] } : {}) };
+    };
+    const own = levelFrom(q.x - ends.lead);
+    // (through another input's name, longer than its own: level from short of that one too, where that is clear of all)
+    let way = own;
+    for (let k = 0, x = q.x - ends.lead; k < names.length; k++) {
+      const pts = way.pts;
+      const through = names.filter((f) => lineCrosses(pts, f));
+      if (!through.length) return way;
+      const short = Math.min(x, ...through.map((f) => f.x0));
+      if (short === x) break;
+      way = levelFrom((x = short));
+    }
+    return names.some((f) => lineCrosses(way.pts, f)) ? own : way;
   }
   // (out of a port with a card just under it beside the set - its rows to check: level over that card first, and on from its right side as from
   //  any card; down between the two, midway, to what stands too close beside it)
@@ -1166,7 +1183,7 @@ export function framesHash(fs: readonly (Side | undefined)[]): number {
  * near it, moved.
  */
 export const wireKey = (p: Pt, q: Pt, ends: WireEnds | undefined, around: number): string =>
-  `${p.x},${p.y},${q.x},${q.y},${framesHash([ends?.from, ends?.to, ...(ends?.words ?? [])])},${ends?.lead ?? 0},${around}`;
+  `${p.x},${p.y},${q.x},${q.y},${framesHash([ends?.from, ends?.to, ...(ends?.words ?? []), ...(ends?.names ?? [])])},${ends?.lead ?? 0},${around}`;
 
 /** A wire going round's path through its corners (`WireRouted` `corners`, moved into lanes or not): each turn rounded a bond wide (`WIRE_ROOM`), as `wireRoute` draws it. */
 export const roundedWay = (corners: readonly Pt[]): Pt[] => rounded(corners, WIRE_ROOM, DENSE);

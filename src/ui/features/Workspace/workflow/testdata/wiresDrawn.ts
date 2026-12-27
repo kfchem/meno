@@ -7,8 +7,9 @@
 import type { WorkspaceDocument } from "../../document";
 import { setName } from "../doers";
 import { exitNames, exitWords } from "../exitNames";
+import { intoNamed } from "../inputNames";
 import { inputsOf } from "../kinds";
-import { goneRound, inputLead, roundedWay, setTakes, stepTakes, wireLanes, wireRoute, type WireEnds, type WireRouted } from "../look";
+import { goneRound, roundedWay, setTakes, stepTakes, wireLanes, wireRoute, type WireEnds, type WireRouted } from "../look";
 import { unseenSets } from "../onPage";
 import { cardFrameOf, wireStart, wiresPass } from "../place";
 
@@ -32,7 +33,7 @@ export function wiresDrawn(doc: Pick<WorkspaceDocument, "sets" | "steps" | "wire
     const by = from.made ? steps.find((s) => s.id === from.made!.step) : undefined;
     const inputs = inputsOf(to.kind);
     const k = Math.max(0, inputs.findIndex((x) => x.id === w.to.port));
-    const lead = inputs.length > 1 && inputs[k].name ? { lead: inputLead(inputs[k].name, (doc.wires ?? []).filter((x) => x.to.step === to.id && x.to.port === w.to.port).length) } : {};
+    const lead = intoNamed(to, inputs[k].id, (port) => (doc.wires ?? []).filter((x) => x.to.step === to.id && x.to.port === port).length);
     route(wireStart(steps, from, w.from.exit), stepTakes(to, k), { ...(by ? { from: cardFrameOf(by), words: words.get(by.id) } : { from }), to: cardFrameOf(to), ...lead }, by ? undefined : from);
   }
   for (const b of onPage) {

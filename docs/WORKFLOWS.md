@@ -4597,7 +4597,14 @@ page could not be read after one run.
     going round to the curve, a wire changes shape once, and the drawing
     eases that (`DURATION.move`). Into a card that names its inputs, a
     wire comes in level for as long as the input's name, with the count
-    of its wires where several come in, under both.
+    of its wires where several come in, under both - and from short of any
+    other input's longer name it would run through (workflow/inputNames).
+    Where it leaves less than half a bond short of the names, it turns up
+    or down in the room there is, 12 px at least (`WORD_TURN`), as one
+    past an exit's name does, not round the card. From nearer still it
+    turns in that much beside where it leaves, and passes behind a name
+    that stands there: a piece of the page as long as its letters lies
+    under each input's name, over the wires alone (`inputBacks`).
   - **A lane of its own** (look `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
     they share - they are one run, a bus, moved together and never put in
