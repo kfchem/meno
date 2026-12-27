@@ -3,10 +3,10 @@
  * aromatic ring's written on either three of its bonds, a naphthalene's in three ways, give one drawing, and the bonds given stay.
  */
 import { describe, expect, it } from "vitest";
-import { layoutAround, partWidened } from "./around";
+import { layoutAround } from "./around";
 import { canonicalRanks, reordered, walkOrder } from "./canonical";
 import { layout2D } from "./engine";
-import { foldedToward } from "./foldToward";
+import { foldedToward, stayingPart } from "./foldToward";
 import { inOneForm } from "./oneForm";
 import { key, type LayoutInput } from "./perceive";
 import { drawnAxisSense } from "./stereo";
@@ -94,11 +94,17 @@ describe("one drawing however the double bonds are written", () => {
     }
   });
 
-  it("which of a drawing's bonds are double is the same in any order of the atoms: 2,7-dihydroxynaphthalene, catechin, BINOL", () => {
-    for (const smiles of ["Oc1ccc2ccc(O)cc2c1", CATECHIN, "Oc1ccc2ccccc2c1-c1c(O)ccc2ccccc12"]) {
+  it("which of a drawing's bonds are double is the same in any order of the atoms: 2,7-dihydroxynaphthalene, xanthone, catechin, BINOL", () => {
+    for (const smiles of ["Oc1ccc2ccc(O)cc2c1", "O=c1c2ccccc2oc2ccccc12", CATECHIN, "Oc1ccc2ccccc2c1-c1c(O)ccc2ccccc12"]) {
       for (const g of waysOf(smiles)) expect(new Set([g, ...SHUFFLE_SEEDS.map((seed) => shuffled(g, seed))].map((h) => asSeen(h, layout2D(h)))).size, smiles).toBe(1);
     }
   }, measured(400));
+
+  it("a phenyl's double bonds, alike either way round, lie where the layout reads them: 2-methylbiphenyl", () => {
+    // (atoms 7 to 12 the phenyl)
+    const phenyl = (g: LayoutInput) => g.bonds.filter((b) => b.a >= 7 && b.b >= 7).map((b) => b.order);
+    for (const g of waysOf("Cc1ccccc1-c1ccccc1")) expect(phenyl(read(g))).toEqual(phenyl(g));
+  });
 
   it("triptycene's cage as a boat whichever way its benzene rings are written, not laid flat with its bonds across each other", () => {
     for (const g of waysOf(TRIPTYCENE)) {
@@ -111,8 +117,8 @@ describe("one drawing however the double bonds are written", () => {
     }
   });
 
-  it("a double bond that has a side stays where it is given: cyclooctatetraene, [18]annulene, a stilbene, and a molecule with none to write otherwise", () => {
-    for (const smiles of ["C1=CC=CC=CC=C1", "C1=CC=CC=CC=CC=CC=CC=CC=CC=C1", "CC(=O)/C=C/C", "C1CCCCC1", "C1=CCC=CC1"]) {
+  it("a double bond that has a side stays where it is given: the two 1,2-dimethylcyclooctatetraenes, [18]annulene, a stilbene, and a molecule with none to write otherwise", () => {
+    for (const smiles of ["CC1=C(C)C=CC=CC=C1", "CC1=CC=CC=CC=C1C", "C1=CC=CC=CC=CC=CC=CC=CC=CC=C1", "CC(=O)/C=C/C", "C1CCCCC1", "C1=CCC=CC1"]) {
       const g = fromSmiles(smiles);
       const to = walkOrder(g, canonicalRanks(g));
       expect(inOneForm(g), smiles).toEqual({ own: reordered(g, to), to });
@@ -136,17 +142,17 @@ describe("one drawing however the double bonds are written", () => {
       }
   });
 
-  it("folded toward a shape, and a part of it laid out again, the same too: gefitinib high, neocuproine's half", () => {
+  it("folded toward a shape, and a part of it laid out again, the same too: gefitinib high, terphenyl's middle, 2,6-dimethylnaphthalene but for a methyl", () => {
     const seen = (smiles: string, of: (g: LayoutInput, first: LayoutInput) => string) => {
       const ways = waysOf(smiles);
       return new Set(ways.map((g) => of(g, ways[0]))).size;
     };
     expect(seen("COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1", (g, first) => places(g, foldedToward(g, layout2D(first), { w: 1, h: 3 })!))).toBe(1);
-    const half = (g: LayoutInput) => partWidened(g, [0]);
+    expect(seen("c1ccc(cc1)-c1ccccc1-c1ccccc1", (g, first) => stayingPart(g, layout2D(first)).sort((p, q) => p - q).join(" "))).toBe(1);
     expect(
-      seen("Cc1ccc2ccc3ccc(C)nc3c2n1", (g, first) => {
+      seen("Cc1ccc2cc(C)ccc2c1", (g, first) => {
         const { x, y } = layout2D(first);
-        const part = half(g);
+        const part = g.atoms.map((_, a) => a).slice(1);
         const r = layoutAround(g, part, { at: x.map((v, a) => (part.includes(a) ? null : { x: v, y: y[a] })) });
         return "refused" in r ? r.refused : places(g, r.layout);
       }),
