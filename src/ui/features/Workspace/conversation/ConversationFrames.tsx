@@ -19,7 +19,7 @@ import { PAGE_PX } from "../utils/pageScale";
 import type { PageIcon } from "../pageGl/icons";
 import { useEasedValues } from "../pageGl/faded";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
-import { waitingSaid } from "./waiting";
+import { runsAgainOf, waitingSaid } from "./waiting";
 import { addPageIcon } from "../pageGl/icons";
 import { askFieldShown, outsidePlugin, tabOf, useOutside, type Outside } from "./outside";
 import { FRAME_CURSOR, LEVEL, lookShaped, tabSaidAt, tabSaidOf, type FrameTab, type TabSaid } from "../pageGl/frameParts";
@@ -145,7 +145,7 @@ export default function ConversationFrames() {
   for (const { c } of shownCards) {
     const running = !!talking[c.id]?.running;
     const changed = !!talking[c.id]?.changed;
-    const notes = changed ? [runsAgainSaid(talking[c.id]?.runsAgain, steps), discardedSaid(talking[c.id]?.refused)].flatMap((n) => n ?? []) : [];
+    const notes = changed ? [runsAgainSaid(runsAgainOf(talking[c.id]), steps), discardedSaid(talking[c.id]?.refused)].flatMap((n) => n ?? []) : [];
     // (at the width the frame leaves it: its words wrap there, and are laid out again where that changes - a frame sized)
     const width = cardWidth(frameOf(c)) ?? CARD.w;
     const coming = running ? (talking[c.id]?.heard ?? "") : "";

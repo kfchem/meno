@@ -4,7 +4,7 @@ import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import Switch from "../../../controls/Switch";
 import { useEditor, useEditorStore } from "../store";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
-import { waitingSaid } from "./waiting";
+import { runsAgainOf, waitingSaid } from "./waiting";
 import { CHANGED_SAID, runningSaid, spansOf } from "../pageGl/conversationCard";
 import { connectionFor } from "./connections";
 import { LIMITS, NO_CONNECTION } from "./turn";
@@ -136,7 +136,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
     void send(c.id, words);
     setWords("");
   };
-  const runsAgain = runsAgainSaid(talking?.runsAgain, steps);
+  const runsAgain = runsAgainSaid(runsAgainOf(talking), steps);
   const discardSaid = discardedSaid(talking?.refused);
   return (
     <div className="absolute inset-0 flex flex-col bg-white">

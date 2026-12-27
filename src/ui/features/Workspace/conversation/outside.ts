@@ -19,7 +19,7 @@ import { ensurePyEnv } from "../../../../lib/pyEnv";
 import { rolePlugin } from "../../../../lib/roles/worker";
 import { styleOf } from "../../../../lib/chem/style";
 import { pageBoxes } from "../utils/freePlace";
-import { newSetOver, shownOf } from "./waiting";
+import { changedOver } from "./waiting";
 import { addSaid } from "./ops";
 import { rightOf, toolsFor as tableTools, type Context } from "./table";
 import { answer, changeSetOf, notLet, sameAs, scopeOf, TOLD_REST, toldOf, type Answer, type Trial } from "./turn";
@@ -528,21 +528,18 @@ function talk(ws: Ws, id: number, patch: Partial<EditorState["talking"][number]>
 /**
  * A change a session makes in conversation `id`: gone on with in the conversation's open set - open while its key is still the one
  * the card shows and the step on top of the history is its own - else in a new one, `conversation:<id>:outside:<m + 1>`. So *Keep*,
- * *Discard*, the person's own edit and the person's undo each close it. A set closed and still shown is taken as kept as the new one
- * shows - but one whose *Discard* was refused, which waits along with it (conversation/waiting). The set is the conversation's, never the pair's.
+ * *Discard*, the person's own edit, their undo and another conversation's change each close it. A set closed and neither kept, discarded
+ * nor undone waits along with the new one (conversation/waiting). The set is the conversation's, never the pair's.
  */
 function actIn(ws: Ws, id: number, make: () => import("./change").Changed): import("./change").Changed {
   let open = ws.sets.get(id);
   const h = ws.doc.history();
-  const isOpen = !!open && ws.store.getState().talking[id]?.changed === open.key && h.undoBy === OUTSIDE_BY && h.undoDepth === open.depth;
+  const isOpen = !!open && ws.store.getState().talking[id]?.changed === open.set.madeSoFar().changed && h.undoBy === OUTSIDE_BY && h.undoDepth === open.depth;
   if (!open || !isOpen) {
     const m = (ws.counted.get(id) ?? 0) + 1;
     ws.counted.set(id, m);
     const key = `conversation:${id}:outside:${m}`;
-    // (one before it whose Discard was refused waits along with it: told as the new one first shows)
-    let begun = false;
-    const over = () => (begun ? {} : ((begun = true), newSetOver(ws.store.getState().talking[id])));
-    open = { key, set: changeSetOf(ws.doc, key, OUTSIDE_BY, (soFar) => talk(ws, id, { ...over(), changed: key, ...shownOf(soFar), runsAgain: undefined })), depth: -1 };
+    open = { key, set: changeSetOf(ws.doc, key, OUTSIDE_BY, (soFar, began) => talk(ws, id, { ...changedOver(ws.doc, ws.store.getState().talking[id], soFar, began), changed: soFar.changed, runsAgain: undefined })), depth: -1 };
     ws.sets.set(id, open);
   }
   const out = open.set.act(make);

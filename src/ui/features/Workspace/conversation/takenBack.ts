@@ -48,6 +48,22 @@ function putBack(was: unknown, after: unknown, now: unknown): unknown {
   return same(now, after) ? was : NOT;
 }
 
+/** Whether anything that went from `was` to `after` is in `now` as `after` had it: things by their names, records by their keys, any other whole. */
+function anyAsLeft(was: unknown, after: unknown, now: unknown): boolean {
+  if (same(was, after)) return false;
+  const lists = [was, after, now].map((v) => v ?? []);
+  if (lists.every(isNamed)) {
+    const [w, a, n] = lists.map((l) => new Map((l as readonly Named[]).map((x) => [x.id, x])));
+    return [...new Set([...w.keys(), ...a.keys()])].some((id) => !same(w.get(id), a.get(id)) && same(n.get(id), a.get(id)));
+  }
+  if (isRecord(was) && isRecord(after) && isRecord(now)) return [...new Set([...Object.keys(was), ...Object.keys(after)])].some((k) => anyAsLeft(was[k], after[k], now[k]));
+  return same(now, after);
+}
+
+/** Whether anything a set changed, the page going from `was` to `after` with it, is on the page `now` as it left it. */
+export const asLeft = (was: WorkspaceDocument, after: WorkspaceDocument, now: WorkspaceDocument): boolean =>
+  partsOf(was, after).some((k) => anyAsLeft(was[k as keyof WorkspaceDocument], after[k as keyof WorkspaceDocument], now[k as keyof WorkspaceDocument]));
+
 function thingsBack(was: readonly Named[], after: readonly Named[], now: readonly Named[]): readonly Named[] | typeof NOT {
   const [w, a, n] = [was, after, now].map((l) => new Map(l.map((x) => [x.id, x])));
   const touched = new Set([...w.keys(), ...a.keys()].filter((id) => !same(w.get(id), a.get(id))));

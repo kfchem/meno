@@ -197,19 +197,22 @@ describe("a session joined to a conversation", () => {
     expect(r.page()).toBe(kept);
   });
 
-  it("4. the person's own edit, or their undo, between two changes closes the set: Discard drops the second only", async () => {
+  it("4. the person's own edit elsewhere, or their undo, between two changes closes the set: the first waits along with the second, unless it was undone", async () => {
     for (const between of ["edit", "undo"] as const) {
       const r = await rig();
       const p = await r.join(r.A);
+      const start = r.page();
       await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE });
       expect(r.store.getState().talking[r.A]?.lit).toBeTruthy();
       if (between === "edit") r.doc.edit("the person's", (d) => ({ ...d, pluses: [...d.pluses, { id: 9, x: 400, y: 400 }], nextPlusId: 10 }));
       else r.doc.undo();
-      const mid = r.page();
       await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] });
       expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:2`);
-      r.store.getState().discardConversationChanges(r.A);
-      expect(r.page()).toBe(mid);
+      expect(r.store.getState().talking[r.A]?.earlier?.map((w) => w.changed)).toEqual(between === "edit" ? [`conversation:${r.A}:outside:1`] : undefined);
+      expect(r.store.getState().discardConversationChanges(r.A)).toBe("dropped");
+      // (the person's own stays)
+      if (between === "edit") r.doc.edit("the person's away", (d) => ({ ...d, pluses: d.pluses.filter((x) => x.id !== 9) }));
+      expect(r.page()).toBe(start);
     }
   });
 
