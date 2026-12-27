@@ -1,9 +1,10 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef } from "react";
 import clsx from "clsx";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import Switch from "../../../controls/Switch";
 import { useEditor, useEditorStore } from "../store";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
+import { waitingSaid } from "./waiting";
 import { CHANGED_SAID, runningSaid, spansOf } from "../pageGl/conversationCard";
 import { connectionFor } from "./connections";
 import { LIMITS, NO_CONNECTION } from "./turn";
@@ -111,7 +112,6 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
   const clear = useEditor((s) => s.clearConversation);
   // (kept as the column is closed, or reads something else)
   const [words, setWords] = useUnsent(useEditorStore(), c.id, "column");
-  const [discardSaid, setDiscardSaid] = useState<string | null>(null);
   const connection = connectionFor(c);
   const running = !!talking?.running;
   // (a session outside Meno joined here: no field, the session's calls being what is answered here - its tab on the page says it is joined)
@@ -134,6 +134,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
     setWords("");
   };
   const runsAgain = runsAgainSaid(talking?.runsAgain, steps);
+  const discardSaid = discardedSaid(talking?.refused);
   return (
     <div className="absolute inset-0 flex flex-col bg-white">
       <div className="px-4 py-3 border-b border-gh-line flex flex-col gap-2 text-xs">
@@ -182,15 +183,12 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
       {talking?.changed && (
         <div className="px-4 py-2 border-t border-gh-line flex flex-col gap-1.5 text-xs meno-fade-in">
           <div className="flex items-center gap-2">
-            <span className="flex-1 text-gh-black">{talking.changes ?? CHANGED_SAID}</span>
+            <span className="flex-1 text-gh-black">{waitingSaid(talking) ?? CHANGED_SAID}</span>
             <button onClick={() => keep(c.id)} className="h-7 px-2.5 rounded-md border border-gh-line text-xs hover:bg-gh-base">
               Keep
             </button>
             <button
-              onClick={() => {
-                const r = discard(c.id);
-                setDiscardSaid(discardedSaid(r));
-              }}
+              onClick={() => discard(c.id)}
               className="h-7 px-2.5 rounded-md border border-gh-line text-xs hover:bg-gh-base"
             >
               Discard

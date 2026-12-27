@@ -50,16 +50,17 @@ export default function ConversationGone2D() {
   const arrows = useEditor((s) => s.arrows);
   const pluses = useEditor((s) => s.pluses);
   const captions = useEditor((s) => s.captions);
-  const shown = useRef(new Map<number, Shown>());
+  const shown = useRef(new Map<string, Shown>());
   const now = performance.now();
   // (each conversation's: come as it deletes, kept a while as it goes once kept or discarded)
   const list = shown.current;
-  for (const [key, t] of Object.entries(talking)) {
-    const id = Number(key);
+  // (each of its sets that wait: the one its card shows by its number alone, one from before by its key too)
+  const goneNow = new Map(Object.entries(talking).flatMap(([id, t]) => [...(t?.gone ? [[id, t.gone] as const] : []), ...(t?.earlier ?? []).flatMap((w) => (w.gone ? [[`${id}:${w.changed}`, w.gone] as const] : []))]));
+  for (const [id, gone] of goneNow) {
     const had = list.get(id);
-    if (t?.gone) list.set(id, had && had.out == null ? (had.gone === t.gone ? had : { ...had, gone: t.gone }) : { gone: t.gone, came: now });
+    list.set(id, had && had.out == null ? (had.gone === gone ? had : { ...had, gone }) : { gone, came: now });
   }
-  for (const [id, s] of list) if (!talking[id]?.gone && s.out == null) list.set(id, { ...s, out: now });
+  for (const [id, s] of list) if (!goneNow.has(id) && s.out == null) list.set(id, { ...s, out: now });
   for (const [id, s] of list) if (s.out != null && now - s.out > DURATION.base * 1000) list.delete(id);
   // (what of it is still gone from the page: what came back - an undo, Discard - is the page's to draw)
   const still = useMemo(() => {

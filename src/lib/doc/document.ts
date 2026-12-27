@@ -77,6 +77,11 @@ export type EditMeta = {
    * that one undo takes back the two. Where the step on top ends anywhere else, as `joinTop` alone.
    */
   onto?: unknown;
+  /**
+   * It puts back what was there before - a change set taken back though others came after it: read as going back is (`lastChange`,
+   * `travelled`), by who reads what edits do, though it is a step of its own.
+   */
+  putsBack?: true;
 };
 
 /**
@@ -236,7 +241,7 @@ export interface DocumentStore<T> {
    */
   travelled(): boolean;
   /**
-   * What the last change was: an edit (a step made, or one gone on with); a travel (undo, redo, a step dropped or taken back); the
+   * What the last change was: an edit (a step made, or one gone on with); a travel (undo, redo, a step dropped or taken back, an edit that puts back what was: `EditMeta.putsBack`); the
    * document put in anew (`reset`: a file opened); or its states rewritten in place (`amend`). A reader of what edits do takes only edits.
    */
   lastChange(): "edit" | "travel" | "reset" | "amend";
@@ -473,8 +478,8 @@ export function createDocument<T>(
         at - present.at <= window;
       const by = meta.by != null ? { by: meta.by } : {};
 
-      travelled = false;
-      last = "edit";
+      travelled = !!meta.putsBack;
+      last = meta.putsBack ? "travel" : "edit";
       // (what a trial put out of the history comes back with it only till an edit that is none: another trial leaves it be, as it may turn out never to have been too)
       if (!trying) for (const e of [...past, present]) if (e.trial) Object.assign(e.trial, { dropped: [], redo: [] });
       if (joins) {

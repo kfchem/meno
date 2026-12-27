@@ -19,8 +19,7 @@ import { ensurePyEnv } from "../../../../lib/pyEnv";
 import { rolePlugin } from "../../../../lib/roles/worker";
 import { styleOf } from "../../../../lib/chem/style";
 import { pageBoxes } from "../utils/freePlace";
-import { changesCounted, goneOf } from "./changesSaid";
-import { proposedOf } from "../workflow/asked";
+import { newSetOver, shownOf } from "./waiting";
 import { addSaid } from "./ops";
 import { rightOf, toolsFor as tableTools, type Context } from "./table";
 import { answer, changeSetOf, notLet, sameAs, scopeOf, TOLD_REST, toldOf, type Answer, type Trial, type Turn } from "./turn";
@@ -513,19 +512,11 @@ function talk(ws: Ws, id: number, patch: Partial<EditorState["talking"][number]>
   ws.store.setState((prev) => ({ talking: { ...prev.talking, [id]: { ...(prev.talking[id] ?? { running: false }), ...patch } } }));
 }
 
-/** What a set's changes so far show: lit, deleted and drawn faint, and counted in words - as a turn's do. */
-const shownOf = (soFar: Pick<Turn, "lit" | "pages" | "shown">) => ({
-  lit: soFar.lit,
-  proposed: soFar.pages && proposedOf(soFar.pages.was, soFar.pages.now),
-  gone: soFar.pages && goneOf(soFar.pages.was, soFar.pages.now),
-  changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now, soFar.shown),
-});
-
 /**
  * A change a session makes in conversation `id`: gone on with in the conversation's open set - open while its key is still the one
  * the card shows and the step on top of the history is its own - else in a new one, `conversation:<id>:outside:<m + 1>`. So *Keep*,
  * *Discard*, the person's own edit and the person's undo each close it. A set closed and still shown is taken as kept as the new one
- * shows. The set is the conversation's, never the pair's.
+ * shows - but one whose *Discard* was refused, which waits along with it (conversation/waiting). The set is the conversation's, never the pair's.
  */
 function actIn(ws: Ws, id: number, make: () => import("./change").Changed): import("./change").Changed {
   let open = ws.sets.get(id);
@@ -535,7 +526,10 @@ function actIn(ws: Ws, id: number, make: () => import("./change").Changed): impo
     const m = (ws.counted.get(id) ?? 0) + 1;
     ws.counted.set(id, m);
     const key = `conversation:${id}:outside:${m}`;
-    open = { key, set: changeSetOf(ws.doc, key, OUTSIDE_BY, (soFar) => talk(ws, id, { changed: key, ...shownOf(soFar), runsAgain: undefined })), depth: -1 };
+    // (one before it whose Discard was refused waits along with it: told as the new one first shows)
+    let begun = false;
+    const over = () => (begun ? {} : ((begun = true), newSetOver(ws.store.getState().talking[id])));
+    open = { key, set: changeSetOf(ws.doc, key, OUTSIDE_BY, (soFar) => talk(ws, id, { ...over(), changed: key, ...shownOf(soFar), runsAgain: undefined })), depth: -1 };
     ws.sets.set(id, open);
   }
   const out = open.set.act(make);

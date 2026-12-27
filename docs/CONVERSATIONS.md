@@ -388,9 +388,10 @@ model could ask the person instead.
 - **Who made it.** Every edit says who made it, and the history keeps it,
   so that an undo says *Undo: the conversation's 3 structures and a step*.
 - **Kept or discarded.** The change set is shown on the page and in the
-  column, with *Keep* and *Discard*. *Discard* takes it back through the
-  same guards as an undo: where a step in it is running, the person is
-  asked, and its jobs are stopped only on their yes. A tool never undoes
+  column, with *Keep* and *Discard*. *Discard* takes it back, whatever was
+  done since outside its conversation's own frame (*Keep and Discard*);
+  where a step it added is running, not till the person has stopped it. A
+  tool never undoes
   anything itself. Confirming each change one by one is stage 2, on the
   same change sets.
 - **What a change makes run again is said before it is kept.** An option
@@ -593,7 +594,8 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - known answers for a workflow's editing (`conversation/workflowEdits.test.ts`): a step's read gives its card's box, its input with the wire into it by name and its two exits' sets by the page's names, a wire from a set outside the frame not given; a wire deleted unwires the set from the step, both left, the card saying *Unwired a set from a step*; a step deleted takes its wire and its two exits' empty sets, named, and is refused while a wire into it comes from outside the frame; a set deleted takes its wire, what it holds staying; a running step, a set holding its molecules itself and a wire from outside are refused, the page as it was; a step moved by (10, 4) is there, its wires and the set it takes from as they were; a set moved takes its ethanol once, named with it or not, its frame fitted as the person's drag fits it (a structure alone in its set, one of two, one moved out of it, one put half over it, one whose frame pushes a neighbour or another set aside, by how far and by places; two sets moved in one call each keep what they hold: `conversation/deleteMoveTurn.test.ts`, the frame each time the one a drag's calls give); a Repeat moved takes the step it holds and that step's sets, each once; a move past the frame is refused with the room there is; *Screen* put down by its name in another case keeps its match, leaves its conditions to the person and named so, all of it inside the frame and the selection as it was; one not saved, one of two by a name, one needing a plugin not added, and one with no room are each refused, the page as it was;
   - `put` of a structure names its atoms in the SMILES's order; a question by that structure returns the atom picked by that name, and none on Escape; one by a structure outside the frame is refused; the pick leaves the drawing's history as it was;
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
-  - *Discard* of a change set with a running step asks the person;
+  - *Discard* of a change set with a running step of its own asks the person;
+  - *Discard* where the page has changed since (`conversation/takenBack.test.ts`): two conversations at once, their sets made in either order, the first discarded, the second, or both in either order - what the other did stays to the byte, and both discarded give the page as it was; one undo brings a set back, one redo takes it again; an atom taken away, words, an arrow, a step with its wire and a table's words put back; refused, the page untouched and the set still offered, where its things were moved, something was put in its frame, an atom outside was bonded to it, words were tied to it, or the other conversation built on it; and a refused set told along with the next;
   - on a page of a conformer and transition-state search:
     - after a *Frequencies* that is done, the conversation adds *Rank* and *Ensemble* and wires them, and nothing runs until the person clicks *Run*;
     - it places an *Optimise* with valid options and nothing runs; an option out of range or unknown is refused in words;
@@ -1758,6 +1760,24 @@ on its card:
   takes every change back - each thing deleted back by its own name, an
   arrow between atoms with it - and they go with it. Kept, one undo does the
   same. Talking, lit and drawn faint are the view's, never saved.
+- **Discard, where the page has changed since**
+  (`conversation/takenBack`). Where the change set is the newest step, it
+  is dropped from the history. Where others came after it - another
+  conversation's changes, the person's elsewhere on the page - it is taken
+  back by an edit of its own, one step to undo: what the set made goes,
+  what it changed or took away is back as it was, and what others did
+  stays as it is. That is so as long as its own frame is as the set left
+  it. Refused, with nothing changed: where anything the set made or
+  changed, or anything in its frame, is otherwise now; where something
+  made since hangs on what it made - a bond, a wire, words tied to it, a
+  slide's step; and where a step the set itself added is running. A
+  conversation of the whole page has the page for its frame.
+- **Refused, it stays offered**: lit, with *Keep* and *Discard* and why -
+  *Something there has changed since, or is now tied to it. Undo that
+  first, or keep this.* What the same conversation changes next is a set
+  of its own beside it, the card counting both (*Waiting from before:*
+  ...): *Keep* keeps both, *Discard* takes back the newer, then the older
+  if the page allows it (`conversation/waiting`).
 
 How it is used: the chemist asks, in a frame round cyclohexane with two
 H's drawn and an arrow between them, for one H to go. The conversation
@@ -1923,9 +1943,9 @@ which its card and its column are built:
   wait is over. A session outside Meno whose pair ends while its call waits
   is stopped the same way.
 - **A turn's changes** are one step, marked: *Keep* lets the mark go;
-  *Discard* undoes that step - refused, and why, where a step it added is
-  running, or where the page has changed since: then undo is the
-  person's, step by step. Where the page changes otherwise between two of
+  *Discard* takes it back - refused, and why, where a step it added is
+  running, or where its own frame has changed since (*Keep and Discard*).
+  Where the page changes otherwise between two of
   a turn's changes - *Sees the whole page* is switched, the person draws -
   the changes after it are a step of their own: they are what the card
   counts, what is lit and what *Discard* takes back; those before it are

@@ -31,8 +31,8 @@ export function runsAgainSaid(runsAgain: readonly string[] | undefined, steps: r
 }
 
 /** Why Discard left the changes as they were, in words: a step they added is running, or the page changed since - none where it dropped them (or there were none). */
-export function discardedSaid(result: "dropped" | "running" | "since" | "none"): string | null {
-  return result === "running" ? "A step it added is running: stop it first." : result === "since" ? "The page has changed since: undo is yours, step by step." : null;
+export function discardedSaid(result: "dropped" | "running" | "since" | "none" | undefined): string | null {
+  return result === "running" ? "A step it added is running: stop it first." : result === "since" ? "Something there has changed since, or is now tied to it. Undo that first, or keep this." : null;
 }
 
 /** A page as the turn's changes are told from: what of it they are counted in. */

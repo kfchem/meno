@@ -53,7 +53,7 @@ It may also turn a molecule in 3D in the frame, show another of its conformers o
 All that one turn changed is one step to undo. The card, and the column, say *It changed the page, as one undo step.*, with *Keep* and *Discard*.
 
 - *Keep* keeps the changes.
-- *Discard* takes them all away. Where a step it added is running, it says to stop that step first. Where you have changed the page since, it says so, and undo is yours, step by step.
+- *Discard* takes them all away. Where a step it added is running, it says to stop that step first. What you, or another conversation, did elsewhere on the page since stays as it is, and one undo brings the changes back. Where something in its own frame has changed since, or something is now tied to what it added, nothing is taken away and it says so: undo that first, or keep the changes.
 - Where it changed the options of a step that is done, it says which steps run again the next time you run them.
 
 Until you choose *Keep* or *Discard*, what it put or changed is drawn at full strength, highlighted behind as a selection is, a molecule in 3D as well. What it deleted stays drawn, faint, where it stood.
