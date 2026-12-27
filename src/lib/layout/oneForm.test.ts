@@ -74,10 +74,12 @@ describe("one drawing however the double bonds are written", () => {
     ["4-methylpyridazine", "Cc1ccnnc1", 2],
     ["2-methylquinoline N-oxide", "Cc1ccc2ccccc2[n+]1[O-]", 3],
     ["1,3-dimethylpyridinium", "C[n+]1cccc(C)c1", 2],
+    ["3-fluorotoluene", "Cc1cccc(F)c1", 2],
     ["triptycene", TRIPTYCENE, 8],
   ])("%s", (_, smiles, count) => {
     const ways = waysOf(smiles);
     expect(new Set(ways.map(orders)).size).toBe(count);
+    expect(new Set(ways.map((g) => JSON.stringify(inOneForm(g).own))).size).toBe(1);
     expect(new Set(ways.map((g) => places(g))).size).toBe(1);
   }, measured(400));
 
@@ -94,16 +96,24 @@ describe("one drawing however the double bonds are written", () => {
     }
   });
 
-  it("which of a drawing's bonds are double is the same in any order of the atoms: 2,7-dihydroxynaphthalene, xanthone, catechin, BINOL", () => {
-    for (const smiles of ["Oc1ccc2ccc(O)cc2c1", "O=c1c2ccccc2oc2ccccc12", CATECHIN, "Oc1ccc2ccccc2c1-c1c(O)ccc2ccccc12"]) {
+  it("which of a drawing's bonds are double is the same in any order of the atoms: 2,7-dihydroxynaphthalene, alone and beside a benzene, xanthone, catechin, BINOL", () => {
+    for (const smiles of ["Oc1ccc2ccc(O)cc2c1", "Oc1ccc2ccc(O)cc2c1.c1ccccc1", "O=c1c2ccccc2oc2ccccc12", CATECHIN, "Oc1ccc2ccccc2c1-c1c(O)ccc2ccccc12"]) {
       for (const g of waysOf(smiles)) expect(new Set([g, ...SHUFFLE_SEEDS.map((seed) => shuffled(g, seed))].map((h) => asSeen(h, layout2D(h)))).size, smiles).toBe(1);
     }
   }, measured(400));
 
-  it("a phenyl's double bonds, alike either way round, lie where the layout reads them: 2-methylbiphenyl", () => {
-    // (atoms 7 to 12 the phenyl)
-    const phenyl = (g: LayoutInput) => g.bonds.filter((b) => b.a >= 7 && b.b >= 7).map((b) => b.order);
-    for (const g of waysOf("Cc1ccccc1-c1ccccc1")) expect(phenyl(read(g))).toEqual(phenyl(g));
+  it("a ring's double bonds, alike either way round, lie where the layout reads them: 2-methylbiphenyl, 2,3',5'-trimethylbiphenyl", () => {
+    // (atoms 7 on the ring that is alike either way round)
+    const other = (g: LayoutInput) => g.bonds.filter((b) => b.a >= 7 && b.b >= 7).map((b) => b.order);
+    for (const smiles of ["Cc1ccccc1-c1ccccc1", "Cc1ccccc1-c1cc(C)cc(C)c1"]) for (const g of waysOf(smiles)) expect(other(read(g)), smiles).toEqual(other(g));
+  });
+
+  it("a ring whose atoms are alike either side of a line, but two of them bound to a metal, is read in one form too: benzene on a nickel by one of its bonds", () => {
+    const benzene = fromSmiles("c1ccccc1");
+    const bound = (g: LayoutInput): LayoutInput => ({ atoms: [...g.atoms, { el: "*", pi: [0, 1] }, { el: "Ni" }], bonds: [...g.bonds, { a: 6, b: 7, order: 1 }] });
+    const ways = everyWay(benzene, smallRings(benzene)).map(bound);
+    expect(ways).toHaveLength(2);
+    expect(new Set(ways.map((g) => JSON.stringify(inOneForm(g).own))).size).toBe(1);
   });
 
   it("triptycene's cage as a boat whichever way its benzene rings are written, not laid flat with its bonds across each other", () => {

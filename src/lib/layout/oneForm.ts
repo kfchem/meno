@@ -122,16 +122,55 @@ function eitherWay(input: LayoutInput): { either: ReadonlySet<LayoutBond>; open:
   const inPyrroles = (b: LayoutBond) => !!pyrroles?.inSystem(b);
   const asForm = aromaticForm(input);
   const turns = asForm === input ? [] : input.bonds.filter((b, i) => asForm.bonds[i].order === AROMATIC_BOND && b.order !== AROMATIC_BOND && !inPyrroles(b));
-  const rings = turns.length ? smallestRings(input.atoms.length, input.bonds.map((b) => [b.a, b.b] as const)).map((r) => r.map((a, k) => key(a, r[(k + 1) % r.length]))) : [];
-  const small = new Set(rings.flatMap((r) => (r.length <= SMALL_RING ? r : [])));
+  const rings = turns.length ? smallestRings(input.atoms.length, input.bonds.map((b) => [b.a, b.b] as const)) : [];
+  const bondsOf = (r: readonly number[]) => r.map((a, k) => key(a, r[(k + 1) % r.length]));
+  const small = new Set(rings.flatMap((r) => (r.length <= SMALL_RING ? bondsOf(r) : [])));
   const ofRings = [...turns.filter((b) => small.has(key(b.a, b.b))), ...(pyrroles ? input.bonds.filter(inPyrroles) : [])];
   const open = new Set(pyrroles?.open);
   const paired = new Set([...ofRings.flatMap((b) => (b.order === 2 ? [b.a, b.b] : [])), ...open]);
-  const either = new Set(ofRings.filter((b) => paired.has(b.a) && paired.has(b.b)));
+  const both = ofRings.filter((b) => paired.has(b.a) && paired.has(b.b));
+  if (!both.length) return null;
+  const same = turnedOverAlike(input, both, rings);
+  const either = new Set(both.filter((b) => !same.has(key(b.a, b.b))));
   if (!either.size) return null;
   const turning = new Set([...either].map((b) => key(b.a, b.b)));
-  const joining = new Set(rings.flatMap((r) => (r.length > SMALL_RING ? [] : r.filter((k, i) => turning.has(k) && !turning.has(r[(i + 1) % r.length]) && !turning.has(r[(i + r.length - 1) % r.length])))));
+  const joining = new Set(rings.flatMap((r) => (r.length > SMALL_RING ? [] : bondsOf(r).filter((k, i, all) => turning.has(k) && !turning.has(all[(i + 1) % r.length]) && !turning.has(all[(i + r.length - 1) % r.length])))));
   return { either, open, joining: new Set([...either].filter((b) => joining.has(key(b.a, b.b)))) };
+}
+
+/**
+ * The bonds, of `both`, of each ring that is itself with its double bonds written the other way, turned over in a line through two atoms of
+ * it: a phenyl, a para ring - what is either side of that line alike and bonded to nothing else. Most aromatic rings are such, and nothing
+ * need be asked of them.
+ */
+function turnedOverAlike(input: LayoutInput, both: readonly LayoutBond[], rings: readonly (readonly number[])[]): ReadonlySet<string> {
+  const count = (bonds: readonly LayoutBond[]) => {
+    const n = input.atoms.map(() => 0);
+    for (const { a, b } of bonds) {
+      n[a]++;
+      n[b]++;
+    }
+    return n;
+  };
+  const [bonded, turning] = [count(input.bonds), count(both)];
+  // (nor an atom something else is said of by its number)
+  const named = new Set([
+    ...[...(input.axes ?? []), ...(input.cumulated ?? [])].flatMap((x) => [...x.atoms, ...x.refs]),
+    ...(input.arrangements ?? []).flatMap((x) => x.pairs.flat()),
+    ...(input.faces ?? []).flatMap((f) => f.ring),
+    ...input.atoms.flatMap((a) => a.pi ?? []),
+  ]);
+  const plain = (a: number) => (bonded[a] === 2 && !named.has(a) ? JSON.stringify(input.atoms[a]) : null);
+  return new Set(
+    rings.flatMap((r) => {
+      const n = r.length;
+      const what = r.map(plain);
+      // (how far from the line's one end the atoms either side of it are)
+      const either = r.slice(1, n / 2).map((_, k) => k + 1);
+      const over = n % 2 === 0 && r.every((a) => turning[a] === 2) && r.some((_, i) => either.every((k) => what[(i + k) % n] !== null && what[(i + k) % n] === what[(i + n - k) % n]));
+      return over ? r.map((a, k) => key(a, r[(k + 1) % n])) : [];
+    }),
+  );
 }
 
 /**

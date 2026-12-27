@@ -78,13 +78,18 @@ them.
   the bridge of a phane - a double bond is cis or trans, or its place makes
   another isomer, and it stays where it is given. A tetrapyrrole's ring is
   read so too (*Rings of rings*).
+- *Which are left as given.* A ring that is itself with its double bonds
+  the other way, turned over in a line through two of its atoms - a phenyl,
+  a para ring, what is either side of the line alike and bonded to nothing
+  else: either way of writing it is the same molecule, atoms alike
+  exchanged, and nothing need be asked.
 - *Which form.* The atoms by their ranks with those bonds alike, the first
   paired with the first it can have. No double bond goes on a bond the ring
   shares with a small ring that is not aromatic, where that can be: a ring
   with a double bond of its own is drawn flat, and one with a benzene ring
   on it takes the shape its solid has, so triptycene's cage is a boat
   however its three benzene rings are written.
-- *Atoms alike but for those bonds* - a phenyl's two ortho carbons - go
+- *Atoms alike but for those bonds* - a 3,5-xylyl's two methyls - go
   where the form has its bonds as they are given, and else by the order of
   the structure as given, so which bonds of a drawing are double is the
   same in any order of the atoms.
