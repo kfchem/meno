@@ -183,7 +183,7 @@ export function takenBack(doc: DocumentStore<WorkspaceDocument>, pages: SetPages
   const page = out as unknown as WorkspaceDocument;
   if (hangs(page, now)) return null;
   const tried = doc.fork();
-  tried.edit("tried", () => page);
+  tried.edit("discard changes", () => page);
   const settled = tried.getState();
   // (which of two lies over the other is no more than a number to what is put back, and a set's frame fitted again to the members it had: no reason)
   const plain = (v: unknown) => JSON.stringify(v, (k, x: unknown) => (k === "level" ? undefined : x));
