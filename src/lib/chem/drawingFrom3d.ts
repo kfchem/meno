@@ -234,7 +234,8 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
       const est = ordersFromGeometry(
         [...among.map((i) => atoms[i]), ...held.map((h) => ({ ...atoms[h.metal], el: "F", charge: 0 }))],
         [...on.map((k) => ({ a1: at.get(kept[k].a1)!, a2: at.get(kept[k].a2)! })), ...held.map((h, k) => ({ a1: h.a1, a2: among.length + k }))],
-        { hydrogens: how !== "heavy", ions: how === "ions", most: MOST_NODES },
+        // (read by its heavy atoms and held to its hydrogens after: they say what its groups are, not the groups)
+        { hydrogens: how !== "heavy", bare: false, ions: how === "ions", most: MOST_NODES },
       );
       const orders = [...orderOf];
       on.forEach((k, j) => { if (kept[k].order === 1) orders[k] = est.orders[j]; });

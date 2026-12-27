@@ -133,8 +133,8 @@ export function lineOf(kind: string, seen: readonly (Pick<JobSeen, "state" | "pr
   return renderWords(false, undefined, share != null ? { done: share, total: 1 } : null);
 }
 
-/** A run as its card lists it: when, named apart from the step's other runs (workflow/earlierRuns `namesOf`); what it said; how it was set; its place among the earlier runs, or -1 where it is the one shown; and whether it is kept. */
-export type RunRow = { at: number; name: string; said: string; how: string; index: number; keep: boolean };
+/** A run as its card lists it: when, named apart from the step's other runs (workflow/earlierRuns `namesOf`); what it said; what of how it was set differs from the others (`apart`), and the rest of it; its place among the earlier runs, or -1 where it is the one shown; and whether it is kept. */
+export type RunRow = { at: number; name: string; said: string; apart?: string; how: string; index: number; keep: boolean };
 
 /** Each of a card's state icons by name (cardState), as Heroicons' outline set draws them. */
 const STATE_ICONS = { waiting: ClockIcon, running: ArrowPathIcon, stopped: StopCircleIcon, done: CheckCircleIcon, failed: ExclamationCircleIcon } as const;
@@ -350,7 +350,13 @@ export default function StepCard(p: StepCardProps) {
                         <div {...COPYABLE} className="text-[11px] leading-4 text-gh-black truncate select-text" title={r.said}>
                           {`${r.name} \u00b7 ${r.said}`}
                         </div>
-                        {r.how && <div className="text-[10px] leading-4 text-gh-gray truncate">{r.how}</div>}
+                        {/* (what sets it apart from the others whole, on the lines it needs: cut, two runs would read alike) */}
+                        {r.apart && <div className="text-[10px] leading-4 text-gh-black break-words">{r.apart}</div>}
+                        {r.how && (
+                          <div className="text-[10px] leading-4 text-gh-gray truncate" title={r.how}>
+                            {r.how}
+                          </div>
+                        )}
                       </div>
                       <button
                         onClick={() => p.onKeepRun(r.index, !r.keep)}

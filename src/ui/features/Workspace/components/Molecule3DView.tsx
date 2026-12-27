@@ -1737,8 +1737,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
         const o = onScreen(v.o.x, v.o.y, v.o.z);
         const own = level.m.atoms.map((i) => onScreen(p[3 * i], p[3 * i + 1], p[3 * i + 2]));
         // (a forming bond's distance stands beside its stick, as wide as that is on the screen)
-        const wide = besideStick(m, level.m.atoms, bondR);
-        const stick = wide * stickPx;
+        const stick = besideStick(m, level.m.atoms, bondR * stickPx, (i) => (drawnOf(i) < 0.5 ? null : { ...onScreen(p[3 * i], p[3 * i + 1], p[3 * i + 2]), r: radiusAtRest(i) * stickPx }), drawn.bonds);
         placing.push({ id, at: valueAt(o, own, v.text, chipScale, valuesAbout.current.get(id), stick), text: v.text, seen: v.seen, placed: level.v >= 0.5 });
       }
       const placed = placing.filter((v) => v.placed);
@@ -2049,7 +2048,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     },
     [invalidate],
   );
-  const chip = useFramesChip({ chipKey, id: m.id, facts, frame: frameOf(solid, frame), open: !!props.framesOpen, onFrame: props.onFrame, onLowest: props.onLowest, onOpened: chipOpened, raised: chipRaised, namedElsewhere: !!m.superposed });
+  const chip = useFramesChip({ chipKey, id: m.id, facts, frame: frameOf(solid, frame), open: !!props.framesOpen, onFrame: props.onFrame, onLowest: props.onLowest, onOpened: chipOpened, raised: chipRaised, setFoot: props.setFoot == null ? undefined : props.setFoot - (props.chipDrop ?? 0), namedElsewhere: !!m.superposed });
   usePlaced(
     chipThere && chip.drawn && pillThere && pill.current
       ? { key: chipKey, anchor: pill.current, control: true, raised: chip.raised, zoomed: chip.zoomed, draw: chip.draw, on: chip.on }

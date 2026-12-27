@@ -922,7 +922,10 @@ Taken on 2026-10-13:
     any of 4n + 2 atoms in turn, as the eighteen of a porphyrin on its
     metal; an allene turned over; a plain H drawn or left to its atom,
     where the atom has as many H's as it had (a hydride taken from a metal
-    is a change); a group written by its label or drawn out of it (NO2,
+    is a change); a nitro group's =O and O- changed over, a carboxylate's or
+    a sulfonate's - a double bond and a charge of -1 between two ends of one
+    element on one atom, no atom moved - or its N drawn with five bonds,
+    N(=O)=O, an N-oxide's as N=O; a group written by its label or drawn out of it (NO2,
     CO2Me, a group under a name of the chemist's own), so that Clean-up,
     which writes and draws out groups and drops H's, does not say of itself
     that the drawing has changed. It is found from what the drawing said, atom by
@@ -2521,7 +2524,12 @@ is too long or too short for one.
   What a step makes of the molecule is another molecule, without it.
 - **Its distance** is measured as any other. Measured along a forming bond
   it has no thin line of its own - the stick is that - and its value stands
-  beside the stick, not on it.
+  beside the stick, not on it: clear of all its dashes and of the balls at
+  its ends, on the side with more room - the one farther from the
+  molecule's other atoms and bonds as they are seen (`utils/molecule3d`
+  `besideSpots`) - whichever atom was clicked first. As the molecule turns
+  it keeps its side until the other has 3 page pixels more. A picture has it
+  there too.
 
 ## Editing in 3D
 
@@ -3818,7 +3826,36 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
   metalloid's (B, Si, Ge, As, Sb, Te) count in its neighbours' valences
   as a nonmetal's do, so SbPh3's rings are aromatic and nothing on them
   charged, as AsPh3's (foundation part 3, B3, 2026-11-16; before, Sb's
-  bonds were taken as a metal's here). Where an
+  bonds were taken as a metal's here). **Groups come before lengths**
+  (2026-12-27: the haem of a PDB entry whose acids are badly placed was
+  read as C(OH)2 beside a C=C). Without its hydrogens, a group whose heavy
+  atoms leave one reading is read so whatever its lengths, and only which
+  of its ends has the double bond stays theirs (`usualOf`): a carbon with
+  two oxygens at an end is an acid's, one C=O and one C-O; a phosphorus
+  with three or four oxygens has one P=O, a sulfur with two or three two
+  S=O (one, with three neighbours), a nitrogen with two is a nitro
+  group's; a carbon between a nitrogen and an oxygen at an end is an
+  amide's, one with two nitrogens an amidine's, with three a guanidine's.
+  Where the shape and each length say a saturated carbon, a hemiaminal and
+  an aminal stay so; in a ring that may be aromatic a lactam or its lactim
+  is the lengths' to say. **A length no bond has is not read**: one shorter
+  by 0.15 Å than the double bond's radii (the triple's where there may be
+  one; 0.25 Å under them at a P or an S), or longer by 0.25 Å than the
+  single bond's, says that an atom stands in a wrong place. The farther
+  out it is, the less the lengths and angles of its two atoms count (half
+  at 0.15 Å), and a bond with nothing left to go by is single. Where a bond
+  that could be double was left so, the molecule's notice says it: *C2-C3
+  (2.30 Å) is too long or too short for a bond, so the bond orders beside
+  it are a guess. Check them, or undo and give them from a SMILES.* Measured
+  on the CCD's five components in `testdata/ccd`, each atom moved a way of
+  its own, 200 times: moved by 0.1 Å, 24,212 of 26,200 orders were right
+  before and 24,420 are now; by 0.2 Å, 22,850 and 23,264; by 0.3 Å, 21,890
+  and 22,611. In their own places, and moved by 0.05 Å, none that was right
+  became wrong; by 0.1 Å 23 did, by 0.2 Å 73, by 0.3 Å 211. In a ring that
+  may be aromatic, shapes and lengths count as they did: its bonds say each
+  other's. The porphyrin of a badly placed haem is not mended by this, nor
+  a methyl on it read as =CH2 where the ring's own lengths leave a carbon
+  over. Where an
   atom's shape asks for a double bond it cannot have, nothing is changed
   and the orders stay unknown. Otherwise they are drawn - with no mark
   but on a skeleton, which says its protonation is unknown (below) - and

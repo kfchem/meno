@@ -1802,7 +1802,7 @@ DMF, Et3N, PdCl2, THF, typed as written or in small letters (dmf,
 et3n), as a label is given its case on the canvas; a formula in capitals
 (ET3N) is not, its elements' case being what it says; or a compound by its
 name, in any case (`lib/chem/compoundNames`: water, ether, Acetic acid,
-tetrahydrofuran, which is THF); or a small molecule whose formula is a
+tetrahydrofuran, which is THF; the plain alkanes, methane to icosane); or a small molecule whose formula is a
 group, or nothing, on an atom - CO2, SO2, SO3, CO, NO, NO2, N2O, N2, O2,
 CS2, N2H4, NH2OH, and NH2NH2, H2NNH2, H2NOH (`lib/chem/labelOnBonds` `moleculeAlone`), in small letters too where a digit
 says that it is a formula - is drawn from the
@@ -6953,7 +6953,9 @@ All hover-based, as above.
     - *3D structure*: one molecule in 3D, its parts embedded together and
       set side by side, as a salt's are (`chem/partsApart`);
     - a set's entries: one entry, as Combine makes one, its identity and
-      its charge and spin those of all its parts;
+      its charge and spin those of all its parts (a salt's ions near one
+      another are one entry without it: WORKFLOWS.md, *A salt is one
+      structure*);
     - an atom map's side.
   - **What takes it in pieces:** Clean-up lays out each piece as it is, and
     the parts keep where they stand - but where one, laid out, comes to lie

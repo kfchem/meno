@@ -13,6 +13,7 @@
  */
 import type { Member, WorkflowSet } from "../store/types";
 import type { WorkspaceDocument } from "../document";
+import { drawnIn } from "./entries";
 
 /** What a set's frame shows while the pointer is held. */
 export type SetSign = "takes" | "letsGo";
@@ -33,6 +34,18 @@ function among(m: Member, list: readonly Member[]): boolean {
   return list.some((o) => "picture" in o && o.picture === m.picture);
 }
 
+/** `list` with each structure drawn by itself - the ions of a salt, one member (chem/saltsDrawn), each its own: one of them alone may be moved in or out. */
+function eachDrawn(list: readonly Member[], page: Page): Member[] {
+  if (!list.some((m) => "structure" in m)) return [...list];
+  const drawn = drawnIn(page.model);
+  return list.flatMap((m): Member[] => {
+    if (!("structure" in m)) return [m];
+    const of = new Set(m.structure);
+    const pieces = drawn.filter((s) => s.ids.some((id) => of.has(id)));
+    return pieces.length > 1 ? pieces.map((s) => ({ structure: s.ids.filter((id) => of.has(id)) })) : [m];
+  });
+}
+
 /**
  * Each set that shows a sign while the pointer is held, by its id: "takes"
  * where it now holds something that was on the page, outside it, as the
@@ -48,8 +61,8 @@ export function setSigns(pressed: Page | null, now: Page): Map<number, SetSign> 
   for (const set of now.sets ?? []) {
     const was = then.get(set.id);
     if (!was?.members || !set.members || was.members === set.members) continue;
-    const before = was.members;
-    const after = set.members;
+    const before = eachDrawn(was.members, pressed);
+    const after = eachDrawn(set.members, now);
     if (after.some((m) => !among(m, before) && onPage(m, pressed, atomsThen))) signs.set(set.id, "takes");
     else if (before.some((m) => !among(m, after) && onPage(m, now, atomsNow))) signs.set(set.id, "letsGo");
   }

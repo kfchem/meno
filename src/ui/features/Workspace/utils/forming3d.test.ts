@@ -12,7 +12,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Carried3D, Molecule3D } from "../store/types";
 import { keptOf } from "../workflow/run";
 import { readCarried3D } from "./copyPaste";
-import { measureMarks, measurePictureMarks } from "./measure3d";
+import { besideStick, measureMarks, measurePictureMarks } from "./measure3d";
 import { bondLines, towardEye, drawnBonds, drawnLines, frameBondsOf, solidOf, withCentres, WORLD_PER_ANGSTROM } from "./molecule3d";
 import { withoutParts } from "./partOf3d";
 import { withoutAtoms } from "./withoutAtoms";
@@ -203,6 +203,73 @@ describe("a distance measured along a forming bond", () => {
     const off = Math.abs(beside.label.x - plain.label.x);
     expect(off - beside.chip!.w / 2).toBeGreaterThan(bondRadiusOf(STYLE_3D.primary) * A);
     expect(beside.label.y).toBeCloseTo(plain.label.y, 6);
+  });
+
+  it("reckons the room by the other atoms drawn and the middles of the bonds drawn, not by its own two, nor by one left out; none along no forming bond, or where no stick is drawn", () => {
+    const m = meeting({ forming: [[3, 4]] });
+    const ball = (i: number) => (i === 6 ? null : { x: i, y: 10 * i, r: 2 });
+    const bonds = [...m.bonds, { a1: 3, a2: 4, order: 1 }];
+    const stick = besideStick(m, [4, 3], 0.5, ball, bonds)!;
+    expect(stick.ends).toEqual([ball(4), ball(3)]);
+    expect(stick.others).toEqual([...[0, 1, 2, 5, 7].map(ball), ...[[0, 1], [1, 2], [2, 3], [4, 5], [4, 7]].map(([a, b]) => ({ x: (a + b) / 2, y: 5 * (a + b), r: 0.5 }))]);
+    expect(besideStick(m, [4, 3], 0, ball, bonds)).toBeNull();
+    expect(besideStick(m, [3, 5], 0.5, ball, bonds)).toBeNull();
+    expect(besideStick(m, [4, 3, 2], 0.5, ball, bonds)).toBeNull();
+    // (space-filling, there is no stick: on its point, as any other)
+    const space = { ...STYLE_3D, primary: { ...STYLE_3D.primary, atoms: "space" as const } };
+    const [[filled], [plain]] = [measurePictureMarks(measured([[3, 4]]), space), measurePictureMarks(measured(), space)];
+    expect(filled.label).toEqual(plain.label);
+  });
+
+  it("has its value on the side with more room, clear of the whole stick and of its two atoms' balls, whichever atom was clicked first", () => {
+    // (a carbon, an oxygen and a nitrogen in the page, the oxygen above the carbon, the nitrogen lower at the right: the carbon under the
+    // stick from oxygen to nitrogen, nothing over it - and turned over in the page, the other way about)
+    const acid = (atoms: number[], turned: boolean): Carried3D =>
+      ({
+        id: 1,
+        at: { x: 0, y: 0 },
+        atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "O", x: 0, y: 1.25, z: 0 }, { el: "N", x: 2.5, y: 0.1, z: 0 }, { el: "C", x: 1.3, y: -0.8, z: 0 }],
+        bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 3, order: 1 }, { a1: 3, a2: 2, order: 1 }],
+        forming: [[1, 2]],
+        measures: [{ id: 1, atoms }],
+        ...(turned ? { turn: [0, 0, 1, 0] } : {}),
+      }) as unknown as Carried3D;
+    for (const turned of [false, true])
+      for (const atoms of [[1, 2], [2, 1]]) {
+        const m = acid(atoms, turned);
+        const solid = solidOf(m as Molecule3D, STYLE_3D);
+        const [mark] = measurePictureMarks(m, STYLE_3D);
+        const s = turned ? -1 : 1;
+        const [c, o, n] = [0, 1, 2].map((i) => ({ x: s * solid.frames[0][3 * i], y: s * solid.frames[0][3 * i + 1], r: solid.radii.primary[i] }));
+        const side = (q: { x: number; y: number }) => (n.x - o.x) * (q.y - o.y) - (n.y - o.y) * (q.x - o.x);
+        expect(Math.sign(side(mark.label))).toBe(-Math.sign(side(c)));
+        const { w, h } = mark.chip!;
+        const thick = bondRadiusOf(STYLE_3D.primary) * A;
+        for (const [i, j] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+          const corner = { x: mark.label.x + (i * w) / 2, y: mark.label.y + (j * h) / 2 };
+          expect(Math.sign(side(corner))).toBe(-Math.sign(side(c)));
+          expect(Math.abs(side(corner)) / Math.hypot(n.x - o.x, n.y - o.y)).toBeGreaterThan(thick);
+        }
+        for (const b of [o, n]) expect(Math.hypot(Math.max(Math.abs(b.x - mark.label.x) - w / 2, 0), Math.max(Math.abs(b.y - mark.label.y) - h / 2, 0))).toBeGreaterThan(b.r - 1e-6);
+      }
+  });
+
+  it("takes no account of an atom its look leaves out", () => {
+    // (hydrogens on carbon hidden: one stands close under the stick, a carbon drawn further over it)
+    const m = (hidesH: boolean) => {
+      const style = { ...STYLE_3D, primary: { ...STYLE_3D.primary, hydrogens: hidesH ? "carbonHidden" : "shown" } } as unknown as typeof STYLE_3D;
+      const molecule = {
+        id: 1,
+        at: { x: 0, y: 0 },
+        atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "N", x: 2.5, y: 0, z: 0 }, { el: "H", x: 1.25, y: -0.9, z: 0 }, { el: "C", x: 1.25, y: -1.99, z: 0 }, { el: "C", x: 1.25, y: 1.5, z: 0 }],
+        bonds: [{ a1: 2, a2: 3, order: 1 }],
+        forming: [[0, 1]],
+        measures: [{ id: 1, atoms: [0, 1] }],
+      } as unknown as Carried3D;
+      return measurePictureMarks(molecule, style)[0].label.y;
+    };
+    expect(m(false)).toBeGreaterThan(0);
+    expect(m(true)).toBeLessThan(0);
   });
 });
 

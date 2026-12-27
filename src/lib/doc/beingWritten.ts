@@ -101,9 +101,10 @@ export type Ended = { how: "written" } | { how: "lost"; name: string; tab?: stri
 
 /**
  * Resolved once nothing is being written any more - or as soon as one of them was not written, nor is being written again, or asks.
- * What the save of a tab let go of (`letGo`) asks, and how that is answered, holds nothing.
+ * What the save of a tab let go of (`letGo`) asks, and how that is answered, holds nothing. With `only`, the files of that tab's
+ * saves alone.
  */
-export function allWritten(letGo: (tab: string) => boolean = () => false): Promise<Ended> {
+export function allWritten(letGo: (tab: string) => boolean = () => false, only?: string): Promise<Ended> {
   const lost: Loss[] = [];
   seen.add(lost);
   return new Promise((done) => {
@@ -112,8 +113,8 @@ export function allWritten(letGo: (tab: string) => boolean = () => false): Promi
       seen.delete(lost);
       done(how);
     };
-    const waited = () => [...under].filter((w) => !(w.asking && w.tab !== undefined && letGo(w.tab)));
-    const gone = () => lost.find((l) => !(l.calledOff && l.tab !== undefined && letGo(l.tab)) && ![...under].some((w) => sameFile(w, l)));
+    const waited = () => [...under].filter((w) => (only === undefined || w.of === only) && !(w.asking && w.tab !== undefined && letGo(w.tab)));
+    const gone = () => lost.find((l) => (only === undefined || l.tab === only) && !(l.calledOff && l.tab !== undefined && letGo(l.tab)) && ![...under].some((w) => sameFile(w, l)));
     const look = () => {
       const asks = waited().find((w) => w.asking);
       if (asks) return end({ how: "asks", tab: asks.tab });

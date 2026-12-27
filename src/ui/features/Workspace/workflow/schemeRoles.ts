@@ -62,8 +62,8 @@ function madeBefore(how: readonly (HowTaken | null)[]): string {
  *   with its number, in the order the heads lie, and what stands at its tail
  *   in every one of them (chem/atomMap `reactionsRead`);
  * - a structure of two arrows has no role, nor one of none: said;
- * - a salt drawn as its ions is one molecule: each ion has its role, and the
- *   count line counts one.
+ * - a salt drawn as its ions is one molecule: one structure of the set (chem/saltsDrawn);
+ *   where a set holds them as several, each ion has its role, and the count line counts one.
  */
 export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly (readonly number[])[]): SchemeRead | null {
   const arrows = (page.arrows ?? []).filter((a) => betweenStructures(a) && inside(frame, a)).sort(readingOrder);
@@ -111,7 +111,8 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
       groups.forEach((ids, g) => {
         // (each structure of the molecule, an ion each)
         structures.forEach((s, i) => {
-          if (s.some((id) => ids.includes(id))) claims[i].push({ arrow: k, role, group: `${k}|${role}|${g}` });
+          // (one structure of the set's, a salt whose ions the arrow has one by one: claimed once)
+          if (s.some((id) => ids.includes(id)) && !claims[i].some((c) => c.arrow === k && c.role === role)) claims[i].push({ arrow: k, role, group: `${k}|${role}|${g}` });
         });
       });
   });

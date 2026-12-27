@@ -22,7 +22,8 @@
  *   hydrogen on the ring nitrogen or the amino group;
  * - an amidine or a guanidine: a carbon with two or three nitrogens and no
  *   oxygen, outside a flat ring;
- * - a carboxyl: a carbon with two oxygens bonded to nothing else;
+ * - a carboxyl: a carbon with two oxygens bonded to nothing else, one of
+ *   them doubly - two OH on a carbon are no acid, and no site;
  * - a phosphate and a sulfonate: a phosphorus or sulfur with four
  *   neighbours, two oxygens or more of them bonded to nothing else (named
  *   by what else it carries: a phosphonate, a sulfate);
@@ -610,7 +611,7 @@ function sitesAmong(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], 
     const rest = g.near[c].filter((j) => !os.includes(j)).map((j) => atoms[j].el);
     const carbons = rest.filter((e) => e === "C").length;
     const names: [SiteKind, Names] | null =
-      el === "C" && os.length === 2 && g.near[c].length <= 3 && !rest.includes("O")
+      el === "C" && os.length === 2 && os.filter((j) => order(c, j) === 2).length === 1 && g.near[c].length <= 3 && !rest.includes("O")
         ? ["carboxyl", ["Carboxylic acid", "Carboxylic acid", "Carboxylate"]]
         : el === "P" && g.near[c].length === 4 && os.length >= 2
           ? ["phosphate", rest.includes("N") && !carbons ? ["Phosphoramidate", "Phosphoramidate", "Phosphoramidate"] : (["Phosphate", "Phosphonate", "Phosphinate"].map((n) => [n, n, n] as Names)[Math.min(carbons, 2)])]

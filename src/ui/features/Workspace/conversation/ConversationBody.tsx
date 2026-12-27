@@ -14,6 +14,7 @@ import { sentHead, useOutsideOf } from "./outside";
 import { replyStretches } from "./replyStretches";
 import { callJson, callLine, exchangeRows, foundRows, heardParagraphs, pictureSentLine, type ExchangeRow } from "./said";
 import type { Conversation } from "./types";
+import { useUnsent } from "./unsent";
 
 /** A paragraph of a reply, its words in code in their face, as the card writes them (pageGl/conversationCard `spansOf`). */
 const Prose = memo(function Prose({ text }: { text: string }) {
@@ -108,7 +109,8 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
   const keep = useEditor((s) => s.keepConversationChanges);
   const discard = useEditor((s) => s.discardConversationChanges);
   const clear = useEditor((s) => s.clearConversation);
-  const [words, setWords] = useState("");
+  // (kept as the column is closed, or reads something else)
+  const [words, setWords] = useUnsent(useEditorStore(), c.id, "column");
   const [discardSaid, setDiscardSaid] = useState<string | null>(null);
   const connection = connectionFor(c);
   const running = !!talking?.running;

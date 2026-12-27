@@ -17,6 +17,7 @@ import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import type { Tetrahedral } from "./stereo";
 import { levelStretchOf } from "./assemble";
+import { hungFrom, mainChains, chainAtBranches } from "./mainChain";
 import { ringsAlike, smallestRings, type Edge } from "./rings";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { drawnRegular, type RingDouble } from "./macrocycle";
@@ -297,10 +298,11 @@ export type LayoutMetrics = {
   /**
    * How far long chains are folded rather than drawn out straight, 0 to 1 -
    * and half as much again for each place a chain turns back on itself at
-   * a cis double bond.
+   * a cis double bond. A chain runs on through a branch point with less on
+   * it than the chain has either way (./mainChain).
    */
   chainFold: number;
-  /** How far long chains are from running parallel, as lipids' do, in degrees. */
+  /** How far long chains are from running parallel, as lipids' do, in degrees: two of one chain either side of a branch point are not two. */
   chainSplay: number;
   /**
    * How far, on average, the open parts of a structure run from level, in
@@ -1098,8 +1100,12 @@ type OpenParts = {
   ends: (number[] | null)[];
   /** The ends in no ring: atoms with one bond. */
   leaf: boolean[];
-  /** Chains: runs of atoms in no ring, each with two bonds, five or more with what they end on. */
+  /** Chains: runs of atoms in no ring, each with two bonds or a branch point of a main chain (`chainAtBranches`), five or more with what they end on. */
   runs: number[][];
+  /** Those branch points, each with its two atoms along the chain. */
+  passed: ReadonlyMap<number, readonly [number, number]>;
+  /** A fatty acid's chain, where it is the whole drawing (`acidChainOf`). */
+  acidChain: AcidChain | null;
   /**
    * The strands: the open parts of the structure, split where they branch and where they meet a ring, and the ends one is carried
    * on into before its first atom and after its last, as good as each other (`before`, `after`; none where it is not carried on).
@@ -1536,6 +1542,9 @@ function readStructure(g: Geometry): Structure {
   };
 }
 
+/** How many carbons a long chain has at least, for an acid on it to be drawn as an unbranched chain's, whatever hangs from it. */
+const LONG_CHAIN = 8;
+
 /** A structure's open parts and what its reading order is read from (`OpenParts`), by its bonds alone. */
 function openPartsOf(g: Geometry, s: Pick<Structure, "rings" | "neighbours" | "inRing" | "orderOf" | "ringBonds" | "outsideOf" | "ringsAt">): OpenParts {
   const { rings, neighbours, inRing, orderOf, ringBonds } = s;
@@ -1568,39 +1577,32 @@ function openPartsOf(g: Geometry, s: Pick<Structure, "rings" | "neighbours" | "i
     return null;
   };
 
-  // chains: runs of atoms in no ring, each with two bonds
-  const chainAtom = (a: number) => !inRing.has(a) && neighbours[a].length === 2;
+  // chains: runs of atoms in no ring, each with two bonds - and on through the branch points of a main chain (./mainChain)
+  const mains = g.elements ? mainChains({ neighbours, carbon: (a) => g.elements![a] === "C", inRing, rings, ringsAt: (a) => s.ringsAt[a].length, double: (a, b) => orderAt(a, b) === 2 }) : [];
+  // (a chain hung on a ring by its end lies as the ring sends it - a prostaglandin's two, beside each other)
+  const free = mains.filter((chain) => ![chain[0], chain[chain.length - 1]].some((a) => neighbours[a].some((b) => inRing.has(b) && !chain.includes(b))));
+  const passed = chainAtBranches(neighbours, free);
+  const waysAt = (a: number) => passed.get(a) ?? (!inRing.has(a) && neighbours[a].length === 2 ? neighbours[a] : null);
+  /** The atoms from `a` on, away from `from`, to the first the chain does not run on through, that one with them. */
+  const walkedOn = (from: number, a: number): number[] => {
+    const out = [a];
+    let prev = from;
+    for (;;) {
+      const cur = out[out.length - 1];
+      const ways = waysAt(cur);
+      if (!ways?.includes(prev)) return out;
+      out.push(ways[0] === prev ? ways[1] : ways[0]);
+      prev = cur;
+    }
+  };
   const runs: number[][] = [];
   const done = new Set<number>();
   for (let a = 0; a < n; a++) {
-    if (!chainAtom(a) || done.has(a)) continue;
-    // walk to one end, then collect to the other
-    let prev = -1;
-    let cur = a;
-    for (;;) {
-      const next = neighbours[cur].find((b) => b !== prev && chainAtom(b) && b !== a);
-      if (next == null || next === a) break;
-      prev = cur;
-      cur = next;
-      if (cur === a) break;
-    }
-    const run: number[] = [];
-    const endOuter = neighbours[cur].find((b) => b !== prev && !chainAtom(b));
-    if (endOuter != null) run.push(endOuter);
-    prev = endOuter ?? -1;
-    for (;;) {
-      run.push(cur);
-      done.add(cur);
-      const next = neighbours[cur].find((b) => b !== prev);
-      if (next == null) break;
-      prev = cur;
-      cur = next;
-      if (!chainAtom(cur)) {
-        run.push(cur);
-        break;
-      }
-      if (done.has(cur)) break;
-    }
+    const ways = waysAt(a);
+    if (!ways || done.has(a)) continue;
+    const first = ways.find((b) => waysAt(b)?.includes(a)) ?? ways[0];
+    const run = [...walkedOn(a, first).reverse(), a, ...walkedOn(a, ways[0] === first ? ways[1] : ways[0])];
+    run.slice(1, -1).forEach((b) => done.add(b));
     if (run.length >= 5) runs.push(run);
   }
 
@@ -1651,7 +1653,7 @@ function openPartsOf(g: Geometry, s: Pick<Structure, "rings" | "neighbours" | "i
   }
 
   const reading: Reading = { headed: [], ways: [], lastCarbonyls: [], amines: [], acids: [], crossed: [], chainCarbonyls: [], tails: [] };
-  const parts = { isCross, ends: at(tridentEnds), leaf, runs, paths, reading, faced };
+  const parts = { isCross, ends: at(tridentEnds), leaf, runs, passed, acidChain: acidChainOf(g, neighbours, mains), paths, reading, faced };
   const el = g.elements;
   if (!el) return parts;
   const oxosOn = at((a) => neighbours[a].filter((b) => el[b] === "O" && orderAt(a, b) === 2));
@@ -1708,12 +1710,18 @@ function openPartsOf(g: Geometry, s: Pick<Structure, "rings" | "neighbours" | "i
     if (oxo != null) reading.chainCarbonyls.push([a, oxo]);
   }
   const saturated = (b: number) => inRing.has(b) && neighbours[b].every((c) => orderAt(b, c) === 1);
+  // (the long chains with something on them and no ring beside them: an acid's C=O stands straight up on one as on the same chain without)
+  const beside = (chain: readonly number[], b: number) => !inRing.has(b) && neighbours[b].some((c) => inRing.has(c) && !chain.includes(c));
+  const branchedLong = free.filter(
+    (chain) => chain.length >= LONG_CHAIN && !chain.some((b) => beside(chain, b)) && chain.some((b) => neighbours[b].length > 2 && !oxosOn[b].length),
+  );
   for (let a = 0; a < n; a++) {
     if (isCross[a] && oxosOn[a].length === 1) reading.crossed.push([a, oxosOn[a][0]]);
     if (el[a] !== "C") continue;
     if (neighbours[a].some((b) => el[b] !== "O" && saturated(b))) continue;
     if (oxosOn[a].length !== 1 || oxysOn[a].filter(hydroxy).length !== 1) continue;
-    reading.acids.push({ a, oxo: oxosOn[a][0], strict: reading.chainCarbonyls.length > 0 && !neighbours[a].some((b) => inRing.has(b)) });
+    const branched = branchedLong.some((chain) => chain.includes(a) || neighbours[a].some((b) => chain.includes(b)));
+    reading.acids.push({ a, oxo: oxosOn[a][0], strict: branched || (reading.chainCarbonyls.length > 0 && !neighbours[a].some((b) => inRing.has(b))) });
   }
   for (let a = 0; a < n; a++) {
     if (el[a] !== "C" || inRing.has(a)) continue;
@@ -2412,7 +2420,7 @@ function substituentsOff({ g, s, L }: Placed): number {
 function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSplay: number; chainTilt: number; strands: number[][] } {
   const { x, y } = g;
   const n = x.length;
-  const { rings, inRing, orderOf, runs, leaf, paths } = s;
+  const { rings, neighbours, inRing, orderOf, runs, passed, leaf, paths } = s;
   const orderAt = (a: number, b: number) => orderOf.get(a < b ? a * n + b : b * n + a) ?? 1;
   const zig = ownMath.cos(Math.PI / 6);
   // folding, over stretches of single bonds (a cis double bond bends a
@@ -2452,9 +2460,16 @@ function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSpla
       return side(p) * side(q) > 0 ? [i] : [];
     });
   };
-  const axes = runs
-    .filter((r) => r.length >= 7)
-    .map((r) => {
+  // (a main chain's parts either side of a branch point it runs on through are one chain, not two to lie side by side)
+  const parts = runs.flatMap((run) => {
+    const cuts = [0, ...run.flatMap((a, i) => (i > 0 && i + 1 < run.length && passed.has(a) ? [i] : [])), run.length - 1];
+    // (one with nothing on either end, what else there is hung on its middle, points neither way)
+    const whole = cuts.length > 2 && [run[0], run[run.length - 1]].every((e) => neighbours[e].filter((b) => !leaf[b]).length < 2);
+    return cuts.slice(1).map((to, k) => ({ run, r: run.slice(cuts[k], to + 1), whole }));
+  });
+  const axes = parts
+    .filter(({ r }) => r.length >= 7)
+    .map(({ run, r, whole }) => {
       const p = r[0];
       const q = r[r.length - 1];
       const flip = ownMath.hypot(x[p] - cx, y[p] - cy) > ownMath.hypot(x[q] - cx, y[q] - cy);
@@ -2473,14 +2488,16 @@ function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSpla
         }
         if (!vx && !vy) [vx, vy] = [x[q] - x[p], y[q] - y[p]];
       }
-      return flip ? ownMath.atan2(-vy, -vx) : ownMath.atan2(vy, vx);
+      return { run, way: flip ? ownMath.atan2(-vy, -vx) : ownMath.atan2(vy, vx), whole };
     });
   let splaySum = 0;
   let splayCount = 0;
   for (let i = 0; i < axes.length; i++) {
     for (let j = i + 1; j < axes.length; j++) {
-      const t = axes[i] - axes[j];
-      splaySum += deg(Math.abs(ownMath.atan2(ownMath.sin(t), ownMath.cos(t))));
+      if (axes[i].run === axes[j].run) continue;
+      const t = axes[i].way - axes[j].way;
+      const apart = deg(Math.abs(ownMath.atan2(ownMath.sin(t), ownMath.cos(t))));
+      splaySum += axes[i].whole || axes[j].whole ? Math.min(apart, 180 - apart) : apart;
       splayCount++;
     }
   }
@@ -2582,19 +2599,33 @@ function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSpla
   return { chainFold, chainSplay, chainTilt, strands };
 }
 
+/** A fatty acid's chain from its acyl carbon, and what hangs from each atom of it past that carbon. */
+type AcidChain = { chain: readonly number[]; hung: readonly (readonly number[])[] };
+
 /**
- * A fatty acid's chain and its steps, where the chain is the whole drawing but for the O's or the N on its acyl carbon and a methyl
- * ester's methyl: the chain from that carbon, and the place in it of each double bond that steps it - its neighbours in the chain on one
- * side of it. Null for any other drawing, a lipid's with more to it too: its long axis is not the chain's; and for a chain of three
- * steps or more, which is folded back on itself.
+ * A fatty acid's chain, where the chain is the whole drawing but for the O's or the N on its acyl carbon, a methyl ester's methyl, and
+ * what hangs from it (ricinoleic acid's OH). Null for any other drawing, a lipid's with more to it too: its long axis is not the
+ * chain's.
  */
-function acidAlone(g: Geometry, s: Structure): { chain: readonly number[]; steps: number[] } | null {
-  const fatty = fattyAcylsOf(g);
-  if (fatty.size !== 1) return null;
-  const [{ chain }] = fatty.values();
+function acidChainOf(g: Geometry, neighbours: readonly (readonly number[])[], mains: readonly (readonly number[])[]): AcidChain | null {
+  const acyls = acylsOfGeometry(g);
+  const headed = mains.flatMap((main) => [main, [...main].reverse()]).filter((chain) => chain.length >= 4 && acyls.has(chain[0]));
+  if (headed.length !== 1) return null;
+  const [chain] = headed;
+  const on = new Set(chain);
+  const hung = chain.map((a, i) => (i ? neighbours[a].filter((b) => !on.has(b)).flatMap((b) => hungFrom(neighbours, on, b)) : []));
+  const heavy = (atoms: readonly number[]) => atoms.reduce((k, a) => (g.elements![a] === "H" ? k : k + 1), 0);
+  return heavy(g.x.map((_, a) => a)) > chain.length + heavy([...new Set(hung.flat())]) + 3 ? null : { chain, hung };
+}
+
+/**
+ * A fatty acid's chain (`AcidChain`) and its steps: the place in it of each double bond that steps it - its neighbours in the chain on
+ * one side of it. Null for any other drawing, and for a chain of three steps or more, which is folded back on itself.
+ */
+function acidAlone(g: Geometry, s: Structure): (AcidChain & { steps: number[] }) | null {
+  if (!s.acidChain) return null;
+  const { chain } = s.acidChain;
   const n = g.x.length;
-  const heavy = g.elements ? g.elements.reduce((k, el) => (el === "H" ? k : k + 1), 0) : n;
-  if (heavy > chain.length + 3) return null;
   const isDouble = (a: number, b: number) => s.orderOf.get(a < b ? a * n + b : b * n + a) === 2;
   const steps = chain.flatMap((a, i) => {
     if (i < 1 || i + 2 >= chain.length || !isDouble(a, chain[i + 1])) return [];
@@ -2602,7 +2633,7 @@ function acidAlone(g: Geometry, s: Structure): { chain: readonly number[]; steps
     const side = (v: number) => (g.x[b] - g.x[a]) * (g.y[v] - g.y[a]) - (g.y[b] - g.y[a]) * (g.x[v] - g.x[a]);
     return side(p) * side(q) > 0 ? [i] : [];
   });
-  return steps.length > 2 ? null : { chain, steps };
+  return steps.length > 2 ? null : { ...s.acidChain, steps };
 }
 
 /**
@@ -2615,7 +2646,7 @@ function acidAlone(g: Geometry, s: Structure): { chain: readonly number[]; steps
 function withoutSteps(g: Geometry, s: Structure): { x: number[]; y: number[] } | null {
   const alone = acidAlone(g, s);
   if (!alone) return null;
-  const { chain, steps } = alone;
+  const { chain, hung, steps } = alone;
   let out: { x: number[]; y: number[] } | null = null;
   let from = 0;
   for (const [k, i] of steps.entries()) {
@@ -2630,7 +2661,7 @@ function withoutSteps(g: Geometry, s: Structure): { x: number[]; y: number[] } |
     if (!long) continue;
     const off = (ux * (m2.y - m1.y) - uy * (m2.x - m1.x)) / long;
     out ??= { x: [...g.x], y: [...g.y] };
-    for (const v of chain.slice(from)) {
+    for (const v of new Set([...chain.slice(from), ...hung.slice(from).flat()])) {
       out.x[v] += uy * off;
       out.y[v] -= ux * off;
     }

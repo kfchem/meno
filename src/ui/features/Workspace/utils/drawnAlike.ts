@@ -2,6 +2,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { AROMATIC, aromaticForm } from "../../../../lib/chem/perception/aromatic";
 import { aromaticIn } from "../../../../lib/chem/perception/flatRings";
 import { smallestRings } from "../../../../lib/chem/perception/rings";
+import { fiveBondNitrogen } from "../../../../lib/chem/smilesMeaning";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 import { labelsDrawnOut } from "../chem/identityOf";
 import type { Model } from "../store/types";
@@ -9,7 +10,8 @@ import type { Model } from "../store/types";
 /**
  * Whether a structure drawn otherwise than its signature says (./drawnLink `signatureOf`) is all the same the compound it was, of the same
  * atoms: its rings of 4n + 2 atoms drawn in their other Kekule form, a porphyrin's as a benzene's, an allene turned over, a plain H drawn
- * or left to its atom (Clean-up draws and drops them), a group written by its label or drawn out of it. By the signature alone, so that a
+ * or left to its atom (Clean-up draws and drops them), a nitro group's or a carboxylate's =O and O- changed over, a group written by its
+ * label or drawn out of it. By the signature alone, so that a
  * page saved before is read as one saved now, and at once, with no identity worked out.
  *
  * Narrower than a compound's identity (lib/chem/identity) on purpose: a molecule in 3D is tied to its drawing atom by atom, so two places
@@ -69,12 +71,47 @@ function orders(atoms: ReadonlyMap<number, string>, bonds: readonly Pick<SaidBon
   return out;
 }
 
-/** What a signature says of the compound and its atoms, however drawn: its aromatic bonds one order, and no wedge at the end of an axis whose sense it says. */
+/**
+ * Atoms and bonds as they are said however their charges are written: an N of five bonds charge-separated, as Meno reads one in a SMILES (a
+ * nitro group's N(=O)=O, an N-oxide's N=O), and where a double bond and a charge of -1 stand on two ends of one element on one atom - a nitro
+ * group's O, a carboxylate's, a sulfonate's - neither of the ends the one: each said to share them, and how many are double. The electrons
+ * are written elsewhere, and no atom has moved.
+ */
+function inOneForm(said: ReadonlyMap<number, string>, bonds: readonly SaidBond[]): { atoms: Map<number, string>; orders: string[] } {
+  const ids = [...said.keys()];
+  const at = new Map(ids.map((id, i) => [id, i]));
+  const plain = bonds.flatMap((b, i) => (!b.binds && /^[123]$/.test(b.order) && at.has(b.a) && at.has(b.b) ? [{ a1: at.get(b.a)!, a2: at.get(b.b)!, order: Number(b.order), i }] : []));
+  const on = ids.map(() => 0);
+  for (const b of bonds) for (const i of [at.get(b.a), at.get(b.b)]) if (i != null) on[i]++;
+  const atoms = ids.map((id) => ({ el: elOf(said.get(id)!), charge: chargeOf(said.get(id)!) }));
+  fiveBondNitrogen(atoms, plain);
+  const isotope = (i: number) => said.get(ids[i])!.replace(/^.*:/s, "");
+  const text = atoms.map((a, i) => `${a.el}:${a.charge}:${isotope(i)}`);
+  const separated = bonds.map((b) => ({ ...b }));
+  for (const b of plain) separated[b.i].order = `${b.order}`;
+  const as = orders(new Map(ids.map((id, i) => [id, text[i]])), separated);
+  const ends = new Map<string, { b: (typeof plain)[number]; end: number }[]>();
+  for (const b of plain)
+    for (const [end, centre] of [[b.a1, b.a2], [b.a2, b.a1]]) {
+      const shares = (b.order === 2 && atoms[end].charge === 0) || (b.order === 1 && atoms[end].charge === -1);
+      if (shares && on[end] === 1) ends.set(`${centre}:${atoms[end].el}`, [...(ends.get(`${centre}:${atoms[end].el}`) ?? []), { b, end }]);
+    }
+  for (const group of ends.values()) {
+    const double = group.filter(({ b }) => b.order === 2).length;
+    for (const { b, end } of group) {
+      as[b.i] = `${double} of ${group.length}`;
+      text[end] = `${atoms[end].el}:shared:${isotope(end)}`;
+    }
+  }
+  return { atoms: new Map(ids.map((id, i) => [id, text[i]])), orders: as };
+}
+
+/** What a signature says of the compound and its atoms, however drawn: its aromatic bonds one order, its charges in one form, and no wedge at the end of an axis whose sense it says. */
 function compound(said: Said): string {
   const axes = new Set([...said.rest.matchAll(/(?:^|,)a(-?\d+)-(-?\d+):/g)].flatMap((m) => [Number(m[1]), Number(m[2])]));
-  const as = orders(said.atoms, said.bonds);
+  const { atoms, orders: as } = inOneForm(said.atoms, said.bonds);
   const bonds = said.bonds.map((b, i) => `${b.a > b.b ? `${b.b}-${b.a}` : b.ends}:${as[i]}:${(b.wedge === "up" || b.wedge === "down") && (axes.has(b.a) || axes.has(b.b)) ? "none" : b.wedge}:${b.binds}`);
-  return JSON.stringify([said.more, [...said.atoms], bonds.sort(), said.rest]);
+  return JSON.stringify([said.more, [...atoms], bonds.sort(), said.rest]);
 }
 
 /**
@@ -177,9 +214,8 @@ function drawnOutAt(part: Model, heads: ReadonlySet<number>, from: Map<number, n
 function matched(of: Model, to: Model): Map<number, number> | null {
   if (of.atoms.length !== to.atoms.length || of.bonds.length !== to.bonds.length) return null;
   const graph = (m: Model) => {
-    const said = new Map(m.atoms.map((a) => [a.id, saidOf(a)]));
+    const { atoms: said, orders: as } = inOneForm(new Map(m.atoms.map((a) => [a.id, saidOf(a)])), m.bonds.map((b) => ({ a: b.a, b: b.b, ends: "", order: `${b.order}`, wedge: "", binds: "" })));
     const near = new Map<number, Map<number, string>>(m.atoms.map((a) => [a.id, new Map()]));
-    const as = orders(said, m.bonds.map((b) => ({ a: b.a, b: b.b, order: `${b.order}` })));
     m.bonds.forEach((b, i) => {
       near.get(b.a)?.set(b.b, as[i]);
       near.get(b.b)?.set(b.a, as[i]);
@@ -230,9 +266,9 @@ function asWritten(was: Said, model: Model, now: Said, by: By): Model | null {
   for (const [id, a] of at) {
     const before = was.atoms.get(id);
     if (before == null || before === now.atoms.get(id)) continue;
+    // (any other that says another thing - its charge, written another way, or another atom - is for `matched` to tell)
     if (isLabel(a)) written.add(id);
     else if (isLabel({ el: elOf(before) }) && !chargeOf(before)) drawnOut.add(id);
-    else return null;
   }
   if (!written.size && !drawnOut.size && [...was.atoms.keys()].every((id) => at.has(id))) return null;
   const part = drawnOutAt(within(model, new Set(at.keys())), written, new Map());

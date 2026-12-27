@@ -68,6 +68,8 @@ describe("the reagents", () => {
     diglyme: "C6H14O3", DCM: "CH2Cl2", DCE: "C2H4Cl2", MTBE: "C5H12O", CPME: "C6H12O", "2-MeTHF": "C5H10O",
     dioxane: "C4H8O2", acetone: "C3H6O", toluene: "C7H8", benzene: "C6H6", hexane: "C6H14",
     pentane: "C5H12", IPA: "C3H8O", HFIP: "C3H2F6O", TFE: "C2H3F3O",
+    ethane: "C2H6", propane: "C3H8", butane: "C4H10", octane: "C8H18", nonane: "C9H20", decane: "C10H22", undecane: "C11H24", dodecane: "C12H26", tridecane: "C13H28",
+    tetradecane: "C14H30", pentadecane: "C15H32", hexadecane: "C16H34", heptadecane: "C17H36", octadecane: "C18H38", nonadecane: "C19H40", icosane: "C20H42",
     heptane: "C7H16", cyclohexane: "C6H12", "o-xylene": "C8H10", "m-xylene": "C8H10", "p-xylene": "C8H10", mesitylene: "C9H12", "ethylene glycol": "C2H6O2",
     piperidine: "C5H11N", pyrrolidine: "C4H9N", morpholine: "C4H9NO", naphthalene: "C10H8", furan: "C4H4O", pyrrole: "C4H5N", thiophene: "C4H4S",
     indole: "C8H7N", quinoline: "C9H7N", styrene: "C8H8", urea: "CH4N2O",

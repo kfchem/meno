@@ -86,7 +86,10 @@ The same holds for the exchange as it is saved and opened again.
   works it says so, with *Stop* beside it. A press places the caret, a drag
   selects, a double press selects a word; up, down, Home and End go by the
   lines drawn. What is typed and not asked stays with the card, as the
-  card is looked away from. Each line of a question is a line of the card.
+  card is looked away from, and with the column, as that is closed or reads
+  something else (`conversation/unsent`); it is in no file, and closing the
+  tab or the window asks first where there is any (FILE-IO.md, *Save and
+  Export*). Each line of a question is a line of the card.
   The words of the card's history are not selected by dragging: they are
   drawn, not text.
 - **A conversation has no name.** Neither its frame nor its tab says one,

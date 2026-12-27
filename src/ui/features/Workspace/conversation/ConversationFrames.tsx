@@ -28,6 +28,7 @@ import type { Rect, Region, Side } from "../pageGl/hits";
 import type { Shape } from "../pageGl/shapes";
 import type { PageText } from "../pageGl/texts";
 import type { Conversation, Said } from "./types";
+import { setUnsent, useCardsUnsent } from "./unsent";
 import { conversationTabs } from "./tabs";
 import { clickConversation, pressCard, pressTab } from "./cardPress";
 import { followPress, type Followed } from "./followPress";
@@ -78,8 +79,8 @@ export default function ConversationFrames() {
   const { gl, camera } = useThree();
   // (why Discard left a conversation's changes as they were, said on its card)
   const [discarded, setDiscarded] = useState<Record<number, string | null>>({});
-  // (what is typed in each card's ask field and not yet asked: kept as the card is looked away from)
-  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  // (what is typed in each card's ask field and not yet asked: kept as the card is looked away from - ./unsent)
+  const drafts = useCardsUnsent(store, conversations);
   const laid = useRef(new Map<number, { said: readonly Said[]; key: string; layout: CardLayout }>());
   // (each card's words of a reply coming in, as last laid, and when: laid anew at most each HEARD_LAID_MS - a long history never laid again for each word)
   const heardLaid = useRef(new Map<number, { text: string; at: number }>());
@@ -324,7 +325,7 @@ export default function ConversationFrames() {
           rect={rect}
           widthPx={widthPx}
           value={drafts[c.id] ?? ""}
-          onValue={(v) => setDrafts((d) => (d[c.id] === v ? d : { ...d, [c.id]: v }))}
+          onValue={(v) => setUnsent(store, c.id, "card", v)}
           running={running}
           noModel={!connectionFor(c)}
           opacity={it.opacity * field}

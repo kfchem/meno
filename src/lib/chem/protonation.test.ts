@@ -48,6 +48,15 @@ describe("each site in each of its forms, by the formula and charge of the molec
     ]);
   });
 
+  it("a carbon with two OH, or two O-, is no acid: nothing is asked of it, and each OH has its hydrogen", () => {
+    for (const smiles of ["CC(O)O", "C=C(O)O", "CC([O-])[O-]", "OC(O)C(F)(F)F"]) {
+      const { atoms, bonds } = skeleton(smiles);
+      expect(protonationSites(atoms, bonds, label(atoms)), smiles).toEqual([]);
+    }
+    const { atoms, bonds } = skeleton("C=C(O)O");
+    expect(atoms.map((_, i) => hydrogensRoom(atoms, bonds, i))).toEqual([2, 0, 1, 1]);
+  });
+
   it("an amine and its ammonium", () => {
     expect(formsOf("CN", "amine")).toEqual([
       { name: "Ammonium", where: "3 H on N2", formula: "CH6N+" },

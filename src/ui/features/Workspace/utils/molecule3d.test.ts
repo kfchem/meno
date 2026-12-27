@@ -43,6 +43,7 @@ import {
   spotFollowed,
   fadeStep,
   type LabelFade,
+  VALUE_OFF_PX,
   valueSpots,
   VALUE_SLACK_PX,
   type SpotAbout,
@@ -922,6 +923,54 @@ describe("measurements' values close together on the screen", () => {
       { o: { x: 2 * half.x + VALUE_SLACK_PX + 1, y: 0 }, half, way: { x: 0, y: 1 }, was: off },
     ]);
     expect(clear[1].r).toBe(0);
+  });
+
+  describe("on a forming bond's stick", () => {
+    // (a level stick from 0 to 200 at y 0, 6 thick; a value 44 by 18 on its middle; y down)
+    const on = (others: { x: number; y: number; r: number }[], over: { was?: SpotAbout; r?: number; o?: { x: number; y: number } } = {}) => ({
+      o: over.o ?? { x: 100, y: 0 },
+      half,
+      way: { x: 0, y: 200 },
+      ...(over.was ? { was: over.was } : {}),
+      stick: { r: 3, ends: [{ x: 0, y: 0, r: over.r ?? 10 }, { x: 200, y: 0, r: over.r ?? 10 }] as const, others },
+    });
+    const up = (s: SpotAbout) => Math.sign(-Math.sin(s.a));
+
+    it("stand beside it, on the side with more room, their way off where there is as much on both", () => {
+      const [spot] = valueSpots([on([])]);
+      expect([spot.a, spot.r]).toEqual([Math.PI / 2, expect.closeTo(3 + VALUE_OFF_PX + half.y, 9)]);
+      expect(up(valueSpots([on([{ x: 100, y: 40, r: 10 }])])[0])).toBe(1);
+      expect(up(valueSpots([on([{ x: 100, y: -40, r: 10 }])])[0])).toBe(-1);
+      expect(up(valueSpots([on([{ x: 100, y: 40, r: 10 }, { x: 100, y: -41, r: 25 }])])[0])).toBe(-1);
+    });
+
+    it("keep the side they are on until the other has more room by the slack: a view turning does not throw them from side to side", () => {
+      const both = (more: number) => [{ x: 100, y: 40, r: 5 }, { x: 100, y: -40 - more, r: 5 }];
+      const below = { a: Math.PI / 2, r: 15 };
+      const above = { a: -Math.PI / 2, r: 15 };
+      expect(up(valueSpots([on(both(VALUE_SLACK_PX - 0.5), { was: below })])[0])).toBe(-1);
+      expect(up(valueSpots([on(both(VALUE_SLACK_PX + 0.5), { was: below })])[0])).toBe(1);
+      expect(up(valueSpots([on(both(-VALUE_SLACK_PX + 0.5), { was: above })])[0])).toBe(1);
+      expect(up(valueSpots([on(both(-VALUE_SLACK_PX - 0.5), { was: above })])[0])).toBe(-1);
+    });
+
+    it("stand further off where the balls at its ends are in their way", () => {
+      // (balls of 90 at 0 and 200, the box from 78 to 122: its near edge at the height of each ball 78 out from its middle)
+      const [spot] = valueSpots([on([], { r: 90 })]);
+      expect(spot.r - half.y).toBeCloseTo(Math.sqrt(90 ** 2 - 78 ** 2), 6);
+    });
+
+    it("go to the other side where a value before them is on the roomier one, and off it where both are taken", () => {
+      const before = (y: number) => ({ o: { x: 100, y }, half, way: { x: 0, y: 1 } });
+      const room = [{ x: 100, y: 60, r: 10 }];
+      expect(up(valueSpots([before(-20), on(room)])[1])).toBe(-1);
+      const values = [before(-20), before(20), on(room)];
+      const spots = valueSpots(values);
+      const at = place(values[2], spots[2]);
+      expect(spots.slice(0, 2).map((s) => s.r)).toEqual([0, 0]);
+      for (const k of [0, 1]) expect(apart(at, place(values[k], spots[k]))).toBe(true);
+      expect(Math.abs(at.y)).toBeGreaterThan(half.y + 3);
+    });
   });
 
   it("keep apart by page lengths: the page drawn twice as large, the same values twice as large stand off twice as far", () => {

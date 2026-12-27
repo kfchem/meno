@@ -29,15 +29,17 @@ import { runRows } from "../workflow/runRows";
 import { clickedOpen, type CardClick } from "../workflow/cardOpen";
 import { flowAlone, selectedAlone, type FlowPart } from "../workflow/clickAgain";
 import { positionMarks } from "../workflow/substituents";
+import { saltsSaid } from "../workflow/saltsSaid";
 import { schemeSaid } from "../workflow/schemeRoles";
 import { countOf, countSaid, numberedOn, recordHow, recordNumber, recordWhy, type Frame } from "../workflow/entries";
 import { useIdentitiesAnswered } from "../chem/identityOff";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { askedOnce } from "../../../../lib/chem/conformersSought";
 import { lookEvery } from "../workflow/lookEvery";
 import { repeatBox } from "../workflow/repeat";
 import { labelReach, selectionFrame, selectionInSet } from "../workflow/selectionSet";
 import { unseenSets } from "../workflow/onPage";
-import { checkName, exitChip, exitNames, nameBacks } from "../workflow/exitNames";
+import { checkName, exitChip, exitNames, exitWords, nameBacks } from "../workflow/exitNames";
 import type { Drawn } from "../pageGl/PagePlaced";
 import PagePlaced, { usePlaced } from "../pageGl/PagePlaced";
 import type { PageText } from "../pageGl/texts";
@@ -54,7 +56,7 @@ import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
 import { DURATION, EASE, eased } from "../../../theme/motion";
 import { wholeFlow } from "../workflow/wholeFlow";
-import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, identityWaited, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal, repeatHolding } from "../workflow/flow";
+import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, searchesSolids, setsAside, sourcesInto, identityWaited, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal, repeatHolding } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
 import { droppedBy, resultsFrom } from "../workflow/earlierRuns";
@@ -117,7 +119,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const stepTakes = (s: Pick<WorkflowStep, "x" | "y" | "kind">, port?: string): Pt => portTakes(s, Math.max(0, inputsOf(s.kind).findIndex((p) => p.id === port)));
 
 /** What a wire leaves and comes into - a set's frame, a step's card - and the page's other sets and cards, for it to go round (look `wireCurve`). */
-type Ends = { from?: Frame; to?: Frame; lead?: number; around?: readonly Frame[]; aroundKey?: number };
+type Ends = { from?: Frame; to?: Frame; lead?: number; words?: readonly Pick<Frame, "x0" | "x1" | "y0" | "y1">[]; around?: readonly Frame[]; aroundKey?: number };
 /** How far a wire's point may move at once, in screen pixels, and be drawn there straight away: further, it is eased there (`useEasedPoints`). */
 const WIRE_JUMP_PX = 4;
 
@@ -198,7 +200,7 @@ function useWirePoints(items: readonly WireItem[], frames: readonly Frame[], zoo
     // (the way it went before, kept while it still can - so that a card dragged past something makes its wires flip neither way, look
     //  `wireRoute` - but only while it is dragged: let go, or undone, worked out anew)
     const was = dragged.current ? routed.current.get(it.key)?.route.way : undefined;
-    const route = wireRoute(it.p, it.q, it.ends && { from: it.ends.from, to: it.ends.to, lead: it.ends.lead }, it.ends?.around ?? [], was);
+    const route = wireRoute(it.p, it.q, it.ends && { from: it.ends.from, to: it.ends.to, lead: it.ends.lead, words: it.ends.words }, it.ends?.around ?? [], was);
     routed.current.set(it.key, { key: keyOf(it), p: it.p, q: it.q, route });
     WIRES_BUDGET.spend(performance.now() - t);
   };
@@ -1130,16 +1132,17 @@ export default function Workflow2D() {
     const b = hoveredExit != null ? sets.find((x) => x.id === hoveredExit) : undefined;
     return b?.made && (b.collection?.length || b.drawnCollection?.length) && !onPage.some((x) => x.id === b.id) ? b : undefined;
   }, [hoveredExit, sets, onPage]);
-  const stepNames = useMemo(() => {
+  const namesAll = useMemo(() => {
     const shown = new Set(onPage.map((b) => b.id));
-    return exitNames(
-      steps.filter((s) => s.id !== saying?.made?.step),
-      (step, exit) => {
-        const b = exitSets.get(`${step}:${exit}`);
-        return b && !shown.has(b.id) ? setName(b, steps) : null;
-      },
-    );
-  }, [steps, exitSets, onPage, saying]);
+    return exitNames(steps, (step, exit) => {
+      const b = exitSets.get(`${step}:${exit}`);
+      return b && !shown.has(b.id) ? setName(b, steps) : null;
+    });
+  }, [steps, exitSets, onPage]);
+  const saidOf = saying?.made?.step;
+  const stepNames = useMemo(() => (saidOf == null ? namesAll : namesAll.filter((t) => !t.key.startsWith(`exit:${saidOf}:`))), [namesAll, saidOf]);
+  // (the room each takes beside its card, said just now or not: no wire of that card runs through it - workflow/exitNames `exitWords`)
+  const words = useMemo(() => exitWords(namesAll), [namesAll]);
   // (a set of a PDF's compounds gives from two ports - its own and To check (flow `setsAside`): how many rows each gives now, as the
   //  page changes - an answered row goes from the one to the other - said in the page's tip on its port)
   const aside = useMemo(
@@ -1205,7 +1208,7 @@ export default function Workflow2D() {
       new Map(
         sets.map((b) => {
           const count = countOf(flow, b);
-          const counted = countSaid(b, count, count.holds === "structures" ? schemeSaid(flow, b) : []);
+          const counted = countSaid(b, count, count.holds === "structures" ? [...saltsSaid(flow, b), ...schemeSaid(flow, b)] : []);
           // (a large result set: what it holds, said large in its frame)
           // (structures drawn held, none of them on the page: summed up in its frame too - those it shows are on the page, and it says how many)
           const summary =
@@ -1344,7 +1347,9 @@ export default function Workflow2D() {
       // (Duplicates' on structures drawn: without its mirror images, which identity decides - kept for when molecules in 3D come in again)
       const into = info.notOnDrawn ? wiresInto(flow, s.id)[0] : undefined;
       const onDrawn = into ? givesOf(flow, into.from) === "structures" : false;
-      const offered = diagram ? diagramOptions(flow, s, stepOptions(s)) : onDrawn ? optionsTaking(s.kind, stepOptions(s), "structures") : stepOptions(s);
+      // (Conformers' on molecules in 3D: nothing of rounds, which are for structures drawn - flow `searchesSolids`)
+      const once = searchesSolids(flow, s);
+      const offered = diagram ? diagramOptions(flow, s, stepOptions(s)) : onDrawn ? optionsTaking(s.kind, stepOptions(s), "structures") : once ? askedOnce(stepOptions(s)) : stepOptions(s);
       // (inside a Repeat none asks, one so set before it was put there still saying it is: workflow/asked)
       const takes = repeatHolding(flow, s.id) != null && !asks(s.kind, s.options) ? offered.map((o) => (o.type === "choice" ? { ...o, choices: o.choices.filter((c) => c.value !== ASK) } : o)) : offered;
       const own = diagram ? diagramValues(takes, s.options) : s.options;
@@ -1352,7 +1357,7 @@ export default function Workflow2D() {
       const how = s.kind === "add" ? addHow(optionsOf(takes, own), wiresInto(flow, s.id, "number").length > 0) : howOf(takes, own, byOf(s) === "meno" ? info.how : undefined, s.bound);
       const run = runs.get(s.id);
       const state = run?.waiting ? "waiting" : (states.get(s.id) ?? "ready");
-      const missing = notReadyFor(s) ?? (diagram ? diagramNeeds(flow, s) : undefined);
+      const missing = notReadyFor(s, once) ?? (diagram ? diagramNeeds(flow, s) : undefined);
       const from = resultsFrom(flow, s);
       const who = doer?.name ?? "Nothing added";
       // (shut, drawn by WebGL - pageGl/cardFace; opened, or shrinking back once shut, its HTML over it: the one HTML on the page.
@@ -1407,10 +1412,10 @@ export default function Workflow2D() {
             kinds={kindsOf(byOf(s)).map((k) => ({ kind: k, name: kindInfo(k).name }))}
             runs={runRows(s)}
             drops={openStep === s.id ? droppedBy(flow, stepsRun(flow, [s.id])) : undefined}
-            onOptions={(values) => store.getState().updateStep(s.id, { options: diagram ? diagramKept(values, optionsOf(takes, own), s.options) : onDrawn ? { ...s.options, ...values } : values })}
+            onOptions={(values) => store.getState().updateStep(s.id, { options: diagram ? diagramKept(values, optionsOf(takes, own), s.options) : onDrawn || once ? { ...s.options, ...values } : values })}
             binds={openStep === s.id ? bindsOf(s, flow, (bound) => store.getState().updateStep(s.id, { bound })) : undefined}
             choosing={choosingAtoms?.step === s.id ? choosingAtoms.option : null}
-            asks={!!optionsNeed(s)}
+            asks={!!optionsNeed(s, once)}
             onChoose={(option) => store.getState().chooseAtomsFor(s.id, option)}
             onKind={(kind) => store.getState().updateStep(s.id, { kind })}
             onShowRun={(index) => store.getState().showRun(s.id, index)}
@@ -1825,7 +1830,7 @@ export default function Workflow2D() {
           key: `w${w.id}`,
           p,
           q: stepTakes(s, w.to.port),
-          ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by) } : from ? { from: shownOf(from) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port) }, by ? undefined : from),
+          ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by), words: words.get(by.id) } : from ? { from: shownOf(from) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port) }, by ? undefined : from),
           ...wireLook({ running: !!s.running, lit: hoveredWire === w.id || !!selFlow.wires?.has(w.id), failed }, { wire: WIRE, lit: COLORS.highlight, failed: ATTENTION }),
           onHover: (on: boolean) => (on ? hover({ hoveredWire: w.id }) : unhover("hoveredWire", w.id)),
           onPress: (ev: PointerEvent) => pressWire(w.id, ev),
@@ -1835,7 +1840,7 @@ export default function Workflow2D() {
     ...onPage.flatMap((b) => {
       const s = b.made ? stepById.get(b.made.step) : undefined;
       const p = exitGives(b);
-      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b) }, b), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
+      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b), words: words.get(s.id) }, b), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
     }),
   ];
   const shownWires = usePresence(wireParts, (w) => w.key);

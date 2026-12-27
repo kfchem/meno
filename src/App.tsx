@@ -81,6 +81,7 @@ import { letOfficeGo, officeInUse, startedForOffice, takeOfficeStructures, watch
 import { watchOpenedFiles } from "./lib/openedFiles";
 import { openUnlessHeld, sayCameBack, tellOpenFiles } from "./lib/pageBack";
 import { onItsWay } from "./ui/views/onItsWay";
+import { useAnyUnsent } from "./ui/features/Workspace/conversation/unsent";
 import { leavingOf, officeIdOf, questionKey, type Leave, type LeavingShell } from "./ui/views/leaving";
 
 /** Meno started by the system: every page waits, not empty, until it is known whether a file was opened with it (ui/views/onItsWay). */
@@ -714,8 +715,9 @@ export default function App() {
   // being written (ui/views/leaving); with neither, it ends at once, as every
   // closing of it ends (lib/update `windowLeft`). The listener is registered
   // once, and still sees the latest tabs.
-  // The app is told whether any tab has unsaved work, or a file is being written, as it changes (macOS: a quit from the system asks only then; lib/doc/unsavedWork)
-  const anyUnsaved = writing.length > 0 || anyUnsavedTab(Object.values(state.tabsById).map((t) => ({ dirty: t.meta.dirty, office: officeIdOf(t) != null })));
+  // The app is told whether any tab has unsaved work, or a message not sent, or a file is being written, as it changes (macOS: a quit from the system asks only then; lib/doc/unsavedWork)
+  const anyUnsent = useAnyUnsent(leaving.anyUnsent);
+  const anyUnsaved = writing.length > 0 || anyUnsent || anyUnsavedTab(Object.values(state.tabsById).map((t) => ({ dirty: t.meta.dirty, office: officeIdOf(t) != null })));
   useEffect(() => {
     if (isTauri() && IS_MAC) tellUnsavedWork(anyUnsaved);
   }, [anyUnsaved]);

@@ -181,8 +181,8 @@ export function stereoOpen(places: readonly number[], of: number): string {
   return `${structuresAt(places)} of ${of} ${places.length === 1 ? "leaves" : "leave"} stereo open: put Stereoisomers before Conformers`;
 }
 
-/** What a conformer search of molecules in 3D, run as jobs, says where it was asked for as many as each molecule needs: one round, the molecule's own count - rounds are asked of structures drawn (chem/conformerRounds). */
-export const ONE_ROUND_AS_JOBS = "one round each, its own count: rounds are for structures drawn";
+/** What a conformer search of molecules in 3D, run as jobs, says where it was asked for as many as each molecule needs: one round, the molecule's own count, as its options say before it (lib/chem/conformersSought `askedOnce`) - rounds are asked of structures drawn (chem/conformerRounds). */
+export const ONE_ROUND_AS_JOBS = "one round each, its own count";
 
 /** What a step run as jobs adds to what it says of its search: `ONE_ROUND_AS_JOBS` where it is a search that takes a number of tries (`tries`) and draws (`draws`), asked for as many as each molecule needs in rounds; none else. */
 export const oneRoundAsJobs = (tries: boolean, draws: boolean, options: OptionValues): string | undefined => (tries && draws && roundsAsked(options, () => null) ? ONE_ROUND_AS_JOBS : undefined);
@@ -759,11 +759,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     try {
       for (const [k, e] of kept.entries()) {
         if (menoStops.has(id)) return null;
-        // (an entry is one structure, so one block: its first is all of it - workflow/hydrogenBondEntries.test pins that)
-        const block = blocksOf(e.drawn, e.drawn.atoms.map((a) => a.id))[0];
-        const read = block ? blocksRead([block.molblock]) : null;
-        if (block && read) {
-          if (leavesOpen([block.molblock], read)) open.push(recordNumber(e.record) ?? k + 1);
+        // (an entry is one structure, so one block - or a salt's ions, one each: workflow/hydrogenBondEntries.test)
+        const blocks = blocksOf(e.drawn, e.drawn.atoms.map((a) => a.id)).map((b) => b.molblock);
+        const read = blocks.length ? blocksRead(blocks) : null;
+        if (read) {
+          if (leavesOpen(blocks, read)) open.push(recordNumber(e.record) ?? k + 1);
         } else unasked.push(recordNumber(e.record) ?? k + 1);
         if (k % LEFT_OPEN_TURN === LEFT_OPEN_TURN - 1) {
           working({ done: k + 1 });

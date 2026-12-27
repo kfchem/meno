@@ -6,6 +6,7 @@
  * it.
  */
 import { structuresOf } from "../chem/pieces";
+import { structuresTogether } from "../chem/saltsDrawn";
 import { copiesMark, copiesThere, COPIES_SAID, symmetryMark } from "./copies";
 import { FAILURE_WORDS, RECORD_UNREAD, UNREAD_STATE, type Failure } from "./failures";
 import { convergedOf, type Converged } from "./converged";
@@ -107,14 +108,16 @@ function componentsByAtom(model: Model): Map<number, number> {
  * where it has them; else what lies inside its frame (`lyingIn`). A member
  * gone from the page is left out; a structure member is the structures
  * drawn now that hold any of its atoms, each with the member's record
- * (`records`, beside the structures: none where it has none).
+ * (`records`, beside the structures: none where it has none) - the ions of
+ * a salt it holds one structure (chem/saltsDrawn), and two members that
+ * each hold one of them two still, as an older set has them.
  */
 export function setMembers(
   page: Page,
   set: Frame & { members?: readonly Member[] },
 ): { structures: number[][]; records: (DrawnRecord | undefined)[]; molecules: number[]; pictures: number[] } {
   if (!set.members) {
-    const lying = lyingIn(page, set);
+    const lying = lyingTogether(page, set);
     return { ...lying, records: lying.structures.map(() => undefined) };
   }
   const drawn = drawnIn(page.model);
@@ -126,19 +129,18 @@ export function setMembers(
   const taken = new Map<number, number>();
   for (const m of set.members) {
     if ("structure" in m) {
-      const mine = new Set<number>();
-      for (const id of m.structure) {
-        const k = byAtom.get(id);
-        if (k == null || mine.has(k)) continue;
-        mine.add(k);
-        const i = taken.get(k);
+      const mine = [...new Set(m.structure.flatMap((id) => byAtom.get(id) ?? []))];
+      for (const of of oneOf(page, mine, (k) => drawn[k].ids)) {
+        const i = of.map((k) => taken.get(k)).find((at) => at != null);
+        const fresh = of.filter((k) => !taken.has(k));
+        for (const k of fresh) taken.set(k, i ?? out.structures.length);
         if (i != null) {
           // (two members joined into one structure: what each came from kept, the properties of neither)
           if (m.record) out.records[i] = joined(out.records[i], m.record);
+          if (fresh.length) out.structures[i] = [...out.structures[i], ...fresh.flatMap((k) => drawn[k].ids)];
           continue;
         }
-        taken.set(k, out.structures.length);
-        out.structures.push(drawn[k].ids);
+        out.structures.push(of.length > 1 ? of.flatMap((k) => drawn[k].ids) : drawn[of[0]].ids);
         out.records.push(m.record);
       }
     } else if ("molecule" in m) {
@@ -148,6 +150,13 @@ export function setMembers(
   // (each record as its structure stands now: edited since it was given, its properties are of the one before)
   out.records = out.records.map((r, i) => recordNow(r, page.model, out.structures[i]));
   return out;
+}
+
+/** What one member of a set holds, by the places of the page's structures it has atoms of (`mine`): each structure by itself, but the ions of a salt together (chem/saltsDrawn). */
+function oneOf(page: Page, mine: readonly number[], idsOf: (k: number) => readonly number[]): number[][] {
+  const { one } = structuresTogether(page, mine.map(idsOf), true);
+  const with_ = new Map(one.flatMap((g) => g.map((i) => [i, g] as const)));
+  return mine.flatMap((k, i) => (!with_.has(i) ? [[k]] : with_.get(i)![0] === i ? [with_.get(i)!.map((j) => mine[j])] : []));
 }
 
 /**
@@ -590,11 +599,33 @@ export { before as readingOrder };
  * - but for those whose middles lie in `apart`, where one is given (a conversation's card: its room is never what it sees).
  */
 export function lyingIn(page: Page, set: Frame, apart?: Frame): { structures: number[][]; molecules: number[]; pictures: number[] } {
+  return lying(page, set, apart, false);
+}
+
+/** What lies inside a frame (`lyingIn`) as a set made there holds it: the ions of a salt in it one structure, in the place of their middle (chem/saltsDrawn). An ion whose counter-ion lies outside is one alone. */
+export function lyingTogether(page: Page, set: Frame): ReturnType<typeof lyingIn> {
+  return lying(page, set, undefined, true);
+}
+
+/** Each of these structures, those that are one - a salt's ions - made one, in the place of the first of them. */
+function madeOne<T extends { ids: number[]; at: Pt }>(page: Page, all: T[]): T[] {
+  const { one } = structuresTogether(page, all.map((s) => s.ids));
+  if (!one.length) return all;
+  const byId = new Map(page.model.atoms.map((a) => [a.id, a]));
+  const first = new Map(one.map((g) => [g[0], g]));
+  const rest = new Set(one.flatMap((g) => g.slice(1)));
+  return all.flatMap((s, i) => {
+    const ids = first.get(i)?.flatMap((k) => all[k].ids);
+    return rest.has(i) ? [] : [ids ? { ...s, ids, at: middleOfAtoms(byId, ids) } : s];
+  });
+}
+
+function lying(page: Page, set: Frame, apart: Frame | undefined, together: boolean): { structures: number[][]; molecules: number[]; pictures: number[] } {
   const within = (p: Pt) => inside(set, p) && !(apart && inside(apart, p));
   // (the records of one stack of drawings stand in one place - their middles all but one: where its first is, in the file's order)
   const first = new Map<number, Pt>();
-  const structures = drawnIn(page.model)
-    .filter((s) => within(s.at))
+  const there = drawnIn(page.model).filter((s) => within(s.at));
+  const structures = (together ? madeOne(page, there) : there)
     .map((s) => {
       if (s.stack != null && !first.has(s.stack)) first.set(s.stack, s.at);
       return { ids: s.ids, at: s.stack != null ? first.get(s.stack)! : s.at };
