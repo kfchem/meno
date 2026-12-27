@@ -1363,6 +1363,7 @@ function WorkspaceContent({
     sayFailed,
     works,
     tabId,
+    viewBox,
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {

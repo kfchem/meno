@@ -38,7 +38,8 @@
  *   nitrogen (an amide's, a sulfonamide's), nor on an oxygen of its own (a
  *   nitro group's), nor on a flat ring's carbon beside a ring nitrogen (an
  *   aminopyridine's, whose ring nitrogen is the site); a nitrene's, with
- *   two electrons in no bond, is called a nitrene.
+ *   two electrons in no bond, is called a nitrene, a radical's, with one, an
+ *   aminyl.
  *
  * A form is the hydrogens each of a site's atoms carries, with its charge:
  * the orders of the bonds around it - in a ring, the whole flat ring
@@ -648,7 +649,7 @@ function sitesAmong(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], 
     if (g.near[n].some((j) => order(n, j) !== 1) || g.near[n].length > 3) continue;
     if (g.near[n].some((j) => terminal(atoms, g, j, "O") || (["C", "S", "P"].includes(atoms[j].el) && doublyToHetero(j)))) continue;
     if (g.near[n].some((j) => inFlat.has(j) && g.near[j].some((k) => inFlat.has(k) && atoms[k].el === "N" && g.near[k].length === 2))) continue;
-    add({ atoms: [n], changing: [n], region: [], charges: new Map([[n, N_WAYS.charges]]), doubles: new Map([[n, [0]]]), ...simple("amine", isNitrene(atoms[n]) ? ["Nitrene", "Nitrenium", "Nitrene"] : ["Amine", "Ammonium", "Amine"]) });
+    add({ atoms: [n], changing: [n], region: [], charges: new Map([[n, N_WAYS.charges]]), doubles: new Map([[n, [0]]]), ...simple("amine", isNitrene(atoms[n]) ? ["Nitrene", "Nitrenium", "Nitrene"] : atoms[n].radical ? ["Aminyl", "Amine radical cation", "Aminyl"] : ["Amine", "Ammonium", "Amine"]) });
   }
   return found;
 }

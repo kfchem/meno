@@ -6,8 +6,8 @@ import { addMolecules3d, changeMolecule3d, createWorkspaceDocument, schemeOf } f
 import { WORLD_PER_ANGSTROM, lookOf, magnifiedOf, poseOf, seenBounds, solidOf } from "./molecule3d";
 import { pageBoxes } from "./freePlace";
 import type { Box } from "./extent";
-import { chipsUnder } from "../workflow/selectionSet";
-import { CHIP, CHIP_CHAR, CHIP_ROW } from "../workflow/look";
+import { chipsUnder, seenFrame, selectionFrame } from "../workflow/selectionSet";
+import { BETWEEN, CHIP, CHIP_CHAR, CHIP_ROW, SET_PAD } from "../workflow/look";
 import { LAID_COLOURS, asSuperposed, ballsUnder, ballsUnderAmong, laidSays, laidWith, pointsShown, superpositionsIn, turnsThrough } from "./superposition3d";
 import { notLaidWords } from "./superposedSaid";
 import { superposedRead } from "./superposedRead";
@@ -234,6 +234,25 @@ describe("structures superposed", () => {
     expect(chipsUnder(laid[0], laid, {}).wide).toBeGreaterThan(20 * CHIP_CHAR);
     const low = (st: EditorState) => Math.min(...pageBoxes(st, styleOf(DEFAULT_STYLE_CHOICE)).map((b) => b.y0));
     expect(low({ ...state(), molecules3d: framed }) - low(state())).toBeCloseTo(-CHIP_ROW, 9);
+  });
+
+  it("their chips stand beside them where a drawing lies under them: for what is put down, and for the frame round them selected", async () => {
+    const { doc, state } = editor();
+    await state().superpose3d(1, [2, 3]);
+    const laid = state().molecules3d;
+    const { x, high, wide } = chipsUnder(laid[0], laid, {});
+    const seen = laid.map((m) => seenFrame(m, STYLE_3D, state().turns3d[m.id], 0));
+    const [low, side, top] = [Math.min(...seen.map((b) => b.y0)), Math.max(...seen.map((b) => b.x1)), Math.max(...seen.map((b) => b.y1))];
+    const chips = (st: EditorState) => pageBoxes(st, styleOf(DEFAULT_STYLE_CHOICE)).filter((b) => Math.abs(b.x1 - b.x0 - wide) < 1e-9 && Math.abs(b.y1 - b.y0 - high) < 1e-9);
+    expect(chips(state())).toEqual([{ x0: x - wide / 2, x1: x + wide / 2, y0: low - high, y1: low }]);
+    const frame = () => selectionFrame(state().model, new Set(), laid, new Set(laid.map((m) => m.id)), STYLE_3D, state().turns3d, {})!;
+    expect(frame().y0).toBeCloseTo(low - high - SET_PAD, 9);
+    doc.edit("draw", (d) => ({ ...d, model: { atoms: [{ id: 900, x, y: low - high / 2, el: "C" }, { id: 901, x: x + 1, y: low - high / 2, el: "C" }], bonds: [{ id: 902, a: 900, b: 901, order: 1 }] } }) as never);
+    const mid = (low + top) / 2;
+    expect(chips(state())).toEqual([{ x0: expect.closeTo(side + BETWEEN, 9), x1: expect.closeTo(side + BETWEEN + wide, 9), y0: expect.closeTo(mid - high / 2, 9), y1: expect.closeTo(mid + high / 2, 9) }]);
+    // (the frame round them no longer down to where the chips were, and out round where they are)
+    expect(frame().y0).toBeCloseTo(Math.min(low, mid - high / 2) - SET_PAD, 9);
+    expect(frame().x1).toBeCloseTo(side + BETWEEN + wide + SET_PAD, 9);
   });
 
   it("one of three deleted: the other two as they lay - the first deleted too, with nothing said of what is gone", async () => {

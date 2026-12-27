@@ -4,7 +4,7 @@ import { COLORS, colourMix } from "../../../theme/colors";
 import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import type { CursorName } from "../../../theme/cursors";
 import type { PageIcon } from "./icons";
-import { textWidth, type PageText } from "./texts";
+import { fitted, textWidth, type PageText } from "./texts";
 import type { Region, Side } from "./hits";
 import type { Shape } from "./shapes";
 import { pagePx } from "./units";
@@ -106,6 +106,24 @@ export function tabWidthPx(tab: FrameTab["tab"], nameOnly = false): number {
   // (no icon before its words: they start where the icon would)
   if (nameOnly) return word(tab.name, 500) - FRAME_PX.gap + word(tab.status) + (tab.warn ? FRAME_PX.gap + FRAME_PX.icon + 4 + textWidth(tab.warn, FRAME_PX.words) : 0);
   return FRAME_PX.icon + word(tab.name, 500) + word(tab.status) + (tab.warn ? FRAME_PX.gap + FRAME_PX.icon + 4 + textWidth(tab.warn, FRAME_PX.words) : 0);
+}
+
+/** The least of a name kept in its tab where the count after it is long too, in page pixels: a few letters. */
+const NAME_LEAST_PX = 40;
+
+/**
+ * A tab's name and status kept inside its frame, `besidePx` of its line left to what stands at its right: the name shortened first, so
+ * that the status - a set's count - is read as long as it can be, then the status. `whole`: all its words, for its tip, where any are cut.
+ */
+export function tabInside<T extends FrameTab["tab"]>(tab: T, box: Frame, besidePx = 0): { tab: T; whole?: string } {
+  const room = (box.x1 - box.x0 - 2 * TAB_INSET) / pagePx(1) - besidePx;
+  if (tabWidthPx(tab, true) <= room) return { tab };
+  const wide = tab.name ? textWidth(tab.name, FRAME_PX.words, 500) : 0;
+  const nameMost = tab.status ? Math.max(Math.min(wide, NAME_LEAST_PX), room - statusWidthPx(tab.status)) : room;
+  const name = tab.name && fitted(tab.name, FRAME_PX.words, 500, nameMost);
+  const left = room - (name ? textWidth(name, FRAME_PX.words, 500) + FRAME_PX.gap : 0);
+  const status = tab.status && fitted(tab.status, FRAME_PX.words, 400, left);
+  return { tab: { ...tab, ...(name ? { name } : {}), ...(status ? { status } : {}) }, whole: [tab.name, tab.status].filter(Boolean).join(" \u00b7 ") };
 }
 
 /** Where a frame's tab's words start - its left, and the middle of its band - in the page's units: a set's name starts there, and so does the field it is written anew in (pageGl/PageField). */

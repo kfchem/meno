@@ -9,7 +9,7 @@ import { joinedSmiles, looksLikeSmiles, plainlyNoSmiles } from "../utils/looksLi
 import { namedArriving } from "../utils/quickAddSmiles";
 import { noCompoundSaid, readsAsName } from "../utils/readsAsName";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
-import { compoundBeforeSmiles, isPeptideLine, wholeByName } from "./resolve";
+import { compoundBeforeSmiles, isLetterLine, isPeptideLine, wholeByName } from "./resolve";
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
@@ -106,7 +106,7 @@ async function structureIn(
     const known = wholeByName(smiles);
     if (known) return known.named ? byName(known.label) : null;
     // (a scheme's words - reflux, overnight, rt, 10%, a peptide's line - are words: Ac-Phe-OMe, whose letters are a name's, too)
-    if (isConditionWord(smiles) || isPeptideLine(smiles)) return null;
+    if (isConditionWord(smiles) || isPeptideLine(smiles) || isLetterLine(smiles)) return null;
     if (readsAsName(smiles)) throw new Error(noCompoundSaid(smiles));
     if (plainlyNoSmiles(smiles)) return null;
     throw e;

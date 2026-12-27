@@ -1992,7 +1992,9 @@ before, docs/WORKFLOWS-FOUNDATION.md, *What a set shows*): the frame holds
 the molecule it shows and its chips, and nothing else - no grid of a sample,
 no chart, no empty room. Its tab keeps the count ("Optimised - 118
 compounds"; "600 conformers of 3 compounds", as its exit's chip says it too), and beside it *Open as a
-table*.
+table*. Any set's name and count stay inside its frame, clear of that button:
+where it is too narrow for them the name is cut first, then the count, and the
+page's tip over them says both whole (pageGl/frameParts `tabInside`).
 - **A stack chip**, as a stack's on the page (docs/WORKSPACE.md, *Stacks*): which of how many
   ("3 / 118"), and the molecule's title - of a conformer set's, its
   compound's letter - clicked, a slider through them. Going over to another
@@ -2023,9 +2025,11 @@ off it:
   energy above its compound's lowest, in kcal/mol; how many forms of it
   the search found alike, where it said; and *From*, what worked its
   energy out ("not stated" where nothing says). Its *Share* of its compound,
-  in per cent, is shown where the step that made the set gave it one
-  (*Populations*), and only there: a share needs a temperature, so the table
-  works none out.
+  in per cent, is shown where the molecule's chip shows one, and is the same
+  (`sharesOf`): the one the step that made the set gave it (*Populations*), or
+  else by its energy at 298.15 K, which the column's head says in its tip. So
+  a part of a search has none, nor a set copies of one conformer may be in
+  (*No shares while copies are there*, below).
 - **A column for each property any entry has** (`foundColumns`), after
   those, its unit in its name; an entry without it has an empty cell, and a
   property none has is no column.

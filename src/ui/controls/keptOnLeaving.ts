@@ -31,7 +31,7 @@ export function keepTyped(el: Element | null): boolean {
   if (!el.matches(KEPT)) return true;
   const field = el as HTMLInputElement;
   const { selectionStart: from, selectionEnd: to } = field;
-  // (drawn as it is left - a number past its most as the most it may be - before it has the keys again: gone by then, a name's field)
+  // (drawn as it is left - a number it does not take as the one it was - before it has the keys again: gone by then, a name's field)
   flushSync(() => field.blur());
   if (!field.isConnected) return true;
   field.focus({ preventScroll: true });

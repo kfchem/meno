@@ -31,7 +31,7 @@ import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
 import { moleculeAlone, readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { structureFormula } from "../../../../lib/chem/ligands";
-import { peptideOfLetters, peptideRead, type PeptideRead } from "../../../../lib/chem/peptideLine";
+import { hyphened, peptideOfLetters, peptideRead, type PeptideRead } from "../../../../lib/chem/peptideLine";
 import { residueAfterGroup, residueByLetter, residueRead, residueWays } from "../../../../lib/chem/residueTable";
 import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
@@ -92,6 +92,13 @@ export const compoundBeforeSmiles = (typed: string): boolean => {
 
 /** Whether a text is a peptide's line of residues' symbols - Boc-Ala-OH -, not of one-letter ones: words where words are read, as a reagent's. */
 export const isPeptideLine = (typed: string): boolean => resolve(typed, "molecule").readings.some((r) => r.as === "peptide" && !r.letters);
+
+/**
+ * Whether a text is a peptide in one-letter symbols and nothing else - RGD, GGGG, KLVFF -: words where words are read, so that its menu
+ * draws it. Not one with a single letter in it that no SMILES has outside brackets (CCQ), a SMILES with a slip in it.
+ */
+export const isLetterLine = (typed: string): boolean =>
+  typed.replace(/[BCNOPSFI]/g, "").trim().length > 1 && resolve(typed, "molecule").readings.every((r) => r.as === "peptide" && r.letters) && peptideOfLetters(typed) != null;
 
 /** The smallest ring a number typed draws, and the largest. */
 export const RING_LEAST = 3;
@@ -181,7 +188,9 @@ export function groupFormula(g: GroupStructure): string {
  * a ligand that lends a pair, or a pi system.
  */
 function asGroup(typed: string): Resolved {
-  const text = typed.normalize("NFKC").trim();
+  const said = typed.normalize("NFKC").trim();
+  // (a residue's, its hyphens printed ones: the bond and its other end, as "-" says them)
+  const text = readsAsResidue(hyphened(said)) ? hyphened(said) : said;
   const no = (problem: string): Resolved => ({ readings: [], problem });
   if (text.includes("*")) {
     // (judged as typed, so that a place it says is counted in the person's own text)

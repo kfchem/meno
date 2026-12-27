@@ -11,6 +11,7 @@ import { pageEvents } from "../utils/pageEvents";
 import type { WordsEditor } from "../utils/wordsEditor";
 import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
 import CaptionTyping2D from "./CaptionTyping2D";
+import { captionBox, type Box } from "../utils/extent";
 
 type Opened = { ed: WordsEditor; keep: () => void; letGo: () => void; saved?: () => void };
 const io = vi.hoisted(() => ({ fields: [] as unknown[] }));
@@ -95,7 +96,8 @@ async function page() {
     st,
     field,
     type,
-    open: (id: number | null, of?: { atom: number }) => act(async () => st().setCaptionEdit({ id, at: { x: 0, y: 0 }, ...(of ? { of } : {}) })),
+    open: (id: number | null, of?: { atom: number }, at = { x: 0, y: 0 }) => act(async () => st().setCaptionEdit({ id, at, ...(of ? { of } : {}) })),
+    framed: (box: Box) => act(async () => void doc.edit("frame", (d) => ({ ...d, conversations: [{ id: 1, ...box }] as never }))),
     saved: () => act(async () => field().saved?.()),
     keep: () => act(async () => field().keep()),
     letGo: () => act(async () => field().letGo()),
@@ -206,5 +208,38 @@ describe("a compound's number typed under its structure", () => {
       expect(page.st().captions[0].marks).toEqual(bold("4"));
     });
     expect([w.texts(), c.marks]).toEqual([["4-epi"], undefined]);
+  });
+});
+
+describe("words typed in a conversation's frame", () => {
+  const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+  const FRAME = { x0: -20, y0: -10, x1: 20, y1: 10 };
+  it("beside its edge lie inside it, new and written on; those over its edge before stay where they are, and so do words beside it", async () => {
+    const w = await page();
+    await w.framed(FRAME);
+    await w.open(null, undefined, { x: 19, y: 0 });
+    await w.type("solvent and base");
+    await w.keep();
+    const first = w.st().captions[0];
+    const box = captionBox(first, opts);
+    expect(box.x1).toBeCloseTo(20 - opts.fontPx / 2, 6);
+    expect(first.y).toBe(0);
+    // (written on: longer, and inside still)
+    await w.open(first.id, undefined, { x: first.x, y: first.y });
+    await w.type(" and time");
+    await w.keep();
+    const longer = captionBox(w.st().captions[0], opts);
+    expect(longer.x1).toBeCloseTo(20 - opts.fontPx / 2, 6);
+    expect(longer.x1 - longer.x0).toBeGreaterThan(box.x1 - box.x0);
+    // (put over the edge by hand, then written on: left there)
+    await act(async () => w.st().updateCaption(first.id, { x: 19, y: 3 }));
+    await w.open(first.id, undefined, { x: 19, y: 3 });
+    await w.type("!");
+    await w.keep();
+    expect(w.st().captions[0]).toMatchObject({ x: 19, y: 3 });
+    await w.open(null, undefined, { x: 21, y: -5 });
+    await w.type("solvent and base");
+    await w.keep();
+    expect(w.st().captions[1]).toMatchObject({ x: 21, y: -5 });
   });
 });

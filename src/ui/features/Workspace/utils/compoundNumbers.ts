@@ -147,7 +147,8 @@ export function allNumbered(page: Page, of: Numbered): boolean {
  * The number a scheme or a cycle's compounds (`of`) are numbered from, as
  * its numbers read now: the lowest among the numbers under its compounds
  * (`ownNumber`), a letter aside - 5 where they are 5, 6, 7 or 5a, 5b,
- * 6, and still 5 with a compound added before them, as yet without one; 1 where it has none.
+ * 6, and still 5 with a compound added before them, as yet without one; 1 where it has none -
+ * and for a cycle with none, the first after the numbers of the page's other compounds.
  * What its first number was is read off the page each time it is asked,
  * as its compounds are: nothing is kept on an arrow.
  */
@@ -156,7 +157,8 @@ export function numberedFrom(page: Page, of: Numbered): number {
     const n = numberParts(numberUnder(page.captions, new Set(ids))?.text ?? "");
     return n == null ? [] : [n.digits];
   });
-  return whole.length ? Math.min(...whole) : 1;
+  if (whole.length || !("cycle" in of)) return whole.length ? Math.min(...whole) : 1;
+  return 1 + Math.max(0, ...(page.captions ?? []).flatMap((c) => (c.of && "atom" in c.of && (c.number || saysNumber(c.text)) ? [numberParts(c.text)?.digits ?? 0] : [])));
 }
 
 /**

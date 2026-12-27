@@ -11,6 +11,7 @@ import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { chipMarks, lookOf, poseOf, seenBounds, sharesOf, solidOf } from "../utils/molecule3d";
 import { framesOf, inside, placesOf, refinedFrame, structuresOf, type Frame, type Page } from "./entries";
 import { SET_PAD, SET_TOP, CHIP, CHIP_CHAR, CHIP_ROW, CHIP_SIDES } from "./look";
+import { chipsBox, chipsPlace, drawnIn } from "../utils/chipsPlace";
 import { laidWith } from "../utils/superposition3d";
 import { superposedFacts } from "../utils/superposedSaid";
 import { greatest, least } from "../../../../lib/chem/lists";
@@ -67,6 +68,32 @@ export function chipsUnder(m: Molecule3D, molecules: readonly Molecule3D[], fram
   const own = laid.filter(setShown);
   const said = (superposedFacts(laid, frames).title ?? "").length * CHIP_CHAR + CHIP_SIDES;
   return { x: laid[0].at.x, high: CHIP + own.length * CHIP_ROW, wide: Math.max(said, ...own.map(chipWide)) };
+}
+
+/** What the page holds that says where a molecule's chips are. */
+export type ChipsAround = { molecules: readonly Molecule3D[]; frames: Readonly<Record<number, number>>; turns: Readonly<Record<number, Turn3D>>; drawn: (b: Frame) => boolean };
+
+/**
+ * The room the chips of a molecule in 3D take on the page (`chipsUnder`), it being seen in the box `seen`: under it, as wide as it is at
+ * least; superposed, under them all - or beside or over them, where a drawing lies there (`around.drawn`; utils/chipsPlace). None, null.
+ */
+export function chipsRoom(m: Molecule3D, seen: Frame, style: Style3D, around: ChipsAround): Frame | null {
+  const chips = chipsUnder(m, around.molecules, around.frames);
+  if (!chips.high) return null;
+  const laid = laidWith(around.molecules, m);
+  if (laid.length < 2) {
+    const half = Math.max(chips.wide / 2, (seen.x1 - seen.x0) / 2);
+    return { x0: chips.x - half, x1: chips.x + half, y0: seen.y0 - chips.high, y1: seen.y0 };
+  }
+  const all = laid.map((o) => (o.id === m.id ? seen : seenFrame(o, style, around.turns[o.id], around.frames[o.id])));
+  const whole = { x0: least(all.map((b) => b.x0)), x1: greatest(all.map((b) => b.x1)), y0: least(all.map((b) => b.y0)), y1: greatest(all.map((b) => b.y1)) };
+  return chipsBox(chipsPlace(whole, chips.x, chips, around.drawn), chips);
+}
+
+/** A molecule in 3D's atoms' bounds on the page, turned as it is, in the frame it shows. */
+export function seenFrame(m: Molecule3D, style: Style3D, turn?: Turn3D, frame?: number): Frame {
+  const b = seenBounds(poseOf(m, solidOf(m, style), lookOf(m), turn, frame));
+  return { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY };
 }
 
 /**
@@ -141,15 +168,15 @@ export function selectionFrame(
       }
     }
   }
+  const around: ChipsAround = { molecules, frames, turns, drawn: drawnIn(model, labels.values()) };
   for (const m of molecules) {
     if (!sel3d.has(m.id)) continue;
-    const b = seenBounds(poseOf(m, solidOf(m, style), lookOf(m), turns[m.id], frames[m.id]));
-    // (and its frames chip below it, where it has one - as wide as it is, centred under it: "4 / 4 · 0.00 kcal/mol" is
+    const b = seenFrame(m, style, turns[m.id], frames[m.id]);
+    // (and its frames chip, where it has one - as wide as it is, centred under it: "4 / 4 · 0.00 kcal/mol" is
     //  wider than an HCN, as a result set makes room for it: run `roomOf`)
-    const chips = chipsUnder(m, molecules, frames);
-    const half = chips.wide / 2;
-    xs.push(Math.min(b.minX, chips.x - half) - SET_PAD, Math.max(b.maxX, chips.x + half) + SET_PAD);
-    ys.push(b.minY - SET_PAD - chips.high, b.maxY + SET_PAD);
+    const chips = chipsRoom(m, b, style, around) ?? b;
+    xs.push(Math.min(b.x0, chips.x0) - SET_PAD, Math.max(b.x1, chips.x1) + SET_PAD);
+    ys.push(Math.min(b.y0, chips.y0) - SET_PAD, Math.max(b.y1, chips.y1) + SET_PAD);
   }
   if (!xs.length) return null;
   return { x0: least(xs), x1: greatest(xs), y0: least(ys), y1: greatest(ys) + SET_TOP - SET_PAD };

@@ -38,8 +38,8 @@ function nearer(now: Drawn3D, to: Drawn3D, by: number): boolean {
 }
 
 export class SuperposedGlide {
-  /** The middle of each structure drawn, across, and its lowest point on the page: by its id. */
-  readonly lows = new Map<number, { x: number; y: number }>();
+  /** The middle of each structure drawn, across, its lowest point on the page and its highest, and its sides: by its id. */
+  readonly lows = new Map<number, { x: number; y: number; top: number; x0: number; x1: number }>();
   /** Where a superposition's chip hangs, by its number: its structures' own chips under it. */
   readonly feet = new Map<number, { x: number; y: number }>();
   /** The top right corner of each structure drawn, and whether a sign of its notice stands there. */

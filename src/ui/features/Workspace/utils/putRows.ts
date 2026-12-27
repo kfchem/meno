@@ -10,6 +10,7 @@ import { putAndShown } from "./arrivalView";
 import { captionBox, type Box } from "./extent";
 import { pointedPlace } from "./freePlace";
 import { around } from "./guiding";
+import { pastedLines } from "./pastedLines";
 import { textsPlace } from "./textsPlace";
 
 type Pt = { x: number; y: number };
@@ -63,12 +64,22 @@ export function putPdfs(store: Store, pdfs: Parameters<ReturnType<Store["getStat
   putAbout(store, laid, bare, at, (to) => store.getState().addPdfs(pdfs, to));
 }
 
+type WordsPut = Pick<Caption, "text" | "grid" | "marks" | "width">;
+
 /** Words, or a table, their middle at `at` (`addCaption`): their id. */
-export function putWords(store: Store, words: Pick<Caption, "text" | "grid" | "marks">, at: Pt, unpointed = false): number {
+export function putWords(store: Store, words: WordsPut, at: Pt, unpointed = false): number {
   const align = words.grid ? undefined : "left";
   const st = store.getState();
   const room = aboutPoint([captionBox({ ...words, ...(align ? { align } : {}), ...at }, editorLayoutOptions(styleOf(st.docStyle)))], at);
-  return putAbout(store, room, room, at, (to) => store.getState().addCaption(words.text, to.x, to.y, undefined, undefined, undefined, align, { grid: words.grid, marks: words.marks }), unpointed);
+  return putAbout(store, room, room, at, (to) => store.getState().addCaption(words.text, to.x, to.y, undefined, undefined, words.width, align, { grid: words.grid, marks: words.marks }), unpointed);
+}
+
+/** Words, or a table, pasted at `at`, `seen` what is seen of the page: as `putWords`, but a line wider than a page has room for goes into lines (./pastedLines), the view going to them where they lie elsewhere for it. */
+export function putPasted(store: Store, words: WordsPut, at: Pt, unpointed = false, seen?: Box | null): number {
+  const lines = words.grid ? null : pastedLines(store.getState(), words.text, at, seen);
+  if (!lines) return putWords(store, words, at, unpointed);
+  const put = () => putWords(store, { ...words, width: lines.width }, lines.at, unpointed);
+  return lines.at === at || unpointed ? put() : putAndShown(store, put);
 }
 
 /** Texts' sheets in a row about `at` (`addTexts`), in clear room there (./textsPlace; `opened`: `at` the middle of the view). */

@@ -15,7 +15,7 @@ import { oneNumbering } from "../../../../lib/steps/restraints";
 import { propertyColumns, type Cell, type Table, type TableColumn } from "../../../../lib/table";
 import { factor } from "../../../../lib/units";
 import type { Molecule3D } from "../store/types";
-import { sharesWithheld } from "../utils/molecule3d";
+import { sharesOf } from "../utils/molecule3d";
 import { heldList, rowAtSaid } from "./converged";
 import { copiesOf } from "./copies";
 import { calcFrame, compoundLetter, foundOf, frameMarks, frameXyz, framesOf, marksOf, nameOf, numberingOf } from "./entries";
@@ -35,9 +35,9 @@ export type TableRow = {
   from: string;
   /** In a conformer set: its energy above its compound's lowest, in kcal/mol - only among energies worked out the same way, and none where the set holds only a part of the compound's conformers (`partOf`). */
   above?: number;
-  /** Its share of its compound's conformers, from 0 to 1, where the step or the search that made the set gave one (`Molecule3D.shares`) - never worked out here: a share needs a temperature, and nothing says which. */
+  /** Its share of its compound's conformers, from 0 to 1, where its molecule's chip shows one, and the same (utils/molecule3d `sharesOf`): the one it was given, or else at room temperature. */
   share?: number;
-  /** It was given a share, which is not shown: copies of one conformer are among its compound's - or whether they are is still asked (`Molecule3D.mayHoldCopies`). */
+  /** It would have a share, which is not shown: copies of one conformer are among its compound's - or whether they are is still asked (`Molecule3D.mayHoldCopies`). */
   copies?: true | "ask";
   /** How many forms of it a conformer search found alike, where it said. */
   degeneracy?: number;
@@ -93,7 +93,7 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
     const done = energies?.filter((e, f) => !unfinished(f) && Number.isFinite(e)) ?? [];
     const lowest = holds === "conformers" && energies && !m.partOf && done.length ? Math.min(...done) : undefined;
     // (withheld for the copies among them, or while they are asked for: its column stays, empty - workflow/copies)
-    const given = m.shares?.length === n && !sharesWithheld({ ...m, mayHoldCopies: undefined }) ? m.shares : undefined;
+    const given = sharesOf({ ...m, mayHoldCopies: undefined });
     const shares = m.mayHoldCopies ? undefined : given;
     for (let f = m.path ? n - 1 : 0; f < n; f++) {
       const failed = unfinished(f);

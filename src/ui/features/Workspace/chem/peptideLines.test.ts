@@ -15,7 +15,7 @@ import type { Model } from "../store/types";
 import { structureOnClipboard } from "./fromClipboard";
 import { smilesArriving, withoutStereoOpen } from "./fromSmiles";
 import { identityOfDrawn } from "./identityOf";
-import type { PeptideReading } from "./resolve";
+import { resolve, type PeptideReading } from "./resolve";
 
 const style = styleOf(createWorkspaceDocument().getState().style);
 
@@ -46,6 +46,13 @@ const LINES: [string, string, string][] = [
   ["H-Glu(Cys-Gly-OH)-OH", "C10H17N3O6S", "RS"],
   ["pGlu-His-Pro-NH2", "C16H22N6O4", "SSS"],
   ["cyclo(-Gly-Pro-)", "C7H10N2O2", "S"],
+  // (its hyphens as print has them; and with its acid, the two formulas added)
+  ["Boc\u2010Ala\u2010OH", "C8H15NO4", "S"],
+  ["H\u2013D\u2013Phe\u2013OH", "C9H11NO2", "R"],
+  ["HCl.H-Phe-OMe", "C10H14ClNO2", "S"],
+  ["H-Phe-OMe.HCl", "C10H14ClNO2", "S"],
+  ["H-Phe-OMe TFA", "C12H14F3NO4", "S"],
+  ["H-Lys-OMe\u00b72HCl", "C7H18Cl2N2O2", "S"],
 ];
 
 describe("a peptide as chemists write it", () => {
@@ -74,5 +81,20 @@ describe("a peptide as chemists write it", () => {
       drawWordsOffered(store, 7, (at) => ({ ...at, within: { width: 800, height: 600 } }))!();
       expect(store.getState().quickAdd).toMatchObject({ typed: true, given: typed });
     }
+  });
+  it("in one-letter symbols, pasted alone, is words too, never a name Meno has not; what is a compound or a SMILES first is that", async () => {
+    const pasted = async (text: string) => {
+      await writeClipboard([{ flavor: "text", text }]);
+      return structureOnClipboard(style);
+    };
+    for (const line of ["RGD", "GGGG", "KLVFF", "GRGDSP"]) expect([line, await pasted(line)]).toEqual([line, null]);
+    expect((await pasted("CCCC"))!.atoms).toHaveLength(4);
+    // (one letter no atom's: a SMILES with a slip in it, as ever)
+    await expect(pasted("CCQ")).rejects.toThrow("Q is not an element");
+    await expect(pasted("aspirin")).rejects.toThrow("no compound by the name");
+  });
+  it("a residue bonded by its N and its other end, with print's hyphens, is the group it is with those typed", () => {
+    const typed = resolve("-Phe-OMe", "group").readings[0] as { label: string; formula: string };
+    expect(resolve("\u2011Phe\u2011OMe", "group").readings[0]).toMatchObject({ label: typed.label, formula: typed.formula });
   });
 });

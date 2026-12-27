@@ -13,14 +13,15 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { ImportedScheme } from "../document";
 import { style3dOf } from "../style3dOf";
 import type { Style3D } from "../../../../lib/chem/style3d";
-import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, poseOf, rowAbout, rowAfter, seenBounds, solidOf } from "./molecule3d";
+import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, rowAbout, rowAfter, solidOf } from "./molecule3d";
 import { openedAsStack } from "./stacks";
 import { greatest } from "../../../../lib/chem/lists";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { firstTurn } from "./firstTurn";
-import { chipsUnder } from "../workflow/selectionSet";
+import { chipsRoom, seenFrame as seenBox, type ChipsAround } from "../workflow/selectionSet";
+import { drawnIn } from "./chipsPlace";
 import { PX } from "../workflow/look";
-import type { Molecule3D, Turn3D } from "../store/types";
+import type { Molecule3D } from "../store/types";
 import type { ProcessedFileResult } from "./io";
 import { boxOf, takenOnPage } from "../chem/make3d";
 
@@ -86,25 +87,20 @@ const NOTES_HIGH = NOTES_MARK_PX * PX;
  * (`seen`, its atoms' bounds on the page): its frames chip under it, as
  * wide as it is (pageGl/liveChip), and the mark of its notes beside its top right corner (`notesOf`; what it was edited from). A place
  * found clear of its atoms alone was found over these: a TS's notes over
- * the chip of the molecule above it. `molecules`, those it stands among, in the frames `frames` shows: one superposed has under it the
- * chips of them all.
+ * the chip of the molecule above it. `around`: what it stands among - one superposed has the chips of them all, given with the first of
+ * them, where no drawing lies (workflow/selectionSet `chipsRoom`).
  */
-export function shownBeside(m: Molecule3D, seen: Box, style: Style3D, molecules: readonly Molecule3D[] = [], frames: Readonly<Record<number, number>> = {}): Box[] {
+export function shownBeside(m: Molecule3D, seen: Box, style: Style3D, around: ChipsAround = { molecules: [], frames: {}, turns: {}, drawn: () => false }): Box[] {
   const out: Box[] = [];
-  const chips = chipsUnder(m, molecules, frames);
-  if (chips.high) {
-    const half = Math.max(chips.wide / 2, (seen.x1 - seen.x0) / 2);
-    out.push({ x0: chips.x - half, x1: chips.x + half, y0: seen.y0 - chips.high, y1: seen.y0 });
-  }
+  const first = m.superposed && around.molecules.find((o) => o.superposed?.id === m.superposed!.id);
+  const chips = !first || first.id === m.id ? chipsRoom(m, seen, style, around) : null;
+  if (chips) out.push(chips);
   if (notesOf(m, solidOf(m, style), lookOf(m)).length || m.edited) out.push({ x0: seen.x1, x1: seen.x1 + NOTES_ROOM, y0: seen.y1 - NOTES_HIGH, y1: seen.y1 });
   return out;
 }
 
-/** A molecule in 3D's atoms' bounds on the page, turned as it is (`turn`), as a box. */
-function seenBox(m: Molecule3D, style: Style3D, turn?: Turn3D, frame?: number): Box {
-  const b = seenBounds(poseOf(m, solidOf(m, style), lookOf(m), turn, frame));
-  return { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY };
-}
+/** What the chips of `st`'s molecules in 3D stand among (`shownBeside`), its drawings' labels reaching as far as `labels`. */
+const chipsAround = (st: EditorState, labels: readonly Box[]): ChipsAround => ({ molecules: st.molecules3d, frames: st.frames3d, turns: st.turns3d, drawn: drawnIn(st.model, labels) });
 
 /** `st` without the cycles a thing may stand on (./conversationRooms `cycleRooms`): those round the point `at`, which the person put it at or where what it is made of lies; none given, all of them. */
 export const offCycles = (st: EditorState, at?: Pt): EditorState => ({ ...st, cycles: at ? st.cycles.filter((c) => cycleRooms({ cycles: [c] }, at).length) : [] });
@@ -114,7 +110,8 @@ export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
     { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selPushes: NONE },
     style,
   );
-  out.push(...labelBoxes(labelledPart(st.model), style));
+  const labels = labelBoxes(labelledPart(st.model), style);
+  out.push(...labels);
   // (and where renders under way will put what they make: render/renders)
   out.push(...(st.renderFrames ?? []));
   // (a catalytic cycle whole: what comes by itself lies neither on its circle nor in it)
@@ -124,7 +121,8 @@ export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
   for (const s of st.steps ?? []) out.push({ x0: s.x, y0: s.y - cardHighOf(s.kind), x1: s.x + CARD_W, y1: s.y });
   // (and what each molecule in 3D shows besides its atoms: its frames chip, its notes)
   const style3d = style3dOf(st);
-  for (const m of st.molecules3d) out.push(...shownBeside(m, seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]), style3d, st.molecules3d, st.frames3d));
+  const around = chipsAround(st, labels);
+  for (const m of st.molecules3d) out.push(...shownBeside(m, seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]), style3d, around));
   return out;
 }
 
@@ -139,9 +137,10 @@ export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
  */
 export function takenBy3d(st: EditorState, style: DrawingStyle, drawings: readonly { atoms: readonly number[]; part: Model }[]): Box[] {
   const style3d = style3dOf(st);
+  const around = chipsAround(st, st.molecules3d.some((m) => m.superposed) ? labelBoxes(labelledPart(st.model), style) : []);
   const solids = st.molecules3d.flatMap((m) => {
     const seen = seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]);
-    return [seen, ...shownBeside(m, seen, style3d, st.molecules3d, st.frames3d)];
+    return [seen, ...shownBeside(m, seen, style3d, around)];
   });
   // (words over an arrow in the lines they lie in by it, the arrows counted already)
   const captions = wordsAsLaid(st, editorLayoutOptions(style));

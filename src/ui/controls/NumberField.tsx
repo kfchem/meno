@@ -1,13 +1,9 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { DURATION, EASE } from "../theme/motion";
 import { KEPT_ON_LEAVING } from "./keptOnLeaving";
 import Takes from "./Takes";
+import { fadeBack, REFUSED_MS } from "./refused";
 import { askedFocus, escapeTakes, numberDraft, numberField, rangeOf, rangeSaid, setAsItGoes, takesSaid, type NumberEvent } from "./number";
-
-/** How long a refused number's field is marked, the number it went back to fading in. */
-const REFUSED_MS = 1600;
-
 
 /**
  * A number to type (docs/LOOK.md, Controls). While it is typed in it holds
@@ -71,7 +67,7 @@ export default function NumberField({
     const next = numberField({ ...draft, value }, e, range);
     setDraft(next);
     if (!Object.is(next.value, value)) onChange(next.value);
-    if (next.refused) field.current?.animate?.([{ opacity: 0.2 }, { opacity: 1 }], { duration: DURATION.base * 1000, easing: `cubic-bezier(${EASE.join(",")})` });
+    if (next.refused) fadeBack(field.current);
   };
   // (gone while being typed in - its card or menu closed: what was typed set as leaving it sets it. WebView2 says the field
   // was left as it goes, WebKit not always: so that both set it alike)

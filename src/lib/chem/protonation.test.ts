@@ -55,14 +55,14 @@ describe("each site in each of its forms, by the formula and charge of the molec
     ]);
   });
 
-  it("a nitrene and its nitrenium, its two electrons paired or not; an amine's radical is an amine still", () => {
+  it("a nitrene and its nitrenium, its two electrons paired or not; an aminyl, and with an H more the amine's radical cation", () => {
     const named = (el: string, radical: "singlet" | "doublet" | "triplet", more: ProtonAtom[] = []) => {
       const atoms: ProtonAtom[] = [{ el: "N", radical }, { el }, ...more];
       const [site] = protonationSites(atoms, atoms.slice(1).map((_, k) => ({ a1: 0, a2: k + 1, order: 1 })), label(atoms));
       return [site.title, ...site.forms.map((f) => `${f.name}: ${f.where}`)];
     };
     for (const radical of ["singlet", "triplet"] as const) expect(named("C", radical)).toEqual(["Nitrene", "Nitrenium: H on N1", "Nitrene: no H"]);
-    expect(named("C", "doublet")).toEqual(["Amine", "Ammonium: 2 H on N1", "Amine: H on N1"]);
+    expect(named("C", "doublet")).toEqual(["Aminyl", "Amine radical cation: 2 H on N1", "Aminyl: H on N1"]);
   });
 
   it("a ring nitrogen and its pyridinium", () => {

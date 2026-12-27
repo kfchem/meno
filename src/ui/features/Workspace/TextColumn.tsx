@@ -10,6 +10,9 @@ import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { exists } from "@tauri-apps/plugin-fs";
 import { writeDocument } from "../../../lib/io/writeDocument";
 import TextBody from "../TextEditor";
+import Takes from "../../controls/Takes";
+import { takesSaid } from "../../controls/number";
+import { useRefused } from "../../controls/refused";
 import { columnText, markdownReaderOf, setShowsSource, useShowsSource } from "../TextEditor/columnText";
 import MarkdownBody from "../TextEditor/MarkdownBody";
 import { DURATION, EASE_SLIDE, FADE } from "../../theme/motion";
@@ -1148,7 +1151,7 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
  * for a page to go to; a double-click makes the pages as wide as the
  * column again.
  */
-function PageNumber({ pages, over }: { pages: number; over: boolean }) {
+export function PageNumber({ pages, over }: { pages: number; over: boolean }) {
   const store = useEditorStore();
   const reader = readerOf(store);
   const [page, setPage] = useState(reader.page);
@@ -1171,24 +1174,38 @@ function PageNumber({ pages, over }: { pages: number; over: boolean }) {
   const click = useRef<number | null>(null);
   useEffect(() => () => void (click.current != null && window.clearTimeout(click.current)), []);
   const shown = over || moving || asking != null;
+  const field = useRef<HTMLInputElement>(null);
+  const [refused, refuse] = useRefused(field);
   const go = () => {
     const n = Number.parseInt(asking ?? "", 10);
-    if (Number.isFinite(n)) reader.goTo(Math.min(Math.max(1, n), pages) - 1);
-    setAsking(null);
+    if (n >= 1 && n <= pages) {
+      reader.goTo(n - 1);
+      setAsking(null);
+      return;
+    }
+    // (no page of these: back to the one shown, to be typed over)
+    flushSync(() => setAsking(String(reader.page + 1)));
+    field.current?.select();
+    refuse(true);
   };
   return (
     <div
-      className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-gh-line bg-white/85 backdrop-blur shadow-sm text-[11px] leading-[22px] tabular-nums text-gh-black whitespace-nowrap select-none transition-opacity duration-150 ease-meno"
+      className={clsx("absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border bg-white/85 backdrop-blur shadow-sm text-[11px] leading-[22px] tabular-nums text-gh-black whitespace-nowrap select-none transition-[opacity,border-color] duration-150 ease-meno", refused && asking != null ? "border-accel-accent" : "border-gh-line")}
       style={{ opacity: shown ? 1 : 0, pointerEvents: shown ? undefined : "none" }}
     >
       {asking != null ? (
         <span className="flex items-center px-2.5">
           <input
+            ref={field}
             autoFocus
             aria-label="Go to page"
+            aria-invalid={refused || undefined}
             inputMode="numeric"
             value={asking}
-            onChange={(e) => setAsking(e.target.value.replace(/[^0-9]/g, ""))}
+            onChange={(e) => {
+              refuse(false);
+              setAsking(e.target.value.replace(/[^0-9]/g, ""));
+            }}
             onFocus={(e) => e.target.select()}
             onKeyDown={(e) => {
               if (e.key === "Enter") go();
@@ -1222,6 +1239,7 @@ function PageNumber({ pages, over }: { pages: number; over: boolean }) {
           {page + 1} <span className="text-gh-gray">/ {pages}</span>
         </button>
       )}
+      <Takes field={field} refused={refused && asking != null} said={takesSaid({ min: 1, max: pages, whole: true })} />
     </div>
   );
 }

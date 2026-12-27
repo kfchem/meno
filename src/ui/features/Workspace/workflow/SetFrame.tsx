@@ -3,6 +3,7 @@ import type { WorkflowSet } from "../store/types";
 import type { ChartPoint } from "../../../../lib/chart";
 import type { DiagramLevel } from "../../../../lib/energyDiagram";
 import { CHART_PX, NAME_DOWN, SET_PAD, PX, TABLE_PX, tableBodyPx } from "./look";
+import { OPEN_TABLE } from "./heldView";
 import { ChartBody, DiagramBody, NumberBody, TableBody } from "./ValueBody";
 
 export type SetFrameProps = {
@@ -42,7 +43,7 @@ export default function SetFrame(p: SetFrameProps) {
           className="absolute h-6 rounded-md px-2 text-xs leading-4 text-gh-black bg-white ring-1 ring-gh-line transition-colors duration-150 ease-meno hover:bg-gh-base"
           style={{ right: SET_PAD / PX, top: NAME_DOWN / PX - 12 }}
         >
-          Open as a table
+          {OPEN_TABLE}
         </button>
       )}
       {/* (structures drawn held in the set: how many, and that they are on no page - none of them drawn yet) */}

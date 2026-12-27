@@ -3143,6 +3143,15 @@ below).
   drawn is shown while its atom in the drawing is pointed at. Pictures and
   renders are drawn so too; in a film through their frames, where they come
   apart and together, all are.
+- **Where its chips are**: its own under the lowest of its structures,
+  theirs in a column under it. Where an atom, a bond or a label of a
+  drawing lies there, all of them stand right of the structures, left of
+  them or over them, the first of these that is clear of the drawings
+  (`utils/chipsPlace`), and under them again as soon as nothing is in the
+  way. They go there eased, while the structures or the drawing are still
+  being dragged. What finds a free place on the page, and the frame round
+  what is selected, read the same place (`workflow/selectionSet`
+  `chipsRoom`).
 - **Its chip**, under the lowest of them, says the RMSD and over how many
   atoms - for chains, over the alpha carbons kept - and for three or more,
   from the least to the most. Clicked, it has a row for each by its
@@ -4040,7 +4049,8 @@ no plugin asked (`chem/protonate.ts`). Pure logic in
     a hydrazone's); an amine (a nitrogen with single bonds only, outside a
     flat ring, and not an amide's, a sulfonamide's, a nitro group's, nor
     an amino group a cyclic amidine holds), called a nitrene, and with its
-    hydrogen a nitrenium, where it has two electrons in no bond. A ring drawn with an imine on
+    hydrogen a nitrenium, where it has two electrons in no bond, and an aminyl,
+    with a hydrogen more the amine's radical cation, where it has one. A ring drawn with an imine on
     it - cytosine's or 2-aminothiazole's imino tautomer - is the same ring
     as drawn with its amine. Two sites that would move the
     hydrogens of one atom are one, their forms found together: a

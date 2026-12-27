@@ -116,6 +116,48 @@ describe("a line of residues", () => {
   });
 });
 
+describe("a line copied out of a page, and one with its acid", () => {
+  it("is read with the hyphens print has as with those typed: the hyphen, the one no line breaks at, the figure and the en dash, the minus", () => {
+    for (const [typed] of KNOWN) for (const dash of ["\u2010", "\u2011", "\u2012", "\u2013", "\u2212"]) expect(peptideRead(typed.replace(/-/g, dash)), typed).toEqual(peptideRead(typed));
+    // (no other dash)
+    expect(peptideRead("Ala\u2014Gly")).toBeNull();
+  });
+
+  // (by hand: the line's formula and the acid's; how many N have an H more, and their anions)
+  it.each<[string, string, string, string]>([
+    ["H-Phe-OMe.HCl", "H-Phe-OMe\u00b7HCl", "C10H14ClNO2", "1 [Cl-]"],
+    ["HCl.H-Phe-OMe", "H-Phe-OMe\u00b7HCl", "C10H14ClNO2", "1 [Cl-]"],
+    ["HCl \u00b7 H\u2010Phe\u2010OMe", "H-Phe-OMe\u00b7HCl", "C10H14ClNO2", "1 [Cl-]"],
+    ["H-Phe-OMe hbr", "H-Phe-OMe\u00b7HBr", "C10H14BrNO2", "1 [Br-]"],
+    ["H-Phe-OMe TFA", "H-Phe-OMe\u00b7TFA", "C12H14F3NO4", "1 [O-]C(=O)C(F)(F)F"],
+    ["H-Phe-OMe TFA salt", "H-Phe-OMe\u00b7TFA", "C12H14F3NO4", "1 [O-]C(=O)C(F)(F)F"],
+    ["H-Gly-OEt.p-TsOH", "H-Gly-OEt\u00b7TsOH", "C11H17NO5S", "1 CC1=CC=C(C=C1)S(=O)(=O)[O-]"],
+    ["H-Pro-NH2.HOAc", "H-Pro-NH2\u00b7AcOH", "C7H14N2O3", "1 CC(=O)[O-]"],
+    ["H-Lys-OMe.2HCl", "H-Lys-OMe\u00b72HCl", "C7H18Cl2N2O2", "2 [Cl-].[Cl-]"],
+    ["2 HCl.H-His-OMe", "H-His-OMe\u00b72HCl", "C7H13Cl2N3O2", "2 [Cl-].[Cl-]"],
+    ["H-Arg-OMe.2HCl", "H-Arg-OMe\u00b72HCl", "C7H18Cl2N4O2", "2 [Cl-].[Cl-]"],
+    ["H-Arg(Pbf)-OMe.HCl", "H-Arg(Pbf)-OMe\u00b7HCl", "C20H33ClN4O5S", "1 [Cl-]"],
+    ["H-Lys(Boc)-OMe.HCl", "H-Lys(Boc)-OMe\u00b7HCl", "C12H25ClN2O4", "1 [Cl-]"],
+    // (which of two N has the H is not said: the acid whole beside it)
+    ["H-Lys-OH.HCl", "H-Lys-OH\u00b7HCl", "C6H15ClN2O2", "0 Cl"],
+    ["H-Arg-OMe TFA", "H-Arg-OMe\u00b7TFA", "C9H17F3N4O4", "0 OC(=O)C(F)(F)F"],
+  ])("%s is %s, %s: %s", (typed, line, sum, acids) => {
+    const r = read(typed);
+    expect([r.line, formula(r.smiles)]).toEqual([line, sum]);
+    const [taken, beside] = acids.split(" ");
+    expect((r.smiles.match(/\[NH?\d?\+\]/g) ?? []).length).toBe(Number(taken));
+    expect(r.smiles.endsWith(`.${beside}`)).toBe(true);
+  });
+
+  it("is refused, and why is said, with more acid than it takes up, or none it can; and an acid it does not know is no part of it", () => {
+    expect(problem("Boc-Ala-OH.HCl")).toBe("Boc-Ala-OH has no N that takes up HCl");
+    expect(problem("Ac-Trp-NH2.HCl")).toBe("Ac-Trp-NH2 has no N that takes up HCl");
+    expect(problem("H-Phe-OMe.2HCl")).toBe("H-Phe-OMe takes up 1 HCl at most");
+    expect(problem("H-Phe-OMe.H2O")).toBe("OMe.H2O is neither a residue nor a group Meno knows");
+    expect(["Ala.HCl", "HCl", "HCl.Et3N", "TFA salt"].map((t) => peptideRead(t))).toEqual([null, null, null, null]);
+  });
+});
+
 describe("a line in one-letter symbols", () => {
   it("is each letter's residue, from two on", () => {
     const four = peptideOfLetters("GGGG");

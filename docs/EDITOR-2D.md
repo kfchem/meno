@@ -1606,6 +1606,21 @@ Clean-up lays it, so that Clean-up after it moves nothing; one step to undo.
   them, and the line is a click or an arrow key away (`fieldRows` `first`).
   Beside a SMILES it is offered from four letters on, so that no row
   comes and goes at the CC every SMILES begins with.
+- *Copied out of a PDF*, a line's hyphens are often others: the hyphen U+2010,
+  the one no line breaks at, the figure dash, the en dash and the minus are
+  each read as "-" (`hyphened`), in a line and in a residue's group
+  (-Phe-OMe).
+- *With its acid* (lib/chem/peptideSalt), before the line or after it with a dot
+  between them, or after it with a space - HCl.H-Phe-OMe, H-Phe-OMe·HCl,
+  H-Lys-OMe·2HCl, H-Phe-OMe TFA (salt) -, it is their salt: an ammonium, an
+  imidazolium or a guanidinium, and the anions beside it. The acids are HCl,
+  HBr, TFA, AcOH, TsOH and MsOH. Written with fewer of the acid than it has N
+  that take one up (H-Lys-OH·HCl), which N does is not said, and the acid
+  stands beside it whole; with more, or with no such N (Boc-Ala-OH·HCl), it is
+  refused, and why is said.
+- *Pasted alone* a line is words, one in one-letter symbols too (RGD, GGGG)
+  where it is nothing else; *Draw as structure* on their menu draws it. One with a
+  single letter in it that is no atom's (CCQ) is a SMILES with a slip in it.
 - A hyphen after the last residue, while the line is typed, is passed over. A
   line is put down on its own, never joined to the atom the field is aimed at.
   An S-S bond is drawn between the two S after it is put down.
@@ -2996,7 +3011,18 @@ V, as everywhere, and the same from the menus.
   spreadsheet gives one of its cells too -; a picture with none of these - a
   screenshot -, a picture on the page; and other text, words on the page.
   What goes on as a table or as words has its middle where the paste goes, is
-  selected, and is one step (utils/textOnPage). A text that lists structures
+  selected, and is one step (utils/textOnPage). Words with a line wider than
+  a page has room for go into lines (utils/pastedLines): they are given a
+  width, their own as one their edge is dragged to (*Text*), the lines they
+  were copied with kept, and their letters stay one text. It is that of the
+  slide or the print frame the paste goes in, a slide's margin in from its
+  sides (`SLIDE_MARGIN`) - of a journal's column, its whole width -, the
+  narrowest of several; elsewhere a journal's single column, 84 mm, or what
+  is seen of the page, that margin in, where that is narrower. In a slide or
+  a print frame they lie between its sides, and between its top and its
+  bottom, or from the top down where they are higher than it. Words whose
+  every line fits have no width, and stay where they were put, as do a
+  table, words typed, and the coordinates' text kept as words. A text that lists structures
   goes on as neither, and the paste says that it holds none it reads: a
   SMILES first on every line, alone or before a name, or a column headed
   SMILES whose first value reads as one. A number after the SMILES on each
@@ -5996,7 +6022,8 @@ All hover-based, as above.
     and kept nowhere else (`numberedFrom`): the lowest among the
     numbers under its compounds, a letter aside - 5 after 5, 6, 7, and still 5 with a
     compound added before them as yet without one - and 1 where it has
-    none. So it is kept as the numbers are, saved with them, and a
+    none; a cycle that has none, beside compounds of the page that have, is
+    offered the first number after theirs. So it is kept as the numbers are, saved with them, and a
     scheme numbered from 5 is offered 5 when asked again; asked from 1,
     its numbers are written anew where they stand, 1, 2, 3.
   - **Numbers in words** (`utils/mentions`, `lib/chem/compoundMentions`):

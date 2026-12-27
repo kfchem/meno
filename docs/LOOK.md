@@ -290,7 +290,11 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   `accel-accent`. As long as a number's field has that border, here or
   where another is typed (a size, a first number, corners), what it takes
   stands under it in one short line - *A whole number from 1 to 100* - and
-  goes with it (`ui/controls/Takes`); no word of why.
+  goes with it (`ui/controls/Takes`); no word of why. So too the fields of
+  their own (`ui/controls/refused`): a number of a drawing style and a
+  colour's red, green and blue, which the page follows as they are typed and
+  which go back to what they were before; the page to go to and a
+  measurement's value, which stay open.
 
 Each is reachable by keyboard and shows focus with an `accel-base` border.
 

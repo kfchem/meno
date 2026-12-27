@@ -39,6 +39,7 @@ import { CAPTION_LINE, captionPlace, captionPlaces, captionSet, keptWords, marks
 import { LABEL_TYPEFACES } from "../../../../lib/chem/styleFields";
 import { typefaceRead } from "../../../fonts/typefaces";
 import { faceFor } from "../utils/wordsFont";
+import { wholeInFrame, wordsInFrame } from "../utils/wordsInFrame";
 import type { TextTypeface } from "../../TextEditor/textMenu";
 import { IS_MAC, plusOrEquals } from "../../../../lib/doc/shortcuts";
 import { fontStack, labelSetOf, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
@@ -177,7 +178,14 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   const beyond = !caption ? edit.beyond : undefined;
   // (the words of a cycle's arrow, written again: their side facing its end kept the gap clear of it as they grow or shrink, any move by hand kept)
   const [byArrow] = useState(() => (caption?.branch ? branchOpened(store.getState().cycles, caption, styleOf(store.getState().docStyle)) : null));
-  const at = corner ? { x: corner.x + laid.halfW, y: corner.y - laid.halfH } : lying && (caption?.arrow != null || breaks) ? { x: lying.x, y: lying.y } : left && caption ? { x: caption.x, y: caption.y } : tied ? writtenPlace(tied, { w: laid.halfW, h: laid.halfH }) : byArrow ? byArrow({ w: laid.halfW, h: laid.halfH }) : beyond ? wordsBeyond(beyond, { w: laid.halfW, h: laid.halfH }, beyond.clear) : top != null ? { x: opened.x, y: top - laid.halfH } : opened;
+  // (words of the page's own, in a conversation's frame: kept inside it as they grow, half a letter from its sides - unless they lay over one as they were opened)
+  const [framed] = useState(() => {
+    if (!caption) return !edit.of && !edit.branch;
+    const { halfW, halfH } = wordsSet(caption, opts, labelSetOf(opts));
+    return caption.arrow == null && wholeInFrame(store.getState(), { x0: caption.x - halfW, y0: caption.y - halfH, x1: caption.x + halfW, y1: caption.y + halfH });
+  });
+  const inFrame = (half: { w: number; h: number }) => (framed ? wordsInFrame(store.getState(), opened, half, opts.fontPx / 2) : opened);
+  const at = corner ? { x: corner.x + laid.halfW, y: corner.y - laid.halfH } : lying && (caption?.arrow != null || breaks) ? { x: lying.x, y: lying.y } : left && caption ? { x: caption.x, y: caption.y } : tied ? writtenPlace(tied, { w: laid.halfW, h: laid.halfH }) : byArrow ? byArrow({ w: laid.halfW, h: laid.halfH }) : beyond ? wordsBeyond(beyond, { w: laid.halfW, h: laid.halfH }, beyond.clear) : top != null ? { x: opened.x, y: top - laid.halfH } : inFrame({ w: laid.halfW, h: laid.halfH });
   // (without what the IME has so far: in lines of their own, where those stand)
   const before = c ? lies(text, marks) : lying;
   const stood = before?.breaks ? before : at;
@@ -253,9 +261,10 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
           const placed = edit.beyond
             ? { ...wordsBeyond(edit.beyond, half(text), edit.beyond.clear), arrow: undefined }
             : captionPlace(edit.at, half(text), edit.of ? [] : s.arrows, opts.fontPx, others, seenArrow(s, opts));
+          const { x, y } = placed.arrow == null && !edit.beyond ? inFrame(half(text)) : placed;
           // (typed at a new arrow, its words; typed where an arrow with none sets its words, that arrow's: `branchTyped`)
           const branch = edit.of || placed.arrow != null ? null : branchTyped(s.cycles, s.captions, edit.branch, placed, half(text));
-          still = s.addCaption(text, placed.x, placed.y, placed.arrow, undefined, undefined, undefined, { size: own, marks: kept, ...(face ? { font: face } : {}), ...(edit.of ? { of: edit.of } : branch ? { branch } : {}) });
+          still = s.addCaption(text, x, y, placed.arrow, undefined, undefined, undefined, { size: own, marks: kept, ...(face ? { font: face } : {}), ...(edit.of ? { of: edit.of } : branch ? { branch } : {}) });
         }
       } else if (!text.trim() && !(grid && !caption?.text.trim())) {
         // (all their letters taken away - not a table that had none as it was opened, which stays as it was put down)
@@ -265,7 +274,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
         // (over an arrow: kept clear of it as it grows or shrinks; a box, its top where it was)
         const arrow = caption.arrow != null ? s.arrows.find((a) => a.id === caption.arrow) : undefined;
         const placed = arrow ? captionPlace({ x: caption.x, y: caption.y }, half(text), [arrow], opts.fontPx, others, seenArrow(s, opts)) : null;
-        const y = corner ? { x: corner.x + half(text).w, y: corner.y - half(text).h } : tied ? writtenPlace(tied, half(text)) : byArrow ? byArrow(half(text)) : top != null ? { y: top - half(text).h } : {};
+        const into = inFrame(half(text));
+        const y = corner ? { x: corner.x + half(text).w, y: corner.y - half(text).h } : tied ? writtenPlace(tied, half(text)) : byArrow ? byArrow(half(text)) : top != null ? { y: top - half(text).h } : into === opened ? {} : into;
         s.updateCaption(edit.id, { text, marks: kept, size: own ?? null, ...(face !== undefined ? { font: face } : {}), ...(placed ? { x: placed.x, y: placed.y, arrow: placed.arrow ?? null } : y) });
       }
     }

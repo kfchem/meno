@@ -119,6 +119,23 @@ describe("a reaction drawn beside a catalytic cycle", () => {
     return { ...e, of };
   };
 
+  it("numbered 1 and 2, has the cycle with no numbers start at 3, and still where its own start once it has them; a name of a compound's own is no number", () => {
+    const e = beside();
+    const from = () => numberedFrom(e.doc.getState(), { cycle: e.cycle() });
+    expect(from()).toBe(1);
+    e.st().numberCompounds([900]);
+    expect(from()).toBe(3);
+    const second = e.st().captions.find((c) => c.text === "2")!;
+    e.st().updateCaption(second.id, { text: "S7" });
+    expect(from()).toBe(2);
+    e.st().updateCaption(second.id, { text: "4b" });
+    expect(from()).toBe(5);
+    e.st().numberCompounds({ cycle: e.cycle() }, 5);
+    expect(from()).toBe(5);
+    e.st().numberCompounds([900], 11);
+    expect(from()).toBe(5);
+  });
+
   it("is numbered without the cycle's compounds, and the cycle without the reaction's", () => {
     const e = beside();
     e.st().numberCompounds([900]);

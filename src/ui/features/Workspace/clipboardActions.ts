@@ -1,6 +1,7 @@
 import { unpointedPaste } from "./utils/arrivalPlace";
 import { putAndShown, putPointed } from "./utils/arrivalView";
-import { putPictures, putWords } from "./utils/putRows";
+import { putPasted, putPictures } from "./utils/putRows";
+import type { Box } from "./utils/extent";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
@@ -149,6 +150,8 @@ export function useClipboardActions(
   works?: (at: string) => void,
   /** The workspace's tab, whose notices what a copy lacks is said in: none given, the one in front. */
   tab?: string,
+  /** What is seen of the page, beside the column: a long text goes into lines no wider (utils/pastedLines). */
+  seen?: () => Box | null,
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -387,7 +390,7 @@ export function useClipboardActions(
           const onPage = (words: Exclude<TextPut, { why: string }>) => {
             pastes.current = now;
             const st = store.getState();
-            const id = putWords(store, words, unpointed ? place : at, unpointed);
+            const id = putPasted(store, words, unpointed ? place : at, unpointed, seen?.());
             st.clearSel();
             st.selectCaptions([id]);
           };
@@ -434,7 +437,7 @@ export function useClipboardActions(
         made();
       }
     },
-    [busy, store, onError, openFiles, onCoordinates, laying],
+    [busy, store, onError, openFiles, onCoordinates, laying, seen],
   );
 
   /** Puts `items`, with no picture to wait for, on the clipboard: a copy begun before and still being made writes nothing over them. */
