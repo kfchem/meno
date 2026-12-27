@@ -287,6 +287,25 @@ export function tailTaken(a: LaidArrow, p: P, how: EndTaken): ArrowPlace {
   return arrowOfLines({ line: [turnedTo(rest[0], p, how), ...rest], branches: lines.branches });
 }
 
+/**
+ * An arrow that turns, with one head, its point taken to the pointer at `p` -
+ * or its tail: only the arm that ends there turns and grows, about the corner
+ * it comes from, as long as it is pulled; every corner, and the other end,
+ * stays where it is. The arm keeps the way it ran, near that - so that a right
+ * angle stays one, whichever way it lies - and else goes in steps of 15
+ * degrees.
+ */
+export function armTaken(a: LaidArrow, end: "head" | "tail", p: P, how: EndTaken): ArrowPlace {
+  const { line, branches } = arrowLines(a);
+  const points = end === "head" ? line : [...line].reverse();
+  const n = points.length;
+  const corner = points[n - 2];
+  const ran = unit(corner, points[n - 1]);
+  const keeps = !how.free && dot(ran, unit(corner, p)) >= Math.cos(ARROW_STEP / 2);
+  const now = [...points.slice(0, n - 1), keeps ? on(corner, ran, Math.max(how.shortest, dist(corner, p))) : turnedTo(corner, p, how)];
+  return arrowOfLines({ line: end === "head" ? now : now.reverse(), branches });
+}
+
 /** The arrow with branch k leaving its line at the point nearest the pointer at `p` - no nearer either end of the line than `shortest`; where another leaves it, near that - its point where it is, and its first stretch the way it ran. */
 export function leaveTaken(a: LaidArrow, k: number, p: P, { near, shortest }: EndTaken): ArrowPlace {
   const lines = arrowLines(a);

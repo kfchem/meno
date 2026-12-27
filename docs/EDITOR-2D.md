@@ -5539,7 +5539,8 @@ All hover-based, as above.
   the pointer, or from its menu. The arrow under the pointer shows a handle
   at each end: dragged, that end goes where the pointer goes and the other
   stays, its direction in steps of 15 degrees, as a bond's, or freely after
-  a pause - one undo step. An arrow sets its own line and head, as above.
+  a pause - one undo step. Of an arrow that turns, only the arm that ends
+  there goes (*Corners*, below). An arrow sets its own line and head, as above.
   They come from an RXN file too, and are saved - as an RXN file - copied
   and in an exported picture: docs/CTFILE.md, "Reaction schemes".)
 - **Arrows** (the maintainer, 2026-10-12: one arrow, a reaction's and any
@@ -5660,16 +5661,25 @@ All hover-based, as above.
     arrow lies); a corner let go in line
     with what is either side of it is taken away; *Straighten* in its menu takes them
     all away. A corner is kept as a share along the arrow and a distance
-    across it, so that it goes with the arrow as it is moved, drawn out by
-    an end or grown by its words. Words put by it go over its longest
+    across it, so that it goes with the arrow as it is moved. An end
+    dragged takes its own arm alone - the stretch from the corner nearest
+    it - as long as it is pulled, and every corner stays where it is: the
+    arm keeps the way it ran while the pointer is within 7.5 degrees of
+    that, so that a right angle stays one, and else goes in steps of 15
+    degrees, or freely after a pause (`lib/chem/arrowBranches`
+    `armTaken`). Words put by an arrow go over its longest
     stretch. While an end or a corner is dragged, the arrow is drawn going
     over to each place it snaps to - an end's 15-degree steps (0, 90, 180 and 270 among them), a corner's
     level and plumb - as a bond moved is, never jumping there
-    (`utils/arrowGlide`). Words already by it go with the point of its line they are
-    by, as a corner is made, moved or taken away, or an end is drawn
-    out. They keep the same share of the way along the line, and the
+    (`utils/arrowGlide`), and a corner that stays is still. Words over the
+    middle of an arm go with that arm, as clear of it whichever way it
+    turns, and those beyond them as far from them (`utils/arrowArms`
+    `carriedByArms`). Words by no arm's middle, or by an arm a corner now
+    parts, go with the point of the line they are
+    by. They keep the same share of the way along the line, and the
     same distance from that point, measured along and across its
-    tail-to-point line.
+    tail-to-point line. All of it is worked out from the arrow as it was
+    taken hold of (`ArrowHeld`): brought back, all is where it was.
   - **Drawn from point to point**: pressed on Quick Add's arrow and dragged,
     from where Quick Add was opened to where the pointer is let go - in
     steps of 15 degrees, as a bond's, or freely after a pause - as one
@@ -6434,12 +6444,26 @@ All hover-based, as above.
       room as they are written. A copy's pictures, an exported file and a
       picture of a part of the page have the lines the page has.
     - *Whose.* Words by an arrow nearer level than upright; by an upright
-      one they are as they were typed. Words of a bent arrow go by its
-      longest stretch: on one line, past the ends of it where nothing
-      stands, up to twelve ems, and else in lines clear of its other
-      stretches, all of them on the side they were put. An equilibrium's
+      one they are as they were typed. An equilibrium's
       go by its middle. Words made a width by hand keep it, all on the side
       they were put; a catalytic cycle sets its own.
+    - *By an arrow with corners* (`utils/arrowArms` `laidByArms`): the
+      arrow is drawn as it was made, never drawn out for them, and its line
+      never runs through them. They stand beside the arm - the straight
+      stretch - whose middle they are over, whichever way it runs, all of
+      them on the side they were put, half an em clear of it: on one line,
+      as long as the arm or past its ends where nothing stands, up to
+      twelve ems - beside an arm nearer upright than level, as they were
+      typed -, and else in as few lines as there is room for between its
+      other arms and what stands near, moved along the arm within its
+      middle third where that takes fewer. Where they have no room there,
+      they go by the next longest arm that has it, on the same side of the
+      line before the other. An arm bent once more leaves them where they
+      are while the line is clear of them by a quarter of an em; then they
+      go by the longer of the two arms. They go over to another arm, or
+      into other lines, eased, and with their arm by the frame; let go,
+      they stand as they stood in the hand. Words a selection moved off the
+      middle of every arm stay there while the line is clear of them.
     - While they stand on its middle part (the maintainer, 2026-12-02), the
       middle third of its length: words whose middle stands within a sixth
       of that either way of the arrow's middle (`lib/chem/captions`

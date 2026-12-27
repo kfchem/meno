@@ -298,7 +298,9 @@ function useRelaid(c: InLines, out: number, aside: number, laid: Laid, opts: Lay
     const p = captionPlaces(c.text, 0, 0, fs, own, c.width, c.align, c.marks, wordsLineEms(c), w.c.breaks, w.c.apart);
     return p.at.map((a) => ({ x: a.x + w.aside, y: p.lines[a.line].y + w.out }));
   };
-  const same = (now.c.breaks ?? []).join() === (c.breaks ?? []).join() && now.c.apart?.over === c.apart?.over && now.out === out && now.aside === aside;
+  // (by an arm of their arrow, as before: they go with it as it goes, by the frame)
+  const led = c.by != null && now.c.by === c.by;
+  const same = (now.c.breaks ?? []).join() === (c.breaks ?? []).join() && now.c.apart?.over === c.apart?.over && (led || (now.out === out && now.aside === aside));
   if (now.c !== c || !same) {
     // (the same words set in other lines: from where they are drawn; written anew, or their size or marks changed: there at once)
     const again = !same && now.c.text === c.text && now.c.size === c.size && now.c.width === c.width;

@@ -1555,8 +1555,8 @@ export const createModelSlice = (
     doc.edit("remove arrow head", (d) => ops.removeArrowHead(d, id, head));
   },
 
-  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>) => {
-    doc.edit("move arrow", (d) => ops.updateArrow(d, id, patch, wordsBy), gesture ? gestureStep(`arrow:${id}:${gesture}`) : { coalesceKey: `arrow:${id}:` });
+  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>, held?: ops.ArrowHeld) => {
+    doc.edit("move arrow", (d) => ops.updateArrow(d, id, patch, wordsBy, held), gesture ? gestureStep(`arrow:${id}:${gesture}`) : { coalesceKey: `arrow:${id}:` });
   },
 
   moveArrowAlone: (id: number, at: { x: number; y: number }, links: ReadonlyMap<number, number | null>, gesture: string) => {

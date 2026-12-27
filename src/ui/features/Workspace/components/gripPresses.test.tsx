@@ -11,6 +11,8 @@ import { longPressMs } from "../longPress";
 import Arrows2D from "./Arrows2D";
 import Captions2D from "./Captions2D";
 import { wordsTyped } from "../utils/wordsTyped";
+import { cornerAt } from "../../../../lib/chem/reactionArrow";
+import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 
 // A grip that lies on its thing takes a drag only: a click there, one with Ctrl (a Command key on a Mac) and a long press are the
 // thing's, as anywhere else on it. Pressed through the real components: every handle of a reaction arrow - its ends, its middle, a
@@ -182,6 +184,34 @@ const ARROWS: [string, number, (st: () => Store) => void][] = [
     },
   ],
 ];
+
+describe("an end of an arrow that turns, dragged", () => {
+  it("takes its own arm alone: the corner and the other end stay, a right angle stays one, and the words over it are its, as long as it is", async () => {
+    const { doc, st, grips, press, move, up } = await page((s) => {
+      // (down, and then level: tail (-6, 5), corner (-6, 1), point (6, 1))
+      const id = s().addArrowBetween({ x: -6, y: 5 }, { x: 6, y: 1 });
+      s().updateArrow(id, { corners: [cornerAt({ x: -6, y: 5 }, { x: 6, y: 1 }, { x: -6, y: 1 })] });
+      s().addCaption("THF", 0, 2, id);
+      s().setHoveredArrow(id);
+    });
+    const line = () => arrowPoints(st().arrows[0]);
+    const near = (p: P, q: P) => expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeLessThan(1e-6);
+    near(line()[1], { x: -6, y: 1 });
+    const head = grips(isHandle).find((p) => Math.hypot(p.x - 6, p.y - 1) < 1e-3)!;
+    await press(isHandle, head);
+    await move({ x: 4, y: 1.1 });
+    await move({ x: -0.5, y: 1.2 });
+    await up({ x: -0.5, y: 1.2 });
+    near(line()[0], { x: -6, y: 5 });
+    near(line()[1], { x: -6, y: 1 });
+    near(line()[2], { x: -6 + Math.hypot(5.5, 0.2), y: 1 });
+    // (over the arm's middle, as far off it as they were)
+    near(st().captions[0], { x: -6 + Math.hypot(5.5, 0.2) / 2, y: 2 });
+    await act(async () => doc.undo());
+    near(line()[2], { x: 6, y: 1 });
+    near(st().captions[0], { x: 0, y: 2 });
+  });
+});
 
 describe.each(ARROWS)("the handles of an arrow, %s", (_, least, put) => {
   it("clicked, select it, alone; nothing of it changed and no step made", async () => {

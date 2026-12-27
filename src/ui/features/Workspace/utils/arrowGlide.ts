@@ -20,12 +20,13 @@ export const poseOf = (a: Pose): Pose => ({ x: a.x, y: a.y, angle: a.angle, leng
 /**
  * `was` a step of `dt` seconds on towards `to`, as a bond moved goes (`follow`, TAU.quick) - the
  * direction the shorter way round, each corner from where it was (one made or taken away, at
- * once) - or none, where it is there. One with several heads, point by
- * point of its lines, so that what stays is still: from having a corner
- * where the line ran straight, or to running straight where it had one.
+ * once) - or none, where it is there. One with several heads, or that
+ * turns as often as it did, point by point of its lines, so that what stays
+ * is still: with several, from having a corner where the line ran straight,
+ * or to running straight where it had one.
  */
 export function glidden(was: Pose, to: Pose, dt: number): Pose | null {
-  if (was.branches?.length || to.branches?.length) return gliddenLines(was, to, dt);
+  if (was.branches?.length || to.branches?.length || (was.corners?.length && was.corners.length === to.corners?.length)) return gliddenLines(was, to, dt);
   const step = (a: number, b: number) => follow(a, b, dt, TAU.quick);
   const turn = Math.atan2(Math.sin(to.angle - was.angle), Math.cos(to.angle - was.angle));
   const same = (was.corners?.length ?? 0) === (to.corners?.length ?? 0);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { glidden, type Pose } from "./arrowGlide";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
-import { arrowLines } from "../../../../lib/chem/arrowBranches";
+import { arrowLines, arrowOfLines } from "../../../../lib/chem/arrowBranches";
 
 const settle = (from: Pose, to: Pose) => {
   const seen: Pose[] = [];
@@ -31,6 +31,18 @@ describe("an arrow drawn going over to where its end is put", () => {
     const { seen } = settle({ x: 0, y: 0, angle: Math.PI - 0.1, length: 4 }, { x: 0, y: 0, angle: -Math.PI + 0.1, length: 4 });
     // (through pi, not back through naught)
     for (const p of seen) expect(Math.cos(p.angle)).toBeLessThan(-0.9);
+  });
+
+  it("keeps a corner that stays still all the way, while the arm past it is drawn in", () => {
+    // (down from (0, 3) to the corner (0, 0), and level: its point from (10, 0) to (4, 0))
+    const elbow = (far: number): Pose => arrowOfLines({ line: [{ x: 0, y: 3 }, { x: 0, y: 0 }, { x: far, y: 0 }], branches: [] });
+    const { seen, done } = settle(elbow(10), elbow(4));
+    expect(done).toBe(true);
+    expect(seen.length).toBeGreaterThan(5);
+    for (const p of seen) {
+      const [tail, corner, point] = arrowPoints(p);
+      expect([Math.hypot(tail.x, tail.y - 3), Math.hypot(corner.x, corner.y), point.y].map((v) => Math.round(v * 1e9) + 0)).toEqual([0, 0, 0]);
+    }
   });
 
   it("takes a corner made at once, and moves one that was there", () => {

@@ -9,7 +9,7 @@
  * were typed.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { arrowLines, arrowOfLines, laid as lying, wordsHead, wordsLines, type ArrowLines } from "../../../../lib/chem/arrowBranches";
+import { arrowLines, arrowOfLines, headsOf, laid as lying, wordsHead, wordsLines, type ArrowLines } from "../../../../lib/chem/arrowBranches";
 import { wordBreaks } from "../../../../lib/chem/arrowWordLines";
 import { ARROW_CLEAR, ARROW_PAST_WORDS, drawnOutForWords, onArrowMiddle, partWide, wordsFontPx, wordsLineEms, wordsParts, wordsSet, type Apart } from "../../../../lib/chem/captions";
 import { labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
@@ -19,6 +19,7 @@ import { centreOf, magnifiedOfAtom, structuresOf } from "../../../../lib/chem/ma
 import { asBonds, bondLinePtOf, shapeBounds } from "../../../../lib/chem/shapes";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import type { Arrow, Atom, Caption, Model, Molecule3D, Plus, Shape, WorkspaceText } from "../store/types";
+import { laidByArms, type Lines, type ToLay } from "./arrowArms";
 import { labelBoxesIn, labelledPart } from "./labelBoxes";
 import { magnifiedOf, solidOf, standingHeight } from "./molecule3d";
 import { style3dOf } from "../style3dOf";
@@ -48,11 +49,14 @@ type Half = { halfW: number; halfH: number };
 /** A box about a caption's middle. */
 export type PartBox = { x0: number; y0: number; x1: number; y1: number };
 
-/** A caption as it is laid: with where its lines begin besides the typed ones, where any do - and which go on under its arrow, with the box of each part about its middle. */
-export type Laid = Caption & { breaks?: readonly number[]; apart?: Apart; parts?: readonly [PartBox, PartBox] };
+/**
+ * A caption as it is laid: with where its lines begin besides the typed ones, where any do - and which go on under its arrow, with the box
+ * of each part about its middle. By an arrow that turns, `by`, which of its arms they are laid by and how: while it is the same, they go with that arm.
+ */
+export type Laid = Caption & { breaks?: readonly number[]; apart?: Apart; parts?: readonly [PartBox, PartBox]; by?: string };
 
 /** A caption where it is laid, its lines as they were typed. */
-export const asTyped = (c: Laid): Caption => ({ ...c, breaks: undefined, apart: undefined, parts: undefined }) as Caption;
+export const asTyped = (c: Laid): Caption => ({ ...c, breaks: undefined, apart: undefined, parts: undefined, by: undefined }) as Caption;
 
 /**
  * Where a caption's words are pressed, about its middle: the room of its words, `margin` round them - its arrow's line, between two parts, not
@@ -93,10 +97,10 @@ export type LaidPage = { arrows: readonly Arrow[]; captions: Laid[] };
  * (`apart`; of an odd number, one more over it): the words nearest it, unless
  * they would lie on something there and would not all over it. An arrow that
  * turns is drawn as it was made, its corners where they were put: its words
- * stand beside its longest stretch, on one line past the ends of it as far as
- * nothing stands there, up to `ARROW_MOST` ems, and else in lines, all of
- * them on the side they are on. All others as they are, the same objects. The words of an arrow nearer upright than
- * level, and words made a width by hand, are left as they stand.
+ * stand beside an arm of it, all on one side, clear of every other arm, its
+ * line never through them (./arrowArms `laidByArms`). All others as they are,
+ * the same objects. The words of a straight arrow nearer upright than level,
+ * and the lines of words made a width by hand, are left as they stand.
  */
 export function pageAsLaid(page: ArrowWordsPage, opts: LayoutOptions): LaidPage {
   const captions = (page.captions ?? []) as Caption[];
@@ -139,6 +143,27 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
   page.arrows.forEach((arrow, nth) => {
     const own = captions.filter((c) => c.arrow === arrow.id);
     if (!own.length) return;
+    // (one that turns, drawn as it was made: each of its words by an arm of it - ./arrowArms)
+    if (arrow.corners?.length && headsOf(arrow) === 1) {
+      const words = own.map((c) => toLay(c, opts));
+      let near: Ink[] | undefined;
+      const ink = () => {
+        if (near) return near;
+        boxes ??= inkOf(page, opts, captions);
+        const span = spanOf(arrow);
+        const [w, h] = [2 * Math.max(...words.map((s) => s.halfW)) + gap, 2 * Math.max(...words.map((s) => s.halfH + opts.fontPx * (s.words + 1))) + gap];
+        return (near = [
+          ...boxes,
+          ...structureInk(arrow, span, page, opts, span.halfW + w, span.halfH + h),
+          ...arrows.flatMap((a, i) => (i === nth ? [] : inkOfArrow(a))),
+          ...wordsInk(captions, arrow.id, page.arrows, opts, out),
+        ]);
+      };
+      laidByArms(inkPoints(arrow), words, { clear: gap, between: BETWEEN_WORDS * opts.fontPx, most: ARROW_MOST * opts.fontPx, ink }).forEach((way, i) => {
+        if (way) out.set(own[i], laidSo(own[i], { breaks: way.breaks, by: way.by, parts: [way] }, opts));
+      });
+      return;
+    }
     const need = (words: readonly Laid[], ways?: ReadonlyMap<Caption, Way>) =>
       words.map((c) => {
         const parts = ways?.get(c)?.parts ?? [sizeOf(c, opts)];
@@ -178,7 +203,7 @@ function laidOn(page: ArrowWordsPage, captions: readonly Caption[], opts: Layout
           const least = over(line);
           // (one with several heads is drawn out from its tail and at its points, not about the words: they have as much of what they ask as it goes)
           const asked = Math.min(2 * typed.halfW, ARROW_MOST * opts.fontPx);
-          // (nor is one that turns: its words stand beside a stretch of it, past its ends where nothing is there)
+          // (nor is one that turns)
           const widest = arrow.corners?.length ? Math.max(least, asked) : lines.length > 1 ? least + Math.max(0, asked - least) * share : over(mostLines[k]);
           // (in lines beginning so, all on their side of the arrow: each part's middle, and how far it reaches)
           const beside = (breaks: number[]): Way => {
@@ -352,12 +377,36 @@ export function offInk(lines: readonly Ink[], l: Ink): number {
 }
 
 /** Words in lines: where those begin, and where they stand - the first `over` of them and the rest by themselves, where they go on under the arrow. */
-type Way = { breaks: number[]; over?: number; parts: (Pt & Half)[] };
+type Way = { breaks: number[]; over?: number; by?: string; parts: (Pt & Half)[] };
+
+/** How far words beyond others over an arrow stand from those, in ems: as they are put down there (lib/chem/captions `captionPlace`). */
+const BETWEEN_WORDS = 0.25;
+
+/** The points an arrow's own line runs through. */
+const inkPoints = (a: Arrow): Pt[] => arrowLines(a).line;
+
+/** Words to be laid by an arm of their arrow: as they were typed, and in lines no wider than a room - those made a width by hand, as they are. */
+function toLay(c: Caption, opts: LayoutOptions): ToLay & { words: number } {
+  const set = labelSetOf(opts);
+  const typed = sizeOf(c, opts);
+  const wide = partWide(c, opts, set);
+  const starts = [0, ...[...c.text.matchAll(/\n/g)].map((m) => m.index + 1)];
+  const widest = (breaks: readonly number[]) => {
+    const from = [...starts, ...breaks].sort((p, q) => p - q);
+    return Math.max(...from.map((f, i) => wide(f, f + c.text.slice(f, from[i + 1]).trimEnd().length)));
+  };
+  const inLines = (room: number): Lines => {
+    const breaks = c.width ? [] : wordBreaks(c.text, room, wide);
+    const { halfW, halfH } = breaks.length ? wordsSet({ ...c, breaks }, opts, set, { x: 0, y: 0 }) : typed;
+    return { breaks, wide: c.width ? 2 * halfW : widest(breaks), halfW, halfH };
+  };
+  return { x: c.x, y: c.y, ...typed, words: c.text.split(/\s+/).length, inLines };
+}
 
 /** A caption laid so: itself, where it is as it was typed. */
-function laidSo(c: Caption, { breaks, over, parts }: Way, opts: LayoutOptions): Laid {
+function laidSo(c: Caption, { breaks, over, by, parts }: Way, opts: LayoutOptions): Laid {
   const [p, q] = parts;
-  let now: Laid = { ...c, x: p.x, y: p.y, ...(breaks.length ? { breaks } : {}) };
+  let now: Laid = { ...c, x: p.x, y: p.y, ...(breaks.length ? { breaks } : {}), ...(by != null ? { by } : {}) };
   if (over != null) {
     // (its middle halfway between its first line's and its last's: lib/chem/captions `Apart`)
     const step = wordsFontPx(c, opts) * wordsLineEms(c);
@@ -374,7 +423,7 @@ function laidSo(c: Caption, { breaks, over, parts }: Way, opts: LayoutOptions): 
   return now;
 }
 
-const sameLaid = (a: Laid, b: Laid) => a.x === b.x && a.y === b.y && (a.breaks ?? []).join() === (b.breaks ?? []).join() && a.apart?.over === b.apart?.over && a.apart?.x === b.apart?.x && a.apart?.y === b.apart?.y;
+const sameLaid = (a: Laid, b: Laid) => a.x === b.x && a.y === b.y && a.by === b.by && (a.breaks ?? []).join() === (b.breaks ?? []).join() && a.apart?.over === b.apart?.over && a.apart?.x === b.apart?.x && a.apart?.y === b.apart?.y;
 
 /** How far each caption's words reach either way of their middle, as typed: measured once for each caption as it stands. */
 const sizes = new WeakMap<Caption, Half & { opts: LayoutOptions }>();

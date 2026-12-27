@@ -53,6 +53,7 @@ import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type La
 import { labelSidesKept } from "./utils/labelSide";
 import { newOnTop } from "./utils/newOnTop";
 import { flatKeptLetGo } from "./utils/flatMemory";
+import { carriedByArms } from "./utils/arrowArms";
 import { arrowsAsLaid, wordsAsLaid } from "./utils/arrowWords";
 import { editorLayoutOptions } from "./layoutOptions";
 import { byItsAtoms, nextStepId, putInPlace, slideOpened, slideStepsSettled, withoutDrawing } from "./presenting/slideSteps";
@@ -64,7 +65,7 @@ import { circlesOf, ringsRenumbered, ringThere } from "./utils/rings";
 import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
 import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
 import type { Superposition } from "../../../lib/chem/superpose";
-import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
+import { ARROW_CLEAR, inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
 import { labelSetOf, type LabelWeight } from "../../../lib/chem/layout2d";
 import { isBox, isFilled, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
@@ -2562,12 +2563,17 @@ export function arrowMovedAlone(doc: WorkspaceDocument, id: number, at: { x: num
   return out;
 }
 
+/** An arrow as it was taken hold of, and the words by it as they then stood. */
+export type ArrowHeld = { arrow: Arrow; words: readonly { id: number; x: number; y: number }[] };
+
 export function updateArrow(
   doc: WorkspaceDocument,
   id: number,
   patch: Partial<Arrow>,
   /** Which of its heads each of its words goes by, by id (null, the shaft's): as they were by where they stood when it was taken hold of - else by where they stand (lib/chem/arrowBranches `wordsHead`). */
   wordsBy?: ReadonlyMap<number, number | null>,
+  /** One that turns, or comes to, as it was taken hold of, and its words as they stood: they go from there, so that however it is dragged they are where one move there takes them - and where they were, as it is brought back. */
+  held?: ArrowHeld,
 ): WorkspaceDocument {
   const index = doc.arrows.findIndex((a) => a.id === id);
   if (index < 0) return doc;
@@ -2577,6 +2583,14 @@ export function updateArrow(
   // (with several heads, the words by each of its lines go where the middle of that line goes: those by the others stay)
   if (headsOf(was) > 1 && headsOf(was) === headsOf(next[index])) return withWordsByHeads({ ...doc, arrows: next }, was, next[index], wordsBy);
   // (the words over it, or under it, go where its middle goes - or, where it turns or turned, its line)
+  if (held && [held.arrow, was, next[index]].some((a) => a.corners?.length)) {
+    const stood = new Map(held.words.map((c) => [c.id, c]));
+    const captions = doc.captions?.map((c) => {
+      const h = c.arrow === id ? stood.get(c.id) : undefined;
+      return h && (h.x !== c.x || h.y !== c.y) ? { ...c, x: h.x, y: h.y } : c;
+    });
+    return withWordsAlong({ ...doc, arrows: next, ...(captions ? { captions } : {}) }, [[held.arrow, next[index]]]);
+  }
   if (was.corners?.length || next[index].corners?.length) return withWordsAlong({ ...doc, arrows: next }, [[was, next[index]]]);
   return withCaptionsBy({ ...doc, arrows: next }, new Map([[id, { x: next[index].x - was.x, y: next[index].y - was.y }]]));
 }
@@ -2691,19 +2705,35 @@ function wordsAnchor(points: readonly { x: number; y: number }[], p: { x: number
 
 /**
  * `doc` with the words by each arrow changed from `was` to `now` going with
- * the point of its line they are by - as far along it, as a share of it -
- * and as far from it, along its chord and across it: words over a stretch
- * stay over it as a corner is made, moved or taken away, or the arrow
- * grows or turns.
+ * the arm of it they stand by, clear of it as they were (utils/arrowArms
+ * `carriedByArms`); those by none, or by one a corner now parts, with the
+ * point of its line they are by - as far along it, as a share of it - and
+ * as far from it, along its chord and across it: words over a stretch stay
+ * over it as a corner is made, moved or taken away, or the arrow grows or
+ * turns.
  */
 function withWordsAlong(doc: WorkspaceDocument, changed: readonly (readonly [Arrow, Arrow])[]): WorkspaceDocument {
   const by = new Map(changed.map(([was, now]) => [now.id, { was: arrowPoints(was), now: arrowPoints(now) }]));
   if (!doc.captions?.some((c) => c.arrow != null && by.has(c.arrow))) return doc;
+  const opts = editorLayoutOptions(styleOf(doc.style));
+  const set = labelSetOf(opts);
+  const byArm = new Map<number, { x: number; y: number } | null>();
+  for (const [id, { was, now }] of by) {
+    if (was.length < 3 && now.length < 3) continue;
+    const own = doc.captions.filter((c) => c.arrow === id);
+    const words = own.map((c) => {
+      const { halfW, halfH } = wordsSet(c, opts, set, { x: 0, y: 0 });
+      return { x: c.x, y: c.y, halfW, halfH };
+    });
+    carriedByArms(was, now, words, ARROW_CLEAR * opts.fontPx).forEach((p, i) => byArm.set(own[i].id, p));
+  }
   return {
     ...doc,
     captions: doc.captions.map((c) => {
       const line = c.arrow != null ? by.get(c.arrow) : undefined;
       if (!line) return c;
+      const p = byArm.get(c.id);
+      if (p) return Math.abs(p.x - c.x) > 1e-12 || Math.abs(p.y - c.y) > 1e-12 ? { ...c, x: p.x, y: p.y } : c;
       const was = pathLength(line.was);
       const k = wordsAnchor(line.was, c);
       const at = pointAlong(line.now, was > 0 ? (k.s / was) * pathLength(line.now) : 0).at;
