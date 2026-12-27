@@ -3231,20 +3231,20 @@ round, as elements either).
 - **A complex ion typed with its charge behind the brackets** -
   [Ru(bpy)3]2+, [PtCl4]2- - is laid out as the same ion written as a
   SMILES is, and as it is beside its counter-ions (docs/CTFILE.md).
-- **A salt or a complex typed by its formula** - NaOTf, PdCl2(PPh3)2,
-  [Pd(allyl)Cl]2, K2Cr2O7, SnCl2 - is put down as Clean up lays it out
-  (`chem/cleanUp` `asKeyLays`): the dictionary's drawing goes through the
-  door once more, as one of a SMILES does, its groups drawn out where the
-  key writes their names, an allyl and each donor as far out as its metal's
-  label needs, a metal's four bonds the cross or the X. So Clean up, pressed
-  on it, writes its names (CF3, PPh3) and moves nothing else. Two are left as
-  they came: one the key refuses, and one that would lie on itself so
-  (Pd(OAc)2(PPh3)2). And where the groups drawn out have no room where the
-  names stand (RhCl(PPh3)3, RuCl2(dppe)2), the two differ, as they do for a
-  SMILES (*One door*). The finished drawings kept (`chem/complexesKept`) are
-  so made for complexes written by a formula; those with a name of their own
-  (HG-II, XPhos Pd G3) are put down as they are kept, and so is any compound
-  without a metal, germanium or a charge.
+- **A compound typed by its name or its formula** - TFA, BINAP, NaOTf,
+  PdCl2(PPh3)2, [Pd(allyl)Cl]2, K2Cr2O7, SnCl2 - is put down as Clean up
+  lays it out (`chem/cleanUp` `asKeyLays`): the dictionary's drawing goes
+  through the door once more, as one of a SMILES does, its groups drawn out
+  where the key writes their names, an allyl and each donor as far out as
+  its metal's label needs, a metal's four bonds the cross or the X. So Clean
+  up, pressed on it, writes its names (CF3, PPh3) and moves nothing else;
+  where the groups drawn out have no room where the names stood
+  (RhCl(PPh3)3, BINAP), the names stand where the groups do (*One door*).
+  Left as it came: one the key refuses, and one that would lie on itself at
+  more places so. The finished drawings kept (`chem/complexesKept`) are so
+  made for compounds with no metal and for complexes written by a formula;
+  a complex with a name of its own (HG-II, XPhos Pd G3) is put down as it is
+  kept, and may still move.
 - **Six metals in contact as an octahedron** - Stryker's reagent's Cu6,
   each metal in contact with four others, atoms bridging its edges - are
   the solid they are (`src/lib/layout/cluster.ts`): the octahedron, its
@@ -3544,9 +3544,9 @@ A complex placed goes through it twice (`laidOut`):
 a metal's four bonds, as they grow among large ligands, lie between the X
 and the upright cross, and the second time it is laid out in the nearer
 one, as the key does - so what is put down is what the key gives. Where the
-names the key writes leave the skeleton another shape than the groups drawn
-out have room in (the two Cy of XPhos beside a palladacycle), the two still
-differ: a structure placed keeps every group drawn out.
+names the key writes would leave the skeleton another shape than the groups
+drawn out have room in (the two Cy of XPhos beside a palladacycle), the key
+writes them where a placement has the groups (`namesStanding`).
 
 - **What it is asked: one record** (`src/lib/chem/cleanUpOptions.ts`),
   given by whoever asks and kept nowhere - not in the style, not in the
@@ -3655,10 +3655,21 @@ differ: a structure placed keeps every group drawn out.
   written, and marked where it is drawn out.
 - **Where a group cannot be drawn out clear** - onto another atom or a
   bond, or across a bond - the placement lays the whole structure out
-  with every group drawn out instead, as the engine lays it out; the key
-  pressed on it then writes its labels on its own layout, so other atoms
-  move for that structure (a palladium with two PPh3 kept side by side:
-  drawn out in place, their phenyl rings would cross). Where the engine
+  with every group drawn out instead, as the engine lays it out
+  (`chem/cleanUp` `groupsOut`; a palladium with two PPh3 kept side by side:
+  drawn out in place, their phenyl rings would cross). So too where one so
+  drawn out would lie nearer another part than half a bond, or its letters
+  on a bond, and the whole so laid out lies on itself at fewer places
+  (Pd(OAc)2(PPh3)2). The key then writes its names there, each at the atom
+  its group is joined by (`namesStanding`): one drawing. But not where a
+  complex's groups lie on something in that one too, as it is placed with
+  those by name (*A complex put down*, below), nor, of any other structure,
+  where the names would lie on more there than in their own layout (a
+  hexitol's six OFmoc), nor where a shape, or every group by its name, is
+  asked for. A complex whose names so lie on something is laid out with the
+  fewest of them, as it is placed (tBuXPhos Pd G4). The middle of the atoms
+  drawn stays where it was, so that Clean up done again moves nothing. Where
+  the engine
   cannot lay that out either, the placement leaves the structure as it
   came and says why - but where its layout only lays an atom on another,
   every configuration kept, it is put down so, marked (*When the layout
@@ -3702,13 +3713,14 @@ differ: a structure placed keeps every group drawn out.
   laid out as one, as before. The arrangement each one's SMILES marks is
   checked against its own drawing alone too (`marksKept`).
   To find which go by name takes seconds and comes out the same each
-  time, so the finished drawings of the dictionary's complexes of twenty
-  atoms or more, of the precatalysts it reads by a phosphine and a
-  generation, and of some often written by formula are kept in the app
+  time, so the finished drawings of the dictionary's compounds of twenty
+  atoms or more, with a metal in them or not (BINAP, RuPhos, DMP), of the
+  precatalysts it reads by a phosphine and a generation, and of some
+  complexes often written by formula are kept in the app
   (`chem/complexesKept`): put down with nothing laid out. Each is found by
   the structure its name reads as, so by any of its names, and never for a
   name that reads as another structure. `npm run complexes` draws them, in
-  about three minutes (scripts/complexes; its `names.ts` says which), and is
+  about four minutes (scripts/complexes; its `names.ts` says which), and is
   run again when the layout or the dictionary changes one: a test draws a
   few anew, and says so. They stand as they were made in every style whose
   letters take no more of a bond than Meno's own styles' do; in one of

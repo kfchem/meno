@@ -8,7 +8,7 @@ import { movedAtom, movedBond } from "./structureBonds";
  * Ions written in square brackets, and the salts written of them: [BF4]-, [NH4]+, [MnO4]-, [SiF6]2-, each with its charge behind the
  * brackets; and a salt with its cations first, [NBu4][PF6], K2[PtCl4], K4[Fe(CN)6] - or with none about its anion, Na2PdCl4, K2Cr2O7 -
  * whose anion has the charge its cations leave it; and an organic cation beside an anion that is never bound, with no brackets at all,
- * Bu4NPF6, Ph3CBF4, NOBF4. A complex in the brackets is read as every complex is (./ligands `complexStructure`).
+ * Bu4NPF6, Ph3CBF4, NOBF4, or a phosphonium or an ammonium beside a halide, Ph4PBr. A complex in the brackets is read as every complex is (./ligands `complexStructure`).
  */
 
 type GroupOf = (label: string) => GroupStructure | null;
@@ -152,8 +152,18 @@ function cationsFirst(label: string, groupOf: GroupOf): { cations: GroupStructur
 /** An anion that is never bound, at the end of a salt with no brackets about its cation: the BF4 of Ph3CBF4. */
 const APART_LAST = /[[(]?(BF4|PF6|AsF6|SbF6|BPh4|BArF(?:24|4)?)[\])]?$/;
 
-/** The cation and the anion of a salt of one each, neither's charge written, its anion one never bound: Bu4NPF6, Ph3CBF4, NOBF4. Null of any other text. */
+const HALIDE = /^(?:F|Cl|Br|I)$/;
+/** Whether a cation has all the bonds its atom takes, so that a halide beside it is its anion: an ammonium, a phosphonium, a sulfonium. Trityl's and nitrosyl's are bound: Ph3CCl, NOCl. */
+const bindsNoHalide = ({ atoms: [centre], bonds }: GroupStructure): boolean =>
+  ["N", "P", "As", "S"].includes(centre.el) && bonds.filter((b) => (b.a1 === 0 || b.a2 === 0) && b.order === 1).length + (centre.hs ?? 0) === ONIUM[centre.el];
+/** A halide behind an ammonium's, a phosphonium's or an arsonium's four parts: PPh4Cl, Ph4PBr. */
+const ONIUM_HALIDE = /^(.*(?:N|P|As)(?![a-z]).*?)(F|Cl|Br|I)$/;
+
+/** The cation and the anion of a salt of one each, neither's charge written, its anion one never bound: Bu4NPF6, Ph3CBF4, NOBF4 - or a halide of a cation of four parts (`ONIUM_HALIDE`). Null of any other text. */
 function cationApart(label: string, groupOf: GroupOf): { cations: GroupStructure[]; rest: string } | null {
+  const halide = ONIUM_HALIDE.exec(label);
+  const onium = halide && ionOf(halide[1], 1, groupOf);
+  if (onium && bindsNoHalide(onium)) return { cations: [onium], rest: halide[2] };
   const last = APART_LAST.exec(label);
   const cation = last && ionOf(label.slice(0, last.index), 1, groupOf);
   return cation && { cations: [cation], rest: last[1] };
@@ -185,7 +195,8 @@ export function ionsWritten(label: string, groupOf: GroupOf): (GroupStructure & 
   if (!Number.isInteger(charge)) return null;
   const bare = end < 0 ? BARE_COMPLEX.exec(text) : null;
   const complex = (end > 0 && rest[0] === "[") || (bare && drawnRoundMetal.has(bare[1]));
-  const anion: GroupStructure | null = ionOf(text, -charge, groupOf) ?? (complex ? complexStructure(`[${text}]${charge}-`, groupOf) : null);
+  const halide: GroupStructure | null = charge === 1 && HALIDE.test(text) && cations.every(bindsNoHalide) ? { atoms: [{ el: text, hs: 0, charge: -1 }], bonds: [], attach: [] } : null;
+  const anion: GroupStructure | null = halide ?? ionOf(text, -charge, groupOf) ?? (complex ? complexStructure(`[${text}]${charge}-`, groupOf) : null);
   if (!anion) return null;
   const atoms: SmilesAtom[] = [];
   const bonds: GroupStructure["bonds"] = [];

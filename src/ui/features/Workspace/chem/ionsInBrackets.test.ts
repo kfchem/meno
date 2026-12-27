@@ -73,8 +73,8 @@ describe("a complex ion with hydroxides or nitrates in its brackets", () => {
     }
   });
 
-  it("a hydroxide with no brackets about the complex, and nitrosyls, are read as before", async () => {
-    expect(resolve("Cu(OH)2", "molecule").readings).toEqual([]);
+  it("a hydroxide beside other groups with no brackets about them, and nitrosyls, are read as before", async () => {
+    expect(resolve("Cu(OH)Cl", "molecule").readings).toEqual([]);
     expect(round(await typed("[Fe(CN)5(NO)]2-"), "Fe")).toBe("C C C C C N");
     expect(round(await typed("Co(CO)3(NO)"), "Co")).toBe("C C C N");
   }, 30000);

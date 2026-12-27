@@ -85,11 +85,12 @@ describe("the reagents", () => {
 
   it("hold nothing the rules read as the same molecule (Ac2O, KOt-Bu, HOBt: by rule)", () => {
     // (salts of ions a rule reads too, listed for their names)
-    const named = new Set(["KMnO4", "NH4HCO3", "(NH4)2SO4", "Meerwein's salt"]);
+    const named = new Set(["KMnO4", "NH4HCO3", "(NH4)2SO4", "Meerwein's salt", "NH4Cl", "NH4Br", "NH4F", "TBAF", "TBAI", "TBAB"]);
     for (const r of REAGENTS.filter((x) => !named.has(x.label))) {
       for (const name of [r.label, ...(r.also ?? [])]) {
         const made = byRule(name);
-        if (made) expect(structureFormula(made), name).not.toBe(formula(r.label));
+        // (one the rules only count, not draw, is listed to be drawn: (NH4)2[Ce(NO3)6])
+        if (made && !made.untold) expect(structureFormula(made), name).not.toBe(formula(r.label));
       }
     }
   });

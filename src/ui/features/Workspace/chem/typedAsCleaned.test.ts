@@ -1,6 +1,7 @@
 /**
- * A salt or a complex typed by its formula is the drawing Clean up makes of it (docs/LAYOUT-2D.md, *A complex put down*; chem/cleanUp
- * `asKeyLays`): the key, pressed on it, writes names for its groups and moves no other atom; and with every group drawn out nothing moves.
+ * A compound typed by its name or its formula is the drawing Clean up makes of it (docs/LAYOUT-2D.md, *One door*, *A complex put down*;
+ * chem/cleanUp `asKeyLays`, `namesStanding`): the key, pressed on it, writes names for its groups and moves no other atom; and with every
+ * group drawn out nothing moves.
  */
 import { describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
@@ -10,6 +11,8 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Model } from "../store/types";
 import { namedArriving, namedDrawn } from "../utils/quickAddSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { liesOnItself } from "./namedWhereCrossed";
 import { cleanUp, partFormula } from "./cleanUp";
 import { labelsDrawnOut } from "./identityOf";
 import { resolve } from "./resolve";
@@ -80,18 +83,43 @@ describe("a salt or a complex typed is one drawing with what Clean up makes of i
     ["K4[Fe(CN)6]", "C6FeK4N6"],
     ["Ca(OAc)2", "C4H6CaO4"],
     ["N-fluoropyridinium triflate", "C6H5F4NO3S"], // 2.00, 2.96
+    // (with no metal and no charge)
+    ["TFA", "C2HF3O2"], // 0.52, 0.77
+    ["TfOH", "CHF3O3S"],
+    ["TFAA", "C4F6O3"], // 0.00, 0.17
+    ["HFIP", "C3H2F6O"], // 1.00, 1.80
+    ["TFE", "C2H3F3O"], // 1.70, 3.07
+    ["DMP", "C13H13IO8"], // 0.16, 1.26
+    ["PIFA", "C10H5F6IO4"], // 3.34, 3.28
+    ["RuPhos", "C30H43O2P"], // 3.30, 2.59
+    ["tBuXPhos", "C29H45P"], // 1.87, 1.32
+    ["EPhos", "C36H55OP"], // 0.00, 0.85
+    ["Lawesson's reagent", "C14H14O2P2S4"], // 1.78, 6.02
+    ["Comins' reagent", "C7H3ClF6N2O4S2"], // 4.00, 7.21
+    ["Togni II", "C8H4F3IO2"], // 0.00, 0.16
+    ["SeO2", "O2Se"], // 0.06, 0.06
+    ["PDC", "C10H12Cr2N2O7"], // 0.66, 0.66
+    // (their groups have no room drawn out where the key's names stood: the names stand where the groups do)
+    ["BINAP", "C44H32P2"], // 2.18, 0.00
+    ["Xantphos", "C39H32OP2"], // 0.49, 0.00
+    ["RockPhos", "C31H49OP"], // 6.49, 0.00
+    ["Martin sulfurane", "C30H20F12O2S"], // 1.91, 0.00
+    ["4DPAIPN", "C56H40N6"], // 1.13, 0.00
+    ["RhCl(PPh3)3", "C54H45ClP3Rh"], // 1.87, 0.00
+    ["RuCl2(PPh3)3", "C54H45Cl2P3Ru"], // 2.07, 0.00
+    ["CuI(PPh3)3", "C54H45CuIP3"], // 1.93, 0.00
+    ["trans-PdCl(Ph)(PPh3)2", "C42H35ClP2Pd"], // 1.98, 0.00
+    ["RuCl2(dppe)2", "C52H48Cl2P4Ru"], // 1.14, 0.00
+    ["[Ir(cod)(PCy3)(py)]PF6", "C31H50F6IrNP2"], // 3.09, 0.00
+    ["Grubbs II", "C46H65Cl2N2PRu"], // 4.52, 0.00
+    // (drawn out where the names stand they lie nearer another part than half a bond, and across no bond)
+    ["Pd(OAc)2(PPh3)2", "C40H36O4P2Pd"], // 1.70, 3.35
+    ["trans-Pd(OAc)2(PPh3)2", "C40H36O4P2Pd"], // 1.70, 3.35
   ])("%s", async (text, formula) => {
     const m = await typed(text);
     expect(partFormula(labelsDrawnOut(m))).toBe(formula);
     expect(moved(await cleaned(m, "auto")), "the key").toBeLessThan(0.01);
     expect(moved(await cleaned(m, "drawnOut")), "every group drawn out").toBeLessThan(0.01);
-  }, 60000);
-
-  // (its phenyls drawn out where the key writes PPh2 would lie on each other: with them drawn out it is one drawing, as one from a SMILES is)
-  it("RuCl2(dppe)2 is one drawing with every group drawn out", async () => {
-    const m = await typed("RuCl2(dppe)2");
-    expect(partFormula(labelsDrawnOut(m))).toBe("C52H48Cl2P4Ru");
-    expect(moved(await cleaned(m, "drawnOut"))).toBeLessThan(0.01); // (before, 1.33)
   }, 60000);
 
   it.each(["BeCl2", "BeF2", "ZnCl2"])("%s is drawn straight, its metal between the two halogens", async (text) => {
@@ -101,7 +129,43 @@ describe("a salt or a complex typed is one drawing with what Clean up makes of i
     expect(Math.cos(p - q)).toBeCloseTo(-1, 6);
   }, 30000);
 
-  it("a compound with no metal and no charge is put down as the dictionary draws it", async () => {
-    for (const text of ["DMF", "Ac2O"]) expect(await typed(text), text).toEqual(namedDrawn(text));
+  it("a compound the key moves nothing of is put down as the dictionary draws it", async () => {
+    for (const text of ["DMF", "Ac2O", "toluene"]) expect(await typed(text), text).toEqual(namedDrawn(text));
   });
+
+  // (a precatalyst keeps the drawing it is put down with: its groups drawn out lie on something, or its names do, and the key goes by the same)
+  it.each([
+    ["XPhos Pd G2", "C45H59ClNPPd"], // 0.85 where its cyclohexyls drawn out were gone by
+    ["tBuXPhos Pd G4", "C43H60NO3PPdS"], // 3.61 where its names were asked to lie on nothing
+  ])("%s, by the key", async (text, formula) => {
+    const m = await typed(text);
+    expect(partFormula(labelsDrawnOut(m))).toBe(formula);
+    expect(moved(await cleaned(m, "auto"))).toBeLessThan(0.01);
+  }, 60000);
+
+  it("cleaned up again, nothing moves: the names set where the groups stand keep the drawing's middle", async () => {
+    for (const text of ["BINAP", "RhCl(PPh3)3"]) {
+      const { now } = await cleaned(await typed(text), "auto");
+      const again = await cleaned(now, "auto");
+      expect(again.now.atoms.map((a) => [a.x, a.y]), text).toEqual(again.was.atoms.map((a) => [a.x, a.y]));
+    }
+  }, 60000);
+
+  it("names that would lie on one another where the groups stand are laid out for themselves: a hexitol's six OFmoc", async () => {
+    const fmoc = "C(=O)OCC9c8ccccc8-c8ccccc98";
+    const drawn = await structureFromSmiles(`C(O${fmoc})C(O${fmoc})C(O${fmoc})C(O${fmoc})C(O${fmoc})CO${fmoc}`, STYLE);
+    const { now } = await cleaned(drawn, "auto");
+    expect(now.atoms.filter((a) => a.el === "OFmoc")).toHaveLength(6);
+    expect(liesOnItself(now)).toEqual([]);
+  }, 30000);
+
+  it("BINAP's two PPh2 are written where its two P stand", async () => {
+    const { was, now } = await cleaned(await typed("BINAP"), "auto");
+    const p = was.atoms.filter((a) => a.el === "P"), named = now.atoms.filter((a) => a.el === "PPh2");
+    expect([p.length, named.length]).toEqual([2, 2]);
+    for (const a of p) {
+      const n = named.find((x) => x.id === a.id)!;
+      expect(Math.hypot(n.x - a.x, n.y - a.y) / L).toBeLessThan(0.01);
+    }
+  }, 30000);
 });

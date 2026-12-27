@@ -22,7 +22,7 @@ import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
  * metal of group 2, but beryllium, where halides alone are on it, two of them (CaCl2, Ca²⁺ and
  * two Cl⁻), or a group twice by an atom that is no carbon (Mg(OTf)2), two hydroxides (Ca(OH)2), or an oxide (MgO);
  * BeCl2 and MeMgBr have their bonds, and on a bond MgBr2 has (`anionsOnMetal`). Tin has two halides as
- * it has four (SnCl2), and so have germanium and lead (GeCl2, PbI2). A label
+ * it has four (SnCl2), and so have germanium and lead (GeCl2, PbI2), or two groups by an O (Pb(OAc)2), or an oxide (PbO). A label
  * with a free valence (OMe, NMe2, CH2Br) makes no molecule, and is no such
  * formula: it stays the group it is.
  *
@@ -43,7 +43,7 @@ export function condensedStructure(
 ): (GroupStructure & { name: string }) | null {
   const parts = partsOf(label, (text, i) => labels.find((l) => text.startsWith(l, i)), groupOf);
   if (!parts || parts.length < 2) return null;
-  return moleculeOf(parts) ?? groupTwoSalt(parts) ?? saltOf(parts);
+  return moleculeOf(parts) ?? groupTwoSalt(parts) ?? lowerOxide(parts) ?? saltOf(parts);
 }
 
 /**
@@ -103,6 +103,14 @@ function groupTwoSalt([metal, ...rest]: Part[]): (GroupStructure & { name: strin
   return { ...s, name: structureFormula(s) };
 }
 
+/** The oxide of a metal of group 14 with its pair, PbO or SnO, by the double bond zinc's has; null for any other parts. */
+function lowerOxide(parts: Part[]): (GroupStructure & { name: string }) | null {
+  const [metal, o] = parts;
+  if (parts.length !== 2 || metal.kind !== "element" || o.kind !== "element" || !LOWER_VALENT.has(metal.el) || o.el !== "O") return null;
+  const s: GroupStructure = { atoms: [{ el: metal.el, hs: 0 }, { el: "O", hs: 0 }], bonds: [{ a1: 0, a2: 1, order: 2 }], attach: [] };
+  return { ...s, name: structureFormula(s) };
+}
+
 /** Parts as one molecule: a centre and its valence's parts, or two univalent parts. */
 function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
   const valence = (p: Part) => (p.kind === "element" ? VALENCE[p.el] : 1);
@@ -111,8 +119,10 @@ function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
   const centres = parts.filter((p) => valence(p) > 1);
   const others = parts.filter((p) => valence(p) === 1);
   if (centres.length > 1) return null;
-  // (tin has two halides as well as four, SnCl2, and germanium and lead with it)
-  const dihalide = centres.length === 1 && others.length === 2 && holdsTwo(centres[0]) && others.every(isHalide);
+  // (tin has two halides as well as four, SnCl2, and germanium and lead with it - or a group by an O twice, Pb(OAc)2)
+  const [g, h] = others;
+  const alikeByO = g?.kind === "group" && h?.kind === "group" && g.label === h.label && g.s.atoms[g.s.attach[0]].el === "O";
+  const dihalide = centres.length === 1 && others.length === 2 && holdsTwo(centres[0]) && (others.every(isHalide) || alikeByO);
   if (centres.length === 1 ? others.length !== valence(centres[0]) && !dihalide : others.length !== 2) return null;
 
   const atoms: SmilesAtom[] = [];

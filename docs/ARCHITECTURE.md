@@ -199,8 +199,8 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
                           frames/ holds the app's pictures its story steps through
   manual/                 the manual, in English and Japanese, built from its Markdown into the
                           website by scripts/site/manual.mjs (docs/MANUAL.md)
-scripts/complexes         the finished drawings of the dictionary's complexes, made ahead by the app's own
-                          code (npm run complexes; docs/LAYOUT-2D.md, *A complex put down*)
+scripts/complexes         the finished drawings of the dictionary's larger compounds, made ahead by the app's
+                          own code (npm run complexes; docs/LAYOUT-2D.md, *A complex put down*)
 scripts/figure/draw, scripts/figure/still, scripts/document
                           figures as SVG, pictures in 3D as PNG and a workspace, each made from a manifest
                           by the app's own code, without the app (docs/MANIFESTS.md)

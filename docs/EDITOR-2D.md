@@ -7753,8 +7753,9 @@ hundred some minutes, so a layout a person asked for has ten
 - *Another text typed lets it go*, as it does a name being looked up: what
   was asked for is no longer what stands in the field, which stays open with
   what is typed, for the next Enter (`letGoDrawing`).
-- *The dictionary's complexes come at once*: their finished drawings are made
-  ahead (docs/LAYOUT-2D.md, *A complex put down*).
+- *The dictionary's larger compounds come at once*, its complexes among them:
+  their finished drawings are made ahead (docs/LAYOUT-2D.md, *A complex put
+  down*).
 - *An undo takes the latest thing.* A bond drawn while a paste is being laid
   out goes first, and the paste still comes; the undo after that, or the
   first where nothing was done since, takes the paste - of several, the last

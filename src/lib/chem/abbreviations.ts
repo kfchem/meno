@@ -549,6 +549,8 @@ function wholeOf(smiles: string): GroupStructure {
 
 /** What a label stands for as a whole molecule - a ligand on its own, a complex, a reagent - or null for a group. */
 function moleculeOf(label: string): GroupStructure | null {
+  // (hydroxylamine, in a salt of it: alone it is read on the drawing - ./labelOnBonds `moleculeAlone` -, on a bond as no group)
+  if (label === "NH2OH" || label === "H2NOH" || label === "HONH2") return wholeOf("NO");
   const a = abbreviationOf(label);
   if (!a?.kind) return null;
   const s = abbreviationStructure(label);

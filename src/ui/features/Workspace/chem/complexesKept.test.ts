@@ -1,4 +1,4 @@
-// The finished drawings of the dictionary's complexes, made ahead (./complexesKept): all there, as Quick Add would make them now, and
+// The finished drawings of the dictionary's complexes and of its other compounds of twenty atoms or more, made ahead (./complexesKept): all there, as Quick Add would make them now, and
 // put down with nothing laid out.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { complexesToKeep } from "../../../../../scripts/complexes/names";
@@ -44,7 +44,10 @@ describe("the complexes kept", () => {
 
   it("lie on themselves nowhere, but these, which no name mends", async () => {
     const lying = [...(await complexesKept()).values()].flatMap((k) => (liesOnItself(unpacked(k)).length ? [k.name] : []));
-    expect(lying).toEqual(["Crabtree's catalyst", "Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst", "[Ir(cod)Cl]2"]);
+    const complexes = ["Crabtree's catalyst", "Krische's catalyst", "(R)-Krische's catalyst", "(S)-Krische's catalyst", "[Ir(cod)Cl]2"];
+    // (a cage's bonds seen one behind another, and two phosphines whose alkyls and isopropyls have no room beside each other)
+    const others = ["Selectfluor", "(S)-CBS", "(R)-CBS", "tBuBrettPhos", "AdBrettPhos"];
+    expect(lying.sort()).toEqual([...complexes, ...others].sort());
   });
 });
 
@@ -67,17 +70,24 @@ describe("a complex put down by its name", () => {
     expect(laying).not.toHaveBeenCalled();
   });
 
-  it("not kept, is laid out off the page's thread: a complex as the key lays it out, any other compound as the dictionary draws it", async () => {
-    for (const name of ["PdBr2(PPh3)2", "PdCl2"]) {
+  it("not kept, is laid out off the page's thread, as the key lays it out, a complex or any other compound", async () => {
+    for (const name of ["PdBr2(PPh3)2", "PdCl2", "DMF", "TFAA"]) {
       laying.mockClear();
       const put = await namedArriving(name, MENO);
       expect(laying, name).toHaveBeenCalled();
       expect(put, name).toEqual(await asKeyLays(await complexPlaced(namedDrawn(name), MENO), MENO));
     }
-    laying.mockClear();
-    expect(await namedArriving("DMF", MENO)).toEqual(namedDrawn("DMF"));
-    expect(laying).toHaveBeenCalledTimes(1);
   });
+
+  it("with no metal and of twenty atoms or more, comes with nothing laid out too, as the key lays it out: BINAP, RuPhos, DMP", async () => {
+    for (const name of ["BINAP", "(R)-BINAP", "RuPhos", "DMP", "P4-tBu", "Martin sulfurane"]) await namedArriving(name, MENO);
+    expect(laying).not.toHaveBeenCalled();
+    for (const name of ["(R)-BINAP", "RuPhos", "DMP"]) {
+      const k = (await complexesKept()).get(complexKey(labelRead(name, [])!))!;
+      const placed = await asKeyLays(await complexPlaced(namedDrawn(name), MENO), MENO);
+      expect({ laid: k.laid, atoms: k.atoms, bonds: k.bonds }, `${name} ${RUN}`).toEqual({ laid: 2, ...packed(placed) });
+    }
+  }, 60000);
 
   it("written by its formula, is as the key lays it out now: PdCl2(PPh3)2", async () => {
     const k = (await complexesKept()).get(complexKey(labelRead("PdCl2(PPh3)2", [])!))!;
@@ -92,9 +102,9 @@ describe("a complex put down by its name", () => {
     expect([upright(unpacked(k)), upright(here), upright(there)]).toEqual([true, true, true]);
   }, 60000);
 
-  it("is left as it came where the key would lay it over itself, and keeps the names it came with: Pd(OAc)2(PPh3)2, Pd(dppf)2", async () => {
+  it("lies on itself nowhere as the key lays it out, and keeps the names it came with: Pd(OAc)2(PPh3)2, Pd(dppf)2", async () => {
     const placed = await complexPlaced(namedDrawn("Pd(OAc)2(PPh3)2"), MENO);
-    expect(await asKeyLays(placed, MENO)).toBe(placed);
+    expect(liesOnItself(await asKeyLays(placed, MENO))).toEqual([]);
     const dppf = await complexPlaced(namedDrawn("Pd(dppf)2"), MENO);
     const names = (m: Model) => m.atoms.map((a) => a.el).filter((el) => el === "Ph").length;
     expect([names(dppf), names(await asKeyLays(dppf, MENO))]).toEqual([8, 8]);

@@ -19,7 +19,7 @@ import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
 import { laidApart, unitsApart } from "./complexesApart";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
-import { clearingAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { clearingAtMetals, inputLaid, layoutJob, movedBy, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
 import { fragmentsHolding, fragmentsOf, neighboursIn, piecesOf, structuresApart } from "./pieces";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
@@ -52,7 +52,6 @@ import { factsOf } from "../../../../lib/chem/perception/facts";
 import { arrangedCentre } from "../../../../lib/chem/arrangement";
 import { renumbered } from "../../../../lib/chem/perception/polyhedral";
 import { isMetal } from "../../../../lib/layout/perceive";
-import { metal } from "../../../../lib/chem/perception/elements";
 import { arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
@@ -886,27 +885,24 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   }
   await breathFor(signal);
   const change = await takenOn(await shaped(best!), style, flat, placed, signal);
+  // (every group drawn out: laid out so whole, asked for only where the groups have no room where their names stand)
+  const whole = async (): Promise<Relayout> => takenOn(await shaped(bare ?? (await trialLaid(m, [], read, flat))), style, flat, placed, signal);
   if (options.labels !== "drawnOut" || best!.part === m) {
+    // (the key: the names where a placement draws the groups out, one drawing - but where a shape is asked for, or every name)
+    const stood = options.labels === "auto" && best!.part !== m && !ratio ? await namesStanding(m, best!, change, whole, style, signal) : null;
     const same = writtenBack(best!.labels, asWas);
     return turned({
       labels: best!.labels.filter((l) => !same.has(l.at)),
       drawnOut: taken(page.out.filter((l) => !same.has(l.atom.id))),
       part: best!.part,
-      change,
+      change: stood ?? change,
     });
   }
   // (placed: each group drawn out where its label stands - or, where one cannot be, the structure laid out with every group drawn out)
-  const out = await drawnOut(m, best!, change, style);
-  // (never a group drawn out onto another atom or a bond, as no layout is taken that puts one there - engineLayout `relayoutFrom` - nor
-  //  across a bond)
-  if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) {
-    // (and the labels at a metal clear of each other with the groups drawn out, as they were with their names)
-    if (m.atoms.some((a) => isMetal(readAs(a)))) await inPageTurns(clearingAtMetals(m, out, style, false, new Set(best!.part.atoms.map((a) => a.id))), signal);
-    return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
-  }
-  const whole = bare ?? (await trialLaid(m, [], read, flat));
-  await breath();
-  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: await takenOn(await shaped(whole), style, flat, placed, signal) });
+  const { inPlace, out } = await groupsOut(m, best!, change, whole, style);
+  // (and the labels at a metal clear of each other with the groups drawn out, as they were with their names)
+  if (inPlace && m.atoms.some((a) => isMetal(readAs(a)))) await inPageTurns(clearingAtMetals(m, out, style, false, new Set(best!.part.atoms.map((a) => a.id))), signal);
+  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
 }
 
 /** `g` with no bond of it to stay drawn. */
@@ -1293,6 +1289,71 @@ async function drawnOut(m: Model, t: Trial, change: Relayout, style: DrawingStyl
     ],
     removed: [...(change.removed ?? []), ...gone],
   };
+}
+
+/**
+ * The groups of trial `t` of `m` drawn out, as a placement has them (docs/LAYOUT-2D.md, *One door*): each where its name stands
+ * (`inPlace`), no other atom moved - or, where one so drawn out would lie on an atom or a bond or across a bond, `whole`: the structure laid
+ * out with every group drawn out. So too where one only lies near another part of it (./namedWhereCrossed `liesOnItself`) and `whole` lies
+ * on itself at fewer places.
+ */
+async function groupsOut(m: Model, t: Trial, change: Relayout, whole: () => Promise<Relayout>, style: DrawingStyle | undefined): Promise<{ inPlace: boolean; out: Relayout }> {
+  const out = await drawnOut(m, t, change, style);
+  // (never a group drawn out onto another atom or a bond, as no layout is taken that puts one there - engineLayout `relayoutFrom` - nor
+  //  across a bond)
+  if (!out || overlapsMade(m, out).length || drawnAcross(m, out, t.labels)) return { inPlace: false, out: await whole() };
+  const near = groupsLying(m, out, t.labels);
+  if (!near) return { inPlace: true, out };
+  const other = await whole().catch((e: unknown) => {
+    if (!(e instanceof LayoutRefused)) throw e;
+    return null;
+  });
+  return other && groupsLying(m, other, t.labels) < near ? { inPlace: false, out: other } : { inPlace: true, out };
+}
+
+/** At how many places `m`, laid out by `change`, lies on itself with an atom of one of `groups` but the one it is joined by. */
+const groupsLying = (m: Model, change: Relayout, groups: readonly WrittenAsLabel[]): number =>
+  liesOnItself(drawnModel({ part: m, change })).filter((ids) => groups.some((g) => ids.some((id) => id !== g.at && g.atoms.includes(id)))).length;
+
+/**
+ * `stood`, edits to trial `t`'s structure taken from a layout of more atoms, moved so that the middle of its atoms stays where it is drawn,
+ * as a layout of its own keeps it: so done again, nothing moves. Not where a ring kept in perspective stands as it was.
+ */
+function middleKept(t: Trial, stood: Relayout): void {
+  const drawn = new Map(t.part.atoms.map((a) => [a.id, a]));
+  const ids = new Set(t.job.ids);
+  const pairs = stood.atoms.flatMap((a) => (ids.has(a.id) ? [[drawn.get(a.id)!, a] as const] : []));
+  if (!pairs.length || pairs.some(([was, a]) => was.z != null && a.z != null && was.x === a.x && was.y === a.y)) return;
+  const off = (of: (a: { x: number; y: number }) => number) => pairs.reduce((sum, [was, a]) => sum + of(was) - of(a), 0) / pairs.length;
+  movedBy(stood, off((a) => a.x), off((a) => a.y));
+}
+
+/**
+ * The names of trial `t` of `m` where a placement has the groups they stand for, where that is not where `change` has them: the structure
+ * laid out with every group drawn out (`groupsOut`), each name at the atom its group is joined by, no other atom moved - so that the key,
+ * pressed on a structure just placed, writes its names and moves nothing else. Null where `change` is that drawing already; where the
+ * structure cannot be laid out so; where a complex's groups lie on something there, as it is placed with those by name; and, of any other
+ * structure, where the names lie on more there than in `change`.
+ */
+async function namesStanding(m: Model, t: Trial, change: Relayout, whole: () => Promise<Relayout>, style: DrawingStyle | undefined, signal?: AbortSignal): Promise<Relayout | null> {
+  const laid = await groupsOut(m, t, change, whole, style).catch((e: unknown) => {
+    if (!(e instanceof LayoutRefused)) throw e;
+    return null;
+  });
+  if (!laid || laid.inPlace || !sameAtomsHeld(m, drawnModel({ part: m, change: laid.out }))) return null;
+  const metals = m.atoms.some((a) => isMetal(readAs(a)));
+  if (metals && groupsLying(m, laid.out, t.labels)) return null;
+  const there = new Set(t.part.atoms.map((a) => a.id));
+  const bonds = new Set(t.part.bonds.map((b) => b.id));
+  const stood: Relayout = {
+    ...laid.out,
+    atoms: laid.out.atoms.filter((a) => there.has(a.id)),
+    bonds: laid.out.bonds.filter((b) => bonds.has(b.id)),
+  };
+  if (metals) await inPageTurns(clearingAtMetals(t.part, stood, style), signal);
+  middleKept(t, stood);
+  // (a complex whose names so lie on something is drawn as it is placed, with the fewest of them: `drawnAfresh`)
+  return metals || liesOnItself(drawnModel({ part: t.part, change: stood })).length <= liesOnItself(drawnModel({ part: t.part, change })).length ? stood : null;
 }
 
 /** Whether a bond of one of `groups` drawn out (`out`, edits to `m`) crosses another bond. */
@@ -1948,15 +2009,13 @@ export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?:
 }
 
 /**
- * A salt or a complex typed (utils/quickAddSmiles `namedArriving`), its drawing by the dictionary `placed` (`complexPlaced`), as the key
- * lays it out: once more through the door, as a SMILES' drawing is (`laidOutOnce`) - its groups drawn out where the key writes their names,
+ * A compound typed (utils/quickAddSmiles `namedArriving`), its drawing by the dictionary `placed` (`complexPlaced`), as the key lays it out: once more through the door, as a SMILES' drawing is (`laidOutOnce`) - its groups drawn out where the key writes their names,
  * the bonds at its metals as long as `style`'s letters need, four of them the upright cross or the X - so that the key, pressed on it,
  * writes its labels and moves nothing else. One with groups by name keeps them. As it was, where the key refuses it, or where it would lie on
- * itself at more places so (Pd(OAc)2(PPh3)2, whose key writes PPh3). Any other compound -
- * no metal in it, nor germanium, and no charge - is `placed` itself. Dropped with `signal`.
+ * itself at more places so. Dropped with `signal`.
  */
 export async function asKeyLays(placed: Model, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
-  if (!placed.bonds.length || !placed.atoms.some((a) => a.charge || metal.has(readAs(a)) || readAs(a) === "Ge")) return placed;
+  if (!placed.bonds.length) return placed;
   const laid = await eachAgain(placed, placed.atoms.some(labelJudged) ? { ...PLACED, labels: "kept" } : PLACED, style, signal).catch((e: unknown) => {
     if (signal?.aborted) throw e;
     return placed;

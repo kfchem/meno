@@ -453,9 +453,22 @@ borohydride, may be bound to the metal: the formula stays a label, its atoms
 known ([Cu(phen)(NO3)2]); behind them it is an ion ([Cu(py)4](NO3)2). A
 hydroxide in a transition metal's brackets is on the metal, K2[OsO2(OH)4],
 [Pt(OH)6]2-, and bridges two as a methoxide does ([Rh(cod)(OH)]2); with no
-brackets written, Cu(OH)2, the formula does not say, and is not read. An
+brackets written it is where the formula is a metal's hydroxide and nothing
+else, as many as the metal takes (Cu(OH)2, Al(OH)3), and beside other groups
+the formula does not say, and is not read. An
 anion with its charge left out, [AlCl4], is no neutral compound: it stays
 words.
+
+So does a metal with more groups by one bond than any compound of it has
+(`src/lib/chem/metalStates.ts` `chargeLeftOut`): ZnCl4, [FeCl4], AlF6 and
+[Al(OMe)4] are each an ion's formula with the charge left out, not a neutral
+compound, and stay a label, their atoms known. In square brackets by itself,
+so does a metal with groups alone and of no usual state, and one of four on
+palladium or platinum, [PdCl4], [PtCl4]: PtCl4 with no brackets is the
+chloride. Written with the charge, or behind its cations, each is drawn
+([ZnCl4]2-, K2[PdCl4]). An ion of a metal and nitrates alone, [Ce(NO3)6]2-,
+is a label with its atoms and its charge known, for a nitrate may be bound by
+one O or by two; the cerium's ammonium salt is in the dictionary.
 
 As it stands on a bottle, a formula has no brackets about its ion. An anion
 that stands apart from a metal makes what is written before it an ion all the
@@ -466,8 +479,13 @@ Behind brackets, a triflate, a sulfonate like it or a triflimide is a
 counter-anion as a halide is ([Cu(MeCN)4]OTf, [Rh(cod)2]OTf); with none
 written it is bonded to the metal, as it may be (Cu(MeCN)4OTf), and so it is
 where the metal in the brackets has a single donor: [Au(PPh3)]NTf2 is
-Au(PPh3)NTf2, gold(I) with two. TFA on a metal is its trifluoroacetate, not
-the acid: Pd(TFA)2, bonded as Pd(OAc)2 is.
+Au(PPh3)NTf2, gold(I) with two. A halide is too, where that donor is a
+ligand: [Au(PPh3)]Cl is AuCl(PPh3), and [Au(PPh3)]BF4 stays the two ions. TFA
+on a metal is its trifluoroacetate, not
+the acid: Pd(TFA)2, bonded as Pd(OAc)2 is; so is a carboxylate written from
+its O, Pd(O2CCF3)2, Cu(O2CMe)2. Dimethyl sulfoxide is on platinum by its S,
+cis-PtCl2(DMSO)2; on another metal it may be by its O, and the formula stays
+a label, its atoms known (RuCl2(DMSO)4).
 
 What is written before a formula of how its ligands lie is kept where it says all of
 it - trans-[Co(en)2Cl2]+, two alike with two chelates each the same from
@@ -495,6 +513,9 @@ K4[Fe(CN)6], K3[Fe(CN)6], NH4PF6, K2Cr2O7; of a complex anion with no
 brackets about it only where one metal has halides or cyanides alone
 (Na2PdCl4, K2PtCl4). One of the cations of one charge beside an anion that is
 never bound needs no brackets at all: Bu4NPF6, Ph3CBF4, NOBF4 (`cationApart`).
+Nor does an ammonium, a phosphonium or an arsonium of four parts beside a
+halide, Ph4PBr, PPh4Cl; a halide on any other such cation is bound to it
+(Ph3CCl, NOCl), and with brackets about the cation nothing is read.
 Where the charges do not come out even, nothing is read.
 
 Nothing of a formula is left out of what it is read as. Every reading made by
@@ -624,7 +645,8 @@ Read by rule, besides, as whole molecules:
   (`anionsOnMetal`). KHF2 is K⁺, F⁻ and the HF that the fluoride holds.
   BeCl2, Be(OH)2, MeMgBr, and any other metal's halide (ZnCl2, AlCl3, FeCl3,
   CuI, and tin's of two and of four, SnCl2 and SnCl4), have their bonds;
-  germanium and lead have two halides as tin has (GeCl2, PbI2). Ca(Cl)Cl
+  germanium and lead have two halides as tin has (GeCl2, PbI2), and each of
+  the three two groups by an O (Pb(OAc)2, Sn(OTf)2) or an oxide (PbO). Ca(Cl)Cl
   drawn with its bonds stays drawn so, and is another compound to *Duplicates*
   than the ions, as Na-Cl drawn is than NaCl. A label with a bond
   left free (OMe, NMe2, CH2Br) is no such formula, and stays a group;
