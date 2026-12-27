@@ -37,7 +37,7 @@ import { facesShown, onlyInRing } from "./facesDrawn";
 import { shapesOfDrawing } from "./shapesOfDrawing";
 import { heldAsItLies, placedAbbreviation, unplacedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
-import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
+import { bondsWantedAlone, metalSign } from "../../../../lib/chem/labelOnBonds";
 import { bondsFromRight } from "../../../../lib/layout/names";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { takesLabelPair } from "../../../../lib/chem/molWriter";
@@ -393,7 +393,9 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
       else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
       // (a ring a file bonds to a metal by all its atoms, the bond named at one of them: bound by them all, as it is drawn out)
       //  (and one named, Cp*, on a metal by its middle: else the carbon whose electron the metal has would be one H too many)
-      const onIt = bound || anyMetal.has(readAs(part.atoms.find((x) => x.id === at) ?? a));
+      //  (on a metal's sign too - M, PdL2 - where it is bound by one ring or C=C: Cp*, not cod)
+      const far = part.atoms.find((x) => x.id === at) ?? a;
+      const onIt = bound || anyMetal.has(readAs(far)) || (s.haptic?.length === 1 && !far.abbrev && metalSign(far.el));
       const pi = s.atoms[by].el === "*" && !onIt ? undefined : s.haptic?.find((h) => h.star === by);
       if (pi) bonds[i] = { ...bonds[i], endpoints: pi.atoms.map((k) => ids[k]), attach: "all", coordination: true };
     }

@@ -2101,7 +2101,8 @@ it where it lies out of view.
   as the word's own whose baseline is a tenth of a letter off theirs
   starts a word; two labels set touching, the first
   ending in its charge - Cl- HN+ - are two, where the word reads as
-  nothing and its pieces do): two capitals as large set
+  nothing and its pieces do, but not an onium's + before a carbon with
+  its H first, H3N+H2C, which is CH2NH3+ read outward): two capitals as large set
   off one line, two H's of atoms side by side drawn half over each other,
   are two - the word is its atom's label (at its element: an end outside it,
   much nearer its H than its element, is a carbon set close; and a label

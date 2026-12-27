@@ -1932,7 +1932,8 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     }
   }
   // (two labels set touching, the first ending in its charge - Cl- HN+ - are two: a word that reads as nothing is cut after a
-  // charge written before a capital, where both pieces read)
+  // charge written before a capital, where both pieces read. Not where the first ends in an onium's + and the next is a carbon with its H
+  // before it: one label read outward from a bond on its right, H3N+H2C, CH2NH3+)
   const sign = (l: FigureLetter) => /^[+-]$/.test(labelText({ letters: [l], box: l.box, size: l.size }, reads));
   const wordFrom = (ls: FigureLetter[]): Word => ({ letters: ls, box: boxOfBoxes(ls.map((l) => l.box)), size: Math.max(...ls.map((l) => l.size)) });
   for (let i = 0; i < words.length; i++) {
@@ -1940,6 +1941,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     if (reads(labelText(w, reads))) continue;
     const k = w.letters.findIndex((l, j) => j > 0 && j < w.letters.length - 1 && sign(l) && /[A-Z]/.test(w.letters[j + 1].c));
     if (k < 0) continue;
+    if (/\d(?:N|P|S|As)\+H\d?C(?![a-z])/.test(labelText(w, reads))) continue;
     const [p, q] = [wordFrom(w.letters.slice(0, k + 1)), wordFrom(w.letters.slice(k + 1))];
     if (reads(labelText(p, reads)) && reads(labelText(q, reads))) words.splice(i, 1, p, q);
   }

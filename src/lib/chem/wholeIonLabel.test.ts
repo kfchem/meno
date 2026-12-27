@@ -70,23 +70,13 @@ describe("a whole ion written as one label", () => {
   it("leaves a charged label that is read outward from a bond on its right as it was (the other path)", () => {
     expect(bonded("NH4+", "right").runs).toEqual([{ text: "N" }, { text: "H" }, { text: "4", sub: true }, circled("+")]);
     expect(bonded("Cl-", "right").runs).toEqual([{ text: "C" }, { text: "l" }, circled(minus)]);
-    expect(bonded("SO4 2-", "right").runs).toEqual([
-      { text: "SO" },
-      { text: "4", sub: true },
-      { text: " " },
-      { text: "2" },
-      { text: minus, sup: true },
-    ]);
+    // (words, their last letter at the bond)
+    expect(bonded("SO4 2-", "right").runs).toEqual([{ text: "S" }, { text: "O" }, { text: "4", sub: true }, { text: ` 2${minus}`, sup: true, part: true }]);
   });
 
-  it("sets the sign of a charge of two after its digit raised, in no circle", () => {
-    expect(alone("SO4 2-").runs).toEqual([
-      { text: "S" },
-      { text: "O" },
-      { text: "4", sub: true },
-      { text: " 2" },
-      { text: minus, sup: true },
-    ]);
+  it("sets a charge of two raised, its figure with its sign, in no circle", () => {
+    expect(alone("SO4 2-").runs).toEqual([{ text: "S" }, { text: "O" }, { text: "4", sub: true }, { text: ` 2${minus}`, sup: true, part: true }]);
+    expect(alone("SO42-").runs).toEqual([{ text: "S" }, { text: "O" }, { text: "4", sub: true }, { text: `2${minus}`, sup: true, part: true }]);
   });
 
   it("turns a ion read from a bond on its right with its charge last, raised, the atom still on the bond", () => {

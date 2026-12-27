@@ -12,6 +12,7 @@
  */
 
 import { abbreviationOf, GENERIC_SYMBOLS, NAMED_WHOLE } from "../../../../lib/chem/abbreviations";
+import { elementHasCharge } from "../../../../lib/chem/chargeWritten";
 import { isotopeMass } from "../../../../lib/chem/isotopes";
 import { writesGroup } from "../../../../lib/chem/labelOnBonds";
 import { implicitHydrogens } from "../../../../lib/chem/perception/hydrogens";
@@ -74,7 +75,10 @@ export function labelReading(label: string, anyMass = false): Reading {
  * mass number of an isotope it has (lib/chem/isotopes) before it, its H after it and a charge last - 13C,
  * NH3+, O-, Fe2+, Fe+2, N++ - is that element with that charge (the H the
  * drawing works out for itself, as it does for any atom; an element it
- * works out none for - CuH, SnH3 - is a label with its H). A charge alone -
+ * works out none for - CuH, SnH3 - is a label with its H), its charge
+ * behind a space or in parentheses too: Fe 3+, Fe(3+). A figure before the
+ * sign is the charge where the element can have it, else a count: I3- is
+ * three iodines, C60- a cage (lib/chem/chargeWritten). A charge alone -
  * +, 2-, - - is the atom as it is with that charge. Anything else - Me,
  * OMe, CO2H - is a label, as typed, with no charge.
  */
@@ -112,9 +116,13 @@ function elementRead(text: string, isElement: (s: string) => boolean, anyMass = 
   if (t && alone != null) return { kind: "charge", charge: alone };
   // (N2+ is a diazonium's N2 with its one +, no nitrogen of two charges)
   if (t === "N2+") return { kind: "element", el: "N2", charge: 1 };
-  const m = new RegExp(`^(\\d{1,3})?([A-Z][a-z]?)(H\\d*)?((?:${SIGN}|\\d)*)$`).exec(t);
+  const m = new RegExp(`^(\\d{1,3})?([A-Z][a-z]?)(H\\d*)?(?:((?:${SIGN}|\\d)*)| ((?:${SIGN}|\\d)+)| ?\\(((?:${SIGN}|\\d)+)\\))$`).exec(t);
   if (m && isElement(m[2])) {
-    const charge = readCharge(m[4]);
+    const written = m[4] ?? m[5] ?? m[6];
+    const read = readCharge(written);
+    // (a figure straight before the sign may be a count, one first behind the sign, a space or a bracket not)
+    const counted = m[4] && !m[3] && /^\d/.test(m[4]) && read != null && !elementHasCharge(m[2], read);
+    const charge = counted ? null : read;
     const isotope = m[1] ? Number.parseInt(m[1]) : null;
     // (a mass number the element has: 80C and 24h are a temperature and a time)
     if (charge != null && (isotope == null || anyMass || isotopeMass(m[2], isotope) != null)) {
@@ -133,7 +141,9 @@ export function labelTextOf(a: { el: string; charge?: number; isotope?: number; 
   // (an Rgroup as it is typed: R1)
   if (a.el === "R#") return `R${a.rgroups?.[0] ?? ""}`;
   const q = a.charge ?? 0;
-  const charge = !q ? "" : `${Math.abs(q) === 1 ? "" : Math.abs(q)}${q > 0 ? "+" : "-"}`;
+  // (one the element cannot have, given it otherwise, sign first: I-3, which reads back as that)
+  const [n, sign] = [Math.abs(q) === 1 ? "" : String(Math.abs(q)), q > 0 ? "+" : "-"];
+  const charge = !q ? "" : elementHasCharge(a.el, q) || !n ? n + sign : sign + n;
   if (a.el === "C" && !q && !a.isotope) return "";
   return `${a.isotope ?? ""}${a.el}${charge}`;
 }

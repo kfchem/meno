@@ -54,6 +54,17 @@ const NITROGEN_OXIDES: Readonly<Record<string, GroupStructure>> = {
   NO2: { atoms: [{ el: "N", hs: 0, charge: 1 }, { el: "O", hs: 0 }, { el: "O", hs: 0 }], bonds: [1, 2].map((a2) => ({ a1: 0, a2, order: 2 })), attach: [] },
 };
 
+/** Ions of two atoms or three that no rule here makes, by formula and charge: mercury(I), the trihalides and cyanide. */
+const OF_FEW: ReadonlyMap<string, GroupStructure> = new Map(
+  Object.entries({
+    "Hg2 2": { atoms: [{ el: "Hg", hs: 0, charge: 1 }, { el: "Hg", hs: 0, charge: 1 }], bonds: [{ a1: 0, a2: 1, order: 1 }], attach: [] },
+    ...Object.fromEntries(
+      ["Br", "I"].map((el) => [`${el}3 -1`, { atoms: [{ el, hs: 0 }, { el, hs: 0, charge: -1 }, { el, hs: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }], attach: [] }]),
+    ),
+    "CN -1": { atoms: [{ el: "C", hs: 0, charge: -1 }, { el: "N", hs: 0 }], bonds: [{ a1: 0, a2: 1, order: 3 }], attach: [] },
+  }),
+);
+
 /** Whether a group is an aryl: bound by a carbon of its ring, a double bond at it. */
 function isAryl({ atoms, bonds, attach: [at] }: GroupStructure): boolean {
   const on = bonds.filter((b) => b.a1 === at || b.a2 === at);
@@ -92,6 +103,8 @@ function oniumOf([centre, ...on]: readonly Part[]): GroupStructure | null {
 function ionOf(text: string, charge: number, groupOf: GroupOf): GroupStructure | null {
   const listed = charge === -1 ? counterIonStructure(text) : null;
   if (listed) return listed;
+  const few = OF_FEW.get(`${text} ${charge}`);
+  if (few) return few;
   if (charge > 0) {
     if (charge > 1) return null;
     if (Object.prototype.hasOwnProperty.call(NITROGEN_OXIDES, text)) return NITROGEN_OXIDES[text];

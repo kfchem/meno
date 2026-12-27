@@ -36,9 +36,11 @@
  * Where more of a chain stands before the group it is written after, it is
  * that group's: CH(OH)CO2-, CH2NMe3+, CH(NH3+)CO2- (`chargedEnd`).
  */
-import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, chainWith, labelUnits, smilesGroup } from "./abbreviations";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, chainWith, labelUnits, RING_TOO, smilesGroup, wholeIon } from "./abbreviations";
+import { chargeWritten, ionsBeside } from "./chargeWritten";
 import { ligandStructure, namedLigand, sameStructure, type GroupStructure } from "./ligands";
 import { linkerOf, type Linker } from "./labelBetween";
+import { movedAtom, movedBond } from "./structureBonds";
 import type { AbbreviationStructure } from "./molecule";
 import { BAND } from "../layout/names";
 import * as ownMath from "../ownMath";
@@ -119,11 +121,27 @@ const LENDS = new Set(["N", "P", "As", "Sb", "O", "S", "Se", "Te"]);
  */
 function chargeSet(label: Labelled): Exclude<Labelled, string> | null {
   const ion = chargeOf(label) ? null : signWritten(lettersOf(label));
-  return ion && !knownOnBonds(lettersOf(label)).known ? { ...(typeof label === "string" ? {} : label), ...ion } : null;
+  const { known } = ion ? knownOnBonds(lettersOf(label)) : {};
+  // (nor is an ion the dictionary has none of, read as one alone on the page: PO3- on a carbon is asked as PO3 with its charge)
+  return ion && (!known || known.ions) ? { ...(typeof label === "string" ? {} : label), ...ion } : null;
+}
+
+/** Ions written side by side on these bonds, the first of them the group there - NMe3+ Cl-, CO2- Na+ -, the rest beside it as they are; null where the first is none, or there is more than one of it. */
+function groupAndIons([first, ...rest]: { ion: string; before: string }[], bonds: readonly BondOut[]): OnBonds | null {
+  const read = first.before ? null : readOnBonds(first.ion, bonds);
+  const ions = rest.flatMap(({ ion, before }) => Array.from({ length: Number(before || 1) }, () => wholeIon(ion)));
+  if (!read?.s.attach.length || ions.some((s) => !s || s.haptic?.length)) return null;
+  const s = ions.reduce<GroupStructure>((all, ion) => {
+    const at = all.atoms.length;
+    return { ...all, atoms: [...all.atoms, ...ion!.atoms.map((a) => movedAtom(a, (i) => i + at))], bonds: [...all.bonds, ...ion!.bonds.map((b) => movedBond(b, (i) => i + at))] };
+  }, read.s);
+  return { s, takes: read.takes };
 }
 
 /** The label read on these bonds, as it is written - not turned round -, or null where it says nothing there. */
 export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds | null {
+  const beside = bonds.length && !chargeOf(label) ? ionsBeside(lettersOf(label)) : null;
+  if (beside) return groupAndIons(beside, bonds);
   const ion = chargeSet(label);
   if (ion) {
     const read = readOnBonds(ion, bonds);
@@ -188,13 +206,8 @@ export const endsUntold = (label: Labelled, ways: readonly (BondOut & { x: numbe
 /** Names of a molecule that are its group's too, where it is bonded: 9-BBN, its B on a carbon in the place of its H. */
 const GROUP_TOO: Record<string, string> = { "9-BBN": "*B1C2CCCC1CCC2" };
 
-/**
- * Ligands a metal holds by their ring that are a group on an atom that is no metal: Cp* on a silicon, a carbon, a boron or an H is bound by
- * one carbon, the sp3 one, which bears its methyl (1,2,3,4,5-pentamethylcyclopenta-2,4-dien-1-yl), as Cp there is by its CH.
- */
-const RING_TOO: Record<string, string> = { "Cp*": "*C1(C)C(C)=C(C)C(C)=C1C", C5Me5: "*C1(C)C(C)=C(C)C(C)=C1C" };
-/** The group such a ligand is on these bonds: where each is to an atom whose element is said (`readOnBonds` asks it of no metal's). */
-const ringToo = (text: string, bonds: readonly BondOut[]): string | undefined => (RING_TOO[text] && bonds.every((b) => elementAt(b)) ? RING_TOO[text] : undefined);
+/** The group a ligand held by its ring is on these bonds (`RING_TOO`): where what each goes to is given, and is no metal's sign - M, PdL2 - (`readOnBonds` asks it of no metal's). */
+const ringToo = (text: string, bonds: readonly BondOut[]): string | undefined => (RING_TOO[text] && bonds.every((b) => b.to && !metalSign(b.to.el)) ? RING_TOO[text] : undefined);
 
 /** What is a group only with a + set at it: the diazonium, N2 with a +, its charge on the N at the bond. */
 const GROUP_WITH_PLUS: Record<string, string> = { N2: "*[N+]#N" };
@@ -404,6 +417,8 @@ const toMetalSign = (b: BondOut) => {
   const bare = b.to?.el.replace(/L(?![a-z])\d*|Ln|[[\]]/g, "");
   return bare != null && (bare === "M" || metal.has(bare));
 };
+/** Whether a label stands for a metal: a sign for one, or Ln, a lanthanide. */
+export const metalSign = (el: string): boolean => el === "Ln" || toMetalSign({ to: { el } });
 
 /**
  * A group as its bonds have it: with more than it takes, its first atom keeps the H it is written with, and is given none - too many
@@ -586,6 +601,8 @@ const ionsWritten = (text: string, orders = 1) => saltWritten(text) ?? (orders =
  * drawn with that atom at its bonds, whichever side they come in from.
  */
 export function readsFromFirst(text: string, orders: number, charge = 0): boolean {
+  const beside = charge ? null : ionsBeside(text);
+  if (beside) return !!readOnBonds(text, [{ order: orders }]) && readsFromFirst(beside[0].ion, orders);
   const written = ionsWritten(text, orders) ?? atomWritten(text);
   // (one that is short of bonds without the charge set at it reads by that: SO2 with a - on one)
   if (written && (!charge || written.takes <= orders)) return written.takes <= orders;
@@ -612,10 +629,10 @@ export function minusBeyond(text: string, orders: number, charge = 0): boolean {
   return minus.length > 0 && !minus.includes(on) && !acid;
 }
 
-/** A label that ends in its charge - NMe3+, SO3-, PO3(2-) -, as its letters and that charge; null for any other. */
+/** A label that ends in its charge - NMe3+, SO3-, PO3(2-), PO32- (./chargeWritten) -, as its letters and that charge; null for any other, and for one in brackets. */
 export function signWritten(text: string): { el: string; charge: number } | null {
-  const m = /^(.*[A-Za-z)\d])(?:([+\u2212-])|\((\d)([+\u2212-])\))$/.exec(text);
-  return m && { el: m[1], charge: (m[3] ? Number(m[3]) : 1) * ((m[2] ?? m[4]) === "+" ? 1 : -1) };
+  const said = chargeWritten(text);
+  return said && !said.body.endsWith("]") ? { el: said.body, charge: said.charge } : null;
 }
 
 /**

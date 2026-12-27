@@ -341,13 +341,23 @@ describe("a structure read whose atoms have more bonds than they take", () => {
     expect(m).toEqual({ none: "As read, more bonds meet at hydrogen than it takes: none of it is taken." });
   });
 
-  it("marks a label read with a charge no atom carries unsure - a page's \"S188−\" taken for a sulfur", () => {
+  /** A chain of two carbons and `label` behind them. */
+  const labelled = (label: string) => {
     const a: P = [100, 200];
     const b = step(a, 30);
     const s = step(b, -30);
-    const m = structureFrom({ paths: [stroke(a, b), stroke(b, towards(b, s, 0.55))], letters: letters("S18−", s), pictures: [] }, SHA, 1) as Model;
+    return structureFrom({ paths: [stroke(a, b), stroke(b, towards(b, s, 0.55))], letters: letters(label, s), pictures: [] }, SHA, 1) as Model;
+  };
+
+  it("keeps a label no sulfur can be as its letters, unsure - a page's \"S188−\"", () => {
+    const label = labelled("S18−").atoms.find((x) => x.el !== "C");
+    expect([label?.el, label?.charge, label?.unsure?.said]).toEqual(["S18-", undefined, ['"S18-" was not read as an element or a group.']]);
+  });
+
+  it("marks a label read with a charge no atom carries unsure", () => {
+    const m = labelled("S8+");
     const sulfur = m.atoms.find((x) => x.el === "S");
-    expect([sulfur?.charge, sulfur?.unsure?.said]).toEqual([-18, ["A charge of 18− is more than sulfur carries."]]);
+    expect([sulfur?.charge, sulfur?.unsure?.said]).toEqual([8, ["A charge of 8+ is more than sulfur carries."]]);
     // (the words and the test that tells them are one: `saysChargeTooMuch`)
     expect(saysChargeTooMuch(sulfur!.unsure!.said[0])).toBe(true);
     expect(saysChargeTooMuch("More bonds meet here than a carbon has.")).toBe(false);

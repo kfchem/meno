@@ -15,7 +15,8 @@ import {
   type SgroupMark,
   type StereoGroup,
 } from "./molecule";
-import { chargeCircled, circledRuns, italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
+import { abbreviationOf, chargeCircled, circledRuns, italicUnits, labelRuns, labelUnits, namesRingFirst, raisedCharge, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
+import { chargeWritten, ionsBeside } from "./chargeWritten";
 import { chargedEnd, minusBeyond, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
@@ -358,8 +359,8 @@ export type TextRun = {
   sup?: boolean;
   mark?: "charge" | "radical";
   /**
-   * A superscript that is part of the label itself - an Rgroup's number -
-   * which bonds stop short of as of the rest, where a charge is moved clear
+   * A superscript that is part of the label itself - an Rgroup's number,
+   * the 2- of SO42- - which bonds stop short of as of the rest, where a charge is moved clear
    * of them instead.
    */
   part?: boolean;
@@ -2756,9 +2757,10 @@ export function labelSidesFree(
  * with its counts subscript, read outward from its bond where that comes in
  * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom; `chargeAt`,
  * before which of the runs a charge set at the atom goes, where not after them all: at its acid, 0, before all else of the label; at its onium.
- * `held` sets what its parentheses hold.
+ * `held` sets what its parentheses hold. `own`, of ions side by side, the runs from and to which the one at the bond has: its sign alone
+ * may stand beside the label.
  */
-function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[]): { runs: TextRun[]; anchor: number; chargeAt?: number } | null {
+function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[]): { runs: TextRun[]; anchor: number; chargeAt?: number; own?: [number, number] } | null {
   if (a.el === "R#" || (a.rgroups?.length && !ELEMENT_SYMBOLS.has(a.el))) {
     const n = a.rgroups?.join(",") ?? "";
     return { runs: n ? [{ text: "R" }, { text: n, sup: true, part: true }] : [{ text: "R" }], anchor: 0 };
@@ -2775,30 +2777,46 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: 
     const within = specialLabel({ ...a, el: ion.body }, fromRight, orders, held);
     return within && { ...within, runs: [...within.runs, { text: chargeText(ion.charge), sup: true }] };
   }
+  // (ions side by side: the group at the bond first - NMe3+ Cl- -, or, read outward from a bond on its right, last: Cl- Me3N+)
+  const beside = ionsBeside(a.el);
+  const outward = !!beside && fromRight && readsFromFirst(a.el, orders, a.charge);
+  if (beside && (outward || !fromRight)) {
+    const [first, ...rest] = beside.map(({ ion, before }, k) => (k ? null : specialLabel({ ...a, el: before + ion }, fromRight, orders, held)) ?? { runs: labelRuns(before + ion, labelUnits, held), anchor: 0 });
+    const others = rest.map(({ runs }) => runs);
+    if (!outward) return { ...first, runs: [...first.runs, ...others.flatMap((runs) => [{ text: " " }, ...runs])], own: [0, first.runs.length] };
+    const before = others.flatMap((runs) => [...runs, { text: " " }]);
+    return { runs: [...before, ...first.runs], anchor: before.length + first.anchor, own: [before.length, before.length + first.runs.length] };
+  }
+  // (a charge behind its formula with more to it than a sign - SO42-, SO4 2-, PO3(2-) - is no unit of the label: raised after it, whichever
+  //  way that is turned, the bond under it)
+  const said = beside ? null : chargeWritten(a.el);
+  const signs = said && a.el.length > said.body.length + 1 ? a.el.slice(said.body.length) : "";
+  if (signs && said!.body.endsWith("]")) {
+    const within = specialLabel({ ...a, el: said!.body }, fromRight, orders, held);
+    return within && { ...within, runs: [...within.runs, ...raisedCharge(signs)] };
+  }
   // (a ring's substituents named before it - 2,6-diMeBz - are not read
   // outward: on the right of its bond, the label starts at the bond)
   // (a metal whose ligands are not stated - LnPd, MgX - drawn with the metal at its bond, whichever order it was typed in)
-  const metalAt = unitsAtBond(a.el, fromRight);
+  const metalAt = unitsAtBond(a.el.slice(0, a.el.length - signs.length), fromRight);
   if (metalAt) {
     const { units, at } = metalAt;
     const before = unitRuns(units.slice(0, at), [], held);
-    return { runs: [...before, ...unitRuns([units[at]], [], held), ...unitRuns(units.slice(at + 1), [], held)], anchor: before.length };
+    return { runs: [...before, ...unitRuns([units[at]], [], held), ...unitRuns(units.slice(at + 1), [], held), ...(signs ? raisedCharge(signs) : [])], anchor: before.length };
   }
   const ringFirst = namesRingFirst(a.el);
   // (words Meno does not read - CH2CH2, xyz - are drawn in the order typed, never turned round: one piece, its last letter on the
   // atom where its bond comes in from the right, its counts as they were typed - asked only where a label would be turned round. One
   // that reads on its bonds though it is no name - CO2Ag, PPh3Br, SiMe2 between two - is turned as a name is: the C, the P at the bond)
-  const turned = fromRight && !ringFirst && (!readsAsNothing(a.el) || readsFromFirst(a.el, orders, a.charge));
+  const turned = fromRight && !ringFirst && ((!readsAsNothing(a.el) && !abbreviationOf(a.el)?.ions) || readsFromFirst(a.el, orders, a.charge));
   // (a label read as an atom with its H and groups is drawn in the units it is read in, the atom on the bond however typed: PtBu3,
   //  the phosphine, tBu3P at a left end; Ph3P as typed there, PPh3 at a right end)
-  // (a charge written last in parentheses - PO3(2-) - stays last too, raised: the bond runs under it)
-  const signs = (turned && /\(\d[+−-]\)$/.exec(a.el)?.[0]) || "";
   const el = a.el.slice(0, a.el.length - signs.length);
   const allUnits =
     readsAsResidue(a.el) || (fromRight && !ringFirst && !turned) ? [a.el] : (readUnits(el, turned) ?? (turned ? reversedUnits(el) : labelUnits(el)));
   // (a sign that ends the label is its charge, set raised after the label as `labelRuns` sets it - PF6-, whichever way the units
   //  are turned - and no unit of the label: it never takes the atom)
-  const charge = allUnits.length > 1 ? trailingCharge(a.el) : null;
+  const charge = allUnits.length > 1 && !signs ? trailingCharge(a.el) : null;
   const units = charge ? withoutCharge(allUnits, charge) : allUnits;
   if (units.length < 2) {
     const runs = labelRuns(a.el, labelUnits, held);
@@ -2826,7 +2844,7 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: 
   const before = [...plus, ...(onium >= 0 && charge ? [chargeRun(charge)] : []), ...unitRuns(units.slice(onium + 1, at), italic.slice(onium + 1, at), held)];
   const own = unitRuns([units[at]], [italic[at]], held);
   const after = unitRuns(units.slice(at + 1), italic.slice(at + 1), held);
-  const last = [...(charge && onium < 0 ? [chargeRun(charge)] : []), ...(signs ? [chargeRun(signs)] : [])];
+  const last = [...(charge && onium < 0 ? [chargeRun(charge)] : []), ...(signs ? raisedCharge(signs) : [])];
   const letters = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : [])];
   const anchor = at > 0 ? before.length : 0;
   if (chargeFirst) return { runs: [...last, ...letters], anchor: last.length + anchor, chargeAt: 0 };
@@ -3289,9 +3307,13 @@ export function buildTextLabels(
     const circles = opts.circleCharges !== false;
     const special = specialLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0), circles ? circledRuns : labelRuns);
     if (special) {
-      // (a charge of one written in the label - NMe3+, BF4- - is drawn as one set at its atom: in its circle, and beside the label where a bond runs through it)
-      const written = circles ? chargeCircled(special.runs, a.el) : special.runs;
-      const own = written.filter((r, k) => r !== special.runs[k]);
+      // (a charge of one written in the label - NMe3+, BF4- - is drawn as one set at its atom: in its circle, or plain where the style has none,
+      //  and beside the label where a bond runs through it or a hand put it. Any other raised with it - SO42-'s, the chloride's of NMe3+ Cl- -
+      //  is of the label's letters: a bond stops short of it, and no hand moves it)
+      const circled = chargeCircled(special.runs, a.el);
+      const ofAtom = (k: number) => circled[k] !== special.runs[k] && (!special.own || (k >= special.own[0] && k < special.own[1]));
+      const written = (circles ? circled : special.runs).map((r, k) => ((r.sup || r.mark) && !r.part && !ofAtom(k) ? { ...r, part: true } : r));
+      const own = written.filter((_, k) => ofAtom(k));
       const at = special.chargeAt ?? written.length;
       const runs = [...(at ? [] : tail), ...head, ...written.slice(0, at), ...(at ? tail : []), ...written.slice(at)];
       push({

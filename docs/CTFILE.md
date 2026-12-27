@@ -494,7 +494,8 @@ has room for them beside its neutral ligands, one on rhodium(I) and
 iridium(I), two on palladium(II) and platinum(II) (`metalStates`
 `roomForHalides`): [Rh(cod)]Cl is RhCl(cod), [Rh(PPh3)3]Cl is RhCl(PPh3)3 and
 [Pd(dppe)]Cl2 is PdCl2(dppe), while [Rh(cod)2]Cl and [Pt(NH3)4]Cl2, with four
-donors there, are salts. Where it does not say which isomer that is,
+donors there, are salts. With three there is room for one: [Pt(NH3)3]Cl2 is
+[PtCl(NH3)3]Cl. Where it does not say which isomer that is,
 [Pt(NH3)2]Cl2, the formula stays a label, its atoms known. TFA
 on a metal is its trifluoroacetate, not
 the acid: Pd(TFA)2, bonded as Pd(OAc)2 is; so is a carboxylate written from
@@ -735,7 +736,11 @@ Read by rule, besides, as whole molecules:
   SbF6-, AlCl4-, ClO4-); a group bound by an O or an S with the charge
   there (OTf-, OAc-); any of these in parentheses, counted, an element's
   own ion too ((Cl-)2, two chlorides; Cl- alone is read as an element
-  with its charge is);
+  with its charge is); any ion that is read in square brackets, without
+  them, its charge written last with its figure (SO42-, SO4 2-, PO43-,
+  Cr2O72-, H3O+, Cu(NH3)4 2+), and mercury(I), triiodide, tribromide,
+  cyanide, hydroxide and hydrogensulfide; and several with a space
+  between, each counted (Na+ Cl-, Ca2+ 2Cl-);
 - an adduct of known parts, a middle dot between them, each counted:
   BF3·OEt2, CeCl3·7H2O, EDC·HCl - or a full stop typed in its place,
   between two parts of a formula (Na2SO4.10H2O, BF3.OEt2,

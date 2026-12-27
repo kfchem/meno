@@ -904,16 +904,19 @@ const ION_MAKERS: ReadonlySet<string> = new Set(["Cl", "Br", "I", "CN", "SCN", "
 
 /**
  * How `halides` written behind the brackets of a complex are, where its one metal, flat square in that state, has room for them beside its
- * neutral donors (./metalStates `roomForHalides`): on the metal, and `told` where only one arrangement is - one ligand holding all the other
- * donors ([Rh(cod)]Cl, [Pd(dppe)]Cl2), or three alike ([Rh(PPh3)3]Cl). Null where they are its anions.
+ * neutral donors (./metalStates `roomForHalides`): `on` of them on the metal - one of the two of [Pt(NH3)3]Cl2, the other its anion -, and
+ * `told` where only one arrangement is - one ligand holding all the other donors ([Rh(cod)]Cl, [Pd(dppe)]Cl2), or three alike
+ * ([Rh(PPh3)3]Cl). Null where they are all its anions.
  */
-function halidesBehind(items: readonly Item[], halides: Extract<Item, { kind: "x" }>): { told: boolean } | null {
+function halidesBehind(items: readonly Item[], halides: Extract<Item, { kind: "x" }>): { on: number; told: boolean } | null {
   const metal = items.find((it) => it.kind === "metal");
   const donors = donorsIn(items);
-  if (metal?.kind !== "metal" || !HALIDE_IONS.has(halides.label) || !roomForHalides(metal.el, donors, halides.n)) return null;
+  if (metal?.kind !== "metal" || !HALIDE_IONS.has(halides.label)) return null;
+  const room = roomForHalides(metal.el, donors, halides.n);
+  if (!room) return null;
   const on = items.filter((it): it is Extract<Item, { kind: "ligand" }> => it.kind === "ligand");
   if (on.length + 1 !== items.length || on.some((it) => ligandStructure(it.ligand).anionic.some(Boolean) || ligandStructure(it.ligand).haptic?.some((h) => h.atoms.length > 2))) return null;
-  return { told: on.length === 1 && donors > 1 && (on[0].n === 1 || on[0].n === 3) };
+  return { on: room, told: on.length === 1 && donors > 1 && (on[0].n === 1 || on[0].n === 3) };
 }
 
 /**
@@ -1108,10 +1111,10 @@ export function complexStructure(
   const [first, behind] = items;
   if (items.length === 2 && first.kind === "unit" && first.n === 1 && behind.kind === "x" && behind.n === 1 && donorsIn(first.items) === 1 && (!HALIDE_IONS.has(behind.label) || first.items.some((it) => it.kind === "ligand")))
     items = [{ ...first, items: [...first.items, behind] }];
-  // (and a halide behind a flat square's metal with room for it: [Rh(cod)]Cl is RhCl(cod), [Rh(cod)2]Cl a salt)
+  // (and a halide behind a flat square's metal with room for it: [Rh(cod)]Cl is RhCl(cod), [Rh(cod)2]Cl a salt, and [Pt(NH3)3]Cl2 is [PtCl(NH3)3]Cl)
   const room = items.length === 2 && first.kind === "unit" && first.n === 1 && behind.kind === "x" ? halidesBehind(first.items, behind) : null;
   if (room && first.kind === "unit") {
-    items = [{ ...first, items: [...first.items, behind] }];
+    items = [{ ...first, items: [...first.items, { ...behind, n: room.on }] }, ...(room.on < behind.n ? [{ ...behind, n: behind.n - room.on }] : [])];
     if (!room.told) untold = true;
   }
   const units = items.filter((it): it is Extract<Item, { kind: "unit" }> => it.kind === "unit");

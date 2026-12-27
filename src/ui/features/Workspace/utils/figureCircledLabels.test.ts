@@ -44,7 +44,7 @@ const readings = (f: FigureDrawn): [string, string] => {
 };
 
 const LABELS: Label[] = [
-  ...["NMe3+", "NEt3+", "PPh3+", "SMe2+", "N2+", "CO2-", "SO3-", "OSO3-", "CH2SO3-", "CH2CO2-", "CH2NMe3+", "CH2CH2NMe3+", "CH(NH3+)CO2-"].map((el) => ({ el })),
+  ...["NMe3+", "NEt3+", "PPh3+", "SMe2+", "N2+", "CO2-", "SO3-", "OSO3-", "CH2SO3-", "CH2CO2-", "CH2NMe3+", "CH2CH2NMe3+", "CH2NH3+", "CH2CH2NH3+", "CH(NH3+)CO2-"].map((el) => ({ el })),
   { el: "CH2NMe3", charge: 1 },
   { el: "O", charge: -1 },
 ];

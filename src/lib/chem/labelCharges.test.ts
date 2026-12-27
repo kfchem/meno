@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { chargeOfOne, labelRuns } from "./abbreviations";
 import { acsWorldOptions, NOMINAL_BOND_LENGTH as L } from "./acs";
 import { captionRuns } from "./captions";
-import { buildTextLabels, labelHulls, labelSetOf, layoutMolecule, markCircle, placeLabel, type Atom, type Bond, type LayoutOptions, type TextItem } from "./layout2d";
+import { buildTextLabels, isTail, labelHulls, labelSetOf, layoutMolecule, markCircle, markExtent, placeLabel, type Atom, type Bond, type LayoutOptions, type TextItem } from "./layout2d";
 
 const minus = "\u2212";
 const opts = (circleCharges = true): LayoutOptions => ({ ...acsWorldOptions([], [], { units: "world" }), circleCharges });
@@ -46,8 +46,10 @@ describe("a charge of one in a label", () => {
     expect(said(drawn({ el: "CH(NH3+)CO2-" }, 180, false))).toBe(`CH(NH_3+)CO_2^${minus}`);
   });
 
-  it("leaves plain a sign that ends words with another in them, on their line: NMe3+ Cl-", () => {
-    for (const el of ["NMe3+ Cl-", "NMe3+Cl-", "CO2-Na+"]) expect(said(drawn({ el }, 180)), el).toBe(said(drawn({ el }, 180, false)));
+  it("circles each of one of ions side by side, NMe3+ Cl-, and leaves plain a sign that ends words with another on their line and nothing between", () => {
+    expect(said(drawn({ el: "NMe3+ Cl-" }, 180))).toBe(`NMe_3{+} Cl{${minus}}`);
+    expect(said(drawn({ el: "NMe3+ Cl-" }, 180, false))).toBe(`NMe_3^+ Cl^${minus}`);
+    for (const el of ["NMe3+Cl-", "CO2-Na+"]) expect(said(drawn({ el }, 180)), el).toBe(said(drawn({ el }, 180, false)));
   });
 
   it("has the size, the height and the circle of an atom's: NMe3+ typed is NMe3 with its charge set, and NH3+'s sign is as high", () => {
@@ -63,9 +65,36 @@ describe("a charge of one in a label", () => {
       for (let deg = 0; deg < 360; deg += 15) expect(drawn({ el }, deg).map(({ runs, x, y, beside }) => ({ runs, x, y, beside })), `${el} at ${deg}`).toEqual(drawn({ el: bare, charge }, deg).map(({ runs, x, y, beside }) => ({ runs, x, y, beside })));
   });
 
-  it("stands where a hand put it, as an atom's does", () => {
+  it("stands where a hand put it, as an atom's does, in a circle or plain", () => {
+    const [plain] = drawn({ el: "NMe3+", chargeAt: { x: 0, y: 1.2 } }, 180, false).filter((t) => t.beside);
+    expect([plain.x, plain.y, plain.runs]).toEqual([0, 1.2 * opts().fontPx, [{ text: "+", sup: true }]]);
     const [typed] = drawn({ el: "NMe3+", chargeAt: { x: 0, y: 1.2 } }, 180).filter((t) => t.beside);
     expect([typed.x, typed.y, typed.runs]).toEqual([0, 1.2 * opts().fontPx, [{ text: "+", mark: "charge" }]]);
+  });
+
+  it("in a style without circles too is on no line of its bond, at any of 24 turns: NMe3+, and Me3N+ typed so", () => {
+    for (const el of ["NMe3+", "Me3N+", "CO2-", "SO3-", "N2+", "OSO3-", "CH2NMe3+", "NMe3+ Cl-"])
+      for (let deg = 0; deg < 360; deg += 15) {
+        const dir = { x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) };
+        const signs = drawn({ el }, deg, false).flatMap((t) => placeLabel(t, opts().fontPx, labelSetOf(opts())).filter((_, k) => t.runs![k].sup && !t.runs![k].part));
+        expect(signs, `${el} at ${deg}`).toHaveLength(1);
+        // (the sign's ink, as wide as it is, off the line from the atom out)
+        const { x, y, halfW } = markExtent(signs, labelSetOf(opts()));
+        const along = Math.min(L, Math.max(0, x * dir.x + y * dir.y));
+        expect(Math.hypot(x - along * dir.x, y - along * dir.y), `${el} at ${deg}`).toBeGreaterThan(halfW + opts().lineWidthPx / 2);
+      }
+  });
+
+  it("a sign no hand moves is of the label's own letters, which a bond stops short of: SO42-'s, PO3(2-)'s, the chloride's of NMe3+ Cl-", () => {
+    for (const circles of [true, false])
+      for (const deg of [0, 180]) {
+        const raised = (el: string) => drawn({ el }, deg, circles).flatMap((t) => t.runs!.filter((r) => r.sup || r.mark).map((r) => [r.text, !!r.part]));
+        for (const el of ["SO42-", "PO3(2-)", "[SiF6]2-", "PO32-"]) expect(raised(el), `${el} ${circles} ${deg}`).toEqual([[expect.stringMatching(/2/), true]]);
+        expect(raised("NMe3+ Cl-").sort()).toEqual([["+", false], [minus, true]]);
+        expect(raised("NMe3+")).toEqual([["+", false]]);
+        // (so nothing of it is taken hold of: what is, is what `isTail` says)
+        for (const t of drawn({ el: "SO42-" }, deg, circles)) expect(t.runs!.some((_, k) => isTail(t.runs!, k, t.anchorRun ?? 0))).toBe(false);
+      }
   });
 
   it("is on no line of its bond, at any turn of it", () => {

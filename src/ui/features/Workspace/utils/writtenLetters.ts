@@ -6,7 +6,7 @@
  * hanging before it. What the writing draws (LabelTyping2D) and what the
  * atom's bonds stop short of meanwhile (DrawnLayout) are both set by this.
  */
-import { labelRuns } from "../../../../lib/chem/abbreviations";
+import { labelRuns, raisedCharge } from "../../../../lib/chem/abbreviations";
 import { captionRuns, wordSpace, type CaptionPlaces, type CaptionSet } from "../../../../lib/chem/captions";
 import { boldLabel, labelBox, runsPlaces, runsWidth, type Atom, type LabelSet, type TextItem, type TextRun, type Writing } from "../../../../lib/chem/layout2d";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -17,10 +17,16 @@ import { readLabel } from "./labelTyping";
 /**
  * A label's letters as the drawing sets them once it is kept, in the order typed: a group, a formula or words by the label's own rule
  * (lib/chem/abbreviations `labelRuns`: Sn-Bu, butyl on sulfur, with an italic n - in a caption tin), an Rgroup's number raised, and an element
- * with its H and its charge as a caption has them (NH3+, Fe2+).
+ * with its H as a caption has it (NH3+), its charge raised as the page will have it (Fe2+, and S2-, a sulfide's, where words have a count).
  */
 function writtenRuns(text: string): TextRun[] {
-  if (readLabel(text, isElementSymbol).kind !== "text") return captionRuns(text);
+  const read = readLabel(text, isElementSymbol);
+  if (read.kind === "element" && read.charge) {
+    // (its symbol with its mass number and its H, and the charge behind them; a diazonium's N2)
+    const symbol = text === "N2+" ? "N2" : /^\d*[A-Z][a-z]?(?:H\d*)?/.exec(text)![0];
+    return [...captionRuns(symbol), ...raisedCharge(text.slice(symbol.length))];
+  }
+  if (read.kind !== "text") return captionRuns(text);
   const rgroup = /^R(\d+)$/.exec(text);
   return rgroup ? [{ text: "R" }, { text: rgroup[1], sup: true }] : labelRuns(text);
 }

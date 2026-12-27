@@ -52,8 +52,11 @@ export const chargeLeftOut = (el: string, n: number, alone: boolean, only: "hali
 
 /** The metals whose compounds in this state are flat squares of four donors, so that one with fewer round it has room for its halides: rhodium(I), iridium(I), palladium(II), platinum(II). */
 const SQUARE_STATE: Record<string, number> = { Rh: 1, Ir: 1, Pd: 2, Pt: 2 };
-/** Whether `n` halides written behind a metal `el` of `donors` neutral donors are on it, by the room it has for them: [Rh(cod)]Cl, [Rh(PPh3)3]Cl; and not [Rh(cod)2]Cl. */
-export const roomForHalides = (el: string, donors: number, n: number): boolean => SQUARE_STATE[el] === n && donors > 0 && donors + n <= 4;
+/**
+ * How many of `n` halides written behind a metal `el` of `donors` neutral donors are on it, by the room it has for them: all of them in
+ * [Rh(cod)]Cl and [Rh(PPh3)3]Cl, one of the two in [Pt(NH3)3]Cl2, whose platinum has no three donors alone, and none in [Rh(cod)2]Cl.
+ */
+export const roomForHalides = (el: string, donors: number, n: number): number => (SQUARE_STATE[el] === n && donors > 0 ? Math.max(0, Math.min(n, 4 - donors)) : 0);
 
 /** States a metal has with few donors round it, or with many: at most, or at least, so many. A flat square's metal of four chlorides is no platinum(IV), nor an octahedron's of two a platinum(II). */
 const HELD: Record<string, { state: number; least?: number; most?: number }[]> = {

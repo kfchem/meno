@@ -1,6 +1,7 @@
 import type { Drawn, EditorState, Model } from "../store/types";
 import { centredAt } from "./copyPaste";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
+import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { aloneInput, labelRead } from "../../../../lib/chem/abbreviationPlace";
 import type { Layout2D } from "../../../../lib/layout/engine";
 import { cycleThings, snapToCycles } from "./cycles";
@@ -16,8 +17,10 @@ import { asKeyLays, complexPlaced, drawnAfresh, drawnModel, PLACED } from "../ch
 import { complexKept } from "../chem/complexesKept";
 import { layOut } from "../chem/layOut";
 import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
+import { readLabel } from "./labelTyping";
 import { orbitalEnds } from "./orbitals";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { FieldAim } from "./fieldAim";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { templateDrawing, templateFormula, templateNamed } from "./templates";
@@ -339,6 +342,9 @@ export function templateTyped(store: { getState(): EditorState }, asked: NonNull
  * already (`namedArriving`).
  */
 export function namedDrawn(label: string, group?: GroupStructure, laid?: Layout2D): Model {
+  // (an element with its charge - Fe3+, O2- - is that atom, as it is typed on the page)
+  const ion = group || abbreviationOf(label) ? null : readLabel(label, isElementSymbol);
+  if (ion?.kind === "element" && ion.charge) return { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: ion.el, charge: ion.charge }], bonds: [] };
   const doc = { ...emptyWorkspaceDocument(), model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: label }], bonds: [] }, nextId: 2 };
   return expandAbbreviation(doc, 1, group, undefined, laid).model;
 }

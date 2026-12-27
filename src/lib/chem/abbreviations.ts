@@ -27,7 +27,8 @@ import { kekuleOrders } from "./kekulize";
 import { chargeText } from "./molecule";
 import type { TextRun } from "./layout2d";
 import { ELEMENTS as TABLE } from "./elements";
-import { metal, notMetal } from "./perception/elements";
+import { notMetal } from "./perception/elements";
+import { chargeWritten, elementHasCharge, ionsBeside } from "./chargeWritten";
 import { chargedBrackets, countWithin, HIGHEST_STATE, VALENCE } from "./formula";
 import { forgetNamesHeld, holdsFormula } from "./formulaWhole";
 import { ionsWritten } from "./ions";
@@ -61,6 +62,8 @@ export type Abbreviation = {
   kind?: "ligand" | "complex" | "reagent";
   /** An atom carrying a group, its other bonds the drawing's (NBoc, ONa): put together by rule, after a reagent's or a ligand's name. */
   carrying?: boolean;
+  /** An ion, or ions side by side, written with their charges and no brackets about them (`ionsTyped`): SO42-, Cu(NH3)4 2+, Na+ Cl-. */
+  ions?: true;
 };
 
 /** These groups, each a protecting, activating or leaving group (`role`). */
@@ -394,8 +397,22 @@ export function byRule(label: string): (GroupStructure & { name: string }) | nul
   const salt = metalSaltStructure(label, groupStructure);
   if (salt === "unread") return null;
   // (last the ions in brackets, and the salts written of them: [BF4]-, K2[PtCl4])
-  const read = salt ?? condensedStructure(label, groupLabels(), groupStructure) ?? ionsWritten(label, groupStructure);
+  const read = salt ?? condensedStructure(label, groupLabels(), groupStructure) ?? ringOnNoMetal(label) ?? ionsWritten(label, groupStructure);
   return read && refusedForOO(label, read) ? null : read;
+}
+
+/**
+ * Ligands a metal holds by their ring that are a group on an atom that is no metal: Cp* on a silicon, a carbon, a boron or an H, on an R
+ * or a star, is bound by one carbon, the sp3 one, which bears its methyl (1,2,3,4,5-pentamethylcyclopenta-2,4-dien-1-yl), as Cp there is
+ * by its CH.
+ */
+export const RING_TOO: Readonly<Record<string, string>> = { "Cp*": "*C1(C)C(C)=C(C)C(C)=C1C", C5Me5: "*C1(C)C(C)=C(C)C(C)=C1C" };
+
+/** A compound of such a ring and no metal, written as a formula - Cp*SiMe3, Cp*-SiMe3, Cp*H -, as the same of Cp is read; null for any other: on tin or lead the name does not say how the ring is held. */
+function ringOnNoMetal(label: string): (GroupStructure & { name: string }) | null {
+  if (!Object.keys(RING_TOO).some((l) => label.includes(l))) return null;
+  const read = condensedStructure(label, [...Object.keys(RING_TOO), ...groupLabels()], (l) => (RING_TOO[l] ? smilesGroup(RING_TOO[l]) : groupStructure(l)));
+  return read && read.atoms.every((a) => notMetal.has(a.el)) ? read : null;
 }
 
 /**
@@ -540,6 +557,64 @@ function oneIon(label: string, element: boolean): GroupStructure | null {
   const g = abbreviationOf(m[1]);
   const first = g && !g.kind && /^\*([OS])(?![a-z])/.exec(g.smiles);
   return first ? wholeOf(`[${first[1]}${sign}]${g.smiles.slice(2)}`) : null;
+}
+
+/**
+ * An ion written with its charge behind it and no brackets about it - SO42-, H3O+, Cu(NH3)4 2+ - as the same ion in brackets is read
+ * (./chargeWritten, ./ions), or ions side by side, each with how many there are of it (Ca2+ 2Cl-): the last way a label is read. Null of
+ * any other: a formula no ion has, and a group's letters with a sign, which a metal's symbol may spell too (NiPr- is no nickel's).
+ */
+function ionsTyped(label: string): { s: GroupStructure; kind: "complex" | "reagent" } | null {
+  const beside = ionsBeside(label);
+  if (beside) {
+    const atoms: GroupStructure["atoms"] = [];
+    const bonds: GroupStructure["bonds"] = [];
+    const haptic: NonNullable<GroupStructure["haptic"]> = [];
+    const axes: NonNullable<GroupStructure["axes"]> = [];
+    let untold = false;
+    for (const { ion, before } of beside) {
+      const s = wholeIon(ion);
+      if (!s) return null;
+      untold ||= !!s.untold;
+      for (let k = 0; k < Number(before || 1); k++) {
+        const at = atoms.length;
+        atoms.push(...s.atoms.map((a) => movedAtom(a, (i) => i + at)));
+        bonds.push(...s.bonds.map((b) => movedBond(b, (i) => i + at)));
+        for (const h of s.haptic ?? []) haptic.push({ star: h.star + at, atoms: h.atoms.map((i) => i + at) });
+        for (const x of s.axes ?? []) axes.push({ atoms: [x.atoms[0] + at, x.atoms[1] + at], refs: [x.refs[0] + at, x.refs[1] + at], sense: x.sense });
+      }
+    }
+    return { s: { atoms, bonds, attach: [], ...(haptic.length ? { haptic } : {}), ...(axes.length ? { axes } : {}), ...(untold ? { untold: true as const } : {}) }, kind: "reagent" };
+  }
+  const said = chargeWritten(label);
+  if (!said || ELEMENTS.has(said.body)) return null;
+  // (hydroxide and hydrogensulfide, one atom each; typed HO-, it is kept as OH- - ./smartLabel)
+  const one = said.charge === -1 && /^([OS])H$/.exec(said.body);
+  if (one) return { s: { atoms: [{ el: one[1], hs: 1, charge: -1 }], bonds: [], attach: [] }, kind: "reagent" };
+  const n = Math.abs(said.charge);
+  const inBrackets = `${/^\[.*\]$/.test(said.body) ? said.body : `[${said.body}]`}${n > 1 ? n : ""}${said.charge > 0 ? "+" : "-"}`;
+  if (inBrackets === label) return null;
+  const kind = abbreviationOf(inBrackets)?.kind;
+  if (!kind || kind === "ligand") return null;
+  const group = kind === "complex" ? abbreviationOf(said.body) : undefined;
+  if (group && !group.kind) return null;
+  const s = abbreviationStructure(inBrackets);
+  return s && !s.attach.length ? { s, kind } : null;
+}
+
+/** One of several ions side by side, whole: an element's own (Na+, Ca2+, O2-), or one read as a compound is (NH4+, SO42-). Null of a group's, NMe3+. */
+export function wholeIon(text: string): GroupStructure | null {
+  const said = chargeWritten(text);
+  if (said && ELEMENTS.has(said.body)) return elementHasCharge(said.body, said.charge) ? { atoms: [{ el: said.body, hs: 0, charge: said.charge }], bonds: [], attach: [] } : null;
+  const kind = abbreviationOf(text)?.kind;
+  const s = kind && kind !== "ligand" ? abbreviationStructure(text) : null;
+  return s && !s.attach.length ? s : null;
+}
+
+/** An ion as `ionsTyped` reads it, named by its label. */
+function ionNamed(label: string): Abbreviation | undefined {
+  const read = ionsTyped(label);
+  return read ? { label, name: label, smiles: "", kind: read.kind, ions: true } : undefined;
 }
 
 /** A whole molecule's structure from its SMILES: attached by none. */
@@ -937,7 +1012,7 @@ export function abbreviationOf(label: string): Abbreviation | undefined {
   const l = pieces.join("·");
   const listed = BY_LABEL.get(l) ?? custom.get(l);
   if (listed) return listed;
-  if (!COMPOSED_SEEN.has(l)) COMPOSED_SEEN.set(l, NAMED_WHOLE.get(l) ?? residueNamed(l) ?? composedOf(l));
+  if (!COMPOSED_SEEN.has(l)) COMPOSED_SEEN.set(l, NAMED_WHOLE.get(l) ?? residueNamed(l) ?? composedOf(l) ?? ionNamed(l));
   return COMPOSED_SEEN.get(l);
 }
 
@@ -1070,6 +1145,7 @@ export function namesRingFirst(label: string): boolean {
 export function abbreviationStructure(label: string): GroupStructure | null {
   const a = abbreviationOf(label);
   if (!a) return null;
+  if (a.ions) return ionsTyped(label.trim())!.s;
   if (a.kind === "ligand") {
     // a label bonded to a metal as drawn: neutral where it binds, as the
     // drawing is - an anionic donor, a pi system's ring, an iron bound
@@ -1696,10 +1772,11 @@ export function italicUnits(units: readonly string[]): boolean[] {
 /**
  * A label's runs for the drawing: the counts after an element, a group or a
  * parenthesis set as subscripts (CO2Me, CH(CH3)2), a prefix such as the t
- * of t-Bu and a stereodescriptor's R and S in italics, and a sign at its
- * end as a superscript charge (NMe3+: the 3 is the methyls' count; but behind
- * an ion's square brackets the figure is the charge's: [Ru(bpy)3]2+). Split
- * into its units by `split`, what a parenthesis holds set by `held`.
+ * of t-Bu and a stereodescriptor's R and S in italics, and a charge at its
+ * end raised with the figure that goes with it (NMe3+: the 3 is the methyls'
+ * count; Fe3+, SO42-, [Ru(bpy)3]2+: the charge's - ./chargeWritten). Ions side
+ * by side (Ca2+ 2Cl-) are each set so. Split into its units by `split`, what a
+ * parenthesis holds set by `held`.
  */
 export function labelRuns(text: string, split: (text: string) => string[] = labelUnits, held: (text: string) => TextRun[] = labelRuns): TextRun[] {
   // (a residue's symbol is one word: Neu5Ac's 5 no count, the hyphen of Cys- no charge
@@ -1710,42 +1787,40 @@ export function labelRuns(text: string, split: (text: string) => string[] = labe
   }
   const ion = chargedBrackets(text);
   if (ion) return [...labelRuns(ion.body, split, held), { text: chargeText(ion.charge), sup: true }];
-  const charge = /[+−-]$/.exec(text);
-  const body = charge && text.length > charge[0].length ? text.slice(0, -charge[0].length) : text;
+  const beside = ionsBeside(text);
+  if (beside)
+    return beside.flatMap(({ ion: one, before }, k) => {
+      const [first, ...rest] = labelRuns(one, split, held);
+      return [...(k ? [{ text: " " }] : []), { ...first, text: before + first.text }, ...rest];
+    });
+  const body = chargeWritten(text)?.body ?? /^(.+)[+\u2212-]$/.exec(text)?.[1] ?? text;
   const units = split(body);
-  const runs = unitRuns(units, italicUnits(units), held);
-  if (charge && body !== text) runs.push({ text: charge[0].replace("-", "−"), sup: true });
-  return runs;
+  return [...unitRuns(units, italicUnits(units), held), ...(body === text ? [] : raisedCharge(text.slice(body.length)))];
 }
 
-/**
- * The figures at the end of `body`, a formula before its sign, that go with the sign and are no count: a metal's one - Fe3+, M2+, Ln3+; a
- * bracket's - [Fe(CN)6]4-; of two or more, the last, 2 to 9 - SO42-. (A charge is never written 0 or 1: C60- is C60 with its charge.)
- */
-export function chargeFigures(body: string): string {
-  const ion = /^(\p{Lu}\p{Ll}?)(\d)$/u.exec(body);
-  if (ion && (metal.has(ion[1]) || ion[1] === "M" || ion[1] === "Ln")) return ion[2];
-  return (/\](\d+)$/.exec(body)?.[1] ?? /(?<=\d)[2-9]$/.exec(body)?.[0]) || "";
+/** What says a label's charge, as typed behind its formula - `-`, `2-`, ` 2-`, `(2-)`, `^2-` -, raised, a minus as the minus sign. A sign alone behind a space leaves that space on the line. */
+export function raisedCharge(written: string): TextRun[] {
+  const text = written.replace("^", "").replace(/-/g, "\u2212");
+  return /^\s.$/.test(text) ? [{ text: " " }, { text: text.slice(1), sup: true }] : [{ text, sup: true }];
 }
 
 /** Whether the sign that ends a label is a charge of one: BF4-, NMe3+, [Cu(MeCN)4]+ - not SO4 2-, SO42-, Fe3+, [SiF6]2-, SO4^2- or SO4--. */
 export function chargeOfOne(text: string): boolean {
-  const ion = chargedBrackets(text);
-  if (ion) return Math.abs(ion.charge) === 1;
-  const body = /^(.*\S)\s*[+−-]$/.exec(text)?.[1];
-  return !!body && !/(?:[+−-]|(?:^|[\s^+−-])\d+)$/.test(body) && !chargeFigures(body);
+  return Math.abs((chargedBrackets(text) ?? chargeWritten(text))?.charge ?? 0) === 1;
 }
 
 /** Another charge written in a label before its last sign, on its line and in no parentheses: a plus or a minus sign, or a hyphen after a count (CO2-Na+). */
-const signWithin = (text: string) => /[+−]|[\p{L})\]]\d+-/u.test(text.slice(0, -1).replace(/\([^()]*\)/g, "()"));
+const signWithin = (text: string) => /[+\u2212]|[\p{L})\]]\d+-/u.test(text.slice(0, -1).replace(/\([^()]*\)/g, "()"));
 
 /**
  * A label's `runs` as they are drawn where the style circles charges: the sign that ends `text`, a charge of one, a mark in its circle as an
- * atom's is (./layout2d `TextRun`); any other raised as it was. Plain too where another charge is written on the label's line, one that is no
- * charge to Meno (NMe3+ Cl-): the two one way.
+ * atom's is (./layout2d `TextRun`); any other raised as it was. Of ions side by side (NMe3+ Cl-) each sign of one is. Plain where another
+ * charge is written on the label's line with nothing between them, one that is no charge to Meno (CO2-Na+): the two one way.
  */
 export function chargeCircled(runs: TextRun[], text: string): TextRun[] {
-  const k = runs.findIndex((r) => r.sup && !r.part && /^[+−]$/.test(r.text));
+  const ofOne = (r: TextRun) => !!r.sup && !r.part && /^[+\u2212]$/.test(r.text);
+  if (ionsBeside(text)) return runs.map((r) => (ofOne(r) ? { text: r.text, mark: "charge" } : r));
+  const k = runs.findIndex(ofOne);
   if (k < 0 || !chargeOfOne(text) || signWithin(text)) return runs;
   return runs.map((r, i) => (i === k ? { text: r.text, mark: "charge" } : r));
 }
