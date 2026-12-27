@@ -10,7 +10,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { captionBox } from "./extent";
 import { joinedSmiles } from "./looksLikeSmiles";
 
-/** How far past the words' right edge, in bonds, what is drawn is put down - or in the free room nearest there, as all the field draws is; the field stands beside the words, from that edge on. */
+/** How far past the words' right edge, in bonds, what is drawn is put down - or in the free room nearest there, as all the field draws is; the field stands beside the words, from that edge on. Words in a conversation's frame are drawn in it, where it has room (./quickAddSmiles). */
 const PAST = 3;
 
 /** Words as the field takes them: one line - a SMILES broken over two joined, as one pasted there is (./looksLikeSmiles `joinedSmiles`). */
@@ -34,6 +34,6 @@ export function drawWordsOffered(
     const y = (box.y0 + box.y1) / 2;
     const at = { x: box.x1 + PAST * NOMINAL_BOND_LENGTH, y };
     const on = canvas({ x: box.x1, y });
-    if (on) st.setQuickAdd({ at, ...on, typed: true, given, aim: { at } });
+    if (on) st.setQuickAdd({ at, ...on, typed: true, given, wordsAt: { x: (box.x0 + box.x1) / 2, y }, aim: { at } });
   };
 }

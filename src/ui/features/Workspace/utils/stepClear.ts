@@ -38,12 +38,24 @@ function documents(st: EditorState): Standings["stays"] {
   ];
 }
 
+const isTable = (st: EditorState, t: Thing) => t.kind === "caption" && st.captions.some((c) => c.id === t.id && !!c.grid);
+
+/**
+ * Where a row of a scheme broken into rows may not come to lie: on a picture, a table, a document or a card, nor in a conversation's frame,
+ * which nothing goes into by itself - but one that holds the `arrow`, what goes with the row (`went`, by name), and what is on another slide.
+ */
+export function keepsPlace(st: EditorState, { arrow }: StepPlace, { read }: MovedOn, went: ReadonlySet<string>, boxes: (t: Standing) => RoomBox): RoomBox[] {
+  const middle = { x: arrow.x, y: arrow.y };
+  const things = read.things.filter((t) => !went.has(nameOf(t.key)) && (t.key.kind === "picture" || isTable(st, t.key))).map(boxes);
+  return [...[...documents(st).map((s) => s.box), ...things].filter((b) => !within(b, middle) && !read.elsewhere(b)), ...conversationRooms(st, middle)];
+}
+
 /** The things `free` - none of them of the row, or gone with it - in the groups that go as one; `mine`, the names of what is of the row's own scheme. */
 function standings(st: EditorState, free: readonly Standing[], held: Standings["stays"], mine: ReadonlySet<string>, { read }: MovedOn, boxes: (t: Standing) => RoomBox): Standings {
   const stays = [...held];
   const drawn: Standing[] = [];
   for (const t of free) {
-    const called = t.key.kind === "picture" ? "a picture" : t.key.kind === "caption" && st.captions.some((c) => c.id === t.key.id && c.grid) ? "a table" : mine.has(nameOf(t.key)) ? "another row of it" : null;
+    const called = t.key.kind === "picture" ? "a picture" : isTable(st, t.key) ? "a table" : mine.has(nameOf(t.key)) ? "another row of it" : null;
     if (called) stays.push({ box: boxes(t), called, own: mine.has(nameOf(t.key)) });
     else drawn.push(t);
   }

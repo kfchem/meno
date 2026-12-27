@@ -130,19 +130,21 @@ export function askedFrame(s: WorkflowStep, y = s.y - CARD_TALL - ASKED_GAP): Fr
  * What the page's wires go round (look `wireRoute`): its sets `shown`, its
  * steps' cards, each shut, and under them the cards of the questions they
  * left waiting (`askedFrame`) - those of `askedAt` alone, by step, each its
- * top where it is drawn, where given.
+ * top where it is drawn, where given; and the cards of the rows to check of
+ * the sets `checks`, folded (`checkFrameOf`).
  */
-export function wiresPass(shown: readonly Frame[], steps: readonly WorkflowStep[], askedAt?: ReadonlyMap<number, number>): Frame[] {
+export function wiresPass(shown: readonly Frame[], steps: readonly WorkflowStep[], askedAt?: ReadonlyMap<number, number>, checks: readonly Frame[] = []): Frame[] {
   const asking = askedAt ? steps.filter((s) => askedAt.has(s.id)) : steps;
-  return [...shown, ...steps.map(cardFrameOf), ...asking.flatMap((s) => askedFrame(s, askedAt?.get(s.id)))];
+  return [...shown, ...steps.map(cardFrameOf), ...asking.flatMap((s) => askedFrame(s, askedAt?.get(s.id))), ...checks.map(checkFrameOf)];
 }
 
-/** Where the card of a set's rows to check stands, folded (workflow/rowsAsked): beside that exit, while it gives any. */
-function checkFrame(doc: WorkspaceDocument, set: WorkflowSet): Frame[] {
-  if (!setsAside(set) || emptyAt(doc, { set: set.id, exit: TO_CHECK })) return [];
+/** Where the card of a set's rows to check stands, folded (workflow/rowsAsked): beside that exit. */
+export function checkFrameOf(set: Frame): Frame {
   const { x, y } = checkCardAt(checkGives(set));
-  return [frameAt(x, y, ASKED_W, CHECK_HIGH)];
+  return frameAt(x, y, ASKED_W, CHECK_HIGH);
 }
+/** Whether a set has that card: while that exit gives any. */
+const hasChecks = (doc: WorkspaceDocument, set: WorkflowSet): boolean => setsAside(set) && !emptyAt(doc, { set: set.id, exit: TO_CHECK });
 
 /**
  * What a frame keeps clear of on the page: its sets and steps' cards, as
@@ -169,9 +171,10 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   const unseen = unseenSets(doc);
   const shown = (doc.sets ?? []).filter((b) => !own(b.id) && !unseen.has(b.id));
   // (what wires go round: the sets and cards, as Workflow2D has them go round - look `wireCurve`)
-  const round = wiresPass(shown, doc.steps ?? []);
+  const checks = shown.filter((b) => hasChecks(doc, b));
+  const round = wiresPass(shown, doc.steps ?? [], undefined, checks);
   // (and what is kept clear of: each card as tall as its words can draw it closed - look `CARD_TALL`)
-  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => askedFrame(s)), ...shown.flatMap((b) => checkFrame(doc, b)), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
+  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => askedFrame(s)), ...checks.map(checkFrameOf), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
   const points: Pt[] = [...doc.model.atoms.map((a) => ({ x: a.x, y: a.y })), ...(doc.molecules3d ?? []).filter((m) => !self?.molecules?.has(m.id)).map((m) => m.at)];
   const to: Taken["to"] = [];
   // (each wire from a set into a step's input - a step's result set's from its exit's port on the card, which a frame placed does

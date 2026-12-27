@@ -4290,8 +4290,11 @@ page could not be read after one run.
     across, and into its input from a bond to its left. Each way up or
     down is stepped aside past what stands in it, or kept short of it,
     between it and its end, where that leaves half a bond either side or
-    the frame lies across the line in or out. Of these, the way over
-    least, then the shortest; where every way is over something, each is
+    the frame lies across the line in or out. The card of a set's rows to
+    check, folded, is one of those it goes round: it stands so close under
+    the set's ports that a wire out of either to what lies level or lower
+    goes level over that card first, and on from its right side. Of these,
+    the way over least, then the shortest; where every way is over something, each is
     tried again round that too, and of those the one over least as far
     along it - to within half a bond, ways over alike - then the shortest:
     where every way must pass a gap narrower than a bond beside a frame,

@@ -2493,6 +2493,8 @@ export type EditorState = {
     typed?: true;
     /** The words it was opened with, typed in its field and entered once (*Draw as structure* on a text's menu: utils/drawWords): it stands beside them, (`x`, `y`) the middle of their right edge. */
     given?: string;
+    /** And the middle of those words on the page: in a conversation's frame, what is drawn of them goes in it too (utils/quickAddSmiles `askedBy`). */
+    wordsAt?: { x: number; y: number };
     /** What was selected until the double-click that opened it let it go: brackets taken from Quick Add still go round it (components/bracketsFrom). */
     had?: Pick<Sel, "atoms" | "bonds">;
     /** Opened by Space pressed twice: what a group or a ring typed in its field is put on - the atom or bond selected or under the pointer, or the pointer's point (utils/fieldAim `fieldAimOf`); none, where Quick Add puts what it draws. */

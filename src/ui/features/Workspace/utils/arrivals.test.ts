@@ -26,6 +26,7 @@ import { conversationRooms, freeOutside, pageBoxes, roomInFrame } from "./freePl
 import { placedBeside } from "./figures";
 import { putAnswered, putSeveral, putStructure, readOne } from "./readEach";
 import { textsPlace } from "./textsPlace";
+import { putPdfs, putPictures, putSheets, putWords } from "./putRows";
 
 /** A page with a conversation's frame about its middle, `w` by `h` bonds, and nothing else. */
 function page(w = 24, h = 14) {
@@ -318,7 +319,7 @@ describe("where the person points, a thing goes in", () => {
         expect(p.st().model.atoms, name).toEqual([]);
       }
     const p = page();
-    p.st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, given: "words", aim: { at } });
+    p.st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, given: "words", wordsAt: at, aim: { at } });
     putDownSmiles(p.store, p.st().quickAdd!, long);
     expect(off(arrivedRoom(page().st(), p.st())!, p.frame())).toBe(true);
     expect(p.st().showRequest!.n).toBeGreaterThan(page().st().showRequest!.n);
@@ -333,6 +334,67 @@ describe("where the person points, a thing goes in", () => {
       expect([middle.x, middle.y]).toEqual([expect.closeTo(at.x, 9), expect.closeTo(at.y, 9)]);
     }
     expect(p.st().showRequest).toBe(shown);
+  });
+
+  it("a structure pasted or dropped beside the frame, reaching into it: clear of the frame, whole, and the view goes to it; one that reaches no frame is just there", async () => {
+    for (const put of [
+      (p: Page, at: typeof MIDDLE) => putPointed(p.store, drawn(), at),
+      async (p: Page, at: typeof MIDDLE) => putStructure(p.st(), (await read("a.mol", MOL)).result, at, false),
+    ]) {
+      const p = page();
+      p.st().addCaption("elsewhere", 0, 40 * B);
+      const was = p.st();
+      await put(p, { x: p.frame().x0 - 0.5 * B, y: 0 });
+      const room = arrivedRoom(was, p.st())!;
+      expect([off(room, p.frame()), p.seen(), p.st().model.atoms.length]).toEqual([true, [], 3]);
+      expect(p.st().showRequest!.n).toBeGreaterThan(was.showRequest!.n);
+      p.doc.undo();
+      expect(p.st().model.atoms).toEqual([]);
+      const by = { x: p.frame().x0 - 3 * B, y: 0 };
+      await put(p, by);
+      expect(p.st().model.atoms[1].x).toBeCloseTo(by.x, 1);
+    }
+  });
+
+  it("a picture, words, a table and PDFs pasted or dropped: whole in the frame, or outside where it is too small for them; beside it, clear of it", async () => {
+    const picture = (w: number, h: number) => ({ name: "a.png", sha256: "0".repeat(64), media: "image/png" as const, width: w, height: h, dpi: 96 });
+    const pdfs = ["a", "b", "c", "d"].map((name) => ({ name: `${name}.pdf`, sha256: "0".repeat(64), pages: [[200, 200]] as [number, number][] }));
+    const WAYS: Record<string, [(p: Page, at: typeof MIDDLE) => unknown, number]> = {
+      "a picture": [(p, at) => putPictures(p.store, [picture(700, 200)], at), 90],
+      words: [(p, at) => putWords(p.store, { text: "a line of words as long as they come, longer than the frame is wide by far, on one line" }, at), 120],
+      "a table": [(p, at) => putWords(p.store, { text: "one\ttwo\tthree\tfour\tfive\tsix\tseven\teight\tnine\tten\televen\ttwelve\tthirteen\tfourteen", grid: {} }, at), 120],
+      PDFs: [(p, at) => putPdfs(p.store, pdfs, at), 90],
+      texts: [(p, at) => putSheets(p.store, pdfs.map((f) => ({ name: f.name.replace("pdf", "txt"), text: "words" })), at), 90],
+    };
+    for (const [name, [put, wide]] of Object.entries(WAYS)) {
+      for (const w of [16, wide]) {
+        const p = page(w, 20);
+        const was = p.st();
+        await put(p, { x: p.frame().x0 + 3 * B, y: 3 * B });
+        const room = arrivedRoom(was, p.st())!;
+        expect(w === 16 ? off(room, p.frame()) : inFrame(p, room), `${name}, ${w}`).toBe(true);
+        expect(p.st().showRequest!.n, name).toBeGreaterThan(was.showRequest!.n);
+        p.doc.undo();
+        expect([p.st().pictures.length, p.st().captions.length, p.st().pdfs.length, p.st().texts.length], name).toEqual([0, 0, 0, 0]);
+      }
+      const p = page(16, 20);
+      const was = p.st();
+      await put(p, { x: p.frame().x0 - 2 * B, y: 3 * B });
+      expect(off(arrivedRoom(was, p.st())!, p.frame()), `${name}, beside`).toBe(true);
+    }
+  });
+
+  it("a small picture dropped on another in the frame: moved off it, and in the frame still", () => {
+    const p = page(24, 14);
+    const at = { x: cardRect(p.frame())!.x0 - 3 * B, y: 0 };
+    const small = { name: "a.png", sha256: "0".repeat(64), media: "image/png" as const, width: 100, height: 60, dpi: 96 };
+    putPictures(p.store, [small], at);
+    expect(p.st().pictures[0]).toMatchObject(at);
+    const shown = p.st().showRequest;
+    putPictures(p.store, [small], at);
+    const [a, b] = p.st().pictures.map((q) => ({ x0: q.x - q.w / 2, x1: q.x + q.w / 2, y0: q.y - q.h / 2, y1: q.y + q.h / 2 }));
+    expect([off(a, b), inFrame(p, b)]).toEqual([true, true]);
+    expect(p.st().showRequest!.n).toBeGreaterThan(shown!.n);
   });
 
   it("several dropped beside the frame: none in it", async () => {

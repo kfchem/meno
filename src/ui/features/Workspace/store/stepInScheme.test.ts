@@ -525,6 +525,38 @@ describe("a full row", () => {
     }
   });
 
+  it("is opened where it fits: past a table or a picture just under it, a bond clear of it, unsaid; over it, said, only where nothing under it is free", () => {
+    const picture = (y: number, h: number) => ({ id: 1, name: "p.png", sha256: "b".repeat(64), media: "image/png", px: [64, 48], x: 6, y, w: 8, h, turn: 0 });
+    /** The box round the row opened: its arrow, the words over it, its compound and that one's number. */
+    const row = (s: EditorState) => {
+      const its = [boxOf(s, "structure", s.model.atoms[18].id), boxOf(s, "caption", 7), boxOf(s, "caption", 55)];
+      return { y0: Math.min(...its.map((b) => b.y0)), y1: Math.max(...its.map((b) => b.y1)) };
+    };
+    const free = sheet();
+    put(free, 0);
+    const [as, high] = [row(free.st()), row(free.st()).y1 - row(free.st()).y0];
+    const words = { ...TABLE, y: -7 };
+    for (const [more, low] of [[{ captions: [words] }, null], [{ pictures: [picture(-10, 8)] }, -14], [{ pictures: [picture(-12, 8)] }, -16]] as const) {
+      const p = sheet(more as never);
+      const table = low ?? under(p.st(), 201).y0;
+      const was = p.doc.getState();
+      put(p, 0);
+      expect([rowsNow(p.st())[6], row(p.st()).y1, row(p.st()).y0]).toEqual(["1", expect.closeTo(table - 1.8, 6), expect.closeTo(table - 1.8 - high, 6)]);
+      expect([p.st().pictures, p.st().captions.find((c) => c.id === 201)?.y ?? -7]).toEqual([was.pictures ?? [], -7]);
+      expect(said()).toEqual([]);
+      p.doc.undo();
+      expect([p.doc.getState().captions, p.doc.getState().model]).toEqual([was.captions, was.model]);
+    }
+    // (nothing free under it on the sheet, or only so far down that it would not be read as going on: over it, as far under the row above as ever, and that is said)
+    for (const tall of [picture(-54, 98), picture(-45, 74)]) {
+      const p = sheet({ pictures: [tall] });
+      put(p, 0);
+      expect([rowsNow(p.st())[6], row(p.st())]).toEqual(["1", { y0: expect.closeTo(as.y0, 6), y1: expect.closeTo(as.y1, 6) }]);
+      expect(said()).toEqual(["The scheme now lies over a picture."]);
+      useNotices.setState({ notices: [] });
+    }
+  });
+
   it("goes as far under the rows as it was, where an arrow would else be read otherwise", () => {
     // (3 goes to the next row, and would stand there beside 4, one with it to its arrow)
     const p = framed(page([[0, 0], [11, 0], [22, 0], [12, -9]], [line([3.5, 0], [7.5, 0]), line([14.5, 0], [18.5, 0])]), "84 mm");

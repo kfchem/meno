@@ -14,6 +14,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { editorModelOf, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
 import { readRecord } from "./copyPaste";
 import { putAndShown } from "./arrivalView";
+import { putPdfs, putPictures } from "./putRows";
 import { drawnFoot, footOf, freeRoomFor, importedScheme, placeOpened, pointedPlace } from "./freePlace";
 import { style3dOf } from "../style3dOf";
 import { asFrames } from "./asConformers";
@@ -151,15 +152,15 @@ export async function putSeveral(
   // what lands on the page without a question: one act of the chemist, one step to undo
   get().asOneStep("add files", () => {
     // PDFs and pictures put on the page where they were dropped (docs/PDF.md)
-    if (heldPdfs?.held.length) get().addPdfs(heldPdfs.held, at);
-    if (pictures.length) get().addPictures(pictures, at);
+    if (heldPdfs?.held.length) putPdfs({ getState: get }, heldPdfs.held, at);
+    if (pictures.length) putPictures({ getState: get }, pictures, at);
     // texts: held in the workspace, their sheets in a row where they were dropped
     if (texts.length) to.texts(texts);
     // records: what each holds, in free space from the drop, selected
     for (const r of records) {
       const st = get();
       const style = styleOf(st.docStyle);
-      const place = freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style, at);
+      const place = freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style, [at]);
       const put = () => st.pasteModel(centredAt(r.drawn, place), "add structure");
       if (place === at) put();
       else putAndShown({ getState: get }, put);

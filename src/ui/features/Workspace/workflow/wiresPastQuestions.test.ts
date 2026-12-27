@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { emptyWorkspaceDocument } from "../document";
 import { addStep } from "./model";
 import { ASKED_GAP, ASKED_W } from "./askedCard";
-import { CARD_H, CARD_W, GAP, portDown, PX, wireRoute } from "./look";
-import { askedFrame, cardFrameOf, wiresPass } from "./place";
+import { BETWEEN, CARD_H, CARD_W, checkGives, GAP, portDown, PX, setGives, wireRoute } from "./look";
+import { askedFrame, cardFrameOf, checkFrameOf, wiresPass } from "./place";
 
 // A step that left questions waiting: its card, and the card of its questions under it.
 const base = addStep(emptyWorkspaceDocument(), "stereoisomers", 0, 0);
@@ -28,7 +28,7 @@ describe("a wire past the card of a step's questions (docs/WORKFLOWS.md, *How it
     expect(wiresPass([], [s])).toEqual([cardFrameOf(s), askedFrame(s)[0]]);
     // (the page's wires are given it)
     const layer = readFileSync(join(__dirname, "../components/Workflow2D.tsx"), "utf8");
-    expect(layer).toMatch(/const around: Frame\[\] = wiresPass\(onPage, steps, new Map\(askedList\.map\(\(q\) => \[q\.step, q\.y\]\)\)\);/);
+    expect(layer).toMatch(/const around: Frame\[\] = wiresPass\(onPage, steps, new Map\(askedList\.map\(\(q\) => \[q\.step, q\.y\]\)\), onPage\.filter\(\(b\) => checks\.get\(b\.id\)\?\.waiting\.length\)\);/);
   });
 
   for (const n of [1, 3])
@@ -70,6 +70,56 @@ describe("a wire past the card of a step's questions (docs/WORKFLOWS.md, *How it
         const beside = way.filter((pt) => pt.y < questions.y1 && pt.y > Math.max(questions.y0, q.y + 24 * PX));
         expect(beside.length).toBeGreaterThan(0);
         for (const pt of beside) expect(pt.x).toBeCloseTo((questions.x1 + set.x0) / 2);
+      }
+  });
+});
+
+describe("a wire past the card of a set's rows to check (docs/WORKFLOWS.md, *How it looks*)", () => {
+  /** A set `high` px high, the card beside its *To check* port, and all the wires go round. */
+  const checked = (high: number) => {
+    const set = { x0: -500 * PX, x1: 0, y0: -high * PX, y1: 0 };
+    return { set, card: checkFrameOf(set), pass: wiresPass([set], [], undefined, [set]) };
+  };
+  /** The way from the set's port at `p` to a step's card `dx` px right of the set, its top `dy` px over the port; none where that card would lie on the other. */
+  const to = ({ set, card, pass }: ReturnType<typeof checked>, p: { x: number; y: number }, dx: number, dy: number, round = pass) => {
+    const step = { x0: dx * PX, x1: dx * PX + CARD_W, y0: p.y + dy * PX - CARD_H, y1: p.y + dy * PX };
+    if (step.x0 < card.x1 && step.y1 > card.y0 && step.y0 < card.y1) return null;
+    const q = { x: step.x0, y: step.y1 - portDown(0) };
+    const pts = wireRoute(p, q, { from: set, to: step }, [...round, step]).pts;
+    return { pts, over: [over(pts, set), over(pts, card), over(pts, step)], up: (Math.max(...pts.map((t) => t.y)) - Math.max(p.y, q.y)) / PX, left: Math.min(...pts.map((t) => t.x)) - p.x };
+  };
+
+  it("has it to go round, right of the set and under what its port gives, while it gives any", () => {
+    const { set, card, pass } = checked(300);
+    expect(pass).toEqual([set, card]);
+    expect([card.x0, card.y1]).toEqual([expect.closeTo(8 * PX, 9), expect.closeTo(checkGives(set).y - 8 * PX, 9)]);
+    expect(wiresPass([set], [])).toEqual([set]);
+  });
+
+  it("goes from either port of the set to a step anywhere on its right behind neither the card, the set nor the step, and never round a large set to a step a turn away", () => {
+    let ways = 0;
+    for (const high of [120, 300, 600])
+      for (const port of [setGives, checkGives])
+        for (const dx of [32, 64, 96, 200, 280, 310, 520])
+          for (let dy = 300; dy >= -900; dy -= 20) {
+            const c = checked(high);
+            // (a step up against a small set, and nearer under the card than a wire's room, has no clear way: not looked at)
+            const gap = c.card.y0 - (port(c.set).y + dy * PX);
+            if (high === 120 && dx < 96 && gap > 0 && gap < 2 * BETWEEN) continue;
+            const way = to(c, port(c.set), dx, dy);
+            if (!way) continue;
+            ways++;
+            // (round the set's left, where the set is small or the step up against it: no room for a turn between the two)
+            expect([way.over, high === 120 || dx < 96 || (way.up < 1 && way.left > -1e-9)], `${high} high, ${dx} right, ${dy}`).toEqual([[0, 0, 0], true]);
+          }
+    expect(ways).toBeGreaterThan(1500);
+  });
+
+  it("ran behind it before: to a step below, past the card or under it", () => {
+    for (const port of [setGives, checkGives])
+      for (const [dx, dy] of [[520, -200], [64, -200], [96, -400]]) {
+        const c = checked(300);
+        expect(to(c, port(c.set), dx, dy, [c.set])!.over[1]).toBeGreaterThan(10);
       }
   });
 });

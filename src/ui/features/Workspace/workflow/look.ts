@@ -304,6 +304,19 @@ function routeOf(p: Pt, q: Pt, ends?: { from?: Side; to?: Side; lead?: number },
     const r = wireRoute(p, at, { from: ends.from, to }, around, was);
     return { pts: [...r.pts, q], way: r.way, ...(r.corners ? { corners: [...r.corners, q] } : {}) };
   }
+  // (out of a port with a card just under it beside the set - its rows to check: level over that card first, and on from its right side as from
+  //  any card; down between the two, midway, to what stands too close beside it)
+  const under = f ? around.find((c) => !same(c, f) && !same(c, g) && c.x0 >= p.x - 1e-9 && c.x0 - p.x < BETWEEN && p.y >= c.y1 - 1e-9 && p.y - c.y1 < WIRE_ROOM) : undefined;
+  if (f && under && (q.y <= p.y || (q.x > under.x1 && q.y < p.y + BETWEEN))) {
+    if (q.x > under.x1 && q.x - under.x1 < WIRE_ROOM) {
+      const x = (under.x1 + q.x) / 2;
+      const corners = turnsOf([p, { x, y: p.y }, { x, y: q.y }, q]);
+      // (its turns no wider than keep off the card's corner)
+      return { pts: rounded(corners, Math.min(WIRE_ROOM, 2 * (x - under.x1), 2 * (p.y - under.y1)), DENSE), way: "straight", corners };
+    }
+    const r = wireRoute({ x: under.x1, y: p.y }, q, { from: { ...under, y1: p.y }, to: g }, [...around.filter((c) => c !== under), f], was);
+    return { pts: [p, ...r.pts], way: r.way, ...(r.corners ? { corners: turnsOf([p, ...r.corners]) } : {}) };
+  }
   // (the side it passed before, where it went round)
   const wasSide = was === "above" || was === "below" || was === "between" ? was : undefined;
   // (going on, never more than its run across - so that it runs on across all the way, never swinging back on itself, however near its input)

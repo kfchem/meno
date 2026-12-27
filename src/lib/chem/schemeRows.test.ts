@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LEAST_GAP } from "./schemeRoom";
 import { rowsFilled, type SchemeRow } from "./schemeRows";
 
 /** Steps 10 wide - an arrow and its compound - that stand one after another from `x`, 1 over and 2 under the line `y`; `n` of them. */
@@ -32,6 +33,27 @@ describe("a scheme's rows filled anew", () => {
     const full = [row(0, 5, 3, 0), row(-10, 0, 3), row(-20, 0, 3)];
     expect(rowsFilled(full, 36, 3, 1)!.steps).toEqual([[at(0, 0), at(0, 0), at(-27, -10)], [at(11, 0), at(11, 0), at(-22, -10)], [at(11, 0), at(11, 0), at(-22, -6)]]);
     expect(rowsFilled(full, 36, 3, 1)!.down).toEqual([0, 0, 6].map((v) => expect.closeTo(v, 9)));
+  });
+  it("stands a row where it lies over nothing that stays: past it, or nearer the row above; where nothing is free over the floor, as ever", () => {
+    // (a row opened as above, 6 apart: its line at -9, from -8 to -11; B a bond's length)
+    const opened = (stays: { y0: number; y1: number; x0?: number; x1?: number }[], floor?: number) => rowsFilled([row(0, 5, 3, 0)], 36, 6, 1, { stays: stays.map((s) => ({ x0: 0, x1: 5, ...s })), floor })!.steps[0][2].y;
+    const B = LEAST_GAP;
+    expect(opened([])).toBeCloseTo(-9, 9);
+    // (past what is 6 high; nearer the row, where it reaches up to -10.5 only)
+    expect(opened([{ y0: -15, y1: -8 }])).toBeCloseTo(-15 - B - 1, 9);
+    expect(opened([{ y0: -15, y1: -10.5 }])).toBeCloseTo(-10.5 + B + 2, 9);
+    // (past the second too, where between the two there is no room; clear of what is beside it: just there)
+    expect(opened([{ y0: -15, y1: -8 }, { y0: -22, y1: -18 }])).toBeCloseTo(-22 - B - 1, 9);
+    expect(opened([{ y0: -15, y1: -9, x0: 20, x1: 30 }])).toBeCloseTo(-9, 9);
+    // (under the floor: over it, as with nothing there)
+    expect(opened([{ y0: -15, y1: -8 }], -18)).toBeCloseTo(-9, 9);
+  });
+  it("takes a row that goes on already past what stays under it, never up, but for what it lay over", () => {
+    const tall = [{ ...row(0, 5, 3, 0), steps: [...steps(5, 0, 2), ...steps(27, 0, 1, [4, 5])], bottom: -5 }, row(-20, 0, 1)];
+    const goes = (stays: { y0: number; y1: number }[]) => rowsFilled(tall, 36, 3, 1, { stays: stays.map((s) => ({ x0: 0, x1: 5, ...s })) })!.steps[1][0].y;
+    expect(goes([])).toBeCloseTo(-3, 9);
+    expect(goes([{ y0: -30, y1: -27 }])).toBeCloseTo(-30 - LEAST_GAP - 4 + 20, 9);
+    expect(goes([{ y0: -30, y1: -21 }])).toBeCloseTo(-3, 9);
   });
   it("takes a row down by what it grows, and what lies under it too", () => {
     // (a step 4 high and 5 deep goes on to a row 1 high and 2 deep: that row 3 lower, what is under it 3 more)

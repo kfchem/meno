@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { styleOf } from "../../../../lib/chem/style";
+import { cardRect } from "../pageGl/conversationCard";
 import { freePlace, pageBoxes } from "./freePlace";
 import { sheetRoom } from "./textSheets";
 import { textsPlace } from "./textsPlace";
@@ -51,11 +52,29 @@ describe("where a text goes on the page", () => {
     // (opened, a slide is one of the things there)
     const other = page((s) => s.addSlide({ x: 40, y: 0, w: 30, h: 20 }));
     expect(put(other, { x: 40, y: 0 }, true).over).toEqual([]);
-    const framed = { ...page()(), conversations: [{ id: 9, x0: 90, y0: -10, x1: 110, y1: 10 }] } as never;
+    const framed = { ...page()(), conversations: [{ id: 9, x0: 70, y0: -30, x1: 130, y1: 30 }] } as never;
     expect(textsPlace(framed, NOTES, { x: 100, y: 0 }, false)).toEqual({ x: 100, y: 0 });
     // (never into one it was dropped beside)
-    const beside = textsPlace(framed, NOTES, { x: 89.9, y: 0 }, false);
-    expect(beside.x).not.toBe(89.9);
+    const beside = textsPlace(framed, NOTES, { x: 69.9, y: 0 }, false);
+    expect(beside.x).not.toBe(69.9);
+  });
+
+  it("dropped in a conversation's frame, it lies whole in it and off its card, or where that leaves no room, whole outside", () => {
+    const st = page();
+    st().addTexts(NOTES, { x: 0, y: 40 });
+    const own = sheetRoom(st().texts[0])!;
+    /** Its room, dropped in the middle of a frame reaching `half` each way, and whether it lies in the frame, over it at all, over its card. */
+    const dropped = (half: number) => {
+      const c = { id: 9, x0: 100 - half, y0: -half, x1: 100 + half, y1: half };
+      const at = textsPlace({ ...page()(), conversations: [c] } as never, NOTES, { x: 100, y: 0 }, false);
+      const r = { x0: at.x + own.x0, x1: at.x + own.x1, y0: at.y + own.y0 - 40, y1: at.y + own.y1 - 40 };
+      const card = cardRect(c as never)!;
+      const meets = (b: typeof r) => b.x0 < r.x1 && r.x0 < b.x1 && b.y0 < r.y1 && r.y0 < b.y1;
+      return { moved: at.x !== 100 || at.y !== 0, whole: r.x0 >= c.x0 && r.x1 <= c.x1 && r.y0 >= c.y0 && r.y1 <= c.y1, meets: meets(c), card: meets(card) };
+    };
+    expect(dropped(30)).toEqual({ moved: false, whole: true, meets: true, card: false });
+    expect(dropped(20)).toEqual({ moved: true, whole: true, meets: true, card: false });
+    expect(dropped(10)).toEqual({ moved: true, whole: false, meets: false, card: false });
   });
 
   it("is about the point the page's own search gives, nothing of the page moving it on twice", () => {

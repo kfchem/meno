@@ -248,16 +248,17 @@ export function roomInFrame(st: Pick<EditorState, "conversations">, foot: Box, a
  * frame is put down (conversationsSlice `freeFrame`). A conversation's
  * frame is taken whole, `at` inside it or not: never inside one, nor half -
  * what lies inside it is what it may send, and goes in only by the
- * chemist's own hand: a drag, or asked for in it with the `pointer`, where
- * the chemist has it on the page, in it too (`roomInFrame`). So are a set's
+ * chemist's own hand: a drag, or asked for in it by points of the chemist's
+ * own that all lie in it too - where they have the pointer, or the words the
+ * drawing is made of (`by`; `roomInFrame`). So are a set's
  * frame, steps' cards and renders under way. A slide is not, nor a shape - a rectangle or an ellipse drawn round
  * things or under them - nor a catalytic cycle's circle: only what stands on
  * or in them is taken, and a drawing asked for there is put there, as
  * anything on the page is (docs/PRESENTING.md).
  */
-export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, pointer: Pt | null = null): Pt {
+export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, by: readonly Pt[] = []): Pt {
   const there = standing(st, style);
-  const inside = pointer && roomInFrame(st, foot, at, [at, pointer], () => there);
+  const inside = by.length ? roomInFrame(st, foot, at, by, () => there) : null;
   if (inside) return inside;
   const rooms = conversationRooms(st);
   if (!touching([...there, ...rooms], foot, at)) return at;
@@ -265,16 +266,22 @@ export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingSt
 }
 
 /**
- * Where a drawing goes that the person pastes or drops at `at`, or a file's
- * with a box `foot` of its own: just there, over what is there too. In a
- * conversation's frame, where that would lay it past a side of the frame or
- * over its card: as one typed there goes (`freeRoomFor`), in the frame where
- * there is room, else outside.
+ * Where a thing goes that the person pastes or drops at `at` - a drawing, a
+ * file's, pictures, words, PDFs - with a box `foot` of its own: just there,
+ * over what is there too. In a conversation's frame, where that would lay it
+ * past a side of the frame or over its card: as one typed there goes
+ * (`freeRoomFor`), in the frame where there is room, else outside. Beside a
+ * frame, where it would reach into it: likewise, clear of the frame.
+ * `bare`: its box where it is found room, where `foot` is that of a row moved
+ * along off what lies there already.
  */
-export function pointedPlace(st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt {
-  if (!conversationRooms(st).some((f) => holds(f, at))) return at;
-  const bare = roomInFrame(st, foot, at, [at], () => []);
-  return bare?.x === at.x && bare.y === at.y ? at : freeRoomFor(st, foot, at, style, at);
+export function pointedPlace(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, bare = foot): Pt {
+  const rooms = conversationRooms(st);
+  if (rooms.some((f) => holds(f, at))) {
+    const there = roomInFrame(st, foot, at, [at], () => []);
+    if (there?.x === at.x && there.y === at.y) return at;
+  } else if (!touching(rooms, foot, at)) return at;
+  return freeRoomFor(st, bare, at, style, [at]);
 }
 
 /** The room `drawn` takes about `at`, its molecules in 3D with it, each as it will first be seen. */

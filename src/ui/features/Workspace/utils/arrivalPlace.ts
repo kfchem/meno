@@ -69,7 +69,8 @@ export function sheetPlace<S extends { x: number; y: number; w: number; h: numbe
   return { ...s, ...outOfRooms(conversationRooms(st), { x0: -s.w / 2, y0: -s.h / 2, x1: s.w / 2, y1: s.h / 2 }, s) };
 }
 
-/** Where a paste goes that nobody pointed a place for - the pointer off the drawing, `middle` the view's: there, or just outside a conversation's frame it would lie in. `drawn`: what is pasted, where it is a drawing. */
-export function unpointedPaste(st: EditorState, middle: Pt, drawn?: Drawn): Pt {
-  return outOfRooms(conversationRooms(st), drawn ? drawnFoot(centredAt(drawn, middle), middle, styleOf(st.docStyle)) : about(1), middle);
+/** Where a paste goes that nobody pointed a place for - the pointer off the drawing, `middle` the view's: there, or just outside a conversation's frame it would lie in. `what`: what is pasted, a drawing or its box about the point it is put at, once it is known. */
+export function unpointedPaste(st: EditorState, middle: Pt, what?: Drawn | Box): Pt {
+  const foot = !what ? about(1) : "x0" in what ? what : drawnFoot(centredAt(what, middle), middle, styleOf(st.docStyle));
+  return outOfRooms(conversationRooms(st), foot, middle);
 }

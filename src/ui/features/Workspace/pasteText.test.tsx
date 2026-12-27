@@ -6,6 +6,7 @@ import { connectStoreToDocument, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useClipboardActions } from "./clipboardActions";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
+import { resolve } from "./chem/resolve";
 import { tooManyCells, tooManyLetters } from "./utils/textOnPage";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 
@@ -76,7 +77,9 @@ describe("text meant as a structure, pasted on empty paper", () => {
 
   it.each([
     ["a SMILES mistyped", "C1CC(C", "Paste failed: This SMILES could not be read: a ring is left open: 1 is opened and not closed."],
-    ["a name of one word", "aspirin", "Paste failed: This SMILES could not be read: a is not an element."],
+    ["a name of one word", "aspirin", "Paste failed: Meno has no compound by the name “aspirin”."],
+    ["a name with a slip in it", "4-nitrobenzaldehide", "Paste failed: Meno has no compound by the name “4-nitrobenzaldehide”."],
+    ["a SMILES with a slip in it", "CCQ", "Paste failed: This SMILES could not be read: Q is not an element."],
     ["an InChI", "InChI=1S/CH4/h1H4", "Paste failed: This SMILES could not be read: h is not an element."],
     ["a SMILES with a tab and a name", "CCO\tethanol", NOTHING],
     ["a list of them", "CCO\tethanol\nCCN\tethylamine", NOTHING],
@@ -84,9 +87,15 @@ describe("text meant as a structure, pasted on empty paper", () => {
     ["a CSV of SMILES", "SMILES,name\nCCO,ethanol\nCCN,ethylamine", NOTHING],
     ["a CSV with a column of them further on", "name;canonical_smiles\nethanol;CCO", NOTHING],
     ["a spreadsheet's column of them", "entry\tSMILES\tyield\n1\tCCO\t92", NOTHING],
-  ])("%s is said as before, and nothing is put down", async (_what, text, said) => {
+  ])("%s is said, and nothing is put down", async (_what, text, said) => {
     const p = await pasted(text);
     expect([p.atoms, p.captions, p.said]).toEqual([[], [], [said]]);
+  });
+
+  it("a name Quick Add's field draws is never said to be none Meno has", async () => {
+    expect(resolve("toluene", "molecule").readings).toHaveLength(1);
+    const { said, atoms } = await pasted("toluene");
+    expect([atoms, said.length, said[0].includes("no compound")]).toEqual([[], 1, false]);
   });
 
   it("coordinates are shown first, with tabs between them too", async () => {
@@ -175,7 +184,7 @@ describe("cells copied as HTML beside their text, pasted on empty paper", () => 
     const cell = (text: string) => html(`<table><tr><td>${text}</td><td>x</td></tr></table>`);
     expect((await pasted("CCO", cell("CCO"))).atoms.join("")).toBe("CCO");
     expect((await pasted(MOL, cell("MOL"))).atoms.join("")).toBe("CCO");
-    expect(await pasted("aspirin", cell("aspirin"))).toMatchObject({ captions: [], said: ["Paste failed: This SMILES could not be read: a is not an element."] });
+    expect(await pasted("aspirin", cell("aspirin"))).toMatchObject({ captions: [], said: ["Paste failed: Meno has no compound by the name “aspirin”."] });
     const list = html("<table><tr><td>CCO</td><td>ethanol</td></tr><tr><td>CCN</td><td>ethylamine</td></tr></table>");
     expect(await pasted("CCO\tethanol\nCCN\tethylamine", list)).toMatchObject({ captions: [], said: [NOTHING] });
     expect(await pasted("", list)).toMatchObject({ captions: [], said: [NOTHING] });
