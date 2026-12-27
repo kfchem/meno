@@ -716,7 +716,7 @@ export async function asKeptLaid(laid: Model, style: DrawingStyle, signal?: Abor
 function laidAsKept({ model: m, out }: Awaited<ReturnType<typeof labelsOut>>, whole: Model, names: NonNullable<KeptComplex["names"]>, to: Matched, asNew: boolean): Cleaned | null {
   const forms = fourForms(m);
   const at = new Map(m.atoms.map((a, i) => [a.id, i]));
-  // (one form is the other where either has none: a chelate's metal, laid out by its own rules, has none or not by the order of its bonds)
+  // (one form is the other where either has none: an alkene's metal has four bonds or five, by how the alkene is bound)
   const otherForm = ([i, form]: [number, string]) => (forms.get(at.get(to.get(whole.atoms[i].id)!)!) ?? form) !== form;
   if (!asNew && [...fourForms(whole)].some(otherForm)) return null;
   const labels = names.map(([label, id, on]): WrittenAsLabel => ({ label, at: to.get(id)!, atoms: [...groupFrom(whole, id, on)].map((x) => to.get(x)!) }));

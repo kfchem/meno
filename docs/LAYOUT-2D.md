@@ -1508,8 +1508,8 @@ they hang from.
   its arrangement. A chemist's X whose donors go on - a phosphine's, a
   pyridine's - is laid out as the X: the piece is turned so that the
   metal's four bonds lie on the diagonals, its ligands set off them as
-  they come, a ring of theirs off the page's lattice where it must be. A chelate's metal (two of its donors joined other than through
-  it) goes by its own rules.
+  they come, a ring of theirs off the page's lattice where it must be. A chelate's metal (two of its donors, any two of them, joined other
+  than through it, whatever the order of its bonds) goes by its own rules.
   A palladium precatalyst's metal - Pd(II) bound through a benzene ring's
   carbon and an amine's nitrogen of one ligand, a phosphine of three
   carbons, and a halide or a sulfonate: XPhos, SPhos and RuPhos Pd G1 to
@@ -3682,8 +3682,12 @@ writes them where a placement has the groups (`namesStanding`).
   Cy. One rule for every placement (`laidOut`, by `chem/namedWhereCrossed`
   `fewestNamed`). It is first drawn out whole, and stays so where that
   lies on itself nowhere (`liesOnItself`: two bonds that cross, an atom on
-  another or on a bond, two atoms not bound to each other nearer than half
-  of the drawing's own middle bond, a label's letters on a bond as wide as
+  another or on a bond, a bond's bare end on a line of a double or a triple
+  one - a tenth of a bond from the line as it is drawn, as an atom is from
+  a single bond's: the CH3 of GPhos Pd G4's isopropyl ended 0.07 of one
+  from the outer line of its mesylate's S=O, which is written OMs -, two
+  atoms not bound to each other nearer than half of the drawing's own
+  middle bond, a label's letters on a bond as wide as
   it is drawn, a label inside a ring it is no part of, be it clear of every
   line of it - `chem/insideRings`, a ring of eight atoms or fewer, flat, not
   bound by its face) and shows
@@ -3817,7 +3821,11 @@ writes them where a placement has the groups (`namesStanding`).
   to the door as it is read, every atom at one point - its bond orders,
   its H and every configuration it states given beside it - and is laid
   out there once, as the key lays out the same structure: no drawing is
-  made before it (`laidOut`'s `unplaced`). A double bond the layout
+  made before it (`laidOut`'s `unplaced`). An alkene or a chain on a metal
+  whose cis or trans it states is bound by its middle (`chem/faceOnDrawn`
+  `givenByMiddles`): lines to both atoms of a C=C, as the text has them,
+  make a ring of three with the metal, in which the drawing would state
+  neither. One that states none has its lines, as ever. A double bond the layout
   draws in a ring of eight or more that the text neither states nor
   leaves open - a porphyrin's - is the layout's, as the key's is.
 - **A salt or a mixture** is set out together, as one placement, and then

@@ -295,19 +295,24 @@ export function fourForms(part: Model, drawing = drawingOf(part), bondsOf = bond
     // (a hydrogen bond to it is none of its donors: lib/chem/perception/graph `ofTheStructure`, as identity reads them)
     const mine = (bondsOf.get(i) ?? []).filter((k) => ofTheStructure(drawing.bonds[k]));
     if (!drawnRoundMetal.has(readAs(a)) || mine.length !== 4) return;
-    // (not a chelate's metal - two of its donors joined other than through it: its own rules lay it out)
+    // (not a chelate's metal - two of its donors, any two, joined other than through it: its own rules lay it out)
     const donors = mine.map((k) => (drawing.bonds[k].a === i ? drawing.bonds[k].b : drawing.bonds[k].a));
-    const reached = new Set([donors[0]]);
-    for (const todo = [donors[0]]; todo.length; ) {
-      const u = todo.pop()!;
-      for (const k of bondsOf.get(u) ?? []) {
-        const v = drawing.bonds[k].a === u ? drawing.bonds[k].b : drawing.bonds[k].a;
-        if (v === i || reached.has(v)) continue;
-        reached.add(v);
-        todo.push(v);
+    const reached = new Set<number>();
+    const joined = donors.some((from) => {
+      if (reached.has(from)) return true;
+      reached.add(from);
+      for (const todo = [from]; todo.length; ) {
+        const u = todo.pop()!;
+        for (const k of bondsOf.get(u) ?? []) {
+          const v = drawing.bonds[k].a === u ? drawing.bonds[k].b : drawing.bonds[k].a;
+          if (v === i || reached.has(v)) continue;
+          reached.add(v);
+          todo.push(v);
+        }
       }
-    }
-    if (donors.slice(1).some((d) => reached.has(d))) return;
+      return false;
+    });
+    if (joined) return;
     // (bound to a pi system's centre or to another metal, it is laid out with its cross on any step of the lattice, 30 degrees apart, as
     //  `relayoutFrom` lets it be: read by those steps, so that the drawing Clean-up made is read as the form it was made in, and made
     //  the same again)

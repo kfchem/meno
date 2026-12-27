@@ -17,7 +17,7 @@ import { boundByAtoms, facesShown, onlyInRing, ringsBound } from "./facesDrawn";
 import { linesToMiddles, MIDDLE_WHY, middleLeft } from "./etaLines";
 import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { unitsWritten } from "./repeatUnits";
-import { identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
+import { faceOnInputOf, identityInputOf, labelsDrawnOut, lentFormDrawn, squareStated, withGroups } from "./identityOf";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { lentBond } from "../../../../lib/chem/perception/lentBond";
 import { centresStatingNothingDropped } from "../utils/centresStated";
@@ -39,7 +39,8 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * not, being no bond of the structure (`ofTheStructure`), so that the
  * molecules it joins are written apart, after a dot; and each wedged
  * centre's @ or @@ and each double bond's cis or
- * trans, an allene's hand and an odd cumulene's cis or trans, as Meno
+ * trans, one of an alkene or a chain on a metal too, however it is bound
+ * there (`alkenesOnMetals`), an allene's hand and an odd cumulene's cis or trans, as Meno
  * reads them of the drawing (`identityInputOf`, as a
  * structure's identity does); and how the donors of a centre of four, five
  * or six stand, where that tells one compound from another (`standings`):
@@ -52,7 +53,7 @@ import { centresStatingNothingDropped } from "../utils/centresStated";
  * (a SMILES would state one configuration of them), wedges that do not
  * read or state nothing - a tert-butyl's carbon drawn with a wedge and a
  * hash, two of its groups alike (`statingNothing`) -, the side a group is on
- * of an allyl's end on a metal, syn or anti (lib/chem/perception/allylEnds), and any centre or double bond the writer cannot state
+ * of an allyl's end on a metal, syn or anti (lib/chem/perception/allylEnds), where that end has no double bond in the text, and any centre or double bond the writer cannot state
  * (lib/chem/smiles `smilesWritten`) - but not a C=O whose O a metal is bound to, which has no cis or trans to state. An atom mapped to a reaction's atom
  * is written with its map number in its bracket ([CH3:1]). A repeat unit
  * is written as often as its count says (chem/repeatUnits); where that is
@@ -78,7 +79,8 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
   const from = new Map<number, number>();
   const { stood, hs, byAtoms } = ringsByAtoms(part, from);
   // (a ring, a chain or a double bond bound at its middle: a line to each of its atoms, as it is drawn by hand)
-  const drawn = linesToMiddles(byAtoms?.model ?? stood);
+  const before = byAtoms?.model ?? stood;
+  const drawn = linesToMiddles(before);
   if (counted && middleLeft(drawn)) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] }, why: MIDDLE_WHY };
   const shownAs = (id: number) => {
     const at = from.get(id) ?? id;
@@ -119,10 +121,10 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
       : { el: "*", hs: 0 };
   });
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
-  const stated = new Map(input.bonds.flatMap((b) => (b.stereo ? [[pair(b.a, b.b), b.stereo] as const] : [])));
+  const stated = new Map([...input.bonds, ...alkenesOnMetals(before, index)].flatMap((b) => (b.stereo ? [[pair(b.a, b.b), b.stereo] as const] : [])));
   // (each bond written, by its id on the drawing)
   const bondIds: number[] = [];
-  const bonds = drawn.bonds.flatMap((b): SmilesBond[] => {
+  const all = drawn.bonds.flatMap((b): SmilesBond[] => {
     if (!ofTheStructure(b)) return [];
     const a1 = index.get(b.a);
     const a2 = index.get(b.b);
@@ -133,6 +135,9 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     if (lentBond(b)) return [{ a1, a2, order: 1, coordination: true }];
     return [{ a1, a2, order: b.order, ...(isQuadruple(b) ? { quadruple: true as const } : {}), ...(st ? { cisTrans: { refs: [st.refs[0], st.refs[1]] as [number, number], cis: st.cis } } : {}) }];
   });
+  // (a C=O whose O a metal is bound to has no cis or trans, however it lies: a bridging acetate's)
+  const heldByMetals = (i: number) => oxygenOnMetals(i, all, (k) => el(drawn.atoms[k]));
+  const bonds = all.map((b) => ({ ...b, cisTrans: heldByMetals(b.a1) || heldByMetals(b.a2) ? undefined : b.cisTrans }));
   // (each axis and odd cumulene, but where it is to write the drawing again, as a centre's donors)
   const { axes = [], cumulated = [] } = input;
   const written = smilesWritten(atoms, bonds, 0, { groups, ...(units === "counted" ? { axes, cumulated } : {}) });
@@ -155,11 +160,11 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     ...notRead.map(shownAs),
     ...ringsLeft.flat().map(shownAs),
   ]);
-  // (which side of an allyl's end its group is on: no mark of a text says it of an allyl on a metal)
-  const endsLeft = [...allylEndsSet(input, new Map(input.bonds.flatMap((b, k) => (b.allyl ? [[k, b.allyl] as const] : []))))].filter((i) => input.bonds.some((b) => b.allyl && (b.a === i || b.b === i)));
+  // (which side of an allyl's end its group is on, on a metal: said by the marks of its double bond, where that end has it, else by none)
+  const byDouble = new Set(bonds.flatMap((b, k) => (b.cisTrans && !written.unwritten.bonds.includes(k) ? [b.a1, b.a2] : [])));
+  const endsLeft = [...allylEndsSet(input, new Map(input.bonds.flatMap((b, k) => (b.allyl ? [[k, b.allyl] as const] : []))))].filter((i) => !byDouble.has(i) && input.bonds.some((b) => b.allyl && (b.a === i || b.b === i)));
   for (const i of endsLeft) leftAtoms.add(shownAs(drawn.atoms[i].id));
-  const heldByMetals = (i: number) => oxygenOnMetals(i, bonds, (k) => el(drawn.atoms[k]));
-  const doublesLeft = written.unwritten.bonds.filter((k) => !heldByMetals(bonds[k].a1) && !heldByMetals(bonds[k].a2));
+  const doublesLeft = written.unwritten.bonds;
   const leftBonds = new Set<number>();
   const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(counted?.bondOf.get(id) ?? id) : leftAtoms.add(shownAs(a)));
   for (const k of doublesLeft) leftBond(bondIds[k], drawn.atoms[bonds[k].a1].id);
@@ -174,6 +179,22 @@ export function drawnWritten(given: Model, units: "counted" | "as drawn" = "coun
     doublesLeft.length > 0 ||
     runsLeft.length > 0;
   return { smiles: written.text, left, order, unwritten: { atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) } };
+}
+
+/**
+ * The double bonds of the alkenes and chains `m` has on a metal, by their atoms' places in the text (`index`), with the cis or trans the
+ * drawing states of them: read, as its identity is, with each such ligand bound by its middle (./identityOf `faceOnInputOf`). Bound by
+ * lines to its atoms, as a text has it, a C=C is in a ring of three with its metal, of which none is read.
+ */
+function alkenesOnMetals(m: Model, index: ReadonlyMap<number, number>): IdentityInput["bonds"] {
+  const el = readIn(m);
+  if (!m.atoms.some((a) => metal.has(el(a)))) return [];
+  const at = (i: number) => index.get(m.atoms[i]?.id);
+  return faceOnInputOf(m).input.bonds.flatMap((b) => {
+    if (!b.stereo) return [];
+    const [p, q, r, s] = [b.a, b.b, ...b.stereo.refs].map(at);
+    return p == null || q == null || r == null || s == null ? [] : [{ ...b, a: p, b: q, stereo: { ...b.stereo, refs: [r, s] as const } }];
+  });
 }
 
 /**

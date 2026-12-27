@@ -43,7 +43,7 @@ describe("the complexes kept", () => {
   });
 
   // (one laid out as the dictionary's own drawing is; one no name makes better; three with names, each of its own kind)
-  it.each(["Grubbs III", "Crabtree's catalyst", "PPh3 Pd G3", "TFP Pd G2", "SPhos Pd G2"])("%s is as it would be drawn now", async (name) => {
+  it.each(["Grubbs III", "Crabtree's catalyst", "PPh3 Pd G3", "TFP Pd G2", "SPhos Pd G2", "GPhos Pd G4"])("%s is as it would be drawn now", async (name) => {
     const [k, now] = await bothOf(name);
     expect(k, RUN).toEqual(now);
   }, 60000);
@@ -66,8 +66,8 @@ it("the complexes kept have an unpaired electron on no atom", async () => {
 
 describe("a complex put down by its name", () => {
   it("comes with nothing laid out, its groups by name where they would lie on something", async () => {
-    const names = [["BrettPhos Pd G3", ["Cy", "Cy"]], ["XPhos Pd G3", []], ["Pd(PPh3)4", []], ["Krische's catalyst", ["Ph", "Ph", "Ph", "Ph"]]] as const;
-    for (const [name, want] of names) expect([name, written(await namedArriving(name, MENO))]).toEqual([name, [...want]]);
+    const names = [["BrettPhos Pd G3", ["Cy", "Cy"]], ["XPhos Pd G3", []], ["GPhos Pd G4", ["Cy", "Cy", "OMs"]], ["Pd(PPh3)4", []], ["Krische's catalyst", ["Ph", "Ph", "Ph", "Ph"]]] as const;
+    for (const [name, want] of names) expect([name, written(await namedArriving(name, MENO)).sort()]).toEqual([name, [...want]]);
     expect(laying).not.toHaveBeenCalled();
   });
 

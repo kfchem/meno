@@ -181,9 +181,9 @@ describe("a complex put down and then cleaned up", () => {
 });
 
 /** A made-up complex: a palladium at the middle, `at` its other atoms by element and place, `bonds` between them. */
-const made = (at: [string, number, number][], bonds: [number, number][]): Model => ({
+const made = (at: [string, number, number][], bonds: [number, number, order?: 1 | 2 | 3][]): Model => ({
   atoms: at.map(([el, x, y], id) => ({ id, el, x, y, r: 0.9 })) as Model["atoms"],
-  bonds: bonds.map(([a, b], id) => ({ id, a, b, order: 1 as const })) as Model["bonds"],
+  bonds: bonds.map(([a, b, order = 1], id) => ({ id, a, b, order })) as Model["bonds"],
 });
 
 describe("where a drawing lies on itself", () => {
@@ -198,6 +198,16 @@ describe("where a drawing lies on itself", () => {
     expect(liesOnItself(by(0.51))).toEqual([]);
     // (two bound to each other, however short their bond)
     expect(liesOnItself(made([["Pd", 0, 0], ["C", 10 * L, 0], ["C", 11 * L, 0], ["C", 12 * L, 0], ["O", 12 * L, 0.4 * L]], [[1, 2], [2, 3], [3, 4]]))).toEqual([]);
+  });
+  // (a CH3 at `off`, in bonds, from the middle of the bond between the two middle carbons of 2-methylpropene, its own bond going straight away
+  // from it: half a bond and more from each of the two. A double bond's lines stand 0.09 to each side, a triple one's outer ones 0.18)
+  const beside = (off: number, order: 1 | 2 | 3) =>
+    made([["Pd", 0, 0], ["C", 10 * L, 0], ["C", 11 * L, 0], ["C", 9.5 * L, -0.87 * L], ["C", 9.5 * L, 0.87 * L], ["C", 10.5 * L, off * L], ["C", 10.5 * L, (off + 1) * L]], [[1, 2, order], [1, 3], [1, 4], [5, 6]]);
+  it("a bond's bare end on a line of a double or a triple bond counts, as one on a single bond does, and not beyond", () => {
+    const [on, off] = [[[5, 1, 2]], []];
+    expect([0.09, 0.11].map((d) => liesOnItself(beside(d, 1)))).toEqual([on, off]);
+    expect([0.05, 0.11, 0.18, 0.2].map((d) => liesOnItself(beside(d, 2)))).toEqual([on, on, on, off]);
+    expect([0.05, 0.11, 0.27, 0.29].map((d) => liesOnItself(beside(d, 3)))).toEqual([on, on, on, off]);
   });
   it("a label's letters on a bond count, its atom clear of the bond's line", () => {
     const by = (off: number) => made([["Pd", 0, 0], ["C", 10 * L, 0], ["C", 11 * L, 0], ["N", 10.5 * L, off * L]], [[1, 2]]);

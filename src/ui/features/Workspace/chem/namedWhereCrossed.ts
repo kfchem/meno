@@ -6,6 +6,7 @@
  *
  * Pure but for the layout, which the door gives.
  */
+import { buildAllPrimitives } from "../../../../lib/chem/layout2d";
 import { MENO } from "../../../../lib/chem/style";
 import { labelsLandingIn } from "../../../../lib/layout/labelsRead";
 import { isMetal } from "../../../../lib/layout/perceive";
@@ -33,10 +34,11 @@ const TOO_NEAR = 0.5;
 
 /**
  * Where the drawing of `model` lies on itself, each place as the atoms it is of: two bonds that cross, an atom on another or on a bond
- * (utils/onEachOther), two atoms not bound to each other nearer than half a bond (`TOO_NEAR`), a label's letters on a bond, and a label
- * inside a ring it is no part of (./insideRings), be it clear of every line of it. A haptic bond and its star lie over their pi system by design: left out - and so
- * is a place of metals and the atoms bound to them alone: a cluster's own bonds, a diene's two double bonds seen in depth, a donor's H on
- * the bond beside it, which no group's name would change.
+ * (utils/onEachOther), a bond's bare end on a line of a double or a triple one (`endsOnLines`), two atoms not bound to each other nearer
+ * than half a bond (`TOO_NEAR`), a label's letters on a bond, and a label inside a ring it is no part of (./insideRings), be it clear of
+ * every line of it. A haptic bond and its star lie over their pi system by design: left out - and so is a place of metals and the atoms
+ * bound to them alone: a cluster's own bonds, a diene's two double bonds seen in depth, a donor's H on the bond beside it, which no
+ * group's name would change.
  */
 export function liesOnItself(model: Model): number[][] {
   const at = new Map(model.atoms.flatMap((a) => (a.el === "*" ? [] : [[a.id, { x: a.x, y: a.y }] as const])));
@@ -61,7 +63,12 @@ export function liesOnItself(model: Model): number[][] {
   });
   // (as the page draws it: a ring's bold front edge is as wide as it is drawn)
   const place = new Map(model.atoms.map((a, i) => [a.id, i]));
-  for (const k of labelsLandingIn(model.atoms.map((a) => layoutAtomOf(a)), layoutBonds(bonds, place), editorLayoutOptions(MENO, { minLinePx: 0, ownCuts: false }))) {
+  const [atoms, drawnBonds, as] = [model.atoms.map((a) => layoutAtomOf(a)), layoutBonds(bonds, place), editorLayoutOptions(MENO, { minLinePx: 0, ownCuts: false })];
+  const lines = () => buildAllPrimitives(atoms, drawnBonds.map((b, k) => ({ ...b, color: lineOf(k) })), as, ZOOM).lines;
+  // (one on the line between a bond's atoms too is counted above)
+  const had = new Set(out.map((ids) => ids.join()));
+  out.push(...endsOnLines(model, bonds, at, ON_EACH_OTHER * bond, lines).filter((ids) => !had.has(ids.join())));
+  for (const k of labelsLandingIn(atoms, drawnBonds, as)) {
     const ids = k.split(/[/~-]/).map((i) => model.atoms[Number(i)]);
     if (ids.every((a) => a.el !== "*")) out.push(ids.map((a) => a.id));
   }
@@ -72,6 +79,46 @@ export function liesOnItself(model: Model): number[][] {
   const bound = new Set(metals);
   for (const b of model.bonds) if (metals.has(b.a) || metals.has(b.b)) for (const id of [b.a, b.b, ...(b.endpoints ?? [])]) bound.add(id);
   return out.filter((ids) => !ids.every((id) => bound.has(id)));
+}
+
+/** What is drawn is worked out at: no length of it changes with it, the least width of a line in pixels being none. */
+const ZOOM = 40;
+
+/** What each line drawn is told by: its bond's place. */
+const lineOf = (k: number): string => `#line-${k}`;
+
+/**
+ * Each bond's bare end - an atom of one bond, no letters at it - within `near` of a line of a double or a triple bond it is no part of, as
+ * that is drawn: `[end, a, b]`. A double bond's lines stand off the line between its atoms, which an atom on a bond is measured to
+ * (utils/onEachOther): a CH3 that ends on the outer line of an S=O reads as joined to it no less than one on a single bond.
+ */
+function endsOnLines(
+  model: Model,
+  bonds: Model["bonds"],
+  at: ReadonlyMap<number, { x: number; y: number }>,
+  near: number,
+  lines: () => ReturnType<typeof buildAllPrimitives>["lines"],
+): number[][] {
+  const of = new Map<number, number>();
+  for (const b of bonds) for (const id of [b.a, b.b]) of.set(id, (of.get(id) ?? 0) + 1);
+  const ends = model.atoms.filter((a) => a.el === "C" && of.get(a.id) === 1);
+  // (what is drawn is asked for only where one ends beside such a bond: its lines stand well under half its length off its middle)
+  const beside = bonds.flatMap((b, k) => {
+    const [p, q] = [at.get(b.a)!, at.get(b.b)!];
+    const reach = near + ownMath.hypot(p.x - q.x, p.y - q.y) / 2;
+    return b.order === 1 ? [] : ends.flatMap((e) => (e.id !== b.a && e.id !== b.b && toLine(e, p, q) < reach ? [{ e, b, k }] : []));
+  });
+  if (!beside.length) return [];
+  const drawn = lines();
+  return beside.flatMap(({ e, b, k }) => (drawn.some((l) => l.color === lineOf(k) && toLine(e, { x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }) < near) ? [[e.id, Math.min(b.a, b.b), Math.max(b.a, b.b)]] : []));
+}
+
+/** How far `p` is from the line from `a` to `b`. */
+function toLine(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const all = dx * dx + dy * dy;
+  const t = all ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / all)) : 0;
+  return ownMath.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
 
 /** The groups of `groups` alike, by what they are and what they are on: both PPh3 of a palladium, the two Cy of a phosphorus - written by name together, or drawn out together. */
