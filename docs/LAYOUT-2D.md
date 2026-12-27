@@ -3240,7 +3240,9 @@ round, as elements either).
   single ones (`lanternOrder`). Which is before and which behind shows by
   depth alone: the further bond is broken where two cross, with no wedge
   and nothing bold. The places keep every atom clear of every other and
-  of every bond, a tert-butyl on each carboxylate among them.
+  of every bond, a tert-butyl on each carboxylate among them. The second
+  line of each C=O goes on the carboxylate's outer side, away from the
+  metals, all four alike (*A double bond's second line*, below).
 - **Two metals held by two carboxylates** - the dimers of palladacycles,
   [Pd(OAc)(ppy)]2, [Rh(OAc)(cod)]2, with no bond between the metals: a
   ring of eight in the page's plane, the metals level, left and right, a
@@ -3463,6 +3465,13 @@ hand, the same bond after Clean-up, and the first step of its round
   - A ring of more than eight atoms takes a bond only where no smaller ring
     shares it. So a porphyrin's or a corrin's C=N stays in its pyrrole
     ring, not in the macrocycle.
+- **The C=O of one of four carboxylates that hold two metals** - Mo2(OAc)4,
+  Rh2(OAc)4, whatever the bond between the metals, or none: away from the
+  metals, not inside the ring it makes with them (`heldByFour`). Inside, the
+  line of the carboxylate before the metals, and of the one behind, would run
+  through the O of the one beside it. Outside, no line of a C=O comes nearer
+  to another atom's letter than 0.15 of a bond in any of the five styles.
+  One of two or three carboxylates has its line inside.
 - **More groups on one side** of the line through its two atoms: that side
   (GR-1.10.1). Propene's goes toward its methyl, 2-methylbut-2-ene's
   toward its two methyls, and a (Z) bond's toward its two groups.

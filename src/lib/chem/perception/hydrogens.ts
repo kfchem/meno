@@ -103,6 +103,17 @@ export function setValenceOrder(b: ValenceBond, el?: string): number {
 }
 
 /**
+ * An atom that takes a pair, one of its bonds counted as `was` till now and a line that lends to it from now on: the valence set on it
+ * counting that bond as `setValenceOrder` does, so that it has the hydrogens it had. The B of a BH3 read on the plain bond to its donor is
+ * said to be of four bonds, and is of three once the donor beside it - PMe3, py - is read as lending its pair: of four, it would be BH4.
+ */
+export function takenByLine<A extends { el: string; valence?: number }>(a: A, was: ValenceBond): A {
+  if (a.valence == null) return a;
+  const less = setValenceOrder(was, a.el) - setValenceOrder({ order: 1, coordination: true }, a.el);
+  return less ? { ...a, valence: a.valence - less } : a;
+}
+
+/**
  * Valences used to work out how many hydrogens an atom carries, for the
  * elements that take them; any other carries none it is not drawn with.
  * The standard bonding numbers (IUPAC 2013, P-14.1.2) for the elements a

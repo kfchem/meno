@@ -1,4 +1,6 @@
 import { isMetal, METAL_BOND } from "../../../../lib/layout/perceive";
+import { factsOf } from "../../../../lib/chem/perception/facts";
+import { insidePolygon } from "../../../../lib/layout/geometry";
 import type { Model } from "../store";
 import { readAs } from "../chem/drawing";
 import { bondLengthFrom } from "./magnified";
@@ -32,23 +34,50 @@ export function reachAbout(model: Model, movingId: number, nb: { x: number; y: n
   return at ? Math.min(Math.max(Math.hypot(at.x - nb.x, at.y - nb.y), L), METAL_BOND * L) : L;
 }
 
+/** The rings each metal of a drawing is in, by its id, each as its atoms' ids: found once for the drawing's bonds, as a drag asks at every move. */
+const metalRings = new WeakMap<Model["bonds"], Map<number, number[][]>>();
+
+/** The chelate rings of the metal the atom moving is bonded to by its one bond, as they are drawn; none where that is no metal. */
+function chelatesAbout(model: Model, movingId: number): Point[][] {
+  const b = model.bonds.find((x) => x.a === movingId || x.b === movingId);
+  const nb = b && model.atoms.find((a) => a.id === (b.a === movingId ? b.b : b.a));
+  if (!nb || !isMetal(readAs(nb))) return [];
+  let of = metalRings.get(model.bonds);
+  if (!of) metalRings.set(model.bonds, (of = new Map()));
+  let rings = of.get(nb.id);
+  if (!rings) {
+    const at = new Map(model.atoms.map((a, i) => [a.id, i]));
+    const facts = factsOf({ atoms: model.atoms.map((a) => ({ el: readAs(a) })), bonds: model.bonds.flatMap((x) => (at.has(x.a) && at.has(x.b) ? [{ a: at.get(x.a)!, b: at.get(x.b)!, order: x.order }] : [])) });
+    rings = facts.ringsAt[at.get(nb.id)!].map((k) => facts.rings[k].map((i) => model.atoms[i].id));
+    of.set(nb.id, rings);
+  }
+  const pos = new Map(model.atoms.map((a) => [a.id, a]));
+  return rings.map((r) => r.flatMap((id) => pos.get(id) ?? []));
+}
+
 /**
  * The angle (a multiple of 30 degrees) an atom with one bond snaps to about
  * its neighbour `nb`, `reach` from it: the one nearest the pointer's
  * direction where no atom stands, or that nearest one where every place is
- * taken.
+ * taken. About a metal, none inside a chelate's ring, between its two
+ * donors, where there is another.
  */
 export function snapAngleAbout(model: Model, movingId: number, nb: Point, pointer: Point, L: number, reach: number = L): number {
   const at = Math.atan2(pointer.y - nb.y, pointer.x - nb.x) / STEP;
   const near = Math.round(at);
   // (the nearest first, then outwards alternately: the side the pointer is on first)
   const side = at >= near ? 1 : -1;
-  // (the places clear of every atom first, then those not on one)
-  for (const clear of [SNAP_CLEAR, DROP_REACH]) {
-    for (let k = 0; k <= 12; k++) {
-      const turn = k === 0 ? 0 : (k % 2 ? side : -side) * Math.ceil(k / 2);
-      const ang = (near + turn) * STEP;
-      if (!onAnotherAtom(model, movingId, { x: nb.x + reach * Math.cos(ang), y: nb.y + reach * Math.sin(ang) }, L, clear)) return ang;
+  const chelates = chelatesAbout(model, movingId);
+  // (the places clear of every atom first, then those not on one; and inside a chelate last of all: a porphyrin's metal has no other)
+  for (const within of chelates.length ? [false, true] : [true]) {
+    for (const clear of [SNAP_CLEAR, DROP_REACH]) {
+      for (let k = 0; k <= 12; k++) {
+        const turn = k === 0 ? 0 : (k % 2 ? side : -side) * Math.ceil(k / 2);
+        const ang = (near + turn) * STEP;
+        const at = { x: nb.x + reach * Math.cos(ang), y: nb.y + reach * Math.sin(ang) };
+        if (!within && chelates.some((ring) => insidePolygon(at, ring))) continue;
+        if (!onAnotherAtom(model, movingId, at, L, clear)) return ang;
+      }
     }
   }
   return near * STEP;

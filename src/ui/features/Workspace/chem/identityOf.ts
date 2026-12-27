@@ -12,7 +12,7 @@ import { identity, identityText, type IdentityGroup, type IdentityInput } from "
 import { arrangedCentre, earlierPicture, pairingDrawn, pairsDrawnAcross, pairsOf } from "../../../../lib/chem/arrangement";
 import { cagesCorner } from "../../../../lib/chem/perception/elements";
 import { isMetal, squarePlanarMetal, type Arranged } from "../../../../lib/layout/perceive";
-import { implicitHydrogens, setAtLabel, valenceOrder } from "../../../../lib/chem/molecule";
+import { implicitHydrogens, setAtLabel, setValenceOrder, takenByLine, valenceOrder } from "../../../../lib/chem/molecule";
 import { arrangementMarked } from "../utils/arrangement";
 import { donorValence, labelsMarked } from "./arrangementsMarked";
 import { readStereoOnce } from "../../../../lib/layout/drawnOnce";
@@ -177,8 +177,15 @@ export function lentFormDrawn(part: Model, within?: ReadonlySet<number>): Model 
     bonds.map((b) => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)! })),
   );
   const asWritten = new Map(bonds.map((b, k) => [b.id, form.bonds[k]]));
+  // (a valence an atom states counts a bond written with its charges, and counted none for the pair: a borane's B of three keeps its three H)
+  const more = new Map<number, number>();
+  bonds.forEach((b, k) => {
+    if (form.bonds[k]?.as !== "charges") return;
+    for (const id of [b.a, b.b]) more.set(id, (more.get(id) ?? 0) + 1 - setValenceOrder(b, el(part.atoms[index.get(id)!])));
+  });
+  const stated = (a: Model["atoms"][number]) => (a.valence != null && more.get(a.id) ? { ...a, valence: a.valence + more.get(a.id)! } : a);
   return {
-    atoms: part.atoms.map((a, i) => ((a.charge ?? 0) === form.charges[i] ? a : withCharge(a, form.charges[i]))),
+    atoms: part.atoms.map((a, i) => ((a.charge ?? 0) === form.charges[i] ? stated(a) : withCharge(stated(a), form.charges[i]))),
     bonds: part.bonds.map((b) => {
       const l = asWritten.get(b.id);
       if (!l) return b;
@@ -342,6 +349,8 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
   const untold = new Set<number>();
   // (the atoms a label Meno has the group of was drawn out at, bonded there by one bond)
   const laidOut = new Set<number>();
+  // (the bonds a label beside lends its pair by, by place, each as it was drawn)
+  const lentBy = new Map<number, Model["bonds"][number]>();
   const besideOf = standingBeside(part);
   for (const a of part.atoms) {
     const beside = besideOf(a.id);
@@ -386,8 +395,10 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
       const to = ids[by];
       const at = b.a === a.id ? b.b : b.a;
       // (a donor that lends its pair to an atom that takes one keeps all its H - a water on a metal: as the file writer has it)
-      if (lends && takesLabelPair(part.atoms.find((x) => x.id === at))) bonds[i] = { ...b, coordination: true, a: to, b: at, ...(b.narrow === a.id ? { narrow: to } : {}) };
-      else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
+      if (lends && takesLabelPair(part.atoms.find((x) => x.id === at))) {
+        bonds[i] = { ...b, coordination: true, a: to, b: at, ...(b.narrow === a.id ? { narrow: to } : {}) };
+        lentBy.set(i, b);
+      } else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
       // (a ring a file bonds to a metal by all its atoms, the bond named at one of them: bound by them all, as it is drawn out)
       //  (and one named, Cp*, on a metal by its middle: else the carbon whose electron the metal has would be one H too many)
       //  (on a metal's sign too - M, PdL2 - where it is bound by one ring or C=C: Cp*, not cod)
@@ -417,6 +428,11 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: 
     }
   }
   if (before) return { atoms, bonds };
+  // (a BH3 beside a donor's label: its hydrogens as they were said on the bond as drawn)
+  for (const [i, was] of lentBy) {
+    const at = atoms.findIndex((x) => x.id === bonds[i].b);
+    if (at >= 0) atoms[at] = takenByLine(atoms[at], was);
+  }
   sidesThroughLabels(part, atoms, bonds);
   // (between atoms of carbon and nitrogen, whose double bonds have an E and a Z: a sulfoximine's or a phosphazene's S=N or P=N has none,
   //  and a mark on it would leave the centre at its S or P unread)

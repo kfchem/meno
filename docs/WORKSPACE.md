@@ -2720,7 +2720,10 @@ as R and S are, cannot be told from its neighbours'.
   file - it shows that molecule's own numbers, gaps and all where the
   file's hydrogens stand between its heavy atoms. A drawn atom saves the
   kind it shows (`numberShown`); the number itself is written again from
-  it after every edit and as the workspace opens.
+  it after every edit and as the workspace opens. It stands in the most
+  open space beside its atom, above where it can, clear of every bond and
+  letter, and of the charge's circle and the electrons drawn at its own
+  atom too: an iminium's 4 beside the + of its N, never on it.
 - **A map shows its numbers at once.** A reaction's map - its arrow's, or
   one between structures - puts its numbers on its structures and on
   their molecules in 3D in the step that makes it, every atom's,

@@ -81,3 +81,37 @@ export function lentForm(atoms: readonly LentAtom[], bonds: readonly LentBondIn[
   });
   return { charges, bonds: out };
 }
+
+/** A bond as `pairKept` takes it: with how it is drawn besides its order, a wedge, hashes or a wave (`stereo`), or bold and dashed (`display`). */
+export type LookedBond = LentBondIn & { stereo?: string; display?: string };
+
+/**
+ * What a bond that lends a pair is once its look has been changed: from `a`, its donor, to `b`, as an arrow (`dative`) or as a line drawn any
+ * way a single bond is (`coordination`) - or, `charged`, a bond of its own between its two atoms, the donor's charge one more and the taker's
+ * one less.
+ */
+export type PairKept = { a: number; b: number; as: "dative" | "coordination" | "charged" };
+
+/**
+ * The pair a bond goes on lending once it is drawn another way, or null where it lends none. A wedge, hashes, bold, bold dashes, a wave,
+ * dashes and plain width again say how a bond lies or how it is drawn, never whose its electrons are; only two kinds a person chooses say
+ * that, *Dative bond* and - of an arrow - *Single bond*. So a line that lends goes on lending drawn any of these ways, and an arrow given one
+ * of them, which no arrow is drawn with, is the line that lends the same pair: an ammine keeps its NH3 on a wedge as on a plain line. The
+ * arrow a line is made starts at its donor, whichever end the line was drawn from. An arrow to an atom with no empty place for the pair
+ * (Me3N->O) has no such line - its O would have hydrogens - and is the bond with its charges, as Meno writes it (`lentForm`), unless they
+ * are drawn already. An arrow made a plain single bond, and any made double or triple, lends none.
+ */
+export function pairKept(was: LookedBond, now: LookedBond, atoms: readonly LentAtom[]): PairKept | null {
+  if (was.order !== 1 || now.order !== 1 || (!was.dative && !was.coordination)) return null;
+  if (now.dative) {
+    if (was.dative || !lentBond(was)) return null;
+    const donor = lender(was, atoms);
+    return { a: donor, b: donor === was.a ? was.b : was.a, as: "dative" };
+  }
+  if (!was.dative) return { a: was.a, b: was.b, as: "coordination" };
+  if ((now.stereo ?? "none") === "none" && (now.display ?? "plain") === "plain") return null;
+  const [donor, taker] = [atoms[was.a]?.el ?? "", atoms[was.b]?.el ?? ""];
+  // (a carbon at either end counts a line that lends as it counts an arrow: ./hydrogens `valenceOrder`)
+  const line = !notMetal.has(donor) || !notMetal.has(taker) || takesLentPair(taker) || taker === "C";
+  return { a: was.a, b: was.b, as: line ? "coordination" : "charged" };
+}

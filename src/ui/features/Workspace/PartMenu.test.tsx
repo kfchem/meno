@@ -945,6 +945,18 @@ describe("the right-click's one rule (docs/EDITOR-2D.md, *Selecting*)", () => {
     expect(m.html).toContain('aria-label="Atom"');
   });
 
+  it("on a metal of six donors selected alone ends with how they stand as drawn, a line that is not pressed; on several atoms it is not there", () => {
+    const donorsSaid = "Octahedron; mirror image not stated";
+    const t = atomHere({ menu: "thing", thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false });
+    const m = menu(t, { scope: t.scope, donorsSaid });
+    expect(m.listed).toEqual(["Unpaired electron", donorsSaid]);
+    expect(m.html).toMatch(/<button[^>]*disabled=""[^>]*><span>Octahedron; mirror image not stated/);
+    // (as it is on the metal of a structure selected whole)
+    expect(onStructure({ donorsSaid }).listed).toContain(donorsSaid);
+    const more = atomHere({ menu: "kind", thing: "This atom", count: "3 atoms", more: true, ofKind: "3 atoms", whole: false });
+    expect(menu(more, { scope: more.scope, donorsSaid }).listed).not.toContain(donorsSaid);
+  });
+
   it("on an atom selected with things of other kinds is the menu it was: its own items named for the atoms they reach, the selection's beside them", () => {
     const t = atomHere(mixedScope);
     const m = menu(t, { scope: t.scope, onColour: none });

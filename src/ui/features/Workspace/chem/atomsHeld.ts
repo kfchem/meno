@@ -5,7 +5,7 @@
  */
 import { drawnAsSaid, labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { elementBeside } from "../../../../lib/chem/labelOnBonds";
-import { chemistry, setAtLabel } from "../../../../lib/chem/molecule";
+import { chemistry, setAtLabel, takenByLine } from "../../../../lib/chem/molecule";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { DrawingModel } from "../../../../lib/layout/drawingOf";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -71,9 +71,15 @@ export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: 
     const pi = metal.has(elementBeside({ to: at.get(other)! }) ?? "") ? s.haptic?.find((h) => h.star === by) : undefined;
     return { id: first.get(id)! + by, coordination: coordinatesDrawnOut(s, k, b, at.get(other)), pi: pi?.atoms.map((i) => first.get(id)! + i) };
   };
+  const placeOf = new Map(atoms.map((a, i) => [a.id, i]));
   const bonds = m.bonds.map((b) => {
     const [p, q] = [end(b, b.a, b.b), end(b, b.b, b.a)];
     const pi = p.pi ?? q.pi;
+    // (the atom that takes the pair a label beside it lends - BH3 - has the hydrogens said of it on the bond as drawn)
+    if (!pi && p.coordination !== q.coordination) {
+      const i = placeOf.get((p.coordination ? q : p).id)!;
+      atoms[i] = takenByLine(atoms[i], { ...b, order: b.order ?? 1 });
+    }
     return { ...b, a: p.id, b: q.id, ...(p.coordination || q.coordination ? { coordination: true } : {}), ...(pi ? { endpoints: pi, attach: "all" as const } : {}) };
   });
   // (each by the drawing's ids, the atoms one bond binds a ring by too: a metallocene's carbons have the H their metal leaves them)

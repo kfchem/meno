@@ -8,7 +8,10 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
-import { STYLE_PRESETS } from "../../../../lib/chem/style";
+import { doubleBondSides } from "../../../../lib/chem/doubleSides";
+import type { Atom, Bond } from "../../../../lib/chem/layout2d";
+import { layoutOptionsFor, STYLE_PRESETS, type DrawingStyle } from "../../../../lib/chem/style";
+import { labelsLandingIn } from "../../../../lib/layout/labelsRead";
 import { namedArriving } from "../utils/quickAddSmiles";
 import { cleanUp, partFormula } from "./cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
@@ -161,6 +164,44 @@ describe("two metals held by four carboxylates", () => {
     for (const a of m.atoms) {
       for (const b of m.atoms) if (a.id < b.id) expect(off(a, b), `${a.el}${a.id} ${b.el}${b.id}`).toBeGreaterThan(0.6);
       for (const b of m.bonds) if (b.a !== a.id && b.b !== a.id) expect(away(a, atom.get(b.a)!, atom.get(b.b)!), `${a.el}${a.id} on ${b.a}-${b.b}`).toBeGreaterThan(0.3);
+    }
+  });
+
+  /** The letters that a line of a carboxylate's C=O comes nearer to than an eighth of a bond, its own O's aside, as `style` draws `m`. */
+  const onLetters = (m: Model, style: DrawingStyle): string[] => {
+    const at = new Map(m.atoms.map((a, i) => [a.id, i]));
+    const bonds = m.bonds.map((b) => ({ ...b, a1: at.get(b.a)!, a2: at.get(b.b)! })) as unknown as Bond[];
+    const doubled = new Set(bonds.filter((b) => b.order === 2 && [b.a1, b.a2].some((i) => m.atoms[i].el === "O")).map((b) => [String(b.a1), String(b.a2)].sort().join("-")));
+    return [...labelsLandingIn(m.atoms as unknown as Atom[], bonds, layoutOptionsFor(style, L, { units: "world", minLinePx: 0 }), String, 1 / 8)].filter((k) => doubled.has(k.split("/")[1]));
+  };
+  /** Whether each C=O of the four has its second line on the side away from the metals. */
+  const allOutside = (m: Model): boolean => {
+    const { atom, metals, four } = parts(m);
+    const at = new Map(m.atoms.map((a, i) => [a.id, i]));
+    const bonds = m.bonds.map((b) => ({ a1: at.get(b.a)!, a2: at.get(b.b)!, order: b.order }));
+    const sides = doubleBondSides(m.atoms, bonds);
+    const middle = { x: (metals[0].x + metals[1].x) / 2, y: (metals[0].y + metals[1].y) / 2 };
+    return four.every(({ c }) => {
+      const k = m.bonds.findIndex((b) => b.order === 2 && [b.a, b.b].includes(c.id));
+      const [p, q] = [atom.get(m.bonds[k].a)!, atom.get(m.bonds[k].b)!];
+      return sides.get(k) === -Math.sign((q.x - p.x) * (middle.y - p.y) - (q.y - p.y) * (middle.x - p.x));
+    });
+  };
+
+  it.each(compounds)("$of: the second line of each C=O on its outer side, and no line of one in a letter, put down and cleaned up, in all five styles", async ({ smiles }) => {
+    for (const { name, style } of STYLE_PRESETS) {
+      const m = withoutStereoOpen(await structureFromSmiles(smiles, style));
+      expect(allOutside(m), name).toBe(true);
+      expect(onLetters(m, style), name).toEqual([]);
+    }
+    const again = await cleaned(await pasted(smiles), 1);
+    expect([allOutside(again), onLetters(again, STYLE)]).toEqual([true, []]);
+  });
+
+  it.each(["Mo2(OAc)4", "Rh2(OAc)4", "Rh2(OPiv)4", "Cu2(OAc)4(H2O)2", "Cr2(OAc)4(H2O)2", "Rh2(OAc)4(MeCN)2"])("%s typed: the same", async (typed) => {
+    for (const { name, style } of STYLE_PRESETS) {
+      const m = await namedArriving(typed, style);
+      expect([name, parts(m).four.length, allOutside(m), onLetters(m, style)]).toEqual([name, 4, true, []]);
     }
   });
 

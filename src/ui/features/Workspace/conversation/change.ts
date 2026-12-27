@@ -571,14 +571,14 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
 
 /**
  * A single bond drawn anew (`set` "drawn"), as the bond's menu sets its kind: only a single bond - a wedge, hashes or a wavy line say
- * something of a single bond's end alone. A wedge is narrow at the end named; not named, where a wedge of that kind is already narrow,
+ * something of a single bond's end alone - one that lends a metal a pair by a line among them, lending it on (document `updateBond`). A wedge is narrow at the end named; not named, where a wedge of that kind is already narrow,
  * else where one freshly drawn there is.
  */
 function planDrawn(page: WorkspaceDocument, bond: Bond, args: Record<string, unknown>): Planned<SetPlan> {
   const name = refText({ bond: bond.id });
   const said = asSentence(bondSaid(page.model, bond));
   const drawn = args.drawn as string;
-  if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${said} is not a plain single bond: only a single bond is drawn as ${DRAWN_SAID[drawn]} here` };
+  if (bond.dative || bond.hydrogen || bond.endpoints?.length) return { ok: false, why: `${said} is not a plain single bond: only a single bond is drawn as ${DRAWN_SAID[drawn]} here` };
   if (bond.order !== 1) return { ok: false, why: `${said} is ${orderName(bond)}: only a single bond is drawn as ${DRAWN_SAID[drawn]} - make it single first, {"command": "set", "id": "${name}", "order": "single"}` };
   const kind = DRAWN_KINDS[drawn];
   const wedge = kind === "wedge" || kind === "hashed-wedge";
