@@ -5,16 +5,19 @@
  *
  *   G_ens = G_min - R T ln Σ_i g_i exp(-(G_i - G_min) / R T)
  *
- * with g_i each member's degeneracy (1 where it says none; one that is no
- * count refused), at the one
+ * with g_i how much each member counts (lib/boltzmann `weightsOf`): its
+ * degeneracy (1 where it says none; one that is no count refused), by the
+ * rotational symmetry number its value has in it over its own, where every
+ * member's own is given (`symmetry-number`), at the one
  * temperature its members' values state - none assumed. One entry stands
  * for each group, its lowest, carrying the value: of the group, not of
  * that one geometry (`Property.ensemble`), each member's value kept as it
  * was (`Property.parts`, an Add's own parts one level down).
  */
+import { weightsOf } from "../boltzmann";
 import type { By, Entry, Property, PropertyPart } from "../entry";
 import { convert, type Unit } from "../units";
-import { entries as count, inGroups, numberIn, setAside, tally, unreadable, workedOutUnlike, type NodeOutcome } from "./base";
+import { entries as count, inGroups, numberIn, setAside, symmetryHeld, symmetryOf, tally, unreadable, workedOutUnlike, type NodeOutcome } from "./base";
 import { R_GAS } from "./standardState";
 
 export type EnsembleOptions = {
@@ -102,11 +105,12 @@ function groupEnsemble(g: readonly Entry[], name: string, as: string): { stands:
       return `its group's ${e.id} has a degeneracy that is not a number above 0`;
     degeneracies.push(d ? (d.value as number) : 1);
   }
+  const weights = weightsOf(g.map((e, i) => ({ count: degeneracies[i], symmetryNumber: symmetryOf(e), held: symmetryHeld(name, e.properties[name]) })));
   // (in kcal/mol, R T: R = 8.314462618 J/(mol K) over 4184 J/kcal)
   const kcal = values.map((v) => convert(v, unit as Unit, "kcal/mol"));
   const low = Math.min(...kcal);
   const rt = (R_GAS * kelvin) / J_PER_KCAL;
-  const sum = kcal.reduce((s, v, i) => s + degeneracies[i] * Math.exp(-(v - low) / rt), 0);
+  const sum = kcal.reduce((s, v, i) => s + weights[i] * Math.exp(-(v - low) / rt), 0);
   const value = convert(low - rt * Math.log(sum), "kcal/mol", unit as Unit);
   const lowest = g[kcal.indexOf(low)];
   const first = lowest.properties[name];

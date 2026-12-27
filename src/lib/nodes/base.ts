@@ -99,6 +99,9 @@ export const isPositiveInteger = (n: number) => Number.isInteger(n) && n > 0;
  * - `thermo.free-energy`: the total free energy G, at the temperature (and,
  *   where the program states it, the pressure) the program used;
  * - `degeneracy`: how many forms of it a conformer search found alike;
+ * - `symmetry-number`: in how many ways its geometry lies on itself, turned
+ *   alone (its rotational symmetry number), as Meno found it - the one a
+ *   program worked a free energy out with is in that value's `by`;
  * - `group`: the group an entry is in, which the nodes that work in each
  *   group read;
  * - `population`: its share within its group.
@@ -107,11 +110,37 @@ export const PROPERTY = {
   energy: "energy",
   freeEnergy: "thermo.free-energy",
   degeneracy: "degeneracy",
+  symmetryNumber: "symmetry-number",
   /** How many imaginary frequencies its calculation judged it has: one that has any is no minimum. */
   imaginary: "imaginary",
   group: "group",
   population: "population",
 } as const;
+
+/** An entry's own rotational symmetry number, where Meno found one. */
+export const symmetryOf = (e: Entry): number | undefined => {
+  const p = e.properties[PROPERTY.symmetryNumber];
+  return p?.status === "computed" && typeof p.value === "number" && p.value >= 1 ? p.value : undefined;
+};
+
+/** Those of Meno's names whose value has no entropy of rotation in it, and so no symmetry number. */
+const NO_ROTATION: ReadonlySet<string> = new Set([PROPERTY.energy, "thermo.enthalpy", "thermo.zpve"]);
+
+/**
+ * The rotational symmetry number the energy `name` has in it (lib/boltzmann
+ * `Formed`): none, 1, of an electronic energy, an enthalpy, a zero-point
+ * energy; else the one its program said it used, or "its own", where none is
+ * said. A sum's is that of its part with an entropy of rotation - a number
+ * given to every entry alike, a standard state's, is no conformer's own - and
+ * an ensemble's members have each been counted with theirs.
+ */
+export function symmetryHeld(name: string, p: Pick<Property, "by" | "parts" | "ensemble">): number | "its own" {
+  if (NO_ROTATION.has(name)) return 1;
+  if (p.ensemble || !p.parts?.length) return p.by?.symmetryNumber ?? "its own";
+  const turning = p.parts.filter((q) => q.at && !NO_ROTATION.has(q.property));
+  if (!turning.length) return 1;
+  return turning.find((q) => q.by?.symmetryNumber != null)?.by?.symmetryNumber ?? "its own";
+}
 
 /** The reason on an entry's status: why it was set aside or failed; nothing for one done. */
 export function reasonOf(e: Entry): string | null {

@@ -15,7 +15,7 @@ import { resultsOf, type RunResults } from "./run";
 const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
 const kcal = (k: number) => -76 + k / KCAL_PER_HARTREE;
 
-/** A water's conformers, a geometry each - its second hydrogen further along - with energies `above` its lowest, in kcal/mol. */
+/** A water's conformers, a geometry each - its second hydrogen further along, the first's two alike - with energies `above` its lowest, in kcal/mol: as the page has them once their symmetry is measured. */
 function waters(above: number[], extra: Partial<Molecule3D> = {}, id = 1): Molecule3D {
   const geo = (k: number) => [0, 0, 0, 1, 0, 0, -0.3, 0.95 + k * 0.4, 0];
   const first = geo(0);
@@ -30,6 +30,7 @@ function waters(above: number[], extra: Partial<Molecule3D> = {}, id = 1): Molec
     ...(above.length > 1 ? { frames: above.slice(1).map((_, k) => geo(k + 1)) } : {}),
     energies: above.map(kcal),
     conformerSet: true,
+    symmetryNumbers: above.map((_, k) => (k ? 1 : 2)),
     ...extra,
   };
 }
@@ -63,7 +64,7 @@ describe("a part of a search's conformers", () => {
 
   it("is the copies Duplicates takes out; what it keeps is the compound as it came, its copies merged - a part only where that was", () => {
     // (the second 0.4 Å along from the first; the third the first again: its copy)
-    const m = waters([0, 1, 0.5]);
+    const m = waters([0, 1, 0.5], { symmetryNumbers: [2, 1, 2] });
     m.frames![1] = m.frames![0].map((v, i) => (i === 7 ? 0.95 : v));
     const out = ran("duplicates", [m], { rmsd: 0.125 });
     expect([out.molecules[0].energies!.length, out.rest[0].energies!.length]).toEqual([2, 1]);
@@ -110,7 +111,8 @@ describe("a part of a search's conformers", () => {
     // (said of what they are: shares over the conformers given, not the compound's populations)
     expect(out.said).toBe("1 compound at 298.15 K, from energies · shares over the 2 conformers given, part of a search");
     const [m] = out.ok ? resultsOf(out, "populations").molecules : [];
-    expect([m.partOf, sharesOf(m)]).toEqual([true, [0.5, 0.5]]);
+    // (of one energy: the first, which lies on itself in two ways, half as much as the second)
+    expect([m.partOf, sharesOf(m)]).toEqual([true, [1 / 3, 2 / 3]]);
   });
 
   it("says no more than the temperature of a whole compound's, and of several, how many are parts", () => {

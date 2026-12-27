@@ -686,7 +686,7 @@ export type PdfReading = { at: number; zoom: number };
 export type Look3D = Role3D;
 
 /** What a 3D structure's search going on has brought so far (docs/WORKSPACE.md, *As its search goes on*): its conformers, shown over what the document holds of it until the search ends. */
-export type Grown3D = Pick<Molecule3D, "atoms" | "frames" | "energies" | "made">;
+export type Grown3D = Pick<Molecule3D, "atoms" | "frames" | "energies" | "made" | "symmetryNumbers">;
 
 /**
  * A 3D structure whose search goes on: what it has brought so far; the key
@@ -987,8 +987,12 @@ export type Molecule3D = Levelled & {
   numbers?: number[];
   /** Each frame's share of its compound, as a *Populations* step worked it out; unset, by Boltzmann at room temperature where it is a conformer set. */
   shares?: number[];
-  /** Each frame's degeneracy - how many forms of it its conformer search found alike (its rotamers) - where it said: a Boltzmann weight counts each. */
+  /** How many forms each frame stands for: 2 where its mirror image is counted in - or how many of it its conformer search found alike (its rotamers), where it said (`countsFrom`): a Boltzmann weight counts each. */
   degeneracies?: number[];
+  /** Its degeneracies are its conformer search's own count, which stands as it is: each one's symmetry is in it (workflow/forms). */
+  countsFrom?: "search";
+  /** In how many ways each frame's geometry lies on itself, turned alone - its rotational symmetry number - which its share counts by (workflow/forms); or that they cannot be told. None, where they are still to be measured. */
+  symmetryNumbers?: number[] | "unknown";
   /**
    * Each frame's properties by name, as lib/entry has them - each with its
    * unit and what worked it out (a model's NLL, a descriptor) - where a

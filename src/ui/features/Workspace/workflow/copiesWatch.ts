@@ -1,6 +1,7 @@
 /**
  * Whether copies of one conformer are in each set of the page whose
- * geometries are new (./copies "ask") - its molecules' and its sets' held off
+ * geometries are new (./copies "ask"), and in how many ways each conformer
+ * lies on itself, where a set does not say that yet (./forms) - its molecules' and its sets' held off
  * the page - measured off the page's thread (./copiesAsked), one set after
  * another, and its mark as the answer has it: the share then comes, or the
  * words why there is none.
@@ -17,13 +18,14 @@ import type { DocumentStore } from "../../../../lib/doc";
 import type { WorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { frameXyz } from "./entries";
-import { copiesMark, copiesMeasured, withCopiesKnown, type Geometries } from "./copies";
+import { copiesMeasured, toMeasure, withCopiesKnown, type Geometries, type Measured } from "./copies";
 import { copiesAsked } from "./copiesAsked";
+import { symmetryToAsk } from "./forms";
 
 type Held = Omit<Molecule3D, "id" | "at">;
 /** A molecule's conformers, its first among them. */
 const geometriesOf = (m: Held): Geometries => ({ atoms: m.atoms, bonds: m.bonds, frames: [frameXyz(m, 0), ...(m.frames ?? [])] });
-const asking = (m: Held) => m.mayHoldCopies === "ask";
+const asking = (m: Held) => m.mayHoldCopies === "ask" || (!m.mayHoldCopies && symmetryToAsk(m));
 
 /** Every set the page holds that is still to be asked of. */
 function* toAsk(d: WorkspaceDocument): Generator<Held> {
@@ -49,18 +51,18 @@ export function copiesAnswered(d: WorkspaceDocument): WorkspaceDocument {
 /** Those of `ms` still to be asked of measured first, before a step weighs them: `ask` has each off the page's thread. */
 export async function copiesMeasuredFirst(ms: readonly Held[], signal: AbortSignal, ask = copiesAsked): Promise<void> {
   await Promise.all(
-    ms.filter((m) => copiesMark(m) === "ask").map(async (m) => copiesMeasured(m.frames!, await ask(geometriesOf(m), signal))),
+    ms.filter(toMeasure).map(async (m) => copiesMeasured(m.frames!, await ask(geometriesOf(m), signal))),
   );
 }
 
 /** The page's sets asked of as they come, until what this gives is called. */
-export function watchCopies(doc: DocumentStore<WorkspaceDocument>, ask: (of: Geometries, signal: AbortSignal) => Promise<boolean> = copiesAsked): () => void {
+export function watchCopies(doc: DocumentStore<WorkspaceDocument>, ask: (of: Geometries, signal: AbortSignal) => Promise<Measured> = copiesAsked): () => void {
   const asked = new WeakSet<object>();
   const left = new AbortController();
   const look = () => {
     let known = false;
     for (const m of toAsk(doc.getState())) {
-      if (copiesMark(m) !== "ask") known = true;
+      if (!toMeasure(m)) known ||= withCopiesKnown(m) !== m;
       else if (!asked.has(m.frames!)) {
         const frames = m.frames!;
         asked.add(frames);

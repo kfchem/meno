@@ -70,7 +70,7 @@ import { comingIntoView } from "../../utils/appear";
 import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
 import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { beside3dSaid } from "../../workflow/beside3d";
-import { copiesMark } from "../../workflow/copies";
+import { toMeasure } from "../../workflow/copies";
 import { copiesMeasuredFirst } from "../../workflow/copiesWatch";
 import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
@@ -428,10 +428,10 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       };
       if ((stereo || keys) && !(await askedFirst(id, at, 0, asked))) return;
     }
-    // (a step that weighs conformers: whether copies of one are among them, where that is not known yet, measured first off the page's
-    //  thread - workflow/copies `copiesThere` then knows it)
+    // (a step that weighs conformers: whether copies of one are among them, and in how many ways each lies on itself, where that is not
+    //  known yet, measured first off the page's thread - workflow/copies `copiesThere` and workflow/forms `withSymmetry` then know it)
     const weighed = by !== "meno" ? null : step.kind === "populations" || step.kind === "ensemble" ? input3d : step.kind === "onto-structures" ? inputOf(d, id, "results") : null;
-    const unmeasured = weighed?.molecules.filter((m) => copiesMark(m) === "ask") ?? [];
+    const unmeasured = weighed?.molecules.filter(toMeasure) ?? [];
     if (unmeasured.length && !(await askedFirst(id, at, 0, (_known, left) => copiesMeasuredFirst(unmeasured, left)))) return;
     if (by === "meno" && step.kind === "repeat") return runRepeat(id, at);
     if (by === "meno" && (step.kind === "duplicates" || (step.kind === "as-conformers" && inputOf(doc.getState(), id)?.holds !== "structures"))) return menoInTurns(id, at);
@@ -1308,6 +1308,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           asideAs(NOT_MADE_WHY);
           continue;
         }
+        // (what a plugin says of its conformers' symmetry is never read: Meno's own is found by the step that needs it)
+        made = { ...made, symmetryNumbers: undefined };
         // (one made from a structure on no page is linked to no drawing: its atoms' ids are its own, not the page's)
         const m = off ? unlinked(moleculeOf(made, block)) : moleculeOf(made, block);
         // (what worked out their energies, for the steps that rank them: the plugin, and its force field)

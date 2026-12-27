@@ -231,6 +231,8 @@ function framesJoined(ms: readonly Molecule3D[], placed: (m: Molecule3D, xyz: nu
     numbers: _numbers,
     shares: _shares,
     degeneracies: _degeneracies,
+    countsFrom: _countsFrom,
+    symmetryNumbers: _symmetryNumbers,
     properties: _properties,
     imaginary: _imaginary,
     converged: _converged,

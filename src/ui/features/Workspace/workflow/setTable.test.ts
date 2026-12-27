@@ -259,14 +259,17 @@ describe("what a set's table shows of its entries' properties", () => {
     const energies = [-76, -76.001];
     const given = water(1, 0, 1, energies, { conformerSet: true, shares: [0.25, 0.75] });
     expect(tableRows([given], "conformers").map((r) => r.share)).toEqual([0.25, 0.75]);
-    // (by hand: 0.001 Eh over RT at 298.15 K, 0.00094419 Eh, is 1.0591; e to the minus that 0.3468; 1 / 1.3468 = 0.7425)
-    const found = water(1, 0, 1, energies, { conformerSet: true });
+    // (by hand: 0.001 Eh over RT at 298.15 K, 0.00094419 Eh, is 1.0591; e to the minus that 0.3468 - and the first, its O-H bonds alike,
+    //  lies on itself in two ways, the second, its oxygen off to one side, in one: 0.1734 to 1, of 1.1734)
+    const found = water(1, 0, 1, energies, { conformerSet: true, symmetryNumbers: [2, 1] });
     const shares = tableRows([found], "conformers").map((r) => r.share!);
-    expect(shares.map((s) => s.toFixed(4))).toEqual(["0.2575", "0.7425"]);
+    expect(shares.map((s) => s.toFixed(4))).toEqual(["0.1478", "0.8522"]);
     expect(shares).toEqual(sharesOf(found));
     expect(tableRows([{ ...found, partOf: true }], "conformers").map((r) => r.share)).toEqual([undefined, undefined]);
     expect(tableRows([{ ...found, conformerSet: undefined }], "molecules").map((r) => r.share)).toEqual([undefined, undefined]);
     for (const mayHoldCopies of [true, "ask"] as const) expect(tableRows([{ ...found, mayHoldCopies }], "conformers").map((r) => [r.share, r.copies])).toEqual([[undefined, mayHoldCopies], [undefined, mayHoldCopies]]);
+    // (nor while in how many ways each lies on itself is still being measured)
+    expect(tableRows([{ ...found, symmetryNumbers: undefined }], "conformers").map((r) => [r.share, r.copies])).toEqual([[undefined, "ask"], [undefined, "ask"]]);
     expect(tableRows([{ ...given, imaginary: [null, [-200]] }], "conformers").map((r) => r.share)).toEqual([undefined, undefined]);
   });
 

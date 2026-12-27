@@ -14,6 +14,7 @@ import { IN_3D, NO_3D, ontoStructures } from "./ontoStructures";
 import { convergedAt } from "./converged";
 import { namedDrawn } from "../utils/quickAddSmiles";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { alkane, neopentane, type Shape } from "./shapes.fixtures";
 
 // 3D results onto structures (docs/WORKFLOWS.md, *3D results onto structures*): each structure drawn given what the 3D set
 // holds made of it, by its lasting id alone.
@@ -119,6 +120,13 @@ describe("3D results onto structures", () => {
     const rows = [row(0, "a"), row(1, "b")];
     const deg = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0, { degeneracy: 1 }), conformer("b", 1, 1, C3H8O, 0, { degeneracy: 3 })], 298.15);
     expect(valueOf(deg, 1, IN_3D.share)?.value).toBeCloseTo(0.75, 12);
+    // (two isomers of one energy: neopentane, which lies on itself in 12 ways, and pentane's straight chain, in 2 - 1/12 to 1/2, 1 to 6)
+    const of = (s: Shape): Partial<SetEntry> => ({ atoms: s.atoms.map((a, i) => ({ ...a, x: s.xyz[i][0], y: s.xyz[i][1], z: s.xyz[i][2] })), bonds: s.bonds, xyz: s.xyz.flat() });
+    const turned = ontoStructures(rows, [conformer("a", 0, 1, [], 0, of(neopentane())), conformer("b", 1, 1, [], 0, of(alkane(180, 180)))], 298.15);
+    expect([valueOf(turned, 0, IN_3D.share)?.value, valueOf(turned, 1, IN_3D.share)?.value].map((x) => +(x as number).toFixed(6))).toEqual([0.142857, 0.857143]);
+    // (one a search counted, one counted by hands: two counts that are not of one kind, neither taken)
+    const mixed = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0, { degeneracy: 1 }), conformer("b", 1, 1, C3H8O, 0, { degeneracy: 3, countsFrom: "search" })], 298.15);
+    expect(valueOf(mixed, 1, IN_3D.share)?.value).toBeCloseTo(0.5, 12);
     // (by G: the electronic energies one way, the free energies the other)
     const free = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0, g(2)), conformer("b", 1, 1, C3H8O, 2, g(0))], 298.15);
     expect(valueOf(free, 1, IN_3D.share)?.value).toBeGreaterThan(0.9);

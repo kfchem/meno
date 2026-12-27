@@ -2,6 +2,7 @@ import { menuWords } from "../../../../lib/doc/stepWords";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
+import { sharesOf } from "../utils/molecule3d";
 import { workspaceText } from "../utils/workspace";
 import type { Grown3D, Molecule3D } from "./types";
 import type { Conformers } from "../../../../lib/roles/client";
@@ -49,6 +50,19 @@ describe("a 3D structure whose search goes on", () => {
     expect(state().molecules3d[0].frames).toHaveLength(2);
     expect(doc.getState().molecules3d?.[0].frames).toHaveLength(1);
     expect(state().growing3d[id]).toBeDefined();
+  });
+
+  it("has its shares with each round, by the symmetry numbers that came with it: never by those of the frames it had", () => {
+    const { state, id } = editor();
+    state().grow3d(id, { ...grown([0, 1], 2), symmetryNumbers: [2, 1] });
+    // (0.001 Eh over RT at 298.15 K, 0.000944186 Eh, is 1.05912; e to the minus that 0.346761: 0.5 to 0.346761)
+    expect(sharesOf(state().molecules3d[0])!.map((x) => +x.toFixed(4))).toEqual([0.5905, 0.4095]);
+    // (the document's measured meanwhile, of what was first made)
+    state().learnMolecule3d(id, (m) => ({ ...m, symmetryNumbers: [2, 1] }));
+    state().grow3d(id, grown([0, 2], 3));
+    expect([state().molecules3d[0].symmetryNumbers, sharesOf(state().molecules3d[0])]).toEqual([undefined, undefined]);
+    state().settleGrown3d(id);
+    expect(state().molecules3d[0].symmetryNumbers).toBeUndefined();
   });
 
   it("is written into the document once, as it ends: one step with its making where nothing came between", () => {

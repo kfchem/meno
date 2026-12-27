@@ -15,8 +15,9 @@ import { oneNumbering } from "../../../../lib/steps/restraints";
 import { propertyColumns, type Cell, type Table, type TableColumn } from "../../../../lib/table";
 import { factor } from "../../../../lib/units";
 import type { Molecule3D } from "../store/types";
-import { sharesOf } from "../utils/molecule3d";
+import { sharesOnceKnown } from "../utils/molecule3d";
 import { heldList, rowAtSaid } from "./converged";
+import { formsShown, symmetryToAsk } from "./forms";
 import { copiesOf } from "./copies";
 import { calcFrame, compoundLetter, foundOf, frameMarks, frameXyz, framesOf, marksOf, nameOf, numberingOf } from "./entries";
 import { FAILURE_WORDS, UNREAD_STATE } from "./failures";
@@ -39,7 +40,7 @@ export type TableRow = {
   share?: number;
   /** It would have a share, which is not shown: copies of one conformer are among its compound's - or whether they are is still asked (`Molecule3D.mayHoldCopies`). */
   copies?: true | "ask";
-  /** How many forms of it a conformer search found alike, where it said. */
+  /** In a conformer set: how many forms it has beside its compound's others, in the smallest whole numbers - or how many a conformer search found alike, where it said (./forms `formsShown`). */
   degeneracy?: number;
   /** Where it did not finish - it failed, or its marks did not read - in words, shown in its row: its energy no result, and no "above" of it. */
   failed?: string;
@@ -84,7 +85,7 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
   molecules.forEach((m, i) => {
     const n = framesOf(m);
     const energies = m.energies?.length === n ? m.energies : undefined;
-    const degeneracies = m.degeneracies?.length === n ? m.degeneracies : undefined;
+    const forms = formsShown(m);
     const from = energiesFrom(m);
     // (above its compound's lowest: a conformer set's molecule is one compound, its energies all worked out alike)
     // (none of only a part of a compound's conformers: its lowest may not be among them)
@@ -92,9 +93,11 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
     const unfinished = (f: number) => (m.marksUnread ? MARKS_NOT_READ : m.failed?.length === n && m.failed[f] ? FAILURE_WORDS[m.failed[f]!.kind] : undefined);
     const done = energies?.filter((e, f) => !unfinished(f) && Number.isFinite(e)) ?? [];
     const lowest = holds === "conformers" && energies && !m.partOf && done.length ? Math.min(...done) : undefined;
-    // (withheld for the copies among them, or while they are asked for: its column stays, empty - workflow/copies)
-    const given = sharesOf({ ...m, mayHoldCopies: undefined });
-    const shares = m.mayHoldCopies ? undefined : given;
+    // (withheld for the copies among them, or while they, or its conformers' symmetry, are asked for: its column stays, empty - workflow/copies)
+    // (those a step or a program gave ask for nothing)
+    const given = sharesOnceKnown(m);
+    const withheld = m.mayHoldCopies ?? (m.shares?.length !== n && symmetryToAsk(m) ? "ask" : undefined);
+    const shares = withheld ? undefined : given;
     for (let f = m.path ? n - 1 : 0; f < n; f++) {
       const failed = unfinished(f);
       rows.push({
@@ -106,9 +109,9 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
         from,
         ...(lowest != null && energies && Number.isFinite(energies[f]) && !failed ? { above: (energies[f] - lowest) * KCAL_PER_HARTREE } : {}),
         ...(shares ? { share: shares[f] } : {}),
-        ...(given && m.mayHoldCopies ? { copies: m.mayHoldCopies } : {}),
+        ...(given && withheld ? { copies: withheld } : {}),
         ...(failed ? { failed } : {}),
-        ...(degeneracies ? { degeneracy: degeneracies[f] } : {}),
+        ...(forms ? { degeneracy: forms[f] } : {}),
         molecule: m,
         frame: f,
       });
@@ -281,6 +284,8 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
     ...(frameNames?.some(Boolean) ? { frameNames } : {}),
     ...(numbers ? { numbers } : {}),
     ...(degeneracies ? { degeneracies } : {}),
+    ...(m.countsFrom ? { countsFrom: m.countsFrom } : {}),
+    ...(m.symmetryNumbers ? { symmetryNumbers: m.symmetryNumbers === "unknown" ? m.symmetryNumbers : each(m.symmetryNumbers) } : {}),
     ...(m.conformerSet ? { conformerSet: true } : {}),
     ...((m.conformerSet && part) || m.partOf ? { partOf: true as const } : {}),
     // (its parts searched alone: no shares of it, wherever its frames go - chem/partsAlone)

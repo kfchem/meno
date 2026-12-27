@@ -491,7 +491,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       doc.edit(on ? "treat frames as conformers" : "treat frames as separate", (d) =>
         ops.changeMolecule3d(d, id, (m) => {
           if (on) return { ...m, conformerSet: true, ...ASK_COPIES };
-          const { conformerSet: _set, mayHoldCopies: _copies, ...rest } = m;
+          const { conformerSet: _set, mayHoldCopies: _copies, symmetryNumbers: _symmetry, ...rest } = m;
           return rest;
         }),
       );
@@ -644,7 +644,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         (doc.gestureOnTop() === g.key && doc.history().undoLabel) || "make 3D structure",
         (d) =>
           ops.changeMolecule3d(d, id, (m) => {
-            const { frames: _frames, ...rest } = m;
+            const { frames: _frames, symmetryNumbers: _symmetry, ...rest } = m;
             return { ...rest, ...g.grown };
           }),
         { coalesceKey: g.key, coalesceWithinMs: GROWN_JOINS_MS },

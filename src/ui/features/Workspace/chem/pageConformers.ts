@@ -16,13 +16,17 @@
  *   reflected - or over `onto`, what a search that goes on showed first;
  * - their equivalent branches in the first's places, or in `onto`'s
  *   (`settle`).
+ * With each goes in how many ways it lies on itself, which its share counts
+ * by (workflow/forms): found here, where they are made the page's, so that a
+ * search that goes on has its shares with each round.
  * What was done is said in rows after the search's own. A workflow's
  * *Conformers* step gives every one the search made, as it made it: its
  * *Duplicates* and *Rank* steps keep each once and order them, where asked.
  */
 import type { Conformers } from "../../../../lib/roles/client";
 import { bestTurn } from "../../../../lib/chem/rigidFit";
-import { SAME_CONFORMER } from "../workflow/sameConformer";
+import { numbersOf } from "../workflow/forms";
+import { SAME_CONFORMER, Sameness } from "../workflow/sameConformer";
 import { toldApart } from "./heldPieces";
 import { settleEquivalents } from "./settle";
 
@@ -56,6 +60,7 @@ export function asThePageShows(c: Conformers, onto?: readonly number[], rounds?:
   return {
     ...rest,
     frames: settled,
+    symmetryNumbers: numbersOf(new Sameness(c.atoms, c.bonds, settled[0]), settled),
     ...(c.energies && given(c.energies) ? { energies: kept.map((i) => c.energies![i]) } : {}),
     ...(c.method && !given(c.energies) && given(c.modelEnergies) ? { method: `${c.method}; ordered by the model's energies` } : {}),
     how: [

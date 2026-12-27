@@ -8,6 +8,7 @@ import { setName } from "./doers";
 import { holdsOf, setMolecules } from "./entries";
 import { aboveSaid, chosenMolecules, foundColumns, tableRows, type FoundColumn, type TableRow } from "./setTable";
 import { COPIES_WHY } from "./copies";
+import { SYMMETRY_UNKNOWN } from "./forms";
 import { cellText, decimalsInFull, headOf, numbersWidth, textWidth } from "./tableText";
 
 /** The share of a compound a conformer is, as its molecule's chip writes one: "61.2", in per cent. */
@@ -23,6 +24,19 @@ function sharesAt(rows: readonly TableRow[]): string {
   const given = shared.filter((r) => r.molecule.shares?.length === 1 + (r.molecule.frames?.length ?? 0)).length;
   const own = `by its energy at ${ROOM_TEMPERATURE} K`;
   return !given ? own : given < shared.length ? `as the step that made the set gave it, or else ${own}` : "as the step that made the set gave it";
+}
+
+/** Said of these rows' shares, or their numbers of forms, where a compound's are without its conformers' own symmetry. */
+const untoldSaid = (rows: readonly TableRow[]): string => (rows.some((r) => r.molecule.symmetryNumbers === "unknown") ? ` - of a compound with ${SYMMETRY_UNKNOWN}` : "");
+
+/** What the numbers of forms are: beside the others of a compound, or as a search counted them. */
+function formsSaid(rows: readonly TableRow[]): string {
+  const counted = rows.filter((r) => r.degeneracy != null);
+  const search = counted.filter((r) => r.molecule.countsFrom === "search").length;
+  const beside = "Equal forms of it, beside the others of its compound: by its symmetry, and with its mirror image where that is counted in";
+  const found = "how many forms of it its search found alike";
+  const said = !search ? beside : search < counted.length ? `${beside} - or ${found}` : `${found.charAt(0).toUpperCase()}${found.slice(1)}`;
+  return `${said}${untoldSaid(counted)}`;
 }
 
 /**
@@ -55,7 +69,7 @@ function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): Sh
     (has("share") || has("copies")) && {
       key: "share",
       name: "Share (%)",
-      title: `Its share of its compound's conformers, ${sharesAt(rows)}${rows.some((r) => r.copies === true) ? ` - none where ${COPIES_WHY}` : ""}`,
+      title: `Its share of its compound's conformers, ${sharesAt(rows)}${rows.some((r) => r.copies === true) ? ` - none where ${COPIES_WHY}` : ""}${untoldSaid(rows.filter((r) => r.share != null && !r.molecule.shares))}`,
       width: "6rem",
       numeric: true,
       value: (r) => r.share ?? null,
@@ -63,7 +77,8 @@ function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): Sh
       copied: (r) => (r.share != null ? asShown(r.share * 100, SHARE_DECIMALS) : ""),
     },
     has("failed") && { key: "failed", name: "Failed", title: "Where it did not finish: why, in words - its energy no result", width: textWidth("Failed", rows.map((r) => r.failed ?? "")), quiet: true, value: (r) => r.failed ?? null, text: (r) => r.failed ?? "" },
-    has("degeneracy") && { key: "degeneracy", name: "Alike", title: "How many forms of it this one stands for: those a search found alike, and its mirror image where that is counted in", width: "5rem", numeric: true, value: (r) => r.degeneracy ?? null, text: (r) => (r.degeneracy != null ? String(r.degeneracy) : "") },
+    // (its place kept while its compound's symmetry is still being measured, where it has counts: empty until then)
+    (has("degeneracy") || rows.some((r) => r.molecule.degeneracies)) && { key: "degeneracy", name: "Alike", title: formsSaid(rows), width: "5rem", numeric: true, value: (r) => r.degeneracy ?? null, text: (r) => (r.degeneracy != null ? String(r.degeneracy) : "") },
     has("energy") && { key: "from", name: "From", title: "What worked its energy out", width: textWidth("From", rows.map(from)), quiet: true, value: (r) => from(r) || null, text: from },
   ];
   return [

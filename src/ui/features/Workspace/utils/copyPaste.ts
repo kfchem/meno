@@ -1166,12 +1166,14 @@ export function readCarried3D(given: unknown): Carried3D | null {
       const numbers = perFrame<number>(m.numbers, (k) => Number.isInteger(k));
       const shares = perFrame<number>(m.shares, isNum);
       const degeneracies = perFrame<number>(m.degeneracies, (d) => Number.isInteger(d) && (d as number) >= 1);
+      // (each frame's own symmetry: measured of its geometry, so that one that does not read is measured again, and nothing said)
+      const symmetry = m.symmetryNumbers === "unknown" ? m.symmetryNumbers : Array.isArray(m.symmetryNumbers) && m.symmetryNumbers.length === keep.length && m.symmetryNumbers.every((s) => Number.isInteger(s) && s >= 1) ? (m.symmetryNumbers as number[]).filter((_, i) => keep[i]) : undefined;
       // (each frame's properties, one map each - a frame with none, an empty one; a property that does not read left out, and counted)
       const maps = perFrame<Record<string, unknown>>(m.properties, (p) => !!p && typeof p === "object" && !Array.isArray(p));
       const read = maps?.map((p) => propertiesIn(p) ?? {});
       if (maps && read) leftOut("property", maps.reduce((k, p, i) => k + Object.keys(p).length - Object.keys(read[i]).length, 0));
       const properties = read?.some((p) => Object.keys(p).length) ? read : undefined;
-      return { ...(numbers ? { numbers } : {}), ...(shares ? { shares } : {}), ...(degeneracies ? { degeneracies } : {}), ...(properties ? { properties } : {}) };
+      return { ...(numbers ? { numbers } : {}), ...(shares ? { shares } : {}), ...(degeneracies ? { degeneracies } : {}), ...(m.countsFrom === "search" ? { countsFrom: "search" as const } : {}), ...(symmetry ? { symmetryNumbers: symmetry } : {}), ...(properties ? { properties } : {}) };
     })(),
     ...(failed ? { failed } : {}),
     ...(imaginary ? { imaginary } : {}),

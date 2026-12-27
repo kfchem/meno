@@ -6,7 +6,7 @@
  * it.
  */
 import { structuresOf } from "../chem/pieces";
-import { copiesMark, copiesThere, COPIES_SAID } from "./copies";
+import { copiesMark, copiesThere, COPIES_SAID, symmetryMark } from "./copies";
 import { FAILURE_WORDS, RECORD_UNREAD, UNREAD_STATE, type Failure } from "./failures";
 import { convergedOf, type Converged } from "./converged";
 import { COORDINATION_BOND, type ParsedAtom, type ParsedBond } from "../../../../lib/chem/molecule";
@@ -789,8 +789,12 @@ export type SetEntry = {
    */
   charge?: number;
   multiplicity?: number;
-  /** How many forms of it a conformer search found alike - its rotamers - where it said: its Boltzmann weight counts each. */
+  /** How many forms of it it stands for: 2 with its mirror image counted in - or those a conformer search found alike, its rotamers, where it said (`countsFrom`): its Boltzmann weight counts each. */
   degeneracy?: number;
+  /** Its degeneracy is its search's own count, which stands as it is: its symmetry is in it (./forms). */
+  countsFrom?: "search";
+  /** In how many ways its geometry lies on itself, turned alone - its rotational symmetry number - as Meno found it (./forms), or that it cannot be told; none, where it has not been asked for yet. */
+  symmetryNumber?: number | "unknown";
   /**
    * Where its mirror image was counted in (Duplicates, its degeneracy
    * counting both): the atoms the mirror image swaps - its atom i plays the
@@ -1168,6 +1172,7 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
       ...(Number.isInteger(m.calc?.multiplicity) && m.calc!.multiplicity! > 0 ? { multiplicity: m.calc!.multiplicity! } : {}),
     };
     const degeneracies = m.degeneracies?.length === n ? m.degeneracies : undefined;
+    const symmetry = symmetryMark(m);
     const properties = m.properties?.length === n ? m.properties : undefined;
     // (a skeleton, its hydrogens not there: each frame of it one; and what it knows of its orders, kept with it)
     const whole = {
@@ -1195,6 +1200,8 @@ export function setEntries(molecules: readonly Molecule3D[], holds: "molecules" 
         ...(energies && Number.isFinite(energies[f]) ? { energy: energies[f] } : {}),
         ...state,
         ...(degeneracies ? { degeneracy: degeneracies[f] } : {}),
+        ...(m.countsFrom ? { countsFrom: m.countsFrom } : {}),
+        ...(symmetry === "unknown" || symmetry?.length === n ? { symmetryNumber: symmetry === "unknown" ? symmetry : symmetry[f] } : {}),
         ...whole,
         ...(m.mirrors?.length === n && m.mirrors[f] ? { mirror: m.mirrors[f]! } : {}),
         // (its frame's own name, where it has one: an XYZ file's comment line's)

@@ -530,8 +530,8 @@ describe("Meno's own steps", () => {
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.shares![0] + out.shares![1]).toBeCloseTo(1, 10);
-    // exp(-1 kcal/mol / RT) at 298.15 K: 0.1849
-    expect(out.shares![1] / out.shares![0]).toBeCloseTo(0.1849, 3);
+    // exp(-1 kcal/mol / RT) at 298.15 K: 0.1849; the first, its two O-H alike, lies on itself in two ways, the second in one: twice that
+    expect(out.shares![1] / out.shares![0]).toBeCloseTo(2 * 0.18493, 3);
     const hot = boltzmann([0, kcal(1)], 1000);
     expect(hot[1]).toBeGreaterThan(out.shares![1]);
   });
@@ -545,7 +545,7 @@ describe("Meno's own steps", () => {
     // (counted once each, the gauche form's share is half as much)
     expect(boltzmann([0, kcal(0.4527)], 298.15)[1]).toBeCloseTo(0.318, 3);
     // a Populations step over the search's conformers counts them in too: its shares, the search's
-    const m = { ...bent({ x: 0, y: 0 }, 2, [0, kcal(0.4527)]), conformerSet: true, degeneracies: [1, 2] };
+    const m = { ...bent({ x: 0, y: 0 }, 2, [0, kcal(0.4527)]), conformerSet: true, degeneracies: [1, 2], countsFrom: "search" as const };
     const out = runMeno("populations", entries(m, "conformers"), "conformers", { temperature: 298.15 });
     if (!out.ok) throw new Error(out.said);
     near(out.shares!);

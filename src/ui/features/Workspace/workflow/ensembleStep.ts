@@ -7,8 +7,10 @@
  * marks unread - is never counted, and says so.
  */
 import type { Entry } from "../../../../lib/entry";
+import { PROPERTY, symmetryHeld } from "../../../../lib/nodes/base";
 import { ensemble } from "../../../../lib/nodes/ensemble";
 import { compoundLetter, entryOfSet, entryState, FINISHED, notWeighed, weighedOnce, type SetEntry } from "./entries";
+import { symmetryCounted, weighedSaid, withSymmetry } from "./forms";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
 import { SET_ASIDE } from "./structureSteps";
@@ -39,19 +41,26 @@ export function ensembleHow(v: Values): string {
 }
 
 /** *Ensemble energy* on `entries`, with its options. */
-export function ensembleSet(entries: readonly SetEntry[], holds: Holds3D, v: Values): Outcome3D {
+export function ensembleSet(given: readonly SetEntry[], holds: Holds3D, v: Values): Outcome3D {
   const needs = ensembleNeeds(v);
   if (needs) return { ok: false, said: needs };
   // (a structure of several parts, each searched alone, or a search's conformers with its copies: weighed as one compound's, shares of nothing)
-  const why = notWeighed(entries);
+  const why = notWeighed(given);
   if (why) return { ok: false, said: why };
+  const entries = withSymmetry(given);
   const groupBy = String(v.groupBy ?? "").trim();
   const unfinished = new Map<number, string>();
   entries.forEach((e, i) => {
     const state = entryState(e);
     if (state !== FINISHED) unfinished.set(i, `not counted: ${state}`);
   });
-  let read: Entry[] = entries.flatMap((e, i) => (unfinished.has(i) ? [] : [entryOfSet(e, `${MARK}${i}`)]));
+  // (each with its own symmetry number beside its values, which the sum counts by)
+  const counted = (e: SetEntry, id: string): Entry => {
+    const of = entryOfSet(e, id);
+    const symmetry = symmetryCounted(e);
+    return symmetry == null ? of : { ...of, properties: { ...of.properties, [PROPERTY.symmetryNumber]: { value: symmetry, unit: "none", status: "computed" } } };
+  };
+  let read: Entry[] = entries.flatMap((e, i) => (unfinished.has(i) ? [] : [counted(e, `${MARK}${i}`)]));
   // (in each value of a property: each entry's group its value, as text; one without it ungrouped, set aside saying so)
   if (v.within === "each value")
     read = read.map((e) => {
@@ -62,6 +71,9 @@ export function ensembleSet(entries: readonly SetEntry[], holds: Holds3D, v: Val
   const as = String(v.as).trim();
   const out = ensemble(read, { property: String(v.property).trim(), within: v.within === "all" ? "all" : "each group", as });
   if (!out.ok) return out;
+  const taken = String(v.property).trim();
+  const heldIn = new Map(read.map((e) => [entries[Number(e.id.slice(MARK.length))], e.properties[taken]]));
+  const held = (e: SetEntry) => (heldIn.get(e) ? symmetryHeld(taken, heldIn.get(e)!) : 1);
   const back = (id: string) => entries[Number(id.slice(MARK.length))];
   const inNames = (why: string) => why.replace(MARKED, (_, i) => named(entries[Number(i)])).replace("it has no group to be taken with", `it has no ${groupBy || "group"} to be taken with`);
   const asideWhy = (e: Entry) => (typeof e.status === "object" && e.status && "aside" in e.status ? String(e.status.aside) : "");
@@ -86,5 +98,5 @@ export function ensembleSet(entries: readonly SetEntry[], holds: Holds3D, v: Val
   }
   // (what came of it alone: the temperature is each value's own, said on its record, not the step's to say)
   const rest = aside.length ? ` · rest ${aside.length} ${whyCounted(whys)}` : "";
-  return { ok: true, holds, kept: weighedOnce(kept), aside: weighedOnce(aside), said: `${kept.length} ${kept.length === 1 ? "ensemble" : "ensembles"} from ${entries.length} ${entries.length === 1 ? "entry" : "entries"}${rest}` };
+  return { ok: true, holds, kept: weighedOnce(kept), aside: weighedOnce(aside), said: `${kept.length} ${kept.length === 1 ? "ensemble" : "ensembles"} from ${entries.length} ${entries.length === 1 ? "entry" : "entries"}${rest}${weighedSaid(entries.filter((e) => heldIn.has(e)), held)}` };
 }

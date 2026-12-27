@@ -61,7 +61,7 @@ describe("a set whose geometries are new", () => {
   });
 
   it("is asked of once by its frames, and anew where they are others", async () => {
-    const ask = vi.fn(async () => false);
+    const ask = vi.fn(async () => ({ copies: false, symmetry: [1, 1] }));
     const doc = createDocument(page(set(other(0.1))));
     const off = watchCopies(doc, ask);
     doc.edit("name", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m) => ({ ...m, name: "water" })) }));
@@ -71,6 +71,25 @@ describe("a set whose geometries are new", () => {
     await settled();
     expect(ask).toHaveBeenCalledTimes(2);
     off();
+  });
+
+  it("with no mark, but with nothing said yet of in how many ways each lies on itself, is measured for that: its shares come with it, no step, not changed", async () => {
+    // (the first's two O-H alike, two ways; the other's not, one)
+    const [bare, known] = [set(other(0.1), { mayHoldCopies: undefined }), set(other(0.1), { mayHoldCopies: undefined, symmetryNumbers: [2, 1] })];
+    const doc = createDocument(page(bare));
+    doc.markSaved();
+    const off = watchCopies(doc);
+    expect([sharesOf(first(doc.getState())), sharesWithheld(first(doc.getState()))]).toEqual([undefined, null]);
+    await settled();
+    expect(first(doc.getState())).toMatchObject({ symmetryNumbers: [2, 1] });
+    // (0.0008 Eh over RT, 0.000944186 Eh, is 0.84729; e to the minus that 0.428574: 0.5 to 0.428574)
+    expect(sharesOf(first(doc.getState()))!.map((x) => +x.toFixed(4))).toEqual([0.5385, 0.4615]);
+    expect(doc.history().dirty).toBe(false);
+    off();
+    // (one that says it is not asked of again)
+    const ask = vi.fn(async () => ({ copies: false }));
+    watchCopies(createDocument(page(known, set(other(0.2), { mayHoldCopies: undefined, countsFrom: "search", degeneracies: [1, 2] }), set(other(0.3), { mayHoldCopies: undefined, partsAlone: true }))), ask)();
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it("held by a set off the page is answered too", async () => {
@@ -91,7 +110,7 @@ describe("where a set would have shares but for its copies", () => {
     expect(row("ask")).toEqual([[undefined, "ask"], [undefined, "ask"]]);
     // (a program's own ensemble with no copies: its populations to the digit)
     expect(row(undefined)).toEqual([[0.7, undefined], [0.3, undefined]]);
-    const menu = (mark: Molecule3D["mayHoldCopies"], together = true) => { const m = set(other(0.1), { mayHoldCopies: mark }); return [byShareOffered(m, together), byShareWhy(m, together)]; };
+    const menu = (mark: Molecule3D["mayHoldCopies"], together = true) => { const m = set(other(0.1), { mayHoldCopies: mark, ...(mark ? {} : { symmetryNumbers: [2, 1] }) }); return [byShareOffered(m, together), byShareWhy(m, together)]; };
     expect([menu(true), menu("ask"), menu(undefined), menu(true, false)]).toEqual([[false, COPIES_WHY], [false, undefined], [true, undefined], [false, undefined]]);
   });
 });
@@ -108,5 +127,17 @@ describe("a file of an older form", () => {
     expect(d.molecules3d.map(mark)).toEqual(["ask", undefined]);
     const r = d.steps[0].runs[0].results;
     expect([d.sets[0].collection[0], r.molecules[0], r.rest[0], r.more.later.molecules[0]].map(mark)).toEqual(["ask", "ask", undefined, "ask"]);
+  });
+
+  it("has a count that was its search's own said to be so - one of a mirror image counted in, which left the atoms it swaps, not", () => {
+    const from = (more: Partial<Molecule3D>) => {
+      const read = inCurrentForm({ format: WORKSPACE, version: 7, molecules3d: [set(other(0.1), { mayHoldCopies: undefined, ...more })] }, WORKSPACE);
+      if ("problem" in read) throw new Error(read.problem);
+      return (JSON.parse(JSON.stringify(read.data)).molecules3d[0] as Molecule3D).countsFrom;
+    };
+    expect(from({ degeneracies: [1, 2] })).toBe("search");
+    expect(from({ degeneracies: [1, 6], mirrors: [null, [0, 2, 1]] })).toBe("search");
+    expect(from({ degeneracies: [1, 2], mirrors: [null, [0, 2, 1]] })).toBeUndefined();
+    expect(from({})).toBeUndefined();
   });
 });

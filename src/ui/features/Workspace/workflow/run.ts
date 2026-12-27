@@ -15,6 +15,7 @@ import { turnAfter, turnOver } from "../utils/align3d";
 import { firstTurn } from "../utils/firstTurn";
 import { movedBy, numberedApart } from "../utils/renumbered";
 import { copiesOf } from "./copies";
+import { countsAlike } from "./forms";
 import { calcProperties, compoundLetter, drawnEntries, entryOfSet, holdsOf, numberShown, setMembers, setMolecules, setEntries, frameXyz, framesOf, keptOf, keptAlike, imaginaryOf, marksOf, unlikeMade, structureMember, recordNumber, drawingKey, placedRecord, structureIdAt, LARGE_SET, plainAmong, keptKnown, type DrawnEntry, type Frame, type SetEntry } from "./entries";
 import { chipWide, hasChip } from "./selectionSet";
 export { chipWide };
@@ -1280,7 +1281,7 @@ export function placeAsSet(
  * wider than the molecule (centred under it: "4 / 4 · 0.00 kcal/mol" is
  * wider than a water).
  */
-export function roomOf(m: Pick<Molecule3D, "frames" | "calc" | "energies" | "shares" | "numbers" | "conformerSet"> & Partial<Pick<Molecule3D, "title" | "stack" | "partOf" | "degeneracies">>, e: Frame): Frame & { chip: number } {
+export function roomOf(m: Pick<Molecule3D, "frames" | "calc" | "energies" | "shares" | "numbers" | "conformerSet"> & Partial<Pick<Molecule3D, "title" | "stack" | "partOf" | "degeneracies" | "countsFrom" | "symmetryNumbers">>, e: Frame): Frame & { chip: number } {
   const least = NOMINAL_BOND_LENGTH / 4;
   const half = chipWide(m) / 2;
   return { x0: Math.min(e.x0, -least, -half), x1: Math.max(e.x1, least, half), y0: Math.min(e.y0, -least), y1: Math.max(e.y1, least), chip: hasChip(m) ? CHIP : 0 };
@@ -1420,6 +1421,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
         // (how many it stands for, and its mirror image's atoms where one was counted in - of its last geometry; a path's
         //  frames before it, one each, none)
         ...(e.degeneracy != null && e.degeneracy !== 1 ? { degeneracies: [...(path ?? []).map(() => 1), e.degeneracy, ...after.map(() => 1)] } : {}),
+        ...(e.countsFrom ? { countsFrom: e.countsFrom } : {}),
         ...(e.mirror ? { mirrors: [...(path ?? []).map(() => null), [...e.mirror], ...after.map(() => null)] } : {}),
         ...(e.partOf ? { partOf: true as const } : {}),
         ...(e.partsAlone ? { partsAlone: true as const } : {}),
@@ -1440,8 +1442,11 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     const alike = unlikeMade(g) == null;
     const energies = alike && g.every((e) => e.energy != null) ? g.map((e) => e.energy!) : undefined;
     const shares = alike && g.every((e) => share.get(e) != null) ? g.map((e) => share.get(e)!) : undefined;
-    // (each one's degeneracy, where all said one and one is more than one: what a Boltzmann weight of the set counts in)
-    const degeneracies = g.every((e) => e.degeneracy != null) && g.some((e) => e.degeneracy !== 1) ? g.map((e) => e.degeneracy!) : undefined;
+    // (each one's degeneracy, where all said one, by one count, and one is more than one: what a Boltzmann weight of the set counts in -
+    //  and each one's own symmetry, where it is known already: ./forms)
+    const degeneracies = countsAlike(g) && g.some((e) => e.degeneracy !== 1) ? g.map((e) => e.degeneracy!) : undefined;
+    const countsFrom = first.countsFrom && g.every((e) => e.countsFrom === first.countsFrom) ? first.countsFrom : undefined;
+    const symmetry = g.some((e) => e.symmetryNumber === "unknown") ? ("unknown" as const) : g.every((e) => typeof e.symmetryNumber === "number") ? g.map((e) => e.symmetryNumber as number) : undefined;
     // (each conformer's properties, as it came, and what its own calculation read - its free energy, its vibrations - which
     //  the molecule's one calculation below cannot keep for each (entries `calcProperties`): an empty map where it had none)
     const carried = g.map((e) => ({ ...e.properties, ...calcProperties(e) }));
@@ -1465,6 +1470,8 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
       numbers: g.map((e) => e.number),
       ...(shares ? { shares } : {}),
       ...(degeneracies ? { degeneracies } : {}),
+      ...(countsFrom ? { countsFrom } : {}),
+      ...(symmetry && !countsFrom ? { symmetryNumbers: symmetry } : {}),
       ...(properties ? { properties } : {}),
       ...(g.some((e) => e.mirror) ? { mirrors: g.map((e) => (e.mirror ? [...e.mirror] : null)) } : {}),
       // (what the calculation found of the first alone - its results, its imaginary frequencies - not the compound's; but a

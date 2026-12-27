@@ -460,7 +460,7 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Render | a picture | molecules in 3D | a set of pictures: each entry a picture of its own (RENDER.md, *Render as a step*); no step takes pictures |
 | Energy window | levels, the lowest few within a bracket (drawn) | a conformer set, with energies; or molecules, in each value of a property | those within the window of their compound's lowest, or of the lowest with their value of a property; the rest out of its second exit, *Outside it*, each saying why |
 | Remove duplicates | two squares side by side, the second struck through | molecules in 3D, or structures drawn (*Remove duplicates on structures drawn*, below) | on molecules in 3D: each unlike the others of its compound - or of its value of a property, across compounds - kept - alike, all atoms within 0.01 Å over its symmetries; a mirror image apart, or counted as one; the rest out of its second exit, *Alike* - the same kind of set. Entries of different charge or spin are never alike. On structures drawn: the first of each structure by Meno's identity kept, the rest out of *Alike*, each saying "Same as n" |
-| Populations | a pie, one slice drawn out (drawn) | a conformer set, with energies | each with its Boltzmann population within its compound - each conformer counted as many times as its search found it alike, where it said (CREST's degeneracy) |
+| Populations | a pie, one slice drawn out (drawn) | a conformer set, with energies | each with its Boltzmann population within its compound - each by its energy and by how much it counts: its symmetry, its mirror image where that is counted in, or as many times as its search found it alike, where it said (CREST's degeneracy) (*How much a conformer counts*, below) |
 | Filter | a funnel | molecules in 3D, or a conformer set | those whose properties meet its conditions - each a property, a comparison and a value with its unit, or another of its properties ("its product"); all of them, or any; the rest out of its second exit, *The rest*, each saying why - one with no value for a property named, that it has none (*Filter*, below) |
 | Rank | a numbered list | molecules in 3D, or a conformer set | the first N by a value they carry - lowest or highest first - in each group, in each value of a property (*path*, *species*), or of all together; the rest out of its second exit, *The rest*, each saying its place, or why it was not ranked (*Rank*, below) |
 | Take frames | frames taken along a path (drawn) | molecules in 3D with frames - a path a step found, an optimisation's way down, a scan | **molecules in 3D**: the frames asked for, each a molecule of its one geometry - the highest in energy, the first, the last, its entry frame (what a set takes of it otherwise: a path's last), or the highest and as many either side - each with all its frame held (its energy, marks, properties) and the molecule and frame it came from - and, of what its molecule holds (on its entry frame), only what *Keep from its molecule* names, one name to a line, as it is: none, unless named, so that a value worked out for the molecule never reaches its frames unasked; a frame that holds one of them itself, of another value, keeps its own, the line saying so once; a name a molecule does not hold, said, with how many ("path not on 2 molecules", "pc not on any molecule") (2026-10-30); the highest of a molecule whose frames do not all have an energy refused, naming it, never the highest of those that do; of frames equally high the first taken, the step's line naming them all - nothing chosen silently (`workflow/takeFrames.ts`) |
@@ -2025,9 +2025,10 @@ while it is read; past that they go on to the right, a fade saying so:
 - A row for each entry, in the step's order: its place; in a conformer
   set its compound's letter and its number among that compound's
   conformers; its name; its energy in hartrees; in a conformer set its
-  energy above its compound's lowest, in kcal/mol; how many forms of it
-  the search found alike, where it said; and *From*, what worked its
-  energy out ("not stated" where nothing says). Its *Share* of its compound,
+  energy above its compound's lowest, in kcal/mol; how many equal forms it
+  has beside the others of its compound (*Alike*; *How much a conformer
+  counts*, below), where they differ or a count was given; and *From*,
+  what worked its energy out ("not stated" where nothing says). Its *Share* of its compound,
   in per cent, is shown where the molecule's chip shows one, and is the same
   (`sharesOf`): the one the step that made the set gave it (*Populations*), or
   else by its energy at 298.15 K, which the column's head says in its tip. So
@@ -2157,6 +2158,78 @@ among these: shares come after Remove duplicates":
 - *Populations* and *Ensemble energy* refuse the set, saying why;
 - *3D results onto structures* gives no share among isomers where the
   conformers of one of them are such a set, saying why in its place.
+
+**How much a conformer counts** (the maintainer's ruling). A conformer's
+share goes by its energy and by how many forms there are of it, its atoms
+told apart. One that can be turned to lie as it lay in s ways - its
+rotational symmetry number - has 1/s as many as one of no symmetry, and its
+mirror image is as many again: the rotational partition function of a
+molecule is that of its atoms told apart, over its symmetry number (D. A.
+McQuarrie, *Statistical Mechanics*, University Science Books, 2000, chapter
+8). Pentane's tt, tg, g+g+ and g+g- are 1, 4, 2 and 2; cyclohexane's chair 1
+and its twist-boat 3; hexane's ten conformers 27 in all, the ways its three
+bonds can be turned. At 298.15 K, 0, 0.6, 1.0 and 2.8 kcal/mol, pentane's
+four are 35.2, 51.2, 13.0 and 0.6%.
+
+One rule for every share (lib/boltzmann `weightsOf`): each conformer weighs
+
+  count x (sigma held / s) x exp(-E / R T)
+
+- *count* is 1, or 2 where its mirror image is counted in. Both hands kept,
+  each an entry, count 1 each: the two together are what they are counted in
+  as one.
+- *s* is its own symmetry number: in how many ways its geometry lies on
+  itself, turned alone, within the 0.01 Å over all atoms that says two
+  conformers are one (workflow/sameConformer `ontoItself`). Water 2, ammonia
+  3, methane 12, ethane 6, benzene 12, ferrocene 10; one atom, and a linear
+  molecule of unlike ends, 1; a linear one of like ends 2. A way that takes a
+  mirror is none: g+g-, whose one symmetry is a mirror plane, has 1.
+- *sigma held* is the symmetry number its energy has in it already: 1 for an
+  electronic energy, a force field's or an enthalpy, which have none; for a
+  free energy the one its program used (`by.symmetryNumber`, *Rotational
+  symmetry*, above). So a G worked out with each conformer's own number, one
+  worked out with 1, and one whose program took another all come to the same
+  shares. Where a G does not say which it used, it is taken as holding each
+  conformer's own, so that nothing is changed, and where any conformer has a
+  symmetry the step's line says so: "G's symmetry number not stated: taken as
+  each conformer's own".
+- **A count a search gave itself** (CREST's degeneracy) stands as it is, with
+  no factor: its rotamers alike were counted as it came upon them. The
+  conformer keeps whose count it is (`countsFrom: "search"`).
+
+It is asked in every place that weighs: the chip and its bars, the set's
+table, *Paleness by share*, *Populations*, *Ensemble energy* (R T ln of the
+same sum), *3D results onto structures* (isomers beside each other by the
+same rule). A program's own populations, and those a *Populations* step
+worked out, are shown as they were given.
+
+The table's *Alike* gives the counts of a compound's conformers beside each
+other, count / s in the smallest whole numbers, or a search's own as it gave
+them; it is there where they differ, or where a count was given.
+
+Each number is worked out once for a geometry and goes with it
+(`symmetryNumbers`): in the set it is in, in what a step keeps of it, in a
+part chosen of its table, in the file. *Remove duplicates* works it out by
+the ways it compares conformers by; else it is measured with whether copies
+are there, by the same function and at the same time, off the page's drawing
+thread (workflow/copies `measuredOf`; 200 conformers of 68 atoms 10 ms, 50 of
+cyclosporin A 6 ms, measured). Until it is there no share is given, never one
+that is changed after: the chip keeps the room for it, the table its column.
+A geometry a step moved is measured anew, and a molecule edited by hand, or
+several joined, start with none. The page's own 3D structure has its numbers
+with its conformers, found where each round of its search is made the page's
+(chem/pageConformers), so that its shares grow with it as its search goes
+on - but where the drawing says more of its atoms than the search's answer
+does (an isotope, a coordination bond, a ring held by a metal): those are
+measured of the molecule as its search ends.
+
+Two limits. Of a molecule with more than 1,000 symmetric ways (three
+tert-butyls on a benzene ring, a metal's three PPh3) s is not told, and
+never taken as 1: all of the compound's conformers are weighed by their
+counts alone, and the step's line, and the tips of the table's *Share*
+and *Alike*, say so ("more than 1,000 symmetric ways: its conformers' own
+symmetry is not counted"). And a geometry not settled to within 0.01 Å of its
+symmetry counts as one without it.
 
 Meno's own steps take no time to speak of and are done at once, all but
 Remove duplicates (2026-10-14) and As conformers. Thousands of conformers
@@ -3631,9 +3704,10 @@ Then, of the leftovers the maintainer chose:
 - **Each conformer's degeneracy, as CREST finds it** (2026-10-13): the
   number of its rotamers alike, from the same table (`degen`), given back
   as the output form's `degeneracies` and kept with the molecule
-  (`degeneracies`). Meno's own Boltzmann weights - a *Populations* step's,
-  and the chip's at room temperature where no step found any - count each
-  conformer that many times, as CREST's do: n-butane by GFN-FF, its
+  (`degeneracies`), said to be the search's own (`countsFrom`). Meno's own
+  Boltzmann weights - a *Populations* step's, and the chip's at room
+  temperature where no step found any - count each conformer that many
+  times, as CREST's do, and nothing beside it: n-butane by GFN-FF, its
   gauche form found twice alike, is 52% anti and 48% gauche either way,
   not 68% and 32% as counting each once would give.
 
@@ -3978,7 +4052,9 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   it came upon either - the shares would hang on the sample else - and 1
   where it lies over its own mirror image, by the one definition above
   (all atoms within 0.01 Å): butane's anti form 1 and its gauche form 2,
-  cyclohexane's chair 1 and its twist-boat 2. Where the mirror image did
+  cyclohexane's chair 1 and its twist-boat 2. (This is a count of hands;
+  what its share counts by takes each one's symmetry in as well: *How much
+  a conformer counts*, above.) Where the mirror image did
   not come, the atoms it swaps are worked out from the one geometry
   (`workflow/mirrorImage`): the way the molecule maps onto itself, as few
   of its atoms changing places as may be, by which every hand of the
@@ -3996,7 +4072,7 @@ The maintainer's rulings of 2026-10-21 and 2026-10-22:
   the line says so. A geometry not settled to within 0.01 Å of its
   symmetry counts 2 where settled it would count 1. The step
   says *1 mirror image counted in (degeneracy 2)*; *Populations* counts
-  it twice. An average by atom over conformers takes the mirror image's
+  both. An average by atom over conformers takes the mirror image's
   values by the permutation, and one that cannot refuses such a set,
   saying why (none is built yet). Counting in asks which stereoisomer
   each entry is first, and refuses where one is not known: a chiral
@@ -5623,7 +5699,9 @@ in: a step, not a table's guess (the maintainer, 2026-10-29).
     structures of its formula and charge alone: each of their finished
     conformers weighed as *Populations* weighs one - by G where each has
     one alike, else by E, said which - with each one's degeneracy where
-    each has one; refused, naming it, where one is no minimum. The
+    each has one, and its symmetry (*How much a conformer counts*, above:
+    neopentane, of one energy with pentane's straight chain, a sixth as
+    much); refused, naming it, where one is no minimum. The
     isomers are weighed against each other only on energies of one
     calculation, and by G only where all of theirs were worked out alike
     - else by E, saying why not G; else no share, saying so. Structures
@@ -5734,9 +5812,10 @@ case F, step 44, beside Rank's lowest):
 
   G = G_min - R T ln Σ g exp(-(G - G_min) / R T)
 
-with each member's degeneracy g (1 where it says none; one that says a
-degeneracy that is no count - 0, below 0, not a number - sets its group
-aside, saying so), R = 8.314462618 J/(mol K), and T the temperature its
+with g how much each member counts (*How much a conformer counts*, above):
+its degeneracy (1 where it says none; one that says a degeneracy that is
+no count - 0, below 0, not a number - sets its group aside, saying so),
+times the rotational symmetry number its G has in it, over its own. R = 8.314462618 J/(mol K), and T the temperature its
 members' values state.
 
 - **Its options**: the value it takes (*Of*, a free energy: Frequencies'

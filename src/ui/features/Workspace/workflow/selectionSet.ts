@@ -10,6 +10,7 @@ import { labelBox, labelSetOf, labelWritten, pxToWorld, type LabelBox, type Labe
 import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { chipMarks, lookOf, poseOf, seenBounds, sharesOf, solidOf } from "../utils/molecule3d";
 import { framesOf, inside, placesOf, refinedFrame, structuresOf, type Frame, type Page } from "./entries";
+import { symmetrySaid } from "./forms";
 import { SET_PAD, SET_TOP, CHIP, CHIP_CHAR, CHIP_ROW, CHIP_SIDES } from "./look";
 import { chipsBox, chipsPlace, drawnIn } from "../utils/chipsPlace";
 import { laidWith } from "../utils/superposition3d";
@@ -35,12 +36,13 @@ export const named3d = (m: Partial<Pick<Molecule3D, "title" | "stack">>) => !!m.
  * geometry's shows only while it is pointed at, over what is beside it:
  * none.
  */
-export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | "numbers" | "conformerSet"> & Partial<Pick<Molecule3D, "title" | "stack" | "partOf" | "degeneracies" | "failed" | "imaginary" | "calc" | "marksUnread" | "frameNames" | "zero">>): number {
+export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | "numbers" | "conformerSet"> & Partial<Pick<Molecule3D, "title" | "stack" | "partOf" | "degeneracies" | "countsFrom" | "symmetryNumbers" | "failed" | "imaginary" | "calc" | "marksUnread" | "frameNames" | "zero">>): number {
   const n = framesOf(m);
   // (a single geometry called by its name: its name, and its energy where it has one)
   if (!setShown(m)) return named3d(m) ? `${m.title}${m.energies?.length === 1 ? " · -1234.567890" : ""}`.length * CHIP_CHAR + CHIP_SIDES : 0;
   const numbered = m.numbers?.length === n && m.numbers.some((k, i) => k !== i + 1) ? `#${Math.max(...m.numbers)} · ` : "";
-  const shares = sharesOf(m) ? " · 100%" : "";
+  // (room for them already while its conformers' symmetry is still being measured: nothing beside it moves as they come - workflow/forms)
+  const shares = sharesOf({ ...m, symmetryNumbers: symmetrySaid(m) ?? "unknown" }) ? " · 100%" : "";
   // (each frame's energy as it says it - its height above the lowest, or why it has none - and what it says of the frame after
   //  that: why it failed, its imaginary frequencies, its warnings. The widest, as any frame may be the one shown)
   const bars = m.energies?.length === n ? barsAbove(m.energies, m.failed, m.marksUnread, m.zero) : null;

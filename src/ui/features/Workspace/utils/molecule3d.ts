@@ -1,5 +1,6 @@
-import { boltzmann } from "../../../../lib/boltzmann";
+import { boltzmann, weightsOf } from "../../../../lib/boltzmann";
 import { COPIES_WHY } from "../workflow/copies";
+import { countedFrames, symmetrySaid } from "../workflow/forms";
 import { imaginaryWords } from "../../../../lib/calc/output";
 import { FAILURE_WORDS, failureSaid, RECORD_UNREAD, WHY_SHUT } from "../workflow/failures";
 import { easeInOut, easeOut } from "../../../theme/motion";
@@ -268,12 +269,12 @@ export function labelSpot(
 
 /**
  * How much of a conformer set each conformer is at room temperature (298.15
- * K), by Boltzmann: from its energy in hartrees - each weighed by its
- * degeneracy where its conformer search said one - the shares adding up to
- * one.
+ * K), by Boltzmann: from its energy in hartrees - each weighed by how much
+ * it counts, where that is given (lib/boltzmann `weightsOf`) - the shares
+ * adding up to one.
  */
-export function populations(energies: readonly number[], degeneracies?: readonly number[]): number[] {
-  return boltzmann(energies, ROOM_TEMPERATURE, degeneracies);
+export function populations(energies: readonly number[], weights?: readonly number[]): number[] {
+  return boltzmann(energies, ROOM_TEMPERATURE, weights);
 }
 
 /**
@@ -281,26 +282,33 @@ export function populations(energies: readonly number[], degeneracies?: readonly
  * step found them, or else by Boltzmann at room temperature (`populations`)
  * - none of only a part of a search's conformers (`partOf`), whose shares
  * of these alone would not be the compound's, nor where its energies are
- * not each frame's, nor where a frame is no minimum (`sharesWithheld`).
+ * not each frame's, nor where a frame is no minimum (`sharesWithheld`), nor
+ * while in how many ways each lies on itself, which its share counts by, is
+ * still being measured (workflow/forms).
  */
 /** Why a structure of several parts, each searched alone, has no shares, nor Populations or Ensemble of it (docs/WORKSPACE.md, *A structure of several parts*). */
 export const PARTS_ALONE_WHY = "each part's conformers are its own: no shares of the whole are given";
 
-export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet" | "partOf" | "partsAlone" | "mayHoldCopies" | "energies" | "degeneracies" | "failed" | "imaginary" | "numbers" | "marksUnread">): number[] | undefined {
+export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet" | "partOf" | "partsAlone" | "mayHoldCopies" | "energies" | "degeneracies" | "countsFrom" | "symmetryNumbers" | "failed" | "imaginary" | "numbers" | "marksUnread">): number[] | undefined {
   const n = 1 + (m.frames?.length ?? 0);
   // (nor while whether copies are among them is still being asked: withheld, and nothing said - workflow/copies)
   if (m.mayHoldCopies || sharesWithheld(m)) return undefined;
   if (m.shares?.length === n) return m.shares;
   // (shares need every conformer's energy: a frame its file gave none leaves them out - each frame keeping its own)
-  return m.conformerSet && !m.partOf && m.energies?.length === n && m.energies.every(Number.isFinite) ? populations(m.energies, m.degeneracies) : undefined;
+  if (!m.conformerSet || m.partOf || m.energies?.length !== n || !m.energies.every(Number.isFinite)) return undefined;
+  const counted = countedFrames(m);
+  return counted && populations(m.energies, weightsOf(counted));
 }
+
+/** The shares a molecule would have, were nothing of its frames still to be measured and no copies among them (`sharesOf`): for whether it has any to come, never for their numbers. */
+export const sharesOnceKnown = (m: Parameters<typeof sharesOf>[0]): number[] | undefined => sharesOf({ ...m, mayHoldCopies: undefined, symmetryNumbers: symmetrySaid(m) ?? "unknown" });
 
 /** Whether *Paleness by share* is offered on a molecule's menu: its conformers are shown together (`together`), and it has shares for them to be as pale as. */
 export const byShareOffered = (m: Parameters<typeof sharesOf>[0], together: boolean): boolean => together && (m.frames?.length ?? 0) > 0 && !!sharesOf(m);
 
 /** Why *Paleness by share* cannot be, on the menu of a set that would have shares but for the copies among them (workflow/copies): none, where it is offered or where it has none to give - nor while they are asked for. */
 export const byShareWhy = (m: Parameters<typeof sharesOf>[0], together: boolean): string | undefined =>
-  m.mayHoldCopies === true && byShareOffered({ ...m, mayHoldCopies: undefined }, together) ? COPIES_WHY : undefined;
+  m.mayHoldCopies === true && together && (m.frames?.length ?? 0) > 0 && sharesOnceKnown(m) ? COPIES_WHY : undefined;
 
 /**
  * Why a conformer set shows no shares: a frame that is no minimum - its
@@ -362,12 +370,12 @@ export function withLooks<M extends Pick<Molecule3D, "id" | "look">>(list: reado
 }
 
 /** Each molecule with what its search going on has brought so far (`grown`, by id) over what the document holds of it. */
-export function withGrowth<M extends Pick<Molecule3D, "id" | "frames">>(list: readonly M[], grown: Readonly<Record<number, Growing3D>>): M[] {
+export function withGrowth<M extends Pick<Molecule3D, "id" | "frames" | "symmetryNumbers">>(list: readonly M[], grown: Readonly<Record<number, Growing3D>>): M[] {
   if (!Object.keys(grown).length) return list as M[];
   return list.map((m) => {
     const g = grown[m.id]?.grown;
     if (!g) return m;
-    const { frames: _frames, ...rest } = m;
+    const { frames: _frames, symmetryNumbers: _symmetry, ...rest } = m;
     return shownAs(m, { ...rest, ...g } as unknown as M);
   });
 }
