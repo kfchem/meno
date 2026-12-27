@@ -4097,6 +4097,14 @@ input's name is in.
   names, it turns in the room there is, 12 px at least (`WORD_TURN`); a
   step's result is put that much further out where the names under its exit
   are longer than the usual gap leaves room for (`gapPast`).
+- **Nor does one run on the line above it** (look `underGiven`). Where the
+  set an exit gives stands beside the card, a wire out of an exit under it
+  to a card past that set goes under the set, turning down short of the
+  names, however tall the set: up, it had only the narrow room between the
+  names and the set, where that set's own line turns, and the two read as
+  joined. Where the way under would run on that line too - past a name as
+  short as a *Repeat*'s *Out*, or out of an exit with a name under it - it
+  goes as it would without the set's line.
 - Dragged nearer than that, and for any other wire that crosses there, the
   wire passes under the name: a piece of the page as long and as high as its
   letters lies between them (`nameBacks`), and the wire is whole again past
@@ -4528,6 +4536,9 @@ page could not be read after one run.
   everything is always clear, so a set never lies over another. Under the
   card of a step set to ask it keeps clear of the room its questions may
   take, asked yet or not (place `askedRoom`): they would else come over it.
+  Beside its own step's questions it stands where it would without them,
+  8 px from their card (askedCard `ASKED_W`), however far down it reaches:
+  a run that takes up an answer leaves it beside its step.
   - **In its step's column**: where the next step's card in the same row
     is close, its structures lie in rows no wider than the room before
     it (`columnWidth`), the set growing down, not across the steps after
@@ -4598,7 +4609,14 @@ page could not be read after one run.
     going round to the curve, a wire changes shape once, and the drawing
     eases that (`DURATION.move`). Into a card that names its inputs, a
     wire comes in level for as long as the input's name, with the count
-    of its wires where several come in, under both.
+    of its wires where several come in, under both - and from short of any
+    other input's longer name it would run through (workflow/inputNames).
+    Where it leaves less than half a bond short of the names, it turns up
+    or down in the room there is, 12 px at least (`WORD_TURN`), as one
+    past an exit's name does, not round the card. From nearer still it
+    turns in that much beside where it leaves, and passes behind a name
+    that stands there: a piece of the page as long as its letters lies
+    under each input's name, over the wires alone (`inputBacks`).
   - **A lane of its own** (look `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
     they share - they are one run, a bus, moved together and never put in

@@ -815,6 +815,28 @@ describe("a result set near a step set to ask", () => {
     expect(top(near)).toBeGreaterThan(top(put));
   });
 
+  it("stands beside its own step's questions, waiting or answered: run again after an answer, where it was - and clear of them where it would lie over", () => {
+    const one = addStep(emptyWorkspaceDocument(), "stereoisomers", 0, 0, { open: "ask" });
+    const id = one.steps![0].id;
+    const step = one.steps![0];
+    const first = placeResults(asking(one, id, 2), step, drawn(12), W);
+    const own = (d: WorkspaceDocument) => resultOf(d, id, "out")!;
+    const top = (b: Frame) => [b.x0, b.y1];
+    const [questions] = askedFrame(first.steps!.find((s) => s.id === id)!);
+    // (tall enough to reach down past the top of the questions, beside its step all the same)
+    expect(own(first).y0).toBeLessThan(questions.y1);
+    expect(top(own(first))).toEqual([CARD_W + GAP, 0]);
+    // (one answered, and what the answer gave with the rest: larger; then all of them)
+    const more = placeResults(asking(first, id, 1), step, drawn(16), W);
+    expect(top(own(more))).toEqual(top(own(first)));
+    expect(top(own(placeResults(more, step, drawn(20), W)))).toEqual(top(own(first)));
+    expect(overlap(own(more), questions)).toBe(false);
+    // (dragged over them, and run again: clear of them, lower)
+    const over = { ...more, sets: more.sets!.map((b) => (b.id === own(more).id ? { ...b, x0: b.x0 - 2 * GAP, x1: b.x1 - 2 * GAP } : b)) };
+    const again = own(placeResults(over, step, drawn(16), W));
+    expect(overlap(again, askedFrame(over.steps!.find((s) => s.id === id)!)[0])).toBe(false);
+  });
+
   it("keeps a card the person puts there where it was put: nothing is seen there yet", () => {
     const { doc, rebond } = page("ask");
     const s = doc.steps!.find((x) => x.id === rebond)!;
