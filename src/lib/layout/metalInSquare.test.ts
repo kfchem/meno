@@ -204,6 +204,67 @@ describe("what else the metal of a tetrapyrrole holds", () => {
   });
 });
 
+/**
+ * A corrole's and a corrin's metal (docs/LAYOUT-2D.md, *Rings of rings*; ./tetrapyrrole.test): the ring as it is free, the short side at the left or on
+ * top, the metal 1.37 from each N. The way through the middle of the short side meets no link, and the two links beside it stand 95.93 degrees off it.
+ */
+describe("a metal in a ring with a short side", () => {
+  /** Its links' groups: beside the short side, and across from it. */
+  const corrole = (metal: string, links = "") => {
+    const on = links && `(${links})`;
+    return `C1=CC2=C${on}C3=CC=C(N3%10)C4=CC=C(N4%11)C${on}=C5C=CC(=N5->%12)C${on}=C1N2%13.${metal.replace("*", "%10%11%12%13")}`;
+  };
+  const corrin = (metal: string) => `C1CC2=N->%11C1C3CCC(=N3->%12)C=C4CCC(=N4->%13)C=C5CCC(=C2)N5%10.${metal.replace("*", "%10%11%12%13")}`;
+
+  it("is at the middle, its bonds to the N along their pyrroles, the ring as it is free: gallium, copper, cobalt and iron, a corrin's cobalt", () => {
+    for (const [smiles, turn] of [[corrole("[Ga]*"), 0], [corrole("[Cu]*"), 0], [corrole("[Co]*", PHENYL), -90], [corrole("[Fe]*", PHENYL), -90], [corrin("[Co+]*"), 0]] as const) {
+      const d = laid(smiles);
+      sorted(d.ns.map((a) => (d.way(a) - turn + 360) % 360)).forEach((t, i) => expect(t, smiles).toBeCloseTo([47.96, 143.89, 216.11, 312.04][i], 1));
+      for (const n of d.ns) expect(d.far(n), smiles).toBeCloseTo(1.37, 3);
+      expect(d.links, smiles).toHaveLength(3);
+      for (const a of d.links) expect(d.far(a), smiles).toBeCloseTo(2.322, 2);
+    }
+  });
+
+  it("holds a Cl or an oxide's O straight up inside, square to the short side, not by the link that leans off it", () => {
+    for (const smiles of [corrole("Cl[Fe]*"), corrole("O=[Mn]*"), corrin("Cl[Co+]*"), corrole("Cl[Fe]*", PHENYL)]) {
+      const d = laid(smiles);
+      const [cl] = donorsOf(d);
+      expect(d.way(cl), smiles).toBeCloseTo(90, 2);
+      expect(d.far(cl), smiles).toBeCloseTo(1.4, 3);
+    }
+  });
+
+  /** Its long bonds cross the ring once, and pass no atom nearer than 0.3. */
+  const expectCrossesOnce = (d: Drawn, of: string) => {
+    const near = perceive(d.input).neighbours;
+    for (const donor of donorsOf(d)) {
+      const mine = new Set([donor]);
+      for (const a of mine) for (const b of near[a]) if (b !== d.metal) mine.add(b);
+      const others = d.input.atoms.flatMap((_, a) => (a === d.metal || mine.has(a) ? [] : [a]));
+      for (const b of others) expect(pointToSegment(d.at(b).x, d.at(b).y, 0, 0, d.at(donor).x, d.at(donor).y), `${of}: ${b} by the bond`).toBeGreaterThan(0.3);
+      expect(d.input.bonds.filter((b) => others.includes(b.a) && others.includes(b.b) && segmentsCross({ x: 0, y: 0 }, d.at(donor), d.at(b.a), d.at(b.b))), of).toHaveLength(1);
+    }
+  };
+
+  it("holds a pyridine out over the middle of the short side where that is above, straight up", () => {
+    const d = laid(corrole("[Ga]*<-n8ccccc8", PHENYL));
+    const [n] = donorsOf(d);
+    expect(d.way(n)).toBeCloseTo(90, 3);
+    expect(d.far(n)).toBeGreaterThan(2.5);
+    expectCrossesOnce(d, "Ga(TPC)(py)");
+  });
+
+  it("holds two cyanides above and below where the short side is at the left, 4 degrees off one line", () => {
+    const d = laid(corrin("N#C[Co]*C#N"));
+    const [p, q] = sorted(donorsOf(d).map(d.way));
+    // (each 8 degrees off its link, on the side away from the short one: 95.93 - 8 and 264.07 + 8)
+    expect(p).toBeCloseTo(87.93, 1);
+    expect(q).toBeCloseTo(272.07, 1);
+    expectCrossesOnce(d, "Co(corrin)(CN)2");
+  });
+});
+
 describe("partInput", () => {
   it("takes each atom, bond and configuration by its new place, and leaves out what an atom left out tells", () => {
     const input = fromSmiles("C[C@H](F)/C=C/Cl");

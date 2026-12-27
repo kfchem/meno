@@ -412,7 +412,7 @@ export function readStructures(kind: StructureKind, filename: string, content: s
   if (molecules3d.length && !flat.some((m) => m.atoms.length)) {
     return { model: { atoms: [], bonds: [] }, centroid: { x: 0, y: 0 }, molecules3d, ...leftOut };
   }
-  const { model, centroid, records } = moleculesToEditorModel(flat);
+  const { model, centroid, records } = moleculesToEditorModel(flat, { laidOut: good.every((i) => inDepth(i) || !molecules[i].atoms.length || noPlaces[i]) });
   // The MOL parser returns an empty molecule rather than nothing for
   // unrecognised text, so check atoms, not molecules.
   if (!model.atoms.length) throw noMolecules(name);

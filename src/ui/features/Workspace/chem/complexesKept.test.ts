@@ -43,7 +43,7 @@ describe("the complexes kept", () => {
   });
 
   // (one laid out as the dictionary's own drawing is; one no name makes better; three with names, each of its own kind)
-  it.each(["Grubbs III", "Crabtree's catalyst", "PPh3 Pd G3", "TFP Pd G2", "SPhos Pd G2", "GPhos Pd G4"])("%s is as it would be drawn now", async (name) => {
+  it.each(["Grubbs III", "Crabtree's catalyst", "PPh3 Pd G3", "TFP Pd G2", "SPhos Pd G2", "GPhos Pd G4", "P(OPh)3 Pd G3", "icosane"])("%s is as it would be drawn now", async (name) => {
     const [k, now] = await bothOf(name);
     expect(k, RUN).toEqual(now);
   }, 60000);

@@ -19,7 +19,7 @@ const BY = 0.25;
 
 /**
  * The nucleosides of a piece - none in a piece with a ring of nine or more: such a piece lies as its macrocycle's drawing sets it
- * (cyanocobalamin's nucleotide, on the side chain of its corrin and bound back to its Co, is left as that drawing lays it).
+ * (cyanocobalamin's nucleotide, on the side chain of its corrin and bound back to its Co, is laid as that drawing lays it: ./tailToMetal).
  */
 export function nucleosidesIn(mol: Molecule, piece: readonly number[]): Nucleoside[] {
   if (piece.some((v) => mol.ringsOf[v].some((r) => mol.rings[r].length >= MACROCYCLE))) return [];

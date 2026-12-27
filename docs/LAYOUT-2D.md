@@ -654,11 +654,67 @@ they hang from.
     or a solid one alone - the whole drawing seen from behind where that
     is the face it lies on (`chem/shapesLaid.ts` `onSquare`).
 
+  A corrole and a corrin (vitamin B12's), two of whose four pyrroles are
+  joined directly, a ring of fifteen, are the same square as nearly as its
+  short side lets it, free or bound to a metal (2026-12-27): the four N round
+  the middle, each pointing to it, the metal there, the directly joined
+  pair's bond one bond long and the other three links as in the square. It is
+  its own mirror image across the line through the middle of the short side.
+  Each N is 1.37 bonds from the middle: that is where the three links come to
+  131.7 degrees, as the square's do. The two N by the short side stand
+  36.1 degrees off the line through its middle, the other two 48.0 off its
+  far end, where the square has 45. Outside its pyrrole a carbon beside a link
+  has 120.2 degrees on the N's side and 131.8 on the other; one of the two
+  joined directly 107.9 and 144.1, the angle furthest off in it: with every N
+  pointing to the middle no choice of the links' angle brings that below
+  143.7, and an N turned 3.5 degrees off the middle still leaves 142.3.
+  - *Which side the short one is on.* A corrin's, its two joined carbons
+    saturated, at the left, as vitamin B12 is usually drawn: of the two the
+    one with more groups above (B12's C1 with its methyl), else what hangs
+    from the ring below. A corrole's by the square's rule: the side that
+    leaves the weight of its groups, a phenyl's whole, lowest, and the left
+    where nothing tells: a bare corrole's and an octaethylcorrole's at the
+    left, a 5,10,15-triarylcorrole's on top, its 10-aryl straight down.
+  - *What else its metal holds* goes as the square's: inside, straight up and
+    straight down; outside, on a long bond, over the middle of the short side
+    where that is the upper or the lower one, else 8, 11 or 16 degrees off
+    the link there. With the short side at the left the upper and the lower
+    link are 168 degrees apart, so two long bonds stand 4 degrees off one
+    line at the least. A long bond leaves to the left or the right only where
+    there is no room above or below.
+  - *A mark beside a pyrrole's C=N* in a SMILES says nothing of that bond,
+    which its ring holds cis: a corrin's text as databases write it has one
+    for the C=C of the link next to it, and it may read as the other way
+    round at the C=N. Neither it nor any other in a ring of seven atoms or
+    fewer is asked of the drawing (`smilesInput.ts`); one at an allyl or an
+    alkene with both atoms on a metal is, as before.
+
   Laid as before: a ring whose N bears something else (an
-  N-methylporphyrin), two rings on one metal (a cerium's two), and the ring
-  of fifteen of a corrole or a corrin, bound or not. A donor the ring's own
-  chain carries round to the metal (a tailed haem's imidazole) stays where
-  its chain is laid, its bond to the metal drawn to it.
+  N-methylporphyrin), and two rings on one metal (a cerium's two).
+
+  **A donor the ring's own chain carries round to its metal** - vitamin B12's
+  benzimidazole on its nucleotide, an imidazole on a haem's propionic acid -
+  is brought to where the metal's bond reaches it (`tailToMetal.ts`,
+  2026-12-27). The ring and all on it are laid without the metal, so the
+  chain hangs as in the free compound; then it is folded as a chemist folds a
+  chain on paper: turned half round about its single bonds, two groups of a
+  phosphate's P changing places, every length and angle as it was, and only
+  where that does not serve each angle along it opened or closed alike, by 2,
+  4 or 6 degrees. Of the ways it can lie, those serve in which the metal's
+  bond crosses the ring once, between a link and the carbon beside it, passes
+  no atom nearer than 0.3 of a bond, leaves the donor within 40 degrees of the
+  way its ring leaves free, and lies on nothing else; the shortest is taken,
+  below the ring before beside it. Another side chain in its way is turned
+  about its own bonds, the fewest times that clear it: in vitamin B12 the
+  propionamide beside the bond has its O there instead of its NH2. A centre
+  turned over has its wedges exchanged, so that it says the hand it said. What
+  else the metal holds goes across from that bond, vitamin B12's CN above.
+  Where no way serves - the chain on a phenyl of a link, one too short - it
+  stays as it hangs, its bond to the metal drawn to it.
+
+  A ligand whose long bond, or itself, would lie over a label, a side chain's
+  NH2, takes the next best way that lies over none, where that is at most 1.5
+  bonds longer (adenosylcobalamin's adenosyl); else the first.
 
   A macrocycle with chains between its rings (vancomycin's peptide) is a
   chain like any other macrocycle: where several run through the same ring, that ring is drawn first and
@@ -2239,7 +2295,7 @@ draws them go on to be set right (`nucleosidesLaid`): the ring O above every oth
 middle and the base's N right of C1', C5' above and left of C4', each by a quarter of a bond. So adenosine, guanosine, uridine,
 thymidine, deoxycytidine, cyclic AMP and ATP are drawn with the ring O at the apex and the base on the right - a purine's furanose
 with its O straight up, a pyrimidine's turned so that its bond from C1' is level - and a nucleoside within a larger molecule as on its
-own. A piece with a ring of nine or more lies as its macrocycle's drawing sets it (cyanocobalamin's nucleotide, bound back to its Co).
+own. A piece with a ring of nine or more lies as its macrocycle's drawing sets it (cyanocobalamin's nucleotide, bound back to its Co: *Rings of rings*).
 A strand's 3' to 5' link (a dinucleotide such as CpG) lays one of its two nucleosides so, not both.
 
 Two nucleosides whose phosphates on C5' share one atom between their two P - a dinucleotide, NAD+ - are drawn with both nucleosides

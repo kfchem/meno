@@ -44,7 +44,7 @@ import { askedWay, betterForCarbonyls, carbonylsAsked, mayBeBetter, ringRead, WA
 import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
 import { metalInSquare } from "./metalInSquare";
-import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
+import { metalOfTetrapyrrole, nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
@@ -649,7 +649,8 @@ export function oldestLetGo(kept: Map<string, Pick<Layout2D, "x">>): void {
 /**
  * Each six-bond atom laid out as three lines through it (`octahedronUpright`) with its donors back on their spokes: a single donor a
  * little off its spoke - a step after the lines were set gave it room - turned back onto it, with all it carries (Brecher 2006,
- * ST-2.11: a spoke is never off its line). `out` itself, changed.
+ * ST-2.11: a spoke is never off its line). A tetrapyrrole's metal is none of them: a corrole's stands with two of its N six degrees off
+ * such lines, and a long bond by a link would be turned onto that. `out` itself, changed.
  */
 function onSpokes(input: LayoutInput, out: Layout2D): Layout2D {
   const near = input.atoms.map(() => [] as number[]);
@@ -658,7 +659,7 @@ function onSpokes(input: LayoutInput, out: Layout2D): Layout2D {
     near[b].push(a);
   }
   near.forEach((round, m) => {
-    if (round.length !== 6 || out.depth[m] != null) return;
+    if (round.length !== 6 || out.depth[m] != null || metalOfTetrapyrrole(input)?.metal === m) return;
     const angle = (v: number) => ownMath.atan2(out.y[v] - out.y[m], out.x[v] - out.x[m]);
     // (the spokes as the upright line sets them: one of them straight up - the six, by their index round from straight up)
     const spokeOf = (t: number) => (((Math.round((t - Math.PI / 2) / (Math.PI / 3)) % 6) + 6) % 6);
@@ -2636,9 +2637,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const at = (a: number) => best.pos.get(a)!;
       const middle = nsMiddle(tetrapyrrole.ns, at);
       turnSide(best.pos, piece, middle, tetrapyrroleUpright(mol, piece, tetrapyrrole, at));
-      // (its ring E by the lower right corner whichever way round the frame was set down - frames near alike in score are chosen
-      // between by a hair: else the piece mirrored left to right and stood upright again; not a piece with a solid, seen in depth)
-      if (tetrapyrroleMirrored(mol, tetrapyrrole, at) && !piece.some((a) => solid[a])) {
+      // (its ring E by the lower right corner, or a corrin's side chains below, whichever way round the frame was set down - frames near
+      // alike in score are chosen between by a hair: else the piece mirrored left to right and stood upright again; not a piece with a solid, seen in depth)
+      if (tetrapyrroleMirrored(mol, piece, tetrapyrrole, at) && !piece.some((a) => solid[a])) {
         for (const a of piece) best.pos.set(a, { x: 2 * middle.x - best.pos.get(a)!.x, y: best.pos.get(a)!.y });
         turnSide(best.pos, piece, middle, tetrapyrroleUpright(mol, piece, tetrapyrrole, at));
       }
@@ -2672,13 +2673,14 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     right = greatest(piece.map((a, i) => x[a] + reach[i].right));
   }
   // a metal given as an ion of its own, with a tetrapyrrole whose four N it would sit between (chlorophyll's Mg2+, heme's
-  // Fe2+): at the middle of the four N, each such ion to the next tetrapyrrole, and no bond added
+  // Fe2+): at the middle of the four N, each such ion to the next tetrapyrrole, and no bond added. (Their mean, by a corrin's short side
+  // too, 0.1 of a bond nearer that than the point as far from each: where Clean up sets what stands in a ring, chem/guestsKept)
   const squares = pieces.map((piece) => tetrapyrroleIn(mol, new Set(piece))).filter((t) => t != null);
   for (const piece of pieces) {
     if (!squares.length) break;
     if (piece.length !== 1 || !metalElement.has(mol.el[piece[0]])) continue;
-    const middle = nsMiddle(squares.shift()!.ns, (a) => ({ x: x[a], y: y[a] }));
-    [x[piece[0]], y[piece[0]]] = [middle.x, middle.y];
+    const { ns } = squares.shift()!;
+    [x[piece[0]], y[piece[0]]] = [ns.reduce((s, a) => s + x[a], 0) / ns.length, ns.reduce((s, a) => s + y[a], 0) / ns.length];
   }
   // a flat system drawn with depth (a bridge across a ring), seen from its
   // other side (the frame mirrored), is nearer where it was further: the

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { layout2D } from "./engine";
 import { perceive, type LayoutInput } from "./perceive";
-import { tetrapyrroleIn } from "./tetrapyrrole";
+import { nsMiddle, tetrapyrroleIn } from "./tetrapyrrole";
 import benchmark from "../../../scripts/layout/molecules.json";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
@@ -113,6 +113,122 @@ describe("a tetrapyrrole drawn as a square, its pyrroles at the corners", () => 
       for (const r of ringAtoms) expect(Math.hypot(x[a] - x[r], y[a] - y[r])).toBeGreaterThanOrEqual(1.5);
     }
   }, measured(4_000));
+});
+
+/**
+ * A ring of fifteen, two of its pyrroles joined directly. Worked out by hand from regular pentagons of bond 1: an alpha carbon stands 0.809 off its
+ * pyrrole's axis and 0.588 out along it from the N. With every N 1.37 from the middle and pointing to it, an alpha carbon is 2.118 from the middle, 22.45
+ * degrees off its N's way. The two joined directly are half a bond either side of the line through the middle, 13.66 degrees off it: so their N stand 36.11
+ * off it, and the other two a third of what is left of the half turn, 47.96. At a link two alpha carbons are 51.02 degrees apart, 1.824 of a bond, which
+ * makes 131.7 degrees at the link, 2.322 from the middle.
+ */
+describe("a corrole and a corrin, two of whose pyrroles are joined directly", () => {
+  const CORROLE = "C1=CC2=C*C3=CC=C(N3)C4=CC=C(N4)C*=C5C=CC(=N5)C#=C1N2";
+  /** A corrole, `side` on each of the two links beside the short side, `across` on the one across from it. */
+  const corrole = (side = "", across = "") => CORROLE.split("*").join(side).replace("#", across);
+  const CORRIN = "C1CC2=NC1C3CCC(=N3)C=C4CCC(=N4)C=C5CCC(=C2)N5";
+
+  function stood(smiles: string) {
+    const input: LayoutInput = fromSmiles(smiles);
+    const mol = perceive(input);
+    const { x, y } = layout2D(input);
+    const tp = tetrapyrroleIn(mol, new Set(mol.pieces[0]))!;
+    const middle = nsMiddle(tp.ns, (a) => ({ x: x[a], y: y[a] }));
+    const at = (a: number) => ({ x: x[a] - middle.x, y: y[a] - middle.y });
+    const way = (a: number) => (deg(Math.atan2(at(a).y, at(a).x)) + 360) % 360;
+    const far = (a: number) => Math.hypot(at(a).x, at(a).y);
+    const [p, q] = tp.joined!.map(at);
+    const short = (deg(Math.atan2(p.y + q.y, p.x + q.x)) + 360) % 360;
+    const angle = (a: number, b: number, c: number) => {
+      const t = Math.abs(deg(Math.atan2(at(a).y - at(b).y, at(a).x - at(b).x) - Math.atan2(at(c).y - at(b).y, at(c).x - at(b).x)));
+      return Math.min(t, 360 - t);
+    };
+    const links = tp.ring.filter((a) => !mol.ringsOf[a].some((r) => mol.rings[r].length === 5));
+    return { mol, tp, at, way, far, short, angle, links };
+  }
+  const sorted = (v: readonly number[]) => [...v].sort((p, q) => p - q);
+
+  it.each([["corrole", corrole()], ["corrin", CORRIN]])("%s: each N pointing to the middle, as far from it; the short side one bond, upright, at the left", (_, smiles) => {
+    const { mol, tp, at, way, far, short, links } = stood(smiles);
+    sorted(tp.ns.map(way)).forEach((t, i) => expect(t).toBeCloseTo([47.96, 143.89, 216.11, 312.04][i], 1));
+    for (const a of tp.ns) {
+      expect(far(a)).toBeCloseTo(1.37, 3);
+      // (its pyrrole's middle straight on from it)
+      const ring = mol.rings.find((r) => r.length === 5 && r.includes(a))!;
+      const c = { x: ring.reduce((s, b) => s + at(b).x, 0) / 5, y: ring.reduce((s, b) => s + at(b).y, 0) / 5 };
+      expect((deg(Math.atan2(c.y, c.x)) + 360) % 360).toBeCloseTo(way(a), 1);
+    }
+    const [p, q] = tp.joined!.map(at);
+    expect(Math.abs(p.y - q.y)).toBeCloseTo(1, 2);
+    expect(p.x).toBeCloseTo(q.x, 3);
+    expect(short).toBeCloseTo(180, 2);
+    expect(links).toHaveLength(3);
+    sorted(links.map((a) => (way(a) + 1) % 360)).forEach((t, i) => expect(t - 1).toBeCloseTo([0, 95.93, 264.07][i], 1));
+    for (const a of links) expect(far(a)).toBeCloseTo(2.322, 2);
+  });
+
+  it("corrole: 131.7 degrees at each link, as in the square; beside a link 120.2 on the N's side and 131.8 on the other; where two join, 107.9 and 144.1", () => {
+    const { mol, tp, angle, links } = stood(corrole());
+    const own = (c: number) => mol.rings.find((r) => r.length === 5 && r.includes(c))!;
+    const beside = (c: number, on: number, [n, beta]: readonly [number, number]) => {
+      const near = mol.neighbours[c].filter((v) => own(c).includes(v));
+      expect(angle(on, c, near.find((v) => mol.el[v] === "N")!)).toBeCloseTo(n, 1);
+      expect(angle(on, c, near.find((v) => mol.el[v] !== "N")!)).toBeCloseTo(beta, 1);
+    };
+    for (const m of links) {
+      const [a, b] = mol.neighbours[m];
+      expect(angle(a, m, b)).toBeCloseTo(131.7, 1);
+      for (const c of [a, b]) beside(c, m, [120.2, 131.8]);
+    }
+    const [p, q] = tp.joined!;
+    beside(p, q, [107.9, 144.1]);
+    beside(q, p, [107.9, 144.1]);
+  });
+
+  it("a corrole's short side on the side its groups leave: three phenyls or fluorinated ones have one hanging straight down and the short side above; a chain beside it hangs down, the short side at the left", () => {
+    for (const aryl of ["(c9ccccc9)", "(c9c(F)c(F)c(F)c(F)c9F)"]) expect(stood(corrole(aryl, aryl)).short, aryl).toBeCloseTo(90, 1);
+    expect(stood(corrole("", "(CCCCCC)")).short).toBeCloseTo(90, 1);
+    const beside = stood(CORROLE.replace("*", "(CCCCCC)").replace("*", "").replace("#", ""));
+    expect(beside.short).toBeCloseTo(180, 1);
+    const chain = beside.mol.el.flatMap((_, a) => (beside.mol.ringsOf[a].length ? [] : [a]));
+    expect(chain).toHaveLength(6);
+    for (const a of chain) expect(beside.at(a).y).toBeLessThan(-2);
+  });
+
+  it("a corrin's at the left whatever hangs from it, and of its two carbons there the one with a methyl above; alike in that, what hangs from the ring below", () => {
+    const hangs = (smiles: string) => {
+      const d = stood(smiles);
+      return { ...d, groups: d.mol.el.flatMap((_, a) => (d.mol.ringsOf[a].length ? [] : [a])) };
+    };
+    // (a chain on the link across from the short side, which turns a corrole)
+    expect(hangs("C1CC2=NC1C3CCC(=N3)C=C4CCC(=N4)C(CCCCCC)=C5CCC(=C2)N5").short).toBeCloseTo(180, 1);
+    // (a methyl on one of the two, a chain on the other's pyrrole or on its own)
+    for (const on of ["C1CC2=NC1(C)C3CC(CCCCCC)C(=N3)C=C4CCC(=N4)C=C5CCC(=C2)N5", "C1C(CCCCCC)C2=NC1(C)C3CCC(=N3)C=C4CCC(=N4)C=C5CCC(=C2)N5"]) {
+      const d = hangs(on);
+      const methyl = d.groups.find((a) => d.mol.neighbours[a].some((v) => d.tp.joined!.includes(v)))!;
+      const carries = d.mol.neighbours[methyl][0];
+      expect(d.short, on).toBeCloseTo(180, 1);
+      expect(d.at(carries).y, on).toBeCloseTo(0.5, 2);
+      expect(d.at(methyl).y, on).toBeGreaterThan(0);
+    }
+    for (const on of ["C1C(CCCCCC)C2=NC1C3CCC(=N3)C=C4CCC(=N4)C=C5CCC(=C2)N5", "C1CC2=NC1C3CC(CCCCCC)C(=N3)C=C4CCC(=N4)C=C5CCC(=C2)N5"]) for (const a of hangs(on).groups) expect(hangs(on).at(a).y, on).toBeLessThan(0);
+  }, measured(300));
+
+  it("a cobalt ion of its own at the mean of the four N, no bond added", () => {
+    const input = fromSmiles(`${CORRIN}.[Co+2]`);
+    const mol = perceive(input);
+    const { x, y } = layout2D(input);
+    const co = mol.el.indexOf("Co");
+    const ns = mol.el.flatMap((e, a) => (e === "N" ? [a] : []));
+    expect(x[co]).toBeCloseTo(ns.reduce((s, a) => s + x[a], 0) / 4, 6);
+    expect(y[co]).toBeCloseTo(ns.reduce((s, a) => s + y[a], 0) / 4, 6);
+  });
+
+  it("no ring of fifteen but with one atom at three of its sides and none at the fourth: two CH2 at one side and none at two is another", () => {
+    const mol = perceive(fromSmiles("c12ccc([nH]1)c1ccc([nH]1)c1ccc([nH]1)Cc1ccc([nH]1)CC2"));
+    expect(mol.rings.some((r) => r.length === 15)).toBe(true);
+    expect(tetrapyrroleIn(mol, new Set(mol.pieces.flat()))).toBeNull();
+  });
 });
 
 describe("a ring of rings that is no tetrapyrrole", () => {
