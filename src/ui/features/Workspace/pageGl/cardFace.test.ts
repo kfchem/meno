@@ -94,6 +94,9 @@ describe("a step's card, shut, drawn by WebGL", () => {
       ["Molecules", "end", 2 - pagePx(8), 3 - (portDown(0) - PORT_STEP / 2)],
       ["Reference", "end", 2 - pagePx(8), 3 - (portDown(1) - PORT_STEP / 2)],
     ]);
+    // (each further out by the room its count takes, as it comes)
+    const moved = cardFace(card({ inputs: ["Molecules", "Reference"], inputRooms: [0, 9] })).texts.filter((t) => t.key.includes(":input:"));
+    expect(moved.map((t) => t.x)).toEqual([2 - pagePx(8), 2 - pagePx(17)]);
     expect(cardFace(card({ inputs: [] })).texts.some((t) => t.key.includes(":input:"))).toBe(false);
   });
 

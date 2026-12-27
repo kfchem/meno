@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { identityText } from "../../../../lib/chem/identity";
 import { usualForm } from "../../../../lib/chem/perception/shapeDrawn";
 import { MENO } from "../../../../lib/chem/style";
+import { GROUPS, porphyrin } from "../../../../lib/layout/testdata/tetrapyrroles";
 import type { Model } from "../store/types";
 import { smilesUnplaced } from "../utils/smilesDrawn";
 import { mappedSmiles } from "../conversation/mapped";
@@ -100,6 +101,22 @@ describe("what is not stated, or no mark says", () => {
     const nickel = x("Ni", ["Cl", "Cl", "Br", "Br"]);
     const wedged = { ...nickel, bonds: nickel.bonds.map((b, k) => ({ ...b, stereo: k === 1 || k === 2 ? ("up" as const) : ("down" as const), narrow: 1 })) };
     expect(drawnWritten(wedged)).toMatchObject({ smiles: "[Ni@SP1](Cl)(Cl)(Br)Br", left: false });
+  });
+  it("is not said where one ring holds all four donors, whose order round it says which lie across: haem b, a porphyrin's zinc, a zinc in a ring of twelve - and is said of the same four on a chain", async () => {
+    for (const s of [porphyrin(GROUPS["haem b"], "[Fe]"), porphyrin(["C", "", "", "", "", "", "", ""], "[Zn]")]) {
+      const { smiles, left, unwritten } = drawnWritten(plain(await drawn(s)));
+      expect(smiles).not.toContain("@");
+      expect([left, unwritten]).toEqual([false, { atoms: [], bonds: [] }]);
+    }
+    // (a zinc in the middle of a plain cross of donors, each two of them side by side joined by two carbons, but the last two where `closed` is false)
+    const held = (donors: string[], closed: boolean) => {
+      const ends = donors.map((el, k) => ({ id: k + 2, el, x: 1.5 * Math.cos((k * Math.PI) / 2 + 0.785), y: 1.5 * Math.sin((k * Math.PI) / 2 + 0.785) }));
+      const links = ends.slice(0, closed ? 4 : 3).flatMap((_, k) => [0.5, 1.07].map((t, n) => ({ id: 10 + 2 * k + n, el: "C", x: 3 * Math.cos((k * Math.PI) / 2 + 0.785 + t), y: 3 * Math.sin((k * Math.PI) / 2 + 0.785 + t) })));
+      const pairs = [...ends.map((d) => [1, d.id]), ...ends.slice(0, closed ? 4 : 3).flatMap((d, k) => [[d.id, 10 + 2 * k], [10 + 2 * k, 11 + 2 * k], [11 + 2 * k, ends[(k + 1) % 4].id]])];
+      return { atoms: [{ id: 1, el: "Zn", x: 0, y: 0 }, ...ends, ...links], bonds: pairs.map(([a, b], k) => ({ id: 30 + k, a, b, order: 1, stereo: "none" })) } as unknown as Model;
+    };
+    expect(drawnWritten(held(["O", "N", "N", "S"], true))).toMatchObject({ left: false, unwritten: { atoms: [] } });
+    expect(drawnWritten(held(["O", "N", "N", "S"], false))).toMatchObject({ left: true, unwritten: { atoms: [1] } });
   });
   it("is said of a square pyramid, which SMILES has no mark for", () => {
     const spokes = usualForm("SPY-5");

@@ -8,7 +8,7 @@
  * its place unseen.
  */
 import { colourHex, colourMix, COLORS, rgbOf } from "../../../theme/colors";
-import { CARD_H, CARD_W, PORT_STEP, portDown, PX } from "../workflow/look";
+import { CARD_H, CARD_W, INPUT_NAME_OUT, PORT_STEP, portDown, PX } from "../workflow/look";
 import type { Region } from "./hits";
 import type { PageIcon } from "./icons";
 import type { PageTipAt } from "./PagePlaced";
@@ -82,6 +82,8 @@ export type CardFaceOf = {
   selected: boolean;
   /** Its inputs' names, beside their ports on its left, where it takes more than one. */
   inputs: readonly string[];
+  /** How much further out each of those names ends, in page px, past the count of the wires into it (workflow/look `countRoom`), as it eases: none where not given. */
+  inputRooms?: readonly number[];
   /** How tall it is at least, in page px: as its kind's ports make it (workflow/kinds `cardHighOf`) - `CARD.h` where none is given. */
   high?: number;
   opacity?: number;
@@ -248,10 +250,10 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
     shapes.push({ kind: "box", key: `${c.key}:bar`, ...bar, x1: bar.x0 + P(col), radiusPx: CARD.bar / 2, fill: COLORS.hairline, opacity: o, z: z + 1 });
     if (c.progress > 0) shapes.push({ kind: "box", key: `${c.key}:done`, ...bar, x1: bar.x0 + P(col * Math.min(1, c.progress)), radiusPx: CARD.bar / 2, fill: COLORS.base, opacity: o, z: z + 2 });
   }
-  // its inputs' names, outside it: right of them 8 px off its left edge, half a port's step above each port
+  // its inputs' names, outside it: right of them 8 px off its left edge and the room of a count, half a port's step above each port
   if (c.inputs.length > 1)
     c.inputs.forEach((name, k) =>
-      texts.push({ key: `${c.key}:input:${k}`, x: c.x - P(8), y: c.y - (portDown(k) - PORT_STEP / 2), anchor: "end", baseline: "middle", text: name, sizePx: 10, color: COLORS.quiet, opacity: o, z: z + 1 }),
+      texts.push({ key: `${c.key}:input:${k}`, x: c.x - P(INPUT_NAME_OUT + (c.inputRooms?.[k] ?? 0)), y: c.y - (portDown(k) - PORT_STEP / 2), anchor: "end", baseline: "middle", text: name, sizePx: 10, color: COLORS.quiet, opacity: o, z: z + 1 }),
     );
   const stateRect = { x0: c.x + P(textLeft), x1: c.x + P(textLeft + col), y0: c.y - P(stateTop + laid.state.length * CARD.line), y1: c.y - P(stateTop) };
   const regions: Region[] = [{ key: c.key, part: "card", rect: box, z }];

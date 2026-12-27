@@ -75,7 +75,8 @@ describe("a workflow's structures drawn, written to an SD file", () => {
     const members = [...setMembers(doc, out).records, ...setMembers(doc, rest).records];
     // (the template drawn - no record of its own - one record before them, as what is drawn was written before)
     expect(read.slice(1)).toEqual(members.map(said));
-    expect(read[0].items).toEqual([]);
+    // (its place's number a product's own: the file's name alone)
+    expect(read[0]).toEqual({ title: "w", items: [] });
     expect(read.slice(1).map((r) => r.title)).toEqual(["w 1", "w 2", "w 4", "w 3"]);
     // (and each opens as a record of its own, a structure each: 1 + 4)
     expect(readStructures("sdf", "w.sdf", text).records).toHaveLength(5);
@@ -108,7 +109,7 @@ describe("a workflow's structures drawn, written to an SD file", () => {
     page = withRecord(page, second, { ...given, of: "another" });
     const read = records(written(page, [out.id], [step]));
     expect(read[1]).toEqual({
-      title: "w 1",
+      title: "w 2",
       items: [
         ["State", "finished"],
         ["From", "seed 3"],
@@ -122,7 +123,7 @@ describe("a workflow's structures drawn, written to an SD file", () => {
       ],
     });
     // (none of its values, nor its state, written for the one edited since: said so)
-    expect(read[2]).toEqual({ title: "w 2", items: [["Stale", BEFORE_THE_EDIT], ["From", "seed 3"]] });
+    expect(read[2]).toEqual({ title: "w 3", items: [["Stale", BEFORE_THE_EDIT], ["From", "seed 3"]] });
   });
 
   /** `doc`'s out set with its first structure's record `r`, on the structure as it is. */

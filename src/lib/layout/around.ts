@@ -16,11 +16,12 @@
  * chemist's words: Clean-up of a part then moves nothing (the maintainer,
  * 2026-12-02).
  */
-import { canonicalRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
+import { restored, symmetryOrbits } from "./canonical";
 import { notAsGiven } from "./readBack";
 import { layout2D, measureLaidOut, type Layout2D } from "./engine";
 import { angleOf, cross, dist, rotate, sub, wrap, type Point } from "./geometry";
 import { nearest, waysHeld } from "./heldRest";
+import { inOneForm } from "./oneForm";
 import { isMetal, key, perceive, type LayoutAtom, type LayoutBond, type LayoutInput, type Molecule } from "./perceive";
 import { placeStereo, type Stereo, type Tetrahedral, type Wedge } from "./stereo";
 import * as ownMath from "../ownMath";
@@ -92,11 +93,11 @@ function widenedIn(input: LayoutInput, mol: Molecule, asked: ReadonlySet<number>
 export function layoutAround(input: LayoutInput, part: readonly number[], fixed: FixedDrawing): Around {
   const n = input.atoms.length;
   if (!part.length || part.some((a) => !Number.isInteger(a) || a < 0 || a >= n)) return { refused: "no part of the structure was given" };
-  // (worked in the molecule's own order, as layout2D is: the same molecule given with its atoms in any order comes out the same)
-  const to = walkOrder(input, canonicalRanks(input));
+  // (worked in the molecule's own order, as layout2D is: the same molecule given with its atoms in any order, or its double bonds in
+  // another form, comes out the same)
+  const { to, own } = inOneForm(input);
   const back = new Array<number>(n);
   to.forEach((t, o) => (back[t] = o));
-  const own = reordered(input, to);
   const at = new Array<Point | null>(n).fill(null);
   fixed.at.forEach((p, i) => {
     if (p && i < n) at[to[i]] = p;

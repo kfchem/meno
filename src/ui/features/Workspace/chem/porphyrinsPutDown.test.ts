@@ -119,6 +119,19 @@ describe("a metal's porphyrin on the page", () => {
     }
   });
 
+  it("is one drawing of haem b, however its text writes it: its two acids apart, and Clean up keeps it", async () => {
+    // (the same compound from another atom on, the ring's double bonds in their other places)
+    const other = "C=CC1=C(C)C2=[N]3[Fe]45N6C(=C2)C(C=C)=C(C)C6=CC2=[N]4C(=CC4=C(CCC(=O)O)C(C)=C(C=C13)N54)C(CCC(=O)O)=C2C";
+    const m = withoutStereoOpen(await structureFromSmiles(other, STYLE)) as Model;
+    // (each atom by its element, how many bonds it has and where it is from the iron)
+    const places = (d: Model) => d.atoms.map((a) => `${a.el ?? "C"}${d.bonds.filter((b) => b.a === a.id || b.b === a.id).length} ${(a.x - metalOf(d).x + 0).toFixed(1)} ${(a.y - metalOf(d).y + 0).toFixed(1)}`).sort();
+    expect(places(m)).toEqual(places(put["haem b"]));
+    const cleaned = await keyPressed(m);
+    expect(places(cleaned)).toEqual(places(m));
+    const [p, q] = m.bonds.filter((b) => b.order === 2).flatMap((b) => [b.a, b.b]).map((id) => m.atoms.find((a) => a.id === id)!).filter((a) => a.el === "O");
+    expect(Math.hypot(p.x - q.x, p.y - q.y) / 1.8).toBeCloseTo(7.97, 1);
+  });
+
   it("is the square where a haem in 3D is drawn as a formula: its iron's four bonds on the diagonals, alike long", async () => {
     const c = readComponent(readFileSync(resolve(process.cwd(), "src/lib/chem/testdata/ccd/HEM.cif"), "utf8"))!;
     const at = new Map(c.atoms.map((a, i) => [a.name, i]));

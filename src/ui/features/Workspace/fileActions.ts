@@ -95,7 +95,7 @@ import { EVERYWHERE, leftOutOf, notDrawnOn } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
-import { framesWritten, looseApart, setRecordsOf, setsWhole, wordedAtoms } from "./utils/sdRecords";
+import { framesWritten, looseApart, recordTitles, setRecordsOf, setsWhole, wordedAtoms } from "./utils/sdRecords";
 
 /** Where to write a file, asked, and whether one is there already, for what else writes one (presenting/useSlidesPdf): the shell is reached here (docs/ARCHITECTURE.md, *Meno in a browser page*). */
 export { exists, saveDialog };
@@ -272,14 +272,16 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
   if (!/\.sdf$/i.test(path)) return writeMolfile(forFlatReaders(seenDrawing(drawn)), { title, version });
   // an SD file: the drawing, each record of a stack of drawings a record of
   // its own, titled as its file titled it, and each molecule in 3D a record of its own,
-  // titled with its name - in 3D - the frame it shows, where its file had it, or each of its
+  // titled with its name - any record with no name of its own by its place in the file - in 3D - the frame it shows, where its file had it, or each of its
   // frames, numbered, with its energy where it is known and what else was
   // found of it - each frame with the bonds it has
   // (the text that belongs to a structure - a molecule in 3D by its place, a drawing by an atom of it - written as its record's Caption item)
   const tied = (drawn.captions ?? []).filter((c) => c.of && c.text.trim());
   const captionOf3d = new Map(tied.flatMap((c) => (c.of && "molecule" in c.of ? [[c.of.molecule, c.text] as const] : [])));
-  const records = (drawn.molecules3d ?? []).flatMap((m, k) => {
-    const name = m.title || (m.name ? stem(m.name) : title);
+  // (each record as it is written under the title it gets, and the name of its own it has: those with none are named in one count, all together)
+  type Written = { own?: string; as: (title: string) => string };
+  const records = (drawn.molecules3d ?? []).flatMap((m, k): Written[] => {
+    const name = m.title || (m.name ? stem(m.name) : undefined);
     // (each frame's energy, where it is known: the frame shown's too)
     // (and, beside it, where the frame did not finish - it failed, or its marks did not read - why, so that no reader takes the value for a result)
     const n = 1 + (m.frames?.length ?? 0);
@@ -305,13 +307,13 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
     const written = (i: number | undefined) => withRingStars(atomsOf(i), bondsAt(m, i), m.centres ?? []);
     if (options.frames !== "all") {
       const w = written(m.frame);
-      return [writeMolfile3d(w.atoms, w.bonds, { title: m.frameNames?.[m.frame ?? 0] || name, version }) + data(m.frame ?? 0) + "$$$$\n"];
+      return [{ own: m.frameNames?.[m.frame ?? 0] || name, as: (title) => writeMolfile3d(w.atoms, w.bonds, { title, version }) + data(m.frame ?? 0) + "$$$$\n" }];
     }
     return Array.from({ length: framesWritten(m) }, (_, i) => {
       // (each frame with the bonds it has, where they go frame by frame)
       const w = written(i);
       // (titled with its own name, where it has one: an XYZ file's comment line's, a record's joined - read back as that record's title)
-      return writeMolfile3d(w.atoms, w.bonds, { title: m.frameNames?.[i] || `${name} ${i + 1}`, version }) + data(i) + "$$$$\n";
+      return { own: m.frameNames?.[i] || (name && `${name} ${i + 1}`), as: (title) => writeMolfile3d(w.atoms, w.bonds, { title, version }) + data(i) + "$$$$\n" };
     });
   });
   const { loose, stacked } = recordDrawings(drawn);
@@ -325,23 +327,25 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
     for (const id of ids) if (captionOfAtom.has(id)) return dataItem(SD_CAPTION, wordsLines(captionOfAtom.get(id)!));
     return "";
   };
-  const ofSets = inSets.map((r, k) => {
+  const ofSets = inSets.map((r): Written => {
     const ids = "ids" in r ? new Set(r.ids) : null;
     const one = "model" in r ? r.model : { ...loose, atoms: loose.atoms.filter((a) => ids!.has(a.id)), bonds: loose.bonds.filter((b) => ids!.has(b.a) && ids!.has(b.b)) };
     const number = recordNumber(r.record);
-    // (a PDF's compound titled with the numbers the PDF gives it, and saying them, its pages and its PDF as items: utils/compoundItems)
+    // (a structure a step numbered titled with that number; a PDF's compound with the numbers the PDF gives it, and saying them, its pages and its PDF as items: utils/compoundItems)
     const sources = r.record.sources;
     const said = sources?.length ? compoundItems(sources, drawn.pdfNames, rowCheck(one, one.atoms.map((a) => a.id), sources)).map(([name, text]) => dataItem(name, text)).join("") : "";
-    return writeMolfile(forFlatReaders(one), { title: sources?.length ? compoundTitle(sources) : `${title} ${number ?? k + 1}`, version }) + said + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n";
+    return { own: sources?.length ? compoundTitle(sources) : number == null ? undefined : `${title} ${number}`, as: (title) => writeMolfile(forFlatReaders(one), { title, version }) + said + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n" };
   });
-  const ofOwn = own.map((ids) => writeMolfile(forFlatReaders({ ...rest, atoms: rest.atoms.filter((a) => ids.has(a.id)), bonds: rest.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }), { title, version }) + captionAmong(ids) + "$$$$\n");
-  return (
-    (others.atoms.length ? writeSdf(forFlatReaders(others), { title, version }) : "") +
-    ofOwn.join("") +
-    ofSets.join("") +
-    stacked.map((r) => writeSdf(forFlatReaders(r.model), { title: r.title ?? title, version })).join("") +
-    records.join("")
-  );
+  const ofOwn = own.map((ids): Written => ({ as: (title) => writeMolfile(forFlatReaders({ ...rest, atoms: rest.atoms.filter((a) => ids.has(a.id)), bonds: rest.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }), { title, version }) + captionAmong(ids) + "$$$$\n" }));
+  const all: Written[] = [
+    ...(others.atoms.length ? [{ as: (title: string) => writeSdf(forFlatReaders(others), { title, version }) }] : []),
+    ...ofOwn,
+    ...ofSets,
+    ...stacked.map((r): Written => ({ own: r.title, as: (title) => writeSdf(forFlatReaders(r.model), { title, version }) })),
+    ...records,
+  ];
+  const titles = recordTitles(title, all.map((r) => r.own));
+  return all.map((r, k) => r.as(titles[k])).join("");
 }
 
 /**

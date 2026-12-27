@@ -311,10 +311,10 @@ describe("a wire's shape", () => {
     const card = cardOf(at);
     for (const [k, name] of ["Levels", "Connects"].entries()) {
       const q = stepTakes(at, k);
-      // (the name: 10 px letters, their middle half a port's step above the input, from 8 px out from the card to its lead's start)
-      const label: Frame = { x0: q.x - inputLead(name), x1: q.x - 8 * PX, y0: q.y + (PORT_STEP / 2) - 5 * PX, y1: q.y + (PORT_STEP / 2) + 5 * PX };
+      // (the name, and past it the count of three wires: 10 px letters, their middle half a port's step above the input, from 8 px out from the card to its lead's start)
+      const label: Frame = { x0: q.x - inputLead(name, 3), x1: q.x - 8 * PX, y0: q.y + (PORT_STEP / 2) - 5 * PX, y1: q.y + (PORT_STEP / 2) + 5 * PX };
       for (const from of [{ x0: 0, x1: 10, y0: 20, y1: 40 }, { x0: 0, x1: 10, y0: -40, y1: -20 }, { x0: 0, x1: 10, y0: -2, y1: 4 }] as Frame[]) {
-        const pts = wireCurve(setGives(from), q, 96, { from, to: card, lead: inputLead(name) });
+        const pts = wireCurve(setGives(from), q, 96, { from, to: card, lead: inputLead(name, 3) });
         expect([pts[0], pts[96]]).toEqual([setGives(from), q]);
         expect(pts.some(strictly(label))).toBe(false);
       }

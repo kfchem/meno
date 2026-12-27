@@ -1096,7 +1096,12 @@ hydrogens and one with no atoms.
   with each*; any step of two inputs) count the entries over all their
   wires, in that order.
 - **How it looks**: with two or more wires, a small count stands beside
-  the port, in the port's colour. Pointed at, the page's tip lists the
+  the port, in the port's colour. Where the card names its inputs, it ends
+  the name's line, 8 px off the card, and the name moves out by its room
+  (look `countRoom`, 3 px between them) as the second wire comes in, so
+  that neither lies on the other at any zoom; the wires come in level
+  under both (2026-12-27: a 3 stood on the last letter of *Restraints*).
+  An opened card shows the same. Pointed at, the page's tip lists the
   sets in order ("1 Round 1 · 2 Round 2 · 3 Trans already").
 - **Merge**'s *Keep: All* does what several wires into one input do; its
   card says so.
@@ -4590,7 +4595,8 @@ page could not be read after one run.
     between the two, midway, not round them both. Moved past where it turns over from
     going round to the curve, a wire changes shape once, and the drawing
     eases that (`DURATION.move`). Into a card that names its inputs, a
-    wire comes in level for as long as the input's name, under it.
+    wire comes in level for as long as the input's name, with the count
+    of its wires where several come in, under both.
   - **A lane of its own** (look `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
     they share - they are one run, a bus, moved together and never put in
@@ -5263,7 +5269,9 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   SMILES has no mark for, an octahedron in plain lines whose groups across
   tell something and whose mirror image is another compound (Co(gly)3), a
   plain X at a metal not surely square planar, which a tetrahedral one is
-  drawn as too, centres drawn in an AND
+  drawn as too (but none where one ring holds its four donors, a haem's or
+  a cyclam's: their order round the ring says which lie across), centres
+  drawn in an AND
   or OR group (a SMILES would state one configuration of them), wedges
   that do not read, the face of such a ring drawn with a charge or a double
   bond out of it, and a centre or double bond the text cannot state

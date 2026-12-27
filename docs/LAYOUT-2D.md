@@ -63,6 +63,46 @@ another order. Where the rules below leave a tie, it is settled so:
   structure leaves alike - the drawings either way the same, or mirror
   images.
 
+*One drawing however the double bonds are written* (2026-12-27,
+`oneForm.ts`). An aromatic ring's double bonds can be written on either
+three of its bonds, a naphthalene's in three ways, and texts and files
+have now one, now another. Everything above looks at the bonds, so a
+catechin written the other way had its catechol turned over. The layout
+therefore reads each such ring in one form, whichever it is given; the
+double bonds given stay the ones drawn, and only the places do not follow
+them.
+
+- *Which rings.* A bond on a ring of single and double bonds in turn, as
+  the core has it (`perception/aromatic.ts` `aromaticForm`), in a ring of
+  seven atoms or fewer. In a larger one - cyclooctatetraene, an annulene,
+  the bridge of a phane - a double bond is cis or trans, or its place makes
+  another isomer, and it stays where it is given. A tetrapyrrole's ring is
+  read so too (*Rings of rings*).
+- *Which are left as given.* A ring that is itself with its double bonds
+  the other way, turned over in a line through two of its atoms - a phenyl,
+  a para ring, what is either side of the line alike and bonded to nothing
+  else: either way of writing it is the same molecule, atoms alike
+  exchanged, and nothing need be asked.
+- *Which form.* The atoms by their ranks with those bonds alike, the first
+  paired with the first it can have. No double bond goes on a bond the ring
+  shares with a small ring that is not aromatic, where that can be: a ring
+  with a double bond of its own is drawn flat, and one with a benzene ring
+  on it takes the shape its solid has, so triptycene's cage is a boat
+  however its three benzene rings are written.
+- *Atoms alike but for those bonds* - a 3,5-xylyl's two methyls - go
+  where the form has its bonds as they are given, and else by the order of
+  the structure as given, so which bonds of a drawing are double is the
+  same in any order of the atoms.
+- *An axis's wedge* goes on a single bond of the bonds given: where the one
+  the layout chose is a double one there, on the other ring bond of that
+  end, with the mark that says the same axis (`axesOnSingle`).
+- *Folding a drawing toward a shape* and *laying out a part* read the same
+  form.
+
+Not read as one: a charge written on another atom of the ring (a
+tropylium's, an unsymmetrical imidazolium's), two tautomers, and rings that
+alternate only through a ring of more than seven.
+
 The benchmark's measure reads a drawing the same way however its atoms
 are listed: in a bridged system it reads every ring as small as one of
 its smallest set, not the set alone - quinuclidine has three
@@ -614,7 +654,12 @@ they hang from.
   (chlorophyll's ring E) is set
   at the bottom, by the lower right corner; with none, the square stands
   with the weight of the groups off its rings at the bottom (heme's two
-  propionic acids hang down). A metal given as an ion of its own
+  propionic acids hang down), and of the ways as low, seen from either
+  face, as its groups read clockwise from the left place of the upper left
+  pyrrole: at the first place where two ways differ, the one with the
+  lighter group there. So haem b, a coproporphyrin and a uroporphyrin have
+  pyrroles A, B, C and D in turn clockwise, as they are numbered, A's own
+  position 2 at the left. A metal given as an ion of its own
   (chlorophyll's Mg2+, heme's Fe2+) is set at the middle of the four N,
   and no bond is added to it. A side of six atoms or more off its rings,
   with no ring of its own (chlorophyll's phytyl ester), is laid along its
@@ -628,7 +673,30 @@ they hang from.
   each way, and with two of the four N bound or more: the same square, the
   metal at its middle, each bond along its diagonal, 1.51 bonds long
   (`metalInSquare.ts`; a silicon or a phosphorus bound to all four, the
-  same). What else the metal holds is drawn so (2026-12-27):
+  same).
+
+  *One drawing of one compound* (2026-12-27, `tetrapyrroleForm.ts`). The
+  double bonds of such a ring can be written in several ways - a haem's in
+  twelve, on any two of its four N. The layout reads one of them whichever
+  it is given, as it does an aromatic ring's (above, *One drawing however
+  the double bonds are written*): the drawing is the same, its bonds stay as
+  they were given, and where the ring is alike all round (porphine) they are
+  in one place in it whatever order the atoms came in. Whether a label
+  inside the ring has room is asked with the ring's bonds single, for the
+  same reason.
+
+  *What hangs from the square* (`tetrapyrroleGroups.ts`) - a haem's acids and
+  vinyls, a uroporphyrin's eight acids; a group of six atoms in a row or more
+  is a long chain (above) - can lie two ways, turned over in the bond that
+  holds it, and which is chosen for all of them together: first nothing
+  within 1.5 bonds of anything else, the H of a label counted; then two alike
+  either side of a link each other's mirror image; then as far apart as they
+  go. So haem b's two acids turn away from each other, over the methyls beside
+  them. Then every acid's or amide's C=O at a group's end is the upper of its
+  two, as an acid's is elsewhere, and set back only where its OH or NH2 would
+  lie nearer something than it did: one of the eight in uroporphyrin III.
+
+  What else the metal holds is drawn so (2026-12-27):
   - *Inside the square* where it has room there: straight up from the
     metal, and a second across from it, straight down, on a metal's bond
     of 1.4. What has the room is what the page's reading of the labels finds
@@ -1641,7 +1709,19 @@ they hang from.
   its arrangement. A chemist's X whose donors go on - a phosphine's, a
   pyridine's - is laid out as the X: the piece is turned so that the
   metal's four bonds lie on the diagonals, its ligands set off them as
-  they come, a ring of theirs off the page's lattice where it must be. A chelate's metal (two of its donors, any two of them, joined other
+  they come, a ring of theirs off the page's lattice where it must be.
+  Beside a large carbene (IPr, IMes) two of the donors stand 30 degrees
+  nearer to each other than a right angle, and no turn lays all four on a
+  form: three are laid on it exactly, the fourth 30 degrees off, for the X
+  and, by steps of the lattice, for the upright cross
+  (`lib/layout/engine` `offForm`). A mean of the four would leave them
+  halfway between the two forms, where which of them it is hangs on the
+  last digit. A drawing halfway is read as the X, one the layout leaves
+  halfway too (`FORM_TIE`); and of four donors, two laid out those
+  30 degrees off a line through the metal, and no more, are across from
+  each other (`oppositesKept`). So a complex is laid out whichever way it
+  is turned on the page and however the double bonds of its ligands are
+  written. A chelate's metal (two of its donors, any two of them, joined other
   than through it, whatever the order of its bonds) goes by its own rules.
   A palladium precatalyst's metal - Pd(II) bound through a benzene ring's
   carbon and an amine's nitrogen of one ligand, a phosphine of three

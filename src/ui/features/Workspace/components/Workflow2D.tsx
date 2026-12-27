@@ -65,7 +65,7 @@ import { cardHighOf, exitsOf, howOf, inputsOf, kindInfo, optionsOf, optionsTakin
 import { cardFrameOf, exitStart, wiresPass } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
-import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, goneRound, inputLead, NAME_DOWN, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
+import { CARD_H, CARD_W, checkGives, countRoom, framesHash, givesAt, HTML_DISTANCE, goneRound, inputLead, NAME_DOWN, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
 import { openTableWidth } from "../workflow/heldView";
 import { byOf, doerOf, inputsFor, installedFor, kindsOf, notReadyFor, optionsNeed, setName, stepOptions, takesNothingBy } from "../workflow/doers";
 import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "../workflow/diagramOptions";
@@ -79,7 +79,7 @@ import RunningClocks from "../pageGl/RunningClocks";
 import { FRAME_CURSOR, FRAME_PX, lookShaped, tabInside, tabStart } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { cardFace, cardLines, edgeColour, ofShares, shares, TONE, type CardFaceOf, type RunningClock } from "../pageGl/cardFace";
-import { dropOn, giveKey, portCount, portOfKey, portParts, SELECTION_PORT, sourcesSaid, type PortAt } from "../pageGl/ports";
+import { dropOn, giveKey, portCount, portOfKey, portParts, SELECTION_PORT, sourcesSaid, takeKey, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { devicePx, thinLine } from "../pageGl/units";
 import { stepToward, useEasedValues, useFaded } from "../pageGl/faded";
@@ -1294,6 +1294,18 @@ export default function Workflow2D() {
   );
   // sets and steps, each drawn as it is - and those just gone, as they last were, fading out; the steps' cards shut drawn by WebGL
   const faceList: CardFaceOf[] = [];
+  // (an input's port that several wires come into: the names of the sets they come from, in the order it takes them - flow `wiresInto`)
+  const wiredFrom = new Map(
+    steps.flatMap((s) => {
+      const ports = inputsFor(s.kind, byOf(s));
+      return ports.flatMap((p) => {
+        const sources = sourcesInto(flow, s.id, ports.length > 1 ? p.id : undefined);
+        return sources.length > 1 ? [[takeKey(s.id, p.id), sources.map((x) => setInfo.get(x.set.id)?.name ?? x.name)] as const] : [];
+      });
+    }),
+  );
+  // (how far each has its count, as it comes: a named one's name moves out of its way - look `countRoom`)
+  const countsIn = useEasedValues(new Map(steps.flatMap((s) => inputsFor(s.kind, byOf(s)).map((p) => [takeKey(s.id, p.id), wiredFrom.has(takeKey(s.id, p.id)) ? 1 : 0] as const))), DURATION.quick * 1000);
   const askedList: { step: number; x: number; y: number; waiting: readonly Waiting[]; answered: readonly Answered[]; of: number }[] = [];
   // (and of each step that failed or cannot run, why: said in the mark beside its card's top right corner - NotesMark3D)
   const whyList: { key: number; why: string; x: number; y: number }[] = [];
@@ -1364,6 +1376,7 @@ export default function Workflow2D() {
           stateTip: [line.clock ? "" : line.text, s.ran?.named].filter(Boolean).join("\n"),
           selected: selFlow.steps.has(s.id),
           inputs: inputs.length > 1 && !under ? inputs.map((p) => p.name) : [],
+          inputRooms: inputs.map((p) => (countsIn.get(takeKey(s.id, p.id)) ?? 0) * countRoom(Math.max(2, wiredFrom.get(takeKey(s.id, p.id))?.length ?? 0))),
           high: cardHighOf(s.kind) / PX,
         });
       }
@@ -1387,7 +1400,7 @@ export default function Workflow2D() {
             selected={selFlow.steps.has(s.id)}
             open={openStep === s.id}
             onClose={() => store.getState().setWorkflowView({ openStep: null, choosingAtoms: null })}
-            inputs={inputsFor(s.kind, byOf(s)).map((p) => ({ id: p.id, name: p.name, look: portLook("take", { step: s.id, port: p.id }) }))}
+            inputs={inputsFor(s.kind, byOf(s)).map((p) => ({ id: p.id, name: p.name, look: portLook("take", { step: s.id, port: p.id }), wires: wiredFrom.get(takeKey(s.id, p.id))?.length }))}
             optionList={takes}
             options={optionsOf(takes, own)}
             kinds={kindsOf(byOf(s)).map((k) => ({ kind: k, name: kindInfo(k).name }))}
@@ -1651,8 +1664,6 @@ export default function Workflow2D() {
   // its left, and each of its exits down its right - a wire drawn out of one drawn out of that exit's set; the selection's,
   // while it holds what a set may - each as large as a hand takes it (pageGl/ports)
   const portList: PortAt[] = [];
-  // (an input's port that several wires come into: the names of their sets, in order)
-  const wiredFrom = new Map<string, string[]>();
   // (a set's own port: a set the chemist made's - a step's result set gives from its exit's port on the card, below)
   for (const b of onPage) {
     const f = shownOf(b);
@@ -1669,10 +1680,7 @@ export default function Workflow2D() {
     const name = kindInfo(s.kind).name;
     ports.forEach((p, k) => {
       // (the opened card's own: on it, in its HTML - WebGL draws under the page's HTML)
-      if (s.id !== over && !underOpened({ x: s.x, y: s.y - portDown(k) })) portList.push({ key: `port:take:${s.id}:${p.id}`, x: s.x, y: s.y - portDown(k), ofPx: CARD_H / PX, label: ports.length > 1 ? `${p.name} into ${name}` : `Into ${name}` });
-      // (several wires into it: the sets they come from, in the order it takes them - flow `wiresInto`)
-      const sources = sourcesInto(flow, s.id, ports.length > 1 ? p.id : undefined);
-      if (sources.length > 1) wiredFrom.set(`port:take:${s.id}:${p.id}`, sources.map((x) => setInfo.get(x.set.id)?.name ?? x.name));
+      if (s.id !== over && !underOpened({ x: s.x, y: s.y - portDown(k) })) portList.push({ key: takeKey(s.id, p.id), x: s.x, y: s.y - portDown(k), ofPx: CARD_H / PX, ...(ports.length > 1 ? { label: `${p.name} into ${name}`, named: true } : { label: `Into ${name}` }) });
     });
     const exits = exitsOf(s.kind);
     exits.forEach((x, k) => {
@@ -1721,7 +1729,7 @@ export default function Workflow2D() {
     portRings.push(parts.ring);
     if (parts.region && !leaving) portRegions.push(parts.region);
     const from = wiredFrom.get(item.key);
-    const count = from && portCount(item, from.length, tone, opacity);
+    const count = from && portCount(item, from.length, tone, opacity * (countsIn.get(item.key) ?? 1));
     if (count) portCounts.push(count);
     if (from && !leaving && portPointed === item.key) portTip = { key: item.key, text: sourcesSaid(from), x: item.x, y: item.y, w: PORT_PAGE_PX * PX, h: PORT_PAGE_PX * PX };
     // (a PDF's compounds' ports: how many rows each gives now - "Compounds of paper.pdf · 37 structures", "To check · 3 structures")
@@ -1778,7 +1786,7 @@ export default function Workflow2D() {
   const leadInto = (s: WorkflowStep, port: string) => {
     const inputs = inputsOf(s.kind);
     const name = inputs.length > 1 ? inputs.find((p) => p.id === port)?.name : undefined;
-    return name ? { lead: inputLead(name) } : {};
+    return name ? { lead: inputLead(name, wiredFrom.get(takeKey(s.id, port))?.length) } : {};
   };
   /**
    * A press on a wire: a click selects it, as a click selects anything (docs/WORKFLOWS.md, *Wires*); Ctrl (⌘) with it adds it to the

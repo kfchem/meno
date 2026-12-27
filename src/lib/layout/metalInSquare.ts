@@ -106,13 +106,14 @@ function together(n: number, parts: readonly { out: Layout2D; atoms: readonly nu
 
 /**
  * `input` laid out with a tetrapyrrole's metal at the middle of its square, or null where it has none so bound. `layOut` lays out a
- * structure (engine `layout2D`); `touching` says which labels of a drawing the page would draw on a line or on another label, a place
- * each - by the atoms' places in the input.
+ * structure (engine `layout2D`); `touchingOf` says which labels of a drawing of a structure the page would draw on a line or on another
+ * label, a place each - by the atoms' places in the input. It is asked with the ring's bonds single, so that where its double ones happen
+ * to be written moves nothing.
  */
-export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) => Layout2D, touching: (out: Layout2D) => Iterable<string>): Layout2D | null {
+export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) => Layout2D, touchingOf: (input: LayoutInput, out: Layout2D) => Iterable<string>): Layout2D | null {
   const found = metalOfTetrapyrrole(input);
   if (!found) return null;
-  const { metal, ring, ns, joined, links } = found;
+  const { metal, ns, joined, links, own: ofRings } = found;
   const n = input.atoms.length;
   const near = input.atoms.map(() => [] as number[]);
   for (const { a, b } of input.bonds) {
@@ -120,6 +121,8 @@ export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) =>
     near[b].push(a);
   }
   const past = (a: number, b: number) => a === metal || b === metal;
+  const plain = { ...input, bonds: input.bonds.map((b) => (ofRings.has(b.a) && ofRings.has(b.b) && b.order === 2 ? { a: b.a, b: b.b, order: 1 } : b)) };
+  const touching = (out: Layout2D) => touchingOf(plain, out);
   // (every other thing the metal holds, each apart; one the ring itself holds as well - a strap's donor - stays where the ring's drawing has it)
   const bound = near[metal].filter((a) => !ns.includes(a));
   const ofRing = new Set(reached(near, ns[0], past));
@@ -144,8 +147,7 @@ export function metalInSquare(input: LayoutInput, layOut: (part: LayoutInput) =>
   let held: number | null = null;
   if (carried.length === 1) {
     [base.x[metal], base.y[metal]] = [middle.x, middle.y];
-    const pyrroles = perceive(partInput(input, rest)).rings.map((r) => r.map((a) => rest[a])).filter((r) => r.length === 5 && ns.some((a) => r.includes(a)));
-    const brought = tailToMetal(input, near, metal, carried[0], new Set([...ring, ...pyrroles.flat()]), base, [metal, ...rest], touching);
+    const brought = tailToMetal(input, near, metal, carried[0], ofRings, base, [metal, ...rest], touching);
     if (brought) {
       base = brought;
       held = ownMath.atan2(base.y[carried[0]] - middle.y, base.x[carried[0]] - middle.x);

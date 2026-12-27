@@ -285,6 +285,9 @@ export function piSystems(part: Model, drawing: ReturnType<typeof drawingOf>): M
   return pi;
 }
 
+/** Within how many degrees, all four bonds together, a metal lies as near to the X as to the upright cross: read as the X (`fourForms`), and so laid out. */
+const FORM_TIE = 1e-6;
+
 /**
  * The metals of `part` with four bonds, by their places in it, each kept as drawn - an upright cross or an X, whichever its bonds lie nearer
  * to: Clean-up never turns one into the other, for any metal (docs/LAYOUT-2D.md, *At an atom in no ring*).
@@ -323,7 +326,8 @@ export function fourForms(part: Model, drawing = drawingOf(part), bondsOf = bond
         const t = (ownMath.atan2(o.y - a.y, o.x - a.x) * 180) / Math.PI - offset;
         return sum + Math.abs(t - step * Math.round(t / step));
       }, 0);
-    fourForm.set(i, off(45, 90) < off(0, onSteps ? 30 : 90) ? "x" : "cross");
+    // (as near to either: the X, whatever a rounding says - three donors a right angle apart 15 degrees off it, the fourth on the cross)
+    fourForm.set(i, off(45, 90) < off(0, onSteps ? 30 : 90) + FORM_TIE ? "x" : "cross");
   });
   return fourForm;
 }
@@ -601,8 +605,8 @@ export function* relayingFrom(model: Model, part: Model, job: LayoutJob, given: 
     // (one its text gives the arrangement of, surely square planar, is as well drawn as the upright cross, which states its pairs there too:
     //  whether they are the text's is asked of the drawing, chem/fromSmiles `marksKept`)
     const eitherWay = !!job.arranged?.has(ids[i]) && !!squarePlanarMetal(read().view, read().at(i), donorValence, true)?.sure;
-    if (a.fourForm === "x" && off(0) <= off(45) && !eitherWay) throw new Error(`the ${a.el} drawn as an X could not be laid out as one, so nothing was moved`);
-    if (a.fourForm === "cross" && off(45) < off(0)) throw new Error(`the ${a.el} drawn as an upright cross could not be laid out as one, so nothing was moved`);
+    if (a.fourForm === "x" && off(0) < off(45) - FORM_TIE && !eitherWay) throw new Error(`the ${a.el} drawn as an X could not be laid out as one, so nothing was moved`);
+    if (a.fourForm === "cross" && off(45) < off(0) + FORM_TIE) throw new Error(`the ${a.el} drawn as an upright cross could not be laid out as one, so nothing was moved`);
   }
   // at the style's bond length, whatever the drawing's was - a structure put
   // down too large or too small, read from a figure at a wrong scale, comes
@@ -1776,10 +1780,12 @@ export function oppositesKept(
     const slotOrder = donors.map((_, i) => i).sort((p, q) => angleOf(p) - angleOf(q));
     const slotAngle = slotOrder.map(angleOf);
     const slotOf = donors.map((_, i) => slotOrder.indexOf(i));
+    // (of four, 30 degrees off is within, whatever a rounding says: beside a large carbene the layout sets two of them that far off their line)
+    const plainly = Math.PI / 6 + (n === 4 ? 1e-6 : 0);
     const opposite = slotAngle.map((a, s) => {
       let t = -1;
       slotAngle.forEach((b, u) => {
-        if (u !== s && offOf(a, b) < Math.PI / 6 && (t < 0 || offOf(a, b) < offOf(a, slotAngle[t]))) t = u;
+        if (u !== s && offOf(a, b) < plainly && (t < 0 || offOf(a, b) < offOf(a, slotAngle[t]))) t = u;
       });
       return t;
     });

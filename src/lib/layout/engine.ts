@@ -45,6 +45,8 @@ import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
 import { metalInSquare } from "./metalInSquare";
 import { metalOfTetrapyrrole, nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
+import { inOneForm } from "./oneForm";
+import { tetrapyrroleGroups } from "./tetrapyrroleGroups";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
@@ -68,7 +70,7 @@ import type { Point } from "./geometry";
 import { drawingText } from "./sameDrawing";
 import { drawnOf, misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
 import { atomClasses, byStructure, canonicalRanks } from "./ranks";
-import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
+import { restored, symmetryOrbits } from "./canonical";
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { skeletonsIn, skeletonsLaid } from "./skeletonFrame";
@@ -166,7 +168,7 @@ export function layout2DFirst(input: LayoutInput): Layout2D | null {
     laidOutBefore.set(key, laid);
     return finished(input, given, laid, to);
   }
-  const round = metalInSquare(own, layout2D, (out) => labelsNear(own, perceive(own), out, LABEL_CLEARANCE, readingsOf(own, perceive(own), out)));
+  const round = metalInSquare(own, layout2D, (of, out) => labelsNear(of, perceive(of), out, LABEL_CLEARANCE, readingsOf(of, perceive(of), out)));
   if (round) {
     kept(key, round);
     return finished(input, given, round, to);
@@ -496,10 +498,9 @@ function carbonylsLaidOut(own: LayoutInput, drawn: Layout2D, again: () => Layout
   return laid;
 }
 
-/** `input` with its atoms in the molecule's own order (`layout2D`): the order, the molecule so, and it written as a key. */
+/** `input` with its atoms in the molecule's own order (`layout2D`), the double bonds of its aromatic rings in one form (./oneForm): the order, the molecule so, and it written as a key. */
 function ownOrder(input: LayoutInput): { to: number[]; own: LayoutInput; key: string } {
-  const to = walkOrder(input, canonicalOrderRanks(input));
-  const own = reordered(input, to);
+  const { to, own } = inOneForm(input);
   return { to, own, key: JSON.stringify(own) };
 }
 
@@ -580,9 +581,29 @@ function finished(input: LayoutInput, given: string, laid: Layout2D, to: number[
   return out;
 }
 
-/** A drawing as it finally stands: its chelates opened, its groups on their spokes, and its labels read as `withLabelsRead` reads them. */
+/**
+ * A drawing as it finally stands: its axes marked on single bonds of `input`, its chelates opened, its groups on their spokes, and its
+ * labels read as `withLabelsRead` reads them.
+ */
 function asItStands(input: LayoutInput, laid: Layout2D): Layout2D {
-  return withLabelsRead(input, chelatesOpened(input, onSpokes(input, laid)));
+  return withLabelsRead(input, chelatesOpened(input, onSpokes(input, axesOnSingle(input, laid))));
+}
+
+/**
+ * `laid` with the wedge of each axis on a single bond of `input`: laid out with its double bonds in one form (./oneForm), a biaryl's wedge
+ * can lie on a ring bond that is a double one as `input` has them, where no wedge can be drawn; it goes on the end's other ring bond.
+ */
+function axesOnSingle(input: LayoutInput, laid: Layout2D): Layout2D {
+  if (!input.axes?.length) return laid;
+  const mol = perceive(input);
+  const doubled = new Set(laid.wedges.filter((w) => w.to >= 0 && orderOf(mol, w.from, w.to) !== 1));
+  if (!doubled.size) return laid;
+  const pos = new Map(laid.x.map((x, a) => [a, { x, y: laid.y[a] }]));
+  const wedges = laid.wedges.flatMap((w) => {
+    const axis = doubled.has(w) ? input.axes!.find((x) => x.atoms.includes(w.from) && !x.atoms.includes(w.to)) : undefined;
+    return axis ? (axisWedge(mol, pos, axis) ?? []) : w;
+  });
+  return { ...laid, wedges };
 }
 
 /**
@@ -2644,6 +2665,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         turnSide(best.pos, piece, middle, tetrapyrroleUpright(mol, piece, tetrapyrrole, at));
       }
       tetrapyrroleChains(mol, piece, best.pos, middle);
+      // (and each shorter group the way it reads, `tetrapyrroleGroups`)
+      if (!piece.some((a) => solid[a])) tetrapyrroleGroups(mol, piece, tetrapyrrole, best.pos, middle, TETRAPYRROLE_CHAIN);
     }
     // a crown stood on a mirror line, and a bare ring of twelve or fourteen as its preferred outline stands (`ringStood`)
     const stood = lift || fixed(piece) ? null : ringStood(mol, piece, (a) => best.pos.get(a)!);
@@ -4441,24 +4464,22 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
   if (octahedronUpright(mol, piece, pos)) return;
   // (a metal the chemist drew as the X: the piece turned so that its four bonds lie on the diagonals exactly - its ligands' rings
   // set off the lattice as they come, a pyridine's, a phosphine's phenyls - whatever way it was grown; the X is what was drawn)
-  const held = piece.find((a) => mol.fourForm.get(a) === "x" && mol.neighbours[a].length === 4 && isMetal(mol.el[a]));
+  const four = (form: "x" | "cross") => piece.filter((a) => mol.fourForm.get(a) === form && mol.neighbours[a].length === 4 && isMetal(mol.el[a]));
+  const held = four("x")[0];
   if (held != null) {
-    const c = ref.get(held)!;
-    const offs = mol.neighbours[held].map((v) => {
-      const q = ref.get(v)!;
-      const u = ownMath.atan2(q.y - c.y, q.x - c.x) - Math.PI / 4;
-      return u - (Math.PI / 2) * Math.round(u / (Math.PI / 2));
-    });
-    // (the four a right angle apart as grown: their mean is the turn off the X)
-    const turn = offs.reduce((s, u) => s + u, 0) / offs.length;
-    if (Math.abs(turn) < 1e-9) return;
-    const cs = ownMath.cos(-turn);
-    const sn = ownMath.sin(-turn);
-    for (const a of piece) {
-      const p = pos.get(a)!;
-      pos.set(a, { x: p.x * cs - p.y * sn, y: p.x * sn + p.y * cs });
-    }
+    turnBack(piece, pos, offForm(mol, held, pos, Math.PI / 4));
     return;
+  }
+  // (and one drawn upright, grown a step or two of the lattice round from it - large ligands leave no other room: turned those steps back,
+  // its rings on the lattice as they were. Not one bound to a pi system's centre or to another metal, whose cross stands on any step)
+  const [upright, another] = four("cross");
+  if (upright != null && another == null && !mol.neighbours[upright].some((v) => mol.el[v] === "*" || isMetal(mol.el[v]))) {
+    const turn = offForm(mol, upright, pos, 0);
+    const steps = Math.round(turn / (Math.PI / 6));
+    if (steps && Math.abs(turn - (steps * Math.PI) / 6) < rad(0.5)) {
+      turnBack(piece, pos, turn);
+      return;
+    }
   }
   const onLattice = (r: readonly number[]) =>
     r.every((a, i) => {
@@ -4540,6 +4561,31 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
     const p = pos.get(a)!;
     pos.set(a, { x: p.x * c - p.y * sn, y: p.x * sn + p.y * c });
   }
+}
+
+/** `piece` turned back by `turn` about the page's origin. */
+function turnBack(piece: readonly number[], pos: Grown, turn: number): void {
+  if (Math.abs(turn) < 1e-9) return;
+  const cs = ownMath.cos(-turn);
+  const sn = ownMath.sin(-turn);
+  for (const a of piece) {
+    const p = pos.get(a)!;
+    pos.set(a, { x: p.x * cs - p.y * sn, y: p.x * sn + p.y * cs });
+  }
+}
+
+/**
+ * How far a metal's four bonds, as they are drawn in `pos`, are turned off the form that has one of them at `from`: the X's diagonals or the
+ * upright cross's axes. It is what the most of them are off, so that those lie on the form exactly: all four, a right angle apart as they are
+ * grown, or three beside a large carbene, where two donors stand 30 degrees nearer to each other. A mean of the four is no such turn: the
+ * fourth is then halfway between two lines of the form, 45 degrees off either, and which of the two it is taken from is a rounding's to say.
+ */
+function offForm(mol: Molecule, metal: number, pos: Grown, from: number): number {
+  const c = pos.get(metal)!;
+  const ways = mol.neighbours[metal].map((v) => angleOf(sub(pos.get(v)!, c)) - from);
+  const off = (t: number) => t - (Math.PI / 2) * Math.round(t / (Math.PI / 2) - 1e-6);
+  const left = (turn: number) => ways.reduce((s, t) => s + Math.abs(off(t - turn)), 0);
+  return ways.map(off).reduce((best, t) => (left(t) < left(best) - 1e-6 || (left(t) < left(best) + 1e-6 && Math.abs(t) < Math.abs(best) - 1e-6) ? t : best));
 }
 
 /** How far from 60 degrees apart a six-bond metal's neighbours may stand and still be three lines through it, as laid out. */

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { COLORS } from "../../../theme/colors";
 import { CURSORS } from "../../../theme/cursors";
-import { dropOn, giveKey, portColours, portControl, portCount, portOfKey, portParts, sourcesSaid } from "./ports";
+import { dropOn, giveKey, portColours, portControl, portCount, portOfKey, portParts, sourcesSaid, takeKey } from "./ports";
+import { inputsOf, KINDS } from "../workflow/kinds";
+import { COUNT_PX, countRoom, INPUT_NAME_OUT, inputLead, portDown, PX } from "../workflow/look";
+import { cardFace } from "./cardFace";
+import { textWidth } from "./texts";
 import { controlSize } from "./units";
 
 describe("a workflow's port as WebGL draws it", () => {
@@ -72,6 +76,32 @@ describe("an input several wires come into", () => {
     expect(at).toMatchObject({ key: "port:take:4:in:count", text: "3", anchor: "end", sizePx: 9, color: portColours(0).line });
     expect([at.x < port.x, at.y > port.y]).toEqual([true, true]);
     expect(portCount(port, 2, 2, 0.5)).toMatchObject({ color: portColours(2).line, opacity: 0.5 });
+  });
+
+  it("stands clear of the input's name and of the wires, for every step that names its inputs, a plugin's too, for two wires and for a dozen", () => {
+    let named = 0;
+    for (const { kind } of KINDS) {
+      const inputs = inputsOf(kind);
+      if (inputs.length < 2) continue;
+      const names = inputs.map((p) => p.name);
+      for (const wires of [2, 12]) {
+        const face = cardFace({ key: "step:4", x: 0, y: 0, icon: "", who: "", summary: "", state: { text: "", tone: "quiet" }, selected: false, inputs: names, inputRooms: names.map(() => countRoom(wires)) });
+        names.forEach((name, k) => {
+          const at = portCount({ key: takeKey(4, inputs[k].id), x: 0, y: -portDown(k), label: "", named: true }, wires, 0)!;
+          const word = face.texts.find((t) => t.key === `step:4:input:${k}`)!;
+          // (both end where they stand and are written about their middle, in page px: alike at every zoom)
+          expect([word.text, word.anchor, at.anchor, at.baseline, at.y]).toEqual([name, "end", "end", "middle", word.y]);
+          const starts = at.x - textWidth(String(wires), COUNT_PX, 500) * PX;
+          expect(starts - word.x, `${kind}: ${name}`).toBeGreaterThanOrEqual(2.9 * PX);
+          expect(at.x).toBeCloseTo(-INPUT_NAME_OUT * PX, 6);
+          // (level under both, 2 px past the name's start; the figures 3.2 px either side of their middle, half a port's step off each wire)
+          expect(inputLead(name, wires)).toBeGreaterThanOrEqual(-word.x + (textWidth(name, 10) + 1.9) * PX);
+          names.forEach((_, j) => expect(Math.abs(at.y + portDown(j))).toBeGreaterThan(5 * PX));
+          named++;
+        });
+      }
+    }
+    expect(named).toBeGreaterThan(30);
   });
 
   it("lists, pointed at, the sets wired in, numbered in the order it takes them", () => {

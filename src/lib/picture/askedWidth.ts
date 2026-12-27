@@ -67,11 +67,14 @@ export function namedSaid(typefaces: readonly string[]): string | null {
   return `The SVG only names ${one ? last : `${typefaces.slice(0, -1).join(", ")} and ${last}`}: on a computer without ${one ? "it, its" : "them, their"} words are drawn in another typeface.`;
 }
 
-/** What is said of a drawing's width before it is written: as drawn, or made as wide as asked, with what its bonds, letters and lines come to. */
+/**
+ * What is said of a drawing's width before it is written: as drawn - and, where it is narrower than the width asked, that this is the most
+ * it may be, since it is never enlarged - or made as wide as asked, with what its bonds, letters and lines come to.
+ */
 export function widthSaid(d: PictureDrawn, askedMm: number | null): string {
   const mm = mmOfPx(d.width);
   const k = factorFor(askedMm, mm);
-  if (k === 1) return `As drawn: ${said(mm)} mm wide.`;
+  if (k === 1) return `As drawn: ${said(mm)} mm wide.${askedMm != null && said(askedMm) !== said(mm) ? ` ${said(askedMm)} mm is the most.` : ""}`;
   const sizes = [
     ...(d.bond != null ? [`bonds ${said(d.bond * k)} pt`] : []),
     ...(d.letters != null ? [`letters ${said(d.letters * k)} pt`] : []),

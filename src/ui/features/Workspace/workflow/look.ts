@@ -4,6 +4,7 @@
  * as all on the page does. The specification's sizes are in pixels at the
  * zoom a canvas opens at in the default style; `PX` is one of them.
  */
+import { textWidth } from "../render/frameWords";
 import { PAGE_PX } from "../utils/pageScale";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 
@@ -97,12 +98,19 @@ export const CARD_PORTS = 3;
  * Its ports, its wires and fitting the page keep to it as to `CARD_H`.
  */
 export const cardHigh = (ports: number) => CARD_H + Math.max(0, ports - CARD_PORTS) * PORT_STEP;
+/** How far out from its card an input's name ends, where the card names its inputs (more than one), in page px. */
+export const INPUT_NAME_OUT = 8;
+/** How large the count of the wires into an input is written, where two or more come in (pageGl/ports `portCount`), in page px. */
+export const COUNT_PX = 9;
+/** How much further out an input's name ends where `wires` come into it, in page px: past their count, which stands between the name and the card - its figures, 6 px each at most - and 3 px more. */
+export const countRoom = (wires: number) => (wires > 1 ? 6 * String(wires).length + 3 : 0);
 /**
  * How far to the left of its input a wire comes in level, where the card
  * names its inputs (more than one, StepCard): past the name - 10 px
- * letters, 6 px each at most, 8 px out from the card - and 4 px more.
+ * letters, 6 px each at most - and 4 px more; and where that is short of
+ * a name with the count of its `wires` beside it, 2 px past those.
  */
-export const inputLead = (name: string) => (8 + 6 * name.length + 4) * PX;
+export const inputLead = (name: string, wires = 1) => Math.max(INPUT_NAME_OUT + 6 * name.length + 4, INPUT_NAME_OUT + countRoom(wires) + textWidth(name, 10) + 2) * PX;
 /** How large a port is on the page, in page pixels. */
 export const PORT_PAGE_PX = 9;
 /** The most a port may be, as a share of its set's or its card's height, on the page. */
