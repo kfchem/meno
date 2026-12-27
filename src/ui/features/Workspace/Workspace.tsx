@@ -81,6 +81,7 @@ import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import { leftOutOfFileSaid, saidOnCard } from "./utils/leftOutOfFile";
+import { sdRecordsSaid } from "./utils/sdRecords";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
@@ -197,7 +198,7 @@ import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedAtMenu, askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
-import { exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
+import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
 import { registerOutside } from "./conversation/outside";
 import { useReadings } from "../../../lib/calc/readings";
@@ -2755,8 +2756,9 @@ function WorkspaceContent({
               const state = store.getState();
               return skeletonsWritten(carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id)), marked);
             }}
-            said={(id) => [
-              // (what is chosen and has no room in this kind of file first; then what the file does not say of what it holds)
+            said={(id, values) => [
+              // (how many records an SD file has first; what is chosen and has no room in this kind of file; then what the file does not say of what it holds)
+              ...(id === "sdf" ? sdRecordsSaid(exporting.part.part, () => exportedDrawn(store.getState(), exporting.part.part), values.frames === "all") : []),
               ...leftOutOfFileSaid(exporting.writers.find((w) => w.id === id)!, exporting.part.part),
               ...(id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : []),
             ]}

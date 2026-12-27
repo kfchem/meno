@@ -68,7 +68,7 @@ import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
 import { comingIntoView } from "../../utils/appear";
 import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
-import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
+import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, asItStood, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { beside3dSaid } from "../../workflow/beside3d";
 import { toMeasure } from "../../workflow/copies";
 import { formsGiven } from "../../workflow/forms";
@@ -306,8 +306,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * entries, then what landed on Again - put in *This pass*, each with its pass, its count of times round and its variable's value;
    * then the steps it holds run, each after those inside it takes from; then what landed on Done added to *Out*, and what landed on
    * Again started from as *Each pass starts* says, for the next. It ends with its last pass - as many as it makes, or none gone round
-   * again - or with Stop, the steps running finishing first and no next pass started; what was still going round when the passes ran
-   * out leaves by *Out*, marked so, and its line says how many.
+   * again - or with Stop, the steps running finishing first and no next pass started: a pass whose every step ran well all the same
+   * counts as any does, and one broken off between two gives nothing; what was still going round when the passes ran out, or were
+   * stopped, leaves by *Out*, marked so, and its line says how many.
    */
   async function runRepeat(id: number, at: number): Promise<void> {
     // (nobody is there to be given it: its page gone before it began)
@@ -348,6 +349,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     let broken: string | null = null;
     // (a step inside stopped by hand: it goes no further, and has not failed)
     let halted = false;
+    // (whether every step inside ran well in the pass under way: it is whole then, stopped meanwhile or not)
+    let whole = false;
     menoStops.delete(id);
     /** Whether it is to make no more passes: stopped, or its page gone (`leaveSteps`). */
     const over = () => pageGone || menoStops.has(id);
@@ -365,6 +368,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       // (the pass under way, said on its card, its tab and Out - Stop pressed meanwhile kept - and the steps inside waiting for their turn in it)
       set((prev) => ({ ...prev, repeatPasses: { ...prev.repeatPasses, [id]: { pass, was: passWas, left: inner, ...(r.repeat !== "until" ? { of: r.passes } : {}), ...(prev.repeatPasses[id]?.stopping ? { stopping: true as const } : {}) } } }));
       comingIntoView(() => doc.amend((x) => (stepOf(x, id) ? fillExit(x, stepOf(x, id)!, THIS_PASS, go, holds, undefined, w) : x), { unsaved: true }));
+      let toRun = inner.length;
       for (const s of inner) {
         if (over() || !stepOf(doc.getState(), s)) break;
         await runOnce(s);
@@ -379,11 +383,13 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           broken = `${kindInfo(stepOf(doc.getState(), s)!.kind).name} failed in pass ${pass}: ${ran.said}`;
           break;
         }
+        if (ran?.ok) toRun -= 1;
       }
-      if (over() || broken || halted) break;
+      whole = toRun === 0;
+      if (broken || halted || (over() && !whole)) break;
       out.push(...landed("done"));
       again = landed("again");
-      if (lastPass(r, pass, again.length)) break;
+      if (over() || lastPass(r, pass, again.length)) break;
       current = startsFrom(again, r.starts, cameIn);
     }
     const stopped = over() || halted;
@@ -400,7 +406,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const passes = `${pass} ${pass === 1 ? "pass" : "passes"}`;
     // (stopped before its passes gave anything: nothing comes in, as of any step stopped - what the run before gave stays in Out, its card saying whose it is)
     const nothing = stopped && !out.length;
-    const ends = halted ? `Stopped in pass ${pass}` : `Stopped after ${passes}`;
+    const ends = whole ? `Stopped after ${passes}` : `Stopped in pass ${pass}`;
     if (nothing) {
       return void edit("run step", (x) => {
         const s = stepOf(x, id);
@@ -411,7 +417,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     // (what leaves by Out seen as what came into In, where it passed through unmoved: its room made for it so turned, then turned - as
     //  any step's results are, workflow/run `viewKept`)
     const turns3d = get().turns3d;
-    const outTurns = viewKeptOrFirst(out, setEntries(input.molecules, holds), (e) => (e.from != null ? turns3d[e.from] : undefined));
+    const outTurns = viewKeptOrFirst(out, setEntries(input.molecules, holds), (e) => (e.from != null ? turns3d[e.from] : undefined), stoodOf(doc.getState(), id, out));
     const before = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
     edit("add results", (x) => {
       const s = stepOf(x, id);
@@ -1091,29 +1097,39 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   /**
    * How a step's results are first turned: where they are what came in worked out, each laid over what it was worked out from, turned as
    * that is (workflow/run `laidOver`); where the step passed them through, its atoms where they were, turned as the molecule each came from
-   * is (`viewKept`) - one a step moved or made seen as it is first seen, along its principal axes (workflow/run `seenAs`).
+   * is (`viewKept`) - one a step moved or made seen as it is first seen, along its principal axes (workflow/run `seenAs`), and, given
+   * again just so, as it stands on the page, turned by hand maybe (`asItStood`).
    */
   function turnsFor(d: WorkspaceDocument, id: number, kind: StepKind, results: RunResults): (Turn3D | undefined)[] | undefined {
     // (every one its exits give - those it made, those it set aside: the turns of all, in the order they are put down)
     const all = moleculesKept(results);
     const input = inputOf(d, id);
-    if (!input || input.holds === "structures" || results.holds === "conformers") return seenAs(all);
+    if (!input || input.holds === "structures" || results.holds === "conformers") return seenAs(all, undefined, stoodOf(d, id, all));
     const turns = get().turns3d;
     const entries = setEntries(input.molecules, input.holds);
     const turnOf = (e: SetEntry) => (e.from != null ? turns[e.from] : undefined);
-    return LAID_OVER.includes(kind) ? seenAs(all, laidOver(all, entries, turnOf)) : viewKeptOrFirst(all, entries, turnOf);
+    const stood = stoodOf(d, id, all);
+    return LAID_OVER.includes(kind) ? seenAs(all, laidOver(all, entries, turnOf), stood) : viewKeptOrFirst(all, entries, turnOf, stood);
   }
 
   /**
    * How the results of a step of Meno's own are first turned: each the step passed through, its atoms where they were in what came in (as
    * `d` has it), as the molecule it came from is (workflow/run `viewKept`) - face-on one card before, face-on in the next - and any other
-   * as it is first seen.
+   * as it stands on the page, given again just so (`asItStood`), else as it is first seen.
    */
   function turnsKept(d: WorkspaceDocument, id: number, _kind: StepKind, results: RunResults): (Turn3D | undefined)[] | undefined {
     const input = inputOf(d, id);
-    if (!input || input.holds === "structures") return undefined;
+    const all = moleculesKept(results);
+    const stood = stoodOf(d, id, all);
+    if (!input || input.holds === "structures") return stood.some(Boolean) ? stood.map((s) => s?.turn) : undefined;
     const turns = get().turns3d;
-    return viewKeptOrFirst(moleculesKept(results), setEntries(input.molecules, input.holds), (e) => (e.from != null ? turns[e.from] : undefined));
+    return viewKeptOrFirst(all, setEntries(input.molecules, input.holds), (e) => (e.from != null ? turns[e.from] : undefined), stood);
+  }
+
+  /** Of each of `all` step `id` gives, how it is turned on the page where it stands there already (workflow/run `asItStood`). */
+  function stoodOf(d: WorkspaceDocument, id: number, all: Parameters<typeof asItStood>[2]) {
+    const turns = get().turns3d;
+    return asItStood(d, id, all, (m) => turns[m]);
   }
 
   /** Molecules new on the page - none of `before` - turned as the set each was put down in was laid out for them (`WorkflowSet.turned`): what is seen is what its frame was made round. */

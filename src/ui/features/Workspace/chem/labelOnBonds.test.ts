@@ -380,6 +380,41 @@ describe("typed on an atom", () => {
     }
   });
 
+  it("what is said of a label goes once it is no longer so: read with what is typed beside it, drawn on, written anew, undone or deleted - and stays through any other edit", () => {
+    // (a phosphine on a borane is the compound Me3P-BH3, no + set: known by hand)
+    const phosphine = () => {
+      const p = page(chain("C", "C"));
+      p.s().writeLabel([1], "Me3P");
+      expect(said()).toEqual(["Kept as words: Me3P takes this bond only as Me3P+: it is kept as words until its + is set. Undo brings the carbon back."]);
+      return p;
+    };
+    const borane = phosphine();
+    borane.s().writeLabel([2], "BH3");
+    expect([said(), formulaOf(borane.s().model)]).toEqual([[], "C3H12BP"]);
+    const mended: ((p: ReturnType<typeof page>) => unknown)[] = [
+      (p) => p.s().writeLabel([1], "+"),
+      (p) => p.doc.undo(),
+      (p) => p.s().writeLabel([1], "Me"),
+      // (made another that is words alike, by what says nothing here of it)
+      (p) => p.doc.edit("relabel", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.el === "Me3P" ? { ...a, el: "Et3P" } : a)) } })),
+    ];
+    for (const mend of mended) {
+      const p = phosphine();
+      mend(p);
+      expect(said()).toEqual([]);
+    }
+    const alone = phosphine();
+    alone.s().connectAtoms(2, alone.s().addAtom(9, 9)!, 1);
+    expect(said()).toHaveLength(1);
+    // (and a group that lacks a bond, once it is drawn)
+    const { s } = page(chain("C", "C", "C"));
+    s().writeLabel([3], "NMe");
+    s().addAtom(9, 9);
+    expect(said()).toEqual([expect.stringMatching(/^One bond too few: NMe /)]);
+    s().addAtomBonded(3, 3.9, 0.75);
+    expect(said()).toEqual([]);
+  });
+
   it("on an atom with no bond it is the molecule, nothing said; a bond drawn to it makes it words, and that is said", () => {
     const { s, doc } = page({ atoms: [atom(1, "C", 0, 0), atom(2, "C", 1.3, 0.75), atom(3, "C", 4, 0)], bonds: [tie(11, 1, 2)] });
     s().writeLabel([3], "MeOH");

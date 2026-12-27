@@ -101,7 +101,7 @@ export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number, b
  * its neighbour deleted, and NMe, which is read and lacks a bond. Null where none has become so. A label is read by its own atom, its
  * bonds and what they go to: only those are asked that have another of these now, so that a page of 500 labels is typed on as an empty one.
  */
-export function madeWords(before: Pick<Model, "atoms" | "bonds">, after: Pick<Model, "atoms" | "bonds">): { label: string; as: Exclude<Words, "nothing"> | Short } | null {
+export function madeWords(before: Pick<Model, "atoms" | "bonds">, after: Pick<Model, "atoms" | "bonds">): { atom: number; label: string; as: Exclude<Words, "nothing"> | Short } | null {
   const was = new Map(before.atoms.map((a) => [a.id, a]));
   const changed = new Set(after.atoms.flatMap((a) => (was.get(a.id) === a ? [] : [a.id])));
   const asked = new Set(changed);
@@ -116,17 +116,17 @@ export function madeWords(before: Pick<Model, "atoms" | "bonds">, after: Pick<Mo
   for (const x of after.atoms) {
     if (!asked.has(x.id) || x.abbrev || isElementSymbol(x.el) || was.get(x.id)?.el !== x.el) continue;
     const as = keptAsWords(after, x.id, now) ?? shortLabel(after, x.id, now);
-    if (as && as !== "nothing" && !keptAsWords(before, x.id, then) && !shortLabel(before, x.id, then)) return { label: labelTextOf(x), as };
+    if (as && as !== "nothing" && !keptAsWords(before, x.id, then) && !shortLabel(before, x.id, then)) return { atom: x.id, label: labelTextOf(x), as };
   }
   return null;
 }
 
 /** The first of these atoms, put down with the bonds they were copied with, whose label has fewer than it takes: CHOH or NMe cut from one of its two. */
-export function cutShort(model: Pick<Model, "atoms" | "bonds">, ids: Iterable<number>): { label: string; as: Exclude<Words, "nothing"> | Short } | null {
+export function cutShort(model: Pick<Model, "atoms" | "bonds">, ids: Iterable<number>): { atom: number; label: string; as: Exclude<Words, "nothing"> | Short } | null {
   const beside = standingBeside(model);
   for (const id of ids) {
     const as = keptAsWords(model, id, beside) ?? shortLabel(model, id, beside);
-    if (as && typeof as === "object") return { label: labelTextOf(model.atoms.find((a) => a.id === id)!), as };
+    if (as && typeof as === "object") return { atom: id, label: labelTextOf(model.atoms.find((a) => a.id === id)!), as };
   }
   return null;
 }

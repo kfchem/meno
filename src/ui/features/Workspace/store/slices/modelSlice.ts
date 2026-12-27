@@ -1,7 +1,7 @@
 import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
 import { sayOfWorkspace } from "../../../../notices";
-import { cutShort, madeWords, wordsHead, wordsSaid } from "../../chem/keptAsWords";
+import { cutShort, madeWords, wordsSaid } from "../../chem/keptAsWords";
 import { tieRenumbered, wordsNotCutFreed, namesAtoms } from "../../utils/tiedCaptions";
 import { paperNumbered } from "../../utils/compoundNumbers";
 import { tiedAgain } from "../../utils/mentions";
@@ -88,6 +88,7 @@ import { workspace3dOf } from "../../../../../lib/chem/workspaceStyle3d";
 import { firstTurn } from "../../utils/firstTurn";
 import { noteTurns } from "../turnJournal";
 import { fischerCentres, fischerWedges } from "../../utils/fischer";
+import { sayWords } from "../../utils/noticeWhile";
 import { byItsAtoms, hasSteps, leftNamed, placedAgain, putInPlace, slideCut, slideReplaced, slideStepsSettled, standsOn, stepsNotPastedSaid, stepsWithout, thingBack, thingLists, thingOpened } from "../../presenting/slideSteps";
 import { freeOrbitals } from "../../../../../lib/chem/relation";
 
@@ -291,7 +292,7 @@ function editBonds(doc: DocumentStore<WorkspaceDocument>, name: string, edit: (d
   const made = done && madeWords(before, doc.getState().model);
   if (made) {
     const text = `${wordsSaid(made.label, made.as, { has: how === "charged" ? "this atom has" : "now has", on: how === "drawn" ? "a" : "this" })} ${UNDO[how]}`;
-    sayOfWorkspace({ id: "label-read-as-nothing", title: wordsHead(made.as), text });
+    sayWords(doc, made.atom, made.as, text);
   }
   return !!done;
 }
@@ -1322,7 +1323,7 @@ export const createModelSlice = (
     if (without) sayOfWorkspace({ id: "slide-steps-lost", ...stepsNotPastedSaid(without) });
     // (a label cut from one of its two bonds - CHOH, NMe - said, as it is where that bond is deleted: chem/keptAsWords)
     const cut = next.atoms.length ? cutShort(doc.getState().model, idOf.values()) : null;
-    if (cut) sayOfWorkspace({ id: "label-read-as-nothing", title: wordsHead(cut.as), text: wordsSaid(cut.label, cut.as) });
+    if (cut) sayWords(doc, cut.atom, cut.as, wordsSaid(cut.label, cut.as));
     // (a stack of drawings pasted showing the record it showed: utils/stacks)
     const recordsShown = { ...get().recordsShown, ...recordsShownAdded(next.atoms, doc.getState().model, (id) => idOf.get(id)) };
     const model = shownModel(get().fullModel, recordsShown);

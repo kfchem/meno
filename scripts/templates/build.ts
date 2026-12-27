@@ -5,6 +5,7 @@
  */
 import { menoFileBytes } from "../../src/lib/doc/menoFile";
 import { NOMINAL_BOND_LENGTH as L } from "../../src/lib/chem/acs";
+import { least } from "../../src/lib/chem/lists";
 import { addCaption, createWorkspaceDocument, emptyWorkspaceDocument, type WorkspaceDocument } from "../../src/ui/features/Workspace/document";
 import { connectStoreToDocument, createEditorStore } from "../../src/ui/features/Workspace/store";
 import { workspaceText } from "../../src/ui/features/Workspace/utils/workspace";
@@ -12,6 +13,7 @@ import { resultOf } from "../../src/ui/features/Workspace/workflow/flow";
 import { exitsOf } from "../../src/ui/features/Workspace/workflow/kinds";
 import { CARD_H, CARD_W, GAP } from "../../src/ui/features/Workspace/workflow/look";
 import { addSet, addStep, connect } from "../../src/ui/features/Workspace/workflow/model";
+import { wiresDrawn } from "../../src/ui/features/Workspace/workflow/testdata/wiresDrawn";
 import { captionBox } from "../../src/ui/features/Workspace/utils/extent";
 import { editorLayoutOptions } from "../../src/ui/features/Workspace/layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../src/lib/chem/style";
@@ -25,9 +27,8 @@ const ROW = 4 * CARD_H;
 const WRAP = 10;
 /** Where the first step's card stands, left of which the drawn reaction is. */
 const ORIGIN = { x: -46, y: -10 };
-/** The column at the left of the workflow where each stage's heading stands with the words under it: as wide as the words were set, a card's gap clear of the leftmost card, and `WORDS_APART` between a heading and its words. */
+/** The column at the left of the workflow where each stage's heading stands with the words under it: as wide as the words were set, a card's gap clear of the wire that reaches furthest left as it is drawn - those into a row's first cards come back round them - and `WORDS_APART` between a heading and its words. */
 const WORDS = 70;
-const WORDS_EDGE = ORIGIN.x - GAP - WORDS;
 const WORDS_APART = GAP;
 
 export type Built = { doc: WorkspaceDocument; steps: Map<string, number>; reaction: number; stages: string[] };
@@ -97,6 +98,7 @@ export function buildPage(recipe: readonly RecipeStep[]): Built {
   // (each stage headed in the column of words, over the first row it has, and the words it needs under its heading: each clear of
   //  every card, set and wire, which they lay across while they stood among the cards - measured as the page measures them)
   const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+  const edge = least([ORIGIN.x, ...wiresDrawn(doc).flatMap((way) => way.map((p) => p.x))]) - GAP - WORDS;
   const tall = (c: { x: number; y: number; text: string; size: number; width?: number; align: "left" }) => {
     const box = captionBox(c, opts);
     return [box.x1 - box.x0, box.y1 - box.y0];
@@ -107,11 +109,11 @@ export function buildPage(recipe: readonly RecipeStep[]): Built {
     const words = { x: 0, y: headY(stage), text: stage, size: 14, align: "left" as const };
     const [wide, high] = tall(words);
     heads.set(stage, { y: words.y, tall: high });
-    doc = addCaption(doc, { ...words, x: WORDS_EDGE + wide / 2 });
+    doc = addCaption(doc, { ...words, x: edge + wide / 2 });
   });
   for (const n of NOTES) {
     if (!stages.includes(n.stage)) continue;
-    const words = { x: WORDS_EDGE + WORDS / 2, y: 0, text: n.text, size: 9, width: WORDS, align: "left" as const };
+    const words = { x: edge + WORDS / 2, y: 0, text: n.text, size: 9, width: WORDS, align: "left" as const };
     const head = heads.get(n.stage)!;
     doc = addCaption(doc, { ...words, y: head.y - head.tall / 2 - WORDS_APART - tall(words)[1] / 2 });
   }

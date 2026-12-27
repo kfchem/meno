@@ -55,7 +55,7 @@ built* below.
 | Format | Read by, where | Written | Notes |
 | --- | --- | --- | --- |
 | MOL (V2000/V3000) | `readSDfile` (`lib/chem/ctfile.ts`) via `parseSDF`, main thread | Save, Copy (`molWriter.ts`) | 3D when it says so or spreads in depth; written with no coordinates - every atom at one point - laid out as the file is read (`laidOutWhereUnplaced`); a flat one sized so that its bonds with no metal in them are one bond long in the mean, and a complex with no others, as cisplatin, so that a metal's bonds are the 1.4 they are drawn at (`computeScaleForMols`; an SD or RXN file the same); a chair from the Projections tool (docs/EDITOR-2D.md) is written as a flat drawing, wedges for what its depth says, a z of 0 throughout, the .meno keeping it as drawn |
-| SDF | the same | Save (drawing as one record, each molecule in 3D as one) each record with no coordinates laid out, the same; of a record in 3D, three data items are read - `Energy (Eh)`, `Charge`, `Multiplicity` (*An SD file*, below) - and its title line, where it is not empty, is its molecule's name, else the file's name |
+| SDF | the same | Save (each structure of a set as one record, the rest of the drawing as one, each molecule in 3D as one) each record with no coordinates laid out, the same; of a record in 3D, three data items are read - `Energy (Eh)`, `Charge`, `Multiplicity` (*An SD file*, below) - and its title line, where it is not empty, is its molecule's name, else the file's name |
 | RXN (V2000/V3000) | `readRxnfile` via `buildEditorModelFromRXN` | Save, Copy a molecule with no coordinates laid out, the same, before the scheme is |
 | XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å; a metal's to what binds it: *Bonds by distance*, below), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
 | SMILES | Meno's own `lib/chem/smiles.ts`, every SMILES: typed, pasted, a step's, a name service's, an abbreviation's | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
@@ -1392,6 +1392,14 @@ As this part of step 5 was built (#155, from main beside step 3):
     print's does (PRESENTING.md) - what is found only as it is made, a picture
     that cannot be read, is said after it, that alone. An RXN file's
     structures apart from the arrow are said once it is written, as before.
+  - **How many records an SD file will have** is said on the card first,
+    where more than one structure or molecule is chosen: "5 records in the
+    SD file." Those a set holds off the page are counted and named, every
+    frame is counted where every frame is chosen, and structures in no set,
+    which are one record together, are said to be: "3 records in the SD
+    file, the 2 structures in no set together in one. In a set, each has a
+    record of its own." (`utils/sdRecords` `sdRecordsSaid`, counted by what
+    divides the file as it is written.)
   - **MOL, SD and RXN files** may be written in V3000. Otherwise they are
     written in V2000, or in V3000 where they need more than V2000 holds,
     as before.
@@ -1475,10 +1483,14 @@ As this part of step 5 was built (#155, from main beside step 3):
     written as `Caption (property)`. Every line of the words is written,
     in order, without the blank lines among them - a blank line ends an
     item - so every word is read back.
-  - **An SD file of a workflow's structures drawn** - a set selected,
-    with the records it carries of them (a step's products, what was
-    worked out of them) - has a record for each, titled with its number,
-    its record after it as data items: `State` (finished, failed or set
+  - **An SD file of a workflow's structures drawn** - a set selected -
+    has a record for each structure the set holds, whether or not a step
+    has said anything of it: of a chemist's set of five compounds, five
+    records. A salt is one structure of it, its ions in one record, as the
+    set's own count has it (docs/WORKFLOWS.md, *A salt is one structure*;
+    `utils/sdRecords`). Each is titled with its number, or its place, and
+    what the set has of it (a step's products, what was worked out of
+    them) follows as data items: `State` (finished, failed or set
     aside; or *read otherwise since*, and how, where a value of it was worked
     out by an earlier version that read the structure otherwise) and
     `Failed` or `Set aside`, why; `Stale` where the structure
@@ -1497,7 +1509,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     holds is written - those it shows, then those it holds off the page,
     in its order: holding is for the page alone - of a set selected, and,
     nothing selected, of every set on the canvas. The rest of what is
-    drawn is one record, as before. A MOL or RXN file, one molfile, holds
+    drawn, in no set, is one record - but a structure with text of its own
+    (above), and each record of a stack of drawings, which are records of
+    their own. A MOL or RXN file, one molfile, holds
     no records: what a set holds off the page is not written there, and
     Export says so ("N structures this set holds off the page were not
     written; export the set as SD to write them all").
@@ -1597,7 +1611,11 @@ As this part of step 5 was built (#155, from main beside step 3):
     carried - its licence is not Meno's to judge - and is only named, as
     Arial is (a reader has it); a letter it has not - a Japanese one in
     Times New Roman - is carried, in IBM Plex Sans JP, as the page draws
-    it.
+    it. The card says so before the SVG is written, of any but Arial and
+    Helvetica: "The SVG only names Hiragino Mincho ProN: on a computer
+    without it, its words are drawn in another typeface."
+    (`utils/withLetters` `typefacesNamed`). A PDF carries the letters of
+    such a typeface, or says once it is written that they are Meno's own.
 - **What a writer takes** is said by it (step 7): Meno's own take what is
   selected on the page; a plugin's, one molecule - the molecules in 3D
   selected, several as one system. A plugin's writer is offered only where

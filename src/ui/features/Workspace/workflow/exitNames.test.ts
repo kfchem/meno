@@ -1,9 +1,10 @@
+import { parse } from "opentype.js/dist/opentype.mjs";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COLORS } from "../../../theme/colors";
 import { DURATION } from "../../../theme/motion";
-import { checkName, exitChip, exitNames, exitWords, gapPast, nameBacks, nameLines, EXIT_CHIP_OUT, EXIT_NAME_LINE, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE, EXIT_NAME_ROOM } from "./exitNames";
+import { checkName, exitChip, exitNames, exitWords, gapPast, nameBacks, nameLines, EXIT_CHIP_OUT, EXIT_NAME_LINE, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE, EXIT_NAME_ROOM, NAME_CLEAR } from "./exitNames";
 import { exitsOf, KINDS, type StepKind } from "./kinds";
 import { cardFrameOf, placeFor } from "./place";
 import type { WorkspaceDocument } from "../document";
@@ -34,6 +35,21 @@ describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () 
     // (nearer its own port's wire than the port above's)
     expect(EXIT_NAME_RISE * PX).toBeLessThan(PORT_STEP / 2);
     expect([first.anchor, first.baseline, first.sizePx, first.color, EXIT_NAME_PX]).toEqual(["start", "middle", 10, COLORS.quiet, 10]);
+  });
+
+  it("stands on no wire: the foot of its p's and g's is clear of its own port's, of one line or two", () => {
+    const font = parse(new Uint8Array(readFileSync(join(__dirname, "../../../../assets/fonts/IBMPlexSans-Regular.ttf"))).buffer);
+    /** How far the letters of a name reach under its middle, in page px. */
+    const foot = (text: string) => ((698 / 2 + Math.max(0, ...[...text].flatMap((c) => font.charToGlyph(c).getPath(0, 0, 1000).commands.flatMap((k) => ("y" in k ? [k.y] : []))))) / 1000) * EXIT_NAME_PX;
+    const s = { id: 2, x: 20, y: -10, kind: "conformers" as const };
+    for (const [name, lines] of [["With descriptors", 2], ["Frequencies", 1], ["Stereo-aligning", 2]] as const) {
+      const names = exitNames([s], (_, exit) => (exit === "out" ? name : null));
+      expect(names).toHaveLength(lines);
+      const last = names[names.length - 1];
+      // (a wire a page pixel and a quarter wide, and as much of the page between)
+      expect((last.y - (s.y - portDown(0))) / PX - foot(last.text), name).toBeGreaterThanOrEqual(1.25 / 2 + 1);
+      expect(NAME_CLEAR.under).toBeGreaterThanOrEqual(foot(last.text));
+    }
   });
 
   it("is never cut: the first on the lines it needs, over its port and short of where its frame would stand; those under it on one", () => {

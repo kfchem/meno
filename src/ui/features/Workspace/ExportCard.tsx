@@ -7,7 +7,7 @@ import { useAppSettings } from "../../../lib/settings/appSettings";
 import OptionsForm from "../../options/OptionsForm";
 import { useInFront } from "../../layouts/inFront";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
-import { AS_DRAWN, type PictureDrawn } from "../../../lib/picture/askedWidth";
+import { AS_DRAWN, namedSaid, type PictureDrawn } from "../../../lib/picture/askedWidth";
 import ExportSize from "./ExportSize";
 import { tooLarge } from "./utils/pictureTooLarge";
 import { EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
@@ -61,8 +61,8 @@ export default function ExportCard({
   hydrogensAdded?: (ids: readonly number[]) => { count: number; said?: string };
   /** What is said of the skeletons among them as they are written, and whether the file marks them as such (utils/completeness `skeletonsWritten`). */
   bare: (ids: readonly number[], marked: boolean) => string | null;
-  /** What a kind of file does not say of what is written as it is, in plain words over its options, a sentence for each thing; none where it says it all. */
-  said?: (writerId: string) => readonly string[];
+  /** What is to be known of a kind of file before it is written, as its options (`values`) now are, in plain words over them, a sentence for each thing: how many records it has, what it does not hold or say. None where it says it all. */
+  said?: (writerId: string, values: OptionValues) => readonly string[];
   /** How a kind of picture draws what is written, before it is made: how large, and the sizes on it. */
   measure?: (writerId: string) => Promise<PictureDrawn>;
   /** The width of the column of the page that is written, as it is said (presenting/columnPicture): it is the picture's, with none to choose. */
@@ -104,7 +104,9 @@ export default function ExportCard({
   }, [picture, measure, writer.id]);
   const drawn = measured[writer.id];
   const ready = (writer.takes !== "molecule" || given.length > 0) && !refused && !tooLarge(writer, values, drawn);
-  const notes = refused ? [] : (said?.(writer.id) ?? []);
+  // (an SVG's words set in a typeface of the computer's own: named in it, never carried)
+  const named = writer.by === "meno" && writer.id === "svg" ? namedSaid(drawn?.named ?? []) : null;
+  const notes = refused ? [] : [...(said?.(writer.id, values) ?? []), ...(named ? [named] : [])];
 
   const exportRef = useRef<HTMLButtonElement>(null);
   // (the keys given to Export as it opens, once: given again each time the

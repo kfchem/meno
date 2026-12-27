@@ -4090,6 +4090,11 @@ All hover-based, as above.
   metal or a boron made a carbon under its PPh3, NH3 or THF, a CHOH or a
   CMe2 whose neighbour is deleted or cut, and a piece put down with one cut
   from one of its two bonds (`madeWords`, `cutShort`).
+  What is said goes from the corner once it is no longer so
+  (`utils/noticeWhile` `sayWords`): Me3P typed at a bond's end, and BH3
+  then at its other, are read as the compound Me3P-BH3 with no + set, and
+  the notice that asked for one is gone, as it is with the + set, the
+  label written anew, or the edit undone.
   A group that takes two bonds and has one - NMe, NBoc, CHPh at the end of
   a chain - is read as it was, marked with the ring an atom with too many
   bonds has (`shortOfBonds`), and said once, as it is typed, cut or left

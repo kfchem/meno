@@ -92,7 +92,7 @@ Click its card to choose it, and click it again for its options:
 - *Counted*: *Per entry*, each entry's value stepping each time it goes round, or *Per pass*.
 - *Each pass starts*: *From where restraints were first held*, *From the last pass*, or *From what came in*.
 
-Run it as any step. While it runs, its card says the pass under way: *Running · pass 2 of 3*. *Stop*, on its menu, lets the steps running finish and starts no more. A step inside that fails ends the passes, and the Repeat says which step and in which pass; one you stop yourself stops the Repeat with it. What is still going round when the passes end leaves by *Out*, and its line says how many.
+Run it as any step. While it runs, its card says the pass under way: *Running · pass 2 of 3*. *Stop*, on its menu, lets the steps running finish and starts no more. If every step inside has had its turn in the pass by then, *Out* holds what that many passes give, and the card says *Stopped after 2 passes*; if not, *Out* holds what the passes before it gave, and the card says *Stopped in pass 2*. A step inside that fails ends the passes, and the Repeat says which step and in which pass; one you stop yourself stops the Repeat with it. What is still going round when the passes end leaves by *Out*, and its line says how many.
 
 ## A template: from a drawn reaction to the energy diagram {#template}
 
