@@ -39,26 +39,26 @@ const off = (a: Box, b: Box) => {
 /** A piece of the page a Clean-up takes: as it is, and what it is laid out as (its labels written, and the change to that) - null, one left as it is, as an ion of one atom is. */
 export type Ion = { part: Model; laid: { part: Model; change: Relayout } | null };
 
+const NONE: Ion = { part: { atoms: [], bonds: [] }, laid: null };
+
 /**
- * What is made of each of the pieces a Clean-up of a page takes (`all`; null: one edited since, which stays), moved so that the ions of a
- * salt - and the pieces of one structure of several parts (`Atom.joined`) - stand beside each other as they did: folded to a shape
- * (`shaped`), always; else only where one came to lie on another; null for one left just as it is. `between`: the plus signs of the page,
- * which keep two structures apart.
+ * Which pieces of a page (`all`, by their places; null: none there) stand together as one thing of several: the ions of a salt, near each
+ * other with no plus sign (`between`) amid them, and the pieces of one structure of several parts (`Atom.joined`). None shown magnified.
  */
-export function ionsBeside(all: readonly (Ion | null)[], shaped: boolean, between: readonly Pt[]): (Relayout | null)[] {
-  const out = all.map((p) => p?.laid?.change ?? null);
-  const pieces = all.map((p) => p ?? { part: { atoms: [], bonds: [] }, laid: null });
+export function setsTogether(all: readonly (Model | null)[], between: readonly Pt[]): number[][] {
+  const pieces = all.map((m) => m ?? NONE.part);
   const charged = (m: Model) => m.atoms.some((a) => a.charge || /[+-]/.test(a.el));
   const joined = (m: Model) => m.atoms[0]?.joined;
-  const asked = pieces.flatMap((p, i) => ((charged(p.part) || joined(p.part) != null) && !p.part.atoms.some((a) => a.magnified) ? [i] : []));
-  if (asked.length < 2) return out;
-  const was = new Map(asked.map((i) => [i, boxOf(pieces[i].part.atoms)]));
+  const asked = pieces.flatMap((m, i) => ((charged(m) || joined(m) != null) && !m.atoms.some((a) => a.magnified) ? [i] : []));
+  if (asked.length < 2) return [];
+  const was = new Map(asked.map((i) => [i, boxOf(pieces[i].atoms)]));
   const together = (i: number, j: number) => {
     const [a, b] = [was.get(i)!, was.get(j)!];
-    if (joined(pieces[i].part) != null || joined(pieces[j].part) != null) return joined(pieces[i].part) === joined(pieces[j].part);
+    if (joined(pieces[i]) != null || joined(pieces[j]) != null) return joined(pieces[i]) === joined(pieces[j]);
     const over = both(a, b);
     return off(a, b) <= NEAR && !between.some((p) => off(over, boxOf([p])) < L / 2);
   };
+  const out: number[][] = [];
   const left = new Set(asked);
   for (const first of asked) {
     if (!left.delete(first)) continue;
@@ -70,7 +70,22 @@ export function ionsBeside(all: readonly (Ion | null)[], shaped: boolean, betwee
         group.push(j);
       }
     }
-    if (group.length < 2 || (joined(pieces[first].part) == null && !isSalt(group.map((i) => pieces[i].part)))) continue;
+    if (group.length > 1 && (joined(pieces[first]) != null || isSalt(group.map((i) => pieces[i])))) out.push(group);
+  }
+  return out;
+}
+
+/**
+ * What is made of each of the pieces a Clean-up of a page takes (`all`; null: one edited since, which stays), moved so that the ions of a
+ * salt - and the pieces of one structure of several parts (`Atom.joined`) - stand beside each other as they did: folded to a shape
+ * (`shaped`), always; else only where one came to lie on another; null for one left just as it is. `between`: the plus signs of the page,
+ * which keep two structures apart.
+ */
+export function ionsBeside(all: readonly (Ion | null)[], shaped: boolean, between: readonly Pt[]): (Relayout | null)[] {
+  const out = all.map((p) => p?.laid?.change ?? null);
+  const pieces = all.map((p) => p ?? NONE);
+  for (const group of setsTogether(all.map((p) => p?.part ?? null), between)) {
+    const was = new Map(group.map((i) => [i, boxOf(pieces[i].part.atoms)]));
     const now = new Map(group.map((i) => [i, boxOf(placesOf(pieces[i]))]));
     const crowded = group.some((i) => group.some((j) => i < j && off(now.get(i)!, now.get(j)!) < Math.min(CLEAR, off(was.get(i)!, was.get(j)!) - 1e-6)));
     if (!shaped && !crowded) continue;

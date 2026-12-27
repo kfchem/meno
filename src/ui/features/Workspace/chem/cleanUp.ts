@@ -21,7 +21,7 @@ import { laidApart, unitsApart } from "./complexesApart";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
 import { clearingAtMetals, inputLaid, layoutJob, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
-import { fragmentsHolding, fragmentsOf, neighboursIn, piecesOf } from "./pieces";
+import { fragmentsHolding, fragmentsOf, neighboursIn, piecesOf, structuresApart } from "./pieces";
 import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { bridgedRingAtoms, NOT_DRAWN_FLAT, withRingsAsAsked } from "./perspectiveAsked";
@@ -29,7 +29,8 @@ import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/dr
 import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
 import { breath } from "../utils/breath";
-import { stepsInTurns, type Steps } from "../utils/inTurns";
+import { atOnce, stepsInTurns, type Steps } from "../utils/inTurns";
+import { WAY_LEAST } from "../utils/layoutOnWay";
 import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
 import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
 import type { Wedge } from "../../../../lib/layout/stereo";
@@ -43,6 +44,7 @@ import { movingCN, type ConfiguredCentre } from "../../../../lib/chem/stereoOpen
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
+import { arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { newmansIn } from "../projections/newman";
 import { sugarDepthLost } from "../projections/projection";
@@ -60,10 +62,11 @@ import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, ratioAsked, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { groupsRound, skeletonOf } from "./skeletonKept";
-import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
+import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutMoved, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
-import { ionsBeside } from "./ionsBeside";
+import { ionsBeside, setsTogether } from "./ionsBeside";
+import { clearOfEachOther, type Stood } from "./keptClear";
 import { CleanUpStopped, CleanUpSuperseded, laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
 import { ALIKE_NOT_SHAPED, DoesNotFold, laidToShape, shapeLostBy } from "./toShape";
 
@@ -992,7 +995,7 @@ function wayRoundOf(m: Model, done: Cleaned, wayRound: CleanUpOptions["wayRound"
 }
 
 /** The structure a door's call lays out (`drawnAfresh`), as it is then: its labels written. */
-export function drawnModel(c: Cleaned): Model {
+export function drawnModel(c: Pick<Cleaned, "part" | "change">): Model {
   return relayout({ ...emptyWorkspaceDocument(), model: c.part, nextId: nextFree(c.part) }, c.change).model;
 }
 
@@ -1021,6 +1024,9 @@ async function breathFor(signal?: AbortSignal): Promise<void> {
 
 /** The longest turn a step of a Clean-up takes on the page's own thread, in milliseconds: a page of a hundred complexes has many at once, each its own turns, and none of them is to hold a frame up. */
 const PAGE_TURN_MOST_MS = 16;
+
+/** How often, at most, what goes on the page is made ready for a page the chemist changes meanwhile. */
+const READY_TRIES = 2;
 
 /** `steps` gone through in turns that let the page go on between them (utils/inTurns), and refused where nobody waits any more. */
 async function inPageTurns<T>(steps: Steps<T>, signal?: AbortSignal): Promise<T> {
@@ -1558,7 +1564,7 @@ export async function cleanUp(
       settledInTurn(partly, ([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style, referred, signalOf(part)) : partCleaned(model, part, atoms, style, referred, signalOf(part))), signal, over),
     ]);
     const laid = settled.map((r) => (r.status === "fulfilled" ? r.value : null));
-    for (;;) {
+    for (let tries = 0; ; tries++) {
       // (the structures after each arrow then set the way round of the structure before it, as one with the rest: chem/alikeAcross - that
       //  one as the page has it now, where it was edited meanwhile)
       const page = store.getState().model;
@@ -1570,54 +1576,81 @@ export async function cleanUp(
       // (an edit made since: they are set as the page is by now)
       if (alike && store.getState().model !== page) continue;
       const changes = new Map(still.map((i, n) => [i, alike?.changes[n] ?? null]));
-      return { settled, partSettled, laid: laid.map((c, i) => (stands(wholes[i]) ? c : null)), alike: alike && { changes: wholes.map((_, i) => changes.get(i) ?? null), notAlike: alike.notAlike } };
+      const making = putting(settled, partSettled, laid.map((c, i) => (stands(wholes[i]) ? c : null)), alike && { changes: wholes.map((_, i) => changes.get(i) ?? null), notAlike: alike.notAlike });
+      // (what goes on the page, and all that is worked out of it there, made ready in turns before any of it is put on, so that the page
+      //  goes from the one drawing to the other without standing still - and made anew for the page as it is by then, where the chemist has
+      //  gone on meanwhile; one who does so again and again is not waited for: put on then as it is)
+      if (tries >= READY_TRIES) return atOnce(making);
+      const now = store.getState().model;
+      const put = await inPageTurns(making, signal);
+      const ahead = put.anew && put.anew.change.atoms.length >= WAY_LEAST ? store.getState().relayoutAhead?.(put.anew) : undefined;
+      if (ahead) await inPageTurns(ahead, signal);
+      await watched.free();
+      if (signal.aborted) throw over();
+      if (store.getState().model === now) return put;
     }
   };
-  const { settled, partSettled, laid, alike } = await work()
+  /** What goes on the page as it now is of all that was laid out - each structure's own, or as one after an arrow is drawn (`alike`) - and what is left as drawn. */
+  function* putting(settled: PromiseSettledResult<Cleaned>[], partSettled: PromiseSettledResult<Relayout | null>[], laid: readonly (Cleaned | null)[], alike: { changes: (Relayout | null)[]; notAlike?: NonNullable<Awaited<ReturnType<typeof drawnAlike>>>["notAlike"] } | null) {
+    const each = laid.map((c, i) => (c && alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c));
+    // (the ions of a salt beside each other as they stood, and an ion of one atom with them, where it was asked about: chem/ionsBeside)
+    const inParts = new Set(all.flatMap((part) => part.atoms.map((a) => a.id)));
+    const [lone, there] = [new Set(aroundIds ?? model.atoms.map((a) => a.id)), store.getState().model];
+    const alone = !each.some((c) => c) || there !== held ? [] : model.atoms.filter((a) => (a.charge || a.joined != null) && lone.has(a.id) && !inParts.has(a.id) && !model.bonds.some((b) => b.a === a.id || b.b === a.id || b.endpoints?.includes(a.id)));
+    const pieces = [...wholes.map((part, i) => (stands(part) ? { part, laid: each[i] } : null)), ...alone.map((a) => ({ part: { atoms: [a], bonds: [] }, laid: null }))];
+    const ions = ionsBeside(
+      pieces,
+      ratioAsked(options.shape) != null,
+      store.getState().pluses,
+    );
+    // (and each kept off the others it did not touch, those that stand together as one: chem/keptClear)
+    const together = setsTogether(pieces.map((p) => p?.part ?? null), store.getState().pluses);
+    const grouped = new Set(together.flat());
+    const drawnSo = (part: Model, change: Relayout | null) => (change ? drawnModel({ part, change }) : part);
+    const nowOf = (i: number) => drawnSo(pieces[i]!.laid?.part ?? pieces[i]!.part, ions[i]);
+    const units = [...together, ...wholes.flatMap((part, i) => (stands(part) && !grouped.has(i) ? [[i]] : []))];
+    const stood: Stood[] = [];
+    for (const unit of units) {
+      stood.push({ was: unit.map((i) => pieces[i]!.part), now: unit.map(nowOf), stays: unit.some((i) => i < wholes.length && !pieces[i]!.laid) });
+      yield;
+    }
+    for (const [i, [part]] of partly.entries()) {
+      const r = partSettled[i];
+      if (stands(part)) stood.push({ was: [part], now: [drawnSo(part, r.status === "fulfilled" ? r.value : null)], stays: true });
+    }
+    for (const { part } of pairs) stood.push({ was: [part], now: [part], stays: true });
+    const asOne = new Set(stood.flatMap((u) => u.was.flatMap((m) => m.atoms.map((a) => a.id))));
+    const others = stood.length > 1 ? structuresApart(atTrueSize(there)).filter((m) => !m.atoms.some((a) => asOne.has(a.id))) : [];
+    const aside = yield* clearOfEachOther(stood, others, [...store.getState().arrows.map((a) => [arrowEnds(a).from, arrowEnds(a).to] as const), ...store.getState().pluses.map((p) => [p, p] as const)], style);
+    units.forEach((unit, u) => {
+      const by = aside[u];
+      if (by) for (const i of unit) ions[i] = relayoutMoved(pieces[i]!.laid?.part ?? pieces[i]!.part, ions[i] ?? { atoms: [], bonds: [] }, by);
+    });
+    const cleaned = each.flatMap((c, i) => (c ? [{ ...c, change: ions[i] ?? c.change }] : []));
+    const ionsMoved = [...wholes.flatMap((_, i) => (each[i] ? [] : [ions[i]])), ...ions.slice(wholes.length)].filter((c): c is Relayout => !!c);
+    const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+    // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
+    // another - left as it is drawn, named, and the rest laid out all the same, as one step
+    // (one edited meanwhile is the chemist's: nothing of it changed, and nothing said)
+    const unlaid = [
+      ...settled.flatMap((r, i) => (r.status === "rejected" && !(r.reason instanceof LayoutRefused) && stands(wholes[i]) ? [{ part: wholes[i], why: why(r.reason), ...(r.reason instanceof DoesNotFold ? { said: true as const } : {}) }] : [])),
+      ...partSettled.flatMap((r, i) => (r.status === "rejected" && stands(partly[i][0]) ? [{ part: partly[i][0], why: why(r.reason), ...(r.reason instanceof PartRefused ? { said: true as const } : {}) }] : [])),
+    ];
+    // (each with the part it was laid out from: what is left as drawn is named by its atoms as they are on the page)
+    const refused = settled.flatMap((r, i) => (r.status === "rejected" && r.reason instanceof LayoutRefused && stands(wholes[i]) ? [{ part: r.reason.part, from: wholes[i], why: r.reason.message, ...(r.reason.said ? { said: true as const } : {}) }] : []));
+    const partChanges = partSettled.flatMap((r, i) => (r.status === "fulfilled" && r.value && stands(partly[i][0]) ? [r.value] : []));
+    const edited = parts.filter((part) => !stands(part)).length;
+    // (what was drawn out of its labels, on ids the chemist's own new atoms have not taken meanwhile)
+    const by = Math.max(0, store.getState().nextId - firstFree);
+    const onPage = (id: number) => (id >= firstFree ? id + by : id);
+    const anew = cleaned.length || partChanges.length ? laidOnFreeIds({ change: allOf([...cleaned.map((c) => c.change), ...ionsMoved, ...partChanges]), labels: cleaned.flatMap((c) => c.labels), drawnOut: cleaned.flatMap((c) => c.drawnOut) }, firstFree, by) : null;
+    return { cleaned, laid, alike, left: [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused], edited, onPage, anew };
+  }
+  const { cleaned, laid, alike, left, edited, onPage, anew } = await work()
     .catch((e: unknown) => Promise.reject(signal.aborted ? over() : e))
     .finally(watched.end);
-  const each = laid.map((c, i) => (c && alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c));
-  // (the ions of a salt beside each other as they stood, and an ion of one atom with them, where it was asked about: chem/ionsBeside)
-  const inParts = new Set(all.flatMap((part) => part.atoms.map((a) => a.id)));
-  const [lone, there] = [new Set(aroundIds ?? model.atoms.map((a) => a.id)), store.getState().model];
-  const alone = !each.some((c) => c) || there !== held ? [] : model.atoms.filter((a) => (a.charge || a.joined != null) && lone.has(a.id) && !inParts.has(a.id) && !model.bonds.some((b) => b.a === a.id || b.b === a.id || b.endpoints?.includes(a.id)));
-  const ions = ionsBeside(
-    [...wholes.map((part, i) => (stands(part) ? { part, laid: each[i] } : null)), ...alone.map((a) => ({ part: { atoms: [a], bonds: [] }, laid: null }))],
-    ratioAsked(options.shape) != null,
-    store.getState().pluses,
-  );
-  const cleaned = each.flatMap((c, i) => (c ? [{ ...c, change: ions[i] ?? c.change }] : []));
-  const ionsMoved = [...wholes.flatMap((_, i) => (each[i] ? [] : [ions[i]])), ...ions.slice(wholes.length)].filter((c): c is Relayout => !!c);
-  const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-  // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
-  // another - left as it is drawn, named, and the rest laid out all the same, as one step
-  // (one edited meanwhile is the chemist's: nothing of it changed, and nothing said)
-  const unlaid = [
-    ...settled.flatMap((r, i) => (r.status === "rejected" && !(r.reason instanceof LayoutRefused) && stands(wholes[i]) ? [{ part: wholes[i], why: why(r.reason), ...(r.reason instanceof DoesNotFold ? { said: true as const } : {}) }] : [])),
-    ...partSettled.flatMap((r, i) => (r.status === "rejected" && stands(partly[i][0]) ? [{ part: partly[i][0], why: why(r.reason), ...(r.reason instanceof PartRefused ? { said: true as const } : {}) }] : [])),
-  ];
-  // (each with the part it was laid out from: what is left as drawn is named by its atoms as they are on the page)
-  const refused = settled.flatMap((r, i) => (r.status === "rejected" && r.reason instanceof LayoutRefused && stands(wholes[i]) ? [{ part: r.reason.part, from: wholes[i], why: r.reason.message, ...(r.reason.said ? { said: true as const } : {}) }] : []));
-  const partChanges = partSettled.flatMap((r, i) => (r.status === "fulfilled" && r.value && stands(partly[i][0]) ? [r.value] : []));
-  const edited = parts.filter((part) => !stands(part)).length;
-  // (what was drawn out of its labels, on ids the chemist's own new atoms have not taken meanwhile)
-  const by = Math.max(0, store.getState().nextId - firstFree);
-  const onPage = (id: number) => (id >= firstFree ? id + by : id);
-  if (cleaned.length || partChanges.length) {
-    store.getState().relayout(
-      laidOnFreeIds(
-        {
-          change: allOf([...cleaned.map((c) => c.change), ...ionsMoved, ...partChanges]),
-          labels: cleaned.flatMap((c) => c.labels),
-          drawnOut: cleaned.flatMap((c) => c.drawnOut),
-        },
-        firstFree,
-        by,
-      ),
-    );
-  }
+  if (anew) store.getState().relayout(anew);
   // (`from`, the part as it is on the page - what is named by its atoms; `part`, as it was laid out - what its formula is read from)
-  const left: { part: Model; from: Model; why: string; said?: true }[] = [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused];
   const named = [...left.map((l) => ({ part: l.from, formula: partFormula(l.part), why: l.why, ...(l.said ? { said: l.said } : {}) })), ...pairs];
   // (and what was laid out, but not all as asked: structures not alike across the arrow, groups left drawn out for what is tied to them)
   const stayed = cleaned.flatMap((c) => c.stayed ?? []);

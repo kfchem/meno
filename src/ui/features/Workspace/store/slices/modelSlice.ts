@@ -34,6 +34,9 @@ import { bondLengthFrom } from "../../utils/magnified";
 import { appearedNow } from "../../utils/appear";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
+import { isWatched, keepingAhead, tellKept } from "../../configuration/keptAhead";
+import { drawnAheadOf } from "../../utils/drawnAhead";
+import type { Steps } from "../../utils/inTurns";
 import { removeConversations } from "../../conversation/ops";
 import { depthStored, recognisedDepthOf } from "../../chem/depthHeld";
 import { keepBack, nextFrame, notMade, sayKeptBack } from "../keptBack";
@@ -259,6 +262,16 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   });
   return heldBy;
 }
+
+/** What a Clean-up puts on the page (`relayout`): laid out at true size - the places given are -, the labels it judged drawn out first, with the ids they took when it laid them out (utils/trueSize). */
+const relaid = (d: WorkspaceDocument, { change, labels, drawnOut }: ops.LaidAnew): WorkspaceDocument =>
+  editAtTrueSize(d, (t) => {
+    const out = drawnOut.length ? ops.drawnOutAsJudged(t, drawnOut) : t;
+    return ops.relayout(labels.length ? ops.writtenAsLabels(out, labels) : out, change);
+  });
+
+/** What was made ready of it (`relayoutAhead`): the page it was made on, and the page with it. */
+const madeAhead = new WeakMap<ops.LaidAnew, { on: WorkspaceDocument; out: WorkspaceDocument }>();
 
 const UNDO = {
   drawn: "Undo takes the bond away.",
@@ -775,21 +788,36 @@ export const createModelSlice = (
     }
   },
 
-  relayout: ({ change, labels, drawnOut }: ops.LaidAnew) => {
-    // (laid out at true size - the places given are - and each structure shown as large as it was: utils/trueSize; the labels it
-    //  judged drawn out first, with the ids they took when it laid them out)
+  relayout: (laid: ops.LaidAnew) => {
+    const { labels } = laid;
     const { model: before, sel } = get();
-    const edited = doc.edit("clean up", (d) =>
-      editAtTrueSize(d, (t) => {
-        const out = drawnOut.length ? ops.drawnOutAsJudged(t, drawnOut) : t;
-        return ops.relayout(labels.length ? ops.writtenAsLabels(out, labels) : out, change);
-      }),
-    );
+    const ready = madeAhead.get(laid);
+    const edited = doc.edit("clean up", (d) => (ready?.on === d ? ready.out : relaid(d, laid)));
     if (!edited) return;
     if (labels.length) forgetDeleted(set);
     // (what it draws anew on what is selected, an H to carry a wedge, selected with it)
     const { atoms, bonds } = selectionAdded(before, sel, get().model);
     if (atoms.size || bonds.size) set((prev) => ({ ...prev, sel: { atoms: new Set([...prev.sel.atoms, ...atoms]), bonds: new Set([...prev.sel.bonds, ...bonds]) } }));
+  },
+
+  relayoutAhead: function* (laid: ops.LaidAnew): Steps<void> {
+    const on = doc.getState();
+    // (on a copy: the edit and all that settles with it, then what its structures state kept with it, as the page's own look would keep it)
+    const copy = doc.fork();
+    if (!copy.edit("clean up", (d) => relaid(d, laid))) return;
+    yield;
+    const made = copy.getState();
+    if (isWatched(doc)) {
+      const model = yield* keepingAhead(on.model, made.model);
+      if (model !== made.model) copy.edit("clean up", (d) => ({ ...d, model }), { joinTop: true, onto: made });
+      tellKept(on.model, copy.getState().model);
+    }
+    const out = copy.getState();
+    yield;
+    // (and as the page will draw it: utils/drawnAhead)
+    const draw = drawnAheadOf(doc);
+    if (draw) yield* draw(shownModel(out.model, get().recordsShown));
+    madeAhead.set(laid, { on, out });
   },
 
   justExpanded: () =>

@@ -192,3 +192,26 @@ export function structuresOf(model: Model, asDrawn = false): number[][] {
   }
   return out;
 }
+
+/** `model`'s structures, each the atoms its bonds join - and those that are one structure of several parts - in the drawing's own order. */
+export function structuresApart(model: Model): Model[] {
+  const next = neighboursIn(model);
+  const at = new Map<number, Model>();
+  const out: Model[] = [];
+  for (const a of model.atoms) {
+    if (at.has(a.id)) continue;
+    const one: Model = { atoms: [], bonds: [] };
+    out.push(one);
+    at.set(a.id, one);
+    const edge = [a.id];
+    for (let id = edge.pop(); id != null; id = edge.pop())
+      for (const n of next.get(id) ?? []) {
+        if (at.has(n)) continue;
+        at.set(n, one);
+        edge.push(n);
+      }
+  }
+  for (const a of model.atoms) at.get(a.id)!.atoms.push(a);
+  for (const b of model.bonds) at.get(b.a)?.bonds.push(b);
+  return out;
+}

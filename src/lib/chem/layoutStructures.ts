@@ -36,7 +36,16 @@ import { layoutMolecule, movedBy, type Atom, type Bond, type Circle, type Layout
  * makes room for it - and the layout says what of it is on each
  * (`byLevel`), for what draws the page a level at a time.
  */
-export function layoutByStructure(
+export function layoutByStructure(...of: Parameters<typeof layingByStructure>): LaidOut {
+  const steps = layingByStructure(...of);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** `layoutByStructure` in steps, one after each structure laid out from the beginning: for a drawing laid out ahead of being shown, a little at a time. */
+export function* layingByStructure(
   atoms: Atom[],
   bonds: Bond[],
   opts: LayoutOptions,
@@ -47,7 +56,7 @@ export function layoutByStructure(
   moving = false,
   /** The level of each atom's structure, by the atom's id, where it is not 0. */
   levels: ReadonlyMap<number, number> = NO_LEVELS,
-): LaidOut {
+): Generator<void, LaidOut> {
   const now = [opts, zoom, ...given];
   if (now.length !== kept.given.length || now.some((v, i) => v !== kept.given[i])) {
     kept.given = now;
@@ -97,6 +106,7 @@ export function layoutByStructure(
         whose,
       );
       it = { atoms: part.atoms.map((i) => atoms[i]), bonds: part.bonds.map((k) => bonds[k]), at: part.atoms, layout, whose, texts: placed(layout.texts, part.atoms), ...(moving ? { held: true as const } : {}) };
+      yield;
     } else if (!sameNumbers(it.at, part.atoms)) {
       // (the same structure, its atoms at other places in the drawing: its labels say which by place)
       it = { ...it, at: part.atoms, texts: placed(it.layout.texts, part.atoms) };
@@ -232,9 +242,9 @@ function grouped<K>(part: Part, bonds: readonly Bond[], of: (i: number) => K): M
 /** Structures laid out before, for `layoutByStructure` to take again; see `structureLayouts`. */
 export type StructureLayouts = { given: readonly unknown[]; laid: Map<number, Laid> };
 
-/** A store of structures laid out, empty. */
-export function structureLayouts(): StructureLayouts {
-  return { given: [], laid: new Map() };
+/** A store of structures laid out, empty - or, for a drawing laid out ahead, with what `from` holds, which stays as it is. */
+export function structureLayouts(from?: StructureLayouts): StructureLayouts {
+  return from ? { given: from.given, laid: new Map(from.laid) } : { given: [], laid: new Map() };
 }
 
 /**

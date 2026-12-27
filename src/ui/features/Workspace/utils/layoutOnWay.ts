@@ -19,6 +19,7 @@ import { NOBODY, type Atom as LAtom, type Bond as LBond, type BondReach, type Ci
 import type { LaidOut } from "../../../../lib/chem/layoutStructures";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { partsOf, type GlidePlan } from "./glide";
+import { atOnce, type Steps } from "./inTurns";
 
 /** A drawing laid out, and what it was laid out from. */
 export type LaidDrawing = { atoms: readonly LAtom[]; bonds: readonly LBond[]; layout: LaidOut };
@@ -69,13 +70,13 @@ function pointsOf(kind: Kind, m: Mark): readonly Vec2[] {
 /** The name of a bond, or of an atom, by ids. */
 const named = (a: number, b: number) => Math.min(a, b) * 0x4000000 + Math.max(a, b);
 
-/** Of a drawing, whose each thing drawn is: its name, and the atoms it goes with. */
+/** Of a drawing, whose each thing drawn is: its name, and the atoms it goes with - told (`each`) a structure a step. */
 type Of = { name: number | string; a: number; b: number };
 
-function whoseIn(d: LaidDrawing, kind: Kind, moves: (part: LayoutPart, at: number) => boolean, each: (m: Mark, of: Of, part: number, i: number) => void): void {
+function* whoseIn(d: LaidDrawing, kind: Kind, moves: (part: LayoutPart, at: number) => boolean, each: (m: Mark, of: Of, part: number, i: number) => void): Steps<void> {
   let from = 0;
   const list = (d.layout[kind] ?? []) as readonly Mark[];
-  (d.layout.parts ?? []).forEach((p, at) => {
+  for (const [at, p] of (d.layout.parts ?? []).entries()) {
     const its = p.its ?? { atoms: [p.atom], bonds: [] };
     const told = kind === "lines" || kind === "polys" || kind === "fills" ? p.whose?.[kind] : undefined;
     if (moves(p, at)) {
@@ -103,9 +104,10 @@ function whoseIn(d: LaidDrawing, kind: Kind, moves: (part: LayoutPart, at: numbe
         }
         each(m, of, at, i);
       }
+      yield;
     }
     from = p[kind];
-  });
+  }
 }
 
 /** Whether two things drawn are drawn alike but for where: as wide, in the same colour, of as many points. */
@@ -125,7 +127,10 @@ function alike(kind: Kind, a: Mark, b: Mark, wider: number): boolean {
  * atoms going as `plan` has them. What of the end stays where it is is taken
  * as it is.
  */
-export function wayBetween(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan): LayoutWay {
+export const wayBetween = (was: LaidDrawing, end: LaidDrawing, plan: GlidePlan): LayoutWay => atOnce(wayFound(was, end, plan));
+
+/** `wayBetween` in steps: for a drawing whose end is made ready ahead of being gone to. */
+export function* wayFound(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan): Steps<LayoutWay> {
   // (each structure's turn, as it ends: a point about its middle turned and turned over)
   const turns = plan.parts.map((p) => ({ c: Math.cos(p.turn), s: Math.sin(p.turn), k: p.over ? -1 : 1, from: p.from, to: p.to }));
   const goes = new Map<number, Goes>();
@@ -195,7 +200,7 @@ export function wayBetween(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan):
     type Start = { mark: Mark; of: Of; points: readonly Vec2[]; part: number[]; ax: number[]; ay: number[]; gx: number[]; gy: number[]; strength: number; taken: boolean };
     const starts = new Map<number | string, Start[]>();
     const all: Start[] = [];
-    whoseIn(was, kind, wasMoves, (mark, of, _, i) => {
+    yield* whoseIn(was, kind, wasMoves, (mark, of, _, i) => {
       const [a, b] = [goes.get(of.a), goes.get(of.b)];
       if (!a || !b) return;
       const points = pointsOf(kind, mark);
@@ -224,7 +229,7 @@ export function wayBetween(was: LaidDrawing, end: LaidDrawing, plan: GlidePlan):
     };
     // (what of the end answers to which of the start: the nearest of the same bond's or atom's, its points in the order they come nearest in)
     const answered = new Map<number, Drawn>();
-    whoseIn(end, kind, endMoves, (mark, of, _, i) => {
+    yield* whoseIn(end, kind, endMoves, (mark, of, _, i) => {
       const points = pointsOf(kind, mark);
       const n = points.length;
       let best: Start | null = null;

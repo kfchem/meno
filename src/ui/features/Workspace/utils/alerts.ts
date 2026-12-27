@@ -26,3 +26,9 @@ export function canvasAlerts(said: {
   if (said.chem?.text) out.push({ key: "chem", text: said.chem.text, ...(said.chem.tells ? { tells: true as const } : {}), dismiss: said.chem.dismiss });
   return out;
 }
+
+/** Words that go through several things, "Clean-up left 5 of 108 structures as drawn - C6H6: why; C7H8: why.": what they say of all of them, and what of each; null for any others. */
+export function inItems(words: string): { head: string; each: string[] } | null {
+  const said = /^(.+? \d+ of \d+ structures as drawn) - (.+)$/s.exec(words);
+  return said && { head: said[1], each: said[2].split("; ") };
+}

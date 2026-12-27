@@ -168,6 +168,7 @@ function expandable(m: Model, id: number): boolean {
 }
 import { nothingDeleted, useClipboardActions, useCopyingShown } from "./clipboardActions";
 import { layingLines, useLayingOut } from "./layingOut";
+import { AlertWords } from "./components/AlertWords";
 import { ArrivingPill, LayingSaid } from "./components/LayingPill";
 import {
   chargeStep,
@@ -2458,7 +2459,7 @@ function WorkspaceContent({
           className="pointer-events-auto flex items-start gap-2 rounded-md border border-gh-line bg-white/95 shadow-sm px-3 py-2 text-xs text-gh-black"
         >
           {a.tells ? <InformationCircleIcon className="h-4 w-4 shrink-0 text-accel-base" /> : <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />}
-          <span className="break-words">{a.text}</span>
+          <AlertWords text={a.text} />
           {a.key === "import" && importError?.suggest && importError.again && <AddToRead suggest={importError.suggest} again={importError.again} />}
           {/* (a picture Meno read nothing from: the plugin chosen to read pictures, by name, run when asked) */}
           {a.key === "chem" && chemOffer && chemOffer.beside === chemError && (

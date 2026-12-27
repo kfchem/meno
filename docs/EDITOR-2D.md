@@ -4078,6 +4078,20 @@ All hover-based, as above.
     why ("This part cannot be cleaned up alone: it is joined to the rest by
     a double bond"). A projection is still kept as drawn; one undo step; no
     notice for what was done.
+  - **Several cleaned up together stay clear of each other.** Each
+    structure is laid out about its own middle and stays there. Laid level,
+    a long one that stood at a slant may so come to reach across its
+    neighbour: where two that did not touch before would (their bonds and
+    labels nearer than a third of a bond), the smaller is moved aside by the
+    least way that leaves it as far from everything as it stood, up to a
+    bond's length, and the rest stay (`chem/keptClear`). It goes onto no
+    other structure, arrow or "+" of the page. The ions of a salt go as one;
+    what is tied to a structure's atoms - words, numbers, arrows - goes with
+    it; and it is all the one undo step. Two that lay across each other
+    before are let be, and so is a structure left as drawn: the other goes.
+    Where some of many are left as drawn, one line over the canvas says how
+    many ("Clean-up left 5 of 108 structures as drawn"); clicked, it opens
+    in place and says each by its formula, and why (`components/AlertWords`).
   - **Clean up with options**: one screen, one run, nothing kept.
     Right-click whole structures - one, several, or the
     page beside a selection that holds them - and under the Clean-up icon
@@ -4748,6 +4762,8 @@ All hover-based, as above.
   again) - so that no reader of what is kept takes it from before the
   change; the notes are said in a moment the page is idle after
   the change (where the page has no such moments, after the next frame),
+  on a page of 150 atoms or more once what the change set moving has come
+  to rest, and worked out in turns that let the page draw between them,
   their descriptors asked of the CIP off the drawing's thread, each step
   said as its own
   (`Workspace/configuration`: `configurationChanges`, `watchConfiguration`;
