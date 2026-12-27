@@ -6487,7 +6487,8 @@ All hover-based, as above.
     arrow, below - each word goes over from where it is drawn, eased, and
     the caret and the light round them with them
     (`components/wordsOnWay`); written on within their lines, they are
-    there at once.
+    there at once. No word goes through the arrow's line: one that comes to
+    stand on its other side fades where it was as it comes there.
   - Written where they stand, drawn by Meno as they will be kept - set as
     below, broken into lines as wide as they are made - lit round while
     they are written, with the caret, what is selected and what an input

@@ -488,6 +488,8 @@ export type TextItem = {
   twoElectrons?: { kind: "triplet" | "singlet"; sides: readonly ("up" | "down" | "left" | "right")[] };
   /** Its colour, where it is not the labels' (as CSS). */
   color?: string;
+  /** How strongly it is drawn on the page while it comes or goes there by itself, a word gone to an arrow's other side: none, whole. In no picture. */
+  opacity?: number;
   /**
    * Set in a typeface of its own, by name, in pictures too, not the
    * labels': words on the page given one (docs/EDITOR-2D.md, *Text*).

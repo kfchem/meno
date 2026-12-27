@@ -154,10 +154,10 @@ async function page() {
   };
   /** Each word written, as it is drawn: a line set whole, by its first. */
   const drawn = () => {
-    const out: { text: string; x: number; y: number }[] = [];
+    const out: { text: string; x: number; y: number; opacity?: number }[] = [];
     three.scene.traverse((o) => {
       const p = o.userData.texts && placeOf(o);
-      for (const i of (o.userData.texts as TextItem[] | undefined) ?? []) out.push({ text: i.text, x: p!.x + i.x, y: p!.y + i.y });
+      for (const i of (o.userData.texts as TextItem[] | undefined) ?? []) out.push({ text: i.text, x: p!.x + i.x, y: p!.y + i.y, ...(i.opacity != null ? { opacity: i.opacity } : {}) });
     });
     return out;
   };
@@ -509,7 +509,7 @@ describe("words over an arrow as they are being written", () => {
     }
   });
 
-  it("go over into two lines as they come to be too long for one, each word from where it was, the caret with the word it is in, and stay there at Enter", async () => {
+  it("go over into two lines as they come to be too long for one, each word on its side of the arrow from where it was, one for its other side fading there as it comes, none on the line, and stay there at Enter", async () => {
     const text = "Pd(PPh3)4, K2CO3, dioxane, H2O, reflux, 12 h";
     const w = await page();
     let one: { text: string; x: number; y: number }[] = [];
@@ -521,31 +521,29 @@ describe("words over an arrow as they are being written", () => {
       expect(one[0].y).toBeGreaterThan(opts.fontPx * LEVEL);
     }
     expect(at).toBeGreaterThan(20);
-    // (all on their one line as the letter comes, a word where it began)
+    // (as the letter comes, all seen on their one line, a word where it began: those for the arrow's other side not there yet)
     const line = one[0].y;
     const words = w.drawn();
-    expect(words.map((d) => d.y)).toEqual(words.map(() => expect.closeTo(line, 6)));
-    expect(words[0].x).toBeCloseTo(one[0].x, 6);
+    const seen = words.filter((d) => d.opacity !== 0);
+    expect(seen.map((d) => d.y)).toEqual(seen.map(() => expect.closeTo(line, 6)));
+    expect(seen[0].x).toBeCloseTo(one[0].x, 6);
+    expect(words.filter((d) => d.opacity === 0).length).toBeGreaterThan(0);
     expect(w.light()).toEqual(lit.map((v) => expect.closeTo(v, 6)));
-    const [last, from] = [words.length - 1, w.caret()];
-    expect(from.x).toBeGreaterThan(words[last].x);
-    const past = { x: from.x - words[last].x, y: from.y - words[last].y };
-    const ys: number[] = [];
+    // (the caret where the word it is in comes)
+    expect(w.caret().y).toBeLessThan(0);
+    const strong: number[] = [];
     for (let i = 0; i < 60; i++) {
       await w.frame();
       const now = w.drawn();
-      const end = now[now.length - 1];
-      ys.push(end.y);
-      // (the words in lines set whole, once there)
-      if (now.length === words.length) expect([w.caret().x - end.x, w.caret().y - end.y]).toEqual([expect.closeTo(past.x, 6), expect.closeTo(past.y, 6)]);
+      // (none ever on the arrow's line, or near it)
+      for (const d of now) expect(Math.abs(d.y)).toBeGreaterThan(LEVEL * opts.fontPx);
+      if (now.length === words.length) strong.push(now.find((d) => d.y < 0)!.opacity!);
     }
-    // (eased: no more than half the way at one frame, never back, and under the arrow at last)
-    const to = ys[ys.length - 1];
-    expect(to).toBeLessThan(-LEVEL * opts.fontPx);
-    ys.forEach((y, i) => expect(y).toBeLessThanOrEqual((i ? ys[i - 1] : line) + 1e-9));
-    expect(line - ys[0]).toBeLessThan((line - to) / 2);
-    expect(line - ys[0]).toBeGreaterThan(0);
-    expect(w.caret().y).toBeLessThan(0);
+    // (eased: no more than half come at one frame, ever stronger)
+    expect(strong.length).toBeGreaterThan(5);
+    expect(strong[0]).toBeGreaterThan(0);
+    expect(strong[0]).toBeLessThan(0.5);
+    strong.forEach((k, i) => expect(k).toBeGreaterThanOrEqual(i ? strong[i - 1] : 0));
     const there = w.drawn();
     expect(there).toHaveLength(2);
     expect(w.light()[1]).toBeCloseTo((there[0].y + there[1].y) / 2, 6);
