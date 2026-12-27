@@ -91,7 +91,8 @@ describe("a drawing kept as a template, and its name typed", () => {
 
     const to = editor();
     const typedIn = typed(to, "testosterone");
-    expect(typedIn).toMatchObject({ said: ["testosterone \u00b7 C19H28O2"], does: "template" });
+    // (theirs first, then the common compound of that name)
+    expect(typedIn).toMatchObject({ said: ["testosterone \u00b7 C19H28O2", "testosterone \u00b7 C19H28O2"], does: "template" });
     const now = to.st().model;
     expect(shape(now.atoms)).toEqual(shape(was.atoms));
     expect(joins(now)).toEqual(joins(was));
@@ -307,6 +308,20 @@ describe("what a template's name typed reads as", () => {
     expect(typed(editor(), "steroid  CORE")).toMatchObject({ said: ["Steroid core \u00b7 C6H12"], does: "template" });
   });
 
+  it("comes before a common compound of its name in any capitals, and wherever the field is aimed; after any other compound's", () => {
+    saveTemplate("Cholesterol", six());
+    saveTemplate("Toluene", six());
+    for (const text of ["cholesterol", "Cholesterol", "CHOLESTEROL"])
+      expect([text, typed(editor(), text)]).toMatchObject([text, { said: ["Cholesterol \u00b7 C6H12", "cholesterol \u00b7 C27H46O"], does: "template" }]);
+    const e = editor();
+    drawnOnPage(e.st, "C1CCCCC1");
+    const { atoms, bonds } = e.st().model;
+    for (const aim of [{ atom: atoms[0].id }, { bond: bonds[0].id }] as FieldAim[]) expect(typed(e, "cholesterol", aim)).toMatchObject({ said: ["Cholesterol \u00b7 C6H12", "cholesterol \u00b7 C27H46O"], does: "template" });
+    // (the compound a row away)
+    expect(typed(editor(), "cholesterol", undefined, 1).does).toBe("named");
+    expect(typed(editor(), "toluene")).toMatchObject({ said: ["toluene \u00b7 C7H8", "Toluene \u00b7 C6H12"], does: "named" });
+  });
+
   it("is put down where what else the text is would be refused: a side chain written with its star, typed at a bond", () => {
     const e = editor();
     drawnOnPage(e.st, "C1CCCCC1");
@@ -366,6 +381,8 @@ describe("a template's name", () => {
     expect(templateNameProblem("Xyl")).toBe("Xyl is already one of yours: my xylyl.");
     saveTemplate("Steroid", one);
     expect(templateNameProblem("steroid")).toBe("Steroid is already one of your templates.");
+    // (a common compound's: one's own goes first)
+    for (const n of ["cholesterol", "Cholesterol", "oleic acid", "L-alanine"]) expect(templateNameProblem(n), n).toBeNull();
     // (names of skeletons, with spaces and figures: each may be)
     for (const n of ["taxane core", "ergoline", "PNP", "2nd generation", "TS1", "A ring", "p orbital of ethene"]) expect(templateNameProblem(n), n).toBeNull();
   });

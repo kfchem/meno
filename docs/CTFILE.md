@@ -627,6 +627,26 @@ written with an apostrophe or a dash either way (Comins' or Comins’,
 Hoveyda-Grubbs or Hoveyda–Grubbs). A reagent's name is one unit of a label,
 its digits not counts (T3P, 9-BBN); a formula's are (NaBH4, B2pin2).
 
+**Common compounds** (`src/lib/chem/commonCompounds.ts`) are the last part
+of that list, and of Settings › Dictionary: a hundred and fifty known to
+every chemist by one name - the common fatty and dicarboxylic acids,
+benzocaine, menthol, cholesterol, caffeine, the amino acids, the bases of
+nucleic acids, the simple arenes, phenols, ketones and heterocycles. Each is
+a name, its SMILES and any other name it goes by, written from what the name
+means and from no list of another's. A double bond has the geometry the name
+has (oleic acid is Z). A name of one enantiomer is that one - menthol is
+(1R,2S,5R), nicotine and naproxen are S, cholesterol all eight centres
+(`plain`) -, and one of either or both has no configuration until a
+descriptor says which: ibuprofen, (S)-ibuprofen; alanine, L-alanine. A name
+that means several compounds is not in it: glucose, a chain or either of two
+rings; cresol, whose three have their own; benzoquinone. A name of the
+chemist's own goes before all of these, in the field, pasted and on an
+atom's label: a template's, in any capitals, and an abbreviation's, where
+smart labels read it (menthol, of their Menthol: `ownForCompound`). So any of
+these names may be given to either. To add one: its row,
+and in `chem/commonCompounds.test.ts` its formula and each centre's R or S
+and double bond's E or Z, written by hand and read back from its drawing.
+
 The list holds only what no rule reads: Ac2O, Boc2O, Tf2O, TfOH, TsOH,
 HOBt, KOt-Bu, NaH, EtOAc, NaBH4, LiAlH4, NaIO4 and K2CO3 are read by rule
 (below), not listed - and the tests check that no name in it is read by
@@ -821,9 +841,10 @@ A group on a canvas can be saved as one too: selected, *Save as
 abbreviation…* in its menu takes its structure (written by Meno's own
 SMILES writer, `writeSmiles`), and shows the atoms as the new label unless
 asked not to. A label of one's own may not be an element's symbol, nor one
-that already means something - Meno's, one put together by rule, or
-another of one's own - as IUPAC (GR-2.2) does not accept either; nor the
-name of a template of one's own (docs/EDITOR-2D.md, *Templates*). Once
+that already means something - Meno's but a common compound's name, one put
+together by rule, or another of one's own - as IUPAC (GR-2.2) does not accept
+either; nor the name of a template of one's own (docs/EDITOR-2D.md,
+*Templates*). Once
 saved it is known as Meno's own are, and stands behind O, S or NH and in an
 ester as a group does, wherever its "*" is written: CC[C@H](*)C is read
 there from its "*". One whose configuration no SMILES from there says (an

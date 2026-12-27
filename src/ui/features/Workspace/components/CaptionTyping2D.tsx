@@ -291,6 +291,9 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
           const branch = edit.of || placed.arrow != null ? null : branchTyped(s.cycles, s.captions, edit.branch, placed, half(text));
           still = s.addCaption(text, x, y, placed.arrow, undefined, undefined, undefined, { size: own, marks: kept, ...(face ? { font: face } : {}), ...(edit.of ? { of: edit.of } : branch ? { branch } : {}) });
         }
+      } else if (!keep && edit.put && !text.trim() && s.letGoTable(edit.id)) {
+        // (a table just put down, let go with no letter in it: as if it had never been)
+        still = null;
       } else if (!text.trim() && !(grid && !caption?.text.trim())) {
         // (all their letters taken away - not a table that had none as it was opened, which stays as it was put down)
         s.removeCaption(edit.id);

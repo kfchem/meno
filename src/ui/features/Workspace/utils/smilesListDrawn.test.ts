@@ -49,8 +49,22 @@ describe("the stereo several structures leave open", () => {
   const one = (n: number, open?: OpenTold): Pick<Arrived, "atoms" | "opens"> => ({ atoms: Array.from({ length: n }, (_, id) => ({ id, el: "C", x: 0, y: 0 })) as Arrived["atoms"], opens: async () => open });
 
   it("is counted together, each centre by its place among all their atoms", async () => {
-    expect(await opensOfAll([one(4, { centres: 1, bonds: 0, at: [2] }), one(3), one(5, { centres: 2, bonds: 1, axes: 1, at: [0, 4] })])()).toEqual({ centres: 3, bonds: 1, axes: 1, ends: 0, at: [2, 7, 11] });
+    expect(await opensOfAll([one(4, { centres: 1, bonds: 0, at: [2] }), one(3), one(5, { centres: 2, bonds: 1, axes: 1, at: [0, 4] })])()).toEqual({ centres: 3, bonds: 1, axes: 1, ends: 0, at: [2, 7, 11], of: [0, 2] });
     expect(await opensOfAll([one(4), one(3)])()).toBeUndefined();
+  });
+
+  it("is said with the structures that leave it, by name or by their places in the set, the first few of many", async () => {
+    const said = async (text: string) => {
+      const l = await laid(text);
+      return l.said(await l.opens());
+    };
+    expect(await said("CCO ethanol\nCC(O)CC butan-2-ol\nCCN")).toBe("butan-2-ol: 1 stereocentre not specified");
+    expect(await said("CC(O)CC\nCCO\nCC=CC but-2-ene")).toBe("structure 1 and but-2-ene: 1 stereocentre and 1 double bond not specified");
+    expect(await said("CC(O)CC a\nCC(N)CC b\nCC(Cl)CC c\nCC(Br)CC d\nCC(I)CC e")).toBe("a, b, c and 2 more: 5 stereocentres not specified");
+    expect(await said("CCO\nCCN")).toBe("");
+    // (counted anew once the drawing was edited: which centres, and no more)
+    const l = await laid("CCO ethanol\nCC(O)CC butan-2-ol");
+    expect([l.said({ centres: 1, bonds: 0, at: [4] }), l.said({ centres: 1, bonds: 1, at: [4] })]).toEqual(["butan-2-ol: 1 stereocentre not specified", "1 stereocentre and 1 double bond not specified"]);
   });
 
   it("is not told where one could not be, and nothing else is known to be open", async () => {

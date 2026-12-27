@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { captionRuns, type WordsMark } from "../../../../lib/chem/captions";
-import { tableLaid } from "../../../../lib/chem/tableWords";
+import { tableLaid, type WordsGrid } from "../../../../lib/chem/tableWords";
 import { pastePut, textPut } from "./textOnPage";
 import { tableAsText, tableOfHtml } from "./tableOnClipboard";
 
@@ -56,6 +56,21 @@ describe("a table copied as text", () => {
 
   it("has rows and columns with nothing in them, one row alone and one column alone", () => {
     for (const text of ["a\t\t\n\t\t\n\t\tb\n\t\t", "a\tb", "a\n\nb"]) expect(back(text)).toEqual({ text, grid: {} });
+  });
+
+  it("has its head said in the HTML, its cells as the rest, and read back: a heading of numbers over numbers", () => {
+    const text = "10\t20\t30\n1\t2\t3\n4\t5\t6";
+    const copied = (grid: WordsGrid) => {
+      const [html, tabbed] = tableAsText({ text, marks: [], grid });
+      return { html: html.text!, back: pastePut(tabbed.text!, html.text!)! };
+    };
+    const row = (cells: string[]) => `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+    const [first, second, third] = [row(["10", "20", "30"]), row(["1", "2", "3"]), row(["4", "5", "6"])];
+    expect(copied({})).toEqual({ html: `<table><thead>${first}</thead><tbody>${second}${third}</tbody></table>`, back: { text, grid: {} } });
+    expect(copied({ head: 2 })).toEqual({ html: `<table><thead>${first}${second}</thead><tbody>${third}</tbody></table>`, back: { text, grid: { head: 2 } } });
+    expect(copied({ head: 0 })).toEqual({ html: `<table><tbody>${first}${second}${third}</tbody></table>`, back: { text, grid: { head: 0 } } });
+    // (the text alone has no word for it)
+    expect(textPut(text)).toEqual({ text, grid: { head: 0 } });
   });
 
   it("says nothing of colours, typefaces and what a number is tied to", () => {

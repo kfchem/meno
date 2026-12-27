@@ -1,3 +1,4 @@
+import { COMMON_COMPOUNDS } from "./commonCompounds";
 import type { Enantiomers } from "./enantiomers";
 import { axesWith, splitDescriptor, withConfiguration } from "./enantiomers";
 import { kekuleOrders } from "./kekulize";
@@ -36,6 +37,7 @@ export type ReagentUse =
   | "photocatalyst"
   | "solvent"
   | "cofactor"
+  | "compound"
   | "other";
 
 /** What each use is called, in the order Settings shows them. */
@@ -54,6 +56,7 @@ export const REAGENT_USES: { use: ReagentUse; title: string }[] = [
   { use: "solvent", title: "Solvents" },
   { use: "cofactor", title: "Cofactors" },
   { use: "other", title: "Other named reagents" },
+  { use: "compound", title: "Common compounds" },
 ];
 
 export type Reagent = {
@@ -552,6 +555,7 @@ export const REAGENTS: Reagent[] = [
   { label: "TBAF", also: ["Bu4NF"], use: "other", smiles: `${TBA}.[F-]`, name: "tetrabutylammonium fluoride" },
   { label: "TBAI", also: ["Bu4NI"], use: "other", smiles: `${TBA}.[I-]`, name: "tetrabutylammonium iodide" },
   { label: "TBAB", also: ["Bu4NBr"], use: "other", smiles: `${TBA}.[Br-]`, name: "tetrabutylammonium bromide" },
+  ...COMMON_COMPOUNDS,
 ];
 
 /** A reagent's labels as they are looked up: an apostrophe and a dash as typed or as set. */
@@ -575,6 +579,9 @@ export function reagentOf(label: string): { reagent: Reagent; descriptor: string
   if (!d || !named || !withConfiguration([], named.enantiomers, d.descriptor)) return undefined;
   return { reagent: named, descriptor: d.descriptor };
 }
+
+/** Whether a label is a common compound's name (./commonCompounds): one that a name of the chemist's own goes before, whatever it was given to. */
+export const isCommonCompound = (label: string): boolean => reagentOf(label)?.reagent.use === "compound";
 
 /**
  * The reagents' labels that are names, not formulas: each read as one unit

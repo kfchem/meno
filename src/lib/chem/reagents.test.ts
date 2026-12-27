@@ -80,8 +80,10 @@ describe("the reagents", () => {
   };
 
   it("are each the molecule their names give, neutral as a whole", () => {
-    expect(Object.keys(formulas).sort()).toEqual(REAGENTS.map((r) => r.label).sort());
-    for (const r of REAGENTS) {
+    // (the common compounds: chem/commonCompounds.test, each read back from its drawing)
+    const listed = REAGENTS.filter((r) => r.use !== "compound");
+    expect(Object.keys(formulas).sort()).toEqual(listed.map((r) => r.label).sort());
+    for (const r of listed) {
       expect(abbreviationOf(r.label)?.kind, r.label).toBe("reagent");
       expect(formula(r.label), r.label).toBe(formulas[r.label]);
       expect(charge(of(r.label)), r.label).toBe(0);

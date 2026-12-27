@@ -85,5 +85,5 @@ export function pastePut(text: string | undefined, html: string | undefined, asW
   if (!table) return said ? textPut(said, asWords) : null;
   if ("rows" in table) return { why: tooManyCells(table.rows, table.columns) };
   if (!table.text.trim() || (!said && !asWords && givesStructures(table.text))) return null;
-  return { text: table.text, grid: headPasted(table.text, table.marks), ...(table.marks.length ? { marks: table.marks } : {}) };
+  return { text: table.text, grid: table.head ? (table.head === 1 ? {} : { head: table.head }) : headPasted(table.text, table.marks), ...(table.marks.length ? { marks: table.marks } : {}) };
 }

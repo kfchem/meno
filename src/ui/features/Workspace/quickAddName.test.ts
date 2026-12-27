@@ -26,12 +26,12 @@ describe("Quick Add's field, where a plugin looks names up", () => {
     expect(enterDoes(field("CCO", false), 0, false)).toBe("smiles");
   });
 
-  it('"aspirin": nothing else reads it, so the lookup is the one row and first - sent only on Enter; typed letter by letter, nothing goes', () => {
-    const rows = field("aspirin", true);
+  it('"quinine": nothing else reads it, so the lookup is the one row and first - sent only on Enter; typed letter by letter, nothing goes', () => {
+    const rows = field("quinine", true);
     expect(rows).toMatchObject({ offered: [], lookup: true, rows: 1 });
     expect(enterDoes(rows, 0, false)).toBe("look up");
     // (each prefix typed is only rows shown: what Enter would do, never a request - the field asks only on Enter or a click)
-    for (let i = 1; i <= "aspirin".length; i++) expect(field("aspirin".slice(0, i), true).lookup).toBe(true);
+    for (let i = 1; i <= "quinine".length; i++) expect(field("quinine".slice(0, i), true).lookup).toBe(true);
     // (an empty field offers no lookup)
     expect(field("  ", true).rows).toBe(0);
     // (several found on show: Enter draws the one chosen among them)
@@ -54,7 +54,7 @@ describe("Quick Add's field, where a plugin looks names up", () => {
     expect(begun("H-Ala-Gly-OH")).toEqual(["peptide", "peptide"]);
     expect(begun("CCCC")).toEqual(["smiles peptide", "smiles"]);
     expect(begun("DMF")).toEqual(["label peptide", "named"]);
-    expect(begun("aspirin")).toEqual(["", "look up"]);
+    expect(begun("quinine")).toEqual(["", "look up"]);
   });
 
   it("a SMILES with a metal's arrangement mark (@SP, @OH, a bare @): offered as a structure first, as any SMILES is - the lookup after it, never alone", () => {

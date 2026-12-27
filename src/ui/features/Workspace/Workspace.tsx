@@ -225,7 +225,7 @@ import { openingOf } from "./quickAddLeave";
 import { useSpaceTwice } from "./hooks/useSpaceTwice";
 import { rewriteSelectedWords, rewritesWords } from "./utils/wordsPress";
 import Captions2D from "./components/Captions2D";
-import { changeTable, tableCellAt, tableRowsAndColumns } from "./utils/tableMenu";
+import { changeTable, tableCellAt, tableHeading, tableRowsAndColumns } from "./utils/tableMenu";
 import { DEFAULT_TABLE_LINES } from "../../../lib/chem/tableWords";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
@@ -257,7 +257,7 @@ import Workflow2D from "./components/Workflow2D";
 import PageScale from "./components/PageScale";
 import GuideStructure from "./components/GuideStructure";
 import { guideNotice } from "../../../lib/guide/guide";
-import { selectionFrame } from "./workflow/selectionSet";
+import { selectionFrame, tableOfFrame } from "./workflow/selectionSet";
 import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
 import AskCard2D from "./components/AskCard2D";
@@ -3145,6 +3145,16 @@ function WorkspaceContent({
             store.getState().addSet(frame);
             store.getState().clearSel();
           } : undefined}
+          onSelectionAsTable={(() => {
+            const frame = menu.selection === "here" ? selectionAsSet() : null;
+            if (!frame || !tableOfFrame(store.getState(), frame)) return undefined;
+            // (the set as Use as input makes it, one step to undo, and its own Open as a table)
+            return () => {
+              const st = store.getState();
+              st.readSetTable(st.addSet(frame));
+              st.clearSel();
+            };
+          })()}
           onReadStructure={(() => {
             const st = store.getState();
             // (what it says lets go of what was offered before; an offer comes after it)
@@ -3208,7 +3218,8 @@ function WorkspaceContent({
               closeMenu();
               void clip.copyTable(id);
             };
-            return [...changes, { name: "Copy as text", run: asText }];
+            const heading = tableHeading(store, id);
+            return [...changes, ...(heading ? [heading] : []), { name: "Copy as text", run: asText }];
           })()}
           words={(() => {
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
