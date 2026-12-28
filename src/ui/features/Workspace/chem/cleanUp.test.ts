@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { openDoubleBonds, readStereo, sameConfiguration, wedgesForFlat } from "../../../../lib/layout/drawn";
+import { openDoubleBonds, readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
+import { wedgesForFlat } from "../../../../lib/layout/wedgesForFlat";
 import { layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { layoutMetrics } from "../../../../lib/layout/metrics";
 import cages from "../../../../lib/layout/testdata/cages.json";

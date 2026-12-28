@@ -9,9 +9,13 @@ import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlac
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { chemistry, valencesAt } from "../../../../lib/chem/molecule";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
-import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { drawnBy } from "../../../../lib/settings/drawnBy";
 import type { Layout2D } from "../../../../lib/layout/engine";
-import { emptyWorkspaceDocument, endpointsHeld, expandAbbreviation, relayout, writtenAsLabels, type LabelDrawnOut, type WorkspaceDocument, type WrittenAsLabel } from "../document";
+import type { WorkspaceDocument } from "../document";
+import { emptyWorkspaceDocument } from "../emptyDocument";
+import { endpointsHeld } from "./endpointsHeld";
+import { expandAbbreviation, writtenAsLabels, type LabelDrawnOut, type WrittenAsLabel } from "./labelsWritten";
+import { relayout, type Relayout } from "./relayout";
 import type { Atom, EditorState, Model, Sel } from "../store/types";
 import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
@@ -39,7 +43,6 @@ import type { Wedge } from "../../../../lib/layout/stereo";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { HELD_NAME } from "../../../../lib/layout/names";
-import type { Relayout } from "../document";
 import { facesGiven, facesHeld, facesShown } from "./facesDrawn";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { cisTransOfGiven, givenAtoms, tetraOfGiven, type Given } from "./givenConfiguration";
@@ -2169,7 +2172,7 @@ function bothOpen(p: OpenDoubles | null | undefined, q: OpenDoubles | null | und
  */
 export async function laidOut(
   model: Model,
-  style: DrawingStyle = styleOf(useAppSettings.getState().drawingStyle),
+  style: DrawingStyle = styleOf(drawnBy().drawingStyle),
   given?: Given,
   open?: OpenDoubles,
   asNew = false,

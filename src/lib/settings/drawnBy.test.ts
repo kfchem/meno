@@ -8,7 +8,7 @@ describe("the settings a drawing is made by", () => {
     const { drawnBy } = await import("./drawnBy");
     const own = drawnBy();
     const { DEFAULT_APP_SETTINGS } = await import("./appSettings");
-    expect(own).toEqual({ style3d: DEFAULT_APP_SETTINGS.style3d, colours: DEFAULT_APP_SETTINGS.colours });
+    expect(own).toEqual({ style3d: DEFAULT_APP_SETTINGS.style3d, colours: DEFAULT_APP_SETTINGS.colours, drawingStyle: DEFAULT_APP_SETTINGS.drawingStyle });
   }, measured(900));
 
   it("are the store's, as they are when asked for", async () => {

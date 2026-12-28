@@ -13,6 +13,7 @@ const waiting: (() => void)[] = [];
 vi.mock("../core/calm", () => ({ whenCalm: (work: () => void) => (waiting.push(work), () => {}) }));
 
 const { figuresHad } = await import("./figures");
+(await import("../../test/appsPdf")).appsPdf();
 const settle = () => new Promise((done) => setTimeout(done, 0));
 
 describe("a page's figures read ahead of being asked for", () => {

@@ -6,7 +6,7 @@ import { abbreviationStructure, bondedAbbreviationStructure, customAbbreviations
 import type { AtomChem } from "../../../../lib/chem/molecule";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 import { bondsFromRight } from "../../../../lib/layout/names";
-import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { isElementSymbol } from "../../../../lib/chem/elements";
 import { labelsAsAtoms } from "../chem/atomsHeld";
 import type { Bond } from "../store/types";
 import { electronArrows, type Relation } from "../../../../lib/chem/relation";

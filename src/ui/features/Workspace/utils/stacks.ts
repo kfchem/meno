@@ -7,7 +7,7 @@
  * Which one a stack shows is the view's (`stacksShown`); that its molecules
  * are a stack, and whether it is laid out, the document's.
  */
-import { readAs } from "../chem/drawing";
+import { readAs } from "../../../../lib/layout/drawingOf";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { AtomStack, EditorState, Molecule3D } from "../store/types";
 import { greatest, least, middleOfPoints } from "../../../../lib/chem/lists";

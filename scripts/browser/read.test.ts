@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consoleError, orderCounts } from "./read";
+import { consoleError, differing, orderCounts } from "./read";
 
 describe("what the browser page's check reads", () => {
   it("counts bonds by order, none of an order as 0", () => {
@@ -15,5 +15,13 @@ describe("what the browser page's check reads", () => {
     expect(consoleError("console", { type: "warning", args: [{ value: "w" }] })).toBe("");
     expect(consoleError("log", { entry: { level: "error", text: "Failed to load resource", url: "http://127.0.0.1/a" } })).toBe("browser: Failed to load resource http://127.0.0.1/a");
     expect(consoleError("log", { entry: { level: "warning", text: "w" } })).toBe("");
+  });
+
+  it("says each value that differs between two pages, with its element, and that the elements do", () => {
+    const button = { of: "button b", values: { color: "red", width: "1px" } };
+    expect(differing([button], [{ of: "button b", values: { color: "red", width: "1px" } }])).toEqual([]);
+    expect(differing([button], [{ of: "button b", values: { color: "blue", width: "1px" } }])).toEqual(["button b: color is red, and blue"]);
+    expect(differing([button], [{ of: "button b", values: { color: "red" } }])).toEqual(["button b: width is 1px, and undefined"]);
+    expect(differing([button], [])).toEqual(["not the same elements: 1 and 0"]);
   });
 });

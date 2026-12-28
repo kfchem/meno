@@ -13,7 +13,7 @@
  * remembered, so that Back comes back to where it was (`followLink`,
  * `goBack`).
  */
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { platform } from "../../../../lib/platform";
 import { follow, TAU } from "../../../theme/motion";
 import type { EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
@@ -402,7 +402,7 @@ export function linkOnPdf(p: PdfPlace & { sha256: string }, q: { x: number; y: n
  */
 export function followLink(store: EditorStore, pdf: Pick<PdfItem, "id" | "page">, link: PdfLink): void {
   if (link.uri) {
-    if (isWebAddress(link.uri)) void openUrl(link.uri.trim()).catch(() => {});
+    if (isWebAddress(link.uri)) void platform().open?.link(link.uri.trim()).catch(() => {});
     return;
   }
   if (link.page == null) return;

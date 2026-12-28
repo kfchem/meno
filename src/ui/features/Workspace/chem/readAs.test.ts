@@ -22,7 +22,7 @@ const READ_ALREADY: Record<string, number> = {
   //  and what a label is bonded to, by the core's own reader of it, a held group its first atom - lib/chem/labelOnBonds `elementBeside`: labelsDrawnOut)
   "ui/features/Workspace/chem/identityOf.ts": 4,
   // (what a label is bonded to, by the same reader: a ligand of two C=C drawn out - expandAbbreviation)
-  "ui/features/Workspace/document.ts": 1,
+  "ui/features/Workspace/chem/labelsWritten.ts": 1,
   // (the atoms of the MOL blocks the plugin made of a structure, halvesMade: a file's atoms, each an element - a held group went out written through readAs)
   "ui/features/Workspace/chem/openStereo.ts": 1,
   // (the centre an arrangement mark is put on, a metal or a six-bond main-group atom - an element's symbol, no label: arrangementSaid)
@@ -85,6 +85,9 @@ const LABEL_AS_TEXT: Record<string, number> = {
   "ui/features/Workspace/chem/chelatePairs.ts": 1,
   // (a SMILES's own atom's element, given to the atom it makes; the drawing read, `drawingOf`, made through readAs - its centres placed anew: rewritten)
   "ui/features/Workspace/conversation/rewriteDraft.ts": 2,
+  // (an atom's symbol, a carbon's where none is given: handed to readAs itself, with the group it holds - valenceTakenAt; and in a
+  //  piece of the model, each atom whole with that group)
+  "ui/features/Workspace/chem/drawing.ts": 2,
 };
 
 function files(dir: string): string[] {
@@ -118,7 +121,7 @@ describe("a drawing's atom is read through readAs", () => {
     const found: Record<string, number> = {};
     for (const f of [...files(join(SRC, "ui")), ...files(join(SRC, "utils"))]) {
       const text = readFileSync(f, "utf8");
-      if (!/import [^;]*\breadAs\b[^;]*from "[./]*chem\/drawing"|import [^;]*\breadAs\b[^;]*from "\.\/drawing"/.test(text)) continue;
+      if (!/import [^;]*\breadAs\b[^;]*from "[./]*(?:chem\/drawing|lib\/layout\/drawingOf)"|import [^;]*\breadAs\b[^;]*from "\.\/drawing"/.test(text)) continue;
       const n = (text.match(/\bel: [A-Za-z_.!()]+\.el\b/g) ?? []).length;
       if (n) found[relative(SRC, f).split(sep).join("/")] = n;
     }

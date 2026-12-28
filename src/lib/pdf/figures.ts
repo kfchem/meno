@@ -11,8 +11,8 @@
  * words over and under an arrow and its compounds' numbers are its. A rule
  * across a column, or the page's own frame, is no figure.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import { whenCalm } from "../core/calm";
+import { platform } from "../platform";
 import { textOf, type PageText } from "./text";
 
 /** A box on a page, in points from its top left: left, top, right, bottom. */
@@ -69,11 +69,12 @@ export async function figuresOn(sha256: string, page: number, ahead = false): Pr
   const key = `${sha256}:${page}`;
   const h = had.get(key);
   if (h && h !== "asked") return h;
-  const objects = isTauri() ? pageObjectsOf(await invoke<ArrayBuffer>("pdf_objects", { sha: sha256, page })) : [];
+  const pdf = platform().pdf;
+  const objects = pdf ? pageObjectsOf(await pdf.objects(sha256, page)) : [];
   // (its words, for what is told by what words say: a one-bond structure's label, a compound's caption)
-  const text = isTauri() ? await textOf(sha256, page).catch(() => null) : null;
+  const text = pdf ? await textOf(sha256, page).catch(() => null) : null;
   // (read ahead, worked out once the hands rest - not while it is scrolled, zoomed or dragged: a page turned to is drawn first, never held up by this)
-  if (ahead && isTauri())
+  if (ahead && pdf)
     await new Promise<void>((done) => {
       hurry.set(key, done);
       whenCalm(done);

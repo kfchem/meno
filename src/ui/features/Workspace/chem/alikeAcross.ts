@@ -22,7 +22,7 @@ import { factsOf } from "../../../../lib/chem/perception/facts";
 import { arrowEnds, inReadingOrder } from "../../../../lib/chem/reactionScheme";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { AT_STANDARD_LENGTH } from "../../../../lib/layout/around";
-import { hydrogensWhereUnread } from "../../../../lib/layout/drawn";
+import { hydrogensWhereUnread } from "../../../../lib/layout/wedgesForFlat";
 import { measureLaidOut, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { bisectorMisses, readingsChosen, trigonalBends, type LayoutMetrics } from "../../../../lib/layout/metrics";
 import type { LabelSide } from "../../../../lib/layout/names";
@@ -30,7 +30,8 @@ import { perceive } from "../../../../lib/layout/perceive";
 import { axisWedge, placeStereo, type Tetrahedral } from "../../../../lib/layout/stereo";
 import * as ownMath from "../../../../lib/ownMath";
 import type { KeptCentre } from "../configuration/kept";
-import { emptyWorkspaceDocument, relayout, type Relayout } from "../document";
+import { emptyWorkspaceDocument } from "../emptyDocument";
+import { relayout, type Relayout } from "./relayout";
 import type { Arrow, Model, Plus } from "../store/types";
 import { mapShows, mapStanding, reactionOf } from "./atomMap";
 import { reachesMore, type Beside } from "./besides";
@@ -403,7 +404,7 @@ function piecesBy(atoms: readonly number[], bonds: readonly { a: number; b: numb
 
 /**
  * `input` with every atom where `at` puts it, flat: its centres' wedges and H's as the layout places them - an H drawn where a wedge alone
- * would not be read (lib/layout/stereo `placeStereo`, lib/layout/drawn `hydrogensWhereUnread`) - its axes' wedges, and each label on an
+ * would not be read (lib/layout/stereo `placeStereo`, lib/layout/wedgesForFlat `hydrogensWhereUnread`) - its axes' wedges, and each label on an
  * upright bond read the way that runs into less (lib/layout/metrics `readingsChosen`).
  */
 function drawnThere(input: LayoutInput, at: readonly Pt[]): Layout2D {

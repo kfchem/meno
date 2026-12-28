@@ -14,7 +14,7 @@ import { locants } from "../../../../lib/chem/perception/locants";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { heavyAtomsKept } from "./heavyAtoms";
 import { partFormula, structuresIn } from "./cleanUp";
-import { notStatedIn } from "./make3d";
+import { notStatedIn } from "./notStatedIn";
 import { aloneNumbers, schemeNumbers } from "./schemeNumbers";
 
 /**
@@ -523,7 +523,7 @@ export function notNumberedSaid(notNumbered: { before: readonly string[]; after:
 }
 
 /**
- * The metals whose ligands are not stated (LnPd: ./make3d `notStatedIn`) that a map pairs with something drawn on them, each name once:
+ * The metals whose ligands are not stated (LnPd: ./notStatedIn) that a map pairs with something drawn on them, each name once:
  * of such a structure the metal alone is read (`reactionOf`), so what is bonded to it is in no pair, and in no file written of the map.
  * In words: "Only LnPd is mapped, not what is bonded to it". None where the map pairs none.
  */
