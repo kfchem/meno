@@ -1049,7 +1049,7 @@ How these behave:
     those new to Meno). The kinds of the plugins on offer are looked at
     for this only.
 - **Marks are data.** A mark is text that a file's first 64 KiB holds,
-  anywhere or at a line's start, with runs of spaces counted as one.
+  anywhere or at a line's start, with runs of spaces counted as one. A kind may say its files are bytes, not texts: its marks are tried on those 64 KiB with each byte one letter, and its reader is given the bytes (PLUGINS.md, *A kind that is bytes*).
   - No code, and no regular expression, is taken from a plugin: a pattern
     can be written so that matching it never ends, and holds the page up.
   - **A kind told only by how it is laid out** is told by its plugin when

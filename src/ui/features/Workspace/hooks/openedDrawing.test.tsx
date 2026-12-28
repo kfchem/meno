@@ -21,6 +21,8 @@ import { putPointed } from "../utils/arrivalView";
 import { useStructureEvents } from "./useStructureEvents";
 
 let answer: unknown;
+/** What the made-up reader was given of each file: its text, or its bytes. */
+const given: unknown[] = [];
 /** What happens while the made-up reader is at work. */
 let meanwhile: (store: ReturnType<typeof storeOf>) => void = () => undefined;
 let onPage: ReturnType<typeof storeOf>;
@@ -29,14 +31,14 @@ vi.mock("../../../../lib/calc/workers", async (actual) => {
   return {
     ...real,
     addedReaders: async () => new Set(["meno", "doodle"]),
-    readerClient: async (p: Parameters<typeof real.readerClient>[0]) => (p.id === "doodle" ? { version: "1", read: async () => (meanwhile(onPage), answer) } : real.readerClient(p)),
+    readerClient: async (p: Parameters<typeof real.readerClient>[0]) => (p.id === "doodle" ? { version: "1", read: async (_kind: string, _name: string, held: unknown) => (given.push(held), meanwhile(onPage), answer) } : real.readerClient(p)),
   };
 });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
 
-const kinds = [{ id: "doodle-page", name: "Doodle page", extensions: [".doodle"], marks: [{ text: "DOODLE PAGE" }], gives: "drawing" }];
-const manifest = JSON.stringify({ id: "doodle", name: "Doodle files", version: "0.1.0", contract: 2, licence: "MIT", environment: "uv", kinds, reads: ["doodle-page"] });
+const kinds = [{ id: "doodle-page", name: "Doodle page", extensions: [".doodle"], marks: [{ text: "DOODLE PAGE" }], gives: "drawing" }, { id: "doodle-bytes", name: "Doodle bytes", extensions: [".doob"], marks: [{ text: "DOODLE BYTES" }], gives: "drawing", bytes: true }];
+const manifest = JSON.stringify({ id: "doodle", name: "Doodle files", version: "0.1.0", contract: 2, licence: "MIT", environment: "uv", kinds, reads: ["doodle-page", "doodle-bytes"] });
 /** A C and an O 1.8 apart, words and an arrow beside them. */
 const drawing = {
   format: "meno-structure",
@@ -105,6 +107,24 @@ async function canvas(f: { name: string; text: string; kind: string } | null, th
 }
 const fileOf = (n: Name) => new File([FILES[n].text], FILES[n].name);
 const drop = (n: Name) => ({ events }: { events: ReturnType<typeof useStructureEvents> }) => events.dropZone.drop({ x: 0, y: 0, files: [fileOf(n)] } as never);
+
+describe("a drawing's file that is bytes", () => {
+  // (0xFF, 0x00 and 0x80: no text in UTF-8)
+  const held = Uint8Array.from([0xff, 0x00, 0x80, ...[..."DOODLE BYTES"].map((c) => c.charCodeAt(0)), 0x0d, 0x0a, 0xfe]);
+  const one = (name = "one.doob") => new File([held], name);
+  type On = { events: ReturnType<typeof useStructureEvents> };
+  it.each([
+    ["opened with Open, or handed to Meno,", 1, ({ events }: On) => events.openFilesAt([one()], { x: 0, y: 0 }, undefined, { path: "/made/up/one.doob", free: true })],
+    ["dropped", 1, ({ events }: On) => events.dropZone.drop({ x: 0, y: 0, files: [one()] } as never)],
+    ["several at once", 2, ({ events }: On) => events.openFilesAt([one(), one("two.doob")], { x: 0, y: 0 })],
+  ] as const)("%s: its reader is given the bytes as they are, and its drawing goes on the page", async (_, n, bring) => {
+    given.length = 0;
+    const got = await canvas(null, bring);
+    expect(given.map((g) => (g instanceof Uint8Array ? [...g] : g))).toEqual(Array(n).fill([...held]));
+    expect(got.atoms()).toEqual(Array(n).fill(["C", "O"]).flat());
+    expect(got.steps()).toBe(1);
+  });
+});
 
 describe.each(NAMES)("%s", (name) => {
   it("a new canvas is opened with: nothing to undo, nothing unsaved, Save going by its name", async () => {

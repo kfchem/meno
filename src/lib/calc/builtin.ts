@@ -32,7 +32,8 @@ export const drawOrbital = (expansion: unknown, k: number, block: number[], grid
 export function menoReader(): Reader {
   return {
     version: "",
-    read: (kind, name, text) => ask({ kind, op: "read", name, text, ways: xyzWays() }) as Promise<ReaderOutput>,
+    // (its kinds are texts, every one: none is bytes)
+    read: (kind: string, name: string, text: string) => ask({ kind, op: "read", name, text, ways: xyzWays() }) as Promise<ReaderOutput>,
     ask: (kind, key, name, text) => ask({ kind, op: "ask", key, name, text }),
     probe: async () => false,
     // (Meno writes its own kinds itself, on the page: lib/io/writers)
