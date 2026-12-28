@@ -4673,8 +4673,10 @@ anything meanwhile. A molecule put down in 3D is seen
 whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,
-it is fitted, as a canvas opens. Quick Add and a paste put what they make
-where the pointer is, in view already (the maintainer, 2026-10-18).
+it is fitted, as a canvas opens; a drawing's file from a plugin's reader
+with its words and arrows, however far to one side (`keepFit`).
+Quick Add and a paste put what they make where the pointer is, in view
+already (the maintainer, 2026-10-18).
 
 A structure in 2D put down comes into view: it grows from its middle to its
 size over 220 ms, eased out - the time and curve the drawing goes to a new

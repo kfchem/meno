@@ -99,7 +99,9 @@ export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, 
   const whole = given && isBlankDocument(st.writing());
   const style = styleOf(st.docStyle);
   st.pasteModel(centredAt(drawn, freeRoomFor(st, drawnFoot(centredAt(drawn, at), at, style), at, style)), "add structure");
-  if (whole) store.getState().requestFit();
+  if (!whole) return;
+  store.getState().requestFit();
+  store.getState().keepFit();
 }
 
 /** The drawing a reader gave of the file a canvas is opened with: where its document starts, as a structure's file is (store `openModel`) - nothing to undo, nothing unsaved -, in the workspace's style, its middle at the page's, seen whole; on a canvas drawn on as it was read, put beside that (`putOpened`). */
@@ -109,6 +111,7 @@ export function openGiven(store: { getState: () => EditorState }, drawn: Drawn):
   if (!isBlankDocument(st.writing())) return putOpened(store, drawn, middle, true);
   const placed = drawnInStyle(centredAt(drawn, middle), st.docStyle);
   st.openModel(placed, schemeOf(placed));
+  store.getState().keepFit();
 }
 
 /**
