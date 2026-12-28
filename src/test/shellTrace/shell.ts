@@ -51,8 +51,8 @@ export function said(value: unknown): string {
 
 /**
  * The stand-in put in place, answering as `answers` has it, on a machine that
- * is always the same one: a Mac by name, at a fixed time, its chance numbers
- * the same each run, whatever runs the tests. `takenAway` takes it away.
+ * is always the same one: a Mac by name, at a fixed time, every chance
+ * number the same, whatever runs the tests. `takenAway` takes it away.
  */
 export function standInShell(answers: Answers = {}): StandIn {
   const lines: string[] = [];
@@ -84,8 +84,8 @@ export function standInShell(answers: Answers = {}): StandIn {
     __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: (event: string, id: number) => void heard.get(event)?.delete(id) },
   });
   vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2020, 0, 1) });
-  let seed = 1;
-  vi.spyOn(Math, "random").mockImplementation(() => (seed = (seed * 48271) % 2147483647) / 2147483647);
+  // (one number, whoever asks: a sequence would be shared out by the order the modules load in, which is no call to the shell)
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
   return {
     lines,
     step: (what) => void lines.push(`# ${what}`),

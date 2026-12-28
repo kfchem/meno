@@ -5,7 +5,7 @@ file_now {"path":"/work/ethane.meno"}
 true_path_of {"path":"/work/ethane.meno"}
 write_document {"bytes":1768,"sha256":"435bd53b6b61ee9be9a1546f8844381e047298e3f380aabc12b023d1a82bcc3f"} {"headers":{"path":"%2Fwork%2Fethane.meno"}}
 true_path_of {"path":"/work/ethane.meno"}
-page_files {"paths":[],"tried":[],"told":1,"page":"k4ujaio0-3279v1a5xy2"}
+page_files {"paths":[],"tried":[],"told":1,"page":"k4ujaio0-i"}
 # Save again
 page_saving {"name":"ethane.meno"}
 file_now {"path":"/work/ethane.meno"}

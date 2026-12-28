@@ -23,7 +23,8 @@ npx vitest run src/test/shellTrace -u   # recorded anew
 - A trace is recorded anew only by a change that means to send something else:
   what the settings file or a workspace's file holds, or how ethane is drawn.
 - Bytes that are a short text are written out; others by their length and
-  SHA-256. The machine, the time and the chance numbers are the same each run.
+  SHA-256. The machine, the time and the chance numbers are the same each run,
+  whatever order the modules load in.
 
 Not in it: what the app's window itself does at the start (`src/App.tsx`: files
 opened with Meno, updates, the menus), a file opened from a dialog, and drags
