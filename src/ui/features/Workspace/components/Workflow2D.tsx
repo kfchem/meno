@@ -94,6 +94,7 @@ import type { Shape } from "../pageGl/shapes";
 import { cardState, passSaid, refusedState } from "../workflow/cardState";
 import { runViews } from "../workflow/runViews";
 import { stateInRuns } from "../workflow/runOrder";
+import { useHost } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -576,6 +577,7 @@ function asPress(e: PagePointer): ReactPointerEvent {
  * worked here, and what changes the page is an edit to the document.
  */
 export default function Workflow2D() {
+  const host = useHost();
   const store = useEditorStore();
   const sets = useEditor((s) => s.sets);
   const chipOver = useEditor((s) => s.chipOver);
@@ -797,8 +799,8 @@ export default function Workflow2D() {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", onCancel, true);
-      window.removeEventListener("blur", onCancel);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("blur", onCancel);
+      host.removeEventListener("keydown", onKey, true);
     };
     const onUp = (ev: PointerEvent) => {
       stop();
@@ -826,8 +828,8 @@ export default function Workflow2D() {
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("pointercancel", onCancel, true);
-    window.addEventListener("blur", onCancel);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("blur", onCancel);
+    host.addEventListener("keydown", onKey, true);
   };
 
   /** What lies under the pointer where a wire is let go: a port that takes or gives, empty space, or something else. */
@@ -1071,9 +1073,9 @@ export default function Workflow2D() {
       e.stopPropagation();
       shut();
     };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [openStep, store]);
+    host.addEventListener("keydown", onKey, true);
+    return () => host.removeEventListener("keydown", onKey, true);
+  }, [openStep, store, host]);
 
   // a set chosen: let go by a press anywhere but its tab, or Escape
   useEffect(() => {
@@ -1091,12 +1093,12 @@ export default function Workflow2D() {
       letGo();
     };
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
     };
-  }, [chosenSet, store, gl]);
+  }, [chosenSet, store, gl, host]);
 
   // --- what is drawn ---------------------------------------------------------
   // (what the sets hold and the steps take in: of a stack of drawings, every record, not the one shown alone - workflow/wholeFlow)

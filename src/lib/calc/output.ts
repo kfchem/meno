@@ -82,6 +82,9 @@ export type ReaderOutput = {
   results?: unknown[];
   /** What a structure's file holds - its drawing, and its molecules in 3D - where the reader read one (lib/io/structures); checked as the page takes it. */
   structures?: StructureRead;
+  /** Of a kind whose reader gives a drawing (lib/io/kinds `Kind.drawing`): the drawing, in the record's form - and what of the file it does not hold. As sent: read only by lib/io/drawingGiven. */
+  drawing?: unknown;
+  notCarried?: unknown;
   /** Of a file that holds several jobs one after another - Gaussian's Link1, ORCA's $new_job - which this is, and what it did. */
   job?: Job | null;
   /**

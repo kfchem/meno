@@ -1,0 +1,286 @@
+/**
+ * A file whose reader, a plugin's, gives a drawing, from the file to the page: a made-up plugin, its kind of file and its drawings
+ * written here by hand.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createWorkspaceDocument } from "./document";
+import { connectStoreToDocument, createEditorStore } from "./store";
+import { currentForm, RECORD } from "../../../lib/fileForms";
+import { kindOfFile, outputKindIn } from "../../../lib/calc/probe";
+import { DRAWING_LIMITS } from "../../../lib/io/drawingGiven";
+import { registerKinds } from "../../../lib/io/kinds";
+import { MANIFESTS, setInstalled } from "../../../lib/plugins/known";
+import { bondPtOf, labelPtOf } from "./restyle";
+import { useNotices } from "../../notices";
+import { putOpened, putSeveral, readOne } from "./utils/readEach";
+import { putPointed } from "./utils/arrivalView";
+import { processFileContent } from "./utils/io";
+import { notAsInFile } from "./utils/drawingFiles";
+import type { Drawn } from "./store/types";
+
+const asked: { kind: string; name: string; text: string }[] = [];
+let answer: unknown;
+let added = ["meno", "doodle"];
+vi.mock("../../../lib/calc/workers", async (actual) => ({
+  ...(await actual<object>()),
+  addedReaders: async () => new Set(added),
+  readerClient: async (p: { id: string }) => {
+    if (p.id !== "doodle") throw new Error("no other reader here");
+    return { version: "1", read: async (kind: string, name: string, text: string) => (asked.push({ kind, name, text }), JSON.parse(JSON.stringify(answer))) };
+  },
+}));
+
+const manifest = (more: object = {}) => ({
+  id: "doodle",
+  name: "Doodle files",
+  version: "0.1.0",
+  contract: 2,
+  licence: "MIT",
+  environment: "uv",
+  kinds: [{ id: "doodle-page", name: "Doodle page", extensions: [".doodle"], marks: [{ text: "DOODLE PAGE" }], gives: "drawing" }],
+  reads: ["doodle-page"],
+  ...more,
+});
+const install = (m: object) => setInstalled([{ id: "doodle", version: "0.1.0", dir: "/data/plugins/doodle/0.1.0", manifest: JSON.stringify(m), grammars: {} }]);
+
+/** Three atoms in a row and an O apart, bonds 1.8 long, a wedge, words, an arrow and a shape. */
+const drawing = (more: object = {}) => ({
+  format: "meno-structure",
+  version: currentForm(RECORD),
+  bondPt: 28.8,
+  labelPt: 20,
+  atoms: [
+    { id: 1, x: 0, y: 0, el: "C" },
+    { id: 2, x: 1.8, y: 0, el: "C" },
+    { id: 3, x: 2.7, y: 1.56, el: "OTBS", labelSide: "left" },
+    { id: 4, x: 2.7, y: -1.56, el: "Cl" },
+    { id: 5, x: 3.6, y: 0, el: "Zz9" },
+  ],
+  bonds: [
+    { id: 1, a: 1, b: 2, order: 1 },
+    { id: 2, a: 2, b: 3, order: 1, stereo: "up", narrow: 2 },
+    { id: 3, a: 2, b: 4, order: 1 },
+    { id: 4, a: 2, b: 5, order: 1 },
+  ],
+  captions: [{ id: 1, x: 8, y: 2, text: "made up", size: 10 }, { id: 2, x: 8, y: 4, text: "plain" }],
+  arrows: [{ id: 1, x: 8, y: 0, angle: 0, length: 6, color: "#ff0000" }],
+  shapes: [{ id: 1, kind: "rect", x0: -1, y0: -3, x1: 5, y1: 3 }],
+  relations: [{ id: 1, kind: "electrons", ends: [{ bond: 3 }, { atom: 4 }] }],
+  ...more,
+});
+const TEXT = "DOODLE PAGE\nmade up\n";
+const file = (name = "one.doodle", text = TEXT) => new File([text], name);
+function editor() {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  return { doc, store, st: () => store.getState() };
+}
+const notices = () => useNotices.getState().notices.map(({ title, text }) => ({ title, text }));
+const recordOf = async (f = file()): Promise<Drawn> => {
+  const read = await readOne(f);
+  if (read.kind !== "record") throw new Error(read.kind === "failed" ? String(read.error) : read.kind);
+  return read.drawn;
+};
+const whyNot = async () => {
+  const read = await readOne(file());
+  return read.kind === "failed" ? (read.error as Error).message : read.kind;
+};
+
+beforeEach(() => {
+  asked.length = 0;
+  added = ["meno", "doodle"];
+  answer = { drawing: drawing() };
+  install(manifest());
+  registerKinds(MANIFESTS);
+  for (const n of useNotices.getState().notices) useNotices.getState().dismiss(n.id);
+});
+afterEach(() => registerKinds([]));
+
+describe("a file of a kind whose reader gives a drawing", () => {
+  it("is told as one, and is no calculation's output", async () => {
+    const kind = await kindOfFile("one.doodle", TEXT);
+    expect(kind).toMatchObject({ id: "doodle-page", drawing: true });
+    expect(kind).not.toHaveProperty("output");
+    expect(outputKindIn(TEXT)).toBeNull();
+    await expect(processFileContent("one.doodle", TEXT, kind)).rejects.toThrow("one.doodle is a Doodle page: it is opened as a drawing");
+  });
+
+  it("is read as a record is, and nothing is said where all of it came", async () => {
+    const drawn = await recordOf();
+    expect(asked).toEqual([{ kind: "doodle-page", name: "one.doodle", text: TEXT }]);
+    expect(drawn.atoms.map((a) => a.el)).toEqual(["C", "C", "OTBS", "Cl", "Zz9"]);
+    expect(notices()).toEqual([]);
+  });
+
+  it("opened or dropped, goes on the page as one step, as it was drawn, in the workspace's style", async () => {
+    for (const how of ["opened", "dropped", "among several"] as const) {
+      const { doc, store, st } = editor();
+      const depth = doc.history().undoDepth;
+      const drawn = await recordOf();
+      const fits = st().fitNonce;
+      if (how === "opened") putOpened(store, drawn, { x: 0, y: 0 }, true);
+      else if (how === "dropped") putPointed(store, drawn, { x: 0, y: 0 }, "add structure");
+      else await putSeveral(st, [{ kind: "record", name: "one.doodle", drawn }], { x: 0, y: 0 }, { texts: () => {}, failed: () => {}, ask: async () => null });
+      const { model, captions, arrows, shapes, relations } = st();
+      expect([model.atoms.length, model.bonds.length, captions.length, arrows.length, shapes.length, relations.length], how).toEqual([5, 4, 2, 1, 1, 1]);
+      // (as it lies in the file: no Clean-up - each atom from the first, its bonds as long and pointing as they did)
+      const [a0] = model.atoms;
+      const places = drawing().atoms;
+      model.atoms.forEach((a, i) => {
+        expect(a.x - a0.x).toBeCloseTo(places[i].x, 6);
+        expect(a.y - a0.y).toBeCloseTo(places[i].y, 6);
+      });
+      // (the wedge narrow where the file has it, the label's side and its letters as given)
+      expect(model.bonds[1]).toMatchObject({ stereo: "up", narrow: model.atoms[1].id });
+      // (the electron arrow from the bond the file has it on, whose number an atom has too)
+      expect(relations[0].ends).toEqual([{ bond: model.bonds[2].id }, { atom: model.atoms[3].id }]);
+      expect(model.atoms[2]).toMatchObject({ el: "OTBS", labelSide: "left" });
+      expect(model.atoms[4].el).toBe("Zz9");
+      // (words by the file's bond over this workspace's: 10 pt beside bonds of 28.8 pt; those given no size, by the file's labels)
+      const ratio = bondPtOf(st().docStyle) / 28.8;
+      expect(captions[0].size).toBeCloseTo(10 * ratio, 1);
+      expect(captions[1].size ?? labelPtOf(st().docStyle)).toBeCloseTo(20 * ratio, 1);
+      expect(st().sel.atoms.size).toBe(5);
+      if (how === "opened") expect(st().fitNonce).toBe(fits + 1);
+      expect(doc.history().undoDepth).toBe(depth + 1);
+      doc.undo();
+      expect([st().model.atoms.length, st().captions.length, st().arrows.length, st().shapes.length, st().relations.length]).toEqual([0, 0, 0, 0, 0]);
+      doc.redo();
+      expect(st().model.atoms.length).toBe(5);
+    }
+  });
+
+  it("opened onto a page with something on it, goes beside it, the view not fitted anew", async () => {
+    const { store, st } = editor();
+    // (a record of Meno's own, opened: the view left as it is, as before)
+    const before = st().fitNonce;
+    putOpened(store, await recordOf(), { x: 0, y: 0 });
+    expect(st().fitNonce).toBe(before);
+    const fits = st().fitNonce;
+    putOpened(store, await recordOf(), { x: 0, y: 0 }, true);
+    const [first, second] = [st().model.atoms.slice(0, 5), st().model.atoms.slice(5)];
+    const span = (l: typeof first) => [Math.min(...l.map((a) => a.x)), Math.max(...l.map((a) => a.x)), Math.min(...l.map((a) => a.y)), Math.max(...l.map((a) => a.y))];
+    const [a, b] = [span(first), span(second)];
+    expect(a[1] < b[0] || b[1] < a[0] || a[3] < b[2] || b[3] < a[2]).toBe(true);
+    expect(st().fitNonce).toBe(fits);
+  });
+
+  it("a drawing of an earlier form is brought to this Meno's by the record's own converters", async () => {
+    // (a phosphine's pair lent to a metal, kept as a plain bond by form 3: a coordination bond since)
+    const lent = {
+      atoms: [{ id: 1, x: 0, y: 0, el: "Pd" }, { id: 2, x: 1.8, y: 0, el: "P" }, { id: 3, x: 3.6, y: 0, el: "C" }, { id: 4, x: 1.8, y: 1.8, el: "C" }, { id: 5, x: 1.8, y: -1.8, el: "C" }],
+      bonds: [{ id: 11, a: 1, b: 2, order: 1 }, { id: 12, a: 2, b: 3, order: 1 }, { id: 13, a: 2, b: 4, order: 1 }, { id: 14, a: 2, b: 5, order: 1 }],
+      captions: [],
+      arrows: [],
+      shapes: [],
+      relations: [],
+    };
+    const coordinated = async (version: number) => {
+      answer = { drawing: { ...drawing(lent), version } };
+      return (await recordOf()).bonds.map((x) => x.coordination === true);
+    };
+    expect(await coordinated(3)).toEqual([true, false, false, false]);
+    expect(await coordinated(currentForm(RECORD))).toEqual([false, false, false, false]);
+  });
+
+  it("a calculation's geometry beside the drawing is not looked at", async () => {
+    answer = { drawing: drawing(), atoms: ["O"], frames: [[0, 0, 0]] };
+    const drawn = await recordOf();
+    expect(drawn.molecules3d).toBeUndefined();
+    expect(drawn.atoms).toHaveLength(5);
+  });
+});
+
+describe("why none of a file is taken, in words", () => {
+  it("no drawing, one that does not read, one of a newer form, one too large", async () => {
+    answer = { atoms: ["O"], frames: [[0, 0, 0]] };
+    expect(await whyNot()).toBe("Doodle files found no drawing in one.doodle.");
+    const unread = "one.doodle: Doodle files gave a drawing this Meno does not read.";
+    for (const more of [{ version: currentForm(RECORD) + 1 }, { bondPt: 0 }, { bonds: [{ id: 1, a: 1, b: 9, order: 1 }] }, { format: "a page" }]) {
+      answer = { drawing: drawing(more) };
+      expect(await whyNot()).toBe(unread);
+    }
+    answer = { drawing: drawing({ pluses: new Array(10_001).fill(0) }) };
+    expect(await whyNot()).toBe("one.doodle: Doodle files gave a drawing too large for Meno: more than 10,000 things of a kind.");
+    expect(notices()).toEqual([]);
+  });
+
+  it("its plugin not added: which would read it, to add", async () => {
+    added = ["meno"];
+    registerKinds([], MANIFESTS);
+    const read = await readOne(file());
+    expect(read).toMatchObject({ kind: "failed", error: { message: "one.doodle (Doodle page): Doodle files would read it.", suggest: ["doodle"] } });
+    expect(asked).toEqual([]);
+  });
+
+  it("a plugin of the first contract gives no drawing: what it says of one is not taken, its file read as an output as before", async () => {
+    install(manifest({ contract: 1 }));
+    registerKinds(MANIFESTS);
+    const kind = await kindOfFile("one.doodle", TEXT);
+    expect(kind).toMatchObject({ id: "doodle-page", output: {} });
+    expect(kind).not.toHaveProperty("drawing");
+    expect(await whyNot()).toContain("holds no geometry for its molecule");
+    answer = { drawing: drawing(), atoms: ["O", "H"], frames: [[0, 0, 0, 0.96, 0, 0]] };
+    const read = await readOne(file());
+    expect(read).toMatchObject({ kind: "structure", result: { model: { atoms: [] }, molecules3d: [{ atoms: [{ el: "O" }, { el: "H" }] }] } });
+  });
+});
+
+describe("what of a file is not on the page as the file has it", () => {
+  it("is said once, in the corner, by what the reader calls it and what Meno dropped", async () => {
+    answer = {
+      drawing: drawing({ pluses: [{ id: 1 }], slides: [{}] }),
+      notCarried: [{ what: "spectra", count: 2, how: "left-out" }, { what: "<b>half</b> arrows", count: 3, how: "nearly", as: "plain arrows" }, { what: "text", count: 1, how: "damaged" }],
+    };
+    await recordOf();
+    expect(notices()).toEqual([
+      {
+        title: "Part of the file left out",
+        text: "Left out: 2 spectra, 1 plus sign and 1 thing no drawing holds. Drawn as the nearest there is: 3 <b>half</b> arrows as plain arrows. Damaged in the file, and left out: 1 text. The rest of one.doodle opened.",
+      },
+    ]);
+  });
+
+  it("names five, then how many more", () => {
+    const list = Array.from({ length: 7 }, (_, i) => ({ what: `kind ${i + 1}`, count: 1, how: "left-out" as const }));
+    const none = { things: {}, details: 0, foreign: 0 };
+    expect(notAsInFile("a.doodle", none, { list, more: 3 })?.text).toBe("Left out: 1 kind 1, 1 kind 2, 1 kind 3, 1 kind 4, 1 kind 5 and 5 more. The rest of a.doodle opened.");
+    expect(notAsInFile("a.doodle", none, { list: [], more: 0 })).toBeNull();
+    expect(notAsInFile("a.doodle", none, { list: [{ what: "wavy wedges", count: 1, how: "nearly" }], more: 0 })).toEqual({ title: "Part of the file drawn otherwise", text: "Drawn as the nearest there is: 1 wavy wedges. The rest of a.doodle opened." });
+  });
+});
+
+describe("a drawing as large, or as odd, as is taken", () => {
+  const put = async (d: object) => {
+    answer = { drawing: d };
+    const { store, st } = editor();
+    putOpened(store, await recordOf(), { x: 0, y: 0 });
+    return st();
+  };
+  /** `n` atoms, in zigzag chains of 20. */
+  const chains = (n: number) => ({
+    atoms: Array.from({ length: n }, (_, i) => ({ id: i + 1, x: (i % 20) * 1.56 + 40 * (Math.floor(i / 20) % 40), y: (i % 2) * 0.9 + 6 * Math.floor(i / 800), el: "C" })),
+    bonds: Array.from({ length: n }, (_, i) => ({ id: i + 1, a: i + 1, b: i + 2, order: 1 })).filter((b) => b.a % 20 !== 0),
+    captions: [],
+    arrows: [],
+    shapes: [],
+    relations: [],
+  });
+
+  it("goes on the page with as many atoms as are taken", async () => {
+    // (no time is asked for, which a busy computer would fail: what never ends fails the test)
+    const got = await put(drawing(chains(DRAWING_LIMITS.atoms)));
+    expect(got.model.atoms).toHaveLength(DRAWING_LIMITS.atoms);
+  }, 60_000);
+
+  it("goes on the page whatever its labels say and however its atoms are joined", async () => {
+    const odd = ["(".repeat(200), "C".repeat(200), "(CH2)".repeat(40), "Me".repeat(100), "1".repeat(200), "((((C)))".repeat(25), "N+-".repeat(66), "\u202E".repeat(200)];
+    const n = 400;
+    const atoms = Array.from({ length: n }, (_, i) => ({ id: i + 1, x: (i % 20) * 1.8, y: Math.floor(i / 20) * 1.8, el: i % 3 ? "C" : odd[(i / 3) % odd.length] }));
+    // (a sheet of squares, some of its rows' bonds left out: as many rings as are taken)
+    const bonds = atoms.flatMap(({ id }) => [...(id % 20 ? [[id, id + 1]] : []), ...(id + 20 <= n && id % 20 < 14 ? [[id, id + 20]] : [])]).map(([a, b], i) => ({ id: i + 1, a, b, order: 1 }));
+    const got = await put(drawing({ ...chains(0), atoms, bonds }));
+    expect(got.model.atoms).toHaveLength(n);
+  }, 60_000);
+});

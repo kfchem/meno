@@ -1,0 +1,658 @@
+/**
+ * A drawing a plugin's reader gives of a file (docs/PLUGINS.md, *A reader
+ * that gives a drawing*): Meno's own record of what is copied, held to what
+ * is written here before anything else of Meno reads it. The record's reader
+ * takes most fields of an atom and a bond as they are, which is right of what
+ * Meno wrote itself; what a plugin sends is never trusted so.
+ *
+ * `drawingGiven` makes a clean record of the fields listed here and no
+ * others, each by its kind and range. A field that does not read is dropped,
+ * and counted; so is a thing of the drawing that does not, but an atom or a
+ * bond, without which it is another drawing: then all of it is refused. Read
+ * whole, what comes out is a record in the form the plugin said, brought to
+ * this Meno's by the record's own converters.
+ *
+ * The fields are data (`DRAWING_FIELDS`), so that what is checked, what the
+ * documents say and the copy the plugins' own tests hold are one table.
+ */
+import { NOMINAL_BOND_LENGTH } from "../chem/acs";
+import { WORDS_SIZE_READ, WORDS_SPACING_RANGE } from "../chem/captions";
+import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_LEAST, ORBITAL_MOST } from "../chem/orbitals";
+import { ARROW_KINDS, ARROW_LONGER, branchable, WEIGHT_SHARE } from "../chem/reactionArrow";
+import { relationRead } from "../chem/relation";
+import { isTypefaceName } from "../chem/styleFields";
+import { TABLE_LINES } from "../chem/tableWords";
+import { currentForm, RECORD } from "../fileForms";
+import { LABEL_SIDES } from "../layout/names";
+
+/** How much a drawing may hold: more, and none of it is taken. So much is on the page in a second or two; five times the atoms held it for half a minute. */
+export const DRAWING_LIMITS = {
+  /** The whole answer, in letters of JSON. */
+  letters: 16 * 1024 * 1024,
+  /** Lists and objects in one another. */
+  deep: 16,
+  /** Those its abbreviations stand for with them. */
+  atoms: 20_000,
+  bonds: 40_000,
+  /** The atoms labelled by more than two letters: each such label is read, as a group may be written in it. */
+  labels: 3_000,
+  /** The bonds at one atom. */
+  bondsAtAtom: 24,
+  /** The rings that close in it, as many as its bonds are past a tree's: this many, or two for each three atoms. */
+  rings: 100,
+  /** Arrows, plus signs, words, shapes, handwriting and relations: each kind. */
+  things: 10_000,
+  /** All its words together, its atoms' labels with them, in letters. */
+  words: 200_000,
+  /** All its handwriting together, in points. */
+  points: 200_000,
+  /** All its lines together - bonds, arrows and shapes - in the drawing's units. */
+  lines: 500_000,
+} as const;
+
+/** The highest id a thing has. */
+const ID_MOST = 1_000_000_000;
+
+/** What a field may hold, as data. A field given null, or a mark (`true`) given false, is one not said. */
+export type Spec =
+  /** A whole number from 1 to `ID_MOST`, its list's own: no other of the list has it. */
+  | { is: "id" }
+  /** The id of an atom, or of a bond, of the drawing. */
+  | { is: "atom" | "bond" }
+  /** An atom of the group it is in, by its place there, from 0. */
+  | { is: "place" }
+  | { is: "integer" | "number"; least: number; most: number }
+  /** A text of one letter at least, `most` at most: on one line, unless `lines`. */
+  | { is: "text"; most: number; lines?: true }
+  | { is: "typeface" | "colour" | "true" | "boolean" | "null" }
+  | { is: "one-of"; of: readonly (string | number)[] }
+  /** A list, `least` to `most` long: an entry that does not read dropped - or, `whole`, the list with it. */
+  | { is: "list"; of: Spec; least?: number; most: number; whole?: true }
+  | { is: "either"; of: readonly Spec[] }
+  | Fields
+  /** Fields by what one of them, `by`, says. */
+  | { is: "by"; by: string; of: Readonly<Record<string, Fields>> }
+  /** By the ring: its atoms' ids, ascending, joined by "-". */
+  | { is: "rings"; of: Spec };
+/** An object's fields: those it cannot do without (`must`), and the others. */
+export type Fields = { is: "object"; must: Readonly<Record<string, Spec>>; may?: Readonly<Record<string, Spec>> };
+
+/** The furthest from the drawing's origin a thing lies, either way, in its units. */
+const FAR = 5_000;
+const at: Spec = { is: "number", least: -FAR, most: FAR };
+const long: Spec = { is: "number", least: 0.001, most: 2 * FAR };
+const colour: Spec = { is: "colour" };
+const mark: Spec = { is: "true" };
+const text = (most: number): Spec => ({ is: "text", most });
+const oneOf = (of: readonly (string | number)[]): Spec => ({ is: "one-of", of });
+const whole = (least: number, most: number): Spec => ({ is: "integer", least, most });
+const number = (least: number, most: number): Spec => ({ is: "number", least, most });
+const object = (must: Fields["must"], may?: Fields["may"]): Fields => ({ is: "object", must, ...(may ? { may } : {}) });
+const list = (of: Spec, most: number, more: { least?: number; whole?: true } = {}): Spec => ({ is: "list", of, most, ...more });
+/** Where a mark is put, from what it is of, in ems of the labels: less than 50 away, as the page takes one. */
+const markAt = object({ x: number(-35, 35), y: number(-35, 35) });
+const stereoGroup = object({ kind: oneOf(["abs", "and", "or"]) }, { n: whole(1, 9999) });
+
+/** What an atom is, of the drawing or of an abbreviation's group. */
+const ATOM_CHEMISTRY = {
+  charge: whole(-15, 15),
+  isotope: whole(1, 400),
+  radical: oneOf(["doublet", "singlet", "triplet"]),
+  map: whole(1, 9999),
+  rgroups: list(whole(1, 999), 64, { least: 1, whole: true }),
+  list: object({ not: { is: "boolean" }, symbols: list(text(3), 120, { least: 1, whole: true }) }),
+  hCount: whole(0, 20),
+  invRet: oneOf(["invert", "retain"]),
+  exactChange: mark,
+  stereoGroup,
+} satisfies Record<string, Spec>;
+
+/** What a bond is besides its order, of the drawing or of an abbreviation's group. */
+const BOND_CHEMISTRY = {
+  query: oneOf(["single-or-double", "single-or-aromatic", "double-or-aromatic", "any"]),
+  hydrogen: mark,
+  coordination: mark,
+  quadruple: mark,
+  stereoGroup,
+} satisfies Record<string, Spec>;
+
+/** The atoms and bonds a label stands for. */
+const ABBREVIATION = object(
+  {
+    atoms: list(object({ el: text(200), x: at, y: at }, ATOM_CHEMISTRY), 500, { least: 1, whole: true }),
+    bonds: list(object({ a1: { is: "place" }, a2: { is: "place" }, order: oneOf([1, 2, 3]) }, { ...BOND_CHEMISTRY, stereo: oneOf(["up", "down", "wavy", "either", "none"]), narrow: { is: "place" }, display: oneOf(["bold", "wedge", "dashed"]) }), 1000, { whole: true }),
+    attach: list({ is: "place" }, 24, { least: 1, whole: true }),
+  },
+  { toward: object({ x: at, y: at }) },
+);
+
+const END: Spec = {
+  is: "either",
+  of: [object({ atom: { is: "atom" } }, { h: mark }), object({ bond: { is: "bond" } }), object({ gap: list({ is: "atom" }, 2, { least: 2, whole: true }) })],
+};
+const relation = (kind: string, least: number, most: number, shape: Fields): Fields =>
+  object({ id: { is: "id" }, kind: oneOf([kind]), ends: list(END, most, { least, whole: true }) }, { shape, color: colour, ...(kind === "orbital" ? { at: object({ x: at, y: at }) } : {}) });
+
+const box = { id: { is: "id" }, x0: at, y0: at, x1: at, y1: at } satisfies Record<string, Spec>;
+const line = { width: number(0.05, 72), dash: mark, stroke: { is: "either", of: [colour, oneOf(["none"])] } } satisfies Record<string, Spec>;
+const corner = object({ along: number(-100, 100), across: at });
+
+/** Every field a drawing may hold, and what each may be. */
+export const DRAWING_FIELDS = {
+  atoms: object(
+    { id: { is: "id" }, x: at, y: at, el: text(200) },
+    { ...ATOM_CHEMISTRY, abbrev: ABBREVIATION, labelSide: oneOf(LABEL_SIDES), color: colour, weight: oneOf(["bold"]), chargeAt: markAt, stereoAt: markAt },
+  ),
+  bonds: object(
+    { id: { is: "id" }, a: { is: "atom" }, b: { is: "atom" }, order: oneOf([1, 2, 3]) },
+    {
+      ...BOND_CHEMISTRY,
+      stereo: oneOf(["up", "down", "wavy", "either", "none"]),
+      narrow: { is: "atom" },
+      display: oneOf(["plain", "bold", "hashed", "dashed", "wedge"]),
+      doubleMode: oneOf(["auto", "center", "left", "right"]),
+      dative: mark,
+      endpoints: list({ is: "atom" }, 24, { least: 2, whole: true }),
+      attach: oneOf(["all", "any"]),
+      behind: list({ is: "bond" }, 100),
+      color: colour,
+    },
+  ),
+  captions: object(
+    { id: { is: "id" }, x: at, y: at, text: { is: "text", most: 200_000, lines: true } },
+    {
+      width: long,
+      align: oneOf(["left", "right", "justify"]),
+      size: number(WORDS_SIZE_READ[0], WORDS_SIZE_READ[1]),
+      font: { is: "typeface" },
+      lines: number(WORDS_SPACING_RANGE[0], WORDS_SPACING_RANGE[1]),
+      marks: list(object({ from: whole(0, 200_000), to: whole(1, 200_000) }, { bold: mark, italic: mark, color: colour, script: oneOf(["sup", "sub"]), font: { is: "typeface" } }), 20_000),
+      grid: { is: "object", must: {}, may: { widths: list({ is: "either", of: [long, { is: "null" }] }, 1000, { whole: true }), aligns: list(oneOf(["left", "center", "right"]), 1000, { whole: true }), head: whole(0, 1000), lines: oneOf(TABLE_LINES) } },
+    },
+  ),
+  arrows: object(
+    { id: { is: "id" }, x: at, y: at, angle: number(-6.3, 6.3), length: long },
+    {
+      kind: oneOf(ARROW_KINDS),
+      heads: oneOf([2]),
+      full: mark,
+      longer: oneOf(ARROW_LONGER),
+      dash: mark,
+      weight: oneOf(Object.keys(WEIGHT_SHARE)),
+      corners: list(corner, 64, { whole: true }),
+      branches: list(object({ leaves: number(0, 1), to: corner }, { corners: list(corner, 64, { whole: true }) }), 32),
+      color: colour,
+    },
+  ),
+  pluses: object({ id: { is: "id" }, x: at, y: at }),
+  shapes: {
+    is: "by",
+    by: "kind",
+    of: {
+      rect: object({ ...box, kind: oneOf(["rect"]) }, { ...line, radius: number(0, 10_000), fill: colour }),
+      ellipse: object({ ...box, kind: oneOf(["ellipse"]) }, { ...line, fill: colour }),
+      line: object({ ...box, kind: oneOf(["line"]) }, line),
+      brackets: object({ ...box, kind: oneOf(["brackets"]) }, { ...line, round: mark, word: text(200), around: list({ is: "atom" }, 20_000, { least: 1, whole: true }) }),
+    },
+  },
+  inks: object(
+    { id: { is: "id" }, pen: oneOf(["pen", "marker"]), strokes: list(object({ points: list(at, 300_000, { least: 3, whole: true }) }, { pressure: mark }), 10_000, { least: 1 }) },
+    { width: oneOf([0, 1, 2]), color: colour },
+  ),
+  relations: {
+    is: "by",
+    by: "kind",
+    of: {
+      electrons: relation("electrons", 2, 2, { is: "object", must: {}, may: { half: mark, bend: object({ along: number(-9.9, 9.9), out: number(-9.9, 9.9) }), noPair: mark, fromPair: mark } }),
+      link: relation("link", 2, 2, { is: "object", must: {}, may: { heads: list({ is: "boolean" }, 2, { least: 2, whole: true }), head: oneOf(["open", "filled"]), dash: mark, side: oneOf([1, -1]) } }),
+      orbital: relation("orbital", 0, 1, object({ form: oneOf([...ATOM_ORBITALS, ...BOND_ORBITALS]) }, { way: number(-360, 360), size: number(ORBITAL_LEAST, ORBITAL_MOST), swapped: mark, other: colour })),
+    },
+  },
+  aromaticRings: { is: "rings", of: mark },
+  ringFills: { is: "rings", of: colour },
+} as const satisfies Record<string, Spec>;
+
+/** The printed length, in points, of a bond 1.8 units long; and the labels' size, in points. */
+export const DRAWING_SIZES = { bondPt: number(0.1, 1000), labelPt: number(0.1, 1000) } as const;
+
+/** What holds of a drawing besides each field's own form, in words. */
+export const DRAWING_RULES: readonly string[] = [
+  `An id is a whole number from 1 to ${ID_MOST}, no other of its list's; an atom and a bond may have the same.`,
+  `A usual bond is ${NOMINAL_BOND_LENGTH} units long; x runs to the right and y up.`,
+  "No bond joins an atom to itself, and no two bonds join the same two atoms: else the whole is refused.",
+  "A wedge (stereo up or down, or display wedge) says the atom it is narrow at, one of its bond's two (narrow): else it is dropped.",
+  "Stereo up, down and wavy are a single bond's, either and doubleMode a double bond's, quadruple a bond's of order 3.",
+  "endpoints and attach are given together.",
+  "list is given with the element L, rgroups with R#.",
+  "A caption's marks lie inside its text, in order, none over another.",
+  "A table (grid) has at most 10000 cells, its columns times its rows.",
+  "A box's x0 is less than its x1, and its y0 than its y1; a line's two ends are apart.",
+  "A stroke's points are three numbers each: x, y and the pressure, from 0 to 1.",
+  "Only an arrow of no kind with one head has branches.",
+  "An orbital on an atom is of an atom's form, on a bond of a bond's; on neither, it has a place (at).",
+  "A ring's atoms are joined in it: each to two others of it at least.",
+];
+
+/** The table as data: what the plugins' repository holds a copy of. */
+export const drawingContract = () => ({ format: RECORD, form: currentForm(RECORD), sizes: DRAWING_SIZES, limits: DRAWING_LIMITS, fields: DRAWING_FIELDS, rules: DRAWING_RULES });
+
+type ListName = keyof typeof DRAWING_FIELDS;
+/** What was dropped of a drawing given: whole things, by their list; fields and rings' marks that did not read (`details`); and what is no drawing's, or no plugin's to give (`foreign`). */
+export type Dropped = { things: Partial<Record<ListName, number>>; details: number; foreign: number };
+
+/** The record made of what was given, and what was dropped of it - or why none of it is taken: it does not read, or it holds more than a drawing may (`most`, in words). */
+export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped } | { problem: "unread" } | { problem: "large"; most: string };
+
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
+const isWhole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
+const has = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
+// eslint-disable-next-line no-control-regex -- what a text may not hold is just these
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+
+/** Whether what was sent is within the limits of size and of depth: looked through without going into itself, and given up once past either. */
+function withinSize(given: unknown): boolean {
+  const waiting: { v: unknown; deep: number }[] = [{ v: given, deep: 0 }];
+  let letters = 0;
+  while (waiting.length) {
+    const { v, deep } = waiting.pop()!;
+    letters += typeof v === "string" ? v.length + 3 : 2;
+    if (typeof v === "object" && v !== null) {
+      if (deep >= DRAWING_LIMITS.deep) return false;
+      if (Array.isArray(v)) for (const x of v) waiting.push({ v: x, deep: deep + 1 });
+      else
+        for (const key of Object.keys(v)) {
+          letters += key.length + 3;
+          waiting.push({ v: (v as Json)[key], deep: deep + 1 });
+        }
+    }
+    if (letters > DRAWING_LIMITS.letters) return false;
+  }
+  return true;
+}
+
+/** What is read by: the ids there are, how many atoms the group read now has, and what was dropped as it is read. */
+type Here = { atoms: ReadonlySet<number>; bonds: ReadonlySet<number>; places: number; dropped: number };
+
+/** `v` as `spec` has it, made anew - or undefined, where it is not that. What is dropped inside it is counted in `here`. */
+function readAs(spec: Spec, v: unknown, here: Here): unknown {
+  switch (spec.is) {
+    case "id":
+      return isWhole(v) && v >= 1 && v <= ID_MOST ? v : undefined;
+    case "atom":
+      return here.atoms.has(v as number) ? v : undefined;
+    case "bond":
+      return here.bonds.has(v as number) ? v : undefined;
+    case "place":
+      return isWhole(v) && v >= 0 && v < here.places ? v : undefined;
+    case "integer":
+    case "number":
+      return (spec.is === "integer" ? isWhole(v) : typeof v === "number") && (v as number) >= spec.least && (v as number) <= spec.most ? v : undefined;
+    case "text":
+      return typeof v === "string" && v.trim() && v.length <= spec.most && !CONTROL.test(v) && (spec.lines || !/[\t\n\u2028\u2029]/.test(v)) ? v : undefined;
+    case "typeface":
+      return typeof v === "string" && isTypefaceName(v) ? v : undefined;
+    case "colour":
+      return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined;
+    case "true":
+      return v === true ? v : undefined;
+    case "boolean":
+      return typeof v === "boolean" ? v : undefined;
+    case "null":
+      return v === null ? v : undefined;
+    case "one-of":
+      return spec.of.includes(v as string) ? v : undefined;
+    case "list": {
+      if (!Array.isArray(v) || v.length > spec.most) return undefined;
+      const out: unknown[] = [];
+      for (const x of v) {
+        const read = readAlone(spec.of, x, here);
+        if (read !== undefined) out.push(read);
+        else if (spec.whole) return undefined;
+        else here.dropped++;
+      }
+      return out.length >= (spec.least ?? 0) ? out : undefined;
+    }
+    case "either":
+      for (const one of spec.of) {
+        const read = readAlone(one, v, here);
+        if (read !== undefined) return read;
+      }
+      return undefined;
+    case "by": {
+      const kind = isObject(v) ? v[spec.by] : undefined;
+      return typeof kind === "string" && has(spec.of, kind) ? readAs(spec.of[kind], v, here) : undefined;
+    }
+    case "rings":
+      return undefined;
+    case "object": {
+      if (!isObject(v)) return undefined;
+      const out: Json = {};
+      // (the atoms of an abbreviation's group: what its bonds name by their places)
+      const inside = spec === ABBREVIATION ? { ...here, places: Array.isArray(v.atoms) ? v.atoms.length : 0, dropped: 0 } : here;
+      for (const [key, of] of Object.entries(spec.must)) {
+        const read = has(v, key) ? readAlone(of, v[key], inside) : undefined;
+        if (read === undefined) return undefined;
+        out[key] = read;
+      }
+      for (const key of Object.keys(v)) {
+        if (has(spec.must, key)) continue;
+        const of = spec.may && has(spec.may, key) ? spec.may[key] : undefined;
+        if (v[key] === null || (of?.is === "true" && v[key] === false)) continue;
+        const read = of && readAlone(of, v[key], inside);
+        if (read === undefined) inside.dropped++;
+        else out[key] = read;
+      }
+      if (inside !== here) here.dropped += inside.dropped;
+      return out;
+    }
+  }
+}
+
+/** `readAs`, what is dropped inside counted only where the thing itself reads: one left out is counted once. */
+function readAlone(spec: Spec, v: unknown, here: Here): unknown {
+  const was = here.dropped;
+  const read = readAs(spec, v, here);
+  if (read === undefined) here.dropped = was;
+  return read;
+}
+
+/** `keys` of `o` taken away, those it has; how many. */
+function without(o: Json, ...keys: string[]): number {
+  let n = 0;
+  for (const key of keys)
+    if (has(o, key)) {
+      delete o[key];
+      n++;
+    }
+  return n;
+}
+
+/** An atom's fields that do not go with its element, dropped: how many. */
+function atomHeld(a: Json): number {
+  return (a.el === "L" ? 0 : without(a, "list")) + (a.el === "R#" ? 0 : without(a, "rgroups"));
+}
+
+/** A bond's fields that do not go with its order, or say half of a thing, dropped: how many. `ends`, what it joins. */
+function bondHeld(b: Json, ends: readonly unknown[]): number {
+  let n = 0;
+  if (has(b, "narrow") && !ends.includes(b.narrow)) n += without(b, "narrow");
+  const single = b.order === 1;
+  if (b.stereo === "none") delete b.stereo;
+  if (((b.stereo === "up" || b.stereo === "down") && (!single || !has(b, "narrow"))) || (b.stereo === "wavy" && !single) || (b.stereo === "either" && b.order !== 2)) n += without(b, "stereo");
+  if (b.display === "wedge" && !has(b, "narrow")) n += without(b, "display");
+  if (b.order !== 2) n += without(b, "doubleMode");
+  if (b.order !== 3) n += without(b, "quadruple");
+  if (has(b, "endpoints") !== has(b, "attach")) n += without(b, "endpoints", "attach");
+  return n;
+}
+
+/** An abbreviation's group held together: its bonds between two atoms each, no two the same; null, where they are not. */
+function groupHeld(g: Json): number | null {
+  let n = 0;
+  const pairs = new Set<string>();
+  for (const a of g.atoms as Json[]) n += atomHeld(a);
+  for (const b of g.bonds as Json[]) {
+    const pair = [b.a1 as number, b.a2 as number].sort((x, y) => x - y).join("-");
+    if (b.a1 === b.a2 || pairs.has(pair)) return null;
+    pairs.add(pair);
+    n += bondHeld(b, [b.a1, b.a2]);
+  }
+  return n;
+}
+
+/** The most cells a table has, its columns times its rows. */
+const CELLS_MOST = 10_000;
+
+/** Words held together: their marks inside them and apart, their table no larger than one is: how many fields were dropped. */
+function wordsHeld(c: Json): number {
+  let n = 0;
+  const words = c.text as string;
+  if (Array.isArray(c.marks)) {
+    let end = 0;
+    const kept = (c.marks as { from: number; to: number }[]).filter((m) => {
+      const reads = m.from >= end && m.to > m.from && m.to <= words.length && Object.keys(m).length > 2;
+      if (reads) end = m.to;
+      return reads;
+    });
+    n += c.marks.length - kept.length;
+    if (kept.length) c.marks = kept;
+    else delete c.marks;
+  }
+  if (isObject(c.grid)) {
+    let rows = 1;
+    let columns = 1;
+    let row = 1;
+    for (let i = 0; i < words.length; i++) {
+      if (words[i] === "\t") columns = Math.max(columns, ++row);
+      else if (words[i] === "\n") {
+        rows++;
+        row = 1;
+      }
+    }
+    if (rows * columns > CELLS_MOST) n += without(c, "grid");
+  }
+  return n;
+}
+
+/** Whether a shape lies as its kind does. */
+const shapeLies = (s: Json) => (s.kind === "line" ? s.x0 !== s.x1 || s.y0 !== s.y1 : (s.x1 as number) > (s.x0 as number) && (s.y1 as number) > (s.y0 as number));
+
+/** A ring's key, where its atoms are of the drawing, ascending, and joined in a ring: each to two others of it at least. */
+function ringReads(key: string, joined: ReadonlyMap<number, readonly number[]>): boolean {
+  if (key.length > 2000 || !/^[1-9]\d*(-[1-9]\d*){2,}$/.test(key)) return false;
+  const ids = key.split("-").map(Number);
+  const ring = new Set(ids);
+  return ids.every((id, i) => (i === 0 || id > ids[i - 1]) && (joined.get(id) ?? []).filter((x) => ring.has(x)).length >= 2);
+}
+
+/** The number of separate structures `ids` make, joined by `bonds`. */
+function structuresIn(ids: ReadonlySet<number>, bonds: readonly { a: number; b: number }[]): number {
+  const of = new Map<number, number>();
+  const top = (id: number) => {
+    let x = id;
+    while (of.has(x)) x = of.get(x)!;
+    // (the way there made short, so that a long chain is not walked again)
+    for (let y = id; y !== x; ) {
+      const next = of.get(y)!;
+      of.set(y, x);
+      y = next;
+    }
+    return x;
+  };
+  let n = ids.size;
+  for (const { a, b } of bonds) {
+    const [p, q] = [top(a), top(b)];
+    if (p === q) continue;
+    of.set(p, q);
+    n--;
+  }
+  return n;
+}
+
+/** The bonds numbered on from the atoms, where a number is both an atom's and a bond's: Meno's own have one counter, and what is on a bond would be lost between the two. */
+function bondsApart(atoms: ReadonlySet<number>, bonds: Json[], relations: readonly Json[]): void {
+  if (!bonds.some((b) => atoms.has(b.id as number))) return;
+  let next = 0;
+  for (const id of atoms) next = Math.max(next, id);
+  const now = new Map(bonds.map((b) => [b.id, ++next]));
+  for (const b of bonds) {
+    b.id = now.get(b.id);
+    if (Array.isArray(b.behind)) b.behind = b.behind.map((id) => now.get(id));
+  }
+  for (const r of relations) r.ends = (r.ends as Json[]).map((e) => (has(e, "bond") ? { bond: now.get(e.bond) } : e));
+}
+
+const UNREAD: DrawingRead = { problem: "unread" };
+const large = (most: string): DrawingRead => ({ problem: "large", most });
+const said = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
+
+/** What a reader gave as a drawing, made a record of what may be in one (`DRAWING_FIELDS`), and what was dropped of it; or why none of it is taken. */
+export function drawingGiven(raw: unknown): DrawingRead {
+  if (!isObject(raw) || raw.format !== RECORD || !isWhole(raw.version) || raw.version < 1 || raw.version > currentForm(RECORD)) return UNREAD;
+  if (!withinSize(raw)) return large("16 MB");
+  if (!Array.isArray(raw.atoms) || !Array.isArray(raw.bonds)) return UNREAD;
+  if (raw.atoms.length > DRAWING_LIMITS.atoms) return large(`${said(DRAWING_LIMITS.atoms)} atoms`);
+  if (raw.bonds.length > DRAWING_LIMITS.bonds) return large(`${said(DRAWING_LIMITS.bonds)} bonds`);
+  const idsOf = (l: readonly unknown[]) => new Set(l.map((x) => (isObject(x) ? x.id : undefined)).filter((id): id is number => isWhole(id) && id >= 1 && id <= ID_MOST));
+  const here: Here = { atoms: idsOf(raw.atoms), bonds: idsOf(raw.bonds), places: 0, dropped: 0 };
+  if (here.atoms.size < raw.atoms.length || here.bonds.size < raw.bonds.length) return UNREAD;
+  const bondPt = readAs(DRAWING_SIZES.bondPt, raw.bondPt, here);
+  if (bondPt === undefined) return UNREAD;
+  const dropped: Dropped = { things: {}, details: 0, foreign: 0 };
+  const record: Json = { format: RECORD, version: raw.version, bondPt };
+  if (raw.labelPt != null) {
+    const labelPt = readAs(DRAWING_SIZES.labelPt, raw.labelPt, here);
+    if (labelPt === undefined) here.dropped++;
+    else record.labelPt = labelPt;
+  }
+
+  // the atoms and bonds: each reads, or none of the drawing is taken
+  const atoms: Json[] = [];
+  let inGroups = 0;
+  for (const v of raw.atoms) {
+    const a = readAs(DRAWING_FIELDS.atoms, v, here) as Json | undefined;
+    if (!a) return UNREAD;
+    here.dropped += atomHeld(a);
+    if (isObject(a.abbrev)) {
+      const n = groupHeld(a.abbrev);
+      here.dropped += n ?? without(a, "abbrev");
+      if (n !== null) inGroups += (a.abbrev as { atoms: unknown[] }).atoms.length;
+      if (atoms.length + inGroups > DRAWING_LIMITS.atoms) return large(`${said(DRAWING_LIMITS.atoms)} atoms`);
+    }
+    atoms.push(a);
+  }
+  if (atoms.filter((a) => (a.el as string).length > 2).length > DRAWING_LIMITS.labels) return large(`${said(DRAWING_LIMITS.labels)} labels of more than two letters`);
+  const bonds: (Json & { a: number; b: number })[] = [];
+  const joined = new Map<number, number[]>();
+  for (const v of raw.bonds) {
+    const b = readAs(DRAWING_FIELDS.bonds, v, here) as (Json & { a: number; b: number }) | undefined;
+    if (!b || b.a === b.b || joined.get(b.a)?.includes(b.b)) return UNREAD;
+    for (const [from, to] of [[b.a, b.b], [b.b, b.a]]) {
+      const to1 = joined.get(from);
+      if (to1) to1.push(to);
+      else joined.set(from, [to]);
+      if (joined.get(from)!.length > DRAWING_LIMITS.bondsAtAtom) return large(`${DRAWING_LIMITS.bondsAtAtom} bonds at an atom`);
+    }
+    here.dropped += bondHeld(b, [b.a, b.b]);
+    if (Array.isArray(b.behind)) {
+      const others = [...new Set(b.behind)].filter((id) => id !== b.id);
+      here.dropped += b.behind.length - others.length;
+      if (others.length) b.behind = others;
+      else delete b.behind;
+    }
+    bonds.push(b);
+  }
+  if (bonds.length - atoms.length + structuresIn(here.atoms, bonds) > Math.max(DRAWING_LIMITS.rings, (2 * atoms.length) / 3)) return large("two rings for each three atoms");
+
+  // what else is drawn: each thing that does not read left out alone
+  const readThings = (name: Exclude<ListName, "atoms" | "bonds" | "aromaticRings" | "ringFills">, held: (x: Json) => number | null): Json[] | null => {
+    const v = raw[name];
+    if (v == null) return [];
+    if (!Array.isArray(v)) {
+      dropped.things[name] = 1;
+      return [];
+    }
+    if (v.length > DRAWING_LIMITS.things) return null;
+    const ids = new Set<unknown>();
+    const out = v.flatMap((one): Json[] => {
+      const was = here.dropped;
+      const x = readAlone(DRAWING_FIELDS[name], one, here) as Json | undefined;
+      const n = x && !ids.has(x.id) ? held(x) : null;
+      if (!x || n === null) {
+        here.dropped = was;
+        dropped.things[name] = (dropped.things[name] ?? 0) + 1;
+        return [];
+      }
+      here.dropped += n;
+      ids.add(x.id);
+      return [x];
+    });
+    if (out.length) record[name] = out;
+    return out;
+  };
+  record.atoms = atoms;
+  record.bonds = bonds;
+  const captions = readThings("captions", wordsHeld);
+  const arrows = readThings("arrows", (a) => (branchable(a as Parameters<typeof branchable>[0]) ? 0 : without(a, "branches")));
+  const pluses = readThings("pluses", () => 0);
+  const shapes = readThings("shapes", (s) => (shapeLies(s) ? 0 : null));
+  const inks = readThings("inks", (k) => {
+    const strokes = k.strokes as { points: number[] }[];
+    const kept = strokes.filter(({ points }) => points.length % 3 === 0 && points.every((p, i) => i % 3 !== 2 || (p >= 0 && p <= 1)));
+    k.strokes = kept;
+    return kept.length ? strokes.length - kept.length : null;
+  });
+  const relations = readThings("relations", (r) => {
+    // (its ends as its kind takes them, and an orbital's form as what it is on does: lib/chem/relation)
+    const free = r.kind === "orbital" && !(r.ends as unknown[]).length;
+    return relationRead(r) ? (free ? 0 : without(r, "at")) : null;
+  });
+  if (!captions || !arrows || !pluses || !shapes || !inks || !relations) return large(`${said(DRAWING_LIMITS.things)} things of a kind`);
+  for (const name of ["aromaticRings", "ringFills"] as const) {
+    const v = raw[name];
+    if (v == null) continue;
+    if (!isObject(v)) {
+      here.dropped++;
+      continue;
+    }
+    const kept = Object.entries(v).flatMap(([key, one]): [string, unknown][] => {
+      if (one === null || one === false) return [];
+      const read = ringReads(key, joined) ? readAs(DRAWING_FIELDS[name].of, one, here) : undefined;
+      if (read === undefined) here.dropped++;
+      return read === undefined ? [] : [[key, read]];
+    });
+    if (kept.length) record[name] = Object.fromEntries(kept);
+  }
+
+  const letters = (l: readonly Json[], key: string) => l.reduce((n, x) => n + (x[key] as string).length, 0);
+  if (letters(captions, "text") + letters(atoms, "el") > DRAWING_LIMITS.words) return large(`${said(DRAWING_LIMITS.words)} letters of words`);
+  if (inks.reduce((n, k) => n + (k.strokes as { points: number[] }[]).reduce((m, s) => m + s.points.length / 3, 0), 0) > DRAWING_LIMITS.points) return large(`${said(DRAWING_LIMITS.points)} points of handwriting`);
+  const byId = new Map(atoms.map((a) => [a.id, a as { x: number; y: number }]));
+  const far = (x0: unknown, y0: unknown, x1: unknown, y1: unknown) => Math.hypot((x1 as number) - (x0 as number), (y1 as number) - (y0 as number));
+  const lines =
+    bonds.reduce((n, b) => n + far(byId.get(b.a)!.x, byId.get(b.a)!.y, byId.get(b.b)!.x, byId.get(b.b)!.y), 0) +
+    arrows.reduce((n, a) => n + (a.length as number), 0) +
+    shapes.reduce((n, s) => n + 2 * far(s.x0, s.y0, s.x1, s.y1), 0);
+  if (lines > DRAWING_LIMITS.lines) return large(`${said(DRAWING_LIMITS.lines)} units of lines`);
+
+  bondsApart(here.atoms, bonds, relations);
+
+  // what is no drawing's, or not a plugin's to give: a list by its entries, anything else as one
+  for (const key of Object.keys(raw)) {
+    if (has(DRAWING_FIELDS, key) || ["format", "version", "bondPt", "labelPt"].includes(key)) continue;
+    const v = raw[key];
+    dropped.foreign += Array.isArray(v) ? v.length : v == null ? 0 : 1;
+  }
+  dropped.details = here.dropped;
+  return { record, dropped };
+}
+
+/**
+ * Something of the file a reader's drawing does not hold as the file has it: what it is, in the reader's words, how many, and
+ * how - left out; drawn as something near it (`as`, where the reader says what); or damaged in the file, and left out.
+ */
+export type NotCarried = { what: string; count: number; how: "left-out" | "nearly" | "damaged"; as?: string };
+
+/** How many a reader's list of what it did not carry is read for, and how long a name in it is kept. */
+export const NOT_CARRIED_MOST = 200;
+export const NAME_MOST = 60;
+
+/** A plugin's word for a thing, as Meno shows one: a name on one line, of no more than `NAME_MOST` letters. */
+function nameOf(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const letters = [...v.slice(0, 4 * NAME_MOST).replace(/[\p{C}\p{Z}\s]+/gu, " ").trim()];
+  return letters.slice(0, NAME_MOST).join("").trim() || undefined;
+}
+
+/** What a reader says it did not carry, as far as it reads; and how many more it says that do not, or are past the most read. */
+export function notCarriedGiven(raw: unknown): { list: NotCarried[]; more: number } {
+  if (!Array.isArray(raw)) return { list: [], more: 0 };
+  const read = raw.slice(0, NOT_CARRIED_MOST).flatMap((v): NotCarried[] => {
+    const what = isObject(v) ? nameOf(v.what) : undefined;
+    if (!isObject(v) || !what || !isWhole(v.count) || v.count < 1 || (v.how !== "left-out" && v.how !== "nearly" && v.how !== "damaged")) return [];
+    const as = v.how === "nearly" ? nameOf(v.as) : undefined;
+    return [{ what, count: v.count, how: v.how, ...(as ? { as } : {}) }];
+  });
+  return { list: read, more: raw.length - read.length };
+}

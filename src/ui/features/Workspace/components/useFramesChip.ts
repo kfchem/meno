@@ -8,6 +8,7 @@ import { useHitAt, type HitHandlers, type PagePointer } from "../pageGl/PageHits
 import type { PageView } from "../pageGl/PagePlaced";
 import { PAGE_PX } from "../utils/pageScale";
 import { framesChipAt } from "../utils/molecule3d";
+import { useHost } from "../../../../lib/page/host";
 
 /** How long a single geometry's chip stays once its molecule is let go - time to reach it - in milliseconds. */
 const LINGER_MS = 400;
@@ -78,6 +79,7 @@ export function useFramesChip({
   /** In use: pointed at, opened, or its lines still going as it shuts - a single geometry's while it lingers too. */
   active: boolean;
 } {
+  const host = useHost();
   // (none where the molecule is drawn alone - Settings' 3D preview: no menu, nothing told the workflow)
   const store = useEditorStoreIfAny();
   const single = isSingle(facts);
@@ -121,12 +123,12 @@ export function useFramesChip({
       shut();
     };
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
     };
-  }, [opened, key]);
+  }, [opened, key, host]);
   useEffect(() => {
     onOpened?.(opened);
   }, [opened, onOpened]);

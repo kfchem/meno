@@ -1,6 +1,7 @@
 /** What closes Quick Add (./QuickAdd), plain, to be tested without a page. */
 import { questionAsked } from "../../layouts/asking";
 import { swallowPress } from "./utils/press";
+import { typesInto } from "../../../lib/page/typesInto";
 
 /**
  * What Quick Add hears from outside it: a press elsewhere only closes it
@@ -41,8 +42,7 @@ export function typedIntoQuickAdd(
   panelOpen: boolean,
 ): { seed: string } | { focus: true } | null {
   if (panelOpen || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null;
-  const t = e.target as HTMLElement | null;
-  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return null;
+  if (typesInto(e.target)) return null;
   if (e.isComposing || e.key === "Process" || e.keyCode === 229) return { focus: true };
   return e.key.length === 1 && e.key.trim() ? { seed: e.key } : null;
 }

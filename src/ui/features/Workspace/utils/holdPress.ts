@@ -4,6 +4,7 @@ import { holdsWith, longPressMs } from "../longPress";
 import { dragSelection } from "./dragSelection";
 import { onChord } from "./press";
 import { groupOf, others, type HeldThing } from "./smartSelect";
+import { hostOf } from "../../../../lib/page/host";
 
 /**
  * A long press on a thing of the page (docs/EDITOR-2D.md, *A long press*):
@@ -104,6 +105,7 @@ export function holdOrMove(
   then: { moved: (first: PointerEvent) => void; click: (up: PointerEvent) => void },
   opts: { lit?: "all" | "others" | "none"; still?: () => boolean } = {},
 ): () => void {
+  const host = hostOf(store);
   const onMove = (m: PointerEvent) => {
     if (Math.hypot(m.clientX - press.clientX, m.clientY - press.clientY) < MOV_PX) return;
     end();
@@ -118,7 +120,7 @@ export function holdOrMove(
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("pointercancel", lost, true);
-    window.removeEventListener("blur", lost);
+    host.removeEventListener("blur", lost);
   };
   const stopHold = watchHold(
     store,
@@ -138,6 +140,6 @@ export function holdOrMove(
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("pointercancel", lost, true);
-  window.addEventListener("blur", lost);
+  host.addEventListener("blur", lost);
   return end;
 }

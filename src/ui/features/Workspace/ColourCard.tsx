@@ -10,6 +10,7 @@ import { stylesOf } from "../../../lib/chem/captions";
 import { twoPhased } from "../../../lib/chem/orbitals";
 import { isFilled, tintOf } from "../../../lib/chem/shapes";
 import { markerColour } from "../../../lib/chem/ink";
+import { useHost } from "../../../lib/page/host";
 
 /** What a colour card is for: the atoms and bonds it colours or highlights, the rings it fills, by key, the electron-pushing arrows, arrows, words on the page, writing by hand and catalytic cycles it colours, the shapes whose line it colours and which it fills, and the chains of a PDB entry whose ribbon it colours. */
 export type ColourTarget = { atoms: number[]; bonds: number[]; rings: string[]; pushes?: number[]; arrows?: number[]; captions?: number[]; shapes?: number[]; inks?: number[]; cycles?: number[]; ribbons?: { molecule: number; chains: string[] } };
@@ -45,6 +46,7 @@ export default function ColourCard({
   within: { width: number; height: number };
   onClose: () => void;
 }) {
+  const host = useHost();
   const store = useEditorStore();
   // (the set in use, chosen in Settings - and any other colour by the system's own chooser)
   const set = setInUse(useAppSettings((s) => s.colours));
@@ -75,15 +77,15 @@ export default function ColourCard({
     const onPress = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose();
     };
-    window.addEventListener("keydown", onKey);
+    host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("wheel", onClose, true);
+    host.addEventListener("wheel", onClose, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      host.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("wheel", onClose, true);
+      host.removeEventListener("wheel", onClose, true);
     };
-  }, [onClose, leaving]);
+  }, [onClose, leaving, host]);
 
   const parts = target.atoms.length + target.bonds.length > 0;
   const arrows = target.pushes ?? [];

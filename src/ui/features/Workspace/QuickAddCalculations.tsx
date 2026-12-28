@@ -6,6 +6,7 @@ import { kindInfo, STEP_FAMILIES, type StepKind } from "./workflow/kinds";
 import type { QuickGroup } from "./workflow/offered";
 import { CALC_ROW, procedureTip, stepsMost } from "./quickAddLabel";
 import { keyRows, openAfter, openFirst, remembersPress, rowAfter, typedIn } from "./utils/quickAddList";
+import { useHost } from "../../../lib/page/host";
 
 /** What Quick Add remembers of its list (lib/settings/appSettings `options`): who was opened last. */
 const REMEMBERED = "quick-add";
@@ -36,6 +37,7 @@ export default function QuickAddCalculations({
   onStep: (kind: StepKind, by: string) => void;
   onProcedure?: (id: string) => void;
 }) {
+  const host = useHost();
   const remembered = useAppSettings((s) => s.options[REMEMBERED]?.open);
   const rememberOptions = useAppSettings((s) => s.rememberOptions);
   // (Meno's own first, then the plugins in their order)
@@ -64,9 +66,9 @@ export default function QuickAddCalculations({
       next.focus({ preventScroll: true });
       next.scrollIntoView({ block: "nearest" });
     };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [shown]);
+    host.addEventListener("keydown", onKey, true);
+    return () => host.removeEventListener("keydown", onKey, true);
+  }, [shown, host]);
   const most = stepsMost(ids.length);
   return (
     <div ref={list} role="group" aria-label="Calculations" style={{ width }}>

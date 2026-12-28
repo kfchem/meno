@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TIP_GAP_PX } from "./markTip";
+import { useHost } from "../../../../lib/page/host";
 
 /** How long the pointer rests on an icon before its name is shown, in ms: long enough that passing over a row of icons shows none. */
 export const ICON_TIP_REST_MS = 450;
@@ -27,6 +28,7 @@ export function iconTipPlace(icon: { left: number; top: number; right: number; b
  * looks like no other part of Meno, and in some views it is not shown at all.
  */
 export default function IconTips() {
+  const host = useHost();
   const [tip, setTip] = useState<{ text: string; box: DOMRect } | null>(null);
   const timer = useRef<number | null>(null);
   const over = useRef<Element | null>(null);
@@ -61,19 +63,19 @@ export default function IconTips() {
     window.addEventListener("pointerover", onOver, true);
     window.addEventListener("pointerout", onOut, true);
     window.addEventListener("pointerdown", hide, true);
-    window.addEventListener("keydown", hide, true);
-    window.addEventListener("wheel", hide, true);
-    window.addEventListener("blur", hide);
+    host.addEventListener("keydown", hide, true);
+    host.addEventListener("wheel", hide, true);
+    host.addEventListener("blur", hide);
     return () => {
       clear();
       window.removeEventListener("pointerover", onOver, true);
       window.removeEventListener("pointerout", onOut, true);
       window.removeEventListener("pointerdown", hide, true);
-      window.removeEventListener("keydown", hide, true);
-      window.removeEventListener("wheel", hide, true);
-      window.removeEventListener("blur", hide);
+      host.removeEventListener("keydown", hide, true);
+      host.removeEventListener("wheel", hide, true);
+      host.removeEventListener("blur", hide);
     };
-  }, []);
+  }, [host]);
   // (an icon taken away under a resting pointer sends no pointerout: its name goes with it, looked for while it is up)
   useEffect(() => {
     if (!tip) return;

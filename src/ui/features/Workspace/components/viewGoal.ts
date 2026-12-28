@@ -100,9 +100,10 @@ export function viewDriven(camera: THREE.Camera): boolean {
 
 /**
  * Cameras moved by the page being laid again at another scale - a change of
- * the drawing style, its undo, its redo (FollowStyle) - for PanZoom2D to
- * take up from where they are now at its next frame, as after a talk,
- * rather than set back where it had them.
+ * the drawing style, its undo, its redo (FollowStyle) - or by the first fit
+ * of a drawing's file (FitToContent2D) - for PanZoom2D to take up from where
+ * they are now at its next frame, as after a talk, rather than set back
+ * where it had them.
  */
 const relaid = new WeakSet<THREE.Camera>();
 

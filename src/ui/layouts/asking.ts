@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useInFront } from "./inFront";
+import { useHost } from "../../lib/page/host";
 
 /**
  * The keys while a question is asked over the window - a box that waits
@@ -89,6 +90,7 @@ export function questionAsked(): boolean {
 export function useAskedKeys(box: RefObject<HTMLElement | null>, no: () => void, on = true): void {
   // (the answer as last given: asked once, however often the question is drawn)
   const answer = useRef(no);
+  const host = useHost();
   answer.current = no;
   // (and whether its tab is in front, as last drawn: ./inFront)
   const inFront = useInFront();
@@ -101,12 +103,12 @@ export function useAskedKeys(box: RefObject<HTMLElement | null>, no: () => void,
       () => answer.current(),
       () => front.current,
     );
-    window.addEventListener("keydown", keys.first, true);
-    document.addEventListener("keydown", keys.last);
+    host.addEventListener("keydown", keys.first, true);
+    host.inner.addEventListener("keydown", keys.last);
     return () => {
-      window.removeEventListener("keydown", keys.first, true);
-      document.removeEventListener("keydown", keys.last);
+      host.removeEventListener("keydown", keys.first, true);
+      host.inner.removeEventListener("keydown", keys.last);
       keys.done();
     };
-  }, [box, on]);
+  }, [box, on, host]);
 }

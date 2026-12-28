@@ -33,6 +33,7 @@ import { talkMoves } from "../presenting/talk";
 import { SHADE } from "./selectionShade";
 import { atLevel, litOverAll, UNDER_INK } from "../pageGl/levels";
 import { atomLevels, relationLevel } from "../utils/pageOrder";
+import { useHost } from "../../../../lib/page/host";
 
 type P = { x: number; y: number };
 const NONE_LAID: readonly Laid[] = [];
@@ -93,6 +94,7 @@ function settledShape(a: PushShape, b: PushShape, u: number): PushShape {
 }
 
 export default function PushArrows2D() {
+  const host = useHost();
   // (the page's arrows: its electron-pushing arrows and its arrows between atoms, of its relations: the same list while those are the same)
   const pushes = arrowsOf(useEditor((s) => s.relations));
   const hoveredPush = useEditor((s) => s.hoveredPush);
@@ -295,19 +297,19 @@ export default function PushArrows2D() {
         k.preventDefault();
         k.stopPropagation();
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("keydown", onKey, true);
+        host.removeEventListener("keydown", onKey, true);
         store.getState().dropPushChange(id, gesture);
       };
       // (the view held still from the press, and let go, by the press: utils/pressSelects)
       const onUp = () => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp, true);
-        window.removeEventListener("keydown", onKey, true);
+        host.removeEventListener("keydown", onKey, true);
       };
       onMove(first);
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp, true);
-      window.addEventListener("keydown", onKey, true);
+      host.addEventListener("keydown", onKey, true);
     };
     pressSelects(store, toWorld, ev, toWorld(ev.clientX, ev.clientY), {
       selected: () => store.getState().selPushes.has(id),
@@ -353,13 +355,13 @@ export default function PushArrows2D() {
       k.stopPropagation();
       letGo = true;
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       setMoving(null);
     };
     const onUp = (up: PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       const st = store.getState();
       if (letGo) return;
       const at = toWorld(up.clientX, up.clientY);
@@ -374,7 +376,7 @@ export default function PushArrows2D() {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
   };
 
   // how far each arrow's light and handles are in view, going over to it - and, apart, its light alone for a conversation's

@@ -45,6 +45,7 @@ import { CompoundsLit2D, NumbersLit2D } from "./NumbersLit2D";
 import { useNumbersLit } from "./numbersTogether";
 import { useThingRef } from "../presenting/talkAway";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
+import { useHost } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -492,6 +493,7 @@ function Eased({ from, to, onStep }: { from: number; to: number; onStep: (v: num
 
 /** Where a caption is taken hold of: the room round its words, lit while the pointer is on it, shaded while it is selected; `writes`, selected alone - a click on it writes it anew. */
 function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnder }: { laid: Laid; selected: boolean; hovered: boolean; writes: boolean; /** Going from view: not to be pressed. */ gone: boolean; /** The compound's number tied among them at a place on the page. */ numberUnder?: (p: Pt) => NumberInWords | null }) {
+  const host = useHost();
   const { c, halfW, halfH, fs } = laid;
   const store = useEditorStore();
   const { opts } = useDrawnLayout();
@@ -594,8 +596,8 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
     const quit = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keyup", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keyup", onKey, true);
     };
     // (the keys during it, the pointer still or not: Shift and the guides held off from the moment they are pressed or let go;
     //  the copy key, a copy of them dragged on instead, they gliding back - a selection drag from here on: utils/dragCopy; Escape,
@@ -657,8 +659,8 @@ function CaptionHold({ laid, selected, hovered, writes, gone: leaving, numberUnd
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("keyup", onKey, true);
+    host.addEventListener("keydown", onKey, true);
+    host.addEventListener("keyup", onKey, true);
     if (first) onMove(first);
   };
 

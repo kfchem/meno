@@ -14,6 +14,7 @@ import { stereoShownOf } from "../document";
 import { HELD_CHIP_ROW, heldViewId, heldViews, viewShown } from "../workflow/heldView";
 import Molecule3DView from "./Molecule3DView";
 import StackChip3D from "./StackChip3D";
+import { useHost } from "../../../../lib/page/host";
 
 const NONE: number[] = [];
 
@@ -48,6 +49,7 @@ export default function HeldViews3D({
   onTurning: (turning: boolean) => void;
   stereoFont: React.ComponentProps<typeof Molecule3DView>["stereoFont"];
 }) {
+  const host = useHost();
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const dom = gl.domElement as HTMLCanvasElement;
@@ -163,18 +165,18 @@ export default function HeldViews3D({
     dom.addEventListener("pointerup", onUp);
     dom.addEventListener("pointercancel", onUp);
     dom.addEventListener("pointerleave", onLeave);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     return () => {
       // (a press held as the listening goes: let be)
       if (turning) store.getState().endPanHold(turning.pointerId);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointerup", onUp);
       dom.removeEventListener("pointercancel", onUp);
       dom.removeEventListener("pointerleave", onLeave);
     };
-  }, [dom, camera, store, style, invalidate, onHover, onTurning]);
+  }, [dom, camera, store, style, invalidate, onHover, onTurning, host]);
 
   // a view that has gone (its set deleted, or held off the page) is no longer pointed at
   useEffect(() => {

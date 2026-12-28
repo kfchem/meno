@@ -413,6 +413,7 @@ export function createUiSlice(
 
     requestFit: () =>
       set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1 })),
+    keepFit: () => set((prev: EditorState) => ({ ...prev, fitKept: prev.fitNonce })),
 
     requestShow: (box: ShowBox) =>
       set((prev: EditorState) => ({ ...prev, showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } })),

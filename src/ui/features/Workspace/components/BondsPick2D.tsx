@@ -23,8 +23,10 @@ import { bondInFront } from "../utils/inFront";
 import { typedIntoField } from "./pageField";
 import { selectionIsBond } from "../store/slices/selectionSlice";
 import { atomLevels } from "../utils/pageOrder";
+import { useHost } from "../../../../lib/page/host";
 
 export default function BondsPick2D() {
+  const host = useHost();
   const { camera, gl } = useThree();
   const store = useEditorStore();
   const toWorld = useCallback(
@@ -62,21 +64,21 @@ export default function BondsPick2D() {
       const end = s.bondOut(atom!, toWorld(at.current.x, at.current.y), key);
       if (end != null) s.setHoveredFromId(end);
     };
-    window.addEventListener("keydown", onKeyDown);
+    host.addEventListener("keydown", onKeyDown);
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("pointercancel", onUp, true);
-    window.addEventListener("blur", onUp);
+    host.addEventListener("blur", onUp);
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
+      host.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", onUp, true);
-      window.removeEventListener("blur", onUp);
+      host.removeEventListener("blur", onUp);
     };
-  }, [store, toWorld]);
+  }, [store, toWorld, host]);
   const {
     model,
     setHoveredFromId,
