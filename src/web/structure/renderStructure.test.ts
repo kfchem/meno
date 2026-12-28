@@ -53,7 +53,7 @@ describe("a structure's picture for a page", () => {
       const page = await shown(input, { ink: "page" });
       expect(page).not.toMatch(/#[0-9a-f]{6}|"black"|<rect/i);
       expect(page).toContain('fill="currentColor"');
-      expect(page.replaceAll("currentColor", "#141414")).toBe(offPaper(await shown(input)));
+      expect(page.replace(/currentColor/g, "#141414")).toBe(offPaper(await shown(input)));
     }
   });
 

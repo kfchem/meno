@@ -7012,9 +7012,9 @@ function svgInk(k: InkMark): string {
   return `<path d="${toSvgPath(k)}" fill="${xmlAttr(svgColor(k.color))}"${k.opacity != null && k.opacity < 1 ? ` fill-opacity="${k.opacity}"` : ""} stroke="none" />`;
 }
 
-/** A part's colour as an SVG attribute takes it: a #rrggbb colour as it is, and the colour of the text round the picture (./shownSvg), anything else as `otherwise`. */
+/** A part's colour as an SVG attribute takes it: a #rrggbb colour as it is, anything else as `otherwise`. */
 function svgColor(css: string | undefined, otherwise = "black"): string {
-  return css && /^(#[0-9a-f]{6}|currentColor)$/i.test(css) ? css : otherwise;
+  return css && /^#[0-9a-f]{6}$/i.test(css) ? css : otherwise;
 }
 
 /** A measurement's value as an SVG writes it, on its white ground. */

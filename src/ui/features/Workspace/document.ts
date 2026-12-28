@@ -86,7 +86,7 @@ import { centresChangedShown, centresMadeShown, centresMovedShown } from "./proj
 import { orbitalsDocSettled, placeFreeOrbitals } from "./utils/orbitals";
 import { samePage } from "./utils/samePage";
 import { freeOrbitals } from "../../../lib/chem/relation";
-import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
+import { linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 import { emptyWorkspaceDocument } from "./emptyDocument";
 import type { Relayout } from "./chem/relayout";
