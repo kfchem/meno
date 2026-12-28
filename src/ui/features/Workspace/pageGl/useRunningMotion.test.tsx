@@ -9,7 +9,6 @@ import { createRoot, extend } from "@react-three/fiber";
 
 const tauri = vi.hoisted(() => ({ asks: 0, heard: null as ((e: { payload: boolean }) => void) | null, event: "" }));
 vi.mock("@tauri-apps/api/core", () => ({
-  isTauri: () => true,
   invoke: async () => {
     tauri.asks++;
     return true;
@@ -25,13 +24,18 @@ vi.mock("@tauri-apps/api/event", () => ({
 
 import { useRunningMotion } from "./useRunningMotion";
 import { tellWindowSeen, type RunningTick } from "./runningTick";
-import { hearWindowSeen, WINDOW_SEEN_EVENT } from "./windowSeen";
+import { hearWindowSeen } from "./windowSeen";
+import { setPlatform } from "../../../../lib/platform";
+import { none } from "../../../../lib/platform/none";
+import { desktop } from "../../../../lib/platform/app/transport";
+import { window as windowOf, WINDOW_SEEN_EVENT } from "../../../../lib/platform/app/window";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // (the canvas's own frames, on demand, as a browser would give them: none of them draws anything here)
 globalThis.requestAnimationFrame ??= (f: FrameRequestCallback) => setTimeout(() => f(performance.now()), 16) as unknown as number;
 globalThis.cancelAnimationFrame ??= (id: number) => clearTimeout(id);
 extend(THREE as never);
+setPlatform({ ...none, window: windowOf(desktop) });
 
 const unmounts: (() => Promise<void>)[] = [];
 afterEach(async () => {

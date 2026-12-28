@@ -1,4 +1,4 @@
-import { NOT_YET, type TypefacesPart } from "../types";
+import type { TypefacesPart } from "../types";
 
-/** What a page has of it is still told by ui/fonts/typefaces. */
-export const typefaces: TypefacesPart = NOT_YET;
+/** A page has none of the computer's own. */
+export const typefaces: TypefacesPart = null;

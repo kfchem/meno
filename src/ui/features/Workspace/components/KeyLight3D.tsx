@@ -5,6 +5,7 @@ import { castersNow, castersOn, fitShadow, lightBoxOf, SHADOW_SOFT, type LightBo
 import { LARGE_ATOMS, largeOn, lighterText } from "../utils/largeDrawing";
 import { pageShadow } from "../utils/pageRenderer";
 import { sayOfWorkspace } from "../../../notices";
+import { usePage } from "../../../page";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { withSharedSetting } from "../../../../lib/chem/style3d";
 import { moleculesAway, useAway } from "../presenting/talkAway";
@@ -50,6 +51,7 @@ export default function KeyLight3D({
   screen?: boolean;
 }) {
   const { gl, camera, invalidate } = useThree();
+  const page = usePage();
   const light = useMemo(() => {
     const l = new THREE.DirectionalLight(0xffffff, intensity);
     l.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
@@ -113,7 +115,7 @@ export default function KeyLight3D({
             s.setStyle3d(withSharedSetting(s.style3d, "largeDrawings", "asSet"));
           },
         },
-      });
+      }, undefined, page);
     }
     const to = lighter ? 0 : strength;
     const v = to + (level.current - to) * Math.exp(-step / SHADOW_TAU);

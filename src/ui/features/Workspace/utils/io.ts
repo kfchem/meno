@@ -61,6 +61,8 @@ export async function processFileContent(
   kind: Kind | null = kindOf(filename, content),
   /** Where the file is, where Open said: kept with a calculation's output, to find it again by. */
   path?: string,
+  /** The workspace it is read for, by its store: what is left out of it is said on the page that stands on (ui/page); none given, on the app's window. */
+  on?: object,
 ): Promise<ProcessedFileResult> {
   const name = filename || "the file";
   // Errors are shown to the user as-is, so keep the messages readable.
@@ -87,8 +89,9 @@ export async function processFileContent(
   // its several records drawn flat a stack of drawings - and the records
   // of it left out, said in the corner
   const read = await readStructureFile(filename, content, kind);
-  if (read.recordsLeftOut?.length) useNotices.getState().show({ id: `left-out ${name}`, title: "Part of the file left out", text: recordsLeftOutSaid(name, read.recordsLeftOut) });
-  if (read.itemsNotTaken?.length) useNotices.getState().show({ id: `not-taken ${name}`, title: "Part of the file not taken", text: itemsNotTakenSaid(name, read.itemsNotTaken) });
+  const { show } = useNotices.on(on).getState();
+  if (read.recordsLeftOut?.length) show({ id: `left-out ${name}`, title: "Part of the file left out", text: recordsLeftOutSaid(name, read.recordsLeftOut) });
+  if (read.itemsNotTaken?.length) show({ id: `not-taken ${name}`, title: "Part of the file not taken", text: itemsNotTakenSaid(name, read.itemsNotTaken) });
   const { itemsNotTaken: _, ...rest } = read;
   return stackedRead(rest);
 }
