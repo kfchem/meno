@@ -6,6 +6,7 @@
 import { clipboard } from "./clipboard";
 import { drops } from "./drops";
 import { office } from "./office";
+import { open } from "./open";
 import { pdf } from "./pdf";
 import { storage } from "./storage";
 import { desktop, type Transport } from "./transport";
@@ -24,15 +25,15 @@ export const app = (shell: Transport = desktop): Platform => ({
   // (./drops)
   drops: drops(shell),
   // (./office)
-  office,
+  office: office(shell),
   // (./pdf)
-  pdf,
+  pdf: pdf(shell),
   // (./window)
   window: window(shell),
   // (ui/features/Workspace/fileActions, lib/io)
   files: NOT_YET,
-  // (TextColumn, TextEditor/markdownLinks)
-  open: NOT_YET,
+  // (./open)
+  open,
   // (lib/log)
   log: NOT_YET,
   // (lib/plugins, lib/pyEnv, lib/runners)

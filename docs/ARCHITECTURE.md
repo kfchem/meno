@@ -94,6 +94,16 @@ other (`say`, `onSaid`: `ui/presenter/link.ts`). A page has its own full screen,
 or a second window where there is a second screen, a channel of the browser's
 between the two, and neither of the others.
 
+Structures in Office documents (`office`, asked by `lib/ole.ts`): the app's
+alone, and null in a page, which no document hands one.
+
+PDFs (`pdf`, asked by `lib/pdf` and by what reads a page's figures,
+`utils/readFigure` and `utils/pdfStructures`): the app's reader, and null in a
+page: `lib/pdf/host.ts` says in words that there is none, where one is needed.
+A web page or a mail a link goes to (`open.link`): the system's own browser in
+the app, a tab of the browser's in a page. The save dialog for a PDF, and a
+folder shown, are still asked of the shell by their files.
+
 The clipboard (`clipboard`) and what is dragged in from other programs
 (`drops`), both asked for by `lib/clipboard` and `lib/drop` in Meno's own
 terms, `ClipItem` and `Flavor`: in the app the system's clipboard and the
@@ -154,6 +164,7 @@ src/
                           shellTies.json, shellAsks.json: the files that still reach the desktop shell, or ask which it is,
                           for themselves
   test/plainOnly.ts       a platform held to plain data, for its parts' tests
+  test/appsPdf.ts         the app's reader of PDFs as the platform, for tests that stand in for its commands
   test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
@@ -2146,14 +2157,14 @@ closing quits Meno once they have been asked to stop.
 | `entrance_scope` | `conversation/outside.ts` | What a conversation reaches, `frame` or `page`, changed by the person while its code waits or its pair holds: the code and the pair go on, saying it from then on; nothing is told. |
 | `entrance_answer` | `conversation/outside.ts` | The page's answer to a pair's call, `{n, ok, text, picture?}`, written to that pair's connection; dropped where the pair is gone or the call never asked. |
 | `entrance_reset` | `conversation/outside.ts` | The asking window's codes and pairs ended, as its page loads (the backend does so too as any page starts loading, and as a window closes). |
-| `pdf_hold_path`, `pdf_hold_bytes` | `lib/pdf/reader.ts` | A PDF held in Meno's cache by its SHA-256; its pages' sizes (`pdf.rs`). |
-| `pdf_bytes` | `utils/workspace.ts` | A PDF held, as its bytes, for a workspace's file. |
-| `pdf_render` | `lib/pdf/reader.ts` | A part of a page drawn by PDFium, as a PNG. |
-| `pdf_links` | `lib/pdf/reader.ts` | A page's links: where each lies, and where it goes. |
-| `pdf_text` | `lib/pdf/text.ts` | A page's letters, each with its box and whether it is set bold. |
-| `pdf_objects` | `lib/pdf/figures.ts` | What a page is made of - words, paths, pictures, shadings, forms - each with its box. |
-| `pdf_figure` | `ui/features/Workspace/utils/figures.ts` | What a figure within a box is drawn with: its paths' steps, its letters, its pictures' boxes. |
-| `pdf_figure_raw` | `ui/features/Workspace/utils/pdfStructures.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
+| `pdf_hold_path`, `pdf_hold_bytes` | `lib/platform/app/pdf.ts` | A PDF held in Meno's cache by its SHA-256; its pages' sizes (`pdf.rs`). |
+| `pdf_bytes` | `lib/platform/app/pdf.ts` | A PDF held, as its bytes, for a workspace's file. |
+| `pdf_render` | `lib/platform/app/pdf.ts` | A part of a page drawn by PDFium, as a PNG. |
+| `pdf_links` | `lib/platform/app/pdf.ts` | A page's links: where each lies, and where it goes. |
+| `pdf_text` | `lib/platform/app/pdf.ts` | A page's letters, each with its box and whether it is set bold. |
+| `pdf_objects` | `lib/platform/app/pdf.ts` | What a page is made of - words, paths, pictures, shadings, forms - each with its box. |
+| `pdf_figure` | `lib/platform/app/pdf.ts` | What a figure within a box is drawn with: its paths' steps, its letters, its pictures' boxes. |
+| `pdf_figure_raw` | `lib/platform/app/pdf.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
 | `kept_apart` | `lib/defaultApps.ts` | Whether what this Meno writes in its folders is kept in another app's, which it was started from (Windows; `apart.rs`). |
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
@@ -2165,8 +2176,8 @@ closing quits Meno once they have been asked to stop.
 | `clipboard_file_names`, `clipboard_file` | `lib/platform/app/clipboard.ts` | The files copied in the Finder or Explorer: their names, in order, and one's bytes by its place - the page names no path. |
 | `drag_read` | `lib/platform/app/drops.ts` | The first of the kinds asked for in what was just dropped - a picture or an object dragged out of Word or PowerPoint - read as the clipboard is: on a Mac the drag pasteboard, on Windows what Meno's window over the page read (`drop.rs`). |
 | `drop_catch`, `drop_release`, `drop_takes` | `lib/platform/app/drops.ts` | Windows: a drag from another program, not of files, over a part of the page that takes such drags, taken from the webview by a window of Meno's laid over it (`native-drag` tells the page where it is); that window taken away once the page can read the drag; whether the page takes it where it now is. `drop_catch` says whether this platform does so - a Mac's page reads drags as they are. |
-| `ole_started_for_office`, `ole_in_use` | `lib/ole.ts` | Windows: whether Windows started this Meno for Office, and whether Office still holds any of its structures (`ole.rs`); elsewhere, no. |
-| `ole_take_pending`, `ole_update`, `ole_close` | `lib/ole.ts` | Windows: the structures Office has asked to have opened since the page last looked; one drawn afresh, given back to its document; one done with, its tab closed. |
+| `ole_started_for_office`, `ole_in_use` | `lib/platform/app/office.ts` | Windows: whether Windows started this Meno for Office, and whether Office still holds any of its structures (`ole.rs`); elsewhere, no. |
+| `ole_take_pending`, `ole_update`, `ole_close` | `lib/platform/app/office.ts` | Windows: the structures Office has asked to have opened since the page last looked; one drawn afresh, given back to its document; one done with, its tab closed. |
 | `net_state` | `lib/net/network.ts` | Offline or not, what is allowed, tasks under way, recent connections. |
 | `net_set_offline`, `net_grant`, `net_revoke` | `lib/net/network.ts` | Offline mode; a purpose's leave to use the network, given or withdrawn. |
 | `net_note_blocked` | `lib/net/network.ts` | Records a connection the window was kept from making. |

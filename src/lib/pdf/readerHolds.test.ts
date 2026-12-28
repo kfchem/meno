@@ -18,7 +18,10 @@ vi.mock("../doc/notHad", async (actual) => ({
   },
 }));
 
+import { appsPdf } from "../../test/appsPdf";
 import { drawPart, holdPdfsOf } from "./reader";
+
+appsPdf();
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 

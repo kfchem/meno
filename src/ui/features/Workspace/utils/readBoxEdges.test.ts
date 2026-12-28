@@ -32,10 +32,12 @@ vi.mock("../../../../lib/roles/worker", () => ({
   roleChosen: () => given.plugin.chosen,
 }));
 
+import { appsPdf } from "../../../../test/appsPdf";
 import { readBox } from "./readFigure";
 import { pictureResult } from "./figures";
 import { figureRead, type FigureJob } from "./structuresRead";
 
+appsPdf();
 type Pt = [number, number];
 function drawing(side: number, bond: number, w: number): ImageData {
   const c = side / 2;

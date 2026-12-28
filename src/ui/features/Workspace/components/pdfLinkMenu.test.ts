@@ -12,10 +12,12 @@ const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args), isTauri: () => true }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(() => Promise.resolve()) }));
 
+import { appsPdf } from "../../../../test/appsPdf";
 import { linkOnPdf } from "./pdfColumnReader";
 import { pointOnPage, sheetUnder, type PdfPlace } from "../../../../lib/pdf/layout";
 import type { PdfLink } from "../../../../lib/pdf/reader";
 
+appsPdf();
 const LETTER: [number, number] = [612, 792];
 /** A web link and a link to page 3, on page 1 and page 2 of a PDF of three Letter pages: in points from each page's top left. */
 const WEB: PdfLink = { rect: [72, 100, 300, 114], uri: "https://example.com/" };

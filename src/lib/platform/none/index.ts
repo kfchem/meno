@@ -15,15 +15,15 @@ export const none: Platform = {
   // (nothing dragged in from other programs)
   drops: null,
   // (lib/ole)
-  office: NOT_YET,
+  office: null,
   // (lib/pdf)
-  pdf: NOT_YET,
+  pdf: null,
   // (ui/presenting, pageGl/windowSeen)
   window: { fullScreen: async () => ({ made: false, top: 0, presenter: false }) },
   // (ui/features/Workspace/fileActions, lib/io)
   files: NOT_YET,
   // (TextColumn, TextEditor/markdownLinks)
-  open: NOT_YET,
+  open: null,
   // (lib/log)
   log: NOT_YET,
   // (lib/plugins, lib/pyEnv, lib/runners)
