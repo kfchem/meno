@@ -302,7 +302,7 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
     ...(m.made ? { made: m.made } : {}),
     ...(nameOf(m) ? { name: nameOf(m) } : {}),
     // (and the name given with its compound, as it carried it: among its properties, of which it keeps no other)
-    ...(given.some(Boolean) ? { properties: given.map((name) => (name ? { name: { value: name, unit: "none" as const, status: "computed" as const } } : {})) } : {}),
+    ...(given.some(Boolean) ? { properties: given.map((name): Record<string, Property> => (name ? { name: { value: name, unit: "none", status: "computed" } } : {})) } : {}),
     ...(m.madeOf?.length ? { madeOf: [...m.madeOf] } : {}),
     ...(m.drawnFrom ? { drawnFrom: m.drawnFrom } : {}),
     ...(m.drawnAs ? { drawnAs: m.drawnAs } : {}),
