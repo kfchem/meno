@@ -20,6 +20,12 @@ const byNumber = (...ranges: readonly (readonly [number, number])[]): ReadonlySe
  */
 export const transitionMetal: ReadonlySet<string> = byNumber([21, 30], [39, 48], [57, 80], [89, 112]);
 
+/**
+ * The metals of the d block: groups 3 to 12, Sc to Zn, Y to Cd, Lu to Hg and Lr to Cn, with no lanthanoid nor actinoid before lutetium and
+ * lawrencium. The two atoms a quadruple bond is drawn between (the bond's menu, a conversation), its fourth pair a d orbital's of each.
+ */
+export const dBlockMetal: ReadonlySet<string> = byNumber([21, 30], [39, 48], [71, 80], [103, 112]);
+
 /** The metals of the main groups: the alkali and alkaline-earth metals, and the metals of groups 13 to 16 (Al to Nh, Sn to Fl, Bi and Mc, Po and Lv). */
 export const mainGroupMetal: ReadonlySet<string> = new Set("Li Na K Rb Cs Fr Be Mg Ca Sr Ba Ra Al Ga In Tl Nh Sn Pb Fl Bi Mc Po Lv".split(" "));
 
@@ -92,12 +98,52 @@ export const labelNotElement: ReadonlySet<string> = new Set(["Pr", "Ac", "Ts", "
  */
 export const drawnRoundMetal: ReadonlySet<string> = ((notMade) => new Set([...transitionMetal].filter((el) => !notMade.has(el))))(byNumber([104, 112]));
 
+/** The main-group elements that stand at the middle of six bonds as an octahedron (SF6, PF6-, TeCl6, IF6+, SnCl4 with two donors, AlF6 3-): `arrangedCentre`. */
+export const octahedralMainGroup: ReadonlySet<string> = new Set("Al Si P S Cl Ga Ge As Se Br In Sn Sb Te I Xe Tl Pb Bi".split(" "));
+
+/**
+ * Whether an atom of element `el` with `donors` bonds is a centre whose bonds' arrangement - which lie across from each other -
+ * says which compound it is: a metal of four or six donors (`drawnRoundMetal`), or a main-group atom of six (`octahedralMainGroup`:
+ * trans- and cis-SF4Cl2 are two compounds). A carbon or a boron of six neighbours is a cage's, and none; so is a main-group atom that is a
+ * cage's corner, where its neighbours are at hand (`cagesCorner`). The one test, of identity, a drawing, a SMILES, a structure in 3D
+ * and Clean-up alike.
+ */
+export function arrangedCentre(el: string, donors: number): boolean {
+  return drawnRoundMetal.has(el) ? donors === 4 || donors === 6 : donors === 6 && octahedralMainGroup.has(el);
+}
+
+/**
+ * Whether an atom of element `el` with `donors` bonds is a centre whose bonds stand in a shape that says which compound it is, whole
+ * (./polyhedral): a metal's five or six, or a main-group atom's (PF3Cl2, a phosphorane; SF4Cl2). The six are `arrangedCentre`'s; of five,
+ * which lie across from each other does not say it.
+ */
+export function shapedCentre(el: string, donors: number): boolean {
+  return arrangedCentre(el, donors === 5 ? 6 : donors) && donors > 4;
+}
+
+/**
+ * Whether an atom with neighbours `donors` is a corner of a closed cage - four or more bonds between those neighbours, as the five round
+ * a silaborane's or an aluminacarborane's Si or Al close a ring: six neighbours, and no octahedron. Three chelates that bind side on
+ * (peroxides) have three such bonds.
+ */
+export function cagesCorner(donors: readonly number[], around: (i: number) => readonly number[]): boolean {
+  const at = new Set(donors);
+  return donors.reduce((n, d) => n + around(d).filter((x) => x > d && at.has(x)).length, 0) >= 4;
+}
+
 /**
  * Nine metals of groups 1, 2, 12 and 13 bridged to a transition metal by two atoms as a second transition metal is - the Tebbe reagent's
  * aluminium, Cp2Ti(μ-Cl)(μ-CH2)AlMe2 - so that the ring the two bridges close is drawn as such a ring is (lib/layout/perceive). Zn is among
  * them and in `transitionMetal` too: this set is of the bridge's partner, not a kind of element.
  */
 export const bridgesToMetal: ReadonlySet<string> = new Set(["Li", "Na", "K", "Mg", "Ca", "Zn", "Al", "Ga", "In"]);
+
+/**
+ * The metals of groups 1 and 2 that bind a cyclopentadienyl named on them by its whole ring, as a transition metal does: CpLi, CpNa, Cp2Mg,
+ * Cp2Ca. Not Be, one of whose two rings in beryllocene is bound by one carbon. The metals of groups 13 to 15 bind it either way - Cp2Sn by
+ * its rings, CpSnMe3 by one carbon - so there the name alone does not say.
+ */
+export const bindsRingNamed: ReadonlySet<string> = new Set(["Li", "Na", "K", "Rb", "Cs", "Mg", "Ca", "Sr", "Ba"]);
 
 /** The charges of the ions groups 1 and 2 make: a halide of one is a salt, written as its ions (lib/chem/smilesWhy). */
 export const ionic: ReadonlyMap<string, number> = new Map([
@@ -119,3 +165,6 @@ export const alwaysIonic: ReadonlySet<string> = new Set([...ionic].filter(([el, 
  * left Sb out).
  */
 export const inValenceSums: ReadonlySet<string> = new Set("H B C N O F Si P S Cl Ge As Se Br Sb Te I".split(" "));
+
+/** Hydrogen's isotopes by the symbols they alone have: D and T, each a hydrogen where a drawing is counted. */
+export const hydrogenIsotope: ReadonlySet<string> = new Set(["D", "T"]);

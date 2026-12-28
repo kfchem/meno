@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEasedTo, useOpening, GROW_MS, SHOW_MS } from "../../../theme/opening";
 import { useEditorStoreIfAny } from "../store";
-import { chipCopy, chipEnergies, isSingle, type ChipFacts } from "../utils/chipSaid";
+import { chipCopy, chipEnergies, chipSeen, isSingle, type ChipFacts } from "../utils/chipSaid";
 import { CHIP, CHIP_SHUT } from "../pageGl/chips";
-import { barTone, chipHeights, chipMeasures, chipPressed, frameAtBars, frameAtSlider, liveChip, type ChipState, type LiveDrawn } from "../pageGl/liveChip";
+import { barTone, chipHeights, chipMeasures, chipPressed, chipRise, frameAtBars, frameAtSlider, liveChip, type ChipState, type LiveDrawn } from "../pageGl/liveChip";
 import { useHitAt, type HitHandlers, type PagePointer } from "../pageGl/PageHits";
 import type { PageView } from "../pageGl/PagePlaced";
 import { PAGE_PX } from "../utils/pageScale";
+import { framesChipAt } from "../utils/molecule3d";
 
 /** How long a single geometry's chip stays once its molecule is let go - time to reach it - in milliseconds. */
 const LINGER_MS = 400;
@@ -44,6 +45,8 @@ export function useFramesChip({
   onLowest,
   onOpened,
   raised: raisedFrom,
+  setFoot,
+  namedElsewhere = false,
 }: {
   chipKey: string;
   /** Its molecule's id, where it is one's: its menu's, shut as the molecule goes. */
@@ -59,6 +62,10 @@ export function useFramesChip({
   onOpened?: (opened: boolean) => void;
   /** Its molecule is taking it back up after it shut: it stays over the rest till then. */
   raised?: boolean;
+  /** The foot of the set it goes clear of as it is opened, where its molecule is in one (utils/molecule3d `framesChipAt`): the room it has is the room there. */
+  setFoot?: number;
+  /** Its name said by another chip now, beside its colour - a structure's, superposed: a single geometry's is seen only while its molecule is pointed at, and only with more than its name to say. */
+  namedElsewhere?: boolean;
 }): {
   /** Whether there is anything to draw: a single geometry with nothing to say, unseen, has none. */
   drawn: boolean;
@@ -66,7 +73,7 @@ export function useFramesChip({
   on: HitHandlers;
   raised: boolean;
   zoomed: boolean;
-  /** How tall it is now, in page px: what goes under it on the page is that far down. */
+  /** How far down it reaches now from where it hangs, in page px: what goes under it on the page is that far down. */
   heightPx: number;
   /** In use: pointed at, opened, or its lines still going as it shuts - a single geometry's while it lingers too. */
   active: boolean;
@@ -87,6 +94,8 @@ export function useFramesChip({
   const told = pointed ?? frame;
   // (its dot, where its search found what the chemist has not seen: eased in and out as the chip's own parts are - what it told kept
   //  while it goes - and its width and words never changed by it)
+  // (its shares, which come once no copy is known to be in it: workflow/copiesWatch)
+  const sharesShown = useEasedTo(facts.populations ? 1 : 0);
   const markShown = useEasedTo(facts.found ? 1 : 0);
   const lastMark = useRef(facts.found);
   if (facts.found) lastMark.current = facts.found;
@@ -152,13 +161,13 @@ export function useFramesChip({
     const f = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(f);
   }, [ready]);
-  const shown = (!single || !!facts.title || open || hovered || lingering || pinned) && ready;
   const active = hovered || opened || read.grown > 0 || (single && lingering);
   const measures = useMemo(() => chipMeasures(facts, told), [facts, told]);
+  const hasMore = single && (!!facts.about || measures.details.groups.length > 0);
+  const shown = chipSeen(facts, { inUse: open || hovered || lingering || pinned, namedElsewhere, more: hasMore }) && ready;
   const tones = useBarTones(facts.count, frame, pointed, opened);
   // (where it has anything to say at all: a single geometry neither read from a calculation nor named says nothing - only what goes under it)
   const says = !single || !!facts.about || !!facts.title;
-  const hasMore = single && (!!facts.about || measures.details.groups.length > 0);
   // its widths, eased as they change (theme/opening `useEasedTo`): shut, as wide as what it says - a single geometry's, pointed at, as
   // its slider's room; opened to a set's bars; its details
   const shutW = useEasedTo((single && full ? Math.max(measures.width, measures.said) : measures.said) + 2 * CHIP.side);
@@ -178,6 +187,8 @@ export function useFramesChip({
     read: { grown: read.grown, shown: read.shown },
     made: { grown: madeAt.grown, shown: madeAt.shown, turn, pointed: part === "fold" },
     tones,
+    ...(sharesShown < 1 ? { sharesShown } : {}),
+    ...(part === "chip" ? { pointedAt: true } : {}),
     ...(markKind && markShown > 0 ? { mark: { kind: markKind, shown: markShown, pointed: part === "mark" } } : {}),
     widths: { shut: shutW, open: openW, details: detailsW },
     shuts: !single && expanded,
@@ -185,10 +196,20 @@ export function useFramesChip({
     raised,
     seen: shown,
   };
-  const heightPx = says ? chipHeights(state).height : 0;
+  // (the room round where it opens, which it keeps till it is shut: it stays by its molecule as the view moves)
+  const room = useRef<{ under: number; over: number } | null>(null);
+  if (!opened && !(read.grown > 0)) room.current = null;
+  if (room.current) state.room = room.current;
+  const heightPx = says ? chipHeights(state).height - chipRise(state) : 0;
   // (where it was last drawn: its bars and slider, for what a pointer over them or a drag along them is at)
   const last = useRef<LiveDrawn | null>(null);
-  const draw = (at: { x: number; y: number }, view: PageView) => (last.current = liveChip(state, at, view));
+  const draw = (at: { x: number; y: number }, view: PageView) => {
+    if (opened && !room.current && view.seen) {
+      const goes = framesChipAt(at.y, setFoot);
+      state.room = room.current = { under: goes - view.seen.y0, over: view.seen.y1 - goes };
+    }
+    return (last.current = liveChip(state, at, view));
+  };
   const barsFrame = (x: number) => {
     const b = last.current?.bars;
     return b ? frameAtBars(b.laid, (x - b.left) / PAGE_PX) : null;

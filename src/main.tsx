@@ -1,5 +1,7 @@
 // First of all, before any other listener is put on the window: whose a touch is (touchesFirst)
 import "./touchesFirst";
+// Then, before anything looks at which button a press is: a Mac's Ctrl-press on the page told as the right press it is (ctrlPressFirst)
+import "./ctrlPressFirst";
 // Next, before any other listener on the window: a press let go outside it ended where it was last seen (releasesFirst)
 import "./releasesFirst";
 // Before anything else but those: the page's errors and warnings into Meno's log as well (lib/log)
@@ -30,7 +32,7 @@ startIconPictures();
 // What the window does for itself in the background waits for the hands to rest (lib/core/calm)
 watchInput();
 
-// Enumerate's products made in a worker of their own (workflow/enumerateOff): named here, where no worker's code reaches
+// Enumerate's products, and Check structures on many drawings, made in a worker of their own (workflow/enumerateOff): named here, where no worker's code reaches
 enumerateWorkerMade(() => new Worker(new URL("./ui/features/Workspace/workflow/enumerateWorker.ts", import.meta.url), { type: "module" }));
 
 // A touchpad's pinch comes as the wheel with Ctrl held: what is pinched

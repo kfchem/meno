@@ -3,7 +3,7 @@ import { createWorkspaceDocument, emptyWorkspaceDocument, setFigureChecked, type
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { CompoundSource, Model, WorkflowSet } from "../store/types";
 import { regionText, type CompoundRow } from "../utils/compoundSet";
-import { compoundSetAdded, compoundsFilled, compoundsName } from "../utils/compoundSetPage";
+import { compoundSetAdded, compoundsFilled } from "../utils/compoundSetPage";
 import { atomAs, bondAs } from "../utils/figures";
 import { rowCheck } from "../utils/rowCheck";
 import { readWorkspace, workspaceText } from "../utils/workspace";
@@ -39,7 +39,12 @@ function ethanol(unsure?: "atom" | "bond"): Model {
   return { atoms, bonds };
 }
 
-const source = (n: number, unsure?: string): CompoundSource => ({ at: regionText(sha, n % 9, [10, 20, 60, 70]), caption: regionText(sha, n % 9, [30, 72, 34, 78]), label: String(n), ...(unsure ? { unsure } : {}) });
+/** Where compound `n` is drawn in the PDF, its number under it: nine to a page, one under the other, in the order of their numbers - the order a set of them has. */
+function source(n: number, unsure?: string): CompoundSource {
+  const page = Math.floor((n - 1) / 9);
+  const down = 70 * ((n - 1) % 9);
+  return { at: regionText(sha, page, [10, 20 + down, 60, 70 + down]), caption: regionText(sha, page, [30, 72 + down, 34, 78 + down]), label: String(n), ...(unsure ? { unsure } : {}) };
+}
 
 /**
  * Forty compounds of a PDF, numbered 1 to 40, three of them to check: 7,
@@ -59,7 +64,7 @@ const FORTY: CompoundRow[] = Array.from({ length: 40 }, (_, k) => {
 function page(rows: readonly CompoundRow[] = FORTY): { doc: WorkspaceDocument; set: number; passed: number; checking: number } {
   const before = emptyWorkspaceDocument();
   const set = before.nextWorkflowId ?? 1;
-  let doc = compoundsFilled(compoundSetAdded(before, { x: 20, y: 0 }, compoundsName("paper.pdf")), set, rows, new Set());
+  let doc = compoundsFilled(compoundSetAdded(before, { x: 20, y: 0 }, { name: "paper.pdf", sha256: sha }), set, rows);
   const passed = doc.nextWorkflowId!;
   doc = addStep(doc, "duplicates", 400, 0, undefined, "meno");
   const checking = doc.nextWorkflowId!;

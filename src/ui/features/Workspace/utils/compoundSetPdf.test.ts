@@ -14,7 +14,7 @@ import { emptyWorkspaceDocument, setFigureChecked } from "../document";
 import { setMembers } from "../workflow/entries";
 import { findSet, inputOf, TO_CHECK } from "../workflow/flow";
 import { addStep, connect } from "../workflow/model";
-import { compoundSetAdded, compoundsFilled, compoundsName } from "./compoundSetPage";
+import { compoundSetAdded, compoundsFilled } from "./compoundSetPage";
 import { rowCheck } from "./rowCheck";
 import pdf from "./fixtures/compound-set-pages.json";
 
@@ -213,7 +213,7 @@ describe("a PDF's compounds as a set, from a PDF made of Meno's own drawings", (
     const { rows } = compoundRows(sha, places, readOf, true, () => named);
     const before = emptyWorkspaceDocument();
     const set = before.nextWorkflowId ?? 1;
-    let doc = compoundsFilled(compoundSetAdded(before, { x: 20, y: 0 }, compoundsName("schemes.pdf")), set, rows, new Set());
+    let doc = compoundsFilled(compoundSetAdded(before, { x: 20, y: 0 }, { name: "schemes.pdf", sha256: sha }), set, rows);
     const passed = doc.nextWorkflowId!;
     doc = addStep(doc, "duplicates", 400, 0, undefined, "meno");
     const checking = doc.nextWorkflowId!;

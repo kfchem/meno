@@ -35,7 +35,7 @@ function typed(s: ReturnType<typeof editor>, from: number, x: number, y: number,
 }
 
 /** Cyclohexane with `label` typed at one of its ends, to the right of the ring (`left`: to its left). */
-function cyclohexaneWith(label: string, left = false) {
+function cyclohexaneWith(label: string, left = false, charge?: 1 | -1) {
   const s = editor();
   const ring: number[] = [];
   for (let k = 0; k < 6; k++) {
@@ -44,6 +44,7 @@ function cyclohexaneWith(label: string, left = false) {
   }
   for (let k = 0; k < 6; k++) s().addBond(ring[k], ring[(k + 1) % 6], 1);
   const x = typed(s, ring[0], left ? -2 * L : 2 * L, 0, label);
+  if (charge) s().stepCharge(x, charge);
   return { model: s().model, x };
 }
 
@@ -51,7 +52,7 @@ function cyclohexaneWith(label: string, left = false) {
 const blockOfAll = (model: ReturnType<typeof cyclohexaneWith>["model"]) => blocksOf(model, model.atoms.map((a) => a.id))[0];
 
 // (each label with the same structure written atom by atom - derived by hand from what the label stands for)
-const labels: [label: string, drawnOut: string][] = [
+const labels: [label: string, drawnOut: string, charge?: 1][] = [
   ["NHBoc", "C1CCCCC1NC(=O)OC(C)(C)C"],
   ["OMe", "C1CCCCC1OC"],
   ["Ph", "C1CCCCC1c1ccccc1"],
@@ -59,8 +60,9 @@ const labels: [label: string, drawnOut: string][] = [
   ["CO2Me", "C1CCCCC1C(=O)OC"],
   ["tBu", "C1CCCCC1C(C)(C)C"],
   ["Et", "C1CCCCC1CC"],
-  // (no charge typed: the phosphorus as written, four bonds and no charge - its count of H the same either way it is drawn)
-  ["PPh3", "C1CCCCC1P(c1ccccc1)(c1ccccc1)c1ccccc1"],
+  ["PPh2", "C1CCCCC1P(c1ccccc1)c1ccccc1"],
+  // (the phosphonium's, its + set at the label)
+  ["PPh3", "C1CCCCC1[P+](c1ccccc1)(c1ccccc1)c1ccccc1", 1],
 ];
 
 // (a stand-in for the plugin that makes structures in 3D: it makes each stereoisomer it is given)
@@ -69,8 +71,8 @@ const noPlugin = {
 } as unknown as ChemClient;
 
 describe("a structure drawn with a label is read for its 3D", () => {
-  it.each(labels)("cyclohexane with %s: read, every atom its block writes out in its own place, the structure drawn out (%s)", async (label, drawnOut) => {
-    const block = blockOfAll(cyclohexaneWith(label).model);
+  it.each(labels)("cyclohexane with %s: read, every atom its block writes out in its own place, the structure drawn out (%s)", async (label, drawnOut, charge) => {
+    const block = blockOfAll(cyclohexaneWith(label, false, charge).model);
     const graph = stereoGraphOf([block.molblock])!;
     // (the label written out: more atoms in the block than drawn)
     expect(graph.atoms.length).toBeGreaterThan(7);
@@ -131,8 +133,8 @@ describe("a structure drawn with a label is read for its 3D", () => {
     expect(made.isomers).toHaveLength(1);
   });
 
-  it.each(labels)("%s at a ring's left end, shown read from its bond, is read the same", async (label, drawnOut) => {
-    const block = blockOfAll(cyclohexaneWith(label, true).model);
+  it.each(labels)("%s at a ring's left end, shown read from its bond, is read the same", async (label, drawnOut, charge) => {
+    const block = blockOfAll(cyclohexaneWith(label, true, charge).model);
     const read = blocksRead([block.molblock]);
     expect(read).not.toBeNull();
     expect(read!.input.atoms).toHaveLength(stereoGraphOf([block.molblock])!.atoms.length);

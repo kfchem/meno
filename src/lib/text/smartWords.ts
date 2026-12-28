@@ -163,3 +163,18 @@ export function writtenAsMeant<S>(text: string, styles: readonly S[]): { text: s
   for (const c of typed.sort((p, q) => p.from - q.from || p.to - q.to)) if (!apart.length || c.from >= apart[apart.length - 1].to) apart.push(c);
   return withChanges(first.text, first.styles, apart);
 }
+
+/**
+ * A numbered item's number typed again right after it - "2) 2) " - as what
+ * was typed from `from` to `to` ends it: the one typed taken as the one that
+ * is there. After a full stop only a space ends it: "2. 2.5 equiv" is an
+ * amount.
+ */
+export function numberTwice(text: string, from: number, to: number): Change | null {
+  const start = text.lastIndexOf("\n", from - 1) + 1;
+  const m = /^(\t*(\d{1,3}[.)]) +)\2(?: +|(?<=\))(?=\S))/.exec(text.slice(start, to));
+  if (!m) return null;
+  const at = start + m[1].length;
+  const ends = at + m[2].length;
+  return from <= ends && ends < to ? { from: at, to: start + m[0].length, insert: "" } : null;
+}

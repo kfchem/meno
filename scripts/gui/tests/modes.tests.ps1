@@ -6,7 +6,8 @@
 #   pwsh -NoProfile -File scripts/gui/tests/modes.tests.ps1
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-Import-Module (Join-Path $PSScriptRoot ".." "MenoModes.psm1") -Force
+Import-Module (Join-Path $PSScriptRoot "../MenoModes.psm1") -Force
+Import-Module (Join-Path $PSScriptRoot "../MenoOwn.psm1") -Force
 
 $failed = 0
 function Check([string] $what, $got, $want) {
@@ -35,10 +36,25 @@ Check "the installer's putting in of the label fonts" (Test-MenoWorkerLine 'C:\P
 Check "and their taking out" (Test-MenoWorkerLine 'C:\Program Files\Meno\Meno.exe --remove-label-fonts') $true
 Check "but not another program's flag of the same name" (Test-MenoWorkerLine "/usr/bin/python3 worker.py --pdf x") $false
 
+Write-Host "a process's command line, asked of the system"
+Check "this one's: not a mode of Meno's" (Test-MenoWorker (Get-Process -Id $PID)) $false
+Check "one that has gone: not either, so it counts as the app" (Test-MenoWorker ([pscustomobject]@{ Id = 99998 })) $false
+if ($env:OS -ne "Windows_NT") {
+    # (a sleep under a worker's name: what a line read from the right process says)
+    $start = [System.Diagnostics.ProcessStartInfo]::new("/bin/bash", (ConvertTo-ArgumentLine "-c", "exec -a '/nowhere/Meno --job 7' sleep 20"))
+    $start.UseShellExecute = $false
+    $worker = [System.Diagnostics.Process]::Start($start)
+    # (its name is taken a moment after the start)
+    $until = [DateTime]::UtcNow.AddSeconds(5)
+    while (-not ($seen = Test-MenoWorker $worker) -and [DateTime]::UtcNow -lt $until) { Start-Sleep -Milliseconds 50 }
+    $worker.Kill()
+    Check "one started as a worker is: that one" $seen $true
+}
+
 Write-Host "every flag the Rust side starts a mode with is in the list"
-$src = Join-Path $PSScriptRoot ".." ".." ".." "src-tauri" "src"
+$src = Join-Path $PSScriptRoot "../../../src-tauri/src"
 $defined = @(Get-ChildItem $src -Filter *.rs -Recurse | ForEach-Object {
-    $text = Get-Content -Raw $_.FullName
+    $text = [System.IO.File]::ReadAllText($_.FullName)
     # (a mode's flag as a constant - JOB_FLAG, PDF_FLAG - or compared with an argument directly, as the OLE flags are)
     [regex]::Matches($text, 'pub const \w+_FLAG: &str = "(--[a-z-]+)"') | ForEach-Object { $_.Groups[1].Value }
     [regex]::Matches($text, 'a == "(--[a-z-]+)"') | ForEach-Object { $_.Groups[1].Value }

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { cornerRight } from "../pageCorner";
@@ -43,6 +44,20 @@ describe("a task's card", () => {
     const done = taskLook(task({ ended: 2, outcome: "done" }), [conn({})]);
     expect([done.failed, done.stopped, done.running]).toEqual([false, null, false]);
     expect(taskLook(task({}), []).running).toBe(true);
+  });
+
+  it("counts no refusal for a connection still being opened as its task ended well, and does not name its host: it was never there", () => {
+    const over = conn({ host: "files.example.org", started: 1000, ended: 1300, sent: 0, received: 0, reason: "its task had ended" });
+    const look = taskLook(task({ ended: 2, outcome: "done" }), [conn({}), over]);
+    expect([look.failed, look.stopped, look.refused.length, look.hosts]).toEqual([false, null, 0, ["names.example.org"]]);
+    expect(endedSaid(over)).toBe("done in 0.3 s");
+    const card = (conns: NetConnection[]) => words({ key: "t", at: 1, task: task({ ended: 2, outcome: "done" }), conns });
+    expect(card([conn({}), over])).toBe("|Looking names up5 B from names.example.org · done|");
+    // (one it had reached before is named for that)
+    expect(card([conn({ host: "files.example.org" }), over])).toBe("|Looking names up5 B from files.example.org · done|");
+    expect(card([over])).toBe("|Looking names upNo connections · done|");
+    // (known by the record's own words)
+    expect(readFileSync("src-tauri/src/net.rs", "utf8")).toContain(`const TASK_ENDED: &str = "${over.reason}";`);
   });
 
   it("has a request the person took back on the record as stopped by them, one that failed as failed", () => {

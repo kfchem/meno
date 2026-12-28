@@ -6,6 +6,7 @@
  * was read.
  */
 import type { PdfItem } from "../store/types";
+import { levelRead } from "../../../../lib/doc/level";
 import type { PagePlace } from "../../../../lib/pdf/layout";
 import { readingOf } from "../document";
 import { readInkPiece } from "./inkRecord";
@@ -46,6 +47,7 @@ export function readPdfsAt(v: unknown): { pdf: Omit<PdfItem, "id">; at: number }
       ...(p.spread === true ? { spread: true } : {}),
       ...(placed.length ? { placed } : {}),
       ...(p.icon === true ? { icon: true } : {}),
+      ...levelRead(p),
       // (the point it was laid at, where it was the workspace's own: lib/pdf/layout `pointOf`)
       ...(typeof p.point === "number" && p.point > 0 && Number.isFinite(p.point) ? { point: p.point } : {}),
       ...(reading ? { reading } : {}),

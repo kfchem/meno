@@ -28,6 +28,17 @@ $OneDoorNoMove = 1e-6                    # the largest move, in bonds, that coun
 $OneDoorPlain = @("C", "H", "N", "O")    # the elements of these three structures: any other symbol is a label
 $OneDoorNames = @("aconitine, no stereo marks", "paclitaxel", "lactose")
 
+function ConvertTo-OneDoorTable($Value) {
+    # (what was read from JSON with its objects as tables, in which a key not there reads as nothing)
+    if ($Value -is [System.Management.Automation.PSCustomObject]) {
+        $table = @{}
+        foreach ($p in $Value.PSObject.Properties) { $table[$p.Name] = ConvertTo-OneDoorTable $p.Value }
+        return $table
+    }
+    if ($Value -is [array]) { return , @($Value | ForEach-Object { ConvertTo-OneDoorTable $_ }) }
+    return $Value
+}
+
 function Read-OneDoorPage([string] $Path) {
     # (the page's workspace.json out of the saved .meno, a zip: waited for, at most 20 s, as the save writes it)
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -37,7 +48,7 @@ function Read-OneDoorPage([string] $Path) {
             $zip = [System.IO.Compression.ZipFile]::OpenRead($Path)
             try {
                 $reader = [System.IO.StreamReader]::new($zip.GetEntry("workspace.json").Open())
-                try { return ($reader.ReadToEnd() | ConvertFrom-Json -AsHashtable) } finally { $reader.Dispose() }
+                try { return ConvertTo-OneDoorTable ($reader.ReadToEnd() | ConvertFrom-Json) } finally { $reader.Dispose() }
             } finally { $zip.Dispose() }
         } catch {
             if ((Get-Date) -gt $deadline) { throw "'$Path' was not saved in 20 s: $_" }
@@ -164,6 +175,6 @@ for ($oneDoorI = 0; $oneDoorI -lt 3; $oneDoorI++) {
         $oneDoorLines.Add(("{0}: {1} -> {2}: {3}, {4} atoms compared, largest move {5:g3} bond{6}{7}" -f $OneDoorNames[$oneDoorI], $oneDoorPair[0], $oneDoorPair[1], $(if ($oneDoorSame) { "same" } else { "DIFFERS" }), $oneDoorD.Shared, $oneDoorD.Move, $(if ($null -ne $oneDoorD.Worst -and -not $oneDoorSame) { " (atom $($oneDoorD.Worst))" } else { "" }), $(if ($oneDoorD.Marks.Count) { "; " + ($oneDoorD.Marks[0..([Math]::Min(5, $oneDoorD.Marks.Count) - 1)] -join ", ") } else { "" })))
     }
 }
-$oneDoorLines | Set-Content -Path (Join-Path $Out "one-door.txt")
+[System.IO.File]::WriteAllLines((Join-Path $Out "one-door.txt"), $oneDoorLines)
 $oneDoorLines | ForEach-Object { Write-Host $_ }
 if ($oneDoorDiffer) { throw "$oneDoorDiffer of 6 comparisons differ" }

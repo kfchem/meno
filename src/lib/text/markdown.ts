@@ -4,17 +4,18 @@
  * and, in each, its words with how they are set: strong, emphasised, struck
  * through, code, a link. As CommonMark 0.31.2 reads it, with GitHub's
  * tables, task lists, strikethrough and autolinks (GFM 0.29, its
- * extensions); the parsing is Lezer's (`@lezer/markdown`, MIT), what each
+ * extensions) - and with footnotes (./footnotes); the parsing is Lezer's (`@lezer/markdown`, MIT), what each
  * part means as the specifications say, each rule here citing its section.
  *
  * Nothing a text names is fetched: an image is its description, in a frame;
  * HTML is shown as it is written, its comments left out.
  */
 import { GFM, parser as markdownParser } from "@lezer/markdown";
+import { Footnotes } from "./footnotes";
 import type { SyntaxNode, Tree } from "@lezer/common";
 
-/** How words are set: strong, emphasised, struck through, code; a link's address; HTML as written; an image's description. */
-export type Style = { strong?: true; em?: true; strike?: true; code?: true; link?: string; html?: true; image?: true };
+/** How words are set: strong, emphasised, struck through, code; a link's address; HTML as written; an image's description; a footnote's number, raised. */
+export type Style = { strong?: true; em?: true; strike?: true; code?: true; link?: string; html?: true; image?: true; note?: true };
 /** Words set one way, and where they begin in the text. A line's end that breaks it there (CommonMark 6.7) is a run of "\n". */
 export type Run = { text: string; style: Style; src: number };
 /** A table's column: where its cells lie in it (GFM 4.10). */
@@ -28,7 +29,15 @@ export type Block =
   | { kind: "rule"; src: number }
   | { kind: "quote"; blocks: Block[]; src: number }
   | { kind: "list"; ordered: boolean; start: number; tight: boolean; items: Item[]; src: number }
-  | { kind: "table"; align: Align[]; head: Run[][]; rows: Run[][][]; src: number };
+  | { kind: "table"; align: Align[]; head: Run[][]; rows: Run[][][]; src: number }
+  | { kind: "notes"; notes: Note[]; src: number };
+
+/** A footnote: its number, the name its links go by, whether the text refers to it, and what it says. */
+export type Note = { n: number; key: string; cited: boolean; blocks: Block[]; src: number };
+
+/** A link's address within the text that no text written can hold: to a footnote (`NOTE` + its name), and back to where it is first referred to (`BACK` + its name). */
+export const NOTE = "\u0000note:";
+export const BACK = "\u0000back:";
 
 /** A list's item: a task's, checked or not (GFM 5.3), or none; and its blocks. */
 export type Item = { task: boolean | null; blocks: Block[]; src: number };
@@ -39,13 +48,16 @@ export type MarkdownDoc = { blocks: Block[] };
 /** Whether a text's name says it is Markdown. */
 export const isMarkdown = (name: string) => /\.(md|markdown)$/i.test(name);
 
-const parser = markdownParser.configure(GFM);
+const parser = markdownParser.configure([GFM, Footnotes]);
 
 /** A Markdown text read for what it says. */
 export function readMarkdown(text: string): MarkdownDoc {
   const tree = parser.parse(text);
   const r = new Reader(text, tree);
-  return { blocks: r.blocks(tree.topNode) };
+  const blocks = r.blocks(tree.topNode);
+  const notes = r.notes();
+  if (notes) blocks.push(notes);
+  return { blocks };
 }
 
 /** The address a link's label stands for, as CommonMark 4.7 matches labels: case folded, its white space run together. */
@@ -54,6 +66,9 @@ const labelKey = (label: string) => label.trim().replace(/\s+/g, " ").toLowerCas
 class Reader {
   /** The text's link reference definitions, the first of each label (CommonMark 4.7). */
   private refs = new Map<string, string>();
+  /** The footnotes written, the first of each name; and the names referred to, in the order they first are. */
+  private noted = new Map<string, SyntaxNode>();
+  private cited: string[] = [];
   /** The headings' names in the text so far: a name again is numbered. */
   private slugs = new Map<string, number>();
 
@@ -63,6 +78,12 @@ class Reader {
   ) {
     tree.iterate({
       enter: (n) => {
+        if (n.name === "FootnoteDefinition") {
+          const label = n.node.getChild("FootnoteLabel");
+          const key = label ? noteKey(this.slice(label).slice(2, -2)) : "";
+          if (label && !this.noted.has(key)) this.noted.set(key, n.node);
+          return true;
+        }
         if (n.name !== "LinkReference") return n.name === "Document" || n.name === "Blockquote" || n.name.endsWith("List") || n.name === "ListItem";
         const label = n.node.getChild("LinkLabel");
         const url = n.node.getChild("URL");
@@ -87,6 +108,35 @@ class Reader {
       if (b) out.push(b);
     }
     return out;
+  }
+
+  /** The footnotes, after all the text: those referred to by the order they first are, then the others as they are written - none, where it has none. */
+  notes(): Block | null {
+    if (!this.noted.size) return null;
+    const notes: Note[] = [];
+    const read = new Set<string>();
+    const add = (key: string, cited: boolean) => {
+      const node = this.noted.get(key)!;
+      read.add(key);
+      // (numbered before it is read: a note may itself refer to another)
+      const note: Note = { n: notes.length + 1, key, cited, blocks: [], src: node.from };
+      notes.push(note);
+      note.blocks = this.blocks(node);
+    };
+    let i = 0;
+    const referred = () => {
+      for (; i < this.cited.length; i++) add(this.cited[i], true);
+    };
+    referred();
+    for (const key of this.noted.keys()) {
+      if (read.has(key)) continue;
+      // (its number after all those referred to so far)
+      this.cited.push(key);
+      i++;
+      add(key, false);
+      referred();
+    }
+    return { kind: "notes", notes, src: notes[0].src };
   }
 
   private block(n: SyntaxNode): Block | null {
@@ -138,7 +188,7 @@ class Reader {
   }
 
   private heading(level: 1 | 2 | 3 | 4 | 5 | 6, runs: Run[], src: number): Block {
-    const base = slugOf(runs.map((r) => r.text).join(""));
+    const base = slugOf(headingWords(runs));
     const seen = this.slugs.get(base) ?? 0;
     this.slugs.set(base, seen + 1);
     return { kind: "heading", level, runs, slug: seen ? `${base}-${seen}` : base, src };
@@ -360,6 +410,16 @@ class Reader {
         const href = /^www\./i.test(t) ? `http://${t}` : /^[a-z][a-z0-9+.-]{1,31}:/i.test(t) ? t : t.includes("@") ? `mailto:${t}` : t;
         return push(t, { ...style, link: style.link ?? href });
       }
+      case "FootnoteReference": {
+        const key = noteKey(this.slice(c).slice(2, -1));
+        // (no note so named: as it is written)
+        if (!this.noted.has(key)) return push(this.slice(c));
+        let at = this.cited.indexOf(key);
+        if (at < 0) at = this.cited.push(key) - 1;
+        return push(String(at + 1), { ...style, note: true, link: NOTE + key });
+      }
+      case "FootnoteLabel":
+        return;
       case "Escape":
         // (CommonMark 2.4: the punctuation as it is)
         return push(this.slice(c).slice(1));
@@ -407,14 +467,20 @@ function merged(runs: Run[]): Run[] {
   const out: Run[] = [];
   for (const r of runs) {
     const last = out[out.length - 1];
-    if (last && r.text !== "\n" && last.text !== "\n" && sameStyle(last.style, r.style)) last.text += r.text;
+    if (last && r.text !== "\n" && last.text !== "\n" && !r.style.note && sameStyle(last.style, r.style)) last.text += r.text;
     else out.push({ ...r });
   }
   return out;
 }
 
 const sameStyle = (a: Style, b: Style) =>
-  a.strong === b.strong && a.em === b.em && a.strike === b.strike && a.code === b.code && a.link === b.link && a.html === b.html && a.image === b.image;
+  a.strong === b.strong && a.em === b.em && a.strike === b.strike && a.code === b.code && a.link === b.link && a.html === b.html && a.image === b.image && a.note === b.note;
+
+/** A footnote's name as it is matched: as a link's label is, in small letters. */
+const noteKey = (name: string) => labelKey(name).toLowerCase();
+
+/** A heading's words as it is named: its footnotes' numbers left out. */
+export const headingWords = (runs: readonly Run[]) => runs.filter((r) => !r.style.note).map((r) => r.text).join("");
 
 /** A link's address as written: its angle brackets off, escapes and references read (CommonMark 6.3, 2.4, 2.5). */
 function address(raw: string): string {

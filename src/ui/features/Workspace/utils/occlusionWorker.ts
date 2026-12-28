@@ -6,5 +6,5 @@ type Question = { id: number; places: Float32Array; radii: Float32Array; lines: 
 self.onmessage = (e: MessageEvent<Question>) => {
   const q = e.data;
   const o = occlusionOf(q.places, q.radii, q.lines, q.reach);
-  (self as unknown as Worker).postMessage({ id: q.id, ...o }, [o.atoms.buffer, o.bonds.buffer] as Transferable[]);
+  (self as unknown as Worker).postMessage({ id: q.id, ok: true, ...o }, [o.atoms.buffer, o.bonds.buffer] as Transferable[]);
 };

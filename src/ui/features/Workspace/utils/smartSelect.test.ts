@@ -189,8 +189,10 @@ describe("what a long press takes", () => {
     const over = st().addCaption("over", at(10, 6).x, at(10, 6).y, arrow);
     const free = st().addCaption("inside", at(5, 12).x, at(5, 12).y);
     const outside = st().addCaption("outside", f.x0 - 10 * B, f.y0 + 5 * B);
+    const orbital = st().putOrbital("p", { at: at(14, 12) })!;
+    st().putOrbital("p", { at: { x: f.x0 - 10 * B, y: f.y0 + 9 * B } });
     const g = groupOf(st(), { kind: "conversation", id: conversation })!;
-    expect(g).toEqual(only({ conversations: [conversation], atoms: [a, b], bonds: [ab], arrows: [arrow], captions: [over, free] }));
+    expect(g).toEqual(only({ conversations: [conversation], atoms: [a, b], bonds: [ab], arrows: [arrow], captions: [over, free], pushes: [orbital] }));
     expect(g.captions).not.toContain(outside);
     expect(g.atoms).not.toContain(lone);
   });

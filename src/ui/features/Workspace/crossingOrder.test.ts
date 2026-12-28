@@ -2,7 +2,7 @@
 // answers of the page - the gap where it was said, kept as the drawing is edited, saved, copied and turned over, and in every writer.
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "./store";
-import { createWorkspaceDocument, placeAtoms } from "./document";
+import { addMolecule3d, createWorkspaceDocument, placeAtoms } from "./document";
 import { readRecord, recordText } from "./utils/copyPaste";
 import { readWorkspace, workspaceText } from "./utils/workspace";
 import { layoutAtomOf, layoutBonds } from "./layoutOptions";
@@ -10,7 +10,7 @@ import { buildAllPrimitives, createSVG, layoutMolecule, type LineSeg, type Poly 
 import { layoutEmf, emfRecords } from "../../../lib/chem/emf";
 import { acsWorldOptions } from "../../../lib/chem/acs";
 import { crossingMenu, crossingsOf } from "./chem/crossings";
-import { numberedApart } from "./workflow/run";
+import { numberedApart } from "./utils/renumbered";
 import { inRow } from "./components/structureDrag";
 import type { Model } from "./store/types";
 
@@ -148,6 +148,30 @@ describe("a crossing drawn by hand, which bond is in front said", () => {
     st().moveAtoms([{ id: atoms.c, x: 2, y: 2 }], "four");
     st().settleMove("four", [atoms.c]);
     expect(drawn(st().model).ac).toHaveLength(1);
+  });
+
+  it("goes with a turn made together with a molecule in 3D that ends with them apart, as with one of the drawing alone: one step, the molecule's turn with it", () => {
+    const { doc, st, ac, bd, atoms } = editor();
+    st().orderCrossing(ac, bd, "behind");
+    doc.edit("add", (d) => addMolecule3d(d, { atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], at: { x: 20, y: 0 } }));
+    const [m] = st().molecules3d;
+    const turn = (x: number, y: number, z: number) => st().turnMolecules3d([{ id: m.id, at: { x: 20, y: z }, turn: [0, 0, z, 1 - z] }], "turn-1", [{ id: atoms.c, x, y }]);
+    turn(-1, 0.5, 1);
+    expect(bondOf(st().model, ac).behind).toEqual([bd]);
+    // (back across it as it ends: the mark stays)
+    turn(2, 2, 1);
+    st().settleTurn3d("turn-1", [atoms.c]);
+    expect(bondOf(st().model, ac).behind).toEqual([bd]);
+    turn(-1, 0.5, 1);
+    st().settleTurn3d("turn-1", [atoms.c]);
+    expect(bondOf(st().model, ac).behind).toBeUndefined();
+    expect([st().turns3d[m.id], doc.history().undoLabel]).toEqual([[0, 0, 1, 0], "turn selection"]);
+    doc.undo();
+    expect(bondOf(st().model, ac).behind).toEqual([bd]);
+    expect(st().model.atoms.find((a) => a.id === atoms.c)).toMatchObject({ x: 2, y: 2 });
+    expect([st().turns3d[m.id], st().molecules3d[0].at]).toEqual([undefined, m.at]);
+    doc.redo();
+    expect([bondOf(st().model, ac).behind, st().turns3d[m.id]]).toEqual([undefined, [0, 0, 1, 0]]);
   });
 
   it("goes with any command that sets places and leaves the two apart - no drag, so in that command's own step - and is kept by one that leaves them crossing", () => {

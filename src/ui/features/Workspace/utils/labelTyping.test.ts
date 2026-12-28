@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelKey, labelReading, labelTextOf, readLabel } from "./labelTyping";
+import { labelKey, labelReading, labelTextOf, mayWrite, readLabel, wordsKey } from "./labelTyping";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { ELEMENTS } from "../../../../lib/chem/elements";
 
@@ -19,6 +19,37 @@ describe("labelKey", () => {
     expect(labelKey({ key: "1", code: "Digit1", keyCode: 49 })).toBeNull();
     expect(labelKey({ key: "Enter", code: "Enter", keyCode: 13 })).toBeNull();
     expect(labelKey({ key: "Process", code: "Digit1", keyCode: 229 })).toBeNull();
+  });
+});
+
+describe("wordsKey", () => {
+  it("starts words with a letter, a digit or a sign, as typed - with no space and no key that writes nothing", () => {
+    for (const key of ["r", "K", "8", "1", "(", "-", "+", "\u03b1", "\u00b0", "\u00e9", "\u5BA4"]) expect(wordsKey({ key, keyCode: 65 })).toBe(key);
+    for (const key of [" ", "\u3000", "", "Enter", "Delete", "Dead", "F5", "Process"]) expect(wordsKey({ key, keyCode: 65 })).toBeNull();
+  });
+
+  it("takes the key pressed with an input method on: a letter, a capital with Shift, a digit, a sign with a key of its own", () => {
+    const ime = (code: string, key = "Process", shiftKey = false) => wordsKey({ key, code, shiftKey, keyCode: 229 });
+    expect([ime("KeyR"), ime("KeyK", "Process", true), ime("KeyA", "\u3042")]).toEqual(["r", "K", "a"]);
+    expect([ime("Digit8"), ime("Numpad0"), ime("Digit1", "\u306c")]).toEqual(["8", "0", "1"]);
+    expect([ime("Minus", "\u30fc"), ime("Comma"), ime("NumpadSubtract")]).toEqual(["-", ",", "-"]);
+    // (with Shift, by what it gives: where a bracket is differs from keyboard to keyboard)
+    expect([ime("Digit8", "\uff08", true), ime("Digit9", "(", true), ime("Digit8", "Process", true)]).toEqual(["(", "(", null]);
+    expect([ime("Space", "\u3000"), ime("Enter"), ime("ArrowLeft")]).toEqual([null, null, null]);
+    expect(wordsKey({ key: "Process", code: "Digit8", isComposing: true })).toBe("8");
+  });
+
+  it("with Option or AltGr held takes the sign the key gives, never the letter on the key; a label takes a letter it gives alone", () => {
+    const AltGraph = (k: string) => k === "AltGraph";
+    // (Option and 8, K and D on a Mac; AltGr and 7 or Q, as a browser may say it: Ctrl and Alt held)
+    for (const e of [{ key: "\u2022", code: "Digit8", altKey: true }, { key: "\u02da", code: "KeyK", altKey: true }, { key: "\u2206", code: "KeyD", altKey: true, keyCode: 229 }, { key: "{", code: "Digit7", ctrlKey: true, altKey: true, getModifierState: AltGraph }, { key: "@", code: "KeyQ", getModifierState: AltGraph }]) {
+      expect([mayWrite(e, true), wordsKey(e), labelKey(e)]).toEqual([true, e.key, null]);
+    }
+    for (const key of ["Dead", "Process", "\u00a0", "ArrowLeft"]) expect(wordsKey({ key, code: "KeyE", altKey: true, keyCode: 229 })).toBeNull();
+    // (a command's: with \u2318 or Ctrl, and with Alt where it is no Mac's Option)
+    const held = [{ key: "c", metaKey: true }, { key: "c", ctrlKey: true }, { key: "\u00e7", altKey: true, metaKey: true }, { key: "c", altKey: true, ctrlKey: true }];
+    for (const e of held) expect([mayWrite(e, true), mayWrite(e, false)]).toEqual([false, false]);
+    expect([mayWrite({ key: "f", altKey: true }, false), mayWrite({ key: "f" }, false)]).toEqual([false, true]);
   });
 });
 
@@ -57,6 +88,8 @@ describe("a label read as it is meant (lib/chem/smartLabel)", () => {
     expect(kept("pdcl2")).toBe("PdCl2");
     // (a group's name a D is part of, typed small, as ever)
     expect(kept("otbdps")).toBe("OTBDPS");
+    // (typed as on a bond's left it is turned as H is: D3C, D3CO - and so typed small it is words)
+    for (const [typed, k] of [["D3C", "CD3"], ["D3CO", "OCD3"], ["D3CS", "SCD3"], ["DO", "OD"], ["D2N", "ND2"], ["DNH", "NHD"], ["d3co", "d3co"], ["do", "do"]]) expect(kept(typed), typed).toBe(k);
   });
 
   it("reads no element after uranium from letters typed small", () => {
@@ -375,6 +408,57 @@ describe("an element's symbol typed in any case (the maintainer, 2026-10-18)", (
   });
 });
 
+describe("a label turned round by its groups, and letters that are a metal's or a structure's (lib/chem/smartLabel, rules 1, 3 and 6)", () => {
+  const kept = (t: string) => keptLabel(t, labelReading);
+
+  it("is kept as the same group read from the bond, in either case of letters", () => {
+    for (const [typed, label] of [
+      ["PhSO2", "SO2Ph"], ["phso2", "SO2Ph"], ["MeSO3", "OSO2Me"], ["meso3", "OSO2Me"], ["PhSO", "SOPh"], ["phso", "SOPh"],
+      ["O2NO", "ONO2"], ["o2no", "ONO2"], ["MeSS", "SSMe"], ["mess", "SSMe"], ["meso", "SOMe"], ["SStBu", "SSt-Bu"], ["sstbu", "SSt-Bu"],
+      ["tsnh", "NHTs"], ["me2nss", "SSNMe2"], ["ONS", "SNO"],
+      // (what it was, as before)
+      ["PhO2S", "SO2Ph"], ["TsO", "OTs"], ["O2N", "NO2"], ["MeS", "SMe"], ["MeO2C", "CO2Me"], ["SO2Ph", "SO2Ph"],
+    ]) expect(kept(typed), typed).toBe(label);
+  });
+
+  it("a metal typed last, with what is on it and one bond to come, is kept with the metal first, at the bond", () => {
+    for (const [typed, label] of [
+      ["ClZn", "ZnCl"], ["clzn", "ZnCl"], ["BrZn", "ZnBr"], ["IZn", "ZnI"], ["BrMg", "MgBr"], ["PhHg", "HgPh"], ["AcOHg", "HgOAc"],
+      ["Cl2Al", "AlCl2"], ["Et2Al", "AlEt2"], ["ZnCl", "ZnCl"], ["MgBr", "MgBr"],
+      // (no bond left for a carbon, or more than one: as typed)
+      ["Me2Zn", "Me2Zn"], ["Cl2Zn", "Cl2Zn"], ["MeAl", "MeAl"], ["NaCl", "NaCl"],
+    ]) expect(kept(typed), typed).toBe(label);
+  });
+
+  it("what is another compound turned, or two, stays words as typed", () => {
+    for (const l of ["PhCO", "PhCO2", "MeCO2", "HSO3", "Ph2PO"]) {
+      expect(kept(l), l).toBe(l);
+      expect(labelReading(l), l).toBeNull();
+    }
+  });
+
+  it("an alkyl after a P and an O or an S is the ester's, named or written out: pome is POMe, poch3 POCH3, no POM; an aryl is on the P", () => {
+    for (const [typed, label] of [["pome", "POMe"], ["poch3", "POCH3"], ["poet", "POEt"], ["pobn", "POBn"], ["psme", "PSMe"], ["poph", "POPh"], ["ponme2", "PONMe2"]]) {
+      expect(kept(typed), typed).toBe(label);
+      expect(labelReading(label), label).not.toBeNull();
+    }
+  });
+
+  it("CS, CD and ND are C and S, and deuterium's, no caesium, cadmium or neodymium; Cs, Cd and Nd are", () => {
+    for (const l of ["CS", "CD", "ND", "Cs", "Cd", "Nd"]) expect(kept(l), l).toBe(l);
+    for (const l of ["CS", "CD", "ND"]) expect(labelReading(l)?.element, l).toBeUndefined();
+  });
+
+  it("letters each in a word as they are typed stay so: SiMe2, CHiPr", () => {
+    for (const l of ["SiMe2", "SiPh2", "CHiPr", "SiEt2O"]) expect(kept(l), l).toBe(l);
+  });
+
+  it("a metal whose symbol a structure's letters spell is read from small letters in a formula of its own only", () => {
+    for (const [typed, label] of [["cocl2", "CoCl2"], ["cs2co3", "Cs2CO3"], ["oso4", "OsO4"], ["cp2co", "Cp2Co"], ["co(oac)2", "Co(OAc)2"], ["uo2", "UO2"]]) expect(kept(typed), typed).toBe(label);
+    for (const [typed, not] of [["phco", /Co/], ["hoco", /Co|Ho/], ["hocome", /Co|Ho/], ["honhme", /Ho/], ["hoso2ph", /Ho|Os/], ["tsoco2", /Co/], ["cnos", /Os/], ["mscu", /U/], ["h2po", /Po/], ["phsco", /Sc|Co/], ["tbuco2co", /Tb|U|Co/]] as const) expect(kept(typed), typed).not.toMatch(not);
+  });
+});
+
 describe("readLabel", () => {
   const isElement = (s: string) => ["C", "N", "O", "Fe", "Na", "Cl", "S"].includes(s);
   it("reads an element with its charge, H and mass number", () => {
@@ -387,6 +471,14 @@ describe("readLabel", () => {
     expect(readLabel("O−", isElement)).toEqual({ kind: "element", el: "O", charge: -1 });
     expect(readLabel("13C", isElement)).toEqual({ kind: "element", el: "C", charge: 0, isotope: 13 });
     expect(readLabel("OH", isElement)).toEqual({ kind: "element", el: "O", charge: 0 });
+  });
+
+  it("keeps the H typed on a metal or on tin, which is given none by the drawing: CuH, SnH3 and NaH are labels, Cu and SiH3 the element", () => {
+    const el = (s: string) => ELEMENTS.some((e) => e.symbol === s);
+    for (const l of ["CuH", "ZnH", "PdH2", "AlH2", "SnH3", "NaH"]) expect(readLabel(l, el), l).toEqual({ kind: "text", el: l });
+    for (const [l, e] of [["Cu", "Cu"], ["Hg", "Hg"], ["Ho", "Ho"], ["SiH3", "Si"], ["BH2", "B"], ["PH2", "P"]]) expect(readLabel(l, el), l).toEqual({ kind: "element", el: e, charge: 0 });
+    // (typed small, chosen as before: a nickel hydride, no N and I)
+    for (const [typed, k] of [["nih", "NiH"], ["cuh", "CuH"], ["HZn", "ZnH"], ["H3Sn", "SnH3"]]) expect(keptLabel(typed, labelReading), typed).toBe(k);
   });
 
   it("reads a charge alone as one for the atom as it is", () => {
@@ -410,5 +502,20 @@ describe("labelTextOf", () => {
     expect(labelTextOf({ el: "C", charge: 1 })).toBe("C+");
     expect(labelTextOf({ el: "C" })).toBe("");
     expect(labelTextOf({ el: "O" })).toBe("O");
+  });
+});
+
+describe("a long text typed", () => {
+  it("is asked for as it is typed, and in no other writing: a SMILES of several molecules is no label however it is written", () => {
+    const asked: string[] = [];
+    const reads = (label: string) => (asked.push(label), null);
+    const long = Array(8).fill("CC(=O)Oc1ccccc1C(=O)O").join(".");
+    expect(keptLabel(long, reads)).toBe(long);
+    expect(liveLabel(long, reads)).toBe(long);
+    expect(new Set(asked)).toEqual(new Set([long]));
+    // (a short one is tried in its other writings, as ever)
+    asked.length = 0;
+    keptLabel("npent", reads);
+    expect(asked.length).toBeGreaterThan(3);
   });
 });

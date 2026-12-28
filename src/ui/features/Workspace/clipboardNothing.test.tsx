@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { createRoot, extend } from "@react-three/fiber";
-import { storeOf } from "./store";
+import { connectStoreToDocument, storeOf } from "./store";
 import { addMolecule3d, createWorkspaceDocument } from "./document";
-import { NOTHING_TO_COPY, NOTHING_TO_CUT, useClipboardActions } from "./clipboardActions";
+import { ENTRY_CHANGED, NOTHING_TO_COPY, NOTHING_TO_CUT, useClipboardActions } from "./clipboardActions";
+import { mixedEntry } from "../../../test/mixedEntry";
 
 // A copy or a cut with nothing to take says so, rather than leaving the clipboard as it was without a word (docs/EDITOR-2D.md,
 // copy and paste). The hook mounted in a renderer that draws nothing, so that it runs as the page runs it.
@@ -64,5 +65,42 @@ describe("a copy or a cut with atoms of a molecule in 3D selected, and nothing e
     store.getState().setHovered3d({ id });
     expect(clip.part()?.ids3d).toEqual([id]);
     expect(clip.part()?.part.molecules3d?.[0].atoms).toHaveLength(2);
+  });
+});
+
+describe("a cut with atoms of a PDB entry selected", () => {
+  const page = async () => {
+    const doc = createWorkspaceDocument();
+    const { id: _id, ...entry } = mixedEntry();
+    doc.edit("add", (d) => addMolecule3d(d, entry));
+    const { store, clip, said: all } = await mounted(doc);
+    connectStoreToDocument(store, doc);
+    store.getState().chooseAtoms3d(1, [0, 1, 2]);
+    // (what is said of the picture left out: nothing draws one here)
+    const said = () => all.filter((x) => !x.startsWith("No picture was made"));
+    return { doc, clip, said, atoms: () => store.getState().molecules3d[0].atoms.length };
+  };
+
+  it("takes those atoms from it, in one step", async () => {
+    const { doc, clip, said, atoms } = await page();
+    await act(async () => void (await clip.cut()));
+    expect(said()).toEqual([]);
+    expect(atoms()).toBe(33);
+    act(() => void doc.undo());
+    expect(atoms()).toBe(36);
+  });
+
+  it("changed while they are being copied, leaves it and says so: other atoms have their places", async () => {
+    const { doc, clip, said, atoms } = await page();
+    await act(async () => {
+      const done = clip.cut();
+      doc.edit("delete atoms", (d) => {
+        const [m] = d.molecules3d!;
+        return { ...d, molecules3d: [{ ...m, atoms: m.atoms.slice(3), bonds: [], biopolymer: { ...m.biopolymer!, names: m.biopolymer!.names.slice(3), residueOf: m.biopolymer!.residueOf.slice(3) } }] };
+      });
+      await done;
+    });
+    expect(atoms()).toBe(33);
+    expect(said()).toEqual([ENTRY_CHANGED]);
   });
 });

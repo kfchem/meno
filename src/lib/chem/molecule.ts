@@ -1,10 +1,8 @@
 import type { CtMolecule } from "./ctfile";
-import { elementOf } from "./elements";
-import { notMetal } from "./perception/elements";
-import { valenceOrder, type Radical } from "./perception/hydrogens";
+import type { Radical } from "./perception/hydrogens";
 
 // (hydrogens and valence are the core's - perception/hydrogens, foundation part 12a - under the names their importers use)
-export { canTakeBond, implicitHydrogens, mostBonds, valenceOrder, valencesAt, type Radical } from "./perception/hydrogens";
+export { canTakeBond, implicitHydrogens, mostBonds, setValenceOrder, takenByLine, valenceOrder, valencesAt, type Radical } from "./perception/hydrogens";
 
 /**
  * What an atom is, chemically - the one place it is said, for every kind of
@@ -26,9 +24,10 @@ export type AbbreviationStructure = {
    * Its atoms, where they are - and, laid out in perspective (a cage), how
    * near the viewer each is (`z`) and whether a stereocentre's configuration
    * is shown by that drawing, with no wedge (`stereoCentre`), as Clean-up
-   * draws them.
+   * draws them; and whether which of its neighbours are across from each
+   * other is not given, wherever they lie (`arrangementOpen`).
    */
-  atoms: (Omit<AtomChem, "abbrev"> & { x: number; y: number; z?: number; stereoCentre?: boolean })[];
+  atoms: (Omit<AtomChem, "abbrev"> & { x: number; y: number; z?: number; stereoCentre?: boolean; arrangementOpen?: true })[];
   bonds: (BondChem & {
     a1: number;
     a2: number;
@@ -44,6 +43,8 @@ export type AbbreviationStructure = {
     display?: "bold" | "wedge" | "dashed";
   })[];
   attach: number[];
+  /** Its metals whose donors lie across from each other as its name says they do (./reagents `across`), by index: given, not only drawn. */
+  arranged?: number[];
   /**
    * For each atom it is attached by: whether that atom lends its pair (a
    * ligand's neutral donor): the bond out to it, a coordination bond.
@@ -121,13 +122,16 @@ export type BondQuery = "single-or-double" | "single-or-aromatic" | "double-or-a
 
 /**
  * What a bond is besides its order, where it is not a plain covalent bond:
- * a query, a hydrogen bond (drawn dotted, IUPAC GR-1.8), or a coordination
- * bond drawn as a plain line (GR-1.7) rather than as a dative arrow.
+ * a query, a hydrogen bond (drawn dotted, IUPAC GR-1.8), a coordination
+ * bond drawn as a plain line (GR-1.7) rather than as a dative arrow, or a
+ * quadruple bond.
  */
 export type BondChem = {
   query?: BondQuery;
   hydrogen?: boolean;
   coordination?: boolean;
+  /** A quadruple bond, Re-Re in [Re2Cl8]2-: said of a bond of order 3 (perception/graph `isQuadruple`), of no other. */
+  quadruple?: true;
   /**
    * [Reaction] its reacting centre status, as CTfile Formats numbers it:
    * -1 not a centre, 1 a centre, 2 no change, 4 made or broken, 8 order
@@ -192,23 +196,11 @@ export function bondChem(b: BondChem): BondChem {
     ...(b.query ? { query: b.query } : {}),
     ...(b.hydrogen ? { hydrogen: true } : {}),
     ...(b.coordination ? { coordination: true } : {}),
+    ...(b.quadruple ? { quadruple: true as const } : {}),
     ...(b.reactingCentre ? { reactingCentre: b.reactingCentre } : {}),
     ...(b.stereoGroup ? { stereoGroup: b.stereoGroup } : {}),
     ...(b.endpoints?.length ? { endpoints: b.endpoints, attach: b.attach ?? "all" } : {}),
   };
-}
-
-/**
- * How much of a valence a file sets on an atom of `el` (CTfile VAL) a bond
- * takes: as `valenceOrder` - but a dative or a coordination bond at a metal
- * counts its order, as the file's own valence counts it: cisplatin's Pt is
- * written VAL=4, two bonds to Cl and two to its NH3, and has no H. (Counted
- * as nothing there, the valence it set was left two short, and Pt was given
- * two H nobody wrote.)
- */
-export function setValenceOrder(b: BondChem & { order: number; dative?: boolean }, el?: string): number {
-  if ((b.dative || b.coordination) && el && elementOf(el) && !notMetal.has(el)) return b.order || 1;
-  return valenceOrder(b, el);
 }
 
 /**
@@ -225,7 +217,7 @@ export type ParsedAtom = AtomChem & { x: number; y: number; z: number; alias?: t
  * lends its pair - as a molecule in 3D holds one made from a drawing's
  * dative arrow or coordination bond, too: one way for both.
  */
-export type ParsedBond = { a1: number; a2: number; order: number; stereoCode?: number };
+export type ParsedBond = { a1: number; a2: number; order: number; stereoCode?: number; /** With order 3: a quadruple bond, as `BondChem` holds it. */ quadruple?: true; /** A bond of a ring's front edge, as the drawing shows it (./frontEdgeSgroup): bold, or a wedge narrow at the atom `narrow`. */ display?: "bold" | "wedge"; narrow?: number };
 
 /** The CTfile's bond type for a coordination (dative) bond ("CTfile Formats", the bond block). */
 export const COORDINATION_BOND = 9;
@@ -265,4 +257,12 @@ export function chemistry(a: AtomChem): Omit<AtomChem, "el"> {
     ...(a.sgroups?.length ? { sgroups: a.sgroups } : {}),
     ...(a.shown ? { shown: true } : {}),
   };
+}
+
+/**
+ * What is set at a label's atom itself - its charge, an unpaired electron, its mass number -: its group's first atom's, where that has none
+ * of its own. `read`, a label read on its bonds: its charge is in the group read, on the atom it is of (./labelOnBonds).
+ */
+export function setAtLabel(a: AtomChem, read = false): Pick<AtomChem, "charge" | "radical" | "isotope"> {
+  return { ...(a.charge && !read ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(a.isotope ? { isotope: a.isotope } : {}) };
 }

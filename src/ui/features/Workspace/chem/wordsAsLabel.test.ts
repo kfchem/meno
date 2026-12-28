@@ -98,8 +98,7 @@ describe("words made an atom label", () => {
   });
 
   it("the atom a label typed on a lone atom makes, word for word: an element with its charge and mass number, a carbon written out, a group named as an element is held, an Rgroup, a reagent", () => {
-    // (AcH as typed: actinium with its H, as the label reader reads it - not the group it names)
-    for (const text of ["PF6-", "OMe", "Na+", "Cl-", "13C", "C", "Ac", "Ts", "AcH", "R1", "THF", "Et3N", "X"]) {
+    for (const text of ["PF6-", "OMe", "Na+", "Cl-", "13C", "C", "Ac", "Ts", "AcH", "NaH", "R1", "THF", "Et3N", "X"]) {
       const { atom } = made(text);
       const typed = page("", undefined, { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }], bonds: [] });
       typed.store.getState().writeLabel([1], text);

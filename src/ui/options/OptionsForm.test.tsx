@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { chosenDescription, type Option } from "../../lib/options";
 import OptionsForm from "./OptionsForm";
+import OptionRows from "./OptionRows";
 
 // Vitest runs in Node, with no page to mount on: the form as the server's renderer writes it.
 
@@ -88,6 +89,17 @@ describe("a card's options opened to ask for what it needs", () => {
   });
   it("takes none where it is not opened to ask", () => {
     expect(renderToString(<OptionsForm options={options} values={{}} onChange={() => {}} />)).not.toContain("data-asked");
+  });
+
+  it("shows a text option's example in it while it is empty - a Filter's conditions, as they are written - and nothing where it has a value", () => {
+    const options: Option[] = [{ id: "conditions", label: "Conditions", type: "text", default: "", example: "MW < 500 and logP < 5" }];
+    const empty = renderToString(<OptionsForm options={options} values={{}} onChange={() => {}} />);
+    expect(empty).toContain('placeholder="MW &lt; 500 and logP &lt; 5"');
+    expect(empty).toContain('value=""');
+    // (the same field in a row of Settings, where it stands with its label beside it)
+    expect(renderToString(<OptionRows options={options} values={{}} onChange={() => {}} />)).toContain('placeholder="MW &lt; 500 and logP &lt; 5"');
+    // (a text option with no example: nothing in it)
+    expect(renderToString(<OptionsForm options={[{ id: "name", label: "Name", type: "text", default: "" }]} values={{}} onChange={() => {}} />)).not.toContain("placeholder");
   });
 
   it("offers a number or text option's value from a property by a button beside it, named on hover; taken so, the property's name in its place", () => {

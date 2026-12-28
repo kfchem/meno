@@ -24,7 +24,7 @@ A step is one kind of calculation, done by Meno or by a plugin. Double-click emp
 - A step's card shows what it does and how, and what it is doing: *Ready*, *Waiting*, *Running*, *Done*, *Failed*, *Stopped*, or *Changed · run again*.
 - Click a card to choose the step, and click it again - or press Enter - to open its options; or right-click it and choose *Options…*. A double-click on the card, *Close* or Escape closes them; a double-click on a closed card opens them.
 - Right-click a card for its menu. Its icons along the top, such as *Run*, *Run from here*, *Options…* and *Delete step*, say their names when pointed at.
-- A step starts with the defaults in Settings, *Calculations*. What you change on its card changes that step alone.
+- A step starts with the defaults in Settings, *Calculations*. What you change on its card changes that step alone. A number a field does not take goes back to the one before, and what the field takes, such as *From 1 to 100*, is shown under it for a moment.
 - A number or text option of a plugin's step, and the strength of *Torsion restraints*, can be taken from a property each entry carries - a named value, such as an energy an earlier step worked out - so that each entry has its own. Press the small button at the right end of the field, *From a property*, and type the property's name; press it again to go back to the value on the card. An entry that does not carry that property leaves by *Failed*, saying why.
 - Press and hold a card to choose the step with every step wired to it, however far along, then drag from there to move them all; press and hold a set's tab to choose the set with what it holds. The wires between those steps are chosen with them.
 
@@ -34,7 +34,7 @@ A step takes on its card's left edge and gives on its right: a port for each inp
 
 - Drag from an exit's port to another step's input to wire them. While you drag, the inputs that would take it light up.
 - A wire to an input that does not take what it carries is not made, and the card says why.
-- One exit can feed several steps. An input takes one wire: a new one replaces it.
+- One exit can feed several steps, and an input can take several wires: their sets are read in the order they lie on the page, from the top down. A small number beside the input says how many come in, and pointing at the input lists them. An input that takes a number takes one wire.
 - To delete a wire, point at it and press Delete, or use its menu. Dragging a wire's end off its input and letting go on nothing deletes it too.
 - Click a wire to choose it, or hold ⌘ (Ctrl on Windows) and click to add it to what is chosen or take it out. A box takes a wire when both its ends are taken, and ⌘A (Ctrl+A) takes every wire. A chosen wire is in the colour of what is chosen, and Delete takes it away with the rest. A drag from a wire still moves the page.
 
@@ -51,14 +51,21 @@ What a step gives is in its exits.
 - An exit for what a step sets aside - *Failed*, *The rest* - is its port alone while it holds nothing, and shows its frame once it holds anything.
 - Point at the port of an exit wired on, and what its results hold is said beside it.
 - To see results held off the page, click the exit's port, or right-click it and choose *Show on the page*. On a wire, right-click and choose *Show its results on the page*. They are laid out where their frame was. Click the port again to hold them off the page.
-- A set of more than 50 shows a summary in its frame. *Open as a table*, on its menu, opens it in the column.
+- A set of more than 50 molecules in 3D shows one of them at a time in its frame.
+- *Open as a table*, on a set's menu, opens all of it in the column: a table with every row and column, or a row for each molecule or structure. With two or more compounds chosen, their menu has it too: they become a set, which opens as a table. Molecules in 3D have a column for each value any of them has, with its unit, such as an energy, a conformer's share of its compound at 298.15 K (or as *Populations* gave it), or what an optimisation held. *Alike* gives how many equal forms each conformer has beside the others of its compound.
+- In the table, click a column's name to sort by it. *Copy all* copies the whole table with its columns' names, and *Copy* the rows you chose.
+- To tidy the structures of a set, right-click its tab and choose *Clean up its structures*, or click its tab and press ⇧⌘K (Ctrl+Shift+K on Windows). Nothing outside the set is laid out again. The structures stay in their order, the frame fits itself round them, and one undo takes it all back.
+- To write out what a set holds, or a picture of it, right-click its tab and choose *Export…*.
 
 ## Running {#running}
 
 Right-click a step and choose *Run*: it runs, after any step before it that has not run, or has changed, failed or stopped. *Run from here* runs it and every step after it. Right-click empty space for *Run all*, and for *Stop all* while anything runs.
 
-- A step whose options, or what comes into it, changed since it ran says *Changed · run again*, and keeps its results until it runs again.
+- A step whose options, or what comes into it, changed since it ran says *Changed · run again*, and keeps its results until it runs again. A structure only drawn another way is no change: its double bonds in a benzene ring shifted, a nitro group drawn out or as a label, a ferrocene's rings bound by a line to each carbon or by one bond to the middle, or the drawing cleaned up. The values a structure carries stay with it in the same way; change its atoms, its bonds or its configuration, and they are taken away.
+- Meno 0.1.37 and earlier versions read some structures with a metal, and some labels, otherwise than Meno does now: ferrocene, for one, with two hydrogens too many. A step run there on such a structure says *Changed · run again* as the workspace opens, and the small mark at its top right says which structures. Its values stay, and their rows in the set's table say *read otherwise since*. Run it again to have them worked out anew.
+- A *Filter* takes its conditions as you write them: *MW < 500 and logP < 5*, or one to a line, or after a comma or a semicolon; *or* in place of *and* where any of them is to be met. A name is read whatever its capitals, and as you write it rather than as a program keys it - *logP*, *MW*, *H-bond donors*. A number without a unit is in the unit that property comes in, and the card then says the unit; what the card says, typed back, is read again. A condition on something nothing coming into it carries says so on the card, with the names there are, before you run it.
 - *Show log* and *Show files* are on a step's menu once it has run.
+- Once a step has run more than once, its card, opened, lists its runs under *Runs*. *Show* brings back what an earlier one gave, and one marked *Keep* stays however often the step runs again. What you changed in a result by hand - a molecule renamed, an atom moved - is kept as a run of its own, *changed since*, when another run takes its place.
 - A step's results come in as one step to undo.
 
 ## Repeating steps {#repeat}
@@ -73,7 +80,7 @@ Its card stands at the frame's top left.
 
 - *In*, on its card, takes what comes from outside.
 - *This pass*, inside the frame, gives each pass's entries to the first steps inside.
-- Wire what should go round once more to *Again*, and what is finished to *Done*.
+- Wire what should go round once more to *Again*, and what is finished to *Done*. Each entry goes round: of a set of conformers, every conformer.
 - *Out* holds all that reached *Done*, over every pass. In a Repeat put down empty, it lies inside the frame, under *This pass*; with *Repeat these steps*, it is put just outside the frame, to its right.
 
 A step is in a Repeat when the middle of its card is inside the frame: drag a card in or out to add it or take it away. Wires cross the frame only through these ports; a wire that would cross it otherwise is not made, and the card says why.
@@ -85,7 +92,7 @@ Click its card to choose it, and click it again for its options:
 - *Counted*: *Per entry*, each entry's value stepping each time it goes round, or *Per pass*.
 - *Each pass starts*: *From where restraints were first held*, *From the last pass*, or *From what came in*.
 
-Run it as any step. While it runs, it says the pass under way: *pass 2 of 3*. A step inside that fails ends the passes, and the Repeat says which step and in which pass. What is still going round when the passes end leaves by *Out*, and its line says how many.
+Run it as any step. While it runs, its card says the pass under way: *Running · pass 2 of 3*. *Stop*, on its menu, lets the steps running finish and starts no more. If every step inside has had its turn in the pass by then, *Out* holds what that many passes give, and the card says *Stopped after 2 passes*; if not, *Out* holds what the passes before it gave, and the card says *Stopped in pass 2*. A step inside that fails ends the passes, and the Repeat says which step and in which pass; one you stop yourself stops the Repeat with it. What is still going round when the passes end leaves by *Out*, and its line says how many.
 
 ## A template: from a drawn reaction to the energy diagram {#template}
 
@@ -112,4 +119,4 @@ The template takes one reactant structure, or reactants drawn as one. An entry a
 The workspace keeps the workflow with its results: its sets, steps, wires and options, and each run. Opened on another computer, it can be read, and run again where the same plugins are added.
 
 - Right-click a step, or a set of it, and choose *Save as procedure…* to keep its steps without their data. Saved procedures are under *Calculations*, among what a double-click on empty space offers; put one down and it comes wired, ready for an input.
-- Copy, cut, paste, move and delete a workflow's parts as you would a drawing.
+- Copy, cut, paste, move and delete a workflow's parts as you would a drawing. A copied or cut step takes its runs along, so where you paste it, it can still show what each gave. A step that is running is not cut: it stays where it is, and Meno says so.

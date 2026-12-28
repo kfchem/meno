@@ -8,7 +8,9 @@
 //! task's token rides in the proxy credentials), only for a purpose the user
 //! has allowed, only to a host the task's consent named, and not at all in
 //! offline mode; it records each one - where to, for what, how much, how it
-//! ended - in the app's data folder, and tells the window as it goes.
+//! ended - in the app's data folder, and tells the window as it goes. Where
+//! the computer's own settings name a proxy, the connection is opened by it
+//! (sysproxy.rs).
 
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -51,6 +53,10 @@ const QUIET: Duration = Duration::from_secs(2);
 /// (`Holding::moved`).
 const CLOSING: Duration = Duration::from_millis(250);
 
+/// How often a connection being opened looks whether it may still go, while it waits for an answer (`step`): what it
+/// waits for is given up then. Nothing goes out meanwhile: each step looks for itself before it begins.
+const LOOK: Duration = Duration::from_millis(50);
+
 /// The most a closing may say (`CLOSING`): a closing notice is tens of
 /// bytes; more is no closing, and goes as any bytes do.
 const CLOSING_MOST: usize = 256;
@@ -86,6 +92,8 @@ struct Inner {
     /// Recent connections, newest last.
     recent: Mutex<Vec<Connection>>,
     port: OnceLock<u16>,
+    /// What this computer's settings say of a proxy, where a test sets it (none: as they are, `sysproxy::Rules::read`).
+    rules: OnceLock<crate::sysproxy::Rules>,
     /// Tells the window: set when the app starts. Kept apart from the app
     /// itself so that nothing here that the tests reach draws in the
     /// window's code - a test binary on Windows cannot load what that needs.
@@ -95,6 +103,38 @@ struct Inner {
     /// together do not run into one another.
     log_lock: Mutex<()>,
     next: AtomicU64,
+    /// What a test has in this computer's place.
+    #[cfg(test)]
+    stand: Stand,
+}
+
+/// What a test has in this computer's place: the names it looks up - no name but these is looked up in a test, whatever
+/// it does, so none leaves this computer - and whether its settings, or a name, are waited for.
+#[cfg(test)]
+#[derive(Default)]
+struct Stand {
+    names: Mutex<HashMap<String, Vec<std::net::IpAddr>>>,
+    slow_rules: AtomicBool,
+    slow_names: AtomicBool,
+    /// How often one of them has been.
+    waited: AtomicU64,
+    /// How many names have been looked up.
+    looked_up: AtomicU64,
+    /// The most a step may take, in milliseconds, where it is not to be waited for (0: as it is).
+    most_ms: AtomicU64,
+}
+
+#[cfg(test)]
+impl Stand {
+    /// Waits for as long as `slow` is set.
+    async fn wait(&self, slow: &AtomicBool) {
+        if slow.load(Ordering::SeqCst) {
+            self.waited.fetch_add(1, Ordering::SeqCst);
+        }
+        while slow.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
 }
 
 /// Something the app does that may need the network.
@@ -137,6 +177,8 @@ pub struct Connection {
     pub label: Option<String>,
     pub host: String,
     pub port: u16,
+    /// The proxy of this computer's settings it goes by, `host:port`; none, straight there.
+    pub via: Option<String>,
     pub started: u64,
     pub ended: Option<u64>,
     /// Bytes to the host, and from it.
@@ -152,6 +194,74 @@ pub struct Connection {
 
 /// What the person took back, by its kind and in the record's words (`Net::take_back`).
 const TAKEN_BACK: (&str, &str) = ("person", "stopped by you");
+
+/// Why nothing more goes for a task that is over.
+const TASK_ENDED: &str = "its task had ended";
+
+/// What the chemist stopped, by its kind and in words (`Task::stopped`).
+type Stop = (&'static str, &'static str);
+
+/// Why a connection is not made, or given up as it was being made (`Net::refused`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Refusal {
+    /// What the proxy answers.
+    status: &'static str,
+    /// In words, for the record.
+    why: &'static str,
+    /// Where it is the chemist's own doing.
+    stop: Option<Stop>,
+}
+
+/// Why a connection did not open.
+#[derive(Debug, PartialEq)]
+enum NotOpened {
+    /// It may not go, or no longer.
+    Refused(Refusal),
+    /// It could not be made, in words.
+    Failed(String),
+}
+
+impl NotOpened {
+    /// A failure in the words `why` puts it; a refusal keeps its own.
+    fn said(self, why: impl FnOnce(&str) -> String) -> Self {
+        match self {
+            NotOpened::Failed(w) => NotOpened::Failed(why(&w)),
+            refused => refused,
+        }
+    }
+}
+
+/// One step of opening a connection - the settings read, a name looked up, a host reached, a proxy's answer - taken only
+/// while the connection may go: looked at right before the step begins, again as it waits (`LOOK`), and once it is done,
+/// before anything comes of it. No longer allowed, the step is given up where it stands.
+async fn step<T>(refused: &(impl Fn() -> Option<Refusal> + Sync), taking: impl std::future::Future<Output = Result<T, String>>) -> Result<T, NotOpened> {
+    tokio::pin!(taking);
+    loop {
+        if let Some(refusal) = refused() {
+            return Err(NotOpened::Refused(refusal));
+        }
+        tokio::select! {
+            biased;
+            taken = &mut taking => return match refused() {
+                Some(refusal) => Err(NotOpened::Refused(refusal)),
+                None => taken.map_err(NotOpened::Failed),
+            },
+            _ = tokio::time::sleep(LOOK) => {}
+        }
+    }
+}
+
+/// A connection to one of `to`, each tried in its turn, each a step of its own.
+async fn dial(refused: &(impl Fn() -> Option<Refusal> + Sync), to: &[std::net::SocketAddr]) -> Result<TcpStream, NotOpened> {
+    let mut last = NotOpened::Failed("no address".into());
+    for a in to {
+        match step(refused, async { TcpStream::connect(a).await.map_err(|e| e.to_string()) }).await {
+            Err(NotOpened::Failed(why)) => last = NotOpened::Failed(why),
+            opened_or_refused => return opened_or_refused,
+        }
+    }
+    Err(last)
+}
 
 /// What holds a task begun at rest under way, in its spell: each request
 /// its worker has yet to answer counts one, taken by the worker's handle
@@ -287,7 +397,8 @@ impl Net {
     /// Ends a task, its way out with it: the window told, where it was
     /// under way - one at rest had its end told as it came to rest. A spell
     /// something in which went wrong ends failed, saying why, however its
-    /// worker ended.
+    /// worker ended. What its program says went wrong once the chemist had
+    /// stopped it is kept in the record's file alone.
     fn end(&self, token: &str, outcome: &str, reason: Option<&str>) {
         // (the window told under the tasks' lock: each task's beginning and end told in turn - `hold`, `release`)
         let mut tasks = self.0.tasks.lock().unwrap();
@@ -300,22 +411,40 @@ impl Net {
             return;
         };
         match &spell {
-            Some(s) if s.failed => self.ended(task, "failed", s.why.as_deref().or(reason)),
+            Some(s) if s.failed => self.ended(task, "failed", s.why.as_deref().or(reason), None),
             Some(Spell { stopped: Some((kind, why)), .. }) => {
                 let mut task = task;
                 task.stopped = Some((*kind).into());
-                self.ended(task, "done", Some(why));
+                self.ended(task, "done", Some(why), None);
             }
-            _ => self.ended(task, outcome, reason),
+            // (begun under way, and nothing came of it once the chemist had stopped it: `stop`)
+            None if outcome == "failed" && task.stopped.is_some() => {
+                let why = task.reason.clone();
+                self.ended(task, "done", why.as_deref(), reason);
+            }
+            _ => self.ended(Task { stopped: None, ..task }, outcome, reason, None),
         }
     }
 
-    fn ended(&self, mut task: Task, outcome: &str, reason: Option<&str>) {
+    /// Ends a task under way as the person stopped it: done, saying so (`TAKEN_BACK`), its way out with it.
+    fn end_stopped(&self, token: &str) {
+        let mut tasks = self.0.tasks.lock().unwrap();
+        let Some(mut task) = tasks.remove(token) else { return };
+        task.stopped = Some(TAKEN_BACK.0.into());
+        self.ended(task, "done", Some(TAKEN_BACK.1), None);
+    }
+
+    /// `failed`: what its program says went wrong, where the card says something else - in the file, beside the task.
+    fn ended(&self, mut task: Task, outcome: &str, reason: Option<&str>, failed: Option<&str>) {
         task.ended = Some(now_ms());
         task.outcome = Some(outcome.into());
         task.reason = reason.map(str::to_string);
         self.emit("net:task", &task);
-        self.write_log(&serde_json::json!({ "task": task }));
+        let mut entry = serde_json::json!({ "task": task });
+        if let Some(failed) = failed {
+            entry["failed"] = failed.into();
+        }
+        self.write_log(&entry);
     }
 
     /// One more hold on a task begun at rest (`Spell`): where it was at
@@ -376,6 +505,48 @@ impl Net {
         self.0.withdrawn.fetch_add(1, Ordering::SeqCst);
     }
 
+    /// What the chemist has switched off, if they have - all of it, or what `purpose` is for: why nothing goes, in the
+    /// proxy's words for a connection refused, and what they stopped.
+    fn off(&self, purpose: Option<&str>) -> Option<(&'static str, Stop)> {
+        if self.offline() {
+            Some(("Meno is offline", ("offline", "stopped: Meno is offline")))
+        } else if purpose.is_some_and(|p| !self.allowed(p)) {
+            Some(("not allowed to use the network", ("withdrawn", "stopped: no longer allowed")))
+        } else {
+            None
+        }
+    }
+
+    /// Whether a connection may be made for `request`, or go on being made: why not, if not. The one decision, asked as
+    /// the request comes and again at each step of its opening (`step`), so that nothing goes out for what has been
+    /// withdrawn since.
+    fn refused(&self, request: &ProxyRequest, task: Option<&Task>, holding: &Holding) -> Option<Refusal> {
+        let no = |status, why| Some(Refusal { status, why, stop: None });
+        if request.method != "CONNECT" {
+            return no("405 Method Not Allowed", "only encrypted connections go through Meno");
+        }
+        if let Some((why, stop)) = self.off(task.map(|t| t.purpose.as_str())) {
+            return Some(Refusal { status: "403 Forbidden", why, stop: Some(stop) });
+        }
+        let (Some(task), Some(token)) = (task, request.token.as_deref()) else {
+            return no("407 Proxy Authentication Required", "not from a task Meno began");
+        };
+        if holding.taken_back.load(Ordering::SeqCst) {
+            return Some(Refusal { status: "403 Forbidden", why: TAKEN_BACK.1, stop: Some(TAKEN_BACK) });
+        }
+        if !self.stands(token) {
+            return no("403 Forbidden", TASK_ENDED);
+        }
+        // (a host or a port its consent did not name)
+        task.refuses(&request.host, request.port).and_then(|why| no("403 Forbidden", why))
+    }
+
+    /// Whether the task of `token` is still there, under way or at rest.
+    fn stands(&self, token: &str) -> bool {
+        let tasks = self.0.tasks.lock().unwrap();
+        tasks.contains_key(token) || self.0.resting.lock().unwrap().contains_key(token)
+    }
+
     /// Whether a task begun at rest is still there, under way or at rest.
     fn known(&self, token: &str) -> bool {
         self.0.spells.lock().unwrap().contains_key(token)
@@ -414,11 +585,22 @@ impl Net {
     }
 
     /// The spell under way stopped by the chemist (`Task::stopped`): it ends
-    /// done, saying so - unless something had gone wrong in it before.
+    /// done, saying so - unless something had gone wrong in it before. A task
+    /// begun under way ends so where it fails after (`end`).
     fn stop(&self, token: &str, kind: &'static str, why: &'static str) {
+        let mut tasks = self.0.tasks.lock().unwrap();
         let mut spells = self.0.spells.lock().unwrap();
-        if let Some(spell) = spells.get_mut(token).filter(|s| s.holds > 0 && s.stopped.is_none()) {
-            spell.stopped = Some((kind, why));
+        match (spells.get_mut(token), tasks.get_mut(token)) {
+            (Some(spell), _) if spell.holds > 0 && spell.stopped.is_none() => spell.stopped = Some((kind, why)),
+            (None, Some(task)) => (task.stopped, task.reason) = (Some(kind.into()), Some(why.into())),
+            _ => {}
+        }
+    }
+
+    /// A connection open again on a task begun under way: what the chemist had stopped, and let go on since, was not its end.
+    fn goes_on(&self, token: &str) {
+        if let Some(task) = self.0.tasks.lock().unwrap().get_mut(token) {
+            (task.stopped, task.reason) = (None, None);
         }
     }
 
@@ -477,6 +659,7 @@ impl Net {
             label: None,
             host: host.into(),
             port: 0,
+            via: None,
             started: now_ms(),
             ended: Some(now_ms()),
             sent: 0,
@@ -631,6 +814,12 @@ impl TaskHandle {
         self.ended = true;
     }
 
+    /// Ended as the person stopped it (`Task::stopped`): a set-up they took back, what it ran ended for it.
+    pub fn stopped(mut self) {
+        self.net.end_stopped(&self.token);
+        self.ended = true;
+    }
+
     /// Its worker's requests all answered: their hold let go (`Spell`) -
     /// the spell ends where nothing else holds it, and its notice goes as
     /// any finished task's does; its way out kept.
@@ -744,7 +933,17 @@ pub fn parse_request(head: &str) -> Option<ProxyRequest> {
     })
 }
 
-fn split_host_port(authority: &str, default: u16) -> Option<(String, u16)> {
+/// Why a host's address could not be looked up here - and, where the connection would go by this computer's proxy, that Meno looks it up all the same.
+fn not_looked_up(why: &str, by_proxy: bool, rules: &crate::sysproxy::Rules) -> String {
+    if by_proxy { format!("{why}; Meno looks this host up itself, by a proxy too, to keep off this network's own computers") } else { straight_failed(why, rules) }
+}
+
+/// Why a connection straight to its host failed - and, where this computer finds its proxy by a script, that Meno does not.
+fn straight_failed(why: &str, rules: &crate::sysproxy::Rules) -> String {
+    if rules.script { format!("{why}; this computer finds its proxy by a script, which Meno does not read") } else { why.to_string() }
+}
+
+pub(crate) fn split_host_port(authority: &str, default: u16) -> Option<(String, u16)> {
     if let Some(rest) = authority.strip_prefix('[') {
         // [v6]:port
         let (host, after) = rest.split_once(']')?;
@@ -782,8 +981,13 @@ fn decode_base64(text: &str) -> Option<Vec<u8>> {
 }
 
 /// An address on this computer or its own network, or none at all:
-/// loopback, private, shared, link-local, unspecified, broadcast or
-/// multicast (IPv4 written in IPv6 read as IPv4).
+/// loopback, private, shared, link-local, site-local, unspecified, broadcast
+/// or multicast. An IPv4 address an IPv6 one stands for is read as itself:
+/// mapped (`::ffff:0:0/96`), compatible (`::/96`), translated
+/// (`::ffff:0:0:0/96`), as a translator writes it (`64:ff9b::/96`), and the
+/// one a 6to4 network is behind (`2002::/16`). What a network's own
+/// translator writes (`64:ff9b:1::/48`) is of that network, whatever it
+/// stands for.
 fn inward(ip: std::net::IpAddr) -> bool {
     use std::net::IpAddr;
     match ip {
@@ -793,7 +997,18 @@ fn inward(ip: std::net::IpAddr) -> bool {
         }
         IpAddr::V6(a) => match a.to_ipv4_mapped() {
             Some(v4) => inward(IpAddr::V4(v4)),
-            None => a.is_loopback() || a.is_unspecified() || a.is_multicast() || (a.segments()[0] & 0xfe00) == 0xfc00 || (a.segments()[0] & 0xffc0) == 0xfe80,
+            None => {
+                let s = a.segments();
+                let stands_for = |high: u16, low: u16| inward(IpAddr::V4(((u32::from(high) << 16) | u32::from(low)).into()));
+                a.is_loopback()
+                    || a.is_unspecified()
+                    || a.is_multicast()
+                    || (s[0] & 0xfe00) == 0xfc00
+                    || matches!(s[0] & 0xffc0, 0xfe80 | 0xfec0)
+                    || s[..3] == [0x64, 0xff9b, 1]
+                    || (matches!(s[..6], [0, 0, 0, 0, 0, 0] | [0, 0, 0, 0, 0xffff, 0] | [0x64, 0xff9b, 0, 0, 0, 0]) && stands_for(s[6], s[7]))
+                    || (s[0] == 0x2002 && stands_for(s[1], s[2]))
+            }
         },
     }
 }
@@ -819,13 +1034,17 @@ impl Net {
         };
         // (one begun at rest is held under way while the connection is open - a spell begun where it rested: shown, on the record, its bytes counted in the spell they flow in)
         let (task, holding) = match request.token.as_deref() {
-            None => (None, Holding::new(self, None, None)),
+            None => (None, Holding::new(self, None, None, None)),
             Some(t) => match self.hold(t) {
                 Some(task) => {
-                    let holding = Holding::new(self, Some(t), Some(&task.purpose));
+                    let holding = Holding::new(self, Some(t), None, Some(&task.purpose));
                     (Some(task), holding)
                 }
-                None => (self.0.tasks.lock().unwrap().get(t).cloned(), Holding::new(self, None, None)),
+                None => {
+                    let task = self.0.tasks.lock().unwrap().get(t).cloned();
+                    let holding = Holding::new(self, None, task.as_ref().map(|_| t), task.as_ref().map(|t| t.purpose.as_str()));
+                    (task, holding)
+                }
             },
         };
         let mut c = Connection {
@@ -835,6 +1054,7 @@ impl Net {
             label: task.as_ref().map(|t| t.label.clone()),
             host: request.host.clone(),
             port: request.port,
+            via: None,
             started: now_ms(),
             ended: None,
             sent: 0,
@@ -843,62 +1063,18 @@ impl Net {
             reason: None,
             stopped: None,
         };
-        let mut refusal = if request.method != "CONNECT" {
-            Some(("405 Method Not Allowed", "only encrypted connections go through Meno"))
-        } else if self.offline() {
-            Some(("403 Forbidden", "Meno is offline"))
-        } else if task.is_none() {
-            Some(("407 Proxy Authentication Required", "not from a task Meno began"))
-        } else if !self.allowed(c.purpose.as_deref().unwrap_or("")) {
-            Some(("403 Forbidden", "not allowed to use the network"))
-        } else {
-            // (a host or a port its consent did not name)
-            task.as_ref().and_then(|t| t.refuses(&request.host, request.port)).map(|why| ("403 Forbidden", why))
-        };
-        // (a plugin's role that goes out reaches the web alone: its host's name
-        //  is looked up here, and an address on this computer or its own
-        //  network refused - the tunnel goes to the addresses checked, not to
-        //  the name looked up again)
-        let mut checked: Option<Vec<std::net::SocketAddr>> = None;
-        if refusal.is_none() && task.as_ref().is_some_and(|t| crate::model::goes_out_for_a_role(&t.purpose)) {
-            let found = tokio::time::timeout(Duration::from_secs(20), tokio::net::lookup_host((request.host.as_str(), request.port))).await;
-            let found: Vec<std::net::SocketAddr> = match found {
-                Ok(Ok(a)) => a.collect(),
-                Ok(Err(e)) => return self.fail(&mut client, c, &holding, &e.to_string()).await,
-                Err(_) => return self.fail(&mut client, c, &holding, "timed out").await,
-            };
-            if found.is_empty() {
-                return self.fail(&mut client, c, &holding, "no address").await;
-            }
-            if found.iter().any(|a| inward(a.ip())) {
-                refusal = Some(("403 Forbidden", "an address on this computer or its own network"));
-            }
-            checked = Some(found);
+        let refused = || self.refused(&request, task.as_ref(), &holding);
+        if let Some(refusal) = refused() {
+            // (asked for while it may not go: refused, nothing stopped - but a task begun under way was begun while it might, and is stopped by what the chemist has switched off since)
+            let stop = refusal.stop.filter(|_| holding.begun.is_some());
+            return self.refuse(&mut client, c, &holding, Refusal { stop, ..refusal }).await;
         }
-        if let Some((status, reason)) = refusal {
-            let _ = client
-                .write_all(format!("HTTP/1.1 {status}\r\n\r\n").as_bytes())
-                .await;
-            c.outcome = "blocked".into();
-            c.reason = Some(reason.into());
-            c.ended = Some(now_ms());
-            self.record(&c);
-            holding.spoil(reason);
-            return;
-        }
-        self.record(&c);
-        let connecting = async {
-            match &checked {
-                Some(to) => TcpStream::connect(&to[..]).await,
-                None => TcpStream::connect((request.host.as_str(), request.port)).await,
-            }
+        let upstream = match self.reach(&request, task.as_ref(), &refused, &mut c).await {
+            Ok(s) => s,
+            Err(NotOpened::Refused(refusal)) => return self.refuse(&mut client, c, &holding, refusal).await,
+            Err(NotOpened::Failed(why)) => return self.fail(&mut client, c, &holding, &why).await,
         };
-        let upstream = tokio::time::timeout(Duration::from_secs(20), connecting).await;
-        let upstream = match upstream {
-            Ok(Ok(s)) => s,
-            Ok(Err(e)) => return self.fail(&mut client, c, &holding, &e.to_string()).await,
-            Err(_) => return self.fail(&mut client, c, &holding, "timed out").await,
-        };
+        // (looked at once more as its last step was done, nothing waited for since: only now is it said to be there)
         if client
             .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
             .await
@@ -906,7 +1082,127 @@ impl Net {
         {
             return self.fail(&mut client, c, &holding, "the connection to the client broke").await;
         }
+        if let Some(t) = &holding.begun {
+            self.goes_on(t);
+        }
         self.pipe(client, upstream, c, holding).await;
+    }
+
+    /// The connection to where `request` asks, opened: straight there, or by the proxy this computer's settings name.
+    /// Reading them, looking up a name, reaching a host and a proxy's answer may each take a while: each is a `step`,
+    /// so that nothing goes out for what is withdrawn meanwhile.
+    async fn reach(&self, request: &ProxyRequest, task: Option<&Task>, refused: &(impl Fn() -> Option<Refusal> + Sync), c: &mut Connection) -> Result<TcpStream, NotOpened> {
+        let rules = step(refused, async { Ok(self.rules().await) }).await?;
+        // (a setting that names a proxy and cannot be read is said to be so: never gone round)
+        let via = self.by_way_of(&rules, &request.host, request.port).map_err(|n| NotOpened::Failed(n.to_string()))?;
+        // (a plugin's role that goes out reaches the web alone: its host's name
+        //  is looked up here, and an address on this computer or its own
+        //  network refused - the tunnel goes to the addresses checked, not to
+        //  the name looked up again)
+        let mut checked = None;
+        if task.is_some_and(|t| crate::model::goes_out_for_a_role(&t.purpose)) {
+            let found = tokio::time::timeout(self.most(Duration::from_secs(20)), step(refused, self.look_up(&request.host, request.port))).await;
+            let found = found.unwrap_or_else(|_| Err(NotOpened::Failed("timed out".into()))).map_err(|n| n.said(|why| not_looked_up(why, via.is_some(), &rules)))?;
+            if found.is_empty() {
+                return Err(NotOpened::Failed("no address".into()));
+            }
+            if found.iter().any(|a| inward(a.ip())) {
+                return Err(NotOpened::Refused(Refusal { status: "403 Forbidden", why: "an address on this computer or its own network", stop: None }));
+            }
+            checked = Some(found);
+        }
+        // (on the record as open, and by what, from here on: nothing has gone towards it before)
+        c.via = via.as_ref().map(|v| v.to_string());
+        self.record(c);
+        let opening = async {
+            let Some(via) = &via else {
+                let straight = async {
+                    let to = match &checked {
+                        Some(to) => to.clone(),
+                        None => step(refused, self.look_up(&request.host, request.port)).await?,
+                    };
+                    dial(refused, &to).await
+                };
+                return straight.await.map_err(|n| n.said(|why| straight_failed(why, &rules)));
+            };
+            // (by the proxy of this computer's settings: to the host by its name, which the proxy looks up - or, where its address was checked here, to that address)
+            let to = match &checked {
+                None => crate::sysproxy::authority(&request.host, request.port),
+                Some(to) => to.iter().find(|a| a.is_ipv4()).unwrap_or(&to[0]).to_string(),
+            };
+            let there = async {
+                let (host, port) = via.place();
+                let at = step(refused, self.look_up(host, port)).await?;
+                dial(refused, &at).await
+            };
+            let stream = there.await.map_err(|n| n.said(|why| format!("this computer's proxy, {via}, could not be reached: {why}")))?;
+            step(refused, crate::sysproxy::ask(stream, via, &to)).await
+        };
+        tokio::time::timeout(self.most(crate::sysproxy::OPEN_MOST), opening).await.unwrap_or_else(|_| {
+            Err(NotOpened::Failed(match &via {
+                Some(via) => format!("this computer's proxy, {via}, did not answer: timed out"),
+                None => straight_failed("timed out", &rules),
+            }))
+        })
+    }
+
+    /// The addresses of `host`, looked up.
+    async fn look_up(&self, host: &str, port: u16) -> Result<Vec<std::net::SocketAddr>, String> {
+        #[cfg(test)]
+        if host != "localhost" && host.parse::<std::net::IpAddr>().is_err() {
+            self.0.stand.wait(&self.0.stand.slow_names).await;
+            let names = self.0.stand.names.lock().unwrap();
+            self.0.stand.looked_up.fetch_add(1, Ordering::SeqCst);
+            return names.get(host).map(|found| found.iter().map(|a| (*a, port).into()).collect()).ok_or_else(|| "no such name in this test".into());
+        }
+        tokio::net::lookup_host((host, port)).await.map(|a| a.collect()).map_err(|e| e.to_string())
+    }
+
+    /// What this computer's settings say of a proxy, as they are now. Not known in time, they are as ones that could not
+    /// be read: a connection does not go straight there without a word.
+    async fn rules(&self) -> crate::sysproxy::Rules {
+        let reading = async {
+            #[cfg(test)]
+            self.0.stand.wait(&self.0.stand.slow_rules).await;
+            match self.0.rules.get() {
+                Some(rules) => rules.clone(),
+                // (off the thread that carries the connections: a Mac asks a program of its own)
+                None => tokio::task::spawn_blocking(crate::sysproxy::Rules::read).await.unwrap_or_else(|_| crate::sysproxy::Rules::not_read()),
+            }
+        };
+        tokio::time::timeout(self.most(Duration::from_secs(5)), reading).await.unwrap_or_else(|_| crate::sysproxy::Rules::not_read())
+    }
+
+    /// The most a step may take: `most`, or as a test has it (`Stand`).
+    fn most(&self, most: Duration) -> Duration {
+        #[cfg(test)]
+        if let ms @ 1.. = self.0.stand.most_ms.load(Ordering::Relaxed) {
+            return Duration::from_millis(ms);
+        }
+        most
+    }
+
+    /// The proxy a connection to `host` at `port` goes by, as `rules` have it - never by Meno's own.
+    fn by_way_of(&self, rules: &crate::sysproxy::Rules, host: &str, port: u16) -> Result<Option<crate::sysproxy::Via>, crate::sysproxy::NotRead> {
+        Ok(rules.via(host, port)?.filter(|v| !v.is_meno(self.proxy_port())).cloned())
+    }
+
+    /// A connection not made, or given up as it was being made: the client told, and why on the record. Where the chemist
+    /// stopped it under way, its run ends as stopped by them; refused otherwise, its run fails.
+    async fn refuse(&self, client: &mut TcpStream, mut c: Connection, holding: &Holding, Refusal { status, why, stop }: Refusal) {
+        // (its task over as it was being opened: it ended with its task, as an open one does - nobody refused it)
+        c.outcome = if why == TASK_ENDED { "done" } else { "blocked" }.into();
+        c.reason = Some(why.into());
+        c.stopped = stop.map(|(kind, _)| kind.into());
+        c.ended = Some(now_ms());
+        holding.said_taken_back(&mut c);
+        self.record(&c);
+        match stop {
+            Some(stop) => holding.stop(stop),
+            None => holding.spoil(why),
+        }
+        // (told last: its program may end its task the moment it hears it, as failed, and what stopped it is known by then)
+        let _ = client.write_all(format!("HTTP/1.1 {status}\r\n\r\n").as_bytes()).await;
     }
 
     async fn fail(&self, client: &mut TcpStream, mut c: Connection, holding: &Holding, why: &str) {
@@ -1037,6 +1333,8 @@ impl Net {
 struct Holding {
     net: Net,
     token: Option<String>,
+    /// The token of a task begun under way, which nothing holds: told what the chemist stopped (`stop`).
+    begun: Option<String>,
     /// The purpose of its task, its consent looked at again where bytes wake it (`moved`).
     purpose: String,
     /// Whether what its worker was asked has been taken back (`Spell::taken_back`).
@@ -1069,12 +1367,19 @@ struct Stir {
 }
 
 impl Holding {
-    /// `token`'s run held - one begun at rest, its hold taken - or none.
-    fn new(net: &Net, token: Option<&str>, purpose: Option<&str>) -> Arc<Holding> {
+    /// `token`'s run held - one begun at rest, its hold taken - or none, on a task `begun` under way.
+    fn new(net: &Net, token: Option<&str>, begun: Option<&str>, purpose: Option<&str>) -> Arc<Holding> {
         let (withdrawn, ends) = (net.0.withdrawn.load(Ordering::SeqCst), net.0.ends.load(Ordering::SeqCst));
         let stir = Stir { held: token.is_some(), last: Instant::now(), again: None, writing: 0, cut: None, withdrawn, ends, withheld: 0, host_last: false, stopped: None };
         let taken_back = token.and_then(|t| net.0.spells.lock().unwrap().get(t).map(|s| s.taken_back.clone())).unwrap_or_default();
-        Arc::new(Holding { net: net.clone(), token: token.map(str::to_string), taken_back, purpose: purpose.unwrap_or_default().to_string(), stir: Mutex::new(stir) })
+        Arc::new(Holding { net: net.clone(), token: token.map(str::to_string), begun: begun.map(str::to_string), taken_back, purpose: purpose.unwrap_or_default().to_string(), stir: Mutex::new(stir) })
+    }
+
+    /// The chemist stopped it: its run ends as stopped by them (`Net::stop`).
+    fn stop(&self, (kind, why): Stop) {
+        if let Some(t) = self.token.as_ref().or(self.begun.as_ref()) {
+            self.net.stop(t, kind, why);
+        }
     }
 
     /// The connection failed, or was refused: so did its run.
@@ -1086,12 +1391,19 @@ impl Holding {
 
     /// Bytes about to be carried, either way: whether they may go. None
     /// where Meno is offline, the yes for its purpose has been withdrawn,
-    /// or its task has ended - looked at for every chunk, held or not:
+    /// or its task - one begun at rest - has ended: looked at for every chunk, held or not:
     /// then nothing goes, it is cut (`cut`), and a run it held fails. Where
     /// it had let go, a run of its own begun first, told to the window
     /// before they go.
     fn moved(&self, from_host: bool) -> bool {
-        let Some(t) = &self.token else { return true };
+        let Some(t) = &self.token else {
+            // (a task begun under way: the chemist's own switches cut its connections as any; its end does not - its client may say its last after)
+            let Some((why, stop)) = self.net.off(Some(&self.purpose)) else { return true };
+            self.stop(stop);
+            let mut stir = self.stir.lock().unwrap();
+            (stir.cut, stir.stopped) = (Some(why.into()), Some(stop.0));
+            return false;
+        };
         let mut stir = self.stir.lock().unwrap();
         if stir.cut.is_some() {
             return false;
@@ -1099,16 +1411,9 @@ impl Holding {
         // (two counts read for each chunk: its yes and its task looked at again only when one has moved, or as it wakes)
         let (withdrawn, ends) = (self.net.0.withdrawn.load(Ordering::SeqCst), self.net.0.ends.load(Ordering::SeqCst));
         let look = !stir.held;
-        // (the proxy's own words for a connection refused)
-        // (and, where it is the chemist's own switch - offline, a yes withdrawn - what they stopped)
-        let mut why = if self.net.offline() {
-            Some(("Meno is offline", Some(("offline", "stopped: Meno is offline"))))
-        } else if (look || withdrawn != stir.withdrawn) && !self.net.allowed(&self.purpose) {
-            Some(("not allowed to use the network", Some(("withdrawn", "stopped: no longer allowed"))))
-        } else if (look || ends != stir.ends) && !self.net.known(t) {
-            Some(("its task had ended", None))
-        } else {
-            None
+        let mut why = match self.net.off((look || withdrawn != stir.withdrawn).then_some(self.purpose.as_str())) {
+            Some((why, stop)) => Some((why, Some(stop))),
+            None => ((look || ends != stir.ends) && !self.net.known(t)).then_some((TASK_ENDED, None)),
         };
         (stir.withdrawn, stir.ends) = (withdrawn, ends);
         if why.is_none() && !stir.held {
@@ -1117,7 +1422,7 @@ impl Holding {
                     stir.held = true;
                     stir.again = Some(task);
                 }
-                None => why = Some(("its task had ended", None)),
+                None => why = Some((TASK_ENDED, None)),
             }
         }
         if let Some((why, stop)) = why {
@@ -1765,6 +2070,701 @@ mod tests {
         });
     }
 
+    /// A proxy of the computer's settings, at a port of its own: it keeps each request's head, answers `answer`, and
+    /// - that a yes - carries the connection to the port `to` here, whatever host was asked for.
+    async fn outer_proxy(answer: &'static str, to: u16) -> (u16, Arc<Mutex<Vec<String>>>) {
+        let outer = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = outer.local_addr().unwrap().port();
+        let heads = Arc::new(Mutex::new(Vec::new()));
+        let kept = heads.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = outer.accept().await {
+                let mut head = Vec::new();
+                let mut b = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") && s.read(&mut b).await.unwrap_or(0) == 1 {
+                    head.push(b[0]);
+                }
+                kept.lock().unwrap().push(String::from_utf8(head).unwrap());
+                let _ = s.write_all(answer.as_bytes()).await;
+                if answer.contains(" 200 ") {
+                    let mut there = TcpStream::connect(("127.0.0.1", to)).await.unwrap();
+                    tokio::spawn(async move { tokio::io::copy_bidirectional(&mut s, &mut there).await });
+                }
+            }
+        });
+        (port, heads)
+    }
+
+    /// The last connection on the record, ended.
+    async fn last_ended(net: &Net, host: &str) -> Connection {
+        for _ in 0..500 {
+            let found = net.0.recent.lock().unwrap().iter().rev().find(|c| c.host == host && c.outcome != "open").cloned();
+            if let Some(c) = found {
+                return c;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("{host} did not end");
+    }
+
+    #[test]
+    fn goes_by_the_proxy_of_this_computers_settings_and_says_so_on_the_record() {
+        runtime().block_on(async {
+            let (net, port, to) = proxy_and_echo().await;
+            let (outer, heads) = outer_proxy("HTTP/1.1 200 OK\r\nVia: proxy\r\n\r\n", to).await;
+            let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("http://ann:secret@127.0.0.1:{outer}"), "straight.example.net"));
+            net.0.granted.lock().unwrap().insert("python-env:test".into());
+            let task = net.begin("python-env:test", "Testing", Some(vec!["files.example.org".into(), format!("127.0.0.1:{to}")])).unwrap();
+
+            // a host of the web: by the proxy, asked for by its name; carried both ways, counted
+            let (mut c, status) = ask_for(port, "files.example.org", 443, Some(&task.token)).await;
+            assert_eq!(status, "HTTP/1.1 200 Connection Established");
+            hello(&mut c).await;
+            drop(c);
+            let done = last_ended(&net, "files.example.org").await;
+            assert_eq!((done.outcome.as_str(), done.sent, done.received), ("done", 5, 5));
+            assert_eq!(done.via.as_deref(), Some(format!("127.0.0.1:{outer}").as_str()));
+            // (what the settings give it to say, and nothing of Meno's own)
+            let said = heads.lock().unwrap().clone();
+            assert_eq!(said, ["CONNECT files.example.org:443 HTTP/1.1\r\nHost: files.example.org:443\r\nProxy-Authorization: Basic YW5uOnNlY3JldA==\r\n\r\n"]);
+
+            // this computer: straight there
+            let (mut c, status) = ask(port, to, Some(&task.token)).await;
+            assert_eq!(status, "HTTP/1.1 200 Connection Established");
+            hello(&mut c).await;
+            drop(c);
+            assert_eq!(last_ended(&net, "127.0.0.1").await.via, None);
+
+            // what Meno refuses never reaches it: a host not named, no task, offline
+            assert_eq!(ask_for(port, "elsewhere.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 403 Forbidden");
+            assert_eq!(ask_for(port, "files.example.org", 443, None).await.1, "HTTP/1.1 407 Proxy Authentication Required");
+            net.0.offline.store(true, Ordering::SeqCst);
+            assert_eq!(ask_for(port, "files.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 403 Forbidden");
+            assert_eq!(heads.lock().unwrap().len(), 1);
+            assert!(net.0.recent.lock().unwrap().iter().filter(|c| c.outcome == "blocked").all(|c| c.via.is_none()));
+        });
+    }
+
+    #[test]
+    fn a_proxy_that_will_not_is_said_in_words() {
+        for (answer, why) in [
+            ("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Negotiate\r\n\r\n", "asks for a sign-in, which Meno cannot give"),
+            ("HTTP/1.0 403 Forbidden\r\n\r\n", "refused it (403)"),
+            ("no proxy\r\n\r\n", "did not answer as a proxy does"),
+        ] {
+            runtime().block_on(async {
+                let (net, port, to) = proxy_and_echo().await;
+                let (outer, heads) = outer_proxy(answer, to).await;
+                let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("127.0.0.1:{outer}"), ""));
+                net.0.granted.lock().unwrap().insert("python-env:test".into());
+                let task = net.begin("python-env:test", "Testing", named(&["files.example.org"])).unwrap();
+                assert_eq!(ask_for(port, "files.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 502 Bad Gateway");
+                let c = last_ended(&net, "files.example.org").await;
+                assert_eq!((c.outcome.as_str(), c.reason), ("failed", Some(format!("this computer's proxy, 127.0.0.1:{outer}, {why}"))));
+                // (the task's own token stays in Meno)
+                assert!(!heads.lock().unwrap()[0].contains("Authorization"));
+            });
+        }
+    }
+
+    /// A name looked up in a test (`Stand`).
+    fn name(net: &Net, host: &str, at: &[&str]) {
+        net.0.stand.names.lock().unwrap().insert(host.into(), at.iter().map(|a| a.parse().unwrap()).collect());
+    }
+
+    #[test]
+    fn a_look_up_goes_by_the_proxy_to_the_address_checked_here_and_never_inward() {
+        runtime().block_on(async {
+            let (net, port, to) = proxy_and_echo().await;
+            let (outer, heads) = outer_proxy("HTTP/1.1 200 OK\r\n\r\n", to).await;
+            let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("127.0.0.1:{outer}"), ""));
+            // (names of the web; one of this network's own, as it is and as a translator writes it; one of both; one there is not)
+            name(&net, "names.example.org", &["192.0.2.7"]);
+            name(&net, "both.example.org", &["2001:db8::7", "192.0.2.8"]);
+            name(&net, "six.example.org", &["2001:db8::7"]);
+            name(&net, "inward.example.org", &["169.254.1.2"]);
+            name(&net, "translated.example.org", &["64:ff9b::a01:203"]);
+            name(&net, "one-inward.example.org", &["192.0.2.7", "169.254.1.2"]);
+            name(&net, "nowhere.example.org", &[]);
+            let hosts = ["names.example.org", "both.example.org", "six.example.org", "inward.example.org", "translated.example.org", "one-inward.example.org", "nowhere.example.org", "unknown.example.org"];
+            let purpose = "lookup:finder@names.example.org";
+            net.0.granted.lock().unwrap().insert(purpose.into());
+            let task = net.begin(purpose, "Looking up", named(&hosts)).unwrap();
+            for host in &hosts[..3] {
+                let (mut c, status) = ask_for(port, host, 443, Some(&task.token)).await;
+                assert_eq!(status, "HTTP/1.1 200 Connection Established", "{host}");
+                hello(&mut c).await;
+                drop(c);
+                let done = last_ended(&net, host).await;
+                assert_eq!((done.outcome.as_str(), done.via), ("done", Some(format!("127.0.0.1:{outer}"))), "{host}");
+            }
+            // (never by its name, which the proxy would look up anew: at the address checked, of IPv4 where it has one)
+            let asked = || heads.lock().unwrap().iter().map(|h| h.lines().next().unwrap().to_string()).collect::<Vec<_>>();
+            let went = ["CONNECT 192.0.2.7:443 HTTP/1.1", "CONNECT 192.0.2.8:443 HTTP/1.1", "CONNECT [2001:db8::7]:443 HTTP/1.1"];
+            assert_eq!(asked(), went);
+            assert!(heads.lock().unwrap().iter().all(|h| !h.contains("example.org")));
+            // (refused, or not found: the proxy is not reached, and the record does not say it went through it)
+            let to_itself = "; Meno looks this host up itself, by a proxy too, to keep off this network's own computers";
+            for (host, status, why) in [
+                ("inward.example.org", "403 Forbidden", "an address on this computer or its own network".to_string()),
+                ("translated.example.org", "403 Forbidden", "an address on this computer or its own network".to_string()),
+                ("one-inward.example.org", "403 Forbidden", "an address on this computer or its own network".to_string()),
+                ("nowhere.example.org", "502 Bad Gateway", "no address".to_string()),
+                ("unknown.example.org", "502 Bad Gateway", format!("no such name in this test{to_itself}")),
+            ] {
+                assert_eq!(ask_for(port, host, 443, Some(&task.token)).await.1, format!("HTTP/1.1 {status}"), "{host}");
+                let c = last_ended(&net, host).await;
+                assert_eq!((c.reason, c.via), (Some(why), None), "{host}");
+            }
+            assert_eq!(asked(), went);
+        });
+    }
+
+    #[test]
+    fn nothing_of_a_name_or_a_password_in_the_settings_is_shown_or_written_however_they_are_written() {
+        use crate::sysproxy::forms::{pieces_in, written};
+        runtime().block_on(async {
+            let (outer, heads) = outer_proxy("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n", 0).await;
+            let here = format!("127.0.0.1:{outer}");
+            let (mut read, mut not_read) = (0, 0);
+            // (every connection is to this computer: none by a form that names another)
+            for form in written(&here).into_iter().filter(|f| f.read.as_ref().is_none_or(|(at, _)| *at == here)) {
+                let (net, port, _) = proxy_and_echo().await;
+                let path = std::env::temp_dir().join(format!("meno-net-forms-{}.jsonl", uuid::Uuid::new_v4()));
+                let _ = net.0.log.set(path.clone());
+                let told = net.told();
+                let rules = crate::sysproxy::Rules::of(&form.text, "");
+                assert_eq!(rules.via("files.example.org", 443).map(|v| v.map(|v| v.to_string())).ok(), form.read.as_ref().map(|(at, _)| Some(at.clone())), "{}", form.text);
+                let _ = net.0.rules.set(rules);
+                net.0.granted.lock().unwrap().insert("python-env:test".into());
+                let task = net.begin("python-env:test", "Testing", named(&["files.example.org"])).unwrap();
+                let before = heads.lock().unwrap().len();
+                assert_eq!(ask_for(port, "files.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 502 Bad Gateway", "{}", form.text);
+                let c = last_ended(&net, "files.example.org").await;
+                task.finish(false);
+                let went = heads.lock().unwrap().len() - before;
+                match &form.read {
+                    Some((_, sent)) => {
+                        let why = if sent.is_some() { "did not take the name and password it is set with" } else { "asks for a sign-in, which Meno cannot give" };
+                        assert_eq!((c.reason, went), (Some(format!("this computer's proxy, {here}, {why}")), 1), "{}", form.text);
+                        let head = heads.lock().unwrap().last().cloned().unwrap();
+                        let known = sent.map(|s| format!("Proxy-Authorization: Basic {}\r\n", encode_base64(s.as_bytes()))).unwrap_or_default();
+                        assert_eq!(head, format!("CONNECT files.example.org:443 HTTP/1.1\r\nHost: files.example.org:443\r\n{known}\r\n"), "{}", form.text);
+                        read += 1;
+                    }
+                    // (not gone round either: nothing went out)
+                    None => {
+                        assert_eq!((c.outcome.as_str(), c.reason.as_deref(), c.via, went), ("failed", Some("this computer's proxy setting could not be read"), None, 0), "{}", form.text);
+                        not_read += 1;
+                    }
+                }
+                // (all the window was told and all that was written; the proxy itself, times and made-up numbers aside)
+                let mut said = Vec::new();
+                let log = std::fs::read_to_string(&path).unwrap();
+                let _ = std::fs::remove_file(&path);
+                let events: Vec<serde_json::Value> = told.lock().unwrap().iter().map(|(_, v)| v.clone()).collect();
+                for line in log.lines().map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()).chain(events) {
+                    let mut line = if let Some(c) = line.get("connection").or(line.get("task")) { c.clone() } else { line };
+                    let line = line.as_object_mut().unwrap();
+                    for number in ["id", "taskId", "started", "ended"] {
+                        line.remove(number);
+                    }
+                    said.push(serde_json::to_string(line).unwrap().replace(&here, ""));
+                }
+                assert!(said.len() >= 5, "{said:?}");
+                assert_eq!(pieces_in(form.secret, &said.join("\n")), Vec::<String>::new(), "{}: {said:?}", form.text);
+            }
+            assert!(read >= 30 && not_read >= 30, "{read} {not_read}");
+        });
+    }
+
+    /// A proxy of the computer's settings that takes `wait` over its `answer`, and holds the connection after it: its
+    /// port, and every connection to it, with all that was said on each and whether it has been closed.
+    async fn slow_proxy(wait: Duration, answer: &'static str) -> (u16, Arc<Mutex<Vec<(Vec<u8>, bool)>>>) {
+        let outer = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = outer.local_addr().unwrap().port();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let kept = heard.clone();
+        tokio::spawn(async move {
+            while let Ok((s, _)) = outer.accept().await {
+                let at = {
+                    let mut kept = kept.lock().unwrap();
+                    kept.push((Vec::new(), false));
+                    kept.len() - 1
+                };
+                let (mut from, mut back) = s.into_split();
+                let kept = kept.clone();
+                tokio::spawn(async move {
+                    let mut b = [0u8; 256];
+                    while let Ok(n) = from.read(&mut b).await {
+                        if n == 0 {
+                            break;
+                        }
+                        kept.lock().unwrap()[at].0.extend_from_slice(&b[..n]);
+                    }
+                    kept.lock().unwrap()[at].1 = true;
+                });
+                tokio::spawn(async move {
+                    tokio::time::sleep(wait).await;
+                    let _ = back.write_all(answer.as_bytes()).await;
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                });
+            }
+        });
+        (port, heard)
+    }
+
+    /// Meno's proxy with a task that may reach `files.example.org`, a name of this computer here, at any of `ports`; by
+    /// the proxy at `outer`, where one is given.
+    async fn by_outer(outer: Option<u16>, ports: &[u16]) -> (Net, u16, TaskHandle) {
+        let (net, port, _) = proxy_and_echo().await;
+        if let Some(outer) = outer {
+            let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("127.0.0.1:{outer}"), ""));
+        }
+        name(&net, "files.example.org", &["127.0.0.1"]);
+        net.0.granted.lock().unwrap().insert("python-env:test".into());
+        let task = net.begin("python-env:test", "Testing", Some(ports.iter().map(|p| format!("files.example.org:{p}")).collect())).unwrap();
+        (net, port, task)
+    }
+
+    #[test]
+    fn a_proxys_answer_is_read_to_its_end_and_no_further_and_one_without_an_end_is_given_up() {
+        runtime().block_on(async {
+            // (what the host says at once, in the same breath as the proxy's yes, is the connection's)
+            let (outer, _) = slow_proxy(Duration::ZERO, "HTTP/1.1 200 OK\r\nVia: proxy\r\n\r\nfirst words").await;
+            let (_net, port, task) = by_outer(Some(outer), &[443]).await;
+            let (mut c, status) = ask_for(port, "files.example.org", 443, Some(&task.token)).await;
+            assert_eq!(status, "HTTP/1.1 200 Connection Established");
+            let mut first = [0u8; 11];
+            tokio::time::timeout(Duration::from_secs(3), c.read_exact(&mut first)).await.expect("the host's first words").unwrap();
+            assert_eq!(&first, b"first words");
+            // (40 KB of an answer and no end to it, the proxy still there; an answer that is none yet, a yes behind it)
+            let endless: &'static str = Box::leak(format!("HTTP/1.1 200 OK\r\n{}", "X-Long: 0123456789\r\n".repeat(2000)).into_boxed_str());
+            for (answer, why) in [(endless, "did not answer as a proxy does"), ("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n\r\n", "refused it (100)"), ("HTTP/1.1 199 Wait\r\n\r\n", "refused it (199)")] {
+                let (outer, _) = slow_proxy(Duration::ZERO, answer).await;
+                let (net, port, task) = by_outer(Some(outer), &[443]).await;
+                net.0.stand.most_ms.store(3000, Ordering::Relaxed);
+                assert_eq!(ask_for(port, "files.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 502 Bad Gateway", "{why}");
+                assert_eq!(last_ended(&net, "files.example.org").await.reason, Some(format!("this computer's proxy, 127.0.0.1:{outer}, {why}")));
+            }
+        });
+    }
+
+    #[test]
+    fn what_takes_too_long_is_given_up_and_said_and_settings_not_read_in_time_are_not_gone_round() {
+        runtime().block_on(async {
+            let script = "; this computer finds its proxy by a script, which Meno does not read";
+            // (what each waits for does not come: it is given up)
+            let late = |net: &Net| net.0.stand.most_ms.store(700, Ordering::Relaxed);
+            let failed = |net: Net, port: u16, task: TaskHandle, to: u16| async move {
+                let asked = tokio::time::timeout(Duration::from_secs(15), ask_for(port, "files.example.org", to, Some(&task.token))).await;
+                assert_eq!(asked.expect("given up").1, "HTTP/1.1 502 Bad Gateway");
+                let c = last_ended(&net, "files.example.org").await;
+                (c.reason.unwrap(), c.via)
+            };
+            // the settings: the host is there to be reached, and is not
+            let (host, heard) = slow_proxy(Duration::ZERO, "").await;
+            let (net, port, task) = by_outer(None, &[host]).await;
+            let _ = net.0.rules.set(Default::default());
+            late(&net);
+            net.0.stand.slow_rules.store(true, Ordering::SeqCst);
+            assert_eq!(failed(net, port, task, host).await, ("this computer's proxy setting could not be read".into(), None));
+            assert!(heard.lock().unwrap().is_empty(), "gone straight there");
+            // the proxy's answer
+            let (outer, _) = slow_proxy(Duration::from_secs(60), "HTTP/1.1 200 OK\r\n\r\n").await;
+            let (net, port, task) = by_outer(Some(outer), &[443]).await;
+            late(&net);
+            let at = format!("127.0.0.1:{outer}");
+            assert_eq!(failed(net, port, task, 443).await, (format!("this computer's proxy, {at}, did not answer: timed out"), Some(at)));
+            // the host's name, straight there: a script's proxy, or none
+            for (rules, why) in [(crate::sysproxy::Rules::by_script(), format!("timed out{script}")), (Default::default(), "timed out".into())] {
+                let (net, port, task) = by_outer(None, &[443]).await;
+                let _ = net.0.rules.set(rules);
+                late(&net);
+                net.0.stand.slow_names.store(true, Ordering::SeqCst);
+                assert_eq!(failed(net, port, task, 443).await, (why, None));
+            }
+            // the name of a role's host, by a proxy
+            let (net, port, _) = by_outer(Some(outer), &[443]).await;
+            late(&net);
+            net.0.stand.slow_names.store(true, Ordering::SeqCst);
+            net.0.granted.lock().unwrap().insert("lookup:finder@files.example.org".into());
+            let task = net.begin("lookup:finder@files.example.org", "Looking up", named(&["files.example.org"])).unwrap();
+            let why = "timed out; Meno looks this host up itself, by a proxy too, to keep off this network's own computers";
+            assert_eq!(failed(net, port, task, 443).await, (why.into(), None));
+        });
+    }
+
+    #[test]
+    fn a_connection_that_fails_straight_there_says_that_a_script_was_not_read_and_an_exception_holds_for_its_port() {
+        runtime().block_on(async {
+            for purpose in ["python-env:test", "lookup:finder@nowhere.example.org"] {
+                let (net, port, _) = proxy_and_echo().await;
+                let _ = net.0.rules.set(crate::sysproxy::Rules::by_script());
+                net.0.granted.lock().unwrap().insert(purpose.into());
+                let task = net.begin(purpose, "Testing", named(&["nowhere.example.org"])).unwrap();
+                assert_eq!(ask_for(port, "nowhere.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 502 Bad Gateway");
+                let c = last_ended(&net, "nowhere.example.org").await;
+                assert_eq!(c.reason.as_deref(), Some("no such name in this test; this computer finds its proxy by a script, which Meno does not read"), "{purpose}");
+            }
+            // (excepted at the echo's port alone: straight there, and by the proxy at another)
+            let (outer, heads) = outer_proxy("HTTP/1.1 503 Service Unavailable\r\n\r\n", 0).await;
+            let to = echoes().await;
+            let (net, port, task) = by_outer(None, &[to, 443]).await;
+            let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("127.0.0.1:{outer}"), &format!("files.example.org:{to}")));
+            let (mut c, _) = ask_for(port, "files.example.org", to, Some(&task.token)).await;
+            hello(&mut c).await;
+            drop(c);
+            assert_eq!((last_ended(&net, "files.example.org").await.via, heads.lock().unwrap().len()), (None, 0));
+            assert_eq!(ask_for(port, "files.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 502 Bad Gateway");
+            assert_eq!(heads.lock().unwrap().len(), 1);
+        });
+    }
+
+    /// Where a connection being opened waits.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Waits {
+        /// For this computer's settings, which name a proxy; or name none.
+        Settings,
+        SettingsStraight,
+        /// For its host's name, which a role has looked up here; or as it goes straight there.
+        Name,
+        NameStraight,
+        /// For the name of the proxy.
+        ProxysName,
+        /// For the proxy's answer.
+        Answer,
+    }
+
+    /// `withdraw` done during each wait of a connection being opened, on a task begun under way (not `at_rest`) or
+    /// at rest: nothing goes out from then on, the client is told no at once, and the record says why - `ended`, its
+    /// outcome, reason and what stopped it. Its run ends as `run` has it: that of a task at rest, and that of one begun
+    /// under way, which its program then says has failed.
+    fn nothing_goes_once(withdraw: fn(&Net, &mut Option<TaskHandle>), ended: (&'static str, &'static str, Option<&'static str>), at_rest: &'static [bool], run: Option<(&'static str, Option<&'static str>)>) {
+        runtime().block_on(async {
+            let mut all = Vec::new();
+            for waits in [Waits::Settings, Waits::SettingsStraight, Waits::Name, Waits::NameStraight, Waits::ProxysName, Waits::Answer] {
+                for &rests in at_rest {
+                    all.push(tokio::spawn(async move {
+                        let case = format!("{waits:?}, at rest: {rests}");
+                        let (net, port, _) = proxy_and_echo().await;
+                        let told = net.told();
+                        let (outer, heard) = slow_proxy(Duration::from_secs(if waits == Waits::Answer { 60 } else { 0 }), "HTTP/1.1 200 OK\r\n\r\n").await;
+                        let straight = matches!(waits, Waits::SettingsStraight | Waits::NameStraight);
+                        // (going straight there, the host is where the slow proxy stands: whatever comes there is heard)
+                        let to = if straight { outer } else { 443 };
+                        let proxy = if waits == Waits::ProxysName { format!("proxy.example.org:{outer}") } else { format!("127.0.0.1:{outer}") };
+                        let _ = net.0.rules.set(if straight { Default::default() } else { crate::sysproxy::Rules::of(&proxy, "") });
+                        name(&net, "proxy.example.org", &["127.0.0.1"]);
+                        name(&net, "files.example.org", &[if straight { "127.0.0.1" } else { "192.0.2.7" }]);
+                        match waits {
+                            Waits::Settings | Waits::SettingsStraight => net.0.stand.slow_rules.store(true, Ordering::SeqCst),
+                            Waits::Answer => {}
+                            _ => net.0.stand.slow_names.store(true, Ordering::SeqCst),
+                        }
+                        let purpose = if waits == Waits::Name { "lookup:finder@files.example.org" } else { "python-env:test" };
+                        net.0.granted.lock().unwrap().insert(purpose.into());
+                        let hosts = Some(vec![format!("files.example.org:{to}")]);
+                        let mut task = Some(if rests { net.begin_resting(purpose, "Testing", hosts) } else { net.begin(purpose, "Testing", hosts) }.unwrap());
+                        let token = task.as_ref().unwrap().token.clone();
+                        if rests {
+                            task.as_ref().unwrap().resume();
+                        }
+                        let asking = tokio::spawn(async move { ask_for(port, "files.example.org", to, Some(&token)).await });
+                        // (waiting: the client told nothing yet, and nothing gone out but, where the proxy was asked, that)
+                        let asked = b"CONNECT files.example.org:443 HTTP/1.1\r\nHost: files.example.org:443\r\n\r\n".to_vec();
+                        let before = if waits == Waits::Answer { vec![asked] } else { Vec::new() };
+                        let said = || heard.lock().unwrap().iter().map(|(said, _)| said.clone()).collect::<Vec<_>>();
+                        till(|| if waits == Waits::Answer { said() == before } else { net.0.stand.waited.load(Ordering::SeqCst) == 1 }).await;
+                        assert!(!asking.is_finished(), "{case}");
+                        assert_eq!((said(), net.0.stand.waited.load(Ordering::SeqCst)), (before.clone(), (waits != Waits::Answer) as u64), "{case}");
+                        withdraw(&net, &mut task);
+                        let since = Instant::now();
+                        let (mut c, status) = asking.await.unwrap();
+                        assert_eq!(status, "HTTP/1.1 403 Forbidden", "{case}");
+                        assert!(since.elapsed() < Duration::from_secs(15), "{case}: waited on for {:?}", since.elapsed());
+                        // (what its client says after goes nowhere, and nothing comes of what was waited for, there now)
+                        let _ = c.write_all(b"hello").await;
+                        net.0.stand.slow_rules.store(false, Ordering::SeqCst);
+                        net.0.stand.slow_names.store(false, Ordering::SeqCst);
+                        till(|| heard.lock().unwrap().iter().all(|(_, closed)| *closed)).await;
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        assert_eq!(said(), before, "{case}");
+                        assert!(heard.lock().unwrap().iter().all(|(_, closed)| *closed), "{case}: the proxy still held");
+                        let line = last_ended(&net, "files.example.org").await;
+                        assert_eq!((line.outcome.as_str(), line.reason.as_deref().unwrap(), line.stopped.as_deref()), ended, "{case}");
+                        assert_eq!((line.sent, line.received), (0, 0), "{case}");
+                        // (by the proxy, only where it was gone to)
+                        let by = matches!(waits, Waits::ProxysName | Waits::Answer).then_some(proxy);
+                        assert_eq!(line.via, by, "{case}");
+                        if let Some(run) = run {
+                            match &task {
+                                Some(task) if rests => task.rest(),
+                                Some(_) => task.take().unwrap().finish(false),
+                                None => {}
+                            }
+                            till(|| net.running() == 0).await;
+                            let last = spells_told(&told).last().cloned().unwrap();
+                            assert_eq!((last["outcome"].as_str().unwrap(), last["stopped"].as_str()), run, "{case}");
+                        }
+                    }));
+                }
+            }
+            for one in all {
+                one.await.unwrap();
+            }
+        });
+    }
+
+    #[test]
+    fn nothing_goes_out_once_meno_is_offline_while_a_connection_is_being_opened() {
+        nothing_goes_once(|net, _| net.0.offline.store(true, Ordering::SeqCst), ("blocked", "Meno is offline", Some("offline")), &[false, true], Some(("done", Some("offline"))));
+    }
+
+    #[test]
+    fn nothing_goes_out_once_its_yes_is_withdrawn_while_a_connection_is_being_opened() {
+        let withdraw = |net: &Net, _: &mut Option<TaskHandle>| {
+            net.revoke("python-env:test");
+            net.revoke("lookup:finder@files.example.org");
+        };
+        nothing_goes_once(withdraw, ("blocked", "not allowed to use the network", Some("withdrawn")), &[false, true], Some(("done", Some("withdrawn"))));
+    }
+
+    #[test]
+    fn nothing_goes_out_once_its_task_has_ended_while_a_connection_is_being_opened() {
+        // (it ended with its task: no refusal, as nobody refused it)
+        nothing_goes_once(|_, task| task.take().unwrap().finish(true), ("done", "its task had ended", None), &[false, true], Some(("done", None)));
+    }
+
+    #[test]
+    fn nothing_goes_out_once_what_was_asked_is_taken_back_while_a_connection_is_being_opened() {
+        nothing_goes_once(|_, task| task.as_ref().unwrap().take_back(), ("done", "stopped by you", Some("person")), &[true], Some(("done", Some("person"))));
+    }
+
+    #[test]
+    fn a_connection_asked_for_while_it_may_not_go_is_refused_and_its_run_failed_not_stopped() {
+        runtime().block_on(async {
+            for offline in [true, false] {
+                let (net, port, to) = proxy_and_echo().await;
+                let told = net.told();
+                net.0.granted.lock().unwrap().insert("python-env:test".into());
+                let task = net.begin_resting("python-env:test", "Testing", Some(vec![format!("127.0.0.1:{to}")])).unwrap();
+                let why = if offline {
+                    net.0.offline.store(true, Ordering::SeqCst);
+                    "Meno is offline"
+                } else {
+                    net.revoke("python-env:test");
+                    "not allowed to use the network"
+                };
+                assert_eq!(ask(port, to, Some(&task.token)).await.1, "HTTP/1.1 403 Forbidden");
+                let line = last_ended(&net, "127.0.0.1").await;
+                assert_eq!((line.outcome.as_str(), line.reason.as_deref(), line.stopped), ("blocked", Some(why), None));
+                till(|| net.running() == 0).await;
+                let last = spells_told(&told).last().cloned().unwrap();
+                assert_eq!((last["outcome"].as_str(), last["stopped"].as_str()), (Some("failed"), None), "{last}");
+            }
+        });
+    }
+
+    #[test]
+    fn a_task_under_way_that_fails_once_the_chemist_has_stopped_it_says_so_and_one_that_went_on_ends_as_it_did() {
+        runtime().block_on(async {
+            for offline in [true, false] {
+                let (kind, said) = if offline { ("offline", "stopped: Meno is offline") } else { ("withdrawn", "stopped: no longer allowed") };
+                // (what comes after the cut: it fails; it tries again and fails; it is let go on, and fails of itself; it did not need it)
+                for (tries, goes_on, failed, ends) in [
+                    (false, false, true, ("done", Some(said), Some(kind))),
+                    (true, false, true, ("done", Some(said), Some(kind))),
+                    (true, true, true, ("failed", Some("no room left"), None)),
+                    (true, false, false, ("done", None, None)),
+                ] {
+                    let case = format!("offline: {offline}, tries again: {tries}, goes on: {goes_on}, failed: {failed}");
+                    let (net, port, _) = proxy_and_echo().await;
+                    let to = echoes().await;
+                    let told = net.told();
+                    let path = std::env::temp_dir().join(format!("meno-net-stopped-{}.jsonl", uuid::Uuid::new_v4()));
+                    let _ = net.0.log.set(path.clone());
+                    let allow = |yes: bool| {
+                        net.0.offline.store(offline && !yes, Ordering::SeqCst);
+                        if yes { net.allow("python-env:test") } else if !offline { net.revoke("python-env:test") }
+                    };
+                    allow(true);
+                    let task = net.begin("python-env:test", "Testing", Some(vec![format!("127.0.0.1:{to}")])).unwrap();
+                    let (mut c, _) = ask(port, to, Some(&task.token)).await;
+                    hello(&mut c).await;
+                    allow(false);
+                    c.write_all(b"hello").await.unwrap();
+                    assert!(cut(&mut c).await, "{case}");
+                    // (its program tries again: not let out, and by the same switch - no refusal of anybody's on its card)
+                    if tries {
+                        assert_eq!(ask(port, to, Some(&task.token)).await.1, "HTTP/1.1 403 Forbidden", "{case}");
+                    }
+                    let cuts = 1 + tries as usize;
+                    till(|| net.0.recent.lock().unwrap().iter().filter(|c| c.outcome == "blocked").count() == cuts).await;
+                    let lines: Vec<_> = net.0.recent.lock().unwrap().iter().map(|c| (c.outcome.clone(), c.stopped.clone())).collect();
+                    assert_eq!(lines, vec![("blocked".to_string(), Some(kind.to_string())); cuts], "{case}");
+                    if goes_on {
+                        allow(true);
+                        let (mut c, _) = ask(port, to, Some(&task.token)).await;
+                        hello(&mut c).await;
+                    }
+                    if failed { task.fail("no room left") } else { task.finish(true) }
+                    let last = spells_told(&told).last().cloned().unwrap();
+                    assert_eq!((last["outcome"].as_str().unwrap(), last["reason"].as_str(), last["stopped"].as_str()), ends, "{case}");
+                    // (the file has the task as the window was told of it, and beside it what its program said went wrong, where that is not in it)
+                    let log = std::fs::read_to_string(&path).unwrap();
+                    let _ = std::fs::remove_file(&path);
+                    let kept = log.lines().map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()).rfind(|l| l.get("task").is_some()).unwrap();
+                    assert_eq!((&kept["task"], kept.get("failed").and_then(|f| f.as_str())), (&last, (failed && !goes_on).then_some("no room left")), "{case}");
+                }
+            }
+        });
+    }
+
+    #[test]
+    fn what_stopped_a_task_under_way_is_known_before_its_program_is_told_no() {
+        runtime().block_on(async {
+            // (many times over: the program, on a thread of its own, fails the moment it hears the no)
+            for n in 0..60 {
+                let (net, port, _) = proxy_and_echo().await;
+                let told = net.told();
+                net.allow("python-env:test");
+                let task = net.begin("python-env:test", "Testing", named(&["files.example.org"])).unwrap();
+                net.0.offline.store(true, Ordering::SeqCst);
+                let program = std::thread::spawn(move || {
+                    let mut c = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+                    c.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+                    let known = encode_base64(format!("meno:{}", task.token).as_bytes());
+                    c.write_all(format!("CONNECT files.example.org:443 HTTP/1.1\r\nProxy-Authorization: Basic {known}\r\n\r\n").as_bytes()).unwrap();
+                    let mut no = [0u8; 12];
+                    std::io::Read::read_exact(&mut c, &mut no).unwrap();
+                    task.fail("it could not be fetched");
+                    no
+                });
+                till(|| program.is_finished()).await;
+                assert_eq!(&program.join().unwrap(), b"HTTP/1.1 403");
+                let last = spells_told(&told).last().cloned().unwrap();
+                assert_eq!((last["outcome"].as_str(), last["reason"].as_str(), last["stopped"].as_str()), (Some("done"), Some("stopped: Meno is offline"), Some("offline")), "{n}");
+            }
+        });
+    }
+
+    /// Withdrawn in the moment the name of the host - or, `by_proxy`, that of the proxy - has been looked up: what was
+    /// looked up is not reached. (the look-up's own last look lets it go; the look after it is the first that does not)
+    fn not_reached_once_looked_up(by_proxy: bool) {
+        runtime().block_on(async {
+            let there = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            there.set_nonblocking(true).unwrap();
+            let at = there.local_addr().unwrap().port();
+            let net = Net::default();
+            let _ = net.0.rules.set(if by_proxy { crate::sysproxy::Rules::of(&format!("proxy.example.org:{at}"), "") } else { Default::default() });
+            name(&net, if by_proxy { "proxy.example.org" } else { "files.example.org" }, &["127.0.0.1"]);
+            let gone = Refusal { status: "403 Forbidden", why: "gone", stop: None };
+            let looks = AtomicU64::new(0);
+            let look = || (net.0.stand.looked_up.load(Ordering::SeqCst) == 1 && looks.fetch_add(1, Ordering::SeqCst) > 0).then_some(gone);
+            let request = parse_request(&format!("CONNECT files.example.org:{at} HTTP/1.1\r\n\r\n")).unwrap();
+            net.note_blocked("files.example.org", None, "");
+            let mut c = net.0.recent.lock().unwrap().pop().unwrap();
+            assert_eq!(net.reach(&request, None, &look, &mut c).await.err(), Some(NotOpened::Refused(gone)));
+            assert_eq!((c.via.is_some(), net.0.stand.looked_up.load(Ordering::SeqCst)), (by_proxy, 1));
+            assert!(there.accept().is_err(), "reached all the same");
+        });
+    }
+
+    #[test]
+    fn a_host_whose_name_was_looked_up_as_it_was_withdrawn_is_not_reached() {
+        not_reached_once_looked_up(false);
+    }
+
+    #[test]
+    fn a_proxy_whose_name_was_looked_up_as_it_was_withdrawn_is_not_reached() {
+        not_reached_once_looked_up(true);
+    }
+
+    #[test]
+    fn a_step_is_not_begun_where_it_may_not_go_and_nothing_comes_of_one_done_as_it_was_withdrawn() {
+        runtime().block_on(async {
+            let gone = Refusal { status: "403 Forbidden", why: "gone", stop: None };
+            let off = AtomicBool::new(true);
+            let refused = || off.load(Ordering::SeqCst).then_some(gone);
+            // (not begun at all)
+            let begun = AtomicBool::new(false);
+            assert_eq!(step(&refused, async { begun.store(true, Ordering::SeqCst); Ok(1) }).await, Err(NotOpened::Refused(gone)));
+            assert!(!begun.load(Ordering::SeqCst));
+            // (withdrawn in the very moment it was done, well or not)
+            for done in [Ok(1), Err("broke".to_string())] {
+                off.store(false, Ordering::SeqCst);
+                assert_eq!(step(&refused, async { off.store(true, Ordering::SeqCst); done }).await, Err(NotOpened::Refused(gone)));
+            }
+            off.store(false, Ordering::SeqCst);
+            assert_eq!(step(&refused, async { Ok(1) }).await, Ok(1));
+            assert_eq!(step(&refused, async { Err::<u8, _>("broke".to_string()) }).await, Err(NotOpened::Failed("broke".into())));
+            // (each address tried only while it may go: the first refuses as it is withdrawn, the second is never reached)
+            let there = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let shut = { TcpListener::bind(("127.0.0.1", 0)).await.unwrap().local_addr().unwrap() };
+            let to = [shut, there.local_addr().unwrap()];
+            assert!(dial(&refused, &to).await.is_ok(), "the second, where the first is shut");
+            let looked = AtomicU64::new(0);
+            // (the first look lets the first address go, the look after it no more)
+            let after_one = || (looked.fetch_add(1, Ordering::SeqCst) > 0).then_some(gone);
+            assert_eq!(dial(&after_one, &to).await.err(), Some(NotOpened::Refused(gone)));
+        });
+    }
+
+    #[test]
+    fn an_open_connection_of_a_task_under_way_carries_nothing_more_once_offline_or_its_yes_withdrawn_and_its_last_words_after_its_end() {
+        runtime().block_on(async {
+            let (net, port, _) = proxy_and_echo().await;
+            let to = echoes().await;
+            for offline in [true, false] {
+                net.0.granted.lock().unwrap().insert("python-env:test".into());
+                let task = net.begin("python-env:test", "Testing", Some(vec![format!("127.0.0.1:{to}")])).unwrap();
+                let (mut c, _) = ask(port, to, Some(&task.token)).await;
+                hello(&mut c).await;
+                let (why, kind) = if offline {
+                    net.0.offline.store(true, Ordering::SeqCst);
+                    ("Meno is offline", "offline")
+                } else {
+                    net.revoke("python-env:test");
+                    ("not allowed to use the network", "withdrawn")
+                };
+                c.write_all(b"hello").await.unwrap();
+                assert!(cut(&mut c).await, "carried on (offline: {offline})");
+                let line = last_ended(&net, "127.0.0.1").await;
+                assert_eq!((line.outcome.as_str(), line.sent, line.received, line.reason.as_deref(), line.stopped.as_deref()), ("blocked", 5, 5, Some(why), Some(kind)));
+                net.0.offline.store(false, Ordering::SeqCst);
+                net.0.recent.lock().unwrap().clear();
+            }
+            // (its task ended, its client closing after it: as ever, and no refusal on the record)
+            net.0.granted.lock().unwrap().insert("python-env:test".into());
+            let task = net.begin("python-env:test", "Testing", Some(vec![format!("127.0.0.1:{to}")])).unwrap();
+            let (mut c, _) = ask(port, to, Some(&task.token)).await;
+            hello(&mut c).await;
+            task.finish(true);
+            hello(&mut c).await;
+            drop(c);
+            let line = last_ended(&net, "127.0.0.1").await;
+            assert_eq!((line.outcome.as_str(), line.sent, line.received), ("done", 10, 10));
+        });
+    }
+
+    #[test]
+    fn a_proxy_that_is_meno_itself_is_passed_by_and_what_meno_does_not_read_is_said() {
+        let net = Net::default();
+        let _ = net.0.port.set(4567);
+        let by = |proxy: &str| net.by_way_of(&crate::sysproxy::Rules::of(proxy, ""), "files.example.org", 443).unwrap().map(|v| v.to_string());
+        for meno in ["http://meno:token@127.0.0.1:4567", "127.1:4567", "localhost.:4567", "0.0.0.0:4567", "[::ffff:127.0.0.1]:4567"] {
+            assert_eq!(by(meno), None, "{meno}");
+        }
+        assert_eq!(by("127.0.0.1:4568").as_deref(), Some("127.0.0.1:4568"));
+        let (named, by_script) = (Default::default(), crate::sysproxy::Rules::by_script());
+        assert_eq!(straight_failed("timed out", &by_script), "timed out; this computer finds its proxy by a script, which Meno does not read");
+        assert_eq!(straight_failed("timed out", &named), "timed out");
+        assert_eq!(not_looked_up("no such host", false, &by_script), "no such host; this computer finds its proxy by a script, which Meno does not read");
+        assert_eq!(not_looked_up("no such host", false, &named), "no such host");
+        assert_eq!(not_looked_up("no such host", true, &named), "no such host; Meno looks this host up itself, by a proxy too, to keep off this network's own computers");
+    }
+
     #[test]
     fn carries_a_task_only_to_the_hosts_its_consent_named() {
         runtime().block_on(async {
@@ -1835,7 +2835,15 @@ mod tests {
         for a in ["127.0.0.1", "127.8.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "0.0.0.0", "0.1.2.3", "100.64.0.1", "255.255.255.255", "224.0.0.1", "::1", "::", "fe80::1", "fd00::1", "fc00::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1"] {
             assert!(inward(a.parse().unwrap()), "{a}");
         }
-        for a in ["198.51.100.7", "203.0.113.9", "100.128.0.1", "172.32.0.1", "2001:db8::1", "::ffff:198.51.100.7"] {
+        // (an IPv4 one of them inside an IPv6 one, and those of a site)
+        for a in ["64:ff9b::a01:203", "64:ff9b::7f00:1", "64:ff9b::c0a8:101", "2002:a01:203::1", "2002:7f00:1::", "2002:c0a8:101:5::9", "::a01:203", "::c0a8:101", "::169.254.1.2", "fec0::1", "feff::1", "::ffff:0:a01:203", "::ffff:0:7f00:1", "::ffff:0:c0a8:101"] {
+            assert!(inward(a.parse().unwrap()), "{a}");
+        }
+        // (all that a network's own translator writes, whatever it stands for)
+        for a in ["64:ff9b:1::a01:203", "64:ff9b:1::c633:6407", "64:ff9b:1::", "64:ff9b:1:a01:2:300::", "64:ff9b:1:ffff:ffff:ffff:ffff:ffff"] {
+            assert!(inward(a.parse().unwrap()), "{a}");
+        }
+        for a in ["198.51.100.7", "203.0.113.9", "100.128.0.1", "172.32.0.1", "2001:db8::1", "::ffff:198.51.100.7", "64:ff9b::c633:6407", "2002:c633:6407::1", "::198.51.100.7", "64:ff9c::a01:203", "ff:9b::a01:203", "2003:a01:203::1", "::ffff:0:c633:6407", "::fffe:0:a01:203", "::1:ffff:0:a01:203", "64:ff9b:2::a01:203", "64:ff9c:1::a01:203"] {
             assert!(!inward(a.parse().unwrap()), "{a}");
         }
     }
@@ -2074,6 +3082,23 @@ mod tests {
             let conn = net.0.recent.lock().unwrap()[0].clone();
             assert_eq!((conn.task_id.as_deref(), conn.received), (spells[0]["id"].as_str(), 5));
         });
+    }
+
+    #[test]
+    fn a_set_up_the_person_stopped_ends_stopped_by_them_and_nothing_more_goes_on_its_way_out() {
+        let net = Net::default();
+        let told = net.told();
+        net.0.granted.lock().unwrap().insert("python-env:plugin-a".into());
+        let begin = || net.begin("python-env:plugin-a", "Setting up A", Some(vec!["packages.example.org".into()])).unwrap();
+        let last = || spells_told(&told).last().cloned().unwrap();
+        let task = begin();
+        let token = task.token.clone();
+        task.stopped();
+        assert_eq!((last()["outcome"].as_str(), last()["stopped"].as_str(), last()["reason"].as_str()), (Some("done"), Some("person"), Some("stopped by you")));
+        assert!(!net.0.tasks.lock().unwrap().contains_key(&token));
+        // (one that failed of itself: failed, and no word of a stop)
+        drop(begin());
+        assert_eq!((last()["outcome"].as_str(), last()["stopped"].is_null()), (Some("failed"), true));
     }
 
     #[test]

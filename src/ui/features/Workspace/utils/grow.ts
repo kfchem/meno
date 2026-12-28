@@ -5,9 +5,13 @@
  * draws by it (`grownBy`, `putGrown`: utils/quickAddSmiles `groupTyped`, `putDownGroup`); a conversation's `change grow` is the same
  * call (`grow`, conversation/grow), so the two cannot come apart.
  */
-import { groupFormula, resolve, ringReading, RING_LEAST, RING_MOST, type Reading } from "../chem/resolve";
+import { groupFormula, resolve, ringReading, RING_LEAST, RING_MOST, spiroReading, type Reading } from "../chem/resolve";
+import { wordNoFormula } from "../../../../lib/chem/compoundNames";
+import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
+import { nameAlone } from "../../../../lib/chem/labelOnBonds";
 import { structureFormula, type GroupStructure } from "../../../../lib/chem/ligands";
-import { joinRefused, ringOnAtom, ringOnBond, type RingJoined } from "./ringBySize";
+import { joinRefused, ringOnAtom, ringOnBond, ringThroughAtom, type RingJoined } from "./ringBySize";
+import { ringGraph } from "./ringsByHand";
 import type { EditorState, Model } from "../store/types";
 
 type Pt = { x: number; y: number };
@@ -36,29 +40,69 @@ export type Grown = { ok: true; reading: GroupReading; edit: GrowEdit } | { ok: 
 /** Why a group put on a bond is refused, where it is not a ring. */
 export const ONLY_RINGS_FUSE = "only a ring is fused on a bond";
 
+/** Why a ring an atom is itself in is refused on a bond. */
+export const SPIRO_ON_AN_ATOM = "a spiro ring goes on an atom";
+
+/** Why a ring is refused where it would lie on an atom drawn wherever it went. */
+export const NO_PLACE = "there is no free place for it here";
+
 /** The name of the step to undo a ring typed makes (any other group's: ../document `GROUP_STEP`). */
 export const RING_STEP = "draw ring";
 
 /**
  * The group a text typed is, as it is put `on` an atom, a bond or a point: a ring's size, the cycloalkyl on an atom, the cycloalkane
- * fused on a bond or on its own (chem/resolve `ringReading`); else, on an atom, a group read as an R group is (chem/resolve,
- * `"group"`) - an element's symbol the atom it names, joined by one bond (C, methyl; Cl) - and on a bond or at a point, the same but
+ * fused on a bond or on its own (chem/resolve `ringReading`); "spiro 5", the ring the atom is itself in (`spiroReading`), said to be
+ * spiro only where that atom is in a ring already (`inRing`: `inRingAlready`); else, on an atom, a group read as an R group is (chem/resolve, `"group"`) - an element's symbol the atom it names, joined by one bond (C, methyl; Cl) - and on a bond or at a point, the same but
  * an element's symbol, only where the text reads as no molecule (`others`): at a point, drawn whole, an H where its bond out was (Ph,
- * benzene), by its label and formula - a group's name is not the molecule's. Why a SMILES with a "*" cannot be read, wherever it is
- * typed (`problem`); none for any other text.
+ * benzene; TES, triethylsilane), by its label and formula - a group's name is not the molecule's -, or the compound its short name means
+ * alone, by its own name (lib/chem/labelOnBonds `nameAlone`: TMS, tetramethylsilane). None there for a group bonded by an
+ * atom that has the charge written in it - NMe3+, N2+, NMe3+ Cl- -: with no bond that atom would have an electron unpaired that nobody
+ * wrote, and with an H it is another ion; such a text is words there (./wordsTyped). Why a SMILES with a "*" cannot be read, wherever it is
+ * typed (`problem`); none for any other text, nor for one that reads as a molecule all the same.
  */
-export function groupRead(text: string, on: GrowsOn, others: boolean): GroupReading | { problem: string } | null {
+export function groupRead(text: string, on: GrowsOn, others: boolean, inRing: () => boolean): GroupReading | { problem: string } | null {
   const ring = ringReading(text, on === "atom" ? "group" : "molecule");
   if (ring) return ring;
+  const spiro = on === "point" ? null : spiroReading(text, on === "bond" || inRing());
+  if (spiro) return spiro;
   const { readings, problem } = resolve(text, "group");
   const [r] = readings;
-  if (!r) return text.normalize("NFKC").includes("*") ? { problem: problem! } : null;
+  // (a formula's star is Cp*'s - [Cp*RhCl2]2 -, no place to join: a molecule the text reads as is that)
+  if (!r) return !others && text.normalize("NFKC").includes("*") ? { problem: problem! } : null;
   // (an element's symbol is a group only on an atom - C, methyl; alone it is a SMILES, read as before)
   if (on !== "atom" && (others || r.as === "element")) return null;
+  // (nor is a word a group on its own, letter by letter - no, bath, some: lib/chem/compoundNames)
+  if (on !== "atom" && r.as === "label" && wordNoFormula(text, r.label)) return null;
   const g = r.as === "element" ? elementGroup(r) : r;
-  if (on !== "point" || g.as === "ring") return g;
-  const whole: GroupStructure = { ...g.group, attach: [] };
+  if (on !== "point" || g.as === "ring" || g.as === "peptide") return g;
+  const compound = g.as === "label" ? nameAlone(g.label) : null;
+  const whole = compound ? compound.group : wholeAtPoint(g.group, g.as === "smiles");
+  if (!whole) return null;
+  if (compound) return { typed: g.typed, as: g.as, label: g.label, group: whole, formula: structureFormula(whole), name: compound.name };
   return { typed: g.typed, as: g.as, label: g.label, group: whole, formula: structureFormula(whole) };
+}
+
+/**
+ * A group drawn whole: an H where its bond out was, on an atom whose H are counted for it as on any other. Null where that atom has a
+ * charge and no room for one as it is written - NMe3+ - but of a SMILES (`smiles`), whose "*" says there is something.
+ */
+function wholeAtPoint(group: GroupStructure, smiles: boolean): GroupStructure | null {
+  const at = new Set(group.attach.filter((_, k) => !group.lends?.[k]));
+  if (!smiles && group.atoms.some((a, i) => at.has(i) && a.charge && a.hs != null)) return null;
+  return { ...group, atoms: group.atoms.map((a, i) => (at.has(i) && a.hs != null ? { ...a, hs: a.hs + 1 } : a)), attach: [] };
+}
+
+/** What else a text typed on an atom may be there, after its first reading (`groupRead`): Cys bonded by its C=O, and SCy (chem/resolve). */
+export const groupsBeside = (text: string, on: GrowsOn): Reading[] => (on === "atom" ? resolve(text, "group").readings.slice(1) : []);
+
+/** Whether what a group is put on is an atom in a ring already (./ringsByHand `ringGraph`): a ring with that atom in it is then spiro. */
+export function inRingAlready(drawing: Model, on: GrowOn | { at: Pt }): boolean {
+  return "atom" in on && ringGraph(drawing.atoms, drawing.bonds).ringsHolding(on.atom).length > 0;
+}
+
+/** What else a ring's size typed on an atom may mean, offered after the ring joined by a bond (`groupRead`): the ring of that size the atom is itself in, named by whether the atom is in a ring already (`inRing`). None for any other reading. */
+export function spiroBeside(r: GroupReading, on: GrowsOn, inRing: () => boolean): GroupReading | null {
+  return on === "atom" && r.as === "ring" && !r.spiro ? spiroReading(r.typed, inRing()) : null;
 }
 
 /** An element's symbol read as a group: that element's one atom, joined by its one bond - labelled as typed (OH), its formula a group's (C, CH3). */
@@ -69,23 +113,37 @@ function elementGroup(r: Extract<Reading, { as: "element" }>): Exclude<Reading, 
 
 /**
  * The group read `r` grown `on` an atom or a bond of `drawing`: the edit, or why not. A ring on an atom, joined by a new bond where
- * there is room (./ringBySize `ringOnAtom`); on a bond, fused on it (`ringOnBond`); any other group on an atom, joined to it by a
+ * there is room (./ringBySize `ringOnAtom`), or with the atom in it (`ringThroughAtom`: two new bonds of the atom's, refused where it
+ * has room for one or none, and on a bond); on a bond, fused on it (`ringOnBond`); refused where it would lie on an atom drawn
+ * wherever it went (`NO_PLACE`), for it is joined to nothing but what it is put on; any other group on an atom, joined to it by a
  * new single bond (store `joinGroup`), and on a bond refused (`ONLY_RINGS_FUSE`). Refused too where an atom drawn already that a new
  * bond goes to has no room for it (`joinRefused`: a carbon of four bonds, an O of two, a label for a group already bonded). None
  * where the atom - or the bond a ring goes on - is not drawn: nothing there to refuse, and nothing drawn.
  */
 export function grownBy(drawing: Model, on: GrowOn, r: Reading): Grown | null {
   const g = r.as === "element" ? elementGroup(r) : r;
-  if (g.as === "ring") {
-    const ring = "bond" in on ? ringOnBond(drawing, on.bond, g.size, on.pointer) : ringOnAtom(drawing, on.atom, g.size);
-    if (!ring) return null;
-    const why = joinRefused(drawing, ring);
-    return why ? { ok: false, why, reading: g } : { ok: true, reading: g, edit: { ring } };
-  }
-  if ("bond" in on) return { ok: false, why: ONLY_RINGS_FUSE, reading: g };
-  if (!drawing.atoms.some((a) => a.id === on.atom)) return null;
-  const why = joinRefused(drawing, { atoms: [{ x: 0, y: 0 }], bonds: [{ a: { id: on.atom }, b: { new: 0 } }] });
-  return why ? { ok: false, why, reading: g } : { ok: true, reading: g, edit: { atom: on.atom, group: g.group } };
+  const refused = (why: string): Grown => ({ ok: false, why, reading: g });
+  if ("bond" in on && g.as !== "ring") return refused(ONLY_RINGS_FUSE);
+  if (g.as === "ring" && g.spiro) return "bond" in on ? refused(SPIRO_ON_AN_ATOM) : spiroGrown(drawing, on.atom, g);
+  if ("bond" in on ? !drawing.bonds.some((b) => b.id === on.bond) : !drawing.atoms.some((a) => a.id === on.atom)) return null;
+  // (one new bond out of the atom, to an atom of its own: what anything joined to it takes)
+  const noRoom = "atom" in on ? joinRefused(drawing, { atoms: [{ x: 0, y: 0 }], bonds: [{ a: { id: on.atom }, b: { new: 0 } }] }) : null;
+  if (noRoom) return refused(noRoom);
+  if (g.as !== "ring") return "atom" in on ? { ok: true, reading: g, edit: { atom: on.atom, group: g.group } } : null;
+  const ring = "bond" in on ? ringOnBond(drawing, on.bond, g.size, on.pointer) : ringOnAtom(drawing, on.atom, g.size);
+  if (!ring) return refused(NO_PLACE);
+  const why = joinRefused(drawing, ring);
+  return why ? refused(why) : { ok: true, reading: g, edit: { ring } };
+}
+
+/** The ring `g` with the atom `atom` in it (./ringBySize `ringThroughAtom`): the edit, or why not - the atom has no room for two more bonds, whatever the page has; else the page has none for the ring. */
+function spiroGrown(drawing: Model, atom: number, g: GroupReading & { as: "ring" }): Grown | null {
+  if (!drawing.atoms.some((a) => a.id === atom)) return null;
+  const id = { id: atom };
+  const why = joinRefused(drawing, { atoms: [{ x: 0, y: 0 }, { x: 0, y: 0 }], bonds: [{ a: id, b: { new: 0 } }, { a: id, b: { new: 1 } }] });
+  if (why) return { ok: false, why, reading: g };
+  const ring = ringThroughAtom(drawing, atom, g.size);
+  return ring ? { ok: true, reading: g, edit: { ring } } : { ok: false, why: NO_PLACE, reading: g };
 }
 
 /**
@@ -94,9 +152,12 @@ export function grownBy(drawing: Model, on: GrowOn, r: Reading): Grown | null {
  * any group but a ring (`ONLY_RINGS_FUSE`); an atom with no room; an atom or bond not drawn.
  */
 export function grow(drawing: Model, on: GrowOn, text: string): Grown {
-  const read = groupRead(text, "atom" in on ? "atom" : "bond", false);
-  if (read && "problem" in read) return { ok: false, why: read.problem };
+  const read = groupRead(text, "atom" in on ? "atom" : "bond", false, () => inRingAlready(drawing, on));
+  if (read && "problem" in read) return { ok: false, why: formulaNotReadSaid(text)?.said ?? read.problem };
   if (!read) return { ok: false, why: noGroupSaid(text) };
+  // (one of two, and nobody here to choose: asked for)
+  const { asks } = resolve(text, "group");
+  if (asks && "atom" in on) return { ok: false, why: asks };
   return grownBy(drawing, on, read) ?? { ok: false, why: "atom" in on ? NO_ATOM : NO_BOND, reading: read };
 }
 
@@ -107,7 +168,8 @@ export const NO_BOND = "There is no such bond";
 /** Why a text read as no group to grow is none: a whole number out of a ring's sizes; an element's symbol on a bond, no ring; else the reader's own words. */
 function noGroupSaid(text: string): string {
   const typed = text.normalize("NFKC").trim();
-  if (/^\d+$/.test(typed)) return `A ring's size is a whole number from ${RING_LEAST} to ${RING_MOST}, not ${typed}`;
+  const size = /^(?:spiro\s*)?(\d+)$/i.exec(typed)?.[1];
+  if (size) return `A ring's size is a whole number from ${RING_LEAST} to ${RING_MOST}, not ${size}`;
   const { readings, problem } = resolve(text, "group");
   return readings.length ? ONLY_RINGS_FUSE : (problem ?? `"${typed}" is not a group, an element or a SMILES with "*"`);
 }

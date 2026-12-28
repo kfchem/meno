@@ -8,11 +8,11 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Box } from "../../../../lib/figure/drawn";
 import { whenCalm } from "../../../../lib/core/calm";
-import { figuresHad, figuresOn, objectsHad } from "../../../../lib/pdf/figures";
+import { figuresHad, figuresOn, objectsHad, shapesAcross } from "../../../../lib/pdf/figures";
 import type { PdfStructurePick } from "../store/types";
 import { textHad } from "../../../../lib/pdf/text";
 import type { CompoundLabel, PageStructure } from "./pageStructures";
-import { labelsRead, type PageLabels } from "./compoundIndex";
+import { labelsRead, wideRead, type PageLabels } from "./compoundIndex";
 import { figureReadOff } from "./structuresOff";
 import type { FigurePngJob, FigureStructures } from "./structuresRead";
 import { boxPicture } from "../../../../lib/pdf/reader";
@@ -73,7 +73,7 @@ export function figureStructuresHad(sha256: string, page: number, figures: reado
       .then((figure) => {
         had.set(key, figure);
         // (its compounds' numbers, for the PDF's index of them: ./compoundIndex)
-        labelsRead(sha256, page, figures[k], figure.labels, !!(figure.picture || figure.traced));
+        labelsRead(sha256, page, figures[k], labelsDrawn(figure), !!(figure.picture || figure.traced));
         came();
         for (const c of told.get(key) ?? []) c();
         told.delete(key);
@@ -143,6 +143,31 @@ export function figureStructuresOn(sha256: string, page: number, figures: readon
   return new Promise((done) => (waiting.get(key) ?? waiting.set(key, []).get(key)!).push(done));
 }
 
+/** How much of a shape across the page a drawing in it spans, at the least, to be what the shape is; and the most of it one of its bonds is long - a frame's side is all of it. */
+const SPANS = 0.9;
+const BOND_MOST = 0.1;
+
+/** How many shapes left out of a page's `figures` as grounds across it (lib/pdf/figures `shapesAcross`) are drawings: read as a structure from edge to edge, of many short bonds. */
+async function wideDrawings(sha256: string, page: number, figures: readonly Box[]): Promise<number> {
+  const objects = objectsHad(sha256, page);
+  if (!objects || !isTauri()) return 0;
+  let n = 0;
+  for (const box of shapesAcross(objects, figures)) {
+    const wide = box[2] - box[0];
+    const read = await invoke<ArrayBuffer>("pdf_figure_raw", { sha: sha256, page, box })
+      .then((drawn) => figureReadOff({ objects, text: textHad(sha256, page), figures: [box], k: 0, drawn, sha256, page, known: systemGlyphs() }, false))
+      .catch(() => null);
+    if (read?.structures.some((s) => "model" in s.read && s.box[2] - s.box[0] >= SPANS * wide && s.bonds.every(([p, q]) => Math.hypot(p.x - q.x, p.y - q.y) <= BOND_MOST * wide))) n++;
+  }
+  return n;
+}
+
+/** A figure's numbers, each with where its structure is drawn: what the PDF's order of them goes by (./downAndAcross). */
+const labelsDrawn = (read: Pick<FigureStructures, "labels" | "structures">): CompoundLabel[] => read.labels.map((l) => {
+    const drawn = read.structures.find((s) => s.key === l.key)?.box;
+    return drawn ? { ...l, drawn } : l;
+  });
+
 /** A PDF's pages read for their compounds' numbers, as the column reads them (./compoundIndex `indexPdf`): each page's figures, read ahead, and each figure's structures. */
 export const pdfPageLabels =
   (sha256: string): PageLabels =>
@@ -152,7 +177,8 @@ export const pdfPageLabels =
     for (let k = 0; k < figures.length; k++) {
       const read = await figureStructuresOn(sha256, page, figures, k);
       if (!read) return null;
-      out.push({ figure: figures[k], labels: read.labels, ...(read.picture || read.traced ? { picture: true } : {}) });
+      out.push({ figure: figures[k], labels: labelsDrawn(read), ...(read.picture || read.traced ? { picture: true } : {}) });
     }
+    wideRead(sha256, page, await wideDrawings(sha256, page, figures));
     return out;
   };

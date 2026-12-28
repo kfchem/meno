@@ -68,6 +68,18 @@ describe("a letter typed with a selection on the page", () => {
     expect(labelBegunOnSelection(st(), b, { x: 1.5, y: 0.9 })).toEqual({ id: b });
   });
 
+  it("all of a molecule selected but the H on a wedge of it: the molecule is whole, and no label begun", () => {
+    const { doc, st } = drawn();
+    const [a, b, c] = ethanol(st);
+    const h = st().addAtom(1.5, 2.4, "H");
+    st().addBond(b, h);
+    const wedge = doc.getState().model.bonds.find((x) => x.b === h)!;
+    doc.edit("wedge", (d) => ({ ...d, model: { ...d.model, bonds: d.model.bonds.map((x) => (x.id === wedge.id ? { ...x, stereo: "up" as const } : x)) } }));
+    st().setSel({ atoms: new Set([a, b, c]), bonds: new Set(st().model.bonds.filter((x) => x.id !== wedge.id).map((x) => x.id)) });
+    expect(st().model.bonds).toHaveLength(3);
+    expect(labelBegunOnSelection(st(), null, { x: 9, y: 9 })).toBeNull();
+  });
+
   it("part of a molecule selected and the pointer on no atom: every atom selected", () => {
     const { st } = drawn();
     const [a, b] = ethanol(st);

@@ -11,6 +11,8 @@ import { endsDrag, movePress, startPress, type Press } from "../utils/press";
 import { editorModelOf, openedPlace, processFileContent, type ProcessedFileResult } from "../utils/io";
 import { isBlankDocument, schemeOf, type ImportedScheme, type WorkspaceDocument } from "../document";
 import { structureInDrop } from "../chem/fromClipboard";
+import { putPointed } from "../utils/arrivalView";
+import { putPdfs, putPictures, putSheets } from "../utils/putRows";
 import { centredAt } from "../utils/copyPaste";
 import { isWorkspaceFile, readKept, readWorkspace } from "../utils/workspace";
 import { openWorkspacesFrom } from "../../../../lib/clipboard";
@@ -28,7 +30,8 @@ import { sayNoneTold } from "../../../views/openFile";
 import { anyKindById } from "../../../../lib/calc/catalog";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
-import { importedScheme as importedSchemeOf } from "../utils/freePlace";
+import { styleOf } from "../../../../lib/chem/style";
+import { drawnFoot, freeRoomFor, importedScheme as importedSchemeOf } from "../utils/freePlace";
 import { putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
@@ -342,7 +345,7 @@ export function useStructureEvents(
       stClick.hoveredPdf == null &&
       !heldOff
     )
-      stClick.clearSel();
+      stClick.letSelGo();
   };
 
   // What is being dragged is read as it comes over the drawing: by the time
@@ -408,7 +411,7 @@ export function useStructureEvents(
       const found =
         (reading && (await reading.catch(() => null))) || (await structureInDrop().catch(() => null));
       if (found?.atoms.length || found?.molecules3d?.length) {
-        store.getState().pasteModel(centredAt(found, at));
+        putPointed(store, found, at, "add structure");
         setImportError(null);
         return;
       }
@@ -422,7 +425,7 @@ export function useStructureEvents(
   const [framesAsked, setFramesAsked] = useState<{ at: { x: number; y: number } | null; words: ReturnType<typeof framesAskWords>; answer: (a: FramesAnswer | null) => void } | null>(null);
   const framesAnswer = useRef<((a: FramesAnswer | null) => void) | null>(null);
   /** Asked once for a drop or a paste; another asked meanwhile lets the one before go, nothing of it put down. */
-  const askFrames = (groups: number[][], at: { x: number; y: number } | null) =>
+  const askFrames = (groups: number[][], otherwise: string[], at: { x: number; y: number } | null) =>
     new Promise<FramesAnswer | null>((done) => {
       framesAnswer.current?.(null);
       const answer = (a: FramesAnswer | null) => {
@@ -434,7 +437,7 @@ export function useStructureEvents(
       framesAnswer.current = answer;
       // (the mark of a drop being read gives way to the question: what was dropped is read)
       setDropping(null);
-      setFramesAsked({ at, words: framesAskWords(groups), answer });
+      setFramesAsked({ at, words: framesAskWords(groups, otherwise), answer });
     });
 
   /**
@@ -464,7 +467,7 @@ export function useStructureEvents(
     if (read.kind === "pdf") {
       // (held where it can be: refused, named with why)
       const { held, refused } = await heldEach([read.file], async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) }));
-      if (held.length) store.getState().addPdfs(held, at);
+      if (held.length) putPdfs(store, held, at);
       if (refused) reportImportError("append", new Error(refused));
       else setImportError(null);
       return held.length > 0;
@@ -474,7 +477,7 @@ export function useStructureEvents(
       try {
         const held = await pictureToAdd(read.file.name, new Uint8Array(await read.file.arrayBuffer()));
         if (!held) throw new Error(`${read.file.name} is not a PNG or JPEG picture Meno can show.`);
-        store.getState().addPictures([held], at);
+        putPictures(store, [held], at);
         setImportError(null);
       } catch (e) {
         reportImportError("append", e);
@@ -488,14 +491,18 @@ export function useStructureEvents(
       setImportError(null);
       return true;
     }
-    // a text: held in the workspace, its sheet on the page where it was dropped, shown in its column
+    // a text: held in the workspace, its sheet on the page where it was dropped - or clear of what lies there -, shown in its column
     if (read.kind === "text") {
-      putTexts([read], at, again);
+      putTexts([read], at, again, free);
       return true;
     }
     // a record dropped: what it holds, beside what is drawn, selected
     if (read.kind === "record") {
-      store.getState().pasteModel(centredAt(read.drawn, at));
+      // (opened rather than dropped: in free space near the middle of the view, never in a conversation's frame)
+      const st = store.getState();
+      const style = styleOf(st.docStyle);
+      if (free) st.pasteModel(centredAt(read.drawn, freeRoomFor(st, drawnFoot(centredAt(read.drawn, at), at, style), at, style)), "add structure");
+      else putPointed(store, read.drawn, at, "add structure");
       setImportError(null);
       return true;
     }
@@ -505,7 +512,7 @@ export function useStructureEvents(
     }
     try {
       // (opened rather than dropped: in free space near the middle of the view)
-      putStructure(store.getState(), read.result, at, !!free);
+      putStructure(store.getState(), read.result, at, free ? "opened" : false);
       setImportError(null);
       return true;
     } catch (err) {
@@ -514,13 +521,15 @@ export function useStructureEvents(
     }
   };
 
-  /** Texts held in the workspace, their sheets on the page about `at`, the last shown in its column - and said where no plugin added tells what they are. */
-  const putTexts = (texts: Extract<FileRead, { kind: "text" }>[], at: { x: number; y: number }, again?: () => void) => {
+  /** Texts held in the workspace, their sheets on the page about `at`, in clear room there (utils/putRows `putSheets`; `opened`: `at` the middle of the view), the last shown in its column - and said where no plugin added tells what they are. */
+  const putTexts = (texts: Extract<FileRead, { kind: "text" }>[], at: { x: number; y: number }, again?: () => void, opened = false) => {
     if (!texts.length) return;
-    store.getState().addTexts(texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) })), at);
+    const held = texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) }));
+    putSheets(store, held, at, opened);
     setImportError(null);
     // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
-    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, texts.find((t) => t.file.name === name)?.head ?? ""));
+    const headOf = (name: string) => texts.find((t) => t.file.name === name)?.head ?? "";
+    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, headOf(name)), headOf);
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */
@@ -529,7 +538,7 @@ export function useStructureEvents(
       // (read again, where a plugin added tells what they are: those texts alone, not the whole drop)
       texts: (texts) => putTexts(texts, at, again && (() => void openFilesAt(texts.map((t) => t.file), at))),
       failed: (failed) => (failed.length ? reportImportError("append", new Error(failed.join(" "))) : setImportError(null)),
-      ask: (groups) => askFrames(groups, askedAt),
+      ask: (groups, otherwise) => askFrames(groups, otherwise, askedAt),
     });
 
   const dismissImportError = () => setImportError(null);
@@ -561,16 +570,17 @@ export function useStructureEvents(
     return { x: (cam?.position.x ?? 0) - (cam?.zoom ? cover / 2 / cam.zoom : 0), y: cam?.position.y ?? 0 };
   };
   /** Where a paste goes: the pointer, over the drawing; else the middle of the view. */
-  const pasteTarget = () => {
-    const p = pointerRef.current && clientToWorld(pointerRef.current.x, pointerRef.current.y);
-    return p ?? viewMiddle();
-  };
+  const underPointer = () => (pointerRef.current ? clientToWorld(pointerRef.current.x, pointerRef.current.y) : null);
+  const pasteTarget = () => underPointer() ?? viewMiddle();
+  /** Whether the pointer is over the drawing, so that a paste goes where the person points. */
+  const pointed = () => !!underPointer();
 
   return {
     camRef,
     domRef,
     clientToWorld,
     pasteTarget,
+    pointed,
     viewMiddle,
     handleDoubleClick,
     handleWrapperMouseMove,

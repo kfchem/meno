@@ -1,0 +1,31 @@
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { useInFront } from "../layouts/inFront";
+import { escapeLeft } from "./keys";
+
+/**
+ * A card over the canvas answering Escape (`answer`) while its tab is in
+ * front: not one a control in it has had, closing a list of its own; and
+ * taken, so that nothing behind the card answers it too.
+ *
+ * It listens once, for as long as it is there. The same key also has the
+ * canvas let go of what is chosen, which draws the card anew before the key
+ * comes to it: a listener put on anew then, for an `answer` made anew,
+ * would come after the key had gone by, and the card would stay.
+ */
+export function useCardEscape(answer: () => void): void {
+  const inFront = useInFront();
+  const now = useRef(answer);
+  useLayoutEffect(() => {
+    now.current = answer;
+  });
+  useEffect(() => {
+    if (!inFront) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!escapeLeft(e)) return;
+      e.preventDefault();
+      now.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inFront]);
+}

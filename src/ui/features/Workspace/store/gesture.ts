@@ -3,7 +3,7 @@ import type { EditorState } from "./types";
 /**
  * Whether a gesture is under way on the page - a bond or a chain drawn,
  * dragged or traced; a shape, an arrow, an electron-pushing arrow or a
- * stroke of ink being drawn; atoms or the selection moved; a box or a
+ * stroke of ink being drawn; an orbital or a table carried from Quick Add; atoms or the selection moved; a box or a
  * lasso drawn; a wire led; any press held in a drag - a handle's resize, a
  * molecule in 3D turned or moved, a measurement's value set. Undo then
  * lets the gesture go, as Escape does, and undoes nothing more (the
@@ -14,6 +14,8 @@ export function gestureUnderWay(s: EditorState): boolean {
   return (
     s.extend.active ||
     s.shapeDraft != null ||
+    s.orbitalDraft != null ||
+    s.tableDraft != null ||
     s.arrowDraft != null ||
     s.inkDraft != null ||
     (s.pushDraw != null && s.pushDraw.from != null) ||
@@ -24,14 +26,67 @@ export function gestureUnderWay(s: EditorState): boolean {
   );
 }
 
+const NONE: EditorState["hovered"] = { atomId: null, bondId: null };
+/** The atom or bond lit under the pointer: none while brackets from Quick Add come along over it - they show where they go (components/bracketsFrom). */
+export const hoveredLit = (s: EditorState): EditorState["hovered"] => (s.shapeDraft?.pair ? NONE : s.hovered);
+
 /**
  * Whether words are being typed on the page - an atom's label, or words on
- * the page (LabelTyping2D, CaptionTyping2D). Their field undoes the words
+ * the page, or what stands at brackets (LabelTyping2D, CaptionTyping2D,
+ * BracketWord2D). Their field undoes the words
  * typed, as a text field does (pageField); an undo come to the window from
  * anywhere else does nothing, never the document's under them.
  */
 export function wordsUnderWay(s: EditorState): boolean {
-  return s.labelEdit.active || s.captionEdit != null;
+  return s.labelEdit.active || s.captionEdit != null || s.bracketTyping != null;
+}
+
+/** How many things of the page are being carried by the pointer now, and who waits for the last of them to be let go. */
+let carried = 0;
+const waiting = new Set<() => void>();
+/**
+ * What is selected, a set, a step or a conversation taken up by the pointer
+ * and moving with it (utils/guiding `guideMove`): what it gives says it is
+ * let go. A drag of these is no gesture an undo lets go (`gestureUnderWay`),
+ * but what arrives by itself waits for it all the same (`onceFree`).
+ */
+export function carrying(): () => void {
+  let held = true;
+  carried++;
+  return () => {
+    if (!held) return;
+    held = false;
+    if (!--carried) for (const told of [...waiting]) told();
+  };
+}
+
+/**
+ * `put` run now - or, with a gesture or typing under way on the page, or something of it carried by the pointer, as soon as it has ended:
+ * what arrives by itself, a paste laid out, a compound looked up, goes on the page between two of the chemist's steps, never into one. What
+ * it gives lets it go.
+ */
+export function onceFree(page: { getState(): EditorState; subscribe(told: (now: EditorState) => void): () => void }, put: () => void): () => void {
+  const busy = (s: EditorState) => carried > 0 || gestureUnderWay(s) || wordsUnderWay(s);
+  if (!busy(page.getState())) {
+    put();
+    return () => {};
+  }
+  let waits = true;
+  const look = () => {
+    if (!waits || busy(page.getState())) return;
+    off();
+    put();
+  };
+  const unsubscribe = page.subscribe(look);
+  // (what was carried let go: looked at once all that the button coming up does is done)
+  const letGo = () => void setTimeout(look, 0);
+  waiting.add(letGo);
+  const off = () => {
+    waits = false;
+    waiting.delete(letGo);
+    unsubscribe();
+  };
+  return off;
 }
 
 /**
@@ -156,8 +211,8 @@ export function releaseHeldPresses(): void {
  * nor one lost as what held it left the page) - once the turn it is lost in
  * is over, no other element taking it and the pointer not seen with the
  * button still down first. A `pointercancel` ends a press as its own.
- * Heard on the window in the capture phase, before any
- * other listener there but the one that says whose a touch is
+ * Heard on the window in the capture phase, before any other listener there
+ * but those that say whose a touch is and which button a press is
  * (releasesFirst): the sign reaches the page only once the press has ended.
  * What it gives takes the watch away.
  */

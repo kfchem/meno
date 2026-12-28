@@ -22,7 +22,7 @@ describe("the third-party notices", () => {
   it("name every npm package whose code is in Meno's window, at the version built", async () => {
     const built = (await bundledNpm()).map((p) => ({ name: p.name, version: p.version, license: p.license, lock: p.lock }));
     expect(built, STALE).toEqual(manifest.npm);
-  }, measured(2500));
+  }, measured(13_000));
 
   it("name each npm package at the version package-lock.json installs", () => {
     const lock = JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8")).packages;

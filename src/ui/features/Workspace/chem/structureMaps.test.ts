@@ -277,6 +277,14 @@ describe("the guards of an atom map between structures", () => {
     expect(m2.atomNumbers).toBeUndefined();
     expect(again.molecules3d!.find((m) => m.id === 1)!.atoms.every((a) => (a.map ?? 0) > 0)).toBe(true);
   });
+
+  it("puts none on the molecules of an arrow with several heads, whose map is not shown", () => {
+    const { doc, kept } = page();
+    const map = { ...kept, shown: true };
+    const branches = [{ leaves: 1 / 3, to: { along: 1, across: -7 } }];
+    expect(numbers3d([{ map }], doc.molecules3d!, doc.model).numbers.size).toBe(2);
+    expect(numbers3d([{ map, branches }], doc.molecules3d!, doc.model).numbers.size).toBe(0);
+  });
 });
 
 describe("a partial atom map", () => {

@@ -10,43 +10,23 @@ import { SolidsNotDrawn } from "../../../../lib/chem/layout2d";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { learnPrinting, NOT_ALLOWED, printDpi, releasePicture, showPageToPrinter } from "../../../../lib/pdf/print";
 import { boxPicture } from "../../../../lib/pdf/reader";
-import { pictureBytes } from "../../../../lib/picture/held";
 import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
-import { textures } from "../components/pictureTextures";
-import { seenDrawingSvg } from "../fileActions";
+import { seenDrawingSvgs } from "../fileActions";
 import type { EditorStore } from "../store";
-import type { EditorState, PictureItem } from "../store/types";
-import { paperPt } from "./printFrames";
-import { frameContents, printPage, type PageDeps } from "./printPage";
-
-/** A film's frame as it shows on the page now, as a PNG: none where it is not on the page, or lies on a transparent background (its alpha is drawn by the page, not by its video). */
-async function filmFrame(p: PictureItem): Promise<Uint8Array | null> {
-  const video = textures.get(p.sha256)?.video;
-  if (p.matte || !video || !video.videoWidth || !video.videoHeight) return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  ctx.drawImage(video, 0, 0);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-  return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
-}
+import type { EditorState } from "../store/types";
+import { couldNotBeRead, onPageAlone, pictureShown } from "../utils/pictureShown";
+import { framePt } from "./printFrames";
+import { notDrawnOn } from "./notDrawn";
+import { sayNotIn } from "./notInSaid";
+import { frameContents, printPage, type PageDeps, type PrintPage } from "./printPage";
 
 /** What the print document is made with in the app: the page as it is, and each address it holds kept in `held`. */
-function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): PageDeps {
+export function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): PageDeps {
   return {
-    drawing: (part, dpi) => seenDrawingSvg(part, st, style, true, dpi),
+    drawing: (part, dpi) => seenDrawingSvgs(part, st, style, true, dpi),
     allowed: learnPrinting,
     pdfPage: async (sha256, page, size, printing) => (await boxPicture(sha256, page, [0, 0, size[0], size[1]], printDpi(printing, size))).png,
-    picture: async (p) => {
-      if (p.media === "video/mp4") {
-        const png = await filmFrame(p);
-        return png ? { bytes: png, media: "image/png" } : null;
-      }
-      const bytes = pictureBytes(p.sha256);
-      return bytes ? { bytes, media: p.media } : null;
-    },
+    picture: pictureShown,
     hold: (bytes, media) => {
       const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: media }));
       held.push(url);
@@ -55,11 +35,27 @@ function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): PageDep
   };
 }
 
-/** Said where the print was made without a PDF that lay in the frame: its author does not allow printing it. */
-export const refusedSaid = (names: readonly string[]) => `${names.length === 1 ? `${names[0]} was` : `${names.join(", ")} were`} left out of the print: ${NOT_ALLOWED.charAt(0).toLowerCase()}${NOT_ALLOWED.slice(1)}.`;
+/** What is said to be not in the print, as of an SVG (utils/pictureShown `notInSvg`): what lies in the frame that a print has no drawing of (./notDrawn: `undrawn`), the PDFs whose authors do not allow printing, by name, and the pictures whose image cannot be had (`PrintPage.missing`: "a picture", "2 films"). Null where nothing is. */
+export function leftOutOfPrint({ undrawn = [], refused, missing }: Pick<PrintPage, "refused" | "missing"> & { undrawn?: readonly string[] }): string | null {
+  const said = refused.map((name) => `${name}: ${NOT_ALLOWED.charAt(0).toLowerCase()}${NOT_ALLOWED.slice(1)}.`);
+  return [onPageAlone(undrawn), ...said, ...(missing.length ? [couldNotBeRead(missing)] : [])].filter(Boolean).join(" ") || null;
+}
 
-/** Prints a print frame, by its id: the system's dialog on its paper; `say` told what was left out, or why it could not be printed. */
-export function usePrintFrame(store: EditorStore, say: (words: string) => void): (id: number) => Promise<void> {
+/** Whether the print frame `id` is on the page still, and in it something a print has no drawing of (`undrawn`), or on the page one of the PDFs and pictures it was made `without`. */
+function stillThere(id: number, undrawn: boolean, without: ReadonlySet<number>): (st: EditorState) => boolean {
+  let [seen, there] = [null as EditorState | null, true];
+  return (st) => {
+    // (asked at every change of the store: looked at again only where the page's own lists are others)
+    if (seen && LISTS.every((k) => seen![k] === st[k])) return there;
+    seen = st;
+    const f = st.slides.find((x) => x.id === id);
+    return (there = !!f && ((undrawn && notDrawnOn(st, f).length > 0) || [...st.pdfs, ...st.pictures].some((p) => without.has(p.id))));
+  };
+}
+const LISTS = ["slides", "texts", "conversations", "sets", "steps", "wires", "pdfs", "pictures"] as const;
+
+/** Prints a print frame, by its id: the system's dialog on its paper; what is not in it said in a notice, as of an SVG - which stays, the dialog lying over the window meanwhile, with the workspace the frame is in, by its `tab`, until what it speaks of is gone - and `say` told why it could not be printed. */
+export function usePrintFrame(store: EditorStore, tab: string, say: (words: string) => void, works?: () => void): (id: number) => Promise<void> {
   const busy = useRef(false);
   return useCallback(
     async (id: number) => {
@@ -74,8 +70,11 @@ export function usePrintFrame(store: EditorStore, say: (words: string) => void):
         // (the faces whose letters its words carry, ready to be cut)
         await embeddableFacesReady();
         const page = await printPage(frameContents(st, f, style), f, pageDeps(st, style, held));
-        if (page.refused.length) say(refusedSaid(page.refused));
-        await showPageToPrinter(page.svg, paperPt(f.paper));
+        const undrawn = notDrawnOn(st, f);
+        const left = leftOutOfPrint({ ...page, undrawn });
+        sayNotIn("Not in the print", left, { stays: true, of: tab, while: { store, there: stillThere(id, undrawn.length > 0, new Set(page.without)) } });
+        await showPageToPrinter(page.svg, framePt({ ...f, paper: f.paper }));
+        works?.();
       } catch (e) {
         say(e instanceof SolidsNotDrawn ? "Printing failed: the molecules in 3D could not be drawn." : `Printing failed: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
@@ -84,6 +83,6 @@ export function usePrintFrame(store: EditorStore, say: (words: string) => void):
         busy.current = false;
       }
     },
-    [store, say],
+    [store, tab, say, works],
   );
 }

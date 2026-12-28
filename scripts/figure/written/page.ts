@@ -5,7 +5,7 @@
  * rasters each onto the screen's own pixels, and measures where it and the
  * page part.
  */
-import { seenDrawingSvg } from "../../../src/ui/features/Workspace/fileActions";
+import { seenDrawingSvg, seenDrawingSvgs } from "../../../src/ui/features/Workspace/fileActions";
 import { pictureItems, rasterFrame } from "../../../src/ui/features/Workspace/picture";
 import { frameContents, paperSvg } from "../../../src/ui/features/Workspace/presenting/printPage";
 import { partTaken } from "../../../src/ui/features/Workspace/utils/partTaken";
@@ -15,9 +15,9 @@ import type { Drawn } from "../../../src/ui/features/Workspace/store/types";
 import { styleOf, STYLE_PRESETS } from "../../../src/lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../src/lib/chem/acs";
 import { readKerning } from "../../../src/lib/chem/kerning";
-import { readGlyphs, registerGlyphs } from "../../../src/lib/chem/labelFonts";
+import { readGlyphs, registerCut, registerGlyphs } from "../../../src/lib/chem/labelFonts";
 import { embeddableFacesReady } from "../../../src/ui/fonts/embeddableFaces";
-import { typefaceRead, useLabelFonts } from "../../../src/ui/fonts/typefaces";
+import { cutName, cutRead, typefaceRead, useLabelFonts } from "../../../src/ui/fonts/typefaces";
 import { gdiToSvg, plusToSvg } from "./emfToSvg";
 import { PAGES } from "./pages";
 
@@ -46,15 +46,20 @@ function canvasParts(): { store: EditorStore; camera: any; canvas: HTMLCanvasEle
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** The system's typefaces made ready as the app has them: a browser cannot read them by itself, and the page would draw its default instead. */
-export async function useFonts(files: Record<string, string>) {
+/** The system's typefaces, each with its own bold, italic and bold italic, made ready as the app has them: a browser cannot read them by itself, and the page would draw its default instead. */
+export async function useFonts(files: { family: string; bold: boolean; italic: boolean; data: string }[]) {
   const { parse } = await import("opentype.js/dist/opentype.mjs");
-  for (const [family, data] of Object.entries(files)) {
-    await typefaceRead(family);
+  for (const { family, bold, italic, data } of files) {
+    const as = bold || italic ? { bold, italic } : null;
+    // (looked for and not found first, so that nothing looks again and says so over what is handed in here)
+    await (as ? cutRead(family, as) : typefaceRead(family));
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer;
-    registerGlyphs(family, readGlyphs(parse(bytes, { lowMemory: true }), readKerning(bytes)));
+    const letters = readGlyphs(parse(bytes, { lowMemory: true }), readKerning(bytes));
+    if (as) registerCut(family, as, letters);
+    else registerGlyphs(family, letters);
+    const name = as ? cutName(family, as) : family;
     const url = URL.createObjectURL(new Blob([bytes], { type: "font/ttf" }));
-    useLabelFonts.setState((s) => ({ version: s.version + 1, state: { ...s.state, [family]: "ready" }, urls: { ...s.urls, [family]: url } }));
+    useLabelFonts.setState((s) => ({ version: s.version + 1, state: { ...s.state, [name]: "ready" }, urls: { ...s.urls, [name]: url } }));
   }
 }
 
@@ -182,10 +187,10 @@ export async function written(v: View) {
   // the print frame's document: a frame as large as what the screen shows, round all of it
   const f = { x: v.x0 + v.W / v.z / 2, y: -(v.y0 + v.H / v.z / 2), w: v.W / v.z, h: v.H / v.z };
   const contents = frameContents(st, f, style);
-  const drawing = contents.part ? await seenDrawingSvg(contents.part, st, style, true, 300) : null;
+  const drawing = contents.part ? await seenDrawingSvgs(contents.part, st, style, true, 300) : [];
   const ptPerUnit = style.bondLengthPt / NOMINAL_BOND_LENGTH;
   const paper = { width: f.w * ptPerUnit, height: f.h * ptPerUnit };
-  const print = paperSvg(f, [], drawing).replace(/ width="[^"]+pt"/, ` width="${paper.width}pt"`).replace(/ height="[^"]+pt"/, ` height="${paper.height}pt"`);
+  const print = paperSvg(f, drawing.map((d) => d.svg)).replace(/ width="[^"]+pt"/, ` width="${paper.width}pt"`).replace(/ height="[^"]+pt"/, ` height="${paper.height}pt"`);
   return { out, notes, print, paper, svg };
 }
 

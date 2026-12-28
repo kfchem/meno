@@ -71,6 +71,7 @@ fn copy_missing(from: &Path, to: &Path) -> (Vec<PathBuf>, Result<(), String>) {
 /// Whether `recorded` - a path Meno's list holds for the face `file` - is one Meno could have put there: exactly
 /// that face's file in this user's fonts folder `fonts`. Anything else the list may hold (another program's edit, a
 /// mistaken one) is never taken out. (Windows paths: the same letters in any case.)
+#[cfg(any(windows, test))]
 pub fn ours(recorded: &str, file: &str, fonts: &Path) -> bool {
     let expected = fonts.join(file).to_string_lossy().to_string();
     if cfg!(windows) {

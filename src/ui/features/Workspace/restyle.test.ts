@@ -7,7 +7,8 @@ import { connectStoreToDocument, createEditorStore } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { drawnSheetBox } from "./utils/textSheets";
 import { readWorkspace, workspaceText } from "./utils/workspace";
-import { bondPtOf, pointOfStyle, restyled, restyledDocument } from "./restyle";
+import { bondPtOf, pointOfStyle, restyled, restyledDocument, stillPoint } from "./restyle";
+import { zoomedAbout } from "./utils/viewRoom";
 
 const ACS = { preset: "acs1996", changes: {} };
 const RSC = { preset: "rsc", changes: {} };
@@ -67,45 +68,47 @@ function near(a: unknown, b: unknown): void {
 describe("a change of drawing style", () => {
   const k = bondPtOf(ACS) / bondPtOf(RSC);
 
-  it("keeps every page object's printed size and place, and structures' size in units, their middles moved", () => {
-    const was = page();
+  it("leaves a page with a scheme on it as it stands in units, so that all of it prints by one ratio: what is held in points by that ratio, a print frame as its paper", () => {
+    const was = { ...page(), slides: [...page().slides!, { id: 2, x: 10, y: 20, w: 100, h: 140, paper: { size: "a4" } }] } as WorkspaceDocument;
+    const k = 0.75;
     const now = restyled(was, k);
-    // (a point is 1.8 / bond pt units: what was w units at ACS prints w * 14.4 / 1.8 pt)
-    const pt = (units: number, style: typeof ACS) => (units * bondPtOf(style)) / NOMINAL_BOND_LENGTH;
-    expect(pt(now.slides![0].w, RSC)).toBeCloseTo(pt(was.slides![0].w, ACS), 9);
-    expect(pt(now.pictures![0].h, RSC)).toBeCloseTo(pt(was.pictures![0].h, ACS), 9);
-    expect(pt(now.pictures![0].x, RSC)).toBeCloseTo(pt(was.pictures![0].x, ACS), 9);
-    expect(now.pictures![0].turn).toBe(0.2);
-    expect(now.captions![0]).toMatchObject({ x: 5 * k, y: 8 * k, width: 24 * k, size: 12 });
-    expect(now.arrows![0]).toMatchObject({ x: 30 * k, length: 12 * k, angle: 0.3, corners: [{ along: 0.5, across: 2 * k }] });
-    // (its corners' radius and its line's width in points, kept)
-    expect(now.shapes![0]).toMatchObject({ x1: 5 * k, radius: 4, width: 2 });
-    expect(now.inks![0].strokes[0].points).toEqual([1 * k, 2 * k, 0.4, 3 * k, 4 * k, 0.6]);
-    expect(now.pdfs![0]).toMatchObject({ x: 60 * k, placed: [{ page: 0, x: 70 * k, y: 5 * k }], pages: [[612, 792]] });
-    // (a PDF's page prints at its own size before and after: 612 pt wide)
-    expect(pt(topSheet(was.pdfs![0]).w, ACS)).toBeCloseTo(612, 9);
-    expect(pt(topSheet(now.pdfs![0]).w, RSC)).toBeCloseTo(612, 9);
-    expect(now.texts![0].at).toEqual({ x: -40 * k, y: -40 * k });
-    expect(now.steps![0]).toMatchObject({ x: 100 * k, y: 0 });
-    // the ethane: its middle times k, its bond as long in units as before
-    const [a, b] = now.model.atoms;
-    expect((a.x + b.x) / 2).toBeCloseTo(10 * k, 9);
-    expect(b.x - a.x).toBeCloseTo(NOMINAL_BOND_LENGTH, 12);
-    // a lone atom moves as a structure of its own; a stack's records move as one
-    expect(now.model.atoms[2]).toMatchObject({ x: -20 * k, y: 5 * k });
-    const off = (i: number) => now.model.atoms[i].x - was.model.atoms[i].x;
-    expect(off(3)).toBeCloseTo((40 * k - 40), 9);
-    for (const i of [4, 5, 6]) expect(off(i)).toBeCloseTo(off(3), 12);
+    // (everything but the print frame and the rectangle's corners: the very same)
+    const { slides, shapes, ...rest } = now;
+    const { slides: wasSlides, shapes: wasShapes, ...wasRest } = was;
+    expect(rest).toEqual(wasRest);
+    expect(slides![0]).toBe(wasSlides![0]);
+    // (its paper as large in print - k times as many units - under the same middle of its top edge)
+    expect(slides![1]).toEqual({ ...wasSlides![1], x: 10, y: 20 + 70 - 52.5, w: 75, h: 105 });
+    // (its corners as round as it is large; its line as wide in print as was chosen)
+    expect(shapes![0]).toEqual({ ...wasShapes![0], radius: 4 / k });
   });
 
-  it("fits a workflow's set round what it holds, with the same room about it", () => {
-    const now = restyled(page(), k);
-    const [a, b] = now.model.atoms;
-    const set = now.sets![0];
-    // (before: atoms 9.1 to 10.9 across, the set 5 to 15 - 4.1 of room each side)
-    expect(set.x0).toBeCloseTo(a.x - 4.1, 9);
-    expect(set.x1).toBeCloseTo(b.x + 4.1, 9);
-    expect(set.y0).toBeCloseTo(-4, 9);
+  it("keeps the printed size and place of a page with nothing drawn on it: PDFs, pictures, texts, slides, handwriting, a conversation's frame", () => {
+    const { pdfs, pictures, texts, slides, inks } = page();
+    const was = { ...emptyWorkspaceDocument(), style: ACS, pdfs, pictures, texts, slides, inks, conversations: [{ id: 1, x0: 0, y0: 0, x1: 10, y1: 20, rights: "see", said: [], sent: [] }] } as unknown as WorkspaceDocument;
+    const k = 0.8;
+    const now = restyled(was, k);
+    expect(now.pdfs![0]).toMatchObject({ x: 60 * k, y: 0, point: POINT * k, placed: [{ page: 0, x: 70 * k, y: 5 * k }] });
+    expect(now.pictures![0]).toMatchObject({ x: -10 * k, y: 30 * k, w: 16 * k, h: 12 * k, turn: 0.2 });
+    expect(now.texts![0]).toMatchObject({ at: { x: -40 * k, y: -40 * k }, point: POINT * k });
+    expect(now.slides![0]).toMatchObject({ x: 0, y: 0, w: 160 * k, h: 90 * k });
+    expect(now.inks![0].strokes[0].points).toEqual([1 * k, 2 * k, 0.4, 3 * k, 4 * k, 0.6]);
+    expect(now.conversations![0]).toMatchObject({ x0: 0, y0: 0, x1: 10 * k, y1: 20 * k });
+    near(restyled(now, 1 / k), was);
+  });
+
+  it("holds the middle of the view still where a scheme is on the page, and all of it where nothing is drawn; back again on going back", () => {
+    const view = { x: 12, y: -7, zoom: 9 };
+    const onScreen = (v: typeof view, p: { x: number; y: number }) => ({ x: (p.x - v.x) * v.zoom, y: (p.y - v.y) * v.zoom });
+    const drawn = zoomedAbout(view, k, stillPoint(page(), view));
+    expect(drawn).toEqual({ x: 12, y: -7, zoom: 9 / k });
+    // (a slide's middle, 12 to the left of it: further from it by the ratio)
+    expect(onScreen(drawn, { x: 0, y: -7 }).x).toBeCloseTo(onScreen(view, { x: 0, y: -7 }).x / k, 9);
+    near(zoomedAbout(drawn, 1 / k, stillPoint(page(), drawn)), view);
+    // (pictures alone: each where it was on the screen, as large)
+    const { pictures } = page();
+    const seen = zoomedAbout(view, k, stillPoint({ pictures }, view));
+    near(onScreen(seen, restyled({ pictures }, k).pictures![0]), onScreen(view, pictures![0]));
   });
 
   it("goes back as it was, changed back", () => {
@@ -123,11 +126,11 @@ describe("a change of drawing style", () => {
     const was = page();
     const now = restyledDocument(was, RSC);
     expect(now.style).toEqual(RSC);
-    expect(now.slides![0].w).toBeCloseTo(160 * k, 9);
+    expect(now.captions![0].size).toBeCloseTo(12 / k, 9);
     // (a document with no style yet is given one, its page as it was)
     // (none can be had now - the style is always set - but a document read some other way is kept whole)
     const bare = { ...was, style: undefined } as unknown as typeof was;
-    expect(restyledDocument(bare, RSC).slides).toBe(was.slides);
+    expect(restyledDocument(bare, RSC).captions).toBe(was.captions);
   });
 
   it("lays a PDF put on the page at the workspace's point, and one kept from before at ACS 1996's", () => {
@@ -190,24 +193,44 @@ describe("a change of drawing style", () => {
     expect(reopened.getState().pageId).not.toBe(first);
   });
 
-  it("keeps words given no size at the size they printed at: the old style's labels' size, now their own", () => {
-    const was = { ...page(), captions: [{ id: 1, x: 5, y: 8, text: "heat" }, { id: 2, x: 0, y: 0, text: "Title", size: 14 }] } as WorkspaceDocument;
-    // (Meno's labels are 10 pt, Nature's 6 pt)
-    const now = restyledDocument({ ...was, style: { preset: "meno", changes: {} } }, { preset: "nature", changes: {} });
-    expect(now.captions![0].size).toBe(10);
-    expect(now.captions![1].size).toBe(14);
+  it("changes words' sizes by the ratio of the bonds: one given by hand, and one given none from the labels' it was at", () => {
+    const meno = { preset: "meno", changes: {} };
+    const was = { ...page(), style: meno, captions: [{ id: 1, x: 5, y: 8, text: "heat" }, { id: 2, x: 0, y: 0, text: "Title", size: 14 }] } as WorkspaceDocument;
+    // (Meno's bonds are 14.4 pt and its labels 10, Nature's 10.8 and 6: three quarters)
+    const now = restyledDocument(was, { preset: "nature", changes: {} });
+    expect(now.captions![0].size).toBeCloseTo(7.5, 6);
+    expect(now.captions![1].size).toBeCloseTo(10.5, 6);
     // (and changed back, given none again: no size of their own left behind)
-    const back = restyledDocument(now, { preset: "meno", changes: {} });
+    const back = restyledDocument(now, meno);
     expect(back.captions![0].size).toBeUndefined();
-    expect(back.captions![1].size).toBe(14);
-    // (a style whose labels are as large leaves them following the labels)
-    expect(restyledDocument({ ...was, style: { preset: "meno", changes: {} } }, ACS).captions![0].size).toBeUndefined();
+    expect(back.captions![1].size).toBeCloseTo(14, 9);
+    // (a style whose bonds and labels are as large leaves them following the labels)
+    expect(restyledDocument(was, ACS).captions![0].size).toBeUndefined();
+    // (one by hand that comes to the new labels' size is as large again on going back)
+    const eight = restyledDocument({ ...was, captions: [{ id: 1, x: 0, y: 0, text: "a", size: 8 }] } as WorkspaceDocument, { preset: "nature", changes: {} });
+    expect(eight.captions![0].size).toBeUndefined();
+    expect(restyledDocument(eight, meno).captions![0].size).toBeCloseTo(8, 6);
   });
 
-  it("converts about a point: a copy's parts about their middle", () => {
+  it("keeps in the workspace's file a size the ratio made smaller than any that is given by hand", () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    // (4 pt, the least that is typed, in ACS 1996: 3 pt in Nature)
+    doc.edit("page", (d) => ({ ...d, style: ACS, captions: [{ id: 1, x: 0, y: 0, text: "a", size: 4 }] }));
+    store.getState().setDocumentStyle({ preset: "nature", changes: {} });
+    const again = createWorkspaceDocument();
+    const reopened = createEditorStore(again);
+    connectStoreToDocument(reopened, again);
+    reopened.getState().openWorkspace({ ...readWorkspace(workspaceText(store.getState()))!, texts: [] });
+    expect(reopened.getState().captions[0].size).toBeCloseTo(3, 6);
+  });
+
+  it("keeps a copy's pictures printed as large about its middle, copied alone; with a "+" of the scheme, they go with it", () => {
     const about = { x: 100, y: 50 };
-    const now = restyled({ pluses: [{ id: 1, x: 110, y: 50 }] }, 2, about);
-    expect(now.pluses![0]).toMatchObject({ x: 120, y: 50 });
+    const pictures = [{ ...page().pictures![0], x: 110, y: 50 }];
+    expect(restyled({ pictures }, 2, about).pictures![0]).toMatchObject({ x: 120, y: 50, w: 32, h: 24 });
+    expect(restyled({ pictures, pluses: [{ id: 1, x: 0, y: 0 }] }, 2, about).pictures).toBe(pictures);
   });
 });
 

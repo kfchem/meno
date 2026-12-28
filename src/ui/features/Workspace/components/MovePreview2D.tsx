@@ -4,10 +4,10 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { bondMoveSnap, computeMoveSnap, onAnotherAtom, onOneAxis, snapAngleAbout } from "../utils/moveSnap";
+import { bondMoveSnap, computeMoveSnap, onAnotherAtom, onOneAxis, reachAbout, snapAngleAbout } from "../utils/moveSnap";
 import { projectionDrop } from "../projections/extend";
 import { mergeTarget } from "../utils/dropMerge";
-import { placeTaken } from "../utils/dropOutcome";
+import { placeTaken, without } from "../utils/dropOutcome";
 import { bondLengthFrom } from "../utils/magnified";
 import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint } from "../utils/angleSpring";
 import { TAU, follow } from "../../../theme/motion";
@@ -26,6 +26,9 @@ import { useDragLines, type DragLine } from "./dragLines";
 //   onto the pointer's way where it goes freely; published as where its first
 //   atom is, the other laid out with it. The thin lines go from its atoms'
 //   other neighbours to where the pointer holds its atoms, and between those.
+// - A longer group of a projection, dragged by its first atom
+//   (`moveDrag.carried`), goes as a group of one atom does, about its ring
+//   atom, the rest of it laid out with it; its thin line is to that atom.
 export default function MovePreview2D() {
   const { model, moveDrag } = useEditor();
   const setMoveDragPreview = useEditor((s) => s.setMoveDragPreview);
@@ -51,6 +54,9 @@ export default function MovePreview2D() {
   const wasFreeRef = useRef(false);
   const freeStartRef = useRef<{ x: number; y: number } | null>(null);
   const freeT0Ref = useRef(0);
+  // (kept to its snaps again - the key let go of, or an atom come under it: eased from where it was shown, since when)
+  const backFrom = useRef<{ x: number; y: number; t0: number } | null>(null);
+  const shownAt = useRef<{ x: number; y: number } | null>(null);
   const FREE_DUR_MS = FREE_BLEND_S * 1000;
   // Dropped where the pointer is on an atom it may become (utils/dropMerge),
   // the dragged atom is shown there - what the drop will do - easing in and
@@ -78,6 +84,8 @@ export default function MovePreview2D() {
     if (!moveDrag.active || moveDrag.atomId == null || !moveDrag.pointer) {
       angVelRef.current = 0;
       lastActiveRef.current = false;
+      wasFreeRef.current = false;
+      backFrom.current = null;
       mergeOnto.current = null;
       mergeSeenRef.current = 0;
       return;
@@ -99,6 +107,10 @@ export default function MovePreview2D() {
       if (b.a === moving.id) nbrIds.push(b.b);
       else if (b.b === moving.id) nbrIds.push(b.a);
     }
+    // (a projection's group: about its ring atom, whatever hangs from it - of which nothing is in its way, going with it)
+    const carried = moveDrag.carried;
+    if (carried) nbrIds.splice(0, nbrIds.length, carried.stem);
+    const others = carried ? without(model, carried.ids) : model;
     const deg = nbrIds.length;
 
     const L = NOMINAL_BOND_LENGTH;
@@ -112,13 +124,13 @@ export default function MovePreview2D() {
       pySnap = ptr.y;
     // (free, but never on an atom: there it keeps to the snap, as the drop does)
     // (a projection's group too, held still: eased from its position to the pointer, as the drop goes there - utils/dropOutcome)
-    const isFree = (moveDrag as any).mode === "free" && !onAnotherAtom(model as any, moving.id, ptr, bondL);
+    const isFree = (moveDrag.mode === "free" || !!moveDrag.keyFree) && !onAnotherAtom(others as any, moving.id, ptr, bondL);
     // (a projection's group: the position it will rest at - projections/extend; its own, where an atom stands on the one the pointer is
     //  nearest to and the drop leaves it - utils/dropOutcome)
     const place = deg === 1 ? projectionDrop(model as any, moving.id, ptr) : null;
-    const rest = place && !place.swap && place.junction == null && placeTaken(model as any, moving.id, place.to, bondL) ? moving : place?.to;
+    const rest = place && !place.swap && place.junction == null && placeTaken(others as any, moving.id, place.to, bondL) ? moving : place?.to;
     if (deg === 1) {
-      // simple: center at neighbor, angle snap + angle spring, fixed radius L
+      // simple: center at neighbor, angle snap + angle spring, fixed radius (as the drop: `reachAbout`)
       const nb = model.atoms.find((a) => a.id === nbrIds[0]);
       if (nb) {
         if (justActivated) {
@@ -126,8 +138,8 @@ export default function MovePreview2D() {
           angVelRef.current = 0;
         }
         // (a projection's group: toward its position, at that position's length, as the drop)
-        const R = rest ? Math.hypot(rest.x - nb.x, rest.y - nb.y) : L;
-        const snapAng = rest ? Math.atan2(rest.y - nb.y, rest.x - nb.x) : snapAngleAbout(model as any, moving.id, nb, ptr, bondL);
+        const R = rest ? Math.hypot(rest.x - nb.x, rest.y - nb.y) : reachAbout(model as any, moving.id, nb, bondL);
+        const snapAng = rest ? Math.atan2(rest.y - nb.y, rest.x - nb.x) : snapAngleAbout(model as any, moving.id, nb, ptr, bondL, R);
         const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
         const sprung = springAngle(curAngRef.current, angVelRef.current, snapAng, dt, SNAP_SPRING);
         curAngRef.current = sprung.angle;
@@ -208,26 +220,37 @@ export default function MovePreview2D() {
     // Apply free-mode blend (snap -> free) with a short ease-out
     let pxPrev = pxSnap,
       pyPrev = pySnap;
+    const at = typeof performance !== "undefined" ? performance.now() : Date.now();
     if (isFree) {
-      const now =
-        typeof performance !== "undefined" ? performance.now() : Date.now();
+      backFrom.current = null;
       if (!wasFreeRef.current) {
         freeStartRef.current = { x: pxSnap, y: pySnap };
-        freeT0Ref.current = now;
+        freeT0Ref.current = at;
       }
-      const t = Math.min(1, (now - freeT0Ref.current) / FREE_DUR_MS);
+      const t = Math.min(1, (at - freeT0Ref.current) / FREE_DUR_MS);
       const s = easeOutCubic(t);
       const start = freeStartRef.current ?? { x: pxSnap, y: pySnap };
       pxPrev = start.x + (ptr.x - start.x) * s;
       pyPrev = start.y + (ptr.y - start.y) * s;
       // Once in free, ignore snap center
       centerRef.current = null;
+    } else if (deg === 1) {
+      // (one with more bonds springs back from the pointer by itself)
+      if (wasFreeRef.current && shownAt.current) backFrom.current = { ...shownAt.current, t0: at };
+      const back = backFrom.current;
+      if (back) {
+        const s = easeOutCubic(Math.min(1, (at - back.t0) / FREE_DUR_MS));
+        pxPrev = back.x + (pxSnap - back.x) * s;
+        pyPrev = back.y + (pySnap - back.y) * s;
+        if (s >= 1) backFrom.current = null;
+      }
     }
     wasFreeRef.current = isFree;
+    shownAt.current = { x: pxPrev, y: pyPrev };
 
     // Where the pointer is on an atom it may become: shown there already (not a projection's group on its way to a position, which the drop
     // puts there: utils/dropOutcome)
-    const target = place && !isFree ? null : mergeTarget(model, moving.id, ptr);
+    const target = carried || (place && !isFree) ? null : mergeTarget(model, moving.id, ptr);
     const targetAtom = target != null ? model.atoms.find((a) => a.id === target) : undefined;
     if (targetAtom) mergeOnto.current = { x: targetAtom.x, y: targetAtom.y };
     {

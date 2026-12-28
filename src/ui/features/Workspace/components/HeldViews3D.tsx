@@ -7,7 +7,9 @@ import { useEditor, useEditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { lookOf, onMolecule, poseOf, solidOf } from "../utils/molecule3d";
 import { eyeOf, pageAt } from "../utils/page";
+import { swallowRelease } from "../utils/press";
 import { STACK_SWAP_MS } from "../utils/stacks";
+import { frameUntold } from "../utils/firstTurn";
 import { stereoShownOf } from "../document";
 import { HELD_CHIP_ROW, heldViewId, heldViews, viewShown } from "../workflow/heldView";
 import Molecule3DView from "./Molecule3DView";
@@ -70,7 +72,7 @@ export default function HeldViews3D({
     const st = store.getState();
     const now = performance.now();
     // (gone through quickly, the last two let go of are drawn as they go, no more)
-    setReceding((r) => [...r.filter((x) => x.m.id !== v.molecule.id).slice(-1), { m: v.molecule, turn: st.turns3d[v.molecule.id], frame: st.frames3d[v.molecule.id] ?? 0, start: now }]);
+    setReceding((r) => [...r.filter((x) => x.m.id !== v.molecule.id).slice(-1), { m: v.molecule, turn: st.turns3d[v.molecule.id], frame: st.frames3d[v.molecule.id] ?? frameUntold(v.molecule), start: now }]);
     st.showHeld(set, index);
     for (const [id, at] of arrived.current) if (now - at > STACK_SWAP_MS) arrived.current.delete(id);
     arrived.current.set(heldViewId(set, index), now);
@@ -88,12 +90,12 @@ export default function HeldViews3D({
       const st = store.getState();
       for (const v of viewsNow.current) {
         const m = v.molecule;
-        const pose = poseOf(m, solidOf(m, style), lookOf(m), st.turns3d[m.id], st.frames3d[m.id]);
+        const pose = poseOf(m, solidOf(m, style), lookOf(m), st.turns3d[m.id], st.frames3d[m.id] ?? frameUntold(m));
         if (onMolecule(m, pose, eyeOf(camera), p.x, p.y, camera.zoom, bondRadiusOf(style[lookOf(m)]))) return m.id;
       }
       return null;
     };
-    let turning: { pointerId: number; id: number; x: number; y: number; moved: boolean; sx: number; sy: number } | null = null;
+    let turning: { pointerId: number; id: number; x: number; y: number; moved: boolean; sx: number; sy: number; was: Turn3D | undefined } | null = null;
     const onMove = (e: PointerEvent) => {
       if (!turning) {
         if (e.buttons === 0) onHover(hit(e));
@@ -122,7 +124,21 @@ export default function HeldViews3D({
       try {
         dom.setPointerCapture(e.pointerId);
       } catch {}
-      turning = { pointerId: e.pointerId, id, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+      turning = { pointerId: e.pointerId, id, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, was: store.getState().turns3d[id] };
+      // (a press held: undo lets it be - store/gesture)
+      store.getState().beginPanHold(e.pointerId);
+    };
+    // Escape - or undo, which sends it - turns it back to how it was, the button still down
+    const onKey = (k: KeyboardEvent) => {
+      if (!turning?.moved || k.key !== "Escape") return;
+      k.preventDefault();
+      k.stopPropagation();
+      store.getState().setTurn3d(turning.id, turning.was ?? [0, 0, 0, 1]);
+      store.getState().endPanHold(turning.pointerId);
+      turning = null;
+      onTurning(false);
+      swallowRelease();
+      invalidate();
     };
     const onUp = (e: PointerEvent) => {
       if (!turning || e.pointerId !== turning.pointerId) return;
@@ -136,6 +152,7 @@ export default function HeldViews3D({
         dom.releasePointerCapture(e.pointerId);
       } catch {}
       turning = null;
+      store.getState().endPanHold(e.pointerId);
       onTurning(false);
     };
     const onLeave = () => {
@@ -146,7 +163,11 @@ export default function HeldViews3D({
     dom.addEventListener("pointerup", onUp);
     dom.addEventListener("pointercancel", onUp);
     dom.addEventListener("pointerleave", onLeave);
+    window.addEventListener("keydown", onKey, true);
     return () => {
+      // (a press held as the listening goes: let be)
+      if (turning) store.getState().endPanHold(turning.pointerId);
+      window.removeEventListener("keydown", onKey, true);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointerup", onUp);
@@ -174,7 +195,7 @@ export default function HeldViews3D({
               m={m}
               style={style}
               look={lookOf(m)}
-              frame={frames[m.id] ?? 0}
+              frame={frames[m.id] ?? frameUntold(m)}
               turn={turns[m.id]}
               lit={open ? 1 : 0}
               selected={false}
@@ -194,7 +215,7 @@ export default function HeldViews3D({
             <StackChip3D
               shown={named}
               turn={turns[m.id]}
-              frame={frames[m.id] ?? 0}
+              frame={frames[m.id] ?? frameUntold(m)}
               style={style}
               index={v.index}
               count={v.count}

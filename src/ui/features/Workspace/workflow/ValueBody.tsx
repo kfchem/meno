@@ -1,35 +1,16 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import type { NumberValue, Table, TableColumn } from "../../../../lib/table";
-import { ABOVE_DECIMALS, numberText } from "../../../../lib/calc/results";
+import type { NumberValue, Table } from "../../../../lib/table";
+import { numberText } from "../../../../lib/calc/results";
 import { axisLabel, chartSaid, howOf, ticksOf, type Axis, type ChartLeft, type ChartPoint, type ChartValue } from "../../../../lib/chart";
 import { diagramHow, diagramSaid, pointedSaid, relative, type DiagramLevel, type DiagramOther, type DiagramValue } from "../../../../lib/energyDiagram";
 import { usePresence } from "../../../theme/presence";
 import { CHART_PX, TABLE_COLUMN_GAP_PX, TABLE_FOOT_PX, TABLE_GAP_PX, TABLE_HEAD_PX, TABLE_ROW_PX, TABLE_SHOWN_ROWS } from "./look";
+import { cellText, decimalsOf, headOf, headTitle } from "./tableText";
 
 /** How many of a table's rows its frame shows. */
 const SHOWN_ROWS = TABLE_SHOWN_ROWS;
 /** How many of its columns. */
 const SHOWN_COLUMNS = 4;
-
-/** A column's head as its frame shows it: its label - else its name - and a number's unit. */
-const headOf = (c: TableColumn) => {
-  const shown = c.label ?? c.name;
-  return c.kind === "number" && c.unit !== "none" ? `${shown} (${c.unit})` : shown;
-};
-/** What a column's head says on hover: its head, and the name it is matched on where a label stands for it ("Product · map.entry"). */
-const headTitle = (c: TableColumn) => (c.label && c.label !== c.name ? `${headOf(c)} \u00b7 ${c.name}` : headOf(c));
-
-/** A cell as its frame shows it: a number as Meno writes numbers, true or false, text as it is, none as a dash. */
-const cellText = (v: string | number | boolean | null, decimals?: number) => (v == null ? "–" : typeof v === "number" ? numberText(v, decimals) : typeof v === "boolean" ? (v ? "true" : "false") : v);
-/**
- * How many decimals a number column's numbers are written with, one count
- * for the column, so that their points line up - "0.00" over "0.37": an
- * energy in kcal/mol as a molecule's chip writes one under ten (calc/results
- * `aboveText`, two), so that the same value reads the same in both; any
- * other as many as the one of those shown that needs most (`numberText`).
- */
-const decimalsOf = (c: TableColumn, values: readonly (string | number | boolean | null)[]) =>
-  c.kind === "number" && c.unit === "kcal/mol" ? ABOVE_DECIMALS : Math.max(0, ...values.map((v) => (typeof v === "number" ? (numberText(v).split(".")[1]?.length ?? 0) : 0)));
 
 /**
  * A set holding a table, inside its frame (docs/WORKFLOWS.md, *Tables*):
@@ -66,7 +47,7 @@ export function TableBody({ table }: { table: Table }) {
             <tr key={i} style={{ height: TABLE_ROW_PX }}>
               {columns.map((c, j) => (
                 <td key={c.name} className={`truncate p-0 text-gh-black ${c.kind === "number" ? "text-right" : ""}`} style={{ paddingLeft: j ? TABLE_COLUMN_GAP_PX : 0 }}>
-                  {cellText(r[j], decimals[j])}
+                  {cellText(r[j], decimals[j], "–")}
                 </td>
               ))}
             </tr>

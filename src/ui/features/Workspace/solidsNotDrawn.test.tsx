@@ -98,12 +98,19 @@ async function canvasWith(solid: boolean) {
 const PICTURES = ["gvml", "emf", "png", "embed", "dib", "object"] as const;
 
 describe("a molecule in 3D that cannot be drawn", () => {
-  it("is not exported to SVG: no file written, and the line says why", async () => {
+  it("is not exported to SVG, PNG or PDF: no file written, and the line says why", async () => {
     const { files } = await canvasWith(true);
     io.picked = "/Users/me/page.svg";
     await act(async () => void (await files().exportAs(WRITERS.svg, {})));
     expect(io.written).toEqual([]);
     expect(files().error).toBe(`Export failed: ${SOLIDS_NOT_EXPORTED}`);
+    // (nor to PNG or PDF)
+    for (const kind of ["png", "pdf"] as const) {
+      io.picked = `/work/page.${kind}`;
+      await act(async () => void (await files().exportAs(WRITERS[kind], { width: "drawn", dpi: "600" })));
+      expect(io.written, kind).toEqual([]);
+      expect(files().error, kind).toBe(`Export failed: ${SOLIDS_NOT_EXPORTED}`);
+    }
   });
 
   it("is copied with no picture of any kind - its record and text forms only - and the copy says why", async () => {

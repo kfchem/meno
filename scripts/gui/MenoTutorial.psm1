@@ -21,6 +21,10 @@
 #   Step <id> Click -At <part or point>    a step: shot, mark, and done
 #   Suspend-Steps / Resume-Steps           steps done unrecorded, as
 #                                          answering what a page is not about
+#   Deny-UpdateQuestion                  after a fresh home's first edit:
+#                                          Meno's question about keeping up
+#                                          to date waited for, answered no,
+#                                          unrecorded
 #
 # A question about the network is the reader's to answer, never a run's:
 # its yes is recorded with Step -NotDone and left. Every input a step sends
@@ -31,6 +35,27 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $script:Tut = $null
+
+# (a whole tree cloned in one call, and a path followed, without a program started for each: a prepared home holds some
+# 170,000 files and thousands of links)
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class MacDisk {
+  const string Lib = "/usr/lib/libSystem.B.dylib";
+  [DllImport(Lib)] static extern int clonefile(string src, string dst, uint flags);
+  [DllImport(Lib)] static extern IntPtr realpath(string path, IntPtr resolved);
+  [DllImport(Lib)] static extern void free(IntPtr p);
+  // A file or a folder with all in it, links cloned as links (CLONE_NOFOLLOW); false where the disk cannot.
+  public static bool Clone(string from, string to) { return clonefile(from, to, 1) == 0; }
+  // As /bin/realpath says a path; null where it cannot be followed.
+  public static string Real(string path) {
+    IntPtr p = realpath(path, IntPtr.Zero);
+    if (p == IntPtr.Zero) return null;
+    try { return Marshal.PtrToStringUTF8(p); } finally { free(p); }
+  }
+}
+'@
 
 function Start-Tutorial {
     # run.ps1's, before the tutorial's script: where the raw shots go, where the page's pictures go
@@ -128,7 +153,9 @@ function Resolve-ReadyHome {
 $script:ReadyKeeps = @("plugins", "uv", "pixi", "tools")
 # (in the copy, what names the folder it was made in: each plugin's uv venv, pixi's .pixi and activation.json, and a set-up cut short)
 $script:MadeWhere = '^((?:uv/plugin-[^/]+/venv)|(?:pixi/plugin-[^/]+/(?:\.pixi|activation\.json))|(?:plugins/\.staging))(?:/|$)'
-# (the copy is cloned where the disk can, -c; links copied as links, -P, and then dealt with one by one)
+# (the copy is cloned where the disk can: a tree at once, else cp -c file by file; links copied as links, -P, and then
+# dealt with one by one. -CloneTrees false: the tests', where a disk cannot clone)
+$script:CloneTrees = $true
 $script:CloneArgs = @("-cRP")
 # (keeping Meno up to date: never in a recording, whatever was allowed)
 $script:NeverCarried = @("app-update")
@@ -158,8 +185,8 @@ function Get-RealPath {
         $at = [System.IO.Path]::GetDirectoryName($at)
         if (-not $at) { return $null }
     }
-    $real = & /bin/realpath "$at" 2>$null
-    if ($LASTEXITCODE -ne 0 -or -not $real) { return $null }
+    $real = [MacDisk]::Real($at)
+    if (-not $real) { return $null }
     $real = "$real" -replace "^/System/Volumes/Data(?=/)", ""
     foreach ($part in $rest) { $real = $real.TrimEnd("/") + "/" + $part }
     return $real
@@ -262,13 +289,20 @@ function Remove-InCopy {
     $real = "$parent/$([System.IO.Path]::GetFileName((Get-FullPath $Path).TrimEnd('/')))"
     $inside = (Test-Within $real $copyReal) -and ($Whole -or -not $real.Equals($copyReal, [System.StringComparison]::OrdinalIgnoreCase))
     if (-not $copyReal -or -not $parent -or -not $inside) { throw "'$Path' is not inside the copy '$Copy': nothing taken away" }
-    if ($item.LinkType) { & /bin/rm -f -- "$real"; if ($LASTEXITCODE -ne 0) { throw "the link '$real' could not be taken away" }; return }
+    # (a link is unlinked, never followed)
+    if ($item.LinkType) { [System.IO.File]::Delete($real); return }
+    # (a whole tree of many files: .NET's, far quicker than Remove-Item, and no more following links than it)
+    if ($item.PSIsContainer) { try { [System.IO.Directory]::Delete($real, $true); return } catch { } }
     Remove-Item -LiteralPath $real -Recurse -Force
 }
 
 function Copy-Entry {
     # One entry copied to a path not there yet: cloned where the disk can, else copied; a part copied before a failure taken away.
     param([string] $From, [string] $To, [string] $Copy)
+    if ($script:CloneTrees) {
+        if ([MacDisk]::Clone($From, $To)) { return }
+        Remove-InCopy -Path $To -Copy $Copy
+    }
     & /bin/cp @script:CloneArgs -- "$From" "$To" 2>$null
     if ($LASTEXITCODE -eq 0) { return }
     Remove-InCopy -Path $To -Copy $Copy
@@ -347,20 +381,26 @@ function Copy-ReadyHome {
         }
 
         # (each link in the copy: what it stands for in the prepared home, followed there; each part copied for a link, with where it came from)
-        $sources = [System.Collections.Generic.List[object]]::new()
-        $sources.Add(@($toMeno, $fromMeno))
-        while ($true) {
-            $links = @(& /usr/bin/find "$toReal" -type l 2>$null)
-            if (-not $links.Count) { break }
+        $sources = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $sources[$toMeno] = $fromMeno
+        $look = @($toReal)
+        while ($look.Count) {
+            $links = @(& /usr/bin/find @look -type l 2>$null)
+            $look = @()
+            # (what names the folder it was made in, taken away below: a link inside it is not followed - a venv's Python leads
+            # to the prepared home's own, by its full path - and that part is taken away now, once, with every link in it)
+            $gone = [System.Collections.Generic.HashSet[string]]::new()
             foreach ($link in $links) {
-                # (one inside what names the folder it was made in, taken away below: not followed - a venv's Python leads to
-                # the prepared home's own, by its full path - and that part taken away now, with every link in it)
-                $rel = $link.Substring($toMeno.Length + 1)
-                if ($rel -match $script:MadeWhere) {
-                    Remove-InCopy -Path "$toMeno/$($Matches[1])" -Copy $toReal; continue
+                if ($link.Substring($toMeno.Length + 1) -match $script:MadeWhere) {
+                    if ($gone.Add($Matches[1])) { Remove-InCopy -Path "$toMeno/$($Matches[1])" -Copy $toReal }
+                    continue
                 }
-                $within = @($sources | Where-Object { Test-Within $link $_[0] } | Sort-Object { $_[0].Length } -Descending)
-                $original = $within[0][1] + $link.Substring($within[0][0].Length)
+                # (the parts it is in that were copied, the nearest first)
+                $within = [System.Collections.Generic.List[string]]::new()
+                for ($at = $link; $at.Length -ge $toMeno.Length; $at = $at.Substring(0, $at.LastIndexOf("/"))) {
+                    if ($sources.ContainsKey($at)) { $within.Add($at) }
+                }
+                $original = $sources[$within[0]] + $link.Substring($within[0].Length)
                 $short = $link.Substring($toMeno.Length + 1)
                 $target = Get-RealPath $original
                 if ($target -and -not (Test-Path -LiteralPath $target)) { $target = $null }
@@ -369,19 +409,21 @@ function Copy-ReadyHome {
                     if (Test-LinkLoop $original) { throw "no copy: '$original' leads round through links that lead to each other. Take the loop away in the prepared home" }
                     Remove-InCopy -Path $link -Copy $toReal; $left += "a link to nothing ($short)"; continue
                 }
-                if (-not @($readable | Where-Object { Test-Within $target $_ }).Count) {
+                $isRead = $false
+                foreach ($r in $readable) { if (Test-Within $target $r) { $isRead = $true; break } }
+                if (-not $isRead) {
                     $where = if (Test-Within $target $fromReal) { "elsewhere in the prepared home" } else { "out of the prepared home" }
                     throw "no copy: '$original' is a link $where, to '$target'. Only Meno's own folders ($($script:ReadyKeeps -join ', ')) are read: put what it needs there, or take the link away"
                 }
                 # (back into a folder it is in, or into one a link on the way to it was copied from: the copy would never end)
-                $holder = [System.IO.Path]::GetDirectoryName($original)
-                $came = @($within | Select-Object -SkipLast 1 | ForEach-Object { $_[1] })
-                if ((Test-Within $holder $target) -or @($came | Where-Object { Test-Within $_ $target }).Count) {
-                    throw "no copy: '$original' leads back into a folder it is in, itself or through other links. Take the loop away in the prepared home"
-                }
+                $loops = Test-Within ([System.IO.Path]::GetDirectoryName($original)) $target
+                for ($i = 0; -not $loops -and $i -lt $within.Count - 1; $i++) { $loops = Test-Within $sources[$within[$i]] $target }
+                if ($loops) { throw "no copy: '$original' leads back into a folder it is in, itself or through other links. Take the loop away in the prepared home" }
                 Remove-InCopy -Path $link -Copy $toReal
                 Copy-Entry -From $target -To $link -Copy $toReal
-                $sources.Add(@($link, $target))
+                $sources[$link] = $target
+                # (and what was just copied is looked through for links of its own)
+                $look += $link
             }
         }
 
@@ -461,6 +503,42 @@ function Get-DragVia {
     # A drag's points between its first and its last, each a point of its own (two points or a hundred: never unrolled into bare numbers).
     param([object[]] $Path = @())
     return , @(for ($i = 0; $i -lt $Path.Count - 1; $i++) { , $Path[$i] })
+}
+
+function Deny-UpdateQuestion {
+    <#
+      .SYNOPSIS
+      A fresh home asks "Keep Meno up to date?" after the first edit, once
+      the page has rested (src/lib/firstAction.ts): waited for, for up to
+      -TimeoutSec, and answered "Not now", unrecorded, so that no picture
+      holds it. Its yes is never pressed. Call it right after the step that
+      makes the first edit.
+    #>
+    param([double] $TimeoutSec = 30)
+    $was = $script:Tut.Recording
+    Suspend-Steps
+    try {
+        $asked = Get-Date
+        $until = $asked.AddSeconds($TimeoutSec)
+        $card = $false
+        while ((Get-Date) -lt $until) {
+            # (there when its two buttons are; each list assigned first: it comes back whole, however many)
+            $yes = Get-MenoPartsLike -Role Button -Like "Keep up to date"
+            $no = Get-MenoPartsLike -Role Button -Like "Not now"
+            if ($yes.Count -and $no.Count) { $card = $true; break }
+            Start-Sleep -Milliseconds 500
+        }
+        if (-not $card) { Write-Host "  no card 'Keep Meno up to date?' within $TimeoutSec seconds of the first edit"; return }
+        Write-Host ("  the card 'Keep Meno up to date?' came {0:n0} s after the first edit" -f ((Get-Date) - $asked).TotalSeconds)
+        Step not-now-update Click -At (Part Button "Not now")
+        # (it eases out)
+        $gone = (Get-Date).AddSeconds(5)
+        do {
+            Start-Sleep -Milliseconds 500
+            $no = Get-MenoPartsLike -Role Button -Like "Not now"
+        } while ($no.Count -and (Get-Date) -lt $gone)
+        if ($no.Count) { throw "the card 'Keep Meno up to date?' is still there after Not now" }
+    } finally { $script:Tut.Recording = $was }
 }
 
 function Suspend-Steps { $script:Tut.Recording = $false }
@@ -588,4 +666,4 @@ function Complete-Tutorial {
     Write-Host "  page's pictures: $($kept.Count) in $shots, steps.json beside them"
 }
 
-Export-ModuleMember -Function Start-Tutorial, Set-Tutorial, New-TutorialHome, Remove-TutorialHomes, Resolve-ReadyHome, Part, Point, Step, Suspend-Steps, Resume-Steps, Complete-Tutorial
+Export-ModuleMember -Function Start-Tutorial, Set-Tutorial, New-TutorialHome, Remove-TutorialHomes, Resolve-ReadyHome, Copy-ReadyHome, Deny-UpdateQuestion, Part, Point, Step, Suspend-Steps, Resume-Steps, Complete-Tutorial

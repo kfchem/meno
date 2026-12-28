@@ -7,6 +7,10 @@ import { useAppSettings } from "../../../lib/settings/appSettings";
 import OptionsForm from "../../options/OptionsForm";
 import { useInFront } from "../../layouts/inFront";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
+import { AS_DRAWN, namedSaid, type PictureDrawn } from "../../../lib/picture/askedWidth";
+import ExportSize from "./ExportSize";
+import { tooLarge } from "./utils/pictureTooLarge";
+import { EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
 
 /** Meno's writers that write molecules in 3D: their atoms as they are, with no hydrogens added. */
 const WRITES_3D = new Set(["sdf", "xyz", "pdb"]);
@@ -21,8 +25,10 @@ const WRITES_3D = new Set(["sdf", "xyz", "pdb"]);
  * system, where several are: Export is for the selection (the maintainer,
  * 2026-10-10), and a plugin's writer is offered only where it holds some.
  * Options that start from what is written (lib/options `Known`) start from
- * those. A card over the canvas, as Ask3D is, so that what is written stays
- * in view.
+ * those. A picture's are how large it is written, with what that makes of the
+ * drawing (./ExportSize). A card over the canvas, as Ask3D is, beside what is written where
+ * there is room, so that it stays in view (utils/besideExported) - or, asked for by a button
+ * outside it, under that button.
  */
 export default function ExportCard({
   writers,
@@ -31,7 +37,13 @@ export default function ExportCard({
   selected,
   known,
   skeletons,
+  hydrogensAdded,
+  bare,
   said,
+  measure,
+  ownWidth,
+  beside,
+  overWords = false,
   onExport,
   onCancel,
 }: {
@@ -47,8 +59,20 @@ export default function ExportCard({
   known: (ids: readonly number[]) => Partial<Record<Known, string | number>>;
   /** How many of the molecules in 3D, by their ids, are skeletons - their hydrogens not there (lib/chem/skeleton). */
   skeletons: (ids: readonly number[]) => number;
-  /** What a kind of file cannot hold of what is written, said in plain words over its options; none where it holds it all. */
-  said?: (writerId: string) => string | null;
+  /** Of the skeletons among them, those that can take their hydrogens in one way only, which a writer given molecules writes with them: how many, and what is added, in words (chem/hydrogensOneWay). */
+  hydrogensAdded?: (ids: readonly number[]) => { count: number; said?: string };
+  /** What is said of the skeletons among them as they are written, and whether the file marks them as such (utils/completeness `skeletonsWritten`). */
+  bare: (ids: readonly number[], marked: boolean) => string | null;
+  /** What is to be known of a kind of file before it is written, as its options (`values`) now are, in plain words over them, a sentence for each thing: how many records it has, what it does not hold or say. None where it says it all. */
+  said?: (writerId: string, values: OptionValues) => readonly string[];
+  /** How a kind of picture draws what is written, before it is made: how large, and the sizes on it. */
+  measure?: (writerId: string) => Promise<PictureDrawn>;
+  /** The width of the column of the page that is written, as it is said (presenting/columnPicture): it is the picture's, with none to choose. */
+  ownWidth?: string;
+  /** Where it stands: beside what is written, or under the button that asked for it. None: over the middle of the canvas. */
+  beside?: CardBeside;
+  /** Over other words than the page's, where it is solid. */
+  overWords?: boolean;
   onExport: (writer: Writer, values: OptionValues, molecules: number[]) => void;
   onCancel: () => void;
 }) {
@@ -61,12 +85,32 @@ export default function ExportCard({
   const given = writer.takes !== "molecule" ? [] : [...selected];
   // (each kind's options as chosen in this card, or as they were last time - or as what is written says)
   const [chosen, setChosen] = useState<Partial<Record<string, OptionValues>>>({});
-  const values = chosen[writer.id] ?? valuesOf(writer.options, remembered[writeRole(writer.id)], known(given));
+  const picked = chosen[writer.id] ?? valuesOf(writer.options, remembered[writeRole(writer.id)], known(given));
+  // (a column of the page is written at its own width, whatever was chosen for another picture)
+  const values = ownWidth && picked.width !== undefined ? { ...picked, width: AS_DRAWN } : picked;
   const shown = optionsFor(writer, { drawing: what.drawn || what.reaction, molecules3d: what.solid });
   // (skeletons among what is written: a writer given one molecule - its charge and spin - takes none; Meno's write them as they are)
-  const lacking = writer.takes === "molecule" ? skeletons(given) : what.solid && WRITES_3D.has(writer.id) ? skeletons(selected) : 0;
+  const added = writer.takes === "molecule" ? hydrogensAdded?.(given) : undefined;
+  const lacking = writer.takes === "molecule" ? skeletons(given) - (added?.count ?? 0) : what.solid && WRITES_3D.has(writer.id) ? skeletons(selected) : 0;
   const refused = writer.takes === "molecule" && lacking > 0;
-  const ready = (writer.takes !== "molecule" || given.length > 0) && !refused;
+  // (a picture's size, measured once as its kind is first chosen: said once it is known)
+  const picture = writer.options.some((o) => o.id === "width");
+  const [measured, setMeasured] = useState<Partial<Record<string, PictureDrawn>>>({});
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!picture || !measure || asked.current.has(writer.id)) return;
+    asked.current.add(writer.id);
+    measure(writer.id).then(
+      (d) => setMeasured((m) => ({ ...m, [writer.id]: d })),
+      // (what it cannot be drawn for is said as it is exported)
+      () => undefined,
+    );
+  }, [picture, measure, writer.id]);
+  const drawn = measured[writer.id];
+  const ready = (writer.takes !== "molecule" || given.length > 0) && !refused && !tooLarge(writer, values, drawn);
+  // (an SVG's words set in a typeface of the computer's own: named in it, never carried)
+  const named = writer.by === "meno" && writer.id === "svg" ? namedSaid(drawn?.named ?? []) : null;
+  const notes = refused ? [] : [...(said?.(writer.id, values) ?? []), ...(named ? [named] : [])];
 
   const exportRef = useRef<HTMLButtonElement>(null);
   // (the keys given to Export as it opens, once: given again each time the
@@ -91,7 +135,7 @@ export default function ExportCard({
   const go = () => {
     if (!ready) return;
     rememberOptions(EXPORT_ROLE, { kind: writer.id });
-    if (writer.options.length) rememberOptions(writeRole(writer.id), rememberable(writer.options, values));
+    if (writer.options.length) rememberOptions(writeRole(writer.id), rememberable(writer.options, picked));
     onExport(writer, values, given);
   };
 
@@ -104,7 +148,8 @@ export default function ExportCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-      className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[380px] max-w-[90%] max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black"
+      className={`absolute z-50 max-w-[90%] overflow-y-auto rounded-lg border border-gh-line shadow-lg p-3 text-sm text-gh-black ${beside ? "" : "top-3 left-1/2 -translate-x-1/2 max-h-[calc(100%-1.5rem)]"} ${overWords ? "bg-white" : "bg-white/95"}`}
+      style={{ width: EXPORT_CARD_W, ...beside }}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
@@ -129,26 +174,33 @@ export default function ExportCard({
       {/* (said first, above the options: in view however many there are) */}
       {lacking > 0 && (
         <p role="note" className={`mb-3 text-xs ${refused ? "text-red-700" : "text-gh-gray"}`}>
-          {refused
-            ? skeletonWhy(lacking)
-            : lacking === 1
-              ? `A molecule written has no hydrogens: it is written ${writer.id === "sdf" ? "as a skeleton, so that no reader adds any" : "as it is"}.`
-              : `${lacking.toLocaleString("en")} molecules written have no hydrogens: they are written ${writer.id === "sdf" ? "as skeletons, so that no reader adds any" : "as they are"}.`}
+          {refused ? skeletonWhy(lacking) : bare(selected, writer.id === "sdf")}
+        </p>
+      )}
+      {!refused && added?.said && (
+        <p role="note" className="mb-3 text-xs text-gh-gray">
+          {added.said}
         </p>
       )}
       {/* (what this kind cannot hold of it, and so leaves out: said before it is written, never silently) */}
-      {!refused && said?.(writer.id) && (
-        <p role="note" className="text-xs text-gh-gray mb-3">
-          {said(writer.id)}
-        </p>
+      {notes.length > 0 && (
+        <div role="note" className="mb-3 space-y-1.5 text-xs text-gh-gray">
+          {notes.map((s) => (
+            <p key={s}>{s}</p>
+          ))}
+        </div>
       )}
       {shown.length > 0 && !refused && (
         <motion.div key={`${writer.id}:${given.join(",")}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }} className="mb-3">
-          <OptionsForm options={shown} values={values} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
+          {picture ? (
+            <ExportSize writer={writer} values={values} drawn={drawn} own={ownWidth} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
+          ) : (
+            <OptionsForm options={shown} values={values} onChange={(v) => setChosen((c) => ({ ...c, [writer.id]: v }))} />
+          )}
         </motion.div>
       )}
       {/* (kept in view at the card's foot, however many options there are above) */}
-      <div className="sticky -bottom-3 -mx-3 -mb-3 flex justify-end gap-2 bg-white/95 px-3 pb-3 pt-2">
+      <div className={`sticky -bottom-3 -mx-3 -mb-3 flex justify-end gap-2 px-3 pb-3 pt-2 ${overWords ? "bg-white" : "bg-white/95"}`}>
         <button onClick={onCancel} className="rounded-md border border-gh-line px-3 py-1.5 hover:bg-gray-100">
           Cancel
         </button>

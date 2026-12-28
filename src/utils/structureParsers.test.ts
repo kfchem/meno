@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atomsTogether, bondedPairs, bondsByDistance, bondRadii, BOND_REACH, parseSDF, parseXYZ } from "./structureParsers";
+import { atomsTogether, bondsByDistance, bondRadii, BOND_REACH, pairsInReach, parseSDF, parseXYZ } from "./structureParsers";
 import samplePdbText from "../samples/cholesterol.pdb?raw";
 import { readStructures } from "../lib/io/structures";
 import sampleXyz from "../samples/cholesterol.xyz?raw";
@@ -249,7 +249,7 @@ describe("bonds by distance, at their edges", () => {
     // atom's cube; counted, not timed, so that a busy machine fails nothing)
     const n = 400;
     const seen = counted(new Float64Array(3 * n));
-    expect(bondedPairs(seen.list, bondRadii(together.slice(0, n).map((a) => a.el)))).toEqual([]);
+    expect(pairsInReach(seen.list, bondRadii(together.slice(0, n).map((a) => a.el)))).toEqual([]);
     expect(seen.reads()).toBeLessThanOrEqual((6 * n * (n - 1)) / 2 + 12 * n);
     expect(atomsTogether(together.flatMap((a) => [a.x, a.y, a.z]))).toBe(1999);
     // (none in one place in a molecule; two 0.05 A apart are)

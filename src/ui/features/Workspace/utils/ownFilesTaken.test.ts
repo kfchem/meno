@@ -59,7 +59,7 @@ vi.mock("../../../../lib/jobs", async (real) => ({
 
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { notKeptSaid, readKept, readWorkspace, workspaceFile, workspaceText, type KeptWays } from "./workspace";
+import { notKeptUnsaved, readKept, readWorkspace, workspaceFile, workspaceText, type KeptWays } from "./workspace";
 import { menoFileBytes, readMenoFile, type KeptData } from "../../../../lib/doc/menoFile";
 import { zipEntries } from "../../../../lib/binary/zip";
 import { workspaceOfFile } from "../../../views/openFile";
@@ -67,6 +67,10 @@ import type { FoundKeptFile, KeptFilesWhere } from "../../../../lib/jobs";
 import type { Appended } from "../../../../lib/io/writeDocument";
 import { jobsToKeep, sendPieces } from "../workflow/keptJobs";
 import { keepsOld } from "../fileActions";
+import { savedSaid } from "./savedSaid";
+
+// (what a save says of this one thing alone)
+const notKeptSaid = (...a: Parameters<typeof notKeptUnsaved>) => savedSaid([notKeptUnsaved(...a)]);
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
@@ -296,6 +300,25 @@ describe("a workspace's own files, saved", () => {
     // (one that is no workspace at all, there: it may hold something still)
     io.disk.set(SAVED, strToU8("not a workspace"));
     expect((await saved(w.st)).file.lastHolds).toBe(true);
+  });
+
+  it("names one held nowhere, another workspace's file saved over holding it damaged: that file kept beside the new one too - not where only a copy beside it does", async () => {
+    const w = await savedWorkspace();
+    const other = "/made/up/other.meno";
+    io.disk.delete(SAVED);
+    const holds = (path: string) => !!(fileAt(path) || null)?.holds(sha(w.pdf));
+    // (as Meno looks without reading it whole: by its name)
+    const byName: KeptWays["where"] = async (target, last, places, asked, whole, lost) =>
+      places.length ? where!(target, last, places, asked, whole, lost) : { found: asked.map(() => (holds(target) ? { from: target, size: 1, packed: 1 } : holds(`${target}.bak`) ? { from: `${target}.bak`, via: target, size: 1, packed: 1 } : null)), holds: false };
+    const damaged = menoFileBytes(JSON.stringify({}), w.kept);
+    damaged[Buffer.from(damaged).indexOf(Buffer.from(w.pdf.subarray(100, 140))) + 3] ^= 0x5a;
+    const over = async () => (({ notKept, lastHolds, overHolds }) => ({ notKept, lastHolds, overHolds }))(await workspaceFile(w.st(), undefined, { target: other, where: byName }));
+    expect(await over()).toMatchObject({ overHolds: false });
+    io.disk.set(other, damaged);
+    expect(await over()).toEqual({ notKept: ["paper.pdf"], lastHolds: false, overHolds: true });
+    io.disk.set(`${other}.bak`, damaged);
+    io.disk.set(other, menoFileBytes(JSON.stringify({}), []));
+    expect(await over()).toEqual({ notKept: ["paper.pdf"], lastHolds: false, overHolds: false });
   });
 
   it("cut short from outside, with only a step's job file not to be had, is kept beside the new one, and that is said", async () => {

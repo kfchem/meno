@@ -11,7 +11,7 @@ import { wedgesStating, wedgesTurned, withWedgeChange, type WedgeChange } from "
 import { stereoOf } from "../chem/engineLayout";
 import type { Bond, Model } from "../store/types";
 import type { TurnedBond } from "../utils/selection";
-import { keepsAny } from "./kept";
+import { atomsKeeping } from "./kept";
 
 type Over = { atoms: readonly { id: number; x: number; y: number; z?: number }[]; bonds: readonly TurnedBond[] };
 
@@ -36,11 +36,11 @@ export function keepingCentres(model: Model, turned: ReadonlySet<number>, over: 
   // (only the structures holding them read)
   const ids = new Set(fragmentsHolding(model, touched.keys()).flatMap((f) => [...f]));
   const centresOf = (m: Model) => stereoOf({ atoms: m.atoms.filter((a) => ids.has(a.id)), bonds: m.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }).centres;
-  // (the configuration kept before the move - or, where none is kept, as the drawing states it)
-  const keeps = keepsAny(model);
-  const said = keeps ? null : centresOf(model);
+  // (the configuration kept before the move - or, of a structure that keeps none, as its drawing states it)
+  const keeping = atomsKeeping(model);
+  const said = [...touched.keys()].every((c) => keeping.has(c)) ? null : centresOf(model);
   const kept = (c: number): Tetrahedral | undefined => {
-    if (said) return said.get(c);
+    if (!keeping.has(c)) return said?.get(c);
     const k = model.atoms.find((a) => a.id === c)?.config;
     return k && typeof k === "object" && "set" in k ? { neighbours: k.set.neighbours, volume: k.set.sense } : undefined;
   };

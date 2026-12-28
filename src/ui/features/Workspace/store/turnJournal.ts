@@ -40,6 +40,8 @@ export function noteTurns(
   const last = steps[steps.length - 1];
   if (last?.gesture === gesture) {
     last.after = after;
+    // (a molecule turned first by a later frame than the one that began the step: as it was before that frame)
+    last.turnsBefore = { ...turnsBefore, ...last.turnsBefore };
     last.turnsAfter = { ...last.turnsAfter, ...turnsAfter };
     return;
   }

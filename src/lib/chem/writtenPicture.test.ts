@@ -7,7 +7,7 @@ import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { layoutEmf } from "./emf";
 import { readKerning } from "./kerning";
-import { addFallbackGlyphs, labelFont, letterPlaces, readGlyphs, registerGlyphs } from "./labelFonts";
+import { addFallbackGlyphs, labelFont, letterPlaces, readGlyphs, registerCut, registerGlyphs } from "./labelFonts";
 import { labelBox, labelSetOf, placeLabel } from "./layout2d";
 import { ACS_1996, MENO, type DrawingStyle } from "./style";
 import { losesSpaces, svgPieces } from "./svgPieces";
@@ -287,6 +287,38 @@ describe("how a word's letters stand together", () => {
       const places = letterPlaces(labelFont(family), text);
       run.pieces.forEach((p, k) => expect(p.x - run.x, p.text).toBeCloseTo(places[[0, 1, 2, 3, 6][k]] * run.size, 9));
     }
+  });
+
+  it("is the typeface's own bold's in a bold word, once that is read, as the page then draws it: in the SVG and both drawings of an EMF - told no place but for a letter the bold lacks", () => {
+    const file = readFileSync(new URL("../../../src-tauri/resources/fonts/IBMPlexSans-Bold.ttf", import.meta.url));
+    const own = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+    registerGlyphs("Bold Sans", readGlyphs(parse(bytes), readKerning(bytes)));
+    registerCut("Bold Sans", { bold: true }, readGlyphs(parse(own), readKerning(own)));
+    const style: DrawingStyle = { ...MENO, fontFamily: "Bold Sans" };
+    const text = "warm VAt";
+    const part = page({ text, marks: [{ from: 0, to: text.length, bold: true }] });
+    const { layout, opts } = drawingLayout(part, NONE, style);
+    const [run] = layout.texts.flatMap((t) => placeLabel(t, opts.fontPx, labelSetOf(opts)));
+    const font = labelFont("Bold Sans").cut({ bold: true });
+    const places = letterPlaces(font, text);
+    expect(places[4]).not.toBeCloseTo(letterPlaces(labelFont("Bold Sans"), text)[4], 2);
+    const [written] = textsOf(drawingSvg(part, NONE, style));
+    // (a new place only where a pair is set closer or further apart than its widths)
+    const pieces = [...text].reduce<string[]>((out, ch, k, all) => (k && Math.abs(places[k] - places[k - 1] - font.advance(all[k - 1])) < 1e-6 ? [...out.slice(0, -1), out[out.length - 1] + ch] : [...out, ch]), []);
+    expect(pieces.length).toBeLessThan([...text].length - 1);
+    expect(written.pieces.map((p) => p.text)).toEqual(pieces);
+    let i = 0;
+    for (const p of written.pieces) {
+      expect(p.x - run.x, p.text).toBeCloseTo(places[i] * run.size, 9);
+      i += [...p.text].length;
+    }
+    for (const [form, played] of Object.entries(emfOf(part, NONE, style))) {
+      const inked = lettersOf(played).filter((l) => l.ch !== " ");
+      const from = [...text].map((ch, k) => ({ ch, at: places[k] })).filter((l) => l.ch !== " ");
+      inked.forEach((l, k) => expect(Math.abs(l.x - inked[0].x - from[k].at * run.size * layout.zoom), `${form} ${l.ch}`).toBeLessThan(0.026));
+    }
+    // (a letter the bold has not: a reader's own bold of it may be of other widths, so what follows is told its place)
+    expect(svgPieces({ ...font, owns: (ch) => ch !== "n" }, "minim", true).map((p) => p.text)).toEqual(["mi", "n", "im"]);
   });
 
   it("is as typed in a typeface the page does not kern: one text, no place told, and a reader told not to kern it", () => {

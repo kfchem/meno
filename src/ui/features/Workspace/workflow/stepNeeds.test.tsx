@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import type { WorkflowStep } from "../store/types";
-import StepCard from "./StepCard";
+import StepCard, { type StepCardProps } from "./StepCard";
 import { howOf, kindInfo, needsOf, optionsOf, type StepKind } from "./kinds";
 import { speciesSet } from "./structureSteps";
 import { filter, filterNeeds } from "../../../../lib/nodes/filter";
@@ -16,7 +16,7 @@ import { cardState } from "./cardState";
 const step = (kind: StepKind, options: Record<string, string> = {}): WorkflowStep => ({ id: 1, kind, x: 0, y: 0, options }) as WorkflowStep;
 
 /** A step's card, its inputs there and its state Ready, saying what Workflow2D has it say where it cannot run (doers `notReadyFor`). */
-function card(s: WorkflowStep): string {
+function card(s: WorkflowStep, more: Partial<StepCardProps> = {}): string {
   const info = kindInfo(s.kind);
   const noop = () => {};
   return renderToString(
@@ -41,6 +41,7 @@ function card(s: WorkflowStep): string {
       onContextMenu={noop}
       onHover={noop}
       onClose={noop}
+      {...more}
     />,
   );
 }
@@ -109,5 +110,16 @@ describe("what a step still needs before it can run", () => {
     // (how it works, said where it can run)
     expect(card(step("species", { charge: "0" }))).toContain("Species \u00b7 Charge 0, its own multiplicity");
     expect(card(step("species", { charge: "0" }))).toContain(">Ready<");
+  });
+});
+
+describe("a step whose last run brought nothing in", () => {
+  it("says on its card whose results stand under it, open and shut alike: after Stopped, after Failed - never with a run that gave its own", () => {
+    const from = "results from 14:02";
+    expect(cardState("stopped", "Stopped after 0:31", undefined, 0, undefined, from)).toEqual({ icon: "stopped", text: "Stopped after 0:31 \u00b7 results from 14:02", tone: "quiet" });
+    expect(cardState("failed", "It did not converge", undefined, 0, undefined, from)).toEqual({ icon: "failed", text: "Failed \u00b7 results from 14:02", tone: "attention", why: "It did not converge" });
+    expect([cardState("stopped", "Stopped after 0:31", undefined, 0).text, cardState("failed", "Why", undefined, 0).text]).toEqual(["Stopped after 0:31", "Failed"]);
+    const stopped = { ...step("species"), ran: { at: 0, ok: false, stopped: true, nothing: true, said: "Stopped after 0:31", input: "k" } } as WorkflowStep;
+    expect(card(stopped, { state: "stopped", missing: undefined, from })).toContain(">Stopped after 0:31 \u00b7 results from 14:02<");
   });
 });

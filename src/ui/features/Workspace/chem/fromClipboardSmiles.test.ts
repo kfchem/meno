@@ -14,7 +14,7 @@ import { SEVERAL_SMILES, structureOnClipboard } from "./fromClipboard";
 const asked: string[] = [];
 const after: (string | undefined)[] = [];
 vi.mock("./fromSmiles", () => ({
-  structureFromSmiles: async (smiles: string, _style?: unknown, space?: string): Promise<Model> => {
+  smilesArriving: async (smiles: string, _style?: unknown, space?: string): Promise<Model> => {
     asked.push(smiles);
     after.push(space);
     return { atoms: [...smiles].map((c, i) => ({ id: i + 1, x: i, y: 0, r: 0.9, el: c })), bonds: [] };
@@ -95,5 +95,26 @@ describe("a structure pasted as a MOL file or a SMILES", () => {
     await writeClipboard([{ flavor: "smiles", text: "\nCCO ethanol\n\n" }]);
     await structureOnClipboard();
     expect(asked).toEqual(["CCO ethanol"]);
+  });
+
+  it("reads one broken over two lines as one, under either kind", async () => {
+    // (aspirin, cut inside its ring as a narrow column cuts it: neither line reads alone)
+    for (const flavor of ["smiles", "text"] as const) {
+      asked.length = 0;
+      await writeClipboard([{ flavor, text: "CC(=O)Oc1ccc\r\ncc1C(=O)O\n" }]);
+      await structureOnClipboard();
+      expect(asked).toEqual(["CC(=O)Oc1ccccc1C(=O)O"]);
+    }
+  });
+
+  it("takes two lines for two where either reads alone", async () => {
+    asked.length = 0;
+    await writeClipboard([{ flavor: "smiles", text: "CCCC\nCC(C)C" }]);
+    await expect(structureOnClipboard()).rejects.toThrow(SEVERAL_SMILES);
+    await writeClipboard([{ flavor: "smiles", text: "CCO\nc1ccc" }]);
+    await expect(structureOnClipboard()).rejects.toThrow(SEVERAL_SMILES);
+    await writeClipboard([{ flavor: "text", text: "CCCC\nCC(C)C" }]);
+    expect(await structureOnClipboard()).toBeNull();
+    expect(asked).toEqual([]);
   });
 });

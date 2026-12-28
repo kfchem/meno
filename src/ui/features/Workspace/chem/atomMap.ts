@@ -1,13 +1,20 @@
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Molecule, ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { bondChanges, type ReactionMap } from "../../../../lib/chem/reactionMap";
-import { arrowEnds, reactionMeant, reactionRoles } from "../../../../lib/chem/reactionScheme";
+import { reactionMeant } from "../../../../lib/chem/reactionScheme";
+import * as read from "../../../../lib/chem/arrowSides";
+import type { ArrowReaction, HowTaken } from "../../../../lib/chem/arrowSides";
+import type { Cycle } from "../../../../lib/chem/cycle";
+import type { HeadReaction } from "../../../../lib/chem/arrowBranches";
 import type { Arrow, ArrowAtomMap, Model, Molecule3D, Plus, EditorState } from "../store/types";
-import { signatureOf } from "../utils/drawnLink";
+import { signatureOf, signedStill } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { heavyAtomsKept } from "./heavyAtoms";
+import { partFormula, structuresIn } from "./cleanUp";
+import { notStatedIn } from "./make3d";
 import { aloneNumbers, schemeNumbers } from "./schemeNumbers";
 
 /**
@@ -19,56 +26,68 @@ import { aloneNumbers, schemeNumbers } from "./schemeNumbers";
  * worked out on the structures in 3D; the numbers are read off it.
  */
 
-/** How far apart two structures on one side of an arrow may stand, room for a "+" between them, and still be one side: in bonds. */
-const SIDE_GAP_BONDS = 4;
-/** How near the arrow's tail or point the nearest structure must be: in bonds (as an RXN file takes a reaction, chem/reactionFile). */
-const NEAR_BONDS = 5;
 /** How many maps, best first, are kept for "Other map". */
 export const MAPS_KEPT = 100;
 
-type Box = { x0: number; y0: number; x1: number; y1: number };
-const boxOf = (model: Pick<Model, "atoms">, ids: readonly number[]): Box => {
-  const inside = new Set(ids);
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (const a of model.atoms)
-    if (inside.has(a.id)) {
-      xs.push(a.x);
-      ys.push(a.y);
-    }
-  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-};
-const gap = (p: Box, q: Box) => Math.hypot(Math.max(0, q.x0 - p.x1, p.x0 - q.x1), Math.max(0, q.y0 - p.y1, p.y0 - q.y1));
-const pointGap = (b: Box, p: { x: number; y: number }) => Math.hypot(Math.max(0, b.x0 - p.x, p.x - b.x1), Math.max(0, b.y0 - p.y, p.y - b.y1));
+const counted = (part: Parameters<read.AtomsCounted>[0]) => heavyAtomsKept(part as Model);
+
+/** What an arrow's reaction is (lib/chem/arrowSides `reactionOf`), the page's labels read for their atoms. */
+export const reactionOf = (model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[], cycles?: readonly Cycle[]): ArrowReaction => read.reactionOf(model, arrow, pluses, arrows, counted, cycles);
+
+/** An arrow's reactions, one to each of its heads (lib/chem/arrowSides `reactionsRead`). */
+export const reactionsRead = (model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[], cycles?: readonly Cycle[]): (HeadReaction<Model, Arrow, Plus> & ArrowReaction)[] => read.reactionsRead(model, arrow, pluses, arrows, counted, cycles);
+
+/** The compounds on an arrow's sides, past each of its heads, in reading order (lib/chem/arrowSides `headSides`). */
+export const headSides = (model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[], cycles?: readonly Cycle[]): read.HeadSides => read.headSides(model, arrow, pluses, arrows, counted, cycles);
+
+/** Atoms whose hydrogens are written before them where they stand alone: H2O, HCl. */
+const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "F", "Cl", "Br", "I"]);
+
+/** Structures named in a sentence, each by its formula: "HCl", "H2O and CH4O", "2 HCl". */
+export function structuresNamed(model: Model, structures: readonly (readonly number[])[]): string {
+  const named = structures.map((ids) => {
+    const part = { atoms: model.atoms.filter((a) => ids.includes(a.id)), bonds: model.bonds.filter((b) => ids.includes(b.a) && ids.includes(b.b)) } as Model;
+    const formula = partFormula(part);
+    const [only, ...more] = part.atoms;
+    // (an atom alone as its label is written: the hydrogens a formula in Hill's order writes by the alphabet)
+    const written = !more.length && isElementSymbol(only.el) ? new RegExp(`^(?:(${only.el})(H\\d*)|(H\\d*)(${only.el}))(?![a-z])(.*)$`).exec(formula) : null;
+    if (!written) return formula;
+    const [hydrogens, charge] = [written[2] ?? written[3], written[5]];
+    return `${HYDROGENS_FIRST.has(only.el) ? hydrogens + only.el : only.el + hydrogens}${charge}`;
+  });
+  const each = [...new Set(named)].map((name) => ({ name, n: named.filter((of) => of === name).length })).map(({ name, n }) => (n > 1 ? `${n} ${name}` : name));
+  return each.length > 1 ? `${each.slice(0, -1).join(", ")} and ${each[each.length - 1]}` : (each[0] ?? "");
+}
+
+/** How each structure of an arrow's `either` is drawn where this step makes it, in sentences: those drawn alike in one, and nothing of one that no drawing gives it. */
+function howSaid(model: Model, either: readonly number[][], how: readonly (HowTaken | null)[]): string {
+  const alike = new Map<string, number[][]>();
+  either.forEach((ids, i) => {
+    const of = how[i];
+    if (!of) return;
+    const close = of.gap ? ", and close the gap it leaves" : "";
+    const instead = of.instead && structuresNamed(model, of.instead);
+    const said = instead ? ` and not ${instead}, draw ${instead} over the next arrow${close}.` : `, draw it ${of.place} the product with a plus sign between them${close}.`;
+    alike.set(said, [...(alike.get(said) ?? []), ids]);
+  });
+  const all = [...alike.values()].some((of) => of.length === either.length);
+  return [...alike].map(([said, of]) => ` If this step makes ${all ? (of.length === 1 ? "it" : "one") : structuresNamed(model, of).replace(/ and /, " or ")}${said}`).join("");
+}
 
 /**
- * The structures an arrow's reaction is: its reactants, the structure
- * nearest its tail and those standing on from it one after another away
- * from the arrow (a "+" between them); its products, likewise from its
- * point. Reagents written over or under it are not of it. By atom id, each
- * structure's atoms; empty sides where nothing stands near.
+ * What is said once an arrow's map is made, or null: the structures left out of its reaction (`reactionOf`), those the drawing gives to
+ * no one arrow (`left`) and those the next step has that this one may have made (`either`), each by its formula with how it is taken in
+ * (`howSaid`); and, of the `map` made, the drawn atoms it does not pair (`partialSaid`).
  */
-export function reactionOf(model: Model, arrow: Arrow, pluses: readonly Plus[]): { reactants: number[][]; products: number[][] } {
-  const roles = reactionRoles(model, arrow, pluses, NOMINAL_BOND_LENGTH);
-  const { from, to } = arrowEnds(arrow);
-  const side = (pieces: number[][], end: { x: number; y: number }): number[][] => {
-    const boxes = pieces.map((ids) => ({ ids, box: boxOf(model, ids) }));
-    const near = NEAR_BONDS * NOMINAL_BOND_LENGTH;
-    const taken: typeof boxes = [];
-    const first = boxes.filter((b) => pointGap(b.box, end) < near).sort((p, q) => pointGap(p.box, end) - pointGap(q.box, end))[0];
-    if (!first) return [];
-    taken.push(first);
-    for (;;) {
-      const next = boxes
-        .filter((b) => !taken.includes(b) && taken.some((t) => gap(t.box, b.box) < SIDE_GAP_BONDS * NOMINAL_BOND_LENGTH))
-        .sort((p, q) => pointGap(p.box, end) - pointGap(q.box, end))[0];
-      if (!next) break;
-      taken.push(next);
-    }
-    // (in the order they are drawn along the arrow, as reactionRoles gives them)
-    return pieces.filter((ids) => taken.some((t) => t.ids === ids));
-  };
-  return { reactants: side(roles.reactants, from), products: side(roles.products, to) };
+export function mapMadeSaid(model: Model, { left, either, how }: Pick<ArrowReaction, "left" | "either" | "how">, map?: ArrowAtomMap): string | null {
+  const one = (of: readonly unknown[]) => of.length === 1;
+  const partial = map ? partialSaid(map, ["the reactants", "the products"]) : null;
+  const said = [
+    ...(left.length ? [`${structuresNamed(model, left)} could be this arrow's or another's, so ${one(left) ? "it was" : "they were"} left out of the reaction. To take ${one(left) ? "it" : "one"} in, draw a plus sign between it and the structure beside it.`] : []),
+    ...(either.length ? [`${structuresNamed(model, either)} could be made by this step or used by the next, and ${one(either) ? "was" : "were"} read as the next step's.${howSaid(model, either, how())}`] : []),
+    ...(partial ? [partial] : []),
+  ];
+  return said.length ? said.join(" ") : null;
 }
 
 /**
@@ -88,10 +107,10 @@ export function mapOffered(arrow: Pick<Arrow, "atomMap"> & Partial<Pick<Arrow, "
  * selected, are not of it. None where no arrow's reaction is selected whole, or where two arrows' are (a scheme of two steps, its
  * middle structure right-clicked): which one is meant, the drawing does not say.
  */
-export function reactionSelected(model: Model, arrows: readonly Arrow[], pluses: readonly Plus[], at: ReadonlySet<number>, selected: ReadonlySet<number>): number | null {
+export function reactionSelected(model: Model, arrows: readonly Arrow[], pluses: readonly Plus[], at: ReadonlySet<number>, selected: ReadonlySet<number>, cycles?: readonly Cycle[]): number | null {
   const whole = arrows.filter((arrow) => {
     if (reactionMeant(arrow) !== true) return false;
-    const { reactants, products } = reactionOf(model, arrow, pluses);
+    const { reactants, products } = reactionOf(model, arrow, pluses, arrows, cycles);
     if (!reactants.length || !products.length) return false;
     const pieces = [...reactants, ...products];
     return pieces.some((ids) => ids.some((id) => at.has(id))) && pieces.every((ids) => ids.some((id) => selected.has(id)));
@@ -130,9 +149,10 @@ export function sideOfMolecule(made: Pick<Molecule3D, "atoms" | "bonds" | "frame
  * atom with none -1), which show the atoms that pair and name the rest. Of
  * maps that pair the heavy atoms alike, only the
  * first is kept: they show the same numbers, and its hydrogens are those
- * ACCeL ranked first.
+ * ACCeL ranked first. With them the drawn atoms the drawing does not say the reaction of (`reactionOf`): those left out of it, `left`,
+ * and those taken in that the step before may have made, `doubted`.
  */
-export function keptMap(model: Model, result: ReactionMap, reactants: readonly Side3D[], products: readonly Side3D[]): ArrowAtomMap {
+export function keptMap(model: Model, result: ReactionMap, reactants: readonly Side3D[], products: readonly Side3D[], left: readonly number[] = [], doubted: readonly number[] = []): ArrowAtomMap {
   const drawn = (sides: readonly Side3D[]) => sides.flatMap((s) => s.drawnFrom);
   const reactantFrom = drawn(reactants);
   const productFrom = drawn(products);
@@ -153,7 +173,7 @@ export function keptMap(model: Model, result: ReactionMap, reactants: readonly S
     .slice(0, MAPS_KEPT);
   const plain = (m: Molecule): Omit<ArrowAtomMap["reactant"], "drawnFrom"> => ({
     atoms: m.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}) })),
-    bonds: m.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order })),
+    bonds: m.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })),
   });
   return {
     drawnAs: signatureOf(model, ids),
@@ -163,6 +183,8 @@ export function keptMap(model: Model, result: ReactionMap, reactants: readonly S
     complete: anyComplete && maps.length > 0,
     chosen: 0,
     shown: true,
+    ...(left.length ? { left: [...left] } : {}),
+    ...(doubted.length ? { doubted: [...doubted] } : {}),
   };
 }
 
@@ -170,16 +192,30 @@ export function keptMap(model: Model, result: ReactionMap, reactants: readonly S
  * How an arrow's map stands to the drawing: none made; made of an arrow
  * that no longer means a reaction (`refused`: kept, never shown); made of a drawing
  * changed since; partial - made with atoms that do not all map, shown, and
- * not used where one to one is needed; or ready to show and use.
+ * not used where one to one is needed; or ready to show and use. Asked with the arrow's `sides` as they are read now, for its menu: also
+ * changed where a structure left out when it was made (`left`) is now of the reaction, a "+" drawn to it, or one taken in with a doubt
+ * (`doubted`) is so no more, drawn to the step before.
  */
-export function mapStanding(arrow: Pick<Arrow, "atomMap"> & Partial<Pick<Arrow, "kind" | "heads">>, model: Model): "none" | "refused" | "changed" | "incomplete" | "ready" {
+export function mapStanding(arrow: Pick<Arrow, "atomMap"> & Partial<Pick<Arrow, "kind" | "heads">>, model: Model, sides?: Pick<ArrowReaction, "reactants" | "products">): "none" | "refused" | "changed" | "incomplete" | "ready" {
   const m = arrow.atomMap;
   if (!m) return "none";
   // (made of an arrow that has since come to mean no reaction - crossed out, retrosynthetic, headless, two-headed: kept, said, never shown)
   if (reactionMeant(arrow) !== true) return "refused";
-  const ids = [...m.reactant.drawnFrom, ...m.product.drawnFrom].filter((id): id is number => id != null);
-  if (signatureOf(model, ids) !== m.drawnAs) return "changed";
+  if (!asDrawn(m, model)) return "changed";
+  const within = (id: number) => !!sides && [...sides.reactants, ...sides.products].some((of) => of.includes(id));
+  if (sides && (m.left?.some(within) || m.doubted?.some((id) => !within(id)))) return "changed";
   return m.complete ? "ready" : "incomplete";
+}
+
+/** Whether each map is of the drawing as it is, by drawing: neither is ever changed in place, and a page of many maps asks it of each again and again. */
+const drawings = new WeakMap<Model, WeakMap<ArrowAtomMap, boolean>>();
+
+function asDrawn(map: ArrowAtomMap, model: Model): boolean {
+  let known = drawings.get(model);
+  if (!known) drawings.set(model, (known = new WeakMap()));
+  let is = known.get(map);
+  if (is == null) known.set(map, (is = signedStill(map.drawnAs, model, mapAtoms(map))));
+  return is;
 }
 
 /** Why a map cannot be written in 3D as a reaction - partial, or of the drawing before an edit, or none - or null where it can. */
@@ -235,13 +271,28 @@ function elementsSaid(els: readonly string[]): string {
  * for a complete map.
  */
 export function unpairedSaid(map: ArrowAtomMap, sides: readonly [string, string]): string | null {
-  const mapping = map.maps[map.chosen] ?? map.maps[0];
-  if (map.complete || !mapping) return null;
-  const paired = pairedOf(map, mapping);
-  const before = map.reactant.atoms.flatMap((a, i) => (paired.has(i) ? [] : [a.el]));
-  const after = map.product.atoms.flatMap((a, j) => (pairs(map, mapping[j], j) ? [] : [a.el]));
-  const said = [before.length ? `${elementsSaid(before)} of ${sides[0]}` : null, after.length ? `${elementsSaid(after)} of ${sides[1]}` : null].filter(Boolean);
+  const said = unpairedOf(map, sides, () => true);
   return said.length ? `Not mapped: ${said.join("; ")}` : null;
+}
+
+/** The atoms a partial map does not pair, of those `which` takes, by element, each side's in words ("C, 2 H of Before"). */
+function unpairedOf(map: ArrowAtomMap, sides: readonly [string, string], which: (drawnFrom: number | null) => boolean): string[] {
+  const mapping = map.maps[map.chosen] ?? map.maps[0];
+  if (map.complete || !mapping) return [];
+  const paired = pairedOf(map, mapping);
+  const before = map.reactant.atoms.flatMap((a, i) => (paired.has(i) || !which(map.reactant.drawnFrom[i]) ? [] : [a.el]));
+  const after = map.product.atoms.flatMap((a, j) => (pairs(map, mapping[j], j) || !which(map.product.drawnFrom[j]) ? [] : [a.el]));
+  return [before, after].flatMap((els, k) => (els.length ? [`${elementsSaid(els)} of ${sides[k]}`] : []));
+}
+
+/**
+ * What is said as a partial map is made: the drawn atoms with no counterpart on the other side, by element and side. None where every atom
+ * drawn has its own: an alcohol made a ketone leaves two hydrogens without one, which its drawing does not show; the menu names those
+ * (`unpairedSaid`).
+ */
+export function partialSaid(map: ArrowAtomMap, sides: readonly [string, string]): string | null {
+  const said = unpairedOf(map, sides, (id) => id != null);
+  return said.length ? `The map is partial: ${said.join(" and ")} have no counterpart on the other side. The atoms that pair are numbered.` : null;
 }
 
 /**
@@ -445,8 +496,8 @@ export function numberingWords(own: readonly number[] | null): string | null {
   return `IUPAC numbering, except ${listed(own)} (Meno's own order)`;
 }
 
-/** Numbers in words: "4", "4 and 6", "4, 5 and 6". */
-const listed = (ns: readonly number[]) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
+/** Numbers, or names, in words: "4", "4 and 6", "4, 5 and 6". */
+const listed = (ns: readonly (number | string)[]) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
 
 /**
  * What a map that brings a scheme back to a structure numbered already says, where its pairs set heavy atoms of it against other numbers
@@ -469,6 +520,24 @@ export function closingSaid(closing: readonly number[], ring: boolean): string |
 export function notNumberedSaid(notNumbered: { before: readonly string[]; after: readonly string[] }, sides: readonly [string, string]): string | null {
   const said = [notNumbered.before.length ? `${elementsSaid(notNumbered.before)} of ${sides[0]}` : null, notNumbered.after.length ? `${elementsSaid(notNumbered.after)} of ${sides[1]}` : null].filter(Boolean);
   return said.length ? `Not numbered: ${said.join("; ")}` : null;
+}
+
+/**
+ * The metals whose ligands are not stated (LnPd: ./make3d `notStatedIn`) that a map pairs with something drawn on them, each name once:
+ * of such a structure the metal alone is read (`reactionOf`), so what is bonded to it is in no pair, and in no file written of the map.
+ * In words: "Only LnPd is mapped, not what is bonded to it". None where the map pairs none.
+ */
+export function metalAloneSaid(map: ArrowAtomMap, model: Model): string | null {
+  const mapping = map.maps[map.chosen] ?? map.maps[0];
+  if (!mapping) return null;
+  const paired = new Set([
+    ...[...pairedOf(map, mapping)].map((i) => map.reactant.drawnFrom[i]),
+    ...map.product.drawnFrom.filter((_, j) => map.complete || pairs(map, mapping[j], j)),
+  ].filter((id): id is number => id != null));
+  const names = new Set(structuresIn(model, paired).flatMap((part) => (part.atoms.length > 1 ? notStatedIn(part).filter((a) => paired.has(a.id)).map((a) => a.el) : [])));
+  if (!names.size) return null;
+  const [are, them] = names.size === 1 ? ["is", "it"] : ["are", "them"];
+  return `Only ${listed([...names])} ${are} mapped, not what is bonded to ${them}`;
 }
 
 /** Before's numbers from its heavy atoms in `order`: each heavy atom its place there, then each H after them, by the number of the atom it is on. */
@@ -526,15 +595,15 @@ export function mappedPairSdf(map: ArrowAtomMap, title: string, numbers: readonl
       map.reactant.atoms.forEach((a, i) => (out[at(i)] = { ...a }));
       return out;
     })(),
-    bonds: map.reactant.bonds.map((b) => ({ a1: at(b.a1), a2: at(b.a2), order: b.order })),
+    bonds: map.reactant.bonds.map((b) => ({ ...b, a1: at(b.a1), a2: at(b.a2) })),
   };
   const atoms: ParsedAtom[] = new Array(map.reactant.atoms.length);
   mapping.forEach((r, j) => (atoms[at(r)] = { ...map.product.atoms[j] }));
-  const bonds: ParsedBond[] = map.product.bonds.map((b) => ({ a1: at(mapping[b.a1]), a2: at(mapping[b.a2]), order: b.order }));
+  const bonds: ParsedBond[] = map.product.bonds.map((b) => ({ ...b, a1: at(mapping[b.a1]), a2: at(mapping[b.a2]) }));
   const record = (name: string, as: readonly ParsedAtom[], bs: readonly ParsedBond[]) =>
     writeMolfile3d(
       as.map((a) => ({ el: a.el, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge } : {}) })),
-      bs.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order })),
+      bs.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })),
       { title: `${title} ${name}` },
     ) + "$$$$\n";
   return record("reactant", reactant.atoms, reactant.bonds) + record("product", atoms, bonds);

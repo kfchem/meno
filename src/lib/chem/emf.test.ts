@@ -3,6 +3,7 @@ import { colorRef, emfComments, emfPlusRecords, emfRecords, layoutEmf, MOST_EMF_
 import { drawingLayout } from "../../ui/features/Workspace/fileActions";
 import { ACS_1996, MENO } from "./style";
 import { createSVG, SolidsNotDrawn } from "./layout2d";
+import { levelParts } from "./levelledPicture";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { MARK_SCALE } from "../../ui/features/Workspace/chem/marks";
 import type { Drawn, Model } from "../../ui/features/Workspace/store/types";
@@ -419,6 +420,31 @@ describe("measurements in a picture", () => {
   });
 });
 
+describe("molecules in 3D on several levels of a picture, whatever number of pens it has beside", () => {
+  it("are each drawn from its own image and with the images' attributes, also where every slot is taken", () => {
+    const o = (level: number, x: number) => ({ atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], at: { x, y: 0 }, level });
+    const bounds = { min: { x: 0, y: -1 }, max: { x: 1, y: 1 } };
+    const images = [1, 2, 3].map((n) => drawnAs(bounds, new Uint8Array([137, 80, 78, 71, n, n, n, n])));
+    for (let pens = 52; pens < 68; pens++) {
+      // (so many frames, each in a colour of its own, under all three)
+      const shapes = Array.from({ length: pens }, (_, k) => ({ id: k + 1, kind: "rect" as const, x0: k, y0: 0, x1: k + 0.5, y1: 1, fill: "none" as const, stroke: `#0000${(k + 16).toString(16)}` }));
+      const { layout, opts } = drawingLayout({ atoms: [], bonds: [], shapes, molecules3d: [o(1, 2), o(2, 4), o(3, 6)] } as unknown as Drawn, aromatic, ACS_1996);
+      const held = levelParts(layout).map((p) => p.level);
+      expect(held.filter((l) => l > 0)).toEqual([1, 2, 3]);
+      const { emf } = layoutEmf(layout, opts, undefined, held.map((l) => images[l - 1]));
+      // what lies in each slot as each picture is drawn from it: EmfPlusObject 0x4008, its slot the low byte of its flags and its type the next seven bits
+      // (5 an image, 8 its attributes); EmfPlusDrawImage 0x401a, the image's slot in its flags and the attributes' in its first word
+      const slots = new Map<number, { type: number; last: number }>();
+      const drawnOf: unknown[] = [];
+      for (const r of emfPlusRecords(emf)) {
+        if (r.type === 0x4008) slots.set(r.flags & 0xff, { type: (r.flags >> 8) & 0x7f, last: r.data.getUint8(r.data.byteLength - 1) });
+        if (r.type === 0x401a) drawnOf.push([slots.get(r.flags & 0xff), slots.get(r.data.getUint32(0, true))?.type]);
+      }
+      expect([pens, drawnOf]).toEqual([pens, [1, 2, 3].map((last) => [{ type: 5, last }, 8])]);
+    }
+  });
+});
+
 describe("an electron-pushing arrow in a picture", () => {
   // HO- and bromomethane, an SN2's two arrows
   const sn2: Model = {
@@ -569,6 +595,70 @@ describe("a reaction arrow in a picture", () => {
       expect(j.off).toBeLessThanOrEqual(1);
       expect(Math.abs(j.sine)).toBeLessThan(0.01);
     }
+  });
+});
+
+describe("half heads in a picture", () => {
+  // equilibria, even and uneven, thin and thick; and a fishhook from a C-Br bond onto its Br
+  const drawn: Drawn = {
+    atoms: [
+      { id: 1, x: 0, y: 3 * L, r: 0.9, el: "C" },
+      { id: 2, x: L, y: 3 * L, r: 0.9, el: "Br" },
+    ],
+    bonds: [{ id: 10, a: 1, b: 2, order: 1 }],
+    relations: [{ id: 1, kind: "electrons", ends: [{ bond: 10 }, { atom: 2 }], shape: { half: true } }],
+    arrows: [
+      { id: 1, x: 0, y: 0, angle: 0, length: 3 * L, kind: "equilibrium" },
+      { id: 2, x: 0, y: -2 * L, angle: 0.7, length: 3 * L, kind: "equilibrium", longer: "forward", weight: "thick" },
+      { id: 3, x: 0, y: -4 * L, angle: Math.PI, length: 3 * L, kind: "equilibrium", longer: "backward", weight: "thin" },
+    ],
+  };
+  const { layout, opts } = drawingLayout(drawn, aromatic, MENO);
+  type Q = number[][];
+  /** How far `p` is off the line through `a` and `b`, to its left. */
+  const offLine = (p: number[], a: number[], b: number[]) => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+  /** Of each equilibrium - its two lines, then its two heads - and the fishhook, how far each point is off its line's inner edge, the one away from the barb. */
+  const offs = (polys: Q[], curve: Q, width: number) => {
+    const arrows = polys.slice(-12);
+    const out = [0, 4, 8].flatMap((k) =>
+      [0, 1].map((i) => {
+        const [line, head] = [arrows[k + i], arrows[k + 2 + i]];
+        // (a line's outline: up its right edge, back down its left)
+        const edges = [[line[0], line[1]], [line[3], line[2]]];
+        const inner = Math.abs(offLine(head[1], edges[0][0], edges[0][1])) > Math.abs(offLine(head[1], edges[1][0], edges[1][1])) ? edges[0] : edges[1];
+        return Math.abs(offLine(head[0], inner[0], inner[1]));
+      }),
+    );
+    // (the fishhook's: its line's end, going the way its last control point says, half its width in from there)
+    const hook = polys[polys.length - 13];
+    const [from, end] = curve.slice(-2);
+    return [...out, Math.abs(Math.abs(offLine(hook[0], from, end)) - width / 2), Math.sign(offLine(hook[0], from, end)) === -Math.sign(offLine(hook[1], from, end)) ? 0 : Infinity];
+  };
+
+  it("have their points on their lines' inner edges in an SVG", () => {
+    const svg = createSVG(layout, opts);
+    const numbers = (d: string) => d.match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number);
+    const pairs = (n: number[]) => Array.from({ length: n.length / 2 }, (_, i) => n.slice(2 * i, 2 * i + 2));
+    const polys = [...svg.matchAll(/<path d="(M [^"]*Z)" fill="[^"]*" stroke="none"/g)].map((x) => pairs(numbers(x[1])));
+    const [, d, width] = /<path d="(M[^"]*C[^"]*)" fill="none"[^>]*stroke-width="([\d.]+)"/.exec(svg)!;
+    const found = offs(polys, pairs(numbers(d)), Number(width));
+    expect(found).toHaveLength(8);
+    for (const off of found) expect(off).toBeLessThan(1e-6);
+  });
+
+  it("have them there in an EMF too, as near as the EMF's whole units come", () => {
+    const { emf } = layoutEmf(layout, opts);
+    const records = emfRecords(emf)!;
+    const pointsOf = (body: Uint8Array) => {
+      const v = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      return Array.from({ length: v.getUint32(16, true) }, (_, i) => [v.getInt32(20 + 8 * i, true), v.getInt32(24 + 8 * i, true)]);
+    };
+    const polys = records.filter((r) => r.type === 3).map((r) => pointsOf(r.body)); // EMR_POLYGON
+    const curve = pointsOf(records.find((r) => r.type === 2)!.body); // EMR_POLYBEZIER
+    // (the line as wide as a bond's, in the EMF's units: as its two edges are in an even equilibrium's line)
+    const line = polys[polys.length - 12];
+    const found = offs(polys, curve, Math.hypot(line[0][0] - line[3][0], line[0][1] - line[3][1]));
+    for (const off of found) expect(off).toBeLessThanOrEqual(3);
   });
 });
 

@@ -23,7 +23,8 @@ import { bondFraction, type DrawingStyle } from "./style";
 type P = { x: number; y: number };
 
 /**
- * An end as the drawing has it: an atom - where it is, how far round it its
+ * An end as the drawing has it: an atom - where it is (the letter of a label
+ * standing alone that gives the pair, `label` then where that label is set), how far round it its
  * label (or its bare vertex) keeps clear in a direction, whether a lone pair
  * is drawn there, or else the mark it leaves from (its negative charge's,
  * its radical's: the mark's middle and how far it reaches), which way its
@@ -34,7 +35,7 @@ type P = { x: number; y: number };
  * atoms with a gap between them.
  */
 export type PushEndAt =
-  | { atom: P; clear: (toward: P) => number; pair?: boolean; mark?: { c: P; r: number }; bonds?: readonly P[]; losing?: readonly P[] }
+  | { atom: P; label?: P; clear: (toward: P) => number; pair?: boolean; mark?: { c: P; r: number }; bonds?: readonly P[]; losing?: readonly P[] }
   | { bond: readonly [P, P]; outside?: P; middle?: P; reach?: { left: number; right: number } }
   | { gap: readonly [P, P] };
 
@@ -312,6 +313,10 @@ function segmentsCross(a: P, b: P, c: P, d: P): boolean {
   return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
 }
 
+/** How far round an arrow turns at most, in degrees, before it is a loop - one that comes back round what it leaves, an F- beside its silicon - and what each radian more counts: half a bond crossed. */
+const LOOPED = 165;
+const LOOPS = 3;
+
 /**
  * How badly a curve sits: each bond it crosses, each stretch of it inside a
  * label or close by an atom it neither leaves nor reaches, and how far it
@@ -372,7 +377,7 @@ function fault(pts: readonly P[], scene: PushScene, ends: readonly P[], L: numbe
   const way = unit(sub(pts[pts.length - 1], pts[0]));
   let rise = 0;
   for (const p of pts) rise = Math.max(rise, Math.abs(cross(sub(p, pts[0]), way)));
-  return f + 0.6 * Math.max(0, length / chord - 1.25) + 1.5 * Math.max(0, rise / L - 0.8) + 0.25 * Math.max(0, turning - 100 * DEG) + 1.5 * Math.max(0, Math.min(leftward, rightward) - 8 * DEG) + 6 * Math.max(0, 1 - tightest / (0.2 * L));
+  return f + 0.6 * Math.max(0, length / chord - 1.25) + 1.5 * Math.max(0, rise / L - 0.8) + 0.25 * Math.max(0, turning - 100 * DEG) + LOOPS * Math.max(0, turning - LOOPED * DEG) + 1.5 * Math.max(0, Math.min(leftward, rightward) - 8 * DEG) + 6 * Math.max(0, 1 - tightest / (0.2 * L));
 }
 
 /**
@@ -410,7 +415,7 @@ function laidCurve(from: PushEndAt, to: PushEndAt, scene: PushScene, L: number):
   const atomsAt = [
     s0,
     e0,
-    ...("atom" in from ? (from.mark ? [from.atom] : []) : "bond" in from ? from.bond : from.gap),
+    ...("atom" in from ? [...(from.mark ? [from.atom] : []), ...(from.label ? [from.label] : [])] : "bond" in from ? from.bond : from.gap),
     ...("atom" in to ? [] : "bond" in to ? to.bond : to.gap),
   ];
   // (each curve it could take, and what it costs besides how it sits - scored after, against what lies near them)
@@ -620,7 +625,9 @@ export type HeadDraw = "full" | "half" | "open";
  * the head points from there to its point - along the curve's last
  * stretch, so that it sits on the curve as a chemist draws it. It is barbed
  * as the style draws it: full, or (`half`) the one side of it on the outside
- * of the curve, as a fishhook is drawn. Open, its two strokes leave its point
+ * of the curve, as a fishhook is drawn - its point then on the line's inner
+ * edge, half the line's width off where the curve ends, so that this edge
+ * runs on straight to it. Open, its two strokes leave its point
  * either side of its axis, as long and as far apart as a full head's barbs,
  * and the middle it is drawn from is where their inner edges meet.
  *
@@ -643,15 +650,18 @@ function pushParts(shape: Cubic, draw: HeadDraw, m: PushMeasures, share = 0.42, 
   for (let i = 1; i <= n; i++) total += len(sub(pts[i], pts[i - 1]));
   // (the head no longer than a little under half the arrow)
   const h = Math.max(0, Math.min(m.headLength, total * share, most));
-  const w = Math.max(m.headWidth / 2, t);
+  // (a fishhook's barb stands out from its line, however wide that is)
+  const w = Math.max(m.headWidth / 2, draw === "half" ? 1.5 * t : t);
   // (open: its strokes as wide as the line, at the angle a full head's barbs leave its point - where they meet inside, the
   // middle of its back; a head too small for strokes that wide drawn full)
   const sin = Math.sin(Math.atan2(w, Math.max(h, 1e-12)));
   const open = draw === "open" && h > 0 && (2 * t) / sin < 0.6 * h;
   const inset = Math.max(0, Math.min(0.6, m.headInset));
   const e = shape.end;
-  // (how far the middle of the head's back is from its point)
-  const reach = open ? (2 * t) / sin : h * (draw === "open" ? 1 : 1 - inset);
+  // (a fishhook's line: from the head's back, as far in as its end, round or square, lies wholly beneath the barb)
+  const under = Math.max(0, Math.min(h * Math.max(inset, 1 / 8), (h * w - t * Math.hypot(h, w + t)) / Math.max(w + t, 1e-12)));
+  // (how far the middle of the head's back - a fishhook's line's end - is from its point)
+  const reach = open ? (2 * t) / sin : draw === "half" ? h - under : h * (draw === "open" ? 1 : 1 - inset);
   // where along the curve the head's back is: the last place as far as that from the point - found among the steps,
   // then halved down to; or, the curve nowhere so far from it, the place farthest from it
   let k = n;
@@ -698,7 +708,11 @@ function pushParts(shape: Cubic, draw: HeadDraw, m: PushMeasures, share = 0.42, 
   const turning = cross(sub(part.end, part.c2), heading);
   const turns = Math.abs(turning) > 1e-9 * own;
   const outside = (turns ? turning < 0 : dot(sub(pointAt(shape, 0.5), mid(shape.start, e)), across) >= 0) ? across : mul(across, -1);
-  return { line, head: [e, add(base, mul(outside, w)), add(notch, mul(outside, -t)), sub(e, mul(heading, t * 2))] };
+  // (its back drawn in as a full head's, as far as the line's outer edge, and from there beneath the line to where that ends on
+  // its inner edge)
+  const inner = mul(outside, -t);
+  const behind = add(add(base, mul(heading, (inset * h * (w - t)) / Math.max(w + t, 1e-12))), mul(outside, t));
+  return { line, head: [add(e, inner), add(base, mul(outside, w)), behind, add(notch, inner)] };
 }
 
 /** A cubic run the other way: from its end to its start. */

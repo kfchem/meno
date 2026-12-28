@@ -1,3 +1,6 @@
+import { TABLE_LINES, type TableLines } from "../../../lib/chem/tableWords";
+import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_SIZES, type OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalLetter } from "./utils/orbitals";
 import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { SHAPE_WIDTHS_PT } from "../../../lib/chem/shapes";
 import type { LabelSide } from "../../../lib/layout/names";
@@ -7,8 +10,9 @@ import type { ChoiceOption, ChoiceSet } from "./MenuChoice";
 import { LABEL_SIDE_NAMES } from "./utils/labelSide";
 import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
 import { faceFor, spacingFor } from "./utils/wordsFont";
-import type { Paper } from "./store/types";
-import { PAPER_CHOICES, paperName, samePaper } from "./presenting/printFrames";
+import type { Paper, StepMotion } from "./store/types";
+import { COLUMN_CHOICES, PAPER_CHOICES, isColumn, paperName, samePaper } from "./presenting/printFrames";
+import { MORPH_INTO, MOTIONS_OFFERED, MOTION_SAID } from "./presenting/slideSteps";
 import type { LineUpWay } from "./utils/lineUp";
 
 // Each set of choices of which one is on, in a right-click menu, as one row (MenuChoice): what the thing has now, and each
@@ -24,6 +28,8 @@ const ROUND = (v: number) => String(Math.round(v * 100) / 100);
 
 /** A reaction arrow's: what it is, its heads - one or two; an equilibrium's half or full; none to choose for a retrosynthetic or a dipole arrow - which of an equilibrium's lines is the longer, and how heavy its line is. */
 export function arrowChoices(arrow: {
+  /** Several heads, by branches: of a reaction arrow's kind, with a head at each point - neither chosen. */
+  branched?: boolean;
   kind: ArrowKind | null;
   setKind: (kind: ArrowKind | null) => void;
   heads: 1 | 2;
@@ -74,8 +80,8 @@ export function arrowChoices(arrow: {
     ] as const
   ).map(([w, name]) => ({ name, on: arrow.weight === w, pick: () => arrow.setWeight(w) }));
   return [
-    { name: "Kind", now: nowOf(kinds, "Reaction arrow"), options: kinds },
-    ...(heads.length ? [{ name: "Heads", now: nowOf(heads, ""), options: heads }] : []),
+    ...(arrow.branched ? [] : [{ name: "Kind", now: nowOf(kinds, "Reaction arrow"), options: kinds }]),
+    ...(heads.length && !arrow.branched ? [{ name: "Heads", now: nowOf(heads, ""), options: heads }] : []),
     ...(lengths.length ? [{ name: "Lengths", now: nowOf(lengths, "Even"), options: lengths }] : []),
     { name: "Line", now: nowOf(weights, "Regular"), options: weights },
   ];
@@ -107,6 +113,22 @@ export function linkChoices(link: {
   ];
 }
 
+/** What an orbital right-clicked is and how large it is drawn (docs/EDITOR-2D.md, *Orbital lobes*): an atom's one of the atom's, a bond's one of the bond's. */
+export function orbitalChoices(orbital: { form: OrbitalForm | null; setForm: (form: OrbitalForm) => void; onBond: boolean; size: number | null; setSize: (size: number) => void }): ChoiceSet[] {
+  const forms = (orbital.onBond ? BOND_ORBITALS : ATOM_ORBITALS).map((f) => ({ name: orbitalLetter(f), on: f === orbital.form, pick: () => orbital.setForm(f) }));
+  const sizes = (
+    [
+      ["Small", ORBITAL_SIZES.small],
+      ["Regular", ORBITAL_SIZES.regular],
+      ["Large", ORBITAL_SIZES.large],
+    ] as const
+  ).map(([name, k]) => ({ name, on: orbital.size != null && Math.abs(orbital.size - k) < 1e-3, pick: () => orbital.setSize(k) }));
+  return [
+    { name: "Orbital", now: nowOf(forms, ""), options: forms },
+    { name: "Size", now: nowOf(sizes, orbital.size == null ? "" : `${Math.round(orbital.size * 100)} %`), options: sizes },
+  ];
+}
+
 /** An electron-pushing arrow from an atom with a negative charge: whether it leaves from the charge's mark or from a lone pair. */
 export function pushSourceChoice(source: { fromPair: boolean; set: (fromPair: boolean) => void }): ChoiceSet {
   const options = [
@@ -118,17 +140,29 @@ export function pushSourceChoice(source: { fromPair: boolean; set: (fromPair: bo
 
 type Align = "left" | "center" | "right" | "justify";
 
-/** How words' lines lie. */
-export function alignChoice(align: { now: Align; set: (align: Align) => void }): ChoiceSet {
+/** How words' lines lie; `cells`, a table's cells, which are spread to no edges. */
+export function alignChoice(align: { now: Align; cells?: boolean; set: (align: Align) => void }): ChoiceSet {
   const options = (
     [
       ["left", "Left"],
       ["center", "Centre"],
       ["right", "Right"],
-      ["justify", "Justify"],
+      ...(align.cells ? [] : ([["justify", "Justify"]] as const)),
     ] as const
   ).map(([a, name]) => ({ name, on: align.now === a, pick: () => align.set(a) }));
   return { name: "Align", now: nowOf(options, ""), options };
+}
+
+/** The lines a table is drawn with (lib/chem/tableWords): over it, under its head and at its foot; round every cell; none. */
+export function tableLinesChoice(table: { now: TableLines; set: (lines: TableLines) => void }): ChoiceSet {
+  const names: Record<TableLines, string> = { three: "Three", all: "All", none: "None" };
+  const options = TABLE_LINES.map((l) => ({ name: names[l], on: table.now === l, pick: () => table.set(l) }));
+  return { name: "Lines", now: nowOf(options, ""), options };
+}
+
+/** A table's rows and columns put in beside the cell right-clicked, or that cell's taken away (utils/tableMenu), and the table copied as text: none is on, each pressed does so. */
+export function tableChoice(changes: readonly { name: string; run: () => void }[]): ChoiceSet {
+  return { name: "Table", now: "", options: changes.map((c) => ({ name: c.name, on: false, pick: c.run })) };
 }
 
 /** A shape's line: as wide as the drawing's bonds, or a width of its own in points. */
@@ -138,6 +172,33 @@ export function shapeLineChoice(shape: { width: number | null; onWidth: (width: 
     ...SHAPE_WIDTHS_PT.map((w) => ({ name: `${w} pt`, on: shape.width === w, pick: () => shape.onWidth(w) })),
   ];
   return { name: "Line", now: nowOf(options, shape.width == null ? "As bonds" : `${shape.width} pt`), options };
+}
+
+/** The two forms of brackets, a shape's and a repeat unit's alike. */
+export function bracketFormChoice(brackets: { round: boolean; onRound: (round: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Square", on: !brackets.round, pick: () => brackets.onRound(false) },
+    { name: "Round", on: brackets.round, pick: () => brackets.onRound(true) },
+  ];
+  return { name: "Form", now: nowOf(options, ""), options };
+}
+
+/**
+ * What stands at the upper right of brackets (docs/PRESENTING.md, *Brackets*): the charge of what is inside where it has one, as it
+ * comes by itself; a double dagger; nothing; the word written there; or another, written in place (`onWrite`).
+ */
+export function bracketWordChoice(corner: { word: string | null; own: string; set: (word: string | null) => void; onWrite: () => void }): ChoiceSet {
+  const { word, own, set } = corner;
+  const now = word ?? own;
+  const nothing = own ? "" : null;
+  const options = [
+    ...(own ? [{ name: own, on: now === own, pick: () => set(null) }] : []),
+    { name: "\u2021", on: now === "\u2021", pick: () => set("\u2021") },
+    { name: "Nothing", on: now === "", pick: () => set(nothing) },
+    ...(now !== "" && now !== own && now !== "\u2021" ? [{ name: now, on: true, pick: () => {} }] : []),
+    { name: "Write\u2026", on: false, pick: corner.onWrite },
+  ];
+  return { name: "At the corner", now: nowOf(options, ""), options };
 }
 
 /** The gaps a cycle's arrows can keep from what is on it, in bonds, as its menu offers them. */
@@ -152,6 +213,15 @@ export const CYCLE_GAPS: readonly (readonly [number, string])[] = [
 export function cycleGapChoice(cycle: { gap: number; setGap: (gap: number) => void }): ChoiceSet {
   const options = CYCLE_GAPS.map(([gap, name]) => ({ name, on: Math.abs(cycle.gap - gap) < 1e-6, pick: () => cycle.setGap(gap) }));
   return { name: "Arrows", now: nowOf(options, ""), options };
+}
+
+/** What superposed structures are told apart by, besides the first of them, which is as it is by itself (docs/WORKSPACE.md, *Superposition*): each its own colour, or all but the first paler. */
+export function toldApartChoice(superposition: { pale: boolean; onPale: (pale: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Colour", on: !superposition.pale, pick: () => superposition.onPale(false) },
+    { name: "Paleness", on: superposition.pale, pick: () => superposition.onPale(true) },
+  ];
+  return { name: "Told apart by", now: nowOf(options, ""), options };
 }
 
 /** How large what was right-clicked is shown, its true size among the choices (docs/WORKSPACE.md, *Magnified display*). */
@@ -170,6 +240,15 @@ export function labelSideChoice(labelSide: { now: LabelSide | null; sides: reado
     pick: () => labelSide.set(side),
   }));
   return { name: "Label side", now: nowOf(options, "Automatic"), options };
+}
+
+/** How heavy the labels right-clicked are set (docs/EDITOR-2D.md, *Label weight*): regular or bold, as their typeface is made. */
+export function labelWeightChoice(labels: { bold: boolean | null; set: (bold: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Regular", on: labels.bold === false, pick: () => labels.set(false) },
+    { name: "Bold", on: labels.bold === true, pick: () => labels.set(true) },
+  ];
+  return { name: "Label weight", now: nowOf(options, "Mixed"), options };
 }
 
 /**
@@ -236,13 +315,26 @@ export function slideShapeChoice(slide: { standard: boolean; onShape: () => void
   return { name: "Shape", now: slide.standard ? "4:3" : "16:9", options };
 }
 
+/** A step of its slide made for what is selected (docs/PRESENTING.md, *Steps*): what it does, one of those a talk can do - and, where it can (`onMorph`), becoming something else. None is on: each pressed makes one more. */
+export function stepChoice(onStep: (motion: StepMotion) => void, onMorph?: () => void): ChoiceSet {
+  const options = MOTIONS_OFFERED.map((m) => ({ name: MOTION_SAID[m], on: false, pick: () => onStep(m) }));
+  return { name: "Add a step", now: "", options: [...options, ...(onMorph ? [{ name: MORPH_INTO, on: false, pick: onMorph }] : [])] };
+}
+
 /**
  * A print frame's paper (docs/PRESENTING.md, *Print frames*): A4 or Letter, standing or on its side - one row, the four easing
  * open under it, the paper it has now said in it.
  */
 export function paperChoice(frame: { paper: Paper; onPaper: (paper: Paper) => void }): ChoiceSet {
   const options = PAPER_CHOICES.map((p) => ({ name: paperName(p), on: samePaper(p, frame.paper), pick: () => frame.onPaper(p) }));
-  return { name: "Paper", now: paperName(frame.paper), options };
+  return { name: "Paper", now: isColumn(frame.paper) ? "" : paperName(frame.paper), options };
+}
+
+/** A print frame as a journal's column (docs/PRESENTING.md, *A column*): one row, its widths easing open under it - a single and a double column, and the one typed that it has - and the width it has now said in it; nothing, where it is a paper. */
+export function columnChoice(frame: { paper: Paper; onPaper: (paper: Paper) => void }): ChoiceSet {
+  const typed = isColumn(frame.paper) && !COLUMN_CHOICES.some((c) => samePaper(c, frame.paper)) ? [frame.paper] : [];
+  const options = [...COLUMN_CHOICES, ...typed].map((c) => ({ name: paperName(c), on: samePaper(c, frame.paper), pick: () => frame.onPaper(c) }));
+  return { name: "Column", now: isColumn(frame.paper) ? paperName(frame.paper) : "", options };
 }
 
 /** Each way things line up, as the menu says it: by their edges or their middles, not the words' lines *Align* sets. */

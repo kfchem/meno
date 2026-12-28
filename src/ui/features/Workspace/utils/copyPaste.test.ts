@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Drawn, Model } from "../store/types";
 import { readMolfile } from "../../../../lib/chem/ctfile";
-import { centredAt, clipItems, drawsPicture, looksLikeSmiles, PASTE_STEP, pastePlace, partToCopy, readRecord, recordText, schemeAmong } from "./copyPaste";
+import { centredAt, clipItems, drawsPicture, PASTE_STEP, pastePlace, partToCopy, readRecord, recordText, schemeAmong } from "./copyPaste";
+import { looksLikeSmiles } from "./looksLikeSmiles";
 import { middleOf } from "./selection";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { nextFree } from "../chem/engineLayout";
@@ -241,6 +242,22 @@ describe("molecules in 3D on the clipboard", () => {
     expect(readRecord(recordText({ atoms: [], bonds: [], molecules3d: [one] }))?.molecules3d).toEqual([one]);
   });
 
+  it("keep their file's names and residues where it has no chain, and say so where they do not read", () => {
+    const fileResidues = {
+      names: ["O", "H1", "H2"],
+      residueOf: [0, 0, 0],
+      residues: [{ name: "HOH", chain: "A", seq: 7, iCode: "", standard: false, water: true as const }],
+      structure: [null],
+      tempFactors: [12.5, 0, 0],
+      entry: { title: "AN INVENTED ENTRY" },
+    };
+    const with_ = (x: unknown) => readRecord(recordText({ atoms: [], bonds: [], molecules3d: [{ ...water3d, fileResidues: x } as typeof water3d] }))!;
+    expect(with_(fileResidues).molecules3d).toEqual([{ ...water3d, fileResidues }]);
+    const bad = with_({ ...fileResidues, tempFactors: [12.5] });
+    expect(bad.molecules3d).toEqual([water3d]);
+    expect(JSON.stringify(bad.leftOut ?? null)).toContain("biopolymer");
+  });
+
   it("keep how many atoms their file left out, where it is some", () => {
     const back = (atomsLeftOut: unknown) => readRecord(recordText({ atoms: [], bonds: [], molecules3d: [{ ...water3d, atomsLeftOut } as typeof water3d] }))!.molecules3d![0].atomsLeftOut;
     expect(back(2)).toBe(2);
@@ -363,7 +380,7 @@ describe("an arrow in a record", () => {
 describe("a record with what is no entry in its lists", () => {
   const STRAYS: unknown[] = [null, 0, 7, "", "C", [], [1, 2], true];
   const ink = { pen: "pen", strokes: [{ points: [0, 0, 0.5, 1, 1, 0.5] }] };
-  // (a cyclopropane, its ring filled, an electron-pushing arrow on it - and one of everything else a record carries)
+  // (a cyclopropane, its ring filled and with a circle, an electron-pushing arrow on it - and one of everything else a record carries)
   const WHOLE = {
     format: "meno-structure",
     version: 2,
@@ -379,6 +396,7 @@ describe("a record with what is no entry in its lists", () => {
     ],
     relations: [{ id: 1, kind: "electrons", ends: [{ atom: 1 }, { bond: 12 }] }],
     ringFills: { "1-2-3": "#ff0000" },
+    aromaticRings: { "1-2-3": true },
     arrows: [{ id: 1, x: 6, y: 0, angle: 0, length: 2, corners: [{ along: 0.5, across: 0.2 }] }],
     pluses: [{ id: 1, x: -3, y: 0 }],
     captions: [{ id: 1, x: 6, y: 1, text: "heat", marks: [{ from: 0, to: 2, bold: true }] }],
@@ -436,6 +454,7 @@ describe("a record with what is no entry in its lists", () => {
     expect([d.molecules3d, d.molecules3d![0].measures, d.molecules3d![0].made?.how, d.pictures, d.slides, d.shapes, d.inks].map((l) => l?.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect([d.flow?.sets, d.flow?.steps, d.flow?.wires, d.pdfs, d.pdfs?.[0].placed, d.pdfs?.[0].inks, d.sheets].map((l) => l?.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect(d.ringFills).toEqual({ "1-2-3": "#ff0000" });
+    expect(d.aromaticRings).toEqual({ "1-2-3": true });
   });
 
   it("reads round it in any list of entries: it is left out, and what reads is read as before", () => {

@@ -12,16 +12,19 @@ import type { Trial } from "../conversation/turn";
 import type { View3D } from "../conversation/tools";
 import { tried } from "../../../tried";
 import type { DocumentStore } from "../../../../lib/doc";
-import { createWorkspaceDocument, opensReadingFilled, type WorkspaceDocument } from "../document";
+import { createWorkspaceDocument, opensReadingFilled, type MarkOf, type WorkspaceDocument } from "../document";
 import { extentIn } from "../style3dOf";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { DEFAULT_WORKSPACE_3D, workspace3dOf } from "../../../../lib/chem/workspaceStyle3d";
-import type { Caption, Cycle, EditorState, Growing3D, Model, Relation, PdfItem, PictureItem, RingFills, Sel, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
+import type { Arrow, Caption, Cycle, EditorState, Growing3D, Relation, PdfItem, PictureItem, RingFills, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
 import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
-import { oneSelection } from "./oneSelection";
+import { oneSelection, type SelectionHeld } from "./oneSelection";
+import { superposedAsOne } from "./superposedAsOne";
 import { markOfKey } from "../utils/markPlaces";
+import { numberThere } from "../utils/numbersLit";
+import { drawingHeld, selectionFollowed } from "../utils/selection";
 import { createHoverSlice } from "./slices/hoverSlice";
 import { createInteractionSlice, ended as noStroke, noMoveDrag } from "./slices/interactionSlice";
 import { createUiSlice } from "./slices/uiSlice";
@@ -38,7 +41,8 @@ import { createConversationsSlice } from "./slices/conversationsSlice";
 import { createInksSlice } from "./slices/inksSlice";
 import { createRecordsSlice } from "./slices/recordsSlice";
 import { shownModel } from "../utils/stacks";
-import { leftNow, returnedNow } from "../utils/appear";
+import { bracketsBrought, bracketsLeft } from "../utils/bracketsOnWay";
+import { NONE_BROUGHT, arrowsLeft, bringingNow, broughtWith, captionsLeft, leftNow, plusesLeft, relationsLeft, returnedNow, ringsLeft } from "../utils/appear";
 import { pdfPageHeld } from "../utils/pdfPage";
 import { withGrowth, withLooks, type Look } from "../utils/molecule3d";
 import { turnsAcross } from "./turnJournal";
@@ -47,6 +51,8 @@ import { COLUMN_WIDTH, columnOf, shownPdf, shownText } from "../utils/texts";
 import { readAsTable } from "../workflow/entries";
 import { isFilling } from "../utils/compoundFills";
 import { talkOf } from "../presenting/printFrames";
+import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
+import { sayOfWorkspace } from "../../../notices";
 
 // Re-export types for backward compatibility
 export * from "./types";
@@ -98,25 +104,6 @@ function mirrorOf(doc: WorkspaceDocument, recordsShown: Readonly<Record<number, 
   };
 }
 
-/**
- * The atoms and bonds selected, kept to those the drawing still has: an undo
- * that takes back what was pasted, say, takes it out of the selection too -
- * else nothing would be seen selected and the keys and the menu would still
- * act on a selection.
- */
-function drawingHeld(sel: Sel, model: Pick<Model, "atoms" | "bonds">): Sel {
-  if (!sel.atoms.size && !sel.bonds.size) return sel;
-  // (counted, not gathered: this runs at every frame of a move of what is selected)
-  let heldAtoms = 0;
-  let heldBonds = 0;
-  for (const a of model.atoms) if (sel.atoms.has(a.id)) heldAtoms++;
-  for (const b of model.bonds) if (sel.bonds.has(b.id)) heldBonds++;
-  if (heldAtoms === sel.atoms.size && heldBonds === sel.bonds.size) return sel;
-  const atoms = new Set(model.atoms.map((a) => a.id));
-  const bonds = new Set(model.bonds.map((b) => b.id));
-  return { atoms: new Set([...sel.atoms].filter((id) => atoms.has(id))), bonds: new Set([...sel.bonds].filter((id) => bonds.has(id))) };
-}
-
 /** The sets, steps and wires selected, kept to those the document still has. */
 function flowHeld(sel: SelFlow, sets: readonly WorkflowSet[], steps: readonly WorkflowStep[], wires: readonly { id: number }[]): SelFlow {
   if (!sel.sets.size && !sel.steps.size && !sel.wires?.size) return sel;
@@ -127,12 +114,21 @@ function flowHeld(sel: SelFlow, sets: readonly WorkflowSet[], steps: readonly Wo
   return { sets: new Set([...sel.sets].filter((id) => setIds.has(id))), steps: new Set([...sel.steps].filter((id) => stepIds.has(id))), wires: new Set([...(sel.wires ?? [])].filter((id) => wireIds.has(id))) };
 }
 
-/** The marks selected, kept to those whose atom or bond the drawing still has (utils/markPlaces `markOfKey`). */
-function marksHeld(sel: Set<string>, model: { atoms: readonly { id: number }[]; bonds: readonly { id: number }[] }): Set<string> {
+/** A drawing as its marks are looked for in it. */
+type Marked = { atoms: readonly { id: number; sgroups?: readonly { id: number }[] }[]; bonds: readonly { id: number }[] };
+
+/** Whether what a mark is of - an atom, a bond, a repeat unit in brackets - is still in the drawing. */
+function markThere(of: MarkOf, model: Marked): boolean {
+  if ("unit" in of) return model.atoms.some((a) => a.sgroups?.some((g) => g.id === of.unit));
+  return "bond" in of ? model.bonds.some((b) => b.id === of.bond) : model.atoms.some((a) => a.id === of.atom);
+}
+
+/** The marks selected, kept to those whose atom, bond or unit the drawing still has (utils/markPlaces `markOfKey`). */
+function marksHeld(sel: Set<string>, model: Marked): Set<string> {
   if (!sel.size) return sel;
   const there = (key: string) => {
     const of = markOfKey(key);
-    return !!of && ("bond" in of ? model.bonds.some((b) => b.id === of.bond) : model.atoms.some((a) => a.id === of.atom));
+    return !!of && markThere(of, model);
   };
   return [...sel].every(there) ? sel : new Set([...sel].filter(there));
 }
@@ -152,6 +148,47 @@ function picturesHeld(sel: Set<number>, pictures: readonly { id: number }[]): Se
   if (!sel.size) return sel;
   const ids = new Set(pictures.map((p) => p.id));
   return [...sel].every((id) => ids.has(id)) ? sel : new Set([...sel].filter((id) => ids.has(id)));
+}
+
+/** What is selected, kind by kind, kept to what is still on the page; the atoms and bonds, and the molecules in 3D, are kept apart. */
+function selectedHeld(prev: SelectionHeld, now: ReturnType<typeof mirrorOf>) {
+  return {
+    selFlow: flowHeld(prev.selFlow, now.sets, now.steps, now.wires),
+    // (the arrows on the atoms and the marks selected, kept to those still there)
+    selPushes: picturesHeld(prev.selPushes, now.relations),
+    selMarks: marksHeld(prev.selMarks, now.model),
+    selPictures: picturesHeld(prev.selPictures, now.pictures),
+    selPdfs: picturesHeld(prev.selPdfs, now.pdfs),
+    // (a page selected kept while its PDF lies spread with it - gathered, made an icon or taken away, let go)
+    selPdfPage: pdfPageHeld(prev.selPdfPage, now.pdfs),
+    selCaptions: picturesHeld(prev.selCaptions, now.captions ?? []),
+    selSlides: picturesHeld(prev.selSlides, now.slides),
+    selShapes: picturesHeld(prev.selShapes, now.shapes),
+    selCycles: picturesHeld(prev.selCycles, now.cycles),
+    // (conversations selected kept to those still on the page with a card: one made of the whole page has none)
+    selConversations: picturesHeld(prev.selConversations, now.conversations.filter(selectable)),
+    selArrows: picturesHeld(prev.selArrows, now.arrows),
+    selPluses: picturesHeld(prev.selPluses, now.pluses ?? []),
+    selInks: picturesHeld(prev.selInks, now.inks),
+    // (sheets selected kept to those still on the page)
+    selTexts: picturesHeld(prev.selTexts, (now.texts ?? []).filter((t) => t.at)),
+  };
+}
+
+/** `held`, of the PDF `held.id`: null once that PDF is gone. */
+const ofPdfThere = <T extends { id: number }>(held: T | null, pdfs: readonly { id: number }[]): T | null => (held && pdfs.some((p) => p.id === held.id) ? held : null);
+
+/** What is asked about before it is deleted, kept to what is still on the page: gone, it is asked about no more, and what comes by its id is another thing. */
+function askHeld(ask: EditorState["askDelete"], now: ReturnType<typeof mirrorOf>): EditorState["askDelete"] {
+  if (!ask) return null;
+  const { sets, steps } = flowHeld({ sets: new Set(ask.sets), steps: new Set(ask.steps) }, now.sets, now.steps, now.wires);
+  if (!sets.size && !steps.size) return null;
+  const was = ask.selected;
+  return {
+    sets: [...sets],
+    steps: [...steps],
+    ...(was ? { selected: { ...was, ...selectedHeld(was, now), sel: drawingHeld(was.sel, now.model), sel3d: picturesHeld(was.sel3d, now.molecules3d ?? []) } } : {}),
+  };
 }
 const NO_CAPTIONS: Caption[] = [];
 const NO_RELATIONS: readonly Relation[] = [];
@@ -209,13 +246,21 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
   const atom = prev.hovered.atomId != null && (!atoms.some((a) => a.id === prev.hovered.atomId) || moved(prev.hovered.atomId));
   const bond = prev.hovered.bondId != null && (!hb || moved(hb.a) || moved(hb.b));
   const molecule = (id: number) => now.molecules3d.find((m) => m.id === id);
+  const overArrow = kept(prev.hoveredArrow, now.arrows, prev.arrows);
+  const overWords = kept(prev.hoveredCaption, now.captions, prev.captions);
+  const branchesOf = (list: readonly Arrow[], id: number) => list.find((a) => a.id === id)?.branches?.length ?? 0;
   const { hovered3d: m3d, hoveredAtom3d: a3d, hoveredMeasure3d: q3d, hoveredMark: mark } = prev;
   return {
     hovered: atom || bond ? { atomId: atom ? null : prev.hovered.atomId, bondId: bond ? null : prev.hovered.bondId } : prev.hovered,
     hoveredPush: kept(prev.hoveredPush, now.relations, prev.relations),
-    hoveredArrow: kept(prev.hoveredArrow, now.arrows, prev.arrows),
+    hoveredArrow: overArrow,
+    // (of one with as many heads as it had)
+    hoveredHead: overArrow != null && branchesOf(now.arrows, overArrow) === branchesOf(prev.arrows, overArrow) ? prev.hoveredHead : null,
+    clickedHead: prev.clickedHead && branchesOf(now.arrows, prev.clickedHead.arrow) === branchesOf(prev.arrows, prev.clickedHead.arrow) ? prev.clickedHead : null,
     hoveredPlus: kept(prev.hoveredPlus, now.pluses, prev.pluses),
-    hoveredCaption: kept(prev.hoveredCaption, now.captions, prev.captions),
+    hoveredCaption: overWords,
+    // (while its words read as they did, its letters in the same places)
+    hoveredNumber: overWords != null && prev.hoveredNumber?.caption === overWords ? numberThere(prev.hoveredNumber, now.captions) : null,
     hoveredPdf: kept(prev.hoveredPdf, now.pdfs, prev.pdfs),
     hoveredPicture: kept(prev.hoveredPicture, now.pictures, prev.pictures),
     hoveredSet: kept(prev.hoveredSet, now.sets),
@@ -225,7 +270,7 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
     hovered3d: m3d && !molecule(m3d.id) ? null : m3d,
     hoveredAtom3d: a3d && !((molecule(a3d.id)?.atoms.length ?? 0) > a3d.atom) ? null : a3d,
     hoveredMeasure3d: q3d && !molecule(q3d.id)?.measures?.some((x) => x.id === q3d.measure) ? null : q3d,
-    hoveredMark: mark && ("bond" in mark ? !bonds.some((b) => b.id === mark.bond) : !atoms.some((a) => a.id === mark.atom)) ? null : mark,
+    hoveredMark: mark && !markThere(mark, now.model) ? null : mark,
   };
 }
 
@@ -248,7 +293,10 @@ export function connectStoreToDocument(
   doc: DocumentStore<WorkspaceDocument>,
 ): () => void {
   let was = doc.getState();
-  const sync = () =>
+  const follow = selectionFollowed();
+  const sync = () => {
+    // (steps of slides an edit left without what they showed, as nothing stands for it: said once, as nothing on the page shows it - presenting/slideSteps `putInPlace`)
+    const lost = doc.lastChange() === "edit" ? stepsLost(doc.getState(), was) : 0;
     store.setState((prev) => {
       const now = doc.getState();
       // (a search going on whose molecule is gone - an undo took it away, it was made again - let go: its search ends)
@@ -261,16 +309,27 @@ export function connectStoreToDocument(
       was = now;
       // (a structure taken off the page - by a deletion, a cut, an undo, a conversation - leaves eased: kept, as it was, for the drawing to shrink; not where a file is opened)
       const change = doc.lastChange();
-      const leaving = change === "edit" || change === "travel" ? leftNow(prev.leaving, prev.model, mirrored.model, performance.now(), prev.appeared, prev.sel) : prev.leaving;
-      // (and one an undo or a redo brought back comes into view, as a put-down does)
-      const appeared = change === "travel" ? returnedNow(prev.appeared, prev.model, mirrored.model, performance.now()) : prev.appeared;
+      // (and one an undo or a redo brought back comes into view, as a put-down does; so does what an edit brings by itself - a step's results, a PDF's compounds)
+      const through = change === "travel" || (change !== "reset" && bringingNow());
+      const at = performance.now();
+      const left = change === "edit" || through ? leftNow(prev.leaving, prev.model, mirrored.model, at, prev.appeared, prev.sel, through) : prev.leaving;
+      const ringed = ringsLeft(left, prev.leaving, { circles: prev.aromaticRings, fills: prev.ringFills }, { circles: mirrored.aromaticRings, fills: mirrored.ringFills });
+      const related = left === prev.leaving ? left : relationsLeft(ringed, prev.leaving, prev.relations, mirrored.relations, () => new Map(prev.model.bonds.map((b) => [b.id, b])));
+      const bracketed = bracketsLeft(related, prev.leaving, prev, mirrored.shapes);
+      const leaving = captionsLeft(plusesLeft(arrowsLeft(bracketed, prev.leaving, prev.arrows, mirrored.arrows), prev.leaving, prev.pluses, mirrored.pluses), prev.leaving, prev.captions, mirrored.captions);
+      const appeared = through ? returnedNow(prev.appeared, prev.model, mirrored.model, at) : prev.appeared;
+      // (what came with a structure, coming into view as it does; nothing of a file opened)
+      const brought = change === "reset" ? NONE_BROUGHT : bracketsBrought(broughtWith(prev.brought, prev, mirrored), prev, mirrored);
       // (the slides a talk is given from, by their place in it: print frames not among them)
       const talkSlides = talkOf(mirrored.slides).length;
       const held = {
         leaving,
+        ...(change === "reset" ? { pageKey: crypto.randomUUID() } : {}),
         ...(appeared !== prev.appeared ? { appeared } : {}),
-        ...heldOf(prev, mirrored.molecules3d),
-        sel: drawingHeld(prev.sel, mirrored.model),
+        ...(brought !== prev.brought ? { brought } : {}),
+        ...heldOf(prev, mirrored.molecules3d, mirrored.sets),
+        // (a structure selected whole is so still, with what an edit, an undo or a redo - the person's or a conversation's - draws on it; not where a file is opened)
+        sel: follow(prev.model, prev.sel, mirrored.model, change === "edit" || change === "travel"),
         selAnchor: prev.selAnchor != null && !mirrored.model.atoms.some((a) => a.id === prev.selAnchor) ? null : prev.selAnchor,
         ...hoversHeld(prev, mirrored, doc.travelled()),
         // (a bond or a chain being drawn out of an atom, or an atom being dragged, that an undo
@@ -282,40 +341,29 @@ export function connectStoreToDocument(
             (prev.moveDrag.bond != null && !mirrored.model.bonds.some((b) => b.id === prev.moveDrag.bond!.id)))
             ? noMoveDrag
             : prev.moveDrag,
-        selFlow: flowHeld(prev.selFlow, mirrored.sets, mirrored.steps, mirrored.wires),
-        // (the arrows on the atoms and the marks selected, kept to those still there)
-        selPushes: picturesHeld(prev.selPushes, mirrored.relations),
-        selMarks: marksHeld(prev.selMarks, mirrored.model),
+        ...selectedHeld(prev, mirrored),
+        // (words or a box selected in a PDF, and what was picked in it: gone with the PDF, whichever way it goes - an undo brings the PDF back with nothing selected in it)
+        pdfSel: ofPdfThere(prev.pdfSel, mirrored.pdfs),
+        pdfBox: ofPdfThere(prev.pdfBox, mirrored.pdfs),
+        pdfStructures: ofPdfThere(prev.pdfStructures, mirrored.pdfs),
+        // (what is asked about before it is deleted: of that, what is still there - and none of a file opened in its place)
+        askDelete: change === "reset" ? null : askHeld(prev.askDelete, mirrored),
         // (a step's options card, or a set chosen, an undo took away: shut - a redo
         // brought the card back, and a step pasted into the id it freed opened with it)
         openStep: prev.openStep != null && !mirrored.steps.some((x) => x.id === prev.openStep) ? null : prev.openStep,
         chosenSet: prev.chosenSet != null && !mirrored.sets.some((x) => x.id === prev.chosenSet) ? null : prev.chosenSet,
         // (Quick Add opened by a wire from a set or a step an undo took away: shut, its calculations being for nothing)
         quickAdd: prev.quickAdd?.wire && !wireEndThere(prev.quickAdd.wire, mirrored.sets) ? null : prev.quickAdd,
-        selPictures: picturesHeld(prev.selPictures, mirrored.pictures),
-        selPdfs: picturesHeld(prev.selPdfs, mirrored.pdfs),
-        // (a page selected kept while its PDF lies spread with it - gathered, made an icon or taken away, let go)
-        selPdfPage: pdfPageHeld(prev.selPdfPage, mirrored.pdfs),
-        selCaptions: picturesHeld(prev.selCaptions, mirrored.captions ?? []),
-        selSlides: picturesHeld(prev.selSlides, mirrored.slides),
-        selShapes: picturesHeld(prev.selShapes, mirrored.shapes),
-        selCycles: picturesHeld(prev.selCycles, mirrored.cycles),
         hoveredCycle: prev.hoveredCycle != null && !mirrored.cycles.some((c) => c.id === prev.hoveredCycle) ? null : prev.hoveredCycle,
-        // (conversations selected kept to those still on the page with a card: one made of the whole page has none)
-        selConversations: picturesHeld(prev.selConversations, mirrored.conversations.filter(selectable)),
         hoveredConversation: prev.hoveredConversation != null && !mirrored.conversations.some((c) => c.id === prev.hoveredConversation) ? null : prev.hoveredConversation,
         conversationShown: prev.conversationShown != null && !mirrored.conversations.some((c) => c.id === prev.conversationShown) ? null : prev.conversationShown,
-        selArrows: picturesHeld(prev.selArrows, mirrored.arrows),
-        selPluses: picturesHeld(prev.selPluses, mirrored.pluses ?? []),
-        selInks: picturesHeld(prev.selInks, mirrored.inks),
         hoveredInk: prev.hoveredInk != null && !mirrored.inks.some((k) => k.id === prev.hoveredInk) ? null : prev.hoveredInk,
         copied3d: copiedHeld(prev.copied3d, mirrored.molecules3d, doc.history()),
         hoveredShape: prev.hoveredShape != null && !mirrored.shapes.some((s) => s.id === prev.hoveredShape) ? null : prev.hoveredShape,
         hoveredSlide: prev.hoveredSlide != null && !mirrored.slides.some((s) => s.id === prev.hoveredSlide) ? null : prev.hoveredSlide,
         // (a talk given from slides an undo took away: ended; from fewer, at the last there is)
         presenting: !prev.presenting || !talkSlides ? null : prev.presenting.at < talkSlides ? prev.presenting : { at: talkSlides - 1 },
-        // (sheets selected kept to those still on the page - and the one under the pointer, if it still is)
-        selTexts: picturesHeld(prev.selTexts, (mirrored.texts ?? []).filter((t) => t.at)),
+        // (the sheet under the pointer, if it still is on the page)
         hoveredText: prev.hoveredText != null && !(mirrored.texts ?? []).some((t) => t.id === prev.hoveredText && t.at) ? null : prev.hoveredText,
       };
       if (turns) {
@@ -347,9 +395,13 @@ export function connectStoreToDocument(
         texts.open || pdf.open || prev.setTableShown == null ? null : setsRead.includes(prev.setTableShown) ? prev.setTableShown : (setsRead[setsRead.length - 1] ?? null);
       // (a conversation read there, while it is on the page: the column stays open on it - a text or a PDF come gives way to it no more than a table)
       const talk = held.conversationShown ?? null;
-      const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null) && (texts.open ?? pdf.open ?? prev.textsOpen);
-      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, textsOpen };
+      // (and the list of the slides' steps, until a text or a PDF comes: a slide taken away leaves it open)
+      const stepListShown = prev.stepListShown && !texts.open && !pdf.open;
+      const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
+      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
     });
+    if (lost) sayOfWorkspace({ id: "slide-steps-lost", ...stepsLostSaid(lost) });
+  };
   sync();
   return doc.subscribe(sync);
 }
@@ -372,8 +424,8 @@ function trialOf(doc: DocumentStore<WorkspaceDocument>, view: View3D): Trial {
 export function createEditorStore(
   doc: DocumentStore<WorkspaceDocument>,
 ): EditorStore {
-  // (one selection on the page, whatever changes it: ./oneSelection)
-  const store = create<EditorState>()(oneSelection((set, get) => ({
+  // (one selection on the page, whatever changes it: ./oneSelection; and structures laid on each other standing as one: ./superposedAsOne)
+  const store = create<EditorState>()(superposedAsOne(oneSelection((set, get) => ({
     // Document state, mirrored. Never written directly: the slices edit the
     // document and the subscription below brings the change back here.
     ...mirrorOf(doc.getState(), NO_RECORDS),
@@ -393,7 +445,9 @@ export function createEditorStore(
     pdfFlight: null,
     pdfSel: null,
     pdfFind: null,
+    textFind: null,
     menuAsk: null,
+    exportAsk: null,
     pdfFlash: null,
     pdfWords: null,
     pdfBox: null,
@@ -428,6 +482,7 @@ export function createEditorStore(
     following3d: {},
     inHand3d: [],
     stacksShown: {},
+    stacksWhole: null,
     heldShown: {},
     recordsShown: NO_RECORDS,
     talkLooks: NO_LOOKS,
@@ -443,11 +498,16 @@ export function createEditorStore(
     measureEdit3d: null,
     copied3d: null,
     hoveredArrow: null,
+    hoveredHead: null,
+    clickedHead: null,
     hoveredPush: null,
     hoveredPushGrip: null,
     pushDraw: null,
     hoveredPlus: null,
     hoveredCaption: null,
+    hoveredNumber: null,
+    writtenNumbers: [],
+    offeredNumbers: [],
     hoveredPdf: null,
     hoveredPicture: null,
     picturesLaid: new Set<number>(),
@@ -462,12 +522,19 @@ export function createEditorStore(
     selConversations: new Set<number>(),
     hoveredConversation: null,
     conversationShown: null,
+    stepListShown: false,
+    slideSeen: null,
+    morphFrom: null,
     talking: {},
     asked: null,
     selArrows: new Set<number>(),
     selPluses: new Set<number>(),
     hoveredShape: null,
     shapeDraft: null,
+    bracketTyping: null,
+    selLetGo: null,
+    orbitalDraft: null,
+    tableDraft: null,
     selInks: new Set<number>(),
     hoveredInk: null,
     inkMode: null,
@@ -475,6 +542,7 @@ export function createEditorStore(
     talkInk: [],
     arrowDraft: null,
     presenting: null,
+    pageKey: crypto.randomUUID(),
     guides: null,
     setGuides: (guides: EditorState["guides"]) => set({ guides }),
     hoveredMark: null,
@@ -493,14 +561,14 @@ export function createEditorStore(
     wireRefused: null,
     workflowMenu: null,
     chipOver: null,
-    askDeleteStep: null,
-    askDeleteSet: null,
+    askDelete: null,
     askUndo: null,
     hoverPulse: { id: null, nonce: 0, until: 0 },
     atomPulse: { id: null, nonce: 0 },
     pressHold: null,
     fitNonce: 0,
     appeared: {},
+    brought: NONE_BROUGHT,
     leaving: [],
     showRequest: null,
     panRequest: null,
@@ -522,6 +590,7 @@ export function createEditorStore(
     panHold: { active: false, pointerId: null },
     suppressDblClickUntil: 0,
     savedPath: null,
+    jobsSaved: new Map(),
     leftOnOpen: null,
     openedName: null,
 
@@ -542,7 +611,7 @@ export function createEditorStore(
     ...createConversationsSlice(doc, set, get, trialOf),
     ...createInksSlice(doc, set),
     ...createRecordsSlice(doc, set, get),
-  })));
+  }))));
 
   return store;
 }

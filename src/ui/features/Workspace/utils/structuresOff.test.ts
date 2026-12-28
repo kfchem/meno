@@ -7,6 +7,7 @@ const made: FakeWorker[] = [];
 class FakeWorker {
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
+  terminate() {}
   posted: { message: { id: number; job: FigurePngJob }; transfer: Transferable[] }[] = [];
   constructor(public url: URL) {
     made.push(this);
@@ -19,7 +20,7 @@ class FakeWorker {
   }
 }
 
-const job = (): FigurePngJob => ({ objects: [], text: null, figures: [[0, 0, 10, 10]], k: 0, drawn: new TextEncoder().encode('{"paths":[],"letters":[],"pictures":[]}').buffer as ArrayBuffer, sha256: "a", page: 0 });
+const job = (k = 0): FigurePngJob => ({ objects: [], text: null, figures: [[0, 0, 10, 10]], k, drawn: new TextEncoder().encode('{"paths":[],"letters":[],"pictures":[]}').buffer as ArrayBuffer, sha256: "a", page: 0 });
 
 describe("a figure's structures read off the drawing's thread", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -28,16 +29,17 @@ describe("a figure's structures read off the drawing's thread", () => {
     vi.stubGlobal("Worker", FakeWorker);
     const urgent = figureReadOff(job(), true);
     const ahead = figureReadOff(job(), false);
-    const more = figureReadOff(job(), false);
+    const more = figureReadOff(job(1), false);
     // (two workers, started when first wanted: the reads ahead go one after another to the second)
     expect(made).toHaveLength(2);
     const [now, later] = made;
     expect(now.posted).toHaveLength(1);
-    expect(later.posted).toHaveLength(2);
-    for (const w of made) for (const p of w.posted) expect(p.transfer).toEqual([p.message.job.drawn]);
     expect(now.url.pathname).toMatch(/structuresWorker\.ts$/);
     now.answer(0, "urgent");
     later.answer(0, "ahead");
+    // (handed over at its turn, and not before)
+    expect(later.posted).toHaveLength(2);
+    for (const w of made) for (const p of w.posted) expect(p.transfer).toEqual([p.message.job.drawn]);
     later.answer(1, "more");
     expect(await Promise.all([urgent, ahead, more])).toEqual(["urgent", "ahead", "more"]);
   });
@@ -53,7 +55,7 @@ describe("a figure's structures read off the drawing's thread", () => {
     made[0].answer(made[0].posted.length - 1, "read");
   });
 
-  it("says why where the worker could not read it, and the next is asked of a worker started afresh", async () => {
+  it("says why where the worker could not read it, and the next is asked of a worker started afresh - that figure itself not again", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     // (the pointer's worker, kept from before: its next message is its third)
     const urgent = made[0];
@@ -62,10 +64,12 @@ describe("a figure's structures read off the drawing's thread", () => {
     urgent.onerror?.({ message: "gone" } as ErrorEvent);
     await expect(failed).rejects.toThrow("gone");
     const started = made.length;
-    const again = figureReadOff(job(), true);
+    await expect(figureReadOff(job(), true)).rejects.toThrow("gone");
+    expect(made).toHaveLength(started);
+    const next = figureReadOff(job(1), true);
     expect(made).toHaveLength(started + 1);
     made[made.length - 1].answer(0, "fine");
-    expect(await again).toBe("fine");
+    expect(await next).toBe("fine");
   });
 
   it("is read here where there are no workers", async () => {

@@ -1,13 +1,17 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, type MutableRefObject } from "react";
-import type * as THREE from "three";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import * as THREE from "three";
 import { eased } from "../../../theme/motion";
 import { valueChipsDrawnOn, ValueChipsGl } from "../pageGl/valueChips";
 import { partedValues, VALUE_CHIP, VALUES_APART_PX, type ValueChip } from "../pageGl/valueChip";
 import { FRAME_ORDER, pageAt } from "../utils/page";
 import { pageScale } from "../utils/pageScale";
+import { moleculesAway, talkAwayOf, useAway } from "../presenting/talkAway";
+import { useEditorStore } from "../store";
 import { OVER_PAGE } from "./Molecule3DView";
 import type { ValueDrawn, ValuesBoard } from "./valuesBoard";
+
+const xy = ({ x, y }: THREE.Vector3) => ({ x, y });
 
 /**
  * The measurements' values of every molecule in 3D on the canvas, drawn by
@@ -27,6 +31,29 @@ export default function ValueChips3D({ board, drawn }: { board: ValuesBoard; dra
   // (each value's line: how lit, and its way there - from, to and since when)
   const lits = useMemo(() => new Map<string, { from: number; to: number; since: number; v: number }>(), []);
   useEffect(() => () => valueChipsDrawnOn(gl.domElement, []), [gl]);
+  // (each with its molecule's: seen at none of its strength while the molecule is not there in a talk, its place kept)
+  const away = talkAwayOf(useEditorStore());
+  const last = useRef<{ molecule: number; chip: ValueChip }[]>([]);
+  const at = useMemo(() => new THREE.Vector3(), []);
+  const show = () => {
+    const { has, placed } = away.now;
+    chips.set(
+      last.current.map(({ molecule, chip }) => {
+        const thing = `molecule:${molecule}`;
+        if (has(thing)) return { ...chip, opacity: 0 };
+        // (and where the molecule is, while it is on its way to being another)
+        const by = placed.get(thing);
+        return by ? { ...chip, ...xy(at.set(chip.x, chip.y, 0).applyMatrix4(by)) } : chip;
+      }),
+    );
+  };
+  const gone = useRef("");
+  useAway((now) => {
+    const molecules = moleculesAway(now);
+    if (now.resting || molecules === gone.current) return;
+    gone.current = molecules;
+    show();
+  });
   useFrame(() => {
     const values = board.all().filter((v) => v.opacity > 0.05);
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1;
@@ -37,7 +64,7 @@ export default function ValueChips3D({ board, drawn }: { board: ValuesBoard; dra
     );
     const now = performance.now() / 1000;
     let easing = false;
-    const out: ValueChip[] = [];
+    const out: typeof last.current = [];
     const found: ValueDrawn[] = [];
     const boxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
     const keep = new Set<string>();
@@ -63,10 +90,12 @@ export default function ValueChips3D({ board, drawn }: { board: ValuesBoard; dra
       if (l.to !== to) Object.assign(l, { from: l.v, to, since: now });
       l.v = l.from + (l.to - l.from) * eased(VALUE_CHIP.litEase, (now - l.since) / VALUE_CHIP.litSeconds);
       if (l.v !== l.to) easing = true;
-      out.push({ key: v.key, x: middle.x, y: middle.y, text: v.text, opacity: v.opacity, lit: l.v });
+      out.push({ molecule: v.molecule, chip: { key: v.key, x: middle.x, y: middle.y, text: v.text, opacity: v.opacity, lit: l.v } });
     });
     for (const k of [...lits.keys()]) if (!keep.has(k)) lits.delete(k);
-    chips.set(out);
+    last.current = out;
+    show();
+    gone.current = moleculesAway(away.now);
     chips.view(zoom, gl.getPixelRatio());
     drawn.current = found;
     valueChipsDrawnOn(gl.domElement, boxes);

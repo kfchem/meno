@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { LABEL_CLEARANCE, LANDS_WITHIN, labelsCrossed, labelsLanding, labelsLandingNear, type ReadAtom, type ReadBond } from "./labelsRead";
+import { NOMINAL_BOND_LENGTH as L } from "../chem/acs";
+import { buildTextLabels, labelHulls, labelSetOf, type Atom, type Bond } from "../chem/layout2d";
+import { layoutOptionsFor, STYLE_PRESETS } from "../chem/style";
+import { LABEL_CLEARANCE, LANDS_WITHIN, labelsCrossed, labelsLanding, labelsLandingNear, labelsReadingOn, WORDS_APART, type ReadAtom, type ReadBond } from "./labelsRead";
 
 // Where labels land, read from the drawing as the page draws it: each glyph of a label - its symbol, its H, the H's count - on a
 // bond or on another label's glyph. Bond length 1; the page's y runs up.
@@ -100,5 +103,45 @@ describe("where a drawing's labels land", () => {
 
   it("takes no bond of a label's own atom for one it lands on: the drawing trims it to the label", () => {
     expect([...labelsLanding([{ x: 0, y: 0, el: "O", hs: 1 }, { x: 1, y: 0, el: "C", hs: 3 }], [{ a: 0, b: 1, order: 1 }])]).toEqual([]);
+  });
+});
+
+describe("which labels read as one word", () => {
+  const styles = STYLE_PRESETS.map((p) => layoutOptionsFor(p.style, L, { units: "world", minLinePx: 0 }));
+  /** A label's letters across, in the style's font size: each from where to where. */
+  const letters = (el: string, as: (typeof styles)[number]) =>
+    buildTextLabels([{ id: 0, x: 0, y: 0, el } as Atom], as)
+      .flatMap((t) => labelHulls(t, as.fontPx, labelSetOf(as)))
+      .map((h) => [Math.min(...h.map((p) => p.x)), Math.max(...h.map((p) => p.x))].map((x) => x / as.fontPx))
+      .sort((p, q) => p[0] - q[0]);
+  /** Whether HCl and HBr do, or a chloride and a bromide with `bonds` between them: the second's first letter `gap` of the font from the first's last, and `up` of it over its line. */
+  const beside = (gap: number, up: number, as: (typeof styles)[number], bonds: Bond[] = []) => {
+    const x = letters("Cl", as).slice(-1)[0][1] + gap - letters("Br", as)[0][0];
+    return labelsReadingOn([{ id: 0, x: 0, y: 0, el: "Cl" }, { id: 1, x: x * as.fontPx, y: up * as.fontPx, el: "Br" }] as Atom[], bonds, as).size > 0;
+  };
+
+  it("two on one height, nearer than two letters of a word are and half a letter more", () => {
+    for (const as of styles) {
+      const [c, l] = letters("Cl", as).slice(-2);
+      const word = l[0] - c[1];
+      expect(WORDS_APART).toBeGreaterThan(word + 0.15);
+      expect(WORDS_APART).toBeLessThan(word + 0.4);
+      expect([word, WORDS_APART - 0.02, WORDS_APART + 0.02].map((gap) => beside(gap, 0, as))).toEqual([true, true, false]);
+    }
+  });
+  it("and not where the one stands more than two thirds of a letter over the other's line", () => {
+    // (a letter is about 0.7 of its font high)
+    for (const as of styles) expect([0.2, 0.4, 0.55, -0.55].map((up) => beside(0.1, up, as))).toEqual([true, true, false, false]);
+  });
+  it("nor two symbols with their bond between them; but the H under an N, beside the palladium that N is bound to, reads PdH", () => {
+    for (const as of styles) {
+      expect(beside(0.2, 0, as, [{ a1: 0, a2: 1, order: 1 } as Bond])).toBe(false);
+      const at = (d: number, by = 1) => ({ x: by * L * Math.cos((d * Math.PI) / 180), y: by * L * Math.sin((d * Math.PI) / 180) });
+      const amide = (reads?: "right"): Atom[] => [{ id: 0, x: 0, y: 0, el: "Pd" }, { id: 1, ...at(40), el: "N", valence: 3, ...(reads ? { reads } : {}) }, { id: 2, ...at(60, 1.9), el: "C" }] as Atom[];
+      const bonds = [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }] as Bond[];
+      const under = amide().map((a) => (a.id === 1 ? { ...a, labelSide: "below" as const } : a));
+      expect([...labelsReadingOn(under, bonds, as)]).toEqual(["0~1"]);
+      expect([...labelsReadingOn(amide("right"), bonds, as)]).toEqual([]);
+    }
   });
 });

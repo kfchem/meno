@@ -11,6 +11,7 @@
  */
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { isWebAddress } from "../../../lib/pdf/reader";
+import { BACK, NOTE } from "../../../lib/text/markdown";
 
 /** How many letters of a heading's name its row shows: past them it is cut, the whole name its tip. */
 export const HEADING_NAMED_MOST = 40;
@@ -35,6 +36,8 @@ export function headingOf(href: string): string | null {
  * any other, which is never followed.
  */
 export function markdownLinkRow(href: string, headingNamed: (slug: string) => string | null): { name: string; tip?: string } | null {
+  if (href.startsWith(NOTE)) return { name: "Go to note" };
+  if (href.startsWith(BACK)) return { name: "Back to the text" };
   const slug = headingOf(href);
   if (slug == null) return isWebAddress(href) ? { name: "Open link", tip: href.trim() } : null;
   const name = headingNamed(slug);
@@ -49,13 +52,18 @@ export function markdownLinkRow(href: string, headingNamed: (slug: string) => st
 export function markdownLinkHint(href: string, headingNamed: (slug: string) => string | null): string {
   const row = markdownLinkRow(href, headingNamed);
   if (!row) return "";
-  if (headingOf(href) == null) return `Right-click to open ${row.tip}`;
+  if (headingOf(href) == null && !inNotes(href)) return `Right-click to open ${row.tip}`;
   return `Right-click to ${row.name.charAt(0).toLowerCase()}${row.name.slice(1)}`;
 }
 
-/** A link followed - from its menu row alone: a heading of the text's gone to, the text moving there; the web's and mail's opened by the system; any other not. */
+/** Whether a link goes to a footnote, or back from one (lib/text/markdown). */
+const inNotes = (href: string) => href.startsWith(NOTE) || href.startsWith(BACK);
+
+/** A link followed - from its menu row alone: a heading of the text's, or a footnote, gone to, the text moving there; the web's and mail's opened by the system; any other not. */
 export function followMarkdownLink(href: string, reader: { goToHeading(slug: string): boolean }): void {
   const slug = headingOf(href);
-  if (slug != null) reader.goToHeading(slug);
+  // (a footnote and the way back are places of the layout's, as headings are)
+  if (inNotes(href)) reader.goToHeading(href);
+  else if (slug != null) reader.goToHeading(slug);
   else if (isWebAddress(href)) void openUrl(href.trim()).catch(() => {});
 }

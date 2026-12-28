@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { identity } from "../../../../lib/chem/identity";
+import { stepsOf } from "../../../../testing/steps";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -394,20 +395,67 @@ describe("a rewrite refused", () => {
   });
 });
 
+describe("a rewrite with a quadruple bond", () => {
+  it("makes the bond it writes $ quadruple, one it writes # triple, and leaves the bond as it is where it writes it so", () => {
+    const pair = (quadruple: boolean): Model => ({
+      atoms: [
+        { id: 1, el: "Re", x: 0, y: 0, r: 0.3 },
+        { id: 2, el: "Re", x: L, y: 0, r: 0.3 },
+      ],
+      bonds: [{ id: 3, a: 1, b: 2, order: 3, stereo: "none", ...(quadruple ? { quadruple: true as const } : {}) }],
+    });
+    const bondMade = (model: Model, text: string) => {
+      const d = rewritten(model, 10, [1, 2], "structure:1", text, { room: null, roomSaid: "", inFrame: [] });
+      if (!d.ok) throw new Error(`${d.said} ${d.more}`);
+      return d.edit.bonds;
+    };
+    expect(mappedSmiles(pair(true))).toBe("[Re:1]$[Re:2]");
+    expect(bondMade(pair(false), "[Re:1]$[Re:2]")).toEqual([{ id: 3, a: 1, b: 2, order: 3, stereo: "none", quadruple: true }]);
+    expect(bondMade(pair(true), "[Re:1]#[Re:2]")).toEqual([{ id: 3, a: 1, b: 2, order: 3, stereo: "none" }]);
+    const four = pair(true);
+    expect(bondMade(four, "[Re:1]$[Re+:2]")[0]).toBe(four.bonds[0]);
+    // (a label written for its H is its element's once its bond is another, as a quadruple one is)
+    const alkyne: Model = { ...pair(false), atoms: pair(false).atoms.map((a) => ({ ...a, el: a.id === 1 ? "CH" : "C" })) };
+    const label = (text: string) => {
+      const d = rewritten(alkyne, 10, [1, 2], "structure:1", text, { room: null, roomSaid: "", inFrame: [] });
+      return d.ok ? d.edit.atoms.find((a) => a.id === 1)?.el : `${d.said} ${d.more}`;
+    };
+    expect(label("[C:1]$[C:2]")).toBe("C");
+  });
+});
+
+describe("a group a rewrite adds to a chain's end", () => {
+  it("goes straight on from a triple bond's end, an allene's middle and a nitrile's N, and round the corner from any other", () => {
+    /** The angle at atom 2 between atom 1 and what `text` adds. */
+    const corner = (el: string, order: 1 | 2 | 3, text: string) => {
+      const model: Model = { atoms: [{ id: 1, el: "C", x: 0, y: 0, r: 0.3 }, { id: 2, el, x: L, y: 0, r: 0.3 }], bonds: [{ id: 3, a: 1, b: 2, order }] };
+      const d = rewritten(model, 10, [1, 2], "structure:1", text, { room: null, roomSaid: "", inFrame: [] });
+      if (!d.ok) throw new Error(`${d.said} ${d.more}`);
+      const added = d.edit.bonds.find((b) => b.id !== 3 && (b.a === 2 || b.b === 2))!;
+      const end = d.edit.atoms.find((a) => a.id === (added.a === 2 ? added.b : added.a))!;
+      return Math.round(Math.abs((Math.atan2(end.y, end.x - L) * 180) / Math.PI - 180) % 360);
+    };
+    expect(corner("C", 3, "[CH:1]#[C:2]CC")).toBe(180);
+    expect(corner("C", 2, "[CH2:1]=[C:2]=CC")).toBe(180);
+    expect(corner("N", 3, "[CH:1]#[N+:2]CC")).toBe(180);
+    expect([120, 240]).toContain(corner("C", 2, "[CH2:1]=[CH:2]CC"));
+    expect([120, 240]).toContain(corner("C", 1, "[CH3:1][CH2:2]CC"));
+  });
+});
+
 describe("a large rewrite", () => {
-  it("plans a group on a 200-atom chain within a frame's worth of time or so - measured", () => {
+  it("plans a group on a 200-atom chain in work a plan made once can take - counted, not timed", () => {
     // (a zigzag chain of 200 carbons, an OH at its end: made a mesylate)
     const n = 200;
     const atoms = Array.from({ length: n }, (_, i) => ({ id: i + 1, el: "C", x: i * c, y: i % 2 ? L / 2 : 0, r: 0.3 }));
     const bonds = atoms.slice(1).map((a, i) => bond(1000 + i, i + 1, a.id));
     const model: Model = { atoms: [...atoms, { id: n + 1, el: "O", x: n * c, y: n % 2 ? L / 2 : 0, r: 0.3 }], bonds: [...bonds, bond(2000, n, n + 1)] };
     const text = mappedSmiles(model).replace(`[OH:${n + 1}]`, `[O:${n + 1}]S(C)(=O)=O`);
-    const t0 = performance.now();
-    const d = rewritten(model, 3000, model.atoms.map((a) => a.id), "structure:1", text, { room: null, roomSaid: "", inFrame: [] });
-    const ms = performance.now() - t0;
-    expect(d.ok).toBe(true);
-    // (measured, not pinned: a frame is 16 ms; a plan this size is made once, when the model's call comes)
-    expect(ms).toBeLessThan(5000);
-    console.info(`rewrite of a ${model.atoms.length}-atom structure planned in ${ms.toFixed(0)} ms`);
+    let ok = false;
+    const steps = stepsOf(() => (ok = rewritten(model, 3000, model.atoms.map((a) => a.id), "structure:1", text, { room: null, roomSaid: "", inFrame: [] }).ok));
+    expect(ok).toBe(true);
+    // (counted, not timed: a busy machine is slow, not wrong. Some 640,000 calls of Math, Map, Set and array methods as written;
+    //  the structure's atoms gone over again for each of them takes well past twice that)
+    expect(steps).toBeLessThan(1_300_000);
   });
 });

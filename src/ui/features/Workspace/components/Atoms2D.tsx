@@ -12,8 +12,7 @@ import { keyEndsLabelWait, labelOpensOnClick, labelWaitMs } from "../utils/click
 import { newmanTurnGesture, newmanTurnable } from "../utils/newmanTurn";
 import { NEWMAN_CIRCLE, newmansIn } from "../projections/newman";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { dropOutcome } from "../utils/dropOutcome";
-import { sayDropRefused } from "../utils/dropSaid";
+import { dragAtom } from "../utils/dragAtom";
 import { tapConnects } from "../utils/tapConnect";
 import { ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { oncePerEvent, pressNumber } from "../utils/clickCount";
@@ -24,15 +23,14 @@ import { useDrawnLayout } from "./drawnLayoutContext";
 import { labelReach } from "../workflow/selectionSet";
 import { atomLitAt, setLabelReach } from "../utils/labelHits";
 import { hapticStars } from "../chem/eta";
+import { atomLevels } from "../utils/pageOrder";
 
 // The hit area is world-fixed, the size of the hover ring
 // (ATOM_PICK_RADIUS_RATIO), so what lights up is what can be picked.
 export function Atoms2D() {
   const {
     model,
-    moveAtom,
     connectAtoms,
-    replaceDraggedAtomWith,
     findAtomNear,
     setHoveredFromId,
     clearAtomHover,
@@ -42,10 +40,6 @@ export function Atoms2D() {
     commitExtend,
     beginPanHold,
     endPanHold,
-    setMoveMode,
-    beginMoveDrag,
-    updateMovePointer,
-    endMoveDrag,
     suppressDoubleClick,
     toggleAtomSel,
     selectPathTo,
@@ -193,87 +187,17 @@ export function Atoms2D() {
     window.addEventListener("pointerup", onUp, true);
   };
 
-  /**
-   * Moving an atom, from its first move to the release. It snaps as it goes;
-   * after a pause of FREE_MS it follows the pointer freely. Dropped on
-   * another atom, it becomes that atom. Escape lets it go, where it was.
-   */
-  const moveGesture = (idx: number, first: PointerEvent, pid: number | null) => {
-    const thisAtom = model.atoms[idx];
-    if (!thisAtom) return;
+  /** Moving an atom by itself, from its first move to the release: utils/dragAtom. */
+  const moveGesture = (id: number, first: PointerEvent, pid: number | null) => {
     cand.current.started = true;
     // During and just after the drag, a click is not a label edit.
     suppressDoubleClick?.(600);
-    const startWorld = toWorld(cand.current.sx, cand.current.sy);
-    const offset = {
-      dx: thisAtom.x - startWorld.x,
-      dy: thisAtom.y - startWorld.y,
-    };
-    let moveFree = false;
-    const restartHold = () => {
-      clearHold();
-      holdTimer.current = window.setTimeout(() => {
-        holdTimer.current = null;
-        moveFree = true;
-        setMoveMode("free");
-      }, FREE_MS) as unknown as number;
-    };
-    // The atom is not moved until it is dropped: MovePreview2D works out
-    // where it snaps to while it is dragged, and the drawing lays it out
-    // there.
-    const p0 = toWorld(first.clientX, first.clientY);
-    beginMoveDrag(thisAtom.id, { x: p0.x, y: p0.y });
-    updateMovePointer(p0.x, p0.y);
-    restartHold();
-    let letGo = false;
-    const onMove = (ev: PointerEvent) => {
-      if (!cand.current.active || letGo) return;
-      const p = toWorld(ev.clientX, ev.clientY);
-      updateMovePointer(p.x, p.y);
-      restartHold();
-    };
-    // (the button's release still ends the press: nothing is moved then)
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key !== "Escape") return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      letGo = true;
-      clearHold();
-      window.removeEventListener("keydown", onKey, true);
-      endMoveDrag();
-    };
-    const onUp = (ev: PointerEvent) => {
-      clearHold();
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
+    dragAtom(store, toWorld, id, { x: cand.current.sx, y: cand.current.sy }, first, (ev) => {
       resetCand();
       endedByInteractive.current = true;
       suppressDoubleClick?.(480);
-      if (letGo) {
-        endPanHold(ev.pointerId ?? pid);
-        return;
-      }
-      try {
-        const pEnd = toWorld(ev.clientX, ev.clientY);
-        // What the drop does is utils/dropOutcome's: it becomes the atom the
-        // pointer is on, where it may (as the preview showed), else goes
-        // where it snaps to - and merges nothing otherwise.
-        const out = dropOutcome(model as any, thisAtom.id, pEnd, { x: offset.dx, y: offset.dy }, moveFree);
-        if ("merge" in out) replaceDraggedAtomWith(thisAtom.id, out.merge);
-        else if ("move" in out) moveAtom(thisAtom.id, out.move.x, out.move.y);
-        // (a projection's two groups changing places: one step)
-        else if ("swap" in out) store.getState().placeSolid(out.swap, "swap groups");
-        // (a pair of chairs' ring junction changed: one step, eased as any change of places; refused, said and nothing moved)
-        else if ("junction" in out) store.getState().placeSolid(out.junction, "change ring junction");
-        else if ("refused" in out) sayDropRefused(store, out.refused);
-      } catch {}
-      endMoveDrag();
       endPanHold(ev.pointerId ?? pid);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+    });
   };
 
   /** A Newman pair's group dragged round its circle: its atom's three groups turned together, as one undo step (utils/newmanTurn). */
@@ -374,6 +298,9 @@ export function Atoms2D() {
     commitInstanceMatrices(m);
   }, [labelled, tmpM]);
 
+  // (the level of the page an atom's structure is on, by the atom's place: what is over it there takes the pointer - pageGl/PageLevels)
+  const levelOf = (i: number | undefined): number => (i == null ? 0 : (atomLevels(model).get(model.atoms[i]?.id) ?? 0));
+
   // (what a press, a move or a double-click on an atom does: on its disc, or on its
   // label's other letters - the H of HO is the O - `indexOf` taking what was hit to the atom's index)
   // (each pointer event handled once, whichever of the atom's meshes it met first)
@@ -398,7 +325,6 @@ export function Atoms2D() {
       if (met == null || met < 0) return;
       const a = atomOf(e, met);
       if (!a) return;
-      const idx = model.atoms.indexOf(a);
       setHoveredFromId(a.id);
       const now = performance.now();
       const btn = (e as any).nativeEvent?.button;
@@ -515,7 +441,8 @@ export function Atoms2D() {
         letGo();
         // a drag is not the first click of a double-click
         forgetPresses();
-        if (copies) {
+        // (at the press, or pressed since: before the pointer went as far as a drag begins)
+        if (copies || copiesOnDrag(ev)) {
           cand.current.started = true;
           suppressDoubleClick?.(600);
           const copied = dragCopy(store, toWorld, { x: cx, y: cy }, { kind: "atom", id: a.id }, (up) => {
@@ -537,7 +464,7 @@ export function Atoms2D() {
         if (withSelection) selectionMoveGesture(pid, ev);
         // (a group of a Newman pair is turned round its circle with its atom's others, not moved alone)
         else if (newmanTurnable(store.getState().model, a.id)) newmanTurnGestureOn(a.id, pid);
-        else moveGesture(idx, ev, pid);
+        else moveGesture(a.id, ev, pid);
       };
       const onEarlyUp = (ev: PointerEvent) => {
         window.removeEventListener("pointermove", onFirstMove);
@@ -627,6 +554,7 @@ export function Atoms2D() {
       ref={inst}
       key={remountKey}
       args={[undefined as any, undefined as any, countCap]}
+      userData={{ pageLevelOf: (hit?: number) => levelOf(hit) }}
       {...atomEvents((hit) => hit)}
     >
       <circleGeometry args={[1, 48]} />
@@ -647,6 +575,7 @@ export function Atoms2D() {
       ref={labels}
       key={`labels-${labelled.length}`}
       args={[undefined as any, undefined as any, Math.max(labelled.length, 1)]}
+      userData={{ pageLevelOf: (hit?: number) => levelOf(hit == null ? undefined : labelled[hit]?.idx) }}
       {...atomEvents((hit) => (hit == null ? undefined : labelled[hit]?.idx))}
     >
       <planeGeometry args={[1, 1]} />

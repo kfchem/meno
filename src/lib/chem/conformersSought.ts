@@ -316,6 +316,18 @@ export function soughtOptions(sought: "needed" | "fixed" = "needed", count = RIN
   ];
 }
 
+/** What *As many as the molecule needs* is of a molecule in 3D, a step's (`askedOnce`): said under it as it is chosen, before the step runs. */
+export const ONE_ROUND_GUIDE = "A molecule in 3D is searched in one round: its own count, by the bonds that turn.";
+
+/**
+ * A conformer search's options (`soughtOptions`) as they are of molecules in 3D, which a step runs as jobs and asks once each: without
+ * those of rounds - their window, their first, their most - and saying what as many as it needs is then.
+ */
+export const askedOnce = (options: readonly Option[]): Option[] =>
+  options.some((o) => o.id === "within")
+    ? options.filter((o) => o.id !== "within" && o.id !== "first" && o.id !== "most").map((o) => (o.id === "sought" && o.type === "choice" ? { ...o, choices: o.choices.map((c) => (c.value === "needed" ? { ...c, description: ONE_ROUND_GUIDE } : c)) } : o))
+    : [...options];
+
 /**
  * A search in rounds as its options ask it (`soughtOptions`): its window,
  * its first round - the chemist's, else the molecule's own (`needed`) - and

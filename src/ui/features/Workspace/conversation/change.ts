@@ -12,7 +12,10 @@
  * a program's keywords, what is kept on disk among them.
  */
 import type { Option, OptionValues } from "../../../../lib/options";
-import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { emptyWorkspaceDocument, textsInRow, type WorkspaceDocument } from "../document";
+import { pointOfStyle } from "../restyle";
+import { sheetOfText, sheetRoom } from "../utils/textSheets";
+import { captionBox } from "../utils/extent";
 import type { EditorState, Model, Turn3D } from "../store/types";
 import { labelBoxes, labelledPart } from "../utils/freePlace";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
@@ -20,23 +23,33 @@ import { byOf, kindsOf, optionsFor } from "../workflow/doers";
 import { KINDS, type StepKind } from "../workflow/kinds";
 import { addStep as stepAdded } from "../workflow/model";
 import { partsBounds } from "../workflow/parts";
-import { inScope, nameRead, placingFrameOf, seenId, structureHolding, type Scope } from "./scope";
+import { inScope, nameRead, NOT_A_NAME, placingFrameOf, seenId, structureHolding, type Scope } from "./scope";
 import { readSmiles, SmilesError, smilesErrorSaid } from "../../../../lib/chem/smiles";
 import { NOT_LAID_OUT, ownSmilesPlaced } from "../chem/fromSmiles";
 import { centredAt } from "../utils/copyPaste";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { freeOrbitals } from "../../../../lib/chem/relation";
+import { pdfRoom, spreadSheets } from "../../../../lib/pdf/layout";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
-import { readsAsNothing, labelRefused } from "../../../../lib/chem/abbreviations";
+import { labelRefused } from "../../../../lib/chem/abbreviations";
+import { hydrogensKept } from "../../../../lib/chem/labelOnBonds";
+import { twoWays } from "../../../../lib/chem/labelTurned";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { bondKindOf, bondKindPatchOn, patchChangesNothing, type BondKindName } from "../utils/bondKinds";
-import { readLabel } from "../utils/labelTyping";
+import { bondKindOf, bondKindPatchOn, patchChangesNothing, quadrupleNot, type BondKindName } from "../utils/bondKinds";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
+import { labelTextOf, readLabel } from "../utils/labelTyping";
 import { degrees, narrowEnd } from "../chem/drawing";
 import { updateBond as bondUpdated } from "../document";
+import { keptAsWords } from "../chem/keptAsWords";
 import { marksOf, valenceMessage } from "../chem/marks";
+import { chargeSaid, DRAWN_SAID, asSentence } from "./said";
 import { NO_SUCH, structureRead } from "./tools";
 import { triedNow } from "../../../tried";
+import { arrowsAsLaid } from "../utils/arrowWords";
+import { editorLayoutOptions } from "../layoutOptions";
 
 /**
  * What a change made or changed in place: lit on the page till it is kept or discarded - a drawing's atoms and bonds; and, where it
@@ -57,6 +70,27 @@ export type Changed = { ok: true; value: unknown; lit?: Lit; shown?: Shown3D } |
 /** A command's plan: what its making will do, worked out on the page as it is - or why it is refused, in words. It changes nothing. */
 export type Planned<P> = { ok: true; plan: P } | { ok: false; why: string };
 
+/** A refusal: the person's words first, a sentence; then, where there is any, what of it is the model's, and the form that works. */
+export const no = <P>(said: string, more: string, example: string): Planned<P> => ({ ok: false, why: more ? `${said}. ${more}: ${example}` : `${said}: ${example}` });
+
+/** What is drawn at an atom, its H's and charge left out: O, OMe, R1, 2H; a carbon is C. */
+const drawnAt = (a: Atom): string => (a.list ? "atom list" : labelTextOf({ ...a, charge: 0 }) || a.el);
+
+/** An atom as a refusal says it to the person: by what is drawn there - "the O", "the OMe" - never by its name. */
+export const atomSaid = (a: Atom): string => `the ${drawnAt(a)}`;
+
+/**
+ * A bond as a refusal says it to the person: by its two atoms, a C first and an H last - "the C-O bond" - never by its name; a hydrogen
+ * bond as that, and one drawn to several atoms at once by what it goes to, no atom being drawn at that end.
+ */
+export function bondSaid(model: Pick<Model, "atoms">, b: Bond): string {
+  if (b.hydrogen) return "the hydrogen bond";
+  if (b.endpoints?.length) return b.attach === "any" ? "the bond to one of several atoms" : "the bond to several atoms together";
+  const rank = (a: Atom) => (a.el === "C" ? 0 : a.el === "H" ? 2 : 1);
+  const ends = [b.a, b.b].flatMap((id) => model.atoms.find((a) => a.id === id) ?? []).sort((x, y) => rank(x) - rank(y));
+  return `the ${ends.map(drawnAt).join("-")} bond`;
+}
+
 /** The page's own calls a command's making ends in: those a person's own gestures end in. */
 export type PageCalls = Pick<
   EditorState,
@@ -67,6 +101,8 @@ export type PageCalls = Pick<
   | "addStep"
   | "connect"
   | "updateStep"
+  | "proposeAnswers"
+  | "proposeRows"
   | "clearSel"
   | "updateBond"
   | "writeLabel"
@@ -79,18 +115,23 @@ export type PageCalls = Pick<
   | "settleMove"
   | "turnDrawn"
   | "turnOver"
+  | "orderThings"
   | "addLink"
   | "addPush"
+  | "putOrbital"
   | "updateLink"
   | "updatePush"
   | "setArrowForm"
   | "addCaption"
   | "updateCaption"
   | "numberCompounds"
+  | "tieFound"
   | "colourTogether"
   | "colourParts"
+  | "setLabelWeight"
   | "rewriteStructure"
   | "relayout"
+  | "relayoutAhead"
   | "justExpanded"
   | "riseMolecules3d"
   | "placeRead"
@@ -107,6 +148,7 @@ export type PageCalls = Pick<
   | "setFrame3d"
   | "keepFrames3d"
   | "measure3d"
+  | "setForming3d"
   | "setMeasure3d"
   | "joinGroup"
   | "addSolid"
@@ -114,7 +156,7 @@ export type PageCalls = Pick<
 
 const MARGIN = 1.5;
 
-/** The points of what lies on the page: what a thing put down is kept clear of. */
+/** The points of what lies on the page but its PDFs, which are kept clear of by what they cover (`pdfsCover`). */
 export function taken(d: WorkspaceDocument): { x: number; y: number }[] {
   return [
     ...d.model.atoms,
@@ -125,22 +167,49 @@ export function taken(d: WorkspaceDocument): { x: number; y: number }[] {
     ...(d.steps ?? []),
     ...(d.texts ?? []).flatMap((t) => (t.at ? [t.at] : [])),
     ...(d.pictures ?? []),
+    ...freeOrbitals(d.relations ?? []).map((r) => r.at),
   ].filter((p): p is { x: number; y: number } => !!p && Number.isFinite(p.x) && Number.isFinite(p.y));
 }
 
+/** What the page's PDFs cover: a stack its sheets, a spread one each page where it lies, an icon its name under it too. */
+export const pdfsCover = (d: WorkspaceDocument): Box[] =>
+  (d.pdfs ?? []).flatMap((p) => (p.spread && !p.icon ? spreadSheets(p).map((s) => ({ x0: s.x - s.w / 2, x1: s.x + s.w / 2, y0: s.y - s.h / 2, y1: s.y + s.h / 2 })) : [pdfRoom(p)]));
+
+/** Whether a box lies on one of these, or nearer to one than `gap`: just the gap away is clear, whatever the last digit of its sum. */
+const near = (b: Box, others: readonly Box[], gap: number): boolean => others.some((p) => b.x0 < p.x1 + gap - 1e-9 && b.x1 > p.x0 - gap + 1e-9 && b.y0 < p.y1 + gap - 1e-9 && b.y1 > p.y0 - gap + 1e-9);
+
+/** What the letters on the page cover: a drawing's labels as far as they reach, as what is put down anywhere is kept clear of them (utils/labelBoxes), and words over all their lines. */
+const lettersCover = (d: WorkspaceDocument): Box[] => {
+  const style = styleOf(d.style);
+  return [...labelBoxes(labelledPart(d.model), style), ...(d.captions ?? []).map((c) => captionBox(c, editorLayoutOptions(style)))];
+};
+
+/** Whether a box lies on a PDF. */
+export const onPdf = (d: WorkspaceDocument, b: Box): boolean => near(b, pdfsCover(d), 0);
+
 /**
  * Where something `w` by `h` is put down: the first place inside `frame`,
- * row by row from its top left, with nothing on the page in it or near it;
+ * row by row from its lower left, with nothing on the page in it or near it - no letters of a label or of words either;
  * where there is none, its middle, not clear: the caller then puts nothing down (`NO_ROOM`).
  */
 export function clearSpot(d: WorkspaceDocument, frame: { x0: number; y0: number; x1: number; y1: number }, w: number, h: number): { at: { x: number; y: number }; clear: boolean } {
   const points = taken(d);
-  const stepX = Math.max(w + MARGIN, 1);
-  const stepY = Math.max(h + MARGIN, 1);
-  for (let y = frame.y0 + MARGIN + h / 2; y + h / 2 <= frame.y1 - MARGIN; y += stepY) {
-    for (let x = frame.x0 + MARGIN + w / 2; x + w / 2 <= frame.x1 - MARGIN; x += stepX) {
-      const free = points.every((p) => Math.abs(p.x - x) > w / 2 + MARGIN || Math.abs(p.y - y) > h / 2 + MARGIN);
-      if (free) return { at: { x, y }, clear: true };
+  const pdfs = pdfsCover(d);
+  const covered = [...pdfs, ...lettersCover(d)];
+  // (its own size apart, and just before and just past each PDF; where none of those is clear, a gap apart: room between them is room too)
+  for (const step of [(size: number) => Math.max(size + MARGIN, 1), () => MARGIN]) {
+    const places = (from: number, to: number, size: number, sides: [number, number][]) => {
+      const first = from + MARGIN + size / 2;
+      const out = new Set(sides.flatMap(([a, b]) => [a - MARGIN - size / 2, b + MARGIN + size / 2]).filter((p) => p > first && p + size / 2 <= to - MARGIN));
+      for (let p = first; p + size / 2 <= to - MARGIN; p += step(size)) out.add(p);
+      return [...out].sort((a, b) => a - b);
+    };
+    const xs = places(frame.x0, frame.x1, w, pdfs.map((p) => [p.x0, p.x1]));
+    for (const y of places(frame.y0, frame.y1, h, pdfs.map((p) => [p.y0, p.y1]))) {
+      for (const x of xs) {
+        const free = points.every((p) => Math.abs(p.x - x) > w / 2 + MARGIN || Math.abs(p.y - y) > h / 2 + MARGIN);
+        if (free && !near({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 }, covered, MARGIN)) return { at: { x, y }, clear: true };
+      }
     }
   }
   return { at: { x: (frame.x0 + frame.x1) / 2, y: (frame.y0 + frame.y1) / 2 }, clear: false };
@@ -153,14 +222,15 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 
 /**
  * Where a piece `w` by `h` goes in `frame`: after the scheme's last piece
- * (`after`), where it lies wholly inside the frame; else the first clear
+ * (`after`), where it lies wholly inside the frame and on no PDF; else the first clear
  * room in it (`clearSpot`); else its middle, said to be over what lies
  * there, not clear - and then nothing is put down (`NO_ROOM`). Never over
  * what lies there, nor outside the frame: the frame is the person's, and
  * what a conversation sees - nothing it puts down moves it, nor reaches past it.
  */
 export function placeIn(d: WorkspaceDocument, frame: Box, after: { x: number; y: number } | null, w: number, h: number): { at: { x: number; y: number }; clear: boolean } {
-  if (after && after.x - w / 2 >= frame.x0 && after.x + w / 2 <= frame.x1 && after.y - h / 2 >= frame.y0 && after.y + h / 2 <= frame.y1) return { at: after, clear: true };
+  const there = after && { x0: after.x - w / 2, x1: after.x + w / 2, y0: after.y - h / 2, y1: after.y + h / 2 };
+  if (after && there && there.x0 >= frame.x0 && there.x1 <= frame.x1 && there.y0 >= frame.y0 && there.y1 <= frame.y1 && !onPdf(d, there)) return { at: after, clear: true };
   return clearSpot(d, frame, w, h);
 }
 
@@ -184,8 +254,10 @@ function schemeIn(d: WorkspaceDocument, scope: Scope): { box: Box; kind: "struct
   }
   for (const id of s.arrow) {
     // (an arrow is kept by its middle: its tail and its head either side - lib/chem/reactionScheme `arrowEnds`)
-    const { from, to: head } = arrowEnds(d.arrows.find((x) => x.id === id)!);
-    out.push({ kind: "arrow", head, box: { x0: Math.min(from.x, head.x), x1: Math.max(from.x, head.x), y0: Math.min(from.y, head.y), y1: Math.max(from.y, head.y) } });
+    const a = arrowsAsLaid(d, editorLayoutOptions(styleOf(d.style))).find((x) => x.id === id)!;
+    const { to: head } = arrowEnds(a);
+    const reach = arrowReach(a);
+    out.push({ kind: "arrow", head, box: { x0: Math.min(...reach.map((p) => p.x)), x1: Math.max(...reach.map((p) => p.x)), y0: Math.min(...reach.map((p) => p.y)), y1: Math.max(...reach.map((p) => p.y)) } });
   }
   const r = NOMINAL_BOND_LENGTH * 0.3;
   for (const id of s.plus) {
@@ -214,11 +286,11 @@ export function nextInScheme(d: WorkspaceDocument, scope: Scope, w: number): { x
 /** The frame a change is put down in: the conversation's, or - one of the whole page - round what is on it. */
 export function frameOf(d: WorkspaceDocument, scope: Scope): { x0: number; y0: number; x1: number; y1: number } {
   if ("frame" in scope) return placingFrameOf(scope.frame);
-  const points = taken(d);
+  const points = [...taken(d), ...pdfsCover(d).flatMap((p) => [{ x: p.x0, y: p.y0 }, { x: p.x1, y: p.y1 }])];
   if (!points.length) return { x0: -20, y0: -20, x1: 20, y1: 20 };
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
-  // (one of the whole page: below all of it, where nothing is)
+  // (one of the whole page: above all of it, where nothing is)
   const y0 = Math.max(...ys) + 4;
   return { x0: Math.min(...xs), y0, x1: Math.max(Math.max(...xs), Math.min(...xs) + 40), y1: y0 + 40 };
 }
@@ -338,9 +410,18 @@ export function planPlus(page: WorkspaceDocument, scope: Scope): Planned<{ x: nu
 
 /** A text sheet (`put`, "text"), where there is room: Markdown where it is named as a Markdown file is. */
 export function planText(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<{ name: string; text: string; at: { x: number; y: number } }> {
-  const spot = clearSpot(page, frameOf(page, scope), 12, 8);
+  const name = str(args, "name") || "Notes";
+  const text = str(args, "text") ?? "";
+  // (room for it as it is laid, an icon with its name under it - document `textsInRow`: so that it goes where it is put, and is not moved on)
+  const [laid] = textsInRow([{ name, text, ...(isMarkdown(name) ? { markdown: true as const } : {}) }], { x: 0, y: 0 }, {}, pointOfStyle(page.style));
+  const room = sheetRoom(laid)!;
+  // (and its sheet, opened to its size about the same middle, inside the frame: conversation/reach `leftRoom`)
+  const sheet = sheetOfText(laid);
+  const past = "frame" in scope ? { x: Math.max(0, (sheet.w - (room.x1 - room.x0)) / 2 - MARGIN), up: Math.max(0, laid.at.y - room.y1 - MARGIN), down: Math.max(0, room.y0 - (laid.at.y - sheet.h) - MARGIN) } : { x: 0, up: 0, down: 0 };
+  const frame = frameOf(page, scope);
+  const spot = clearSpot(page, { x0: frame.x0 + past.x, x1: frame.x1 - past.x, y0: frame.y0 + past.down, y1: frame.y1 - past.up }, room.x1 - room.x0, room.y1 - room.y0);
   if (!spot.clear) return { ok: false, why: NO_ROOM };
-  return { ok: true, plan: { name: str(args, "name") || "Notes", text: str(args, "text") ?? "", at: spot.at } };
+  return { ok: true, plan: { name, text, at: { x: spot.at.x - (room.x0 + room.x1) / 2, y: spot.at.y - (room.y0 + room.y1) / 2 } } };
 }
 
 export function makeText(d: () => WorkspaceDocument, calls: PageCalls, p: { name: string; text: string; at: { x: number; y: number } }): Changed {
@@ -367,10 +448,12 @@ export function planStep(page: WorkspaceDocument, scope: Scope, args: Record<str
   return { ok: true, plan: { kind: info.kind as StepKind, by, at: { x: spot.at.x - w / 2 - reach.x0, y: spot.at.y + h / 2 - reach.y1 } } };
 }
 
+const WIRE_EXAMPLE = '{"what": "wire", "from": "set:3", "to": "step:7"}';
+
 /** A wire from a set to a step (`put`, "wire"), both in scope: wired as the page wires one, or refused as it refuses. */
 export function planWire(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<{ set: number; step: number; port?: string }> {
-  const from = nameRead(args.from);
-  const to = nameRead(args.to);
+  const from = nameRead(args.from, WIRE_EXAMPLE);
+  const to = nameRead(args.to, WIRE_EXAMPLE);
   // (a name that names nothing: why, in the reference's own words)
   for (const n of [from, to]) if (n && "why" in n) return { ok: false, why: n.why };
   const s = inScope(page, scope);
@@ -384,12 +467,25 @@ export function planWire(page: WorkspaceDocument, scope: Scope, args: Record<str
 export const SET_WHAT = { drawn: "bond", order: "bond", label: "atom", charge: "atom", radical: "atom", options: "step" } as const;
 type SetWhat = keyof typeof SET_WHAT;
 
+/** A call that works for each: what a refusal about it ends with. */
+export const SET_EXAMPLE: Readonly<Record<SetWhat, string>> = {
+  drawn: '{"command": "set", "id": "bond:7", "drawn": "wedge", "narrow": "atom:2"}',
+  order: '{"command": "set", "id": "bond:7", "order": "double"}',
+  label: '{"command": "set", "id": "atom:3", "label": "OH"}',
+  charge: '{"command": "set", "id": "atom:3", "charge": -1}',
+  radical: '{"command": "set", "id": "atom:3", "radical": true}',
+  options: '{"command": "set", "id": "step:7", "options": {...}}',
+};
+
 /** How a single bond may be drawn, in the words `read` gives (conversation/tools `drawnAs`; a plain line none): the kind each makes. */
 export const DRAWN_KINDS: Readonly<Record<string, BondKindName>> = { plain: "single", wedge: "wedge", "hashed wedge": "hashed-wedge", wavy: "wavy", bold: "bold", hashed: "hashed", dashed: "dashed" };
 
 /** A bond's order by its name: what `set` makes a bond. Meno draws no aromatic bond of its own: a ring is drawn in single and double bonds. */
-export const ORDERS: Readonly<Record<string, 1 | 2 | 3>> = { single: 1, double: 2, triple: 3 };
+export const ORDERS: Readonly<Record<string, 1 | 2 | 3>> = { single: 1, double: 2, triple: 3, quadruple: 3 };
 const ORDER_NAMES = { 1: "single", 2: "double", 3: "triple" } as const;
+type OrderName = (typeof ORDER_NAMES)[1 | 2 | 3] | "quadruple";
+/** A bond's order by its name: a quadruple bond is held as one of order 3 (lib/chem/perception/graph `isQuadruple`). */
+const orderName = (b: Pick<Bond, "order" | "quadruple">): OrderName => (isQuadruple(b) ? "quadruple" : ORDER_NAMES[b.order]);
 
 /** The charge `set` gives an atom at most, either way: as far as a molfile's charge block reaches (lib/io: CTfile, M  CHG). */
 export const CHARGE_MOST = 15;
@@ -400,7 +496,7 @@ type Atom = Model["atoms"][number];
 /** What `set` will do, planned. */
 export type SetPlan =
   | { what: "drawn"; bond: Bond; drawn: string; patch: Partial<Bond>; wedge: boolean }
-  | { what: "order"; bond: Bond; word: "single" | "double" | "triple"; order: 1 | 2 | 3; patch: Partial<Bond> }
+  | { what: "order"; bond: Bond; word: OrderName; order: 1 | 2 | 3; patch: Partial<Bond> }
   | { what: "label"; atom: Atom; label: string }
   | { what: "charge"; atom: Atom; charge: number }
   | { what: "radical"; atom: Atom; on: boolean }
@@ -416,17 +512,16 @@ const isGroup = (a: Atom) => !!a.abbrev || !isElementSymbol(a.el);
  */
 export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<SetPlan> {
   const asked = readRef(String(args.id));
-  if ("problem" in asked) return { ok: false, why: `Not a name: ${asked.problem}` };
-  const r = asked.ref;
   const whats = (Object.keys(SET_WHAT) as SetWhat[]).filter((k) => args[k] !== undefined);
+  if ("problem" in asked) return no(NOT_A_NAME, asSentence(asked.problem), SET_EXAMPLE[whats[0] ?? "order"]);
+  const r = asked.ref;
   const said = Object.keys(SET_WHAT).map((k) => `"${k}"`).join(", ");
-  if (whats.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${said}: {"command": "set", "id": "bond:7", "order": "double"}` };
+  if (whats.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${said}: ${SET_EXAMPLE.order}` };
   const what = whats[0];
   const s = inScope(page, scope);
   const held = (atom: number) => structureHolding(s, atom) !== undefined;
   const kind = "bond" in r ? "bond" : "atom" in r ? "atom" : "thing" in r && r.thing === "step" ? "step" : null;
-  if (!kind) return { ok: false, why: `Only an atom, a bond or a step is set, named as read and list name them: atom:12, bond:7, step:3` };
-  if (kind !== SET_WHAT[what]) return { ok: false, why: `"${what}" is set on ${SET_WHAT[what] === "atom" ? "an atom" : `a ${SET_WHAT[what]}`}: name one, as ${SET_WHAT[what]}:${SET_WHAT[what] === "bond" ? 7 : SET_WHAT[what] === "atom" ? 12 : 3}` };
+  if (kind !== SET_WHAT[what]) return no(`"${what}" is set on ${SET_WHAT[what] === "atom" ? "an atom" : `a ${SET_WHAT[what]}`}`, `Name one as ${SET_WHAT[what] === "step" ? "list names" : "read gives"} it`, SET_EXAMPLE[what]);
   if (args.narrow !== undefined && what !== "drawn") return { ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' };
   if ("bond" in r) {
     const bond = page.model.bonds.find((b) => b.id === r.bond);
@@ -434,26 +529,45 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
     return what === "order" ? planOrder(page, bond, args.order as string) : planDrawn(page, bond, args);
   }
   if ("atom" in r) {
-    if (r.h) return { ok: false, why: `${refText(r)} names the H's written in a label: set the atom's label, {"command": "set", "id": "${refText({ atom: r.atom })}", "label"}` };
+    if (r.h) return no("The H's written in a label are set with their atom", `Set it on ${refText({ atom: r.atom })}`, `{"command": "set", "id": "${refText({ atom: r.atom })}", "${what}": ${what === "label" ? '"..."' : JSON.stringify(args[what])}}`);
     const atom = page.model.atoms.find((a) => a.id === r.atom);
     if (!atom || !held(atom.id)) return { ok: false, why: NO_SUCH };
     const name = refText({ atom: atom.id });
     if (what === "label") {
       const label = (args.label as string).normalize("NFKC").trim();
-      if (!label) return { ok: false, why: `Give ${name}'s label, as the person types one: {"command": "set", "id": "${name}", "label": "OH"}` };
+      if (!label) return no("No label is given", `Give ${name}'s, as the person types one`, `{"command": "set", "id": "${name}", "label": "OH"}`);
+      // (a label that is two compounds, each as usual - Ph2PO, (EtO)2PO -: the one meant is asked for)
+      const both = twoWays(label);
+      if (both) return { ok: false, why: `${label} may be ${both[0]} or ${both[1]}: write the one meant` };
       // (a label that would be kept as words - letters Meno reads as nothing, a formula it refuses: never written by a tool, the atom's chemistry lost)
-      if (readLabel(label, isElementSymbol).kind === "text" && (readsAsNothing(label) || labelRefused(label)))
+      const bonded = page.model.bonds.some((b) => b.a === atom.id || b.b === atom.id);
+      const written = readLabel(label, isElementSymbol).kind === "text" || hydrogensKept(label, bonded) ? { ...page.model, atoms: page.model.atoms.map((a) => (a.id === atom.id ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label } : a)) } : null;
+      const words = written && keptAsWords(written, atom.id);
+      if (words === "compound") return { ok: false, why: `${label} is a compound, not a group: ${atomSaid(atom)} has bonds, and a label on it is what is bonded there` };
+      if (words && typeof words === "object" && words.takes === 1) return { ok: false, why: `${label} takes one bond, and ${atomSaid(atom)} has none: add the atom it is bonded to first, then set the label` };
+      if (words && typeof words === "object") return { ok: false, why: `${label} takes two bonds, and ${atomSaid(atom)} has one: add the atom after it first, then set the label` };
+      if (words === "+" || words === "-") {
+        const charged = `${label}${words}`;
+        // (its charge written last in the label is read as one set at it: lib/chem/labelOnBonds; one that is a compound's name so, PO2-, is not)
+        const reads = readLabel(charged, isElementSymbol).kind === "element" || !keptAsWords({ ...written!, atoms: written!.atoms.map((a) => (a.id === atom.id ? { ...a, el: charged } : a)) }, atom.id);
+        const how = reads ? `set the label ${charged}` : "a group's label is given no charge here, so add its atoms and set the charge on the one bonded";
+        return { ok: false, why: `${label} takes this bond only as ${charged}: ${how}` };
+      }
+      if (words || (readLabel(label, isElementSymbol).kind === "text" && labelRefused(label)))
         return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };
+      // (a group with more bonds than it has room for - NHBoc or OMe in a chain -, as a bond's order is judged below)
+      const over = written && marksOf(written).valence.get(atom.id);
+      if (over && (marksOf(page.model).valence.get(atom.id)?.valence ?? -1) < over.valence) return { ok: false, why: `${asSentence(atomSaid(atom))} was not labelled ${label}: it would read "${valenceMessage(label, over)}"` };
       return { ok: true, plan: { what, atom, label } };
     }
-    if (isGroup(atom)) return { ok: false, why: `${atom.el} is a group: its H's and charge are written in its label. Write the label anew: {"command": "set", "id": "${name}", "label": "..."}` };
+    if (isGroup(atom)) return { ok: false, why: `${drawnAt(atom)} is a group: its H's and charge are written in its label. Write the label anew: {"command": "set", "id": "${name}", "label": "..."}` };
     if (what === "charge") {
       const charge = args.charge as number;
-      if ((atom.charge ?? 0) === charge) return { ok: false, why: `${name}'s charge is ${charge} already: nothing was changed` };
+      if ((atom.charge ?? 0) === charge) return { ok: false, why: `${asSentence(atomSaid(atom))} has ${charge ? `a charge of ${chargeSaid(charge)} already` : "no charge"}: nothing was changed` };
       return { ok: true, plan: { what, atom, charge } };
     }
     const on = args.radical as boolean;
-    if (!!atom.radical === on) return { ok: false, why: `${name} ${on ? "has an unpaired electron" : "has no unpaired electron"} already: nothing was changed` };
+    if (!!atom.radical === on) return { ok: false, why: `${asSentence(atomSaid(atom))} has ${on ? "an unpaired electron already" : "no unpaired electron"}: nothing was changed` };
     return { ok: true, plan: { what: "radical", atom, on } };
   }
   // (a step's options, checked as its card checks them)
@@ -466,14 +580,15 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
 
 /**
  * A single bond drawn anew (`set` "drawn"), as the bond's menu sets its kind: only a single bond - a wedge, hashes or a wavy line say
- * something of a single bond's end alone. A wedge is narrow at the end named; not named, where a wedge of that kind is already narrow,
+ * something of a single bond's end alone - one that lends a metal a pair by a line among them, lending it on (document `updateBond`). A wedge is narrow at the end named; not named, where a wedge of that kind is already narrow,
  * else where one freshly drawn there is.
  */
 function planDrawn(page: WorkspaceDocument, bond: Bond, args: Record<string, unknown>): Planned<SetPlan> {
   const name = refText({ bond: bond.id });
+  const said = asSentence(bondSaid(page.model, bond));
   const drawn = args.drawn as string;
-  if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain single bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} here` };
-  if (bond.order !== 1) return { ok: false, why: `${name} is a ${ORDER_NAMES[bond.order]} bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} - make it single first, {"command": "set", "id": "${name}", "order": "single"}` };
+  if (bond.dative || bond.hydrogen || bond.endpoints?.length) return { ok: false, why: `${said} is not a plain single bond: only a single bond is drawn as ${DRAWN_SAID[drawn]} here` };
+  if (bond.order !== 1) return { ok: false, why: `${said} is ${orderName(bond)}: only a single bond is drawn as ${DRAWN_SAID[drawn]} - make it single first, {"command": "set", "id": "${name}", "order": "single"}` };
   const kind = DRAWN_KINDS[drawn];
   const wedge = kind === "wedge" || kind === "hashed-wedge";
   let patch = bondKindPatchOn(kind, bond, page.model.atoms, page.model.bonds);
@@ -481,43 +596,45 @@ function planDrawn(page: WorkspaceDocument, bond: Bond, args: Record<string, unk
     if (!wedge) return { ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' };
     const end = typeof args.narrow === "string" ? readRef(args.narrow) : null;
     const at = end && "ref" in end && "atom" in end.ref && !end.ref.h ? end.ref.atom : null;
-    if (at !== bond.a && at !== bond.b) return { ok: false, why: `"narrow" is an end of ${name}: ${refText({ atom: bond.a })} or ${refText({ atom: bond.b })}` };
+    if (at !== bond.a && at !== bond.b) return no('"narrow" is an end of the bond', `Name one, ${refText({ atom: bond.a })} or ${refText({ atom: bond.b })}`, `{"command": "set", "id": "${name}", "drawn": "${drawn}", "narrow": "${refText({ atom: bond.a })}"}`);
     patch = { ...patch, narrow: at };
     // (a wedge of the kind asked, its end not named: narrow where it is now - drawn as it was)
   } else if (wedge && bondKindOf(bond) === kind) patch = { ...patch, narrow: narrowEnd(bond, degrees(page.model.bonds)) };
-  if (patchChangesNothing(bond, patch)) return { ok: false, why: `${name} is drawn so already: nothing was changed` };
+  if (patchChangesNothing(bond, patch)) return { ok: false, why: `${said} is drawn so already: nothing was changed` };
   return { ok: true, plan: { what: "drawn", bond, drawn, patch, wedge } };
 }
 
 /**
- * A bond's order (`set` "order"), as the bond's menu sets it (utils/bondKinds `bondKindPatchOn`: single, double, triple) - refused
- * where the page's own edit would move an atom (a projection's group drawn straight on: document `updateBond`), where an atom would
- * have more bonds than Meno reads it taking (chem/marks `marksOf`, the page's ring), and at an atom that stands for a group, whose H's
- * are written in its label. The H's of every other atom follow, as they do for any bond drawn.
+ * A bond's order (`set` "order"), as the bond's menu sets it (utils/bondKinds `bondKindPatchOn`: single, double, triple, and between two
+ * d-block metals quadruple: `quadrupleNot`) - refused where the page's own edit would move an atom (a projection's group drawn straight
+ * on: document `updateBond`), where an atom would have more bonds than Meno reads it taking (chem/marks `marksOf`, the page's ring), and
+ * at an atom that stands for a group, whose H's are written in its label. The H's of every other atom follow, as they do for any bond drawn.
  */
 function planOrder(page: WorkspaceDocument, bond: Bond, asked: string): Planned<SetPlan> {
-  const name = refText({ bond: bond.id });
+  const said = asSentence(bondSaid(page.model, bond));
   const order = ORDERS[asked];
-  const word = ORDER_NAMES[order];
-  if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain bond between two atoms: its order is not changed here` };
-  if (bond.order === order) return { ok: false, why: `${name} is ${word} already: nothing was changed` };
+  const word = asked as OrderName;
+  if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${said} is not a plain bond between two atoms: its order is not changed here` };
+  // (a query bond stands for orders it may have: none of them its own, and no plain bond is made of it by an order it is kept with)
+  if (orderName(bond) === word) return { ok: false, why: bond.query ? `${said} stands for more than one kind of bond: nothing was changed` : `${said} is ${word} already: nothing was changed` };
+  const not = word === "quadruple" ? quadrupleNot(bond, page.model.atoms) : null;
+  if (not) return { ok: false, why: `${said} was not made quadruple: Meno draws a quadruple bond ${not}` };
   const byId = new Map(page.model.atoms.map((a) => [a.id, a]));
   // (an atom that stands for a group - OMe, CO2H, R - has its H's written in its label: its bond keeps the order the label is written for)
   for (const end of [bond.a, bond.b]) {
     const a = byId.get(end);
-    if (a && isGroup(a)) return { ok: false, why: `${a.el} is a group: its H's are written in its label, so a bond to it keeps its order. Write the label anew first: {"command": "set", "id": "${refText({ atom: end })}", "label": "..."}` };
+    if (a && isGroup(a)) return { ok: false, why: `${drawnAt(a)} is a group: its H's are written in its label, so a bond to it keeps its order. Write the label anew first: {"command": "set", "id": "${refText({ atom: end })}", "label": "..."}` };
   }
   const patch = bondKindPatchOn(word, bond, page.model.atoms, page.model.bonds);
   const next = bondUpdated(page, bond.id, patch);
   // (the page's edit draws a projection's group straight on, made linear: its atoms would move - not in place)
   if (next.model.atoms !== page.model.atoms) {
-    const moved = next.model.atoms
-      .filter((a) => {
-        const was = byId.get(a.id);
-        return !!was && (was.x !== a.x || was.y !== a.y);
-      })
-      .map((a) => refText({ atom: a.id }));
-    return { ok: false, why: `${name} made ${word} would draw the group at its end straight, moving ${moved.join(", ")}: nothing was changed` };
+    const moved = next.model.atoms.filter((a) => {
+      const was = byId.get(a.id);
+      return !!was && (was.x !== a.x || was.y !== a.y);
+    });
+    const named = moved.map((a) => refText({ atom: a.id })).join(", ");
+    return no(`${said} made ${word} would draw the group at its end straight, moving ${moved.length === 1 ? "an atom" : `${moved.length} atoms`}: nothing was changed`, `It would move ${named}, where read gives them`, `{"id": "${refText({ structure: bond.a })}"}`);
   }
   // (more bonds than an atom takes, as the page's ring reads it: an atom over before is judged only where it would be more so)
   const over = marksOf(next.model).valence;
@@ -526,7 +643,10 @@ function planOrder(page: WorkspaceDocument, bond: Bond, asked: string): Planned<
     for (const end of [bond.a, bond.b]) {
       const p = over.get(end);
       if (!p || (was.get(end)?.valence ?? -1) >= p.valence) continue;
-      return { ok: false, why: `${name} was not made ${word}: ${refText({ atom: end })} would read "${valenceMessage(byId.get(end)!.el, p)}"` };
+      const at = byId.get(end)!;
+      const other = byId.get(end === bond.a ? bond.b : bond.a);
+      const who = other && drawnAt(other) === drawnAt(at) ? `one of its two ${drawnAt(at)}'s` : atomSaid(at);
+      return no(`${said} was not made ${word}: ${who} would read "${valenceMessage(at.el, p)}"`, `That is ${refText({ atom: end })}, whose bonds read gives`, `{"id": "${refText({ structure: end })}"}`);
     }
   }
   return { ok: true, plan: { what: "order", bond, word, order, patch } };
@@ -604,7 +724,7 @@ export function makeSet(d: () => WorkspaceDocument, calls: PageCalls, scope: Sco
       const before = readHolding(d(), scope, bond.a);
       calls.updateBond(bond.id, p.patch);
       const now = d().model.bonds.find((b) => b.id === bond.id);
-      if (!now || now.order !== p.order) return { ok: false, why: "It could not be changed" };
+      if (!now || orderName(now) !== p.word) return { ok: false, why: "It could not be changed" };
       const after = readHolding(d(), scope, bond.a);
       // (its own E or Z, given always for a double bond - why none, where Meno says; then what reads otherwise: OH made O at a C=O)
       const said = after?.bonds.find((b) => b.ref === name);
@@ -614,7 +734,11 @@ export function makeSet(d: () => WorkspaceDocument, calls: PageCalls, scope: Sco
     case "label": {
       const name = refText({ atom: p.atom.id });
       const before = readHolding(d(), scope, p.atom.id);
-      if (!calls.writeLabel([p.atom.id], p.label)) return { ok: false, why: `${name} is labelled so already: nothing was changed` };
+      if (!calls.writeLabel([p.atom.id], p.label)) {
+        // (an element's H's are its bonds' to give: OH written on a ketone's O is that O, not one labelled OH already)
+        const its = isGroup(p.atom) || labelTextOf(p.atom) === p.label;
+        return { ok: false, why: `${asSentence(atomSaid(p.atom))} ${its ? "is labelled so already" : "has the H's its bonds leave it"}: nothing was changed` };
+      }
       const reads = readsOtherwise(before, readHolding(d(), scope, p.atom.id), { asked: { ref: name, label: p.label } });
       return { ok: true, value: { id: name, label: p.label, ...reads }, lit: { atoms: [p.atom.id], bonds: [] } };
     }

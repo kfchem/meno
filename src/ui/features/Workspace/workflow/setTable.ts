@@ -3,15 +3,29 @@
  * shows*: more than 50 entries open as a table in the column, and any of
  * them can be put on the page from there): one row per entry, in the
  * step's order - its compound and conformer, its name, its energy with
- * what worked it out, and its energy above its compound's lowest - sorted
- * by any of them; and an entry as a molecule of its own, to put on the page.
+ * what worked it out, its energy above its compound's lowest, and each
+ * property found of it (`foundColumns`) - sorted by any of them; and an
+ * entry as a molecule of its own, to put on the page.
  */
-import { levelOf, type CalcInfo } from "../../../../lib/calc/output";
+import type { CalcInfo } from "../../../../lib/calc/output";
 import type { Result } from "../../../../lib/calc/results";
-import { factor } from "../../../../lib/units";
+import { howOf } from "../../../../lib/chart";
+import { geometryKey, type Property, type PropertyValue } from "../../../../lib/entry";
+import { oneNumbering } from "../../../../lib/steps/restraints";
+import { propertyHead } from "../../../../lib/propertyHeads";
+import { propertyColumns, type Cell, type Table, type TableColumn } from "../../../../lib/table";
 import type { Molecule3D } from "../store/types";
-import { calcFrame, compoundLetter, frameMarks, frameXyz, framesOf, marksOf, nameOf } from "./entries";
+import { barsAbove } from "../utils/barsAbove";
+import { elsewhereSaid, energiesFrom, lowestElsewhere, lowestKept, lowestKnown } from "../utils/lowest";
+import { sharesOnceKnown } from "../utils/molecule3d";
+import { heldList, rowAtSaid } from "./converged";
+import { formsShown, symmetryToAsk } from "./forms";
+import { copiesOf } from "./copies";
+import { calcFrame, compoundLetter, foundOf, frameMarks, frameXyz, framesOf, marksOf, nameOf, numberingOf } from "./entries";
 import { FAILURE_WORDS, UNREAD_STATE } from "./failures";
+import { headOf } from "./tableText";
+
+export { energiesFrom };
 
 /** One entry of a set, as its table shows it. */
 export type TableRow = {
@@ -24,9 +38,13 @@ export type TableRow = {
   /** Its energy, in hartrees, where it has one - and what worked it out, in the words of what did. */
   energy?: number;
   from: string;
-  /** In a conformer set: its energy above its compound's lowest, in kcal/mol - only among energies worked out the same way, and none where the set holds only a part of the compound's conformers (`partOf`). */
+  /** In a conformer set: its energy above its compound's lowest, in kcal/mol - only among energies worked out the same way, and as its chip tells it (utils/lowest): none of a part of the compound's conformers (`partOf`) that does not say the lowest of them all. */
   above?: number;
-  /** How many forms of it a conformer search found alike, where it said. */
+  /** Its share of its compound's conformers, from 0 to 1, where its molecule's chip shows one, and the same (utils/molecule3d `sharesOf`): the one it was given, or else at room temperature. */
+  share?: number;
+  /** It would have a share, which is not shown: copies of one conformer are among its compound's - or whether they are is still asked (`Molecule3D.mayHoldCopies`). */
+  copies?: true | "ask";
+  /** In a conformer set: how many forms it has beside its compound's others, in the smallest whole numbers - or how many a conformer search found alike, where it said (./forms `formsShown`). */
   degeneracy?: number;
   /** Where it did not finish - it failed, or its marks did not read - in words, shown in its row: its energy no result, and no "above" of it. */
   failed?: string;
@@ -35,33 +53,26 @@ export type TableRow = {
   frame: number;
 };
 
-/**
- * What worked a molecule's energies out, in the words of what did: its
- * calculation's program, with its version, and level - not its job or its
- * state, which are not how - or the plugin's that made it; "" where nothing
- * says. One rule for the set's table (*From*) and its summary's chart,
- * which sets energies against one another only where this is the same:
- * two versions of a program are two, as provenance.
- */
-export function energiesFrom(m: Pick<Molecule3D, "calc" | "energies" | "made">): string {
-  const c = m.energies?.length && (m.calc?.program || m.calc?.method) ? m.calc : undefined;
-  if (!c) return m.made?.energies ?? "";
-  return [[c.program, c.version].filter(Boolean).join(" "), levelOf(c)].filter(Boolean).join(" \u00b7 ");
-}
-
-const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
 /** What a row says whose file's marks of which frames failed did not read. */
 export const MARKS_NOT_READ = UNREAD_STATE;
 
 /**
  * What the table's *above* column says of what it is over: the lowest of
  * those that finished, and how many it did not count - "above the lowest of
- * 8 that finished; 2 not counted". None where every row finished.
+ * 8 that finished; 2 not counted" - and which lowest, where it is none of
+ * the rows': "above the lowest, #10, not among these". None where every row
+ * finished and its compound's lowest is one of them.
  */
 export function aboveSaid(rows: readonly TableRow[]): string | null {
   const left = rows.filter((r) => r.failed && r.energy != null).length;
-  if (!left) return null;
   const counted = rows.filter((r) => r.above != null).length;
+  const compounds = new Set(rows.flatMap((r) => (r.above != null ? [r.molecule] : [])));
+  const elsewhere = [...compounds].flatMap((m) => lowestElsewhere(m) ?? []);
+  if (elsewhere.length) {
+    const which = compounds.size === 1 ? `above the lowest, ${elsewhereSaid(elsewhere[0])}` : `above each compound's lowest, not among these for ${elsewhere.length} of them`;
+    return left ? `${which}; ${left} that did not finish not counted` : which;
+  }
+  if (!left) return null;
   return `above the lowest of ${counted} that finished; ${left} not counted`;
 }
 
@@ -71,14 +82,18 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
   molecules.forEach((m, i) => {
     const n = framesOf(m);
     const energies = m.energies?.length === n ? m.energies : undefined;
-    const degeneracies = m.degeneracies?.length === n ? m.degeneracies : undefined;
+    const forms = formsShown(m);
     const from = energiesFrom(m);
     // (above its compound's lowest: a conformer set's molecule is one compound, its energies all worked out alike)
-    // (none of only a part of a compound's conformers: its lowest may not be among them)
+    // (none of a part of a compound's conformers that does not say its lowest, which may not be among them: utils/lowest)
     // (and of those that finished alone: one that failed, or whose marks did not read, is no compound's lowest, and has none above it)
     const unfinished = (f: number) => (m.marksUnread ? MARKS_NOT_READ : m.failed?.length === n && m.failed[f] ? FAILURE_WORDS[m.failed[f]!.kind] : undefined);
-    const done = energies?.filter((e, f) => !unfinished(f) && Number.isFinite(e)) ?? [];
-    const lowest = holds === "conformers" && energies && !m.partOf && done.length ? Math.min(...done) : undefined;
+    const above = holds === "conformers" && energies && lowestKnown(m) ? barsAbove(energies, m.failed, m.marksUnread, lowestElsewhere(m)?.energy).above : undefined;
+    // (withheld for the copies among them, or while they, or its conformers' symmetry, are asked for: its column stays, empty - workflow/copies)
+    // (those a step or a program gave ask for nothing)
+    const given = sharesOnceKnown(m);
+    const withheld = m.mayHoldCopies ?? (m.shares?.length !== n && symmetryToAsk(m) ? "ask" : undefined);
+    const shares = withheld ? undefined : given;
     for (let f = m.path ? n - 1 : 0; f < n; f++) {
       const failed = unfinished(f);
       rows.push({
@@ -88,9 +103,11 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
         ...(m.frameNames?.[f] || nameOf(m) ? { name: m.frameNames?.[f] || nameOf(m) } : {}),
         ...(energies && Number.isFinite(energies[f]) ? { energy: energies[f] } : {}),
         from,
-        ...(lowest != null && energies && Number.isFinite(energies[f]) && !failed ? { above: (energies[f] - lowest) * KCAL_PER_HARTREE } : {}),
+        ...(above?.[f] != null ? { above: above[f]! } : {}),
+        ...(shares ? { share: shares[f] } : {}),
+        ...(given && withheld ? { copies: withheld } : {}),
         ...(failed ? { failed } : {}),
-        ...(degeneracies ? { degeneracy: degeneracies[f] } : {}),
+        ...(forms ? { degeneracy: forms[f] } : {}),
         molecule: m,
         frame: f,
       });
@@ -99,20 +116,100 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
   return rows;
 }
 
-/** What a table is sorted by. */
-export type SortKey = "at" | "compound" | "number" | "name" | "energy" | "above" | "degeneracy";
+/** A column of what was found of a set's entries (`foundColumns`): its own among them, its head's column - its words, its unit - what it says where the pointer rests on it, and each row's value, by its place in the set. */
+export type FoundColumn = { key: string; column: TableColumn; title: string; values: Cell[] };
 
-/** Rows sorted by `key`, up or down; ties, and rows with none, in the set's order - those with none always last. */
-export function sortRows(rows: readonly TableRow[], key: SortKey, down = false): TableRow[] {
-  const sign = down ? -1 : 1;
-  return [...rows].sort((a, b) => {
-    const p = a[key];
-    const q = b[key];
-    if (p == null || q == null) return p == null && q == null ? a.at - b.at : p == null ? 1 : -1;
-    const c = typeof p === "number" && typeof q === "number" ? p - q : String(p).localeCompare(String(q), undefined, { numeric: true });
-    return sign * c || a.at - b.at;
-  });
+/** What a run held as it converged at an entry's geometry, and the restraints an entry carries, each in words: columns of the table's own, no property's names. */
+const HELD = "meno.held";
+const CARRIED = "meno.restraints";
+/** What the restraints an entry carries say where Atom map has numbered it anew since: their atoms are no longer its own. */
+const NUMBERED_SINCE = "made before Atom map numbered it anew";
+/** What an entry says whose restrained minimisation left no rows with it (workflow/programs `firstHeld`): only that there was one. */
+const MINIMISED_HELD = "minimised with restraints";
+
+/** Meno's names of what is found of an entry, as its table's heads say them, in their order there, before any other property's. */
+const SAID: Readonly<Record<string, { head: string; title: string }>> = {
+  converged: { head: "Converged", title: "The run that ended converged at its geometry" },
+  [HELD]: { head: "Held", title: "What that run held, its atoms counted from 1" },
+  [CARRIED]: { head: "Restraints", title: "The restraints it carries, their atoms counted from 1" },
+  "thermo.free-energy": { head: "G", title: "Its Gibbs free energy" },
+  "thermo.enthalpy": { head: "H", title: "Its enthalpy" },
+  "thermo.zpve": { head: "ZPE", title: "Its zero-point energy alone" },
+  "thermo.g-correction": { head: "G \u2212 E", title: "What is added to its electronic energy to make its Gibbs free energy" },
+  imaginary: { head: "Imaginary", title: "How many imaginary frequencies it has" },
+  "imaginary.first": { head: "Largest imaginary", title: "Its largest imaginary frequency" },
+  "imaginary.second": { head: "Next imaginary", title: "Its next largest imaginary frequency" },
+};
+const SAID_ORDER = Object.keys(SAID);
+
+const inWords = (value: string): Property => ({ value, unit: "none", status: "computed" });
+
+/** The restraints an entry's property holds (lib/entry `PropertyValue`), in words: its rows, each with its value - or that a minimisation held some, where it left none with it; none where it says neither. */
+function carriedSaid(value: PropertyValue, m: Molecule3D, own: Record<string, Property>): string | null {
+  if (typeof value !== "object" || value === null || !("restraints" in value)) return null;
+  if (!value.restraints.length) return value.start ? MINIMISED_HELD : null;
+  if (value.numbering != null && !oneNumbering(value.numbering, numberingOf({ atoms: m.atoms, bonds: m.bonds, properties: own }))) return NUMBERED_SINCE;
+  return value.restraints.map(rowAtSaid).join("; ");
 }
+
+/**
+ * What was found of a set's entries, as columns of its table: one for each
+ * property any of them has (entries `foundOf`; lib/table `propertyColumns`,
+ * by its rule for values worked out differently), with how a run converged
+ * at its geometry, what it held, and the restraints it carries, in words.
+ * Meno's own first, under the names chemists give them; any other under its
+ * own. And what is no column - a list, a table - named, with why.
+ */
+export function foundColumns(rows: readonly TableRow[]): { columns: FoundColumn[]; left: Table["left"] } {
+  const found = propertyColumns(
+    rows.map(({ molecule: m, frame: f }) => {
+      let known: string | undefined;
+      const key = () => (known ??= geometryKey(frameXyz(m, f)));
+      const { restraints, ...own } = foundOf(m, f, key);
+      const n = framesOf(m);
+      const ended = m.converged?.length === n ? m.converged[f] : undefined;
+      // (of its own geometry alone, and of no run that failed - as its entry reads it, `convergedOf`)
+      const converged = ended && !(m.failed?.length === n && m.failed[f]) && ended.geometry === key() ? ended : undefined;
+      const held = heldList(converged);
+      const carried = restraints?.status === "computed" ? carriedSaid(restraints.value, m, own) : null;
+      return { own: key, properties: { ...(converged ? { converged: inWords(converged.how) } : {}), ...(held ? { [HELD]: inWords(held) } : {}), ...(carried ? { [CARRIED]: inWords(carried) } : {}), ...own } };
+    }),
+  );
+  const columns = found.columns.map((c, j): FoundColumn => {
+    const said = Object.prototype.hasOwnProperty.call(SAID, found.of[j]) ? SAID[found.of[j]] : undefined;
+    // (worked out in more ways than one: its name with what tells this way from the others, as `variantNames` says it)
+    // (and a property a program keys - mw, logp - under the name a chemist writes, its key kept as the column's own, which a file
+    //  and a step read: lib/propertyHeads)
+    const head = said ? said.head : propertyHead(found.of[j]);
+    const column = head === found.of[j] ? c : { ...c, label: `${head}${c.name.slice(found.of[j].length)}` };
+    const how = c.kind === "number" ? howOf(c) : "";
+    return { key: c.name, column, title: [said?.title ?? headOf(column), how].filter(Boolean).join(" \u00b7 "), values: found.rows.map((r) => r[j]) };
+  });
+  const place = (j: number) => {
+    const k = SAID_ORDER.indexOf(found.of[j]);
+    return k < 0 ? SAID_ORDER.length : k;
+  };
+  return { columns: columns.map((c, j) => ({ c, j })).sort((a, b) => place(a.j) - place(b.j) || a.j - b.j).map(({ c }) => c), left: found.left };
+}
+
+/** What a table is sorted by. */
+export type SortKey = "at" | "compound" | "number" | "name" | "energy" | "above" | "share" | "degeneracy";
+
+/** Rows sorted by a value of each, up or `down`: numbers as numbers, text as a reader sorts it; ties, and rows with none, in the order of their places - those with none always last. */
+export function sortedBy<R extends { at: number }>(rows: readonly R[], value: (row: R) => Cell | undefined, down = false): R[] {
+  const sign = down ? -1 : 1;
+  return rows
+    .map((r) => ({ r, v: value(r) }))
+    .sort((a, b) => {
+      if (a.v == null || b.v == null) return a.v == null && b.v == null ? a.r.at - b.r.at : a.v == null ? 1 : -1;
+      const c = typeof a.v === "number" && typeof b.v === "number" ? a.v - b.v : String(a.v).localeCompare(String(b.v), "en", { numeric: true });
+      return sign * c || a.r.at - b.r.at;
+    })
+    .map((x) => x.r);
+}
+
+/** Rows sorted by `key`, up or down (`sortedBy`). */
+export const sortRows = (rows: readonly TableRow[], key: SortKey, down = false): TableRow[] => sortedBy(rows, (r) => r[key], down);
 
 /**
  * The rows chosen once `row` is clicked, as in a list - each by its place
@@ -177,19 +274,27 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
   const numbers = each(m.numbers) ?? (m.conformerSet ? frames.map((f) => f + 1) : undefined);
   const degeneracies = each(m.degeneracies);
   const part = m.partOf || frames.length < n;
+  // (told from the lowest of those they are chosen from: utils/lowest)
+  const known = m.conformerSet && energies ? lowestKnown(m) : undefined;
+  const zero = known && lowestKept(frames.map((f, k) => ({ energy: energies![k], failed: m.failed?.length === n ? m.failed[f] : undefined, zero: known, ...(part ? { partOf: true as const } : {}) })), known.by);
   return {
     atoms: m.atoms.map((a, k) => ({ ...a, x: xyz[3 * k], y: xyz[3 * k + 1], z: xyz[3 * k + 2] })),
     bonds: m.bonds,
     ...(frames.length > 1 ? { frames: frames.slice(1).map((f) => [...frameXyz(m, f)]) } : {}),
     ...(m.bondsFrom ? { bondsFrom: m.bondsFrom } : {}),
     ...(energies?.some(Number.isFinite) ? { energies } : {}),
+    ...(zero ? { zero } : {}),
     ...(frameNames?.some(Boolean) ? { frameNames } : {}),
     ...(numbers ? { numbers } : {}),
     ...(degeneracies ? { degeneracies } : {}),
+    ...(m.countsFrom ? { countsFrom: m.countsFrom } : {}),
+    ...(m.symmetryNumbers ? { symmetryNumbers: each(m.symmetryNumbers) } : {}),
     ...(m.conformerSet ? { conformerSet: true } : {}),
     ...((m.conformerSet && part) || m.partOf ? { partOf: true as const } : {}),
     // (its parts searched alone: no shares of it, wherever its frames go - chem/partsAlone)
     ...(m.partsAlone ? { partsAlone: true as const } : {}),
+    // (copies of one conformer may be among those chosen, as among all of it: workflow/copies)
+    ...copiesOf([m], frames.length),
     ...(m.conformerSet && !part && each(m.shares) ? { shares: each(m.shares) } : {}),
     ...(m.calc ? { calc: calcOfFrames(m.calc, frames, n, calcFrame(m, n)) } : {}),
     ...(m.made ? { made: m.made } : {}),

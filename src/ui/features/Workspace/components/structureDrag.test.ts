@@ -5,7 +5,8 @@ import aldol from "../../../../lib/figure/fixtures/aldol-rdkitrxn.json";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { PRESS_WIDENED, structureAt, structuresOf, type PageStructure } from "../utils/pageStructures";
-import { dragStructure, inRow, movedTo, picksAfter, setStructureSay, togglesPick } from "./structureDrag";
+import { dragStructure, inRow, movedTo, numbersOf, picksAfter, setStructureSay, togglesPick } from "./structureDrag";
+import { forgetIndex, labelsRead } from "../utils/compoundIndex";
 import { setCanvasPlace } from "./wordsDrag";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -199,3 +200,18 @@ describe("a press near a structure, words of its scheme beside it", () => {
   });
 });
 
+describe("the number a PDF has a structure by", () => {
+  const sha256 = "c".repeat(64);
+  const fig: [number, number, number, number] = [0, 0, 100, 100];
+  const label = (text: string, key: string, more: object = {}) => ({ label: text, key, box: [0, 0, 9, 9], caption: [0, 90, 9, 99], ...more }) as never;
+  const two = (keys: string[], page = 2) => numbersOf(keys.map((key) => ({ sha256, page, key, model: model(ring) })));
+
+  it("comes with it, each by the first of its atoms; none where a caption names several, it stands for a family, or has two", () => {
+    forgetIndex(sha256);
+    labelsRead(sha256, 2, fig, [label("12a", "0:0"), label("12c", "0:1"), label("4a", "0:2", { shared: true }), label("7", "0:3", { generic: true }), label("8", "0:4"), label("9", "0:4")]);
+    const n = model(ring).atoms.length;
+    expect(two(["0:0", "0:9", "0:1"])).toEqual({ numbers: [{ sha256, label: "12a", at: 0 }, { sha256, label: "12c", at: 2 * n }] });
+    for (const key of ["0:2", "0:3", "0:4", "0:9"]) expect(two([key]), key).toEqual({});
+    expect(two(["0:0"], 1)).toEqual({});
+  });
+});

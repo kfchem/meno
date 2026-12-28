@@ -58,6 +58,14 @@ const WORK: &str = "work";
 const QUEUE_LOCK: &str = ".queue.lock";
 /// What this computer's jobs may use at once (`Limits`), as Settings says: written beside them, read by every runner.
 const LIMITS: &str = ".limits.json";
+/// The jobs in line: those asked for that no runner has been started for yet (`start_next`), an empty file for each,
+/// named so that they sort as the queue does (`line_name`).
+const LINE: &str = ".waiting";
+/// Held, shared, by every runner for as long as it is there: held by none, nobody is left to start those in line.
+const RUNNERS_LOCK: &str = ".runners.lock";
+/// When a runner was last started, in milliseconds since 1970: in the jobs' folder, whichever job's; and in a job's own, its.
+const LAST_RUNNER: &str = ".last-runner";
+const RUNNER_STARTED: &str = "runner-started";
 
 /// How often a waiting job looks for its turn, and a running one at its program and for a stop.
 const WAIT_STEP: Duration = Duration::from_millis(400);
@@ -423,8 +431,13 @@ pub fn current_record(dir: &Path) -> Option<JobRecord> {
     let created = read_spec(dir)?.created;
     let Some(record) = read_record(dir) else {
         // (its runner starting: waiting, for a while - then a folder with no record, said so: Meno cannot account for it)
-        if now_ms().saturating_sub(created) < STARTING_MS {
+        if lately(created) || lately(ms_in(&dir.join(RUNNER_STARTED))) || runner_there(dir) {
             return Some(JobRecord::new(JobState::Waiting, created));
+        }
+        // (in line, for as long as there is a runner to start it as it ends; none left - the computer was restarted - it is gone)
+        if in_line(dir, created) {
+            let state = if dir.parent().is_some_and(any_runner) { JobState::Waiting } else { JobState::Gone };
+            return Some(JobRecord::new(state, created));
         }
         return Some(JobRecord { why: Some(NO_RECORD.into()), ..JobRecord::new(JobState::Gone, created) });
     };
@@ -439,6 +452,176 @@ pub fn current_record(dir: &Path) -> Option<JobRecord> {
     let gone = JobRecord { state: JobState::Gone, ended: Some(now_ms()), ..record };
     let _ = write_record(dir, &gone);
     Some(gone)
+}
+
+// --- the jobs in line, and the runners there are --------------------------------
+
+/// A time as `LAST_RUNNER` and `RUNNER_STARTED` hold it; nought where there is none.
+fn ms_in(path: &Path) -> u64 {
+    fs::read_to_string(path).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0)
+}
+
+/// Whether `ms` is so little ago that a runner started then may not be there yet (`STARTING_MS`).
+fn lately(ms: u64) -> bool {
+    now_ms().saturating_sub(ms) < STARTING_MS
+}
+
+/// What a job in line is called there: when it was asked for, then its folder - in the order of the queue.
+fn line_name(dir: &Path, created: u64) -> String {
+    format!("{created:020}.{}", dir.file_name().unwrap_or_default().to_string_lossy())
+}
+
+/// Whether the job `dir` is in line, no runner started for it yet.
+fn in_line(dir: &Path, created: u64) -> bool {
+    dir.parent().is_some_and(|root| root.join(LINE).join(line_name(dir, created)).exists())
+}
+
+/// The jobs in line in `root`, the first first: each one's name there, and its folder's.
+fn line_of(root: &Path) -> Vec<(String, String)> {
+    let Ok(entries) = fs::read_dir(root.join(LINE)) else { return vec![] };
+    let mut line: Vec<(String, String)> = entries
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_str()?.to_string();
+            let id = name.split_once('.')?.1.to_string();
+            Some((name, id))
+        })
+        .collect();
+    line.sort();
+    line
+}
+
+/// The folders of the jobs in line in `root`: behind every job a runner waits for, so that none looks at them.
+fn line_folders(root: &Path) -> HashSet<std::ffi::OsString> {
+    line_of(root).into_iter().map(|(_, id)| id.into()).collect()
+}
+
+/// Whether any runner is there in `root` - or was started so lately that it may not be there yet.
+fn any_runner(root: &Path) -> bool {
+    let held = OpenOptions::new().read(true).open(root.join(RUNNERS_LOCK)).is_ok_and(|f| matches!(f.try_lock(), Err(TryLockError::WouldBlock)));
+    held || lately(ms_in(&root.join(LAST_RUNNER)))
+}
+
+/// A runner said to be there in `root`, until what is given back is dropped.
+fn among_runners(root: &Path) -> Option<File> {
+    let lock = OpenOptions::new().create(true).truncate(false).read(true).write(true).open(root.join(RUNNERS_LOCK)).ok()?;
+    lock.lock_shared().ok()?;
+    Some(lock)
+}
+
+/// How many runners there may be at once: one for each job that can run at once at the most - each takes a core at
+/// least - and a few more, waiting, so that the next begins as one ends. Every other job waits in line, with no process
+/// of its own: a step of 1500 entries started 1500 runners, each reading every other's folder again and again, and the
+/// computer did little else.
+fn most_runners(limits: Limits) -> usize {
+    (limits.cores + limits.cores.clamp(RUNNERS_MORE.0, RUNNERS_MORE.1)) as usize
+}
+
+/// How many runners wait beyond those whose jobs can run: as many again, within these.
+const RUNNERS_MORE: (u32, u32) = (2, 8);
+
+/// How many runners `start_next` started are there in `root`, or starting: of the jobs neither finished nor in line, those that have
+/// one of its starting. (One an earlier Meno started, before an update, runs on beside them: it never starts the next, so it is not
+/// counted among those that do.)
+fn runners_in(root: &Path, finished: &mut HashSet<std::ffi::OsString>) -> usize {
+    let line = line_folders(root);
+    let Ok(entries) = fs::read_dir(root) else { return 0 };
+    let mut there = 0;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if finished.contains(&name) || line.contains(&name) || name.to_string_lossy().starts_with('.') {
+            continue;
+        }
+        let dir = entry.path();
+        match current_record(&dir) {
+            Some(r) if r.state.finished() => {
+                finished.insert(name);
+            }
+            Some(_) if dir.join(RUNNER_STARTED).exists() => there += 1,
+            _ => {}
+        }
+    }
+    there
+}
+
+/// A job put in line in `root`: started by `start_next`, as those before it are.
+fn put_in_line(root: &Path, dir: &Path, created: u64) -> std::io::Result<()> {
+    fs::create_dir_all(root.join(LINE))?;
+    fs::write(root.join(LINE).join(line_name(dir, created)), b"")
+}
+
+/// The one way a runner is ever started: for the jobs first in line, while there are fewer than `most_runners` - whatever asked for
+/// them, a step of many entries, several steps or several tabs. Asked as a job is put in line, and by every runner as it leaves,
+/// so that the line goes on when Meno is closed. Under the queue's lock, so that two never start one job's; `gone`, whether to
+/// give up waiting for it. Those left in line by runners that are gone, all of them - the computer was restarted - are gone too,
+/// recorded so, never started long after.
+fn start_next(root: &Path, finished: &mut HashSet<std::ffi::OsString>, start: &dyn Fn(&Path) -> std::io::Result<()>, gone: &dyn Fn() -> bool) -> std::io::Result<()> {
+    let queue = OpenOptions::new().create(true).truncate(false).write(true).open(root.join(QUEUE_LOCK))?;
+    if !lock_until(&queue, gone)? {
+        return Ok(());
+    }
+    let line = line_of(root);
+    if line.is_empty() {
+        return Ok(());
+    }
+    let leaves = |name: &str| fs::remove_file(root.join(LINE).join(name));
+    let ends = |dir: &Path, created: u64, state: JobState, why: Option<String>| write_record(dir, &JobRecord { ended: Some(now_ms()), why, ..JobRecord::new(state, created) });
+    let left = !any_runner(root);
+    let most = most_runners(limits_in(root));
+    let mut there = runners_in(root, finished);
+    for (name, id) in line {
+        // (as many as may be: those behind not looked at - all of them, where they were left)
+        if there >= most && !left {
+            break;
+        }
+        let dir = root.join(id);
+        // (its folder taken away, or its record written by another: none to start)
+        let Some(created) = read_spec(&dir).map(|s| s.created).filter(|_| read_record(&dir).is_none()) else {
+            leaves(&name)?;
+            continue;
+        };
+        if left && !lately(created) {
+            ends(&dir, created, JobState::Gone, None)?;
+            leaves(&name)?;
+            continue;
+        }
+        if dir.join(STOP).exists() {
+            let (state, why) = stopped_as(&dir);
+            ends(&dir, created, state, why)?;
+            leaves(&name)?;
+            continue;
+        }
+        if there >= most {
+            continue;
+        }
+        // (said to be starting before it leaves the line: never read as gone between the two)
+        let now = now_ms().to_string();
+        fs::write(dir.join(RUNNER_STARTED), &now)?;
+        fs::write(root.join(LAST_RUNNER), &now)?;
+        leaves(&name)?;
+        match start(&dir) {
+            Ok(()) => there += 1,
+            Err(e) => ends(&dir, created, JobState::Failed, Some(format!("its runner could not be started: {e}")))?,
+        }
+    }
+    Ok(())
+}
+
+/// Jobs asked to stop that are still in line ended at once, all together, in `root`: no runner is there to see their stop, and none
+/// is started for them. Recorded as a runner would (`stopped_as`).
+fn end_in_line(root: &Path, dirs: &[PathBuf]) -> std::io::Result<()> {
+    let queue = OpenOptions::new().create(true).truncate(false).write(true).open(root.join(QUEUE_LOCK))?;
+    lock_until(&queue, &|| false)?;
+    for dir in dirs {
+        let Some(created) = read_spec(dir).map(|s| s.created) else { continue };
+        if !in_line(dir, created) {
+            continue;
+        }
+        let (state, why) = stopped_as(dir);
+        write_record(dir, &JobRecord { ended: Some(now_ms()), why, ..JobRecord::new(state, created) })?;
+        fs::remove_file(root.join(LINE).join(line_name(dir, created)))?;
+    }
+    Ok(())
 }
 
 /// Whether the job is to stop: asked to (its `stop` file), or its runner asked to go.
@@ -557,7 +740,25 @@ pub fn run_as_runner(dir: &Path) -> i32 {
 fn runner(data: &Path, plugins: &Path, dir: &Path) -> i32 {
     let Ok(dir) = runner_folder(data, dir) else { return 1 };
     // (checked before its program runs: its work folder holds what was written for it, and nothing else yet)
-    run_job(&dir, &|spec| spec_allowed(data, plugins, spec, &work_files(&dir), &crate::keptjobs::reads_of(&dir)).and_then(|()| needs_linked(&dir, data, plugins, spec)))
+    run_and_go_on(&dir, &|spec| spec_allowed(data, plugins, spec, &work_files(&dir), &crate::keptjobs::reads_of(&dir)).and_then(|()| needs_linked(&dir, data, plugins, spec)), &start_as_meno)
+}
+
+/// The job in `dir` run (`run_job`), and then a runner started for the next in line, as this one leaves (`start_next`): all the while one
+/// of the runners there are. Asked to go, it starts none.
+fn run_and_go_on(dir: &Path, allowed: &dyn Fn(&JobSpec) -> Result<(), String>, start: &dyn Fn(&Path) -> std::io::Result<()>) -> i32 {
+    let root = dir.parent().unwrap_or(dir);
+    let _there = among_runners(root);
+    let code = run_job(dir, allowed);
+    let going = || GOING.load(Ordering::SeqCst);
+    if !going() {
+        let _ = start_next(root, &mut HashSet::new(), start, &going);
+    }
+    code
+}
+
+/// A job's runner started: Meno's own executable (`start_runner`).
+fn start_as_meno(dir: &Path) -> std::io::Result<()> {
+    std::env::current_exe().and_then(|exe| start_runner(&exe, dir))
 }
 
 /// Run the job in `dir`: wait for its turn, run its program, and write down
@@ -748,6 +949,11 @@ const LOCK_STEP: Duration = Duration::from_millis(10);
 /// a step's Stop left hundreds of runners waiting their turn at the lock
 /// for many minutes, only to stop as each came to it.
 fn lock_watching(dir: &Path, queue: &File) -> std::io::Result<bool> {
+    lock_until(queue, &|| stop_asked(dir))
+}
+
+/// The queue's lock taken, tried for every `LOCK_STEP` until it is had - or until `gone` says to give up: none (false).
+fn lock_until(queue: &File, gone: &dyn Fn() -> bool) -> std::io::Result<bool> {
     loop {
         match queue.try_lock() {
             Ok(()) => return Ok(true),
@@ -756,7 +962,7 @@ fn lock_watching(dir: &Path, queue: &File) -> std::io::Result<bool> {
             Err(TryLockError::Error(e)) if e.kind() == std::io::ErrorKind::Interrupted => {}
             Err(TryLockError::Error(e)) => return Err(e),
         }
-        if stop_asked(dir) {
+        if gone() {
             return Ok(false);
         }
         std::thread::sleep(LOCK_STEP);
@@ -817,9 +1023,11 @@ fn look(root: &Path, dir: &Path, base: &JobRecord, here: Resources, finished: &m
     let mut seen = Seen { running: 0, used: (0, 0), first: None, ahead: 0 };
     // (those waiting before it: asked for before it, or at once and by name)
     let mine_key = (base.created, dir.to_path_buf());
+    let line = line_folders(root);
     for entry in fs::read_dir(root)?.flatten() {
         let name = entry.file_name();
-        if finished.contains(&name) {
+        // (one in line, no runner started for it yet, is behind every one that has one: not read)
+        if finished.contains(&name) || line.contains(&name) {
             continue;
         }
         let other = entry.path();
@@ -864,9 +1072,10 @@ fn look(root: &Path, dir: &Path, base: &JobRecord, here: Resources, finished: &m
 fn glance(root: &Path, dir: &Path, base: &JobRecord, finished: &mut HashSet<std::ffi::OsString>) -> std::io::Result<u32> {
     let mine_key = (base.created, dir.to_path_buf());
     let mut ahead = 0u32;
+    let line = line_folders(root);
     for entry in fs::read_dir(root)?.flatten() {
         let name = entry.file_name();
-        if finished.contains(&name) || name.to_string_lossy().starts_with(TAKEN) || name == dir.file_name().unwrap_or_default() {
+        if finished.contains(&name) || line.contains(&name) || name.to_string_lossy().starts_with(TAKEN) || name == dir.file_name().unwrap_or_default() {
             continue;
         }
         let Some(record) = read_record(&entry.path()) else { continue };
@@ -915,8 +1124,8 @@ fn take_turn(dir: &Path, spec: &JobSpec, base: &JobRecord, slots: u32, finished:
 }
 
 /// A running program, and the group - or job object - it and what it starts are in.
-struct Program {
-    child: std::process::Child,
+pub(crate) struct Program {
+    pub(crate) child: std::process::Child,
     #[cfg(windows)]
     job: JobObject,
 }
@@ -925,6 +1134,10 @@ struct Program {
 /// (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`): on every way out, never left open.
 #[cfg(windows)]
 struct JobObject(windows_sys::Win32::Foundation::HANDLE);
+
+/// (a handle is the process's, good on any of its threads: a set-up's program is held across them, setupstop.rs)
+#[cfg(windows)]
+unsafe impl Send for JobObject {}
 
 #[cfg(windows)]
 impl Drop for JobObject {
@@ -938,7 +1151,7 @@ impl Drop for JobObject {
 impl Program {
     /// Stop it and everything it started: asked (`hard` false), then made to.
     #[cfg(unix)]
-    fn stop(&mut self, hard: bool) {
+    pub(crate) fn stop(&mut self, hard: bool) {
         // (its group is its own, named by it)
         let group = self.child.id() as libc::pid_t;
         unsafe {
@@ -948,7 +1161,7 @@ impl Program {
 
     /// (Windows asks nothing of a program without a window: it is made to stop at once.)
     #[cfg(windows)]
-    fn stop(&mut self, _hard: bool) {
+    pub(crate) fn stop(&mut self, _hard: bool) {
         unsafe {
             windows_sys::Win32::System::JobObjects::TerminateJobObject(self.job.0, 1);
         }
@@ -975,6 +1188,13 @@ fn spawn_program(dir: &Path, program: &str, args: &[String], env: &BTreeMap<Stri
         .stdin(input)
         .stdout(log.try_clone()?)
         .stderr(log);
+    start_program(&mut cmd)
+}
+
+/// A program started as `cmd` says, in a group - or job object - of its own,
+/// so that `Program::stop` ends it and everything it started: a job's
+/// program, and the one a plugin is set up with (setupstop.rs).
+pub(crate) fn start_program(cmd: &mut Command) -> std::io::Result<Program> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -987,7 +1207,7 @@ fn spawn_program(dir: &Path, program: &str, args: &[String], env: &BTreeMap<Stri
     // the job is stopped; one that cannot be let go is ended, its job object
     // closed with it)
     #[cfg(windows)]
-    let (mut child, job) = start_held(&mut cmd)?;
+    let (mut child, job) = start_held(cmd)?;
     #[cfg(windows)]
     if !let_go(child.id()) {
         let _ = child.kill();
@@ -1945,42 +2165,132 @@ fn read_work_file_within(dir: &Path, name: &str, most: u64) -> Result<String, St
 /// How deep in a job's work folder its files are looked for, and how many files and folders are looked at most.
 const WORK_DEEPEST: usize = 32;
 const WORK_MOST: usize = 10_000;
+/// How many are looked at for a save: well past what a workspace's file keeps (src/lib/doc/menoFile.ts `MOST_FILES`), so
+/// that those that find no room in it are counted, and the save says how many.
+const KEPT_MOST: usize = 50_000;
 
 /// The files in a job's work folder, by their paths inside it.
 pub fn work_files(dir: &Path) -> Vec<String> {
     files_within(&dir.join(WORK), WORK_DEEPEST, WORK_MOST)
 }
 
+/// As `work_files`, and what of the work folder was not looked through.
+pub fn work_files_told(dir: &Path) -> Told {
+    files_told(&dir.join(WORK), WORK_DEEPEST, KEPT_MOST)
+}
+
+/// What is in a folder: its files, by their paths inside it; those that text does not name (`as_text`), as near as it
+/// comes; the folders in it not looked through, by theirs - one that could not be read, is too deep, or that the system
+/// takes for another, and the folder itself (an empty path) where it could not be read; and whether it holds more than
+/// was looked at (`cut`), what was not come to then not known.
+#[derive(Default)]
+pub struct Told {
+    pub files: Vec<String>,
+    pub unnamed: Vec<String>,
+    pub unseen: Vec<String>,
+    pub cut: bool,
+}
+
+/// The files in `base`, by their paths inside it, as `files_told` gives them.
+fn files_within(base: &Path, deepest: usize, most: usize) -> Vec<String> {
+    let Told { mut files, unnamed, .. } = files_told(base, deepest, most);
+    if !unnamed.is_empty() {
+        files.extend(unnamed);
+        files.sort();
+    }
+    files
+}
+
+/// The longest path inside a job's folder a workspace's record takes, in UTF-16 code units (src/ui/features/Workspace/workflow/saved.ts `keptName`).
+const NAME_MOST: usize = 4096;
+
+/// The path `rel` inside a folder as text, by which the page and a workspace's record name its file: none where no text
+/// names it and it alone - a name of half a pair (Windows), or of bytes that are not UTF-8 -, or where a record would
+/// not take it (saved.ts `keptName`): one that begins as a drive's ("a:b"), or with a mark in it that parts folders on
+/// another system, or longer than any there is.
+fn as_text(rel: &Path) -> Option<String> {
+    let text = rel.to_str()?;
+    let text = if cfg!(windows) { text.replace('\\', "/") } else { text.to_string() };
+    let drive = matches!(text.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+    (!drive && !text.contains('\\') && text.encode_utf16().count() <= NAME_MOST).then_some(text)
+}
+
+/// Whether `path`, as listed in `base`, is one the system takes for
+/// another, or for none: Windows leaves out the dot or the space a name ends
+/// in - "run.out." would be read as "run.out" - and takes "nul" for no file.
+pub(crate) fn taken_for_another(base: &Path, path: &Path) -> bool {
+    if !cfg!(windows) {
+        return false;
+    }
+    let (Ok(inside), Ok(from), Ok(taken)) = (path.strip_prefix(base), std::path::absolute(base), std::path::absolute(path)) else { return true };
+    taken != from.join(inside)
+}
+
 /// The files in `base`, by their paths inside it: no link followed, nor
 /// listed - a link to a folder above it would never end - at most `deepest`
 /// folders down, and no more than `most` files and folders looked at - a
-/// program making folders by the thousand is not walked for good.
-fn files_within(base: &Path, deepest: usize, most: usize) -> Vec<String> {
-    fn walk(base: &Path, at: &Path, left: usize, most: usize, seen: &mut usize, out: &mut Vec<String>) {
-        let Ok(entries) = fs::read_dir(at) else { return };
-        for e in entries.flatten() {
-            if *seen >= most {
-                return;
-            }
-            *seen += 1;
-            // (what it is itself, as `symlink_metadata` says: a link is neither)
-            let Ok(kind) = e.file_type() else { continue };
-            let p = e.path();
-            if kind.is_dir() {
-                if left > 0 {
-                    walk(base, &p, left - 1, most, seen, out);
+/// program making folders by the thousand is not walked for good. And what
+/// was not looked through (`work_files_told`).
+fn files_told(base: &Path, deepest: usize, most: usize) -> Told {
+    struct Walk<'a> {
+        base: &'a Path,
+        most: usize,
+        seen: usize,
+        told: Told,
+    }
+    impl Walk<'_> {
+        fn inside(&self, p: &Path) -> Option<String> {
+            p.strip_prefix(self.base).ok().map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        }
+        fn walk(&mut self, at: &Path, left: usize) {
+            let entries = match fs::read_dir(at) {
+                Ok(entries) => entries,
+                // (gone, or never there: nothing in it)
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+                Err(_) => return self.told.unseen.extend(self.inside(at)),
+            };
+            for e in entries {
+                // (what comes after it not to be had either)
+                let Ok(e) = e else { return self.told.unseen.extend(self.inside(at)) };
+                if self.seen >= self.most {
+                    self.told.cut = true;
+                    return;
                 }
-            } else if kind.is_file() {
-                if let Ok(rel) = p.strip_prefix(base) {
-                    out.push(rel.to_string_lossy().replace('\\', "/"));
+                self.seen += 1;
+                let p = e.path();
+                // (what it is itself, as `symlink_metadata` says: a link is neither)
+                let kind = match e.file_type() {
+                    Ok(kind) => kind,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(_) => {
+                        self.told.unseen.extend(self.inside(&p));
+                        continue;
+                    }
+                };
+                if kind.is_dir() {
+                    // (never the files of another folder, taken for this one's)
+                    if left > 0 && !taken_for_another(self.base, &p) {
+                        self.walk(&p, left - 1);
+                    } else {
+                        self.told.unseen.extend(self.inside(&p));
+                    }
+                } else if kind.is_file() {
+                    match p.strip_prefix(self.base).ok().and_then(as_text) {
+                        Some(rel) => self.told.files.push(rel),
+                        None => self.told.unnamed.extend(self.inside(&p)),
+                    }
                 }
             }
         }
     }
-    let mut out = Vec::new();
-    walk(base, base, deepest, most, &mut 0, &mut out);
-    out.sort();
-    out
+    let mut w = Walk { base, most, seen: 0, told: Told::default() };
+    w.walk(base, deepest);
+    let mut told = w.told;
+    told.files.sort();
+    told.unnamed.sort();
+    told.unseen.sort();
+    told.unseen.dedup();
+    told
 }
 
 /// A job's runner started apart from Meno - a process group of its own,
@@ -2726,13 +3036,34 @@ pub async fn job_start(app: AppHandle, net: State<'_, crate::net::Net>, payload:
     if let Err(e) = crate::keptjobs::write_roles(&dir, inputs, reads) {
         crate::logfile::line("meno", &format!("a job's kept.json could not be written: {e}"));
     }
-    let started = std::env::current_exe().and_then(|exe| start_runner(&exe, &dir));
+    // (in line behind those asked for before it, and the first in line started while there are fewer runners than may be)
+    let into_line = tauri::async_runtime::spawn_blocking(move || take_in(&dir, spec.created, &start_as_meno)).await.map_err(|e| e.to_string())?;
+    into_line.map(|()| id)
+}
+
+/// The jobs Meno has seen finished, by their jobs' folder: read no more as it starts the next (`start_next`).
+static FINISHED: std::sync::Mutex<Option<(PathBuf, HashSet<std::ffi::OsString>)>> = std::sync::Mutex::new(None);
+
+/// A job just made taken into the queue: put in line, and the first in line started (`start_next`). Why not, where it could not be.
+fn take_in(dir: &Path, created: u64, start: &dyn Fn(&Path) -> std::io::Result<()>) -> Result<(), String> {
+    let root = dir.parent().ok_or("a job's folder has no parent")?;
+    let mut seen = FINISHED.lock().unwrap_or_else(|e| e.into_inner());
+    let (of, mut finished) = seen.take().unwrap_or_default();
+    if of != root {
+        finished.clear();
+    }
+    let started = put_in_line(root, dir, created).and_then(|()| start_next(root, &mut finished, start, &|| false));
+    *seen = Some((root.to_path_buf(), finished));
     if let Err(e) = started {
         let why = format!("its runner could not be started: {e}");
-        let _ = write_record(&dir, &JobRecord { ended: Some(now_ms()), why: Some(why.clone()), ..JobRecord::new(JobState::Failed, spec.created) });
+        let _ = write_record(dir, &JobRecord { ended: Some(now_ms()), why: Some(why.clone()), ..JobRecord::new(JobState::Failed, created) });
+        let _ = fs::remove_file(root.join(LINE).join(line_name(dir, created)));
         return Err(why);
     }
-    Ok(id)
+    match read_record(dir) {
+        Some(JobRecord { state: JobState::Failed, why: Some(why), started: None, .. }) if why.starts_with("its runner could not be started") => Err(why),
+        _ => Ok(()),
+    }
 }
 
 /// Where plugin `plugin`'s program `name`, installed separately, is, as a
@@ -2957,15 +3288,53 @@ pub async fn program_stamp(path: String) -> Result<String, String> {
     stamp_of(Path::new(&path))
 }
 
+/// Jobs stopped, all of `ids` together (`stop_all`): why not, by its id, of each that could not be asked.
 #[tauri::command]
-pub async fn job_stop(app: AppHandle, id: String) -> Result<(), String> {
-    ask_stop(&job_dir(&app, &id)?).map_err(|e| e.to_string())
+pub async fn jobs_stop(app: AppHandle, ids: Vec<String>) -> Result<BTreeMap<String, String>, String> {
+    let mut not = BTreeMap::new();
+    let mut dirs = vec![];
+    for id in ids {
+        match job_dir(&app, &id) {
+            Ok(dir) => dirs.push((id, dir)),
+            Err(e) => {
+                not.insert(id, e);
+            }
+        }
+    }
+    let asked = tauri::async_runtime::spawn_blocking(move || stop_all(&dirs)).await.map_err(|e| e.to_string())?;
+    not.extend(asked);
+    Ok(not)
+}
+
+/// Each of `jobs` asked to stop, and those still in line ended at once (`end_in_line`): asked first, all of them, so that no runner that
+/// ends meanwhile runs one of them. Why not, by its id, of each that could not be.
+fn stop_all(jobs: &[(String, PathBuf)]) -> BTreeMap<String, String> {
+    let mut not = BTreeMap::new();
+    let mut roots: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
+    for (id, dir) in jobs {
+        match ask_stop(dir) {
+            Ok(()) => roots.entry(dir.parent().unwrap_or(dir).to_path_buf()).or_default().push(dir.clone()),
+            Err(e) => {
+                not.insert(id.clone(), e.to_string());
+            }
+        }
+    }
+    for (root, dirs) in roots {
+        if let Err(e) = end_in_line(&root, &dirs) {
+            crate::logfile::line("meno", &format!("jobs in line could not be ended: {e}"));
+        }
+    }
+    not
 }
 
 /// A job alone stopped, its step going on without it (`ask_stop_alone`).
 #[tauri::command]
 pub async fn job_stop_alone(app: AppHandle, id: String) -> Result<(), String> {
-    ask_stop_alone(&job_dir(&app, &id)?).map_err(|e| e.to_string())
+    let dir = job_dir(&app, &id)?;
+    tauri::async_runtime::spawn_blocking(move || ask_stop_alone(&dir).and_then(|()| end_in_line(dir.parent().unwrap_or(&dir), std::slice::from_ref(&dir))))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 /// What a job's folder taken away is named first: no job's id.
@@ -3409,7 +3778,7 @@ mod tests {
         assert!(looks < 160.0, "{looks}");
     }
 
-    fn wait_for(what: impl Fn() -> bool) {
+    fn wait_for(mut what: impl FnMut() -> bool) {
         let t = Instant::now();
         while !what() {
             assert!(t.elapsed() < Duration::from_secs(10), "waited too long");
@@ -3609,6 +3978,163 @@ mod tests {
         let gaps: Vec<u64> = spans.windows(2).map(|w| w[1].0.saturating_sub(w[0].1)).collect();
         let mean = gaps.iter().sum::<u64>() as f64 / gaps.len().max(1) as f64;
         println!("QUEUE {n} jobs: gap mean {mean:.0} ms, largest {} ms", gaps.iter().max().unwrap_or(&0));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    /// Runners as Meno starts them, each on a thread of its own: its job run, then the next in line started. The jobs they were started for.
+    #[derive(Default)]
+    struct Runners(std::sync::Mutex<Vec<PathBuf>>);
+
+    impl Runners {
+        fn start(self: &std::sync::Arc<Self>) -> impl Fn(&Path) -> std::io::Result<()> + Send + Sync + 'static {
+            let all = self.clone();
+            move |dir: &Path| {
+                all.0.lock().unwrap().push(dir.to_path_buf());
+                let (all, dir) = (all.clone(), dir.to_path_buf());
+                std::thread::spawn(move || run_and_go_on(&dir, &|_| Ok(()), &all.start()));
+                Ok(())
+            }
+        }
+        fn started(&self) -> Vec<PathBuf> {
+            self.0.lock().unwrap().clone()
+        }
+    }
+
+    #[cfg(unix)]
+    const SHORT: &str = "sleep 0.05";
+    #[cfg(windows)]
+    const SHORT: &str = "ping -n 1 127.0.0.1 > nul";
+
+    fn state_of(dir: &Path) -> JobState {
+        current_record(dir).unwrap().state
+    }
+
+    #[test]
+    fn many_jobs_asked_for_at_once_start_no_more_runners_than_can_run_and_a_few_and_all_run_in_order() {
+        // (two may run at once: two runners for them and two more waiting, whoever asked for the jobs - the other twenty in line with none)
+        let root = temp();
+        let runners = std::sync::Arc::new(Runners::default());
+        let jobs: Vec<PathBuf> = (0..24)
+            .map(|_| {
+                let dir = shell(&root, SHORT, 2);
+                take_in(&dir, read_spec(&dir).unwrap().created, &runners.start()).unwrap();
+                std::thread::sleep(Duration::from_millis(2));
+                dir
+            })
+            .collect();
+        assert_eq!(most_runners(limits_in(&root)), 4);
+        // (every one waits or runs, in line or not: none read as gone)
+        assert!(jobs.iter().all(|d| state_of(d) != JobState::Gone));
+        assert!(line_of(&root).len() >= 12, "{} in line", line_of(&root).len());
+        // (the newest looked at first: each older one still going then was going as the newest was seen, so all counted were there at once)
+        let mut most = 0;
+        wait_for(|| {
+            let there = jobs.iter().rev().filter(|d| d.join(RUNNER_STARTED).exists() && !state_of(d).finished()).count();
+            most = most.max(there);
+            there == 0 && jobs.iter().all(|d| state_of(d).finished())
+        });
+        assert_eq!(most, 4);
+        assert!(jobs.iter().all(|d| state_of(d) == JobState::Done));
+        // (started in the order they were asked for, each once)
+        assert_eq!(runners.started(), jobs);
+        assert!(line_of(&root).is_empty());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_stop_of_many_ends_those_in_line_at_once_and_starts_none_of_them() {
+        let root = temp();
+        let runners = std::sync::Arc::new(Runners::default());
+        let jobs: Vec<PathBuf> = (0..20)
+            .map(|_| {
+                let dir = shell(&root, LONG, 1);
+                take_in(&dir, read_spec(&dir).unwrap().created, &runners.start()).unwrap();
+                std::thread::sleep(Duration::from_millis(2));
+                dir
+            })
+            .collect();
+        let in_line: Vec<PathBuf> = line_of(&root).into_iter().map(|(_, id)| root.join(id)).collect();
+        assert_eq!(in_line.len(), 17);
+        // (one of them alone stopped: ended, said so, the rest as they were)
+        ask_stop_alone(&in_line[4]).unwrap();
+        end_in_line(&root, &in_line[4..5]).unwrap();
+        assert_eq!((state_of(&in_line[4]), current_record(&in_line[4]).unwrap().why.as_deref()), (JobState::Failed, Some(STOPPED_ALONE)));
+        assert_eq!(line_of(&root).len(), 16);
+        let asked: Vec<(String, PathBuf)> = jobs.iter().map(|d| (d.file_name().unwrap().to_string_lossy().into_owned(), d.clone())).collect();
+        assert_eq!(stop_all(&asked), BTreeMap::new());
+        // (as the call comes back: every one in line ended, none of them ever started)
+        assert!(in_line.iter().enumerate().all(|(i, d)| i == 4 || read_record(d).unwrap().state == JobState::Stopped));
+        wait_for(|| jobs.iter().all(|d| state_of(d).finished()));
+        assert!(jobs[..3].iter().all(|d| state_of(d) == JobState::Stopped));
+        assert_eq!(runners.started(), jobs[..3]);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn jobs_in_line_wait_while_a_runner_is_there_to_start_them_and_are_gone_once_none_is() {
+        let root = temp();
+        let old = |script: &str| {
+            let dir = shell(&root, script, 1);
+            let spec = JobSpec { created: now_ms() - 2 * STARTING_MS, ..read_spec(&dir).unwrap() };
+            fs::write(dir.join(SPEC), serde_json::to_string(&spec).unwrap()).unwrap();
+            put_in_line(&root, &dir, spec.created).unwrap();
+            dir
+        };
+        let (a, b) = (old(ECHO), old(ECHO));
+        // (a runner there: waiting, however long ago it was asked for)
+        let there = among_runners(&root).unwrap();
+        assert_eq!((state_of(&a), state_of(&b), under_way(&root)), (JobState::Waiting, JobState::Waiting, 2));
+        // (none there, though one was started a moment ago: waiting still)
+        drop(there);
+        fs::write(root.join(LAST_RUNNER), now_ms().to_string()).unwrap();
+        assert_eq!(state_of(&a), JobState::Waiting);
+        // (none, and none started lately - the computer was restarted: gone, and no output Meno cannot account for)
+        fs::write(root.join(LAST_RUNNER), "5").unwrap();
+        assert_eq!((state_of(&a), current_record(&a).unwrap().why, under_way(&root)), (JobState::Gone, None, 0));
+        // (and a job asked for after it is started, never those left)
+        let runners = std::sync::Arc::new(Runners::default());
+        let new = shell(&root, ECHO, 1);
+        take_in(&new, read_spec(&new).unwrap().created, &runners.start()).unwrap();
+        wait_for(|| state_of(&new) == JobState::Done);
+        assert_eq!(runners.started(), vec![new]);
+        assert_eq!((read_record(&a).unwrap().state, read_record(&b).unwrap().state), (JobState::Gone, JobState::Gone));
+        assert!(line_of(&root).is_empty());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn runners_an_earlier_meno_started_leave_room_for_those_that_start_the_next() {
+        // (after an update: many of the earlier Meno's wait, each with its runner, none of which ever starts the next)
+        let root = temp();
+        let held: Vec<File> = (0..6)
+            .map(|_| {
+                let dir = shell(&root, ECHO, 1);
+                let lock = OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(RUNNER_LOCK)).unwrap();
+                lock.lock().unwrap();
+                write_record(&dir, &JobRecord::new(JobState::Waiting, read_spec(&dir).unwrap().created)).unwrap();
+                lock
+            })
+            .collect();
+        let started = std::sync::Mutex::new(0);
+        let new = shell(&root, ECHO, 1);
+        take_in(&new, read_spec(&new).unwrap().created, &|_| {
+            *started.lock().unwrap() += 1;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(*started.lock().unwrap(), 1);
+        drop(held);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_runner_that_cannot_be_started_fails_its_job_saying_why() {
+        let root = temp();
+        let dir = shell(&root, ECHO, 1);
+        let said = take_in(&dir, read_spec(&dir).unwrap().created, &|_| Err(std::io::Error::other("no room")));
+        assert_eq!(said, Err("its runner could not be started: no room".into()));
+        assert_eq!(state_of(&dir), JobState::Failed);
+        assert!(line_of(&root).is_empty());
         let _ = fs::remove_dir_all(root);
     }
 
@@ -4124,6 +4650,35 @@ mod tests {
     }
 
     #[test]
+    fn a_path_is_told_by_its_text_where_a_workspace_s_record_takes_that_text_back() {
+        let text = |p: &str| as_text(Path::new(p));
+        for name in ["run.out", "sub/run.out", "a b/\u{5B89}\u{606F}.log", "a\u{FFFD}.out", "1:2", "sub/c:run.out"] {
+            assert_eq!(text(name).as_deref(), Some(name));
+        }
+        // (as long as a record takes, in the units it counts in - an emoji is two)
+        let long = |n: usize| format!("{}\u{1F9EA}", "a".repeat(n - 2));
+        assert_eq!(text(&long(NAME_MOST)), Some(long(NAME_MOST)));
+        assert_eq!(text(&long(NAME_MOST + 1)), None);
+        // (what is read as a drive's, or as folders on another system)
+        assert_eq!(text("c:run.out"), None);
+        assert_eq!(text("sub\\run.out"), cfg!(windows).then(|| "sub/run.out".to_string()));
+    }
+
+    /// (What a job gave, as one digest, and its size are of these names: they stay as they were.)
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_parts_folders_on_another_system_is_told_apart_and_listed_as_before() {
+        let base = temp();
+        for name in ["b\\c.out", "a.out", "z.out"] {
+            fs::write(base.join(name), "").unwrap();
+        }
+        let Told { files, unnamed, unseen, cut } = files_told(&base, WORK_DEEPEST, WORK_MOST);
+        assert_eq!((files, unnamed, unseen, cut), (vec!["a.out".into(), "z.out".into()], vec!["b/c.out".to_string()], vec![], false));
+        assert_eq!(files_within(&base, WORK_DEEPEST, WORK_MOST), ["a.out", "b/c.out", "z.out"]);
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
     fn lists_a_job_s_files_only_so_deep_and_so_many() {
         let base = temp();
         let folders = [base.clone(), base.join("a"), base.join("a").join("b"), base.join("a").join("b").join("c")];
@@ -4135,6 +4690,18 @@ mod tests {
         assert_eq!(files_within(&base, 1, WORK_MOST), ["a/f1", "f0"]);
         assert_eq!(files_within(&base, 0, WORK_MOST), ["f0"]);
         assert!(files_within(&base, WORK_DEEPEST, 2).len() <= 1);
+        // (and what was not looked through told: a folder too deep by its path, and whether there is more than was looked at)
+        let told = |deepest, most| {
+            let Told { unseen, cut, .. } = files_told(&base, deepest, most);
+            (unseen, cut)
+        };
+        assert_eq!(told(WORK_DEEPEST, WORK_MOST), (vec![], false));
+        assert_eq!(told(1, WORK_MOST), (vec!["a/b".to_string()], false));
+        assert_eq!(told(0, WORK_MOST), (vec!["a".to_string()], false));
+        assert_eq!(told(WORK_DEEPEST, 7), (vec![], false));
+        assert_eq!(told(WORK_DEEPEST, 6), (vec![], true));
+        let none = files_told(&base.join("none"), WORK_DEEPEST, WORK_MOST);
+        assert!(none.unseen.is_empty() && !none.cut);
         let _ = fs::remove_dir_all(base);
         // (folders counted too: fifty folders of a file each, ten looked at - five folders and their files, in whatever order they come)
         let many = temp();
@@ -5073,7 +5640,7 @@ mod tests {
         assert_eq!(run_job(&dir), 0);
         assert!(fs::read_to_string(dir.join(LOG)).unwrap().contains("needed program ran"));
         // (the link is never a file the job kept: not listed, so neither kept as a raw output nor saved in a workspace)
-        let kept = crate::keptjobs::kept_files(&dir);
+        let kept = crate::keptjobs::kept_files(&dir, &[]).files;
         assert!(kept.iter().any(|f| f.name == "work/input.txt"));
         assert!(kept.iter().all(|f| !f.name.contains("tool")), "{:?}", kept.iter().map(|f| &f.name).collect::<Vec<_>>());
         let _ = fs::remove_dir_all(&root);
@@ -5363,8 +5930,14 @@ mod tests {
         };
         let (_, dir) = make_handed_job(&root, &spec, &[JobFile { name: "input.txt".into(), text: "input".into() }], &[], &handed).unwrap();
         assert_eq!(fs::read_to_string(dir.join(WORK).join("presets/looks/gold.py")).unwrap(), "# gold.py\n");
-        let kept: Vec<String> = crate::keptjobs::kept_files(&dir).into_iter().map(|f| f.name).collect();
+        let kept: Vec<String> = crate::keptjobs::kept_files(&dir, &[]).files.into_iter().map(|f| f.name).collect();
         assert_eq!(kept, ["work/input.txt"]);
+        // (nor a folder of theirs too deep to be looked through said as one that could not be read; one of the job's own is)
+        let deep = ["d"; WORK_DEEPEST].join("/");
+        fs::create_dir_all(dir.join(WORK).join("presets/looks").join(&deep)).unwrap();
+        assert!(crate::keptjobs::kept_files(&dir, &[]).unread.is_empty());
+        fs::create_dir_all(dir.join(WORK).join("own").join(&deep)).unwrap();
+        assert_eq!(crate::keptjobs::kept_files(&dir, &[]).unread.into_iter().map(|u| u.name).collect::<Vec<_>>(), [format!("work/own/{deep}")]);
         // (one that cannot be copied - gone since - leaves no folder)
         let away = temp();
         let gone = vec![("presets/looks/none.py".to_string(), plugins.join("looks").join("none.py"))];

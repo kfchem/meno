@@ -179,6 +179,13 @@ stops being part of the work.
   half its pixels or fewer: shown larger, its letters were all but white
   (a page put on the canvas small, found on Windows, 2026-10-16), and the
   page is drawn in tiles, as at any size.
+- **A page is white to its picture's last pixel.** A page rarely comes to a
+  whole number of pixels: the picture is as large as holds all of it, and
+  PDFium paints it to the nearest whole number, so that the last row or
+  column could stay unpainted, black - an A4 page's small picture had such a
+  row at its foot, seen as a dark line while the column was opened or
+  dragged. What is unpainted there is made paper (`pdf.rs`
+  `paper_to_the_edge`).
 - **While a pinch or a zoom goes on**, the tiles there are scaled on the
   graphics card, and drawn again sharper once it stops. Nothing waits
   for PDFium.
@@ -241,6 +248,10 @@ stops being part of the work.
     waited for, and at most 24 tiles are kept under, those of the nearest
     levels first, so that panning and zooming a long while keeps no more
     than a few screens' worth.
+  - A tile let go gives back its texture at once and the bitmap it was put
+    up from a second later (`letPicGo`), its page by then drawn without it;
+    one that comes for a tile no longer asked for, or for a workspace
+    closed meanwhile, is closed as it comes.
   - Tiles are 1024 pixels a side, four on their way at once: a quarter as
     many requests as at 512, each carrying the page's part from PDFium
     to the window.
@@ -297,7 +308,13 @@ stops being part of the work.
   each rising from the word it was toward the viewer and going to its
   place in Meno's lines, following the pointer.
   - Let go on the canvas, they settle there as words on the page (as
-    #177 made them), in the drawing's type.
+    #177 made them), in the drawing's type - by a reaction arrow, as that
+    arrow's, over it or under it, of several heads by the one they are let
+    go by, as words of the page dragged there are (docs/EDITOR-2D.md,
+    *Words typed in the field*).
+  - Let go by a conversation's frame, they lie whole in it or outside it,
+    never across its side, as words pasted there do (docs/CONVERSATIONS.md,
+    *The frame is its scope*); so does a picture carried out.
   - Let go anywhere else, they go back.
   - The words keep where they came from: *Show in the PDF* in their
     right-click menu shows that place, marked for a moment.
@@ -477,7 +494,17 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 - **Straight pieces** along each centre line (U. Ramer, Comput. Graph.
   Image Process. 1 (1972) 244-256; D. H. Douglas, T. K. Peucker, Can.
   Cartogr. 10 (1973) 112-122), each fitted away from its ends, and set
-  where it meets others where their lines cross.
+  where it meets others where their lines cross. Two pieces cut at a bend
+  that their fitted lines do not have - they run on one way within 4
+  degrees, both no thicker than a line - are one: beside a wedge's tip thinning leads the centre line
+  aside (else a cage's bond had a carbon in it).
+- **A corner behind other bonds is no letter.** What is left at an atom
+  whose bonds are cut round bonds in front of them is as small as a
+  letter, its lines joined as a letter's are. Where two of its lines or
+  more run on, past a bond that crosses the gap, in a line of a
+  structure, they are lines. What crosses is a bond where its patch is
+  longer than a letter: an S's strokes may run on in the 3's beside it
+  (H3Si), and only a stroke of the 3 crosses there.
 - **Joints closed again** (2026-11-18): where lines meet, thinning may
   leave the joint as two or three nodes a short piece apart - a wedge's
   wide end cut along the bond that goes on from it, a centred double
@@ -485,6 +512,11 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   joints shorter than 0.35 of the bond is no bond: its ends are one joint,
   where the lines into it cross, a double bond's two lines each kept on
   its own line.
+  A wedge's wide end is broad, and the line of the bond it meets may be
+  drawn out of its corner: a piece under 0.6 of the bond between the two,
+  met there by the wedge alone and running on along it within 30 degrees,
+  is that corner's and closed alike (`widePieces`) - kept, it made a
+  carbon more.
 - **How wide each piece is**, from how much ink lies across it, along it,
   to a fraction of a pixel. A piece is a **wedge** where its widths rise
   one way along it surely enough - Kendall's rank correlation of width
@@ -493,7 +525,10 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   narrow end half its wide end at most, its ends' widths those of the
   line most of its widths agree on, the median of the slopes between
   each two (H. Theil, Proc. K. Ned. Akad. Wet. 53 (1950) 386-392; P. K.
-  Sen, J. Am. Stat. Assoc. 63 (1968) 1379-1389). Ranks, not a straight
+  Sen, J. Am. Stat. Assoc. 63 (1968) 1379-1389). A piece between two
+  joints, both its ends hidden by the lines meeting there, needs the rank
+  correlation at 0.4: under it the piece is drawn bold, its way not known,
+  and that is said. Ranks, not a straight
   line's fit (2026-11-18): at 300 dpi the widths are measured a line
   apart and the pixels' grid makes them uneven by a fifth, so the fit
   failed most wedges.
@@ -573,6 +608,30 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   nothing is said. A molecule's formula - a reagent's or a solvent's, NaOH,
   MeOH, K2CO3, NaBH4 - is no lone ion, and a lone Na by a structure read
   whole and neutral is a reagent's: neither is said.
+- **Ink by a label read as nothing**: a patch, a dot or a line no longer
+  than the label's letters are tall, beside, over or under one of its
+  letters - whichever it is, however far from the label's atom - within 0.4
+  of their height, that is no letter, no charge's sign and no part of a
+  bond, leaves the label's atom unsure in the same words: an i's dot whose
+  stem was not read, a sign at the far end of a Me2S or a Bu3P, a star, a
+  lone pair, a stop. So does an i there whose stem was taken for a line of
+  a bond's hash, none of whose lines lies more than a tenth of a bond off
+  its middle; and a letter read there that is in no label says which it is.
+  (A double bond's second line is the bond's within a quarter of its own
+  length: among labels a figure's bond length comes out short.)
+  So does a line that touches a carbon without a label and is none of its
+  bonds (an I alone, an S whose ink runs into the bond), and a round dot by
+  an atom, wider than the lines and at no line's end, that was traced as a
+  line without length. (Traced as a patch, it is read as a radical's
+  electron, as a PDF's is.) A kink of a line, hardly longer than it is
+  wide, is none, nor is a speck smaller than a line is wide.
+- **A sign told weakly**: a plus or a minus by an atom, read from a shape
+  that is not like enough to one - an asterisk is as near to a plus - is
+  its charge, and the atom says so ("The mark by it is drawn as a shape:
+  read as "+".").
+- **One bold bond alone**: read from a picture, the only bond drawn bold,
+  no wedge or hash running on from it as at a ring's front edge, is said:
+  a wedge, a hash or the two lines of a double bond may have run together.
 - **An atom its bonds do not fit**: read from a picture, an atom written
   as its element alone - no H, no charge, no charge drawn by it, no
   radical's dots - whose bonds its element cannot hold uncharged, by the
@@ -625,8 +684,17 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   ten degrees of a line, is unsure and says one bond may have been read
   as two: a skeletal drawing sets carbons in line only on a triple bond
   or cumulated double bonds, and a bond traced broken reads so - an extra
-  CH2 in a chain or a ring. Ethyne's, a nitrile's, an allene's and a
+  CH2 in a chain or a ring. So is one whose two bonds lie within thirty
+  degrees of a line and are together no longer than 1.3 bonds: a wedge
+  traced as two lines bends more. Ethyne's, a nitrile's, an allene's and a
   cumulene's straight carbons are not said.
+- **A line ending on another bond**: read from a picture, a carbon with no
+  label and three single bonds, none a wedge or a hash, two of them within
+  four degrees of a line and together one bond long (0.88 to 1.12 of it),
+  is no corner of that bond: a methyl on a cage's bridge, its end drawn on
+  the ring bond behind it. The two are read as the one bond they are, the
+  carbon keeps its third bond, and says its bond ends at the middle of
+  another bond. A carbon's own two bonds in line are a bond long each.
 - **A label lost** (2026-11-19): read from a picture, two carbons with
   no label and one bond each, whose bonds carried on past them cross
   within three quarters of a bond of each, where no atom was read
@@ -654,15 +722,52 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   atoms not bonded to each other and within 0.35 of a bond of each other
   are both unsure and say they may be one atom, its bonds traced apart -
   a ring so read gains a carbon, or opens. They are not merged.
+- **A cage's corner with no wedge**: read from a picture or from lines, a carbon in
+  a bridged ring system with three single bonds, all in its rings and
+  leading to three different neighbours, that has no wedge or hash though
+  two atoms or more of the system have theirs, is unsure and says how its
+  bonds point was not read (`bareInCage`). A cage drawn in perspective
+  tells such a corner by how it lies alone - paeoniflorin's two, one of
+  them in its ring of four, on no two rings that are bridged - and
+  where the reading cannot tell how the cage lies (below), the corner is
+  left with no arrangement.
+- **A cage drawn in perspective** (`lib/figure/cages`,
+  `lib/figure/structure` `cageDepth`), from a picture or from lines: where
+  one of its bonds is drawn broken and another of them crosses it at the
+  gap, within a quarter of a bond of its middle, the broken one is the
+  farther there (`drawnBehind`). With that mark the drawing is read as the
+  page reads a cage with no depth (docs/EDITOR-2D.md, *A chair recognised
+  where the drawing gives no depth*): only where it is one of the ways Meno
+  draws that cage, by the bounds kept there, and all its marks say the
+  same. Its atoms then have their depth, as a cage Meno draws has. Each centre so read says "Read from the ring as drawn in
+  perspective.": a cage may be drawn so with no configuration meant, a
+  camphor's. A bridgehead N is given none: the other end of its bridges
+  says it. With no gap, with a bold or a gap that says otherwise, or drawn
+  another way, no depth is read, none guessed, and each centre says its
+  configuration is not drawn. (Limits: a cage whose drawing depends on its
+  centres - tetrodotoxin's, aconitine's - is none of the ways found from
+  its rings alone and is not read; nor is a bond broken right at a label,
+  only one piece of it drawn: quinuclidin-3-ol's in three styles.)
 - **A label shown one way and read another**: read from a picture, NC
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.
   ONO2 left of its bond is read as O-O-N=O, and the atom says it may be
-  a nitrate, which is written O2NO on that side.
+  a nitrate, which is written O2NO on that side. A label left of its bond
+  is written unit by unit from the bond outward, and some texts split into
+  units two ways: CltBuP is PtBuCl, by Cl and tBu, or PBuClt, by Clt (a
+  2-chlorotrityl) and Bu. Where both are groups Meno knows and are not one
+  compound, it is read as one of them and the atom says what else it may
+  be. MeO2SiPrN, no group by Si and Pr, is not read, and the atom says that
+  it may be NiPrSO2Me, by S and iPr.
 - **Its letters traced** (2026-11-18): a picture holds no text, so its
   letters are traced too and read by the matcher, as a PDF's letters
   drawn as outlines are (*Letters drawn as outlines*). Where a PDF writes
-  letters over the picture, those are read as written.
+  letters over the picture, those are read as written. A small i's stem
+  comes traced as a line and its dot as a patch or a short line, each less
+  than a letter: a stem shorter than the letters by it (under 0.88 of the
+  tallest) with one mark just over it is an i, the two together (SiMe3,
+  OiPr, CO2iPr, Li). An I or an l, as tall as its letters, keeps its own
+  reading, a mark over it a mark.
 - **Measured** on Meno's own round trip: each drawing printed as a PDF,
   its figure drawn as a picture at a resolution and traced, then read
   and compared with what it was drawn from (`scripts/figure/roundtrip`,
@@ -739,6 +844,25 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 - **A Markdown text is read formatted** (*Markdown*, below), and written
   in its source.
 
+### A shell script
+
+A text is coloured as a shell script where its name ends `.sh`, `.bash`,
+`.slurm`, `.pbs` or `.sge`, and where its first line, `#!`, names a shell
+(one that names
+Python is coloured as Python; one that names anything else is left plain).
+The reader is Meno's own (lib/text/shell), a line at a time, as far as the
+text is read:
+
+- comments, strings in each kind of quote and here-documents, variables,
+  numbers, the shell's reserved words where a command begins, and the name
+  a function is defined by;
+- **the lines a queue reads** are told apart from comments: `#SBATCH` and
+  `#PBS` before the first command, where those queues read them, and `#$`
+  with its option anywhere. One further down is a comment to the queue, and
+  is coloured as one.
+
+Nothing in a script is marked as wrong.
+
 ### Markdown
 
 A text is Markdown when the file it came from was - opened or dropped,
@@ -783,6 +907,13 @@ again.
   between Chinese and Japanese letters, never before a closing mark nor
   after an opening one; a word wider than the column between its
   letters; a line's end in a paragraph a space, a break where it says.
+- **Footnotes** (`[^1]`, and `[^1]: its words`, further lines indented by
+  four columns). The reference is a small raised number, the notes numbered
+  in the order they are first referred to and set at the text's foot under
+  a line. A note nobody refers to is shown after them; a reference with no
+  note stays as typed. The number leads to its note, and an arrow after the
+  note's last words leads back - from their right-click menu, as a link
+  does: no click moves the text.
 - **Links** are followed from their right-click menu alone, as a PDF's
   are (the maintainer, 2026-12-16: as for a PDF's links, 2026-12-15, a
   viewer that jumps to a link at a click made by mistake is a nuisance;
@@ -1157,7 +1288,7 @@ Decided while building it, for the maintainer to confirm:
   - Over it, the arrow keys and Page Up and Page Down turn too, and its menu has *Next page* and *Previous page*.
   - The wheel and two fingers stay the canvas's zoom and pan. Over a stack they would take the zoom away from whoever is reading the page at hand; the first draft had them turn pages.
 - **Its menu:** *Next page*, *Previous page*, *Spread pages* (or *Gather pages*), and *Delete PDF*.
-- **Printed size.** A PDF lies on the page at the size it is printed, at the workspace's point: a bond is as many points as the workspace's drawing style prints it - 14.4 in ACS 1996's - and a change of style keeps the PDF as large in print (docs/WORKSPACE.md, *Drawing style*).
+- **Printed size.** A PDF lies on the page at the size it is printed, at the workspace's point: a bond is as many points as the workspace's drawing style prints it - 14.4 in ACS 1996's - and a change of style keeps a PDF as large in print on a page with nothing drawn on it; beside a scheme it is larger or smaller by the ratio the scheme is (docs/WORKSPACE.md, *Drawing style*).
 - **Spread pages** lie in rows of four, the first where the stack's top page lay.
 - **PDFs lie under the drawing** for now. Their place among the other things, by when they were put there, comes with pictures (step 4).
 - **The cache is never cleared yet.** A PDF stays in Meno's cache once held, so that a workspace opened later finds it, and the cache grows with the PDFs opened.
@@ -1171,14 +1302,15 @@ Not yet, and where it comes:
 
 Built:
 - **The column lies over the canvas.** The canvas spans the window, and the column of texts lies over its right side; its header stays in HTML, and what it shows of a PDF is drawn by the canvas under it, in a view of its own (`PdfColumn.tsx`). As the column opens, shuts or is dragged wider:
-  - the view moves by half as much, eased, so that what was in the middle of what could be seen stays there;
+  - the view moves with it, by half as much, so that what was in the middle of what could be seen stays there - and what was seen whole stays whole: the view moves along to keep it, and is made smaller, by as little as holds it and at the most to half, only where that is not enough (`utils/viewRoom.ts`). Shut again, or dragged back, the view is where it stood before, unless it has been moved meanwhile;
+  - the page, the column's edge and what the canvas draws in the column are one picture in every frame: the canvas draws itself as the column's new width is told, before the screen shows it (`followRoom` in `components/coverLayer.tsx`), and so with a panel sliding beside the canvas, where the canvas itself gives way. A window made larger or smaller is another matter: the page keeps its size, about the same middle;
   - fitting, pasting and bringing a PDF into view use the part it does not cover;
   - what is on the page in HTML (a step's card, words being written) is cut off where the column begins.
   - that HTML is laid in a layer clipped to the canvas, not hidden past it (`overflow: clip`): no box that can be scrolled, so a focus or a selection never moves what it holds off where the page has it. A frames chip's card opened past the canvas's foot stays where it hangs, below its molecule, and runs past the edge (2026-10-29).
 - **Reading a PDF there.** A double-click on its stack, or *Read* in its menu, opens it in the column. Its page rises from the stack, growing to the column's width as the column opens. Closed by its ×, or the column hidden, the page lifts from where it is and goes back down to the stack.
   - A PDF is read in three quarters of the canvas, a page being for reading; a text keeps the column's narrower width. Each keeps its own width once dragged, up to 85 % of the canvas.
   - The column hidden on a PDF and shown again (*Show texts*) opens on it, its page rising again.
-  - As the column opens on a PDF, the view eases with it so that the PDF is all in what is left in view, in its middle: made smaller where it would not be, never larger, and left as it is where it already would be (`viewBesideColumn`).
+  - As the column opens on a PDF, the view eases with it so that the PDF is all in what is left in view, in its middle: made smaller where it would not be, never larger, and left as it is where it already would be (`viewBesideColumn`), or where it, and all else seen whole, can stay so. The view goes there in step with the column, and both are there at once.
   - Its name is among the texts' along the column's top. Its × closes the column's view of it; the PDF stays on the page.
   - Several can be read there, each kept where it was read; closing the one shown shows the next.
 - **Its pages** lie one under another, as wide as the column.
@@ -1306,7 +1438,7 @@ Built:
   - Nor is page furniture (2026-11-13): a banner or a button - one shape round words, the words a quarter of its area or more ("Read Online") - or anything no taller than 40 points in the page's header or footer band (the top or bottom twentieth of a page as high as a page of text, 400 points), a journal's logo; and a picture in a frame - its pictures half of what the figure spans, the little else drawn level and upright lines - a cover's thumbnail, is no drawing: its frame's lines are no structure (`framedPicture`).
   - Nor is a page scanned after all: a figure over most of the page, most of it picture, with the page's words within it - its picture in strips further apart than a scan is told by, the words read over them widening it (2026-10-14). A figure drawn with lines as large, on a page cut close round it - a scheme exported as a PDF of its own - is still one.
   - A reaction scheme is one figure (2026-10-13). An arrow is a long, thin part holding a straight line at least 25 points long, level or upright; it joins what lies beyond its ends, level with it, within 36 points. A "+" set alone (`pdf_objects` tells it from other words) joins what lies either side of it, level with it. A "+" drawn with lines - one filled cross, or a stroke each way - square, at least 2.5 points across and at most 14, by no word (a charge drawn with lines is as small, but by its label), joins them as a written one does; and a "+" written is never a line beside a structure (*Structures picked from a PDF*).
-  - Words over a figure or within 6 points of it, each narrower than six tenths of it, are its labels, and its box takes them in. A short word under a figure or over it, such as a compound's number, can be up to 14 points off. The words over and under an arrow, its conditions, can be up to 24 points off, a line or two of them. A counter-ion - a short word with its charge drawn by it, a "+" or "-" in a ring or set high, as Na+ or Br- beside a structure - can be up to 30 points off, or as far from the ion before it in a row of them (three K+); a short word with no charge by it is not taken so far. Its caption is not a label, nor is a column's line beside it: no line wider than three tenths of the page (and than 150 points) is ever one. Labels are taken a line at a time, two lines at most: each word is judged against the figure as it stood before that line was taken (2026-11-18; taken word by word, each against the box the words before it had widened, a column's lines under a scheme were taken one after another, down to the page's foot). No word is taken across a rule that lies between it and the figure, over all the width they share: the rule a journal sets under a scheme, with the column beyond it.
+  - Words over a figure or within 6 points of it, each narrower than six tenths of it, are its labels, and its box takes them in. A short word under a figure or over it, such as a compound's number, can be up to 14 points off. The words over and under an arrow, its conditions, can be up to 24 points off, a line or two of them. A counter-ion - a short word with its charge drawn by it, a "+" or "-" in a ring or set high, as Na+ or Br- beside a structure - can be up to 30 points off, or as far from the ion before it in a row of them (three K+); a short word with no charge by it is not taken so far. Its caption is not a label, nor is a column's line beside it: no line wider than three tenths of the page (and than 150 points) is ever one. What is written under one compound (150 points wide at most) - its number, its name, its yield - is its whole: up to three lines, the first at most 14 points under it, each no wider than the compound; of four lines, or of one that runs on past the compound, nothing is taken by this - nor where a line of it lies nearer the next compound under it, or is running text, a title or a footnote. A caption that names a compound - "13 (R = Me), 82%", "Lactone (13)", or a name with its number on a line under it (`captionSays`, by the reading a caption's number is found by) - is that compound's by what it says and where it stands, however wide it is (`captionBy`): its first line within three of its own heights under the compound, or alone over it, within 14 points; its column whole, however deep - each line within a line's height of the one above, or half as far again before one that names the next, and at most two lines on end that name none; lying across it, under no other compound's middle and nearer no other; no rule between. Running text (five words of small letters or more on a line, the head of a paragraph, a line as wide as a column's with one like it next to it), a title, a footnote and a table's cells (something that names no compound level with it, close by) are never taken so, nor a caption for which the figure's box would come to lie over running text beside the compound. Labels are taken a line at a time, two lines at most: each word is judged against the figure as it stood before that line was taken (2026-11-18; taken word by word, each against the box the words before it had widened, a column's lines under a scheme were taken one after another, down to the page's foot). No word is taken across a rule that lies between it and the figure, over all the width they share: the rule a journal sets under a scheme, with the column beyond it.
   - A page's figures are worked out once, when its words are first wanted: as it comes into the column, or onto the screen at a size its words can be read.
 - **A box, in the column.** A press in a figure, or where no word is near, begins a box.
   - Let go where it was pressed, in a figure, it is that figure's box, labels and all - on a link too, with a key or without one.
@@ -1349,7 +1481,7 @@ Step 5 comes in parts: the trial of typing alone, shown first; the column's text
 **5a: the column's text on the canvas.** A text read in the column is drawn by the workspace's one canvas, in the column's pass, as a PDF read there is (*One canvas*): on a white sheet of its own, cut off where the column is, sliding with it. Its HTML half over it is see-through: it takes the pointer - a click puts the caret, two clicks a word, three a line, a drag selects on - the wheel, and holds the field it is typed through. Each text keeps where it was read, and what was selected, while the workspace is open.
 
 **5b: texts' sheets on the page.**
-- **A text opened, dropped or made new** lies on the page as a sheet, made an icon, as well as being read in the column: where it was dropped, or beside what is in view, clear of what lies there, its name's room as a PDF's icon's. A calculation's output shown from its molecule, and a step's log, have no sheet: their molecule, or their step, is their body.
+- **A text opened, dropped or made new** lies on the page as a sheet, made an icon, as well as being read in the column: where it was dropped, or, where it would lie over something there, in the free room nearest; opened, near the middle of the view, clear of all that lies there - drawings, sets and steps' cards too (`utils/textsPlace`) -, its name's room as a PDF's icon's. A calculation's output shown from its molecule, and a step's log, have no sheet: their molecule, or their step, is their body.
 - **The sheet** shows the text's first lines as they would be printed - Meno's monospaced type at 9 points, a line every 12 - as wide as its longest line among them (at most 80 letters, at least 32), as tall as its first 40 lines (at least 3); its name lies under it, as a PDF's does. Its words scale with the page at every zoom, sharp (troika). Seen from far off - its type under 6 pixels on the screen - the sheet is a picture of its own words, drawn once at the size the sheet has on the screen where its type is 6 pixels (as many device pixels, at most 2048 a side, with smaller copies so that it stays calm as the view zooms; `components/sheetPictures.ts`, `utils/sheetPicture.ts`): the same words in the same place, only smaller, so nothing changes to the eye as its type passes 6 pixels; between 4.5 and 6 pixels the picture fades over the live words as they take over. The picture is made again only as the words, their type or the sheet's size change - never as the view zooms - in idle time, while the view is still and no press is held, and let go of as the sheet leaves the page or the page closes. Until it is made, and while the text is open in the column, the sheet is its live words at every zoom. A line with a letter Meno's monospaced type lacks takes it from IBM Plex Sans JP.
 - **Handled as a picture is**: a drag on it moves the view; held still, it is taken hold of, the selection's shade spreading from the pointer, and the drag moves it; a click selects it, Ctrl/Cmd and a click adds it or takes it out; a box or a lasso takes it by its middle; selected, it moves with the selection, and is deleted with it, each as one step. Delete over one deletes it. Fit takes sheets in.
 - **An icon at first**, as a PDF is: the sheet made small about its middle, its longer side as long as a PDF's icon is tall (`ICON_HEIGHT`), its name under its middle at the drawing's labels' size. *Show full size* in its menu makes it the sheet; *Minimize to an icon* makes it small again - each one step, the sheet shrinking or growing about its middle as a PDF does (380 ms). An icon is moved, selected, read and deleted as the sheet is.
@@ -1438,7 +1570,7 @@ Built (the maintainer's choice of the *Not yet* items):
 - **A PDF is selected as a picture is.** A click on it selects it alone - on a link too; Ctrl/Cmd and a click adds it to the selection or takes it out, on a link too (a link is followed from its right-click menu alone, *Links*); a box or a lasso takes it by the middle of what it covers; *Select all* takes it. A PDF spread is selected whole by a click on its name, its pages with it; a click on a page of it selects that page alone (*Pages placed one by one*, below). Selected, it is framed in the selection's colour, round each of its pages where they are spread.
 - **Selected, it goes with the rest.** A drag on it moves the whole selection - the view no longer - and a press held still on it takes it hold of, as on any PDF; a drag with the select key still selects its words or draws a box. Delete, Cut, Copy and Paste take it with the rest, each as one step. The selection's handle carries it round, upright, by its place. Selecting words in a PDF, or drawing a box on one, lets the PDFs selected go, and selecting a PDF lets them go: one selection.
 - **Copied**, a PDF goes in Meno's record by its file's SHA-256, as it lies - full size or an icon, spread, its pages' own places - but not where it was read; it is pasted from Meno's cache, where every PDF opened is kept, in any tab. Export is not offered for PDFs and texts' sheets alone, which it does not write.
-- **Texts' sheets too**: copied and pasted with the selection - each text whole, a sheet of its own where it is pasted, not read in the column; a sheet alone also goes to other programs as its words - and carried round by the selection's handle, upright.
+- **Texts' sheets too**: copied and pasted with the selection - each text whole, a sheet of its own where it is pasted, as large in print as it was, in a drawing style of another bond length too, and not read in the column; a sheet alone also goes to other programs as its words - and carried round by the selection's handle, upright.
 - **Files copied in the Finder or Explorer are pasted** as they would be dropped where the paste goes: PDFs, pictures, texts, workspaces and structures' files (`clipboard_file_names`, `clipboard_file`: the app reads the files the clipboard holds - the Finder's file URLs, Explorer's list of files - and the page names no path).
 - **A JPEG on the clipboard**, as a browser copies a photograph, is pasted as a picture, kept as it is (`public.jpeg` on a Mac, `JFIF` on Windows).
 - **A stack moved by an undo or a redo glides there** (320 ms), as pages spread do; one dragged, or moved with the selection, follows the pointer.
@@ -1455,7 +1587,7 @@ Not yet, and where it comes:
 
 Built:
 - **A page spread is selected alone, and moved.** A click on a page spread selects it alone, framed in the selection's colour - the rest of the selection let go, as anything selected lets a page go; a click on it again does nothing more. A drag on it then moves it to a place of its own, as one step, lined up as it goes with what is near - the PDF's other pages each, and the rest of the page - and the arrow keys move it as they move any selection. It then lies over the other pages; of those put in places of their own, the last put there lies on top. A drag on a page not selected moves the view; a long press anywhere on the PDF, its name or a page, takes it hold of whole, and all its pages move together.
-- **Delete, on a page selected, puts it back in its row** - nothing is deleted - as one step; on one in its row already, it does nothing. Copy and Cut put its PDF on the clipboard, and the menu counts it as one PDF. A box or a lasso takes the PDF, never a page. The page selected is let go as its PDF is gathered, made an icon or taken away.
+- **Delete, on a page selected, puts it back in its row** - nothing is deleted - as one step; on one in its row already, it does nothing. Copy and Cut put its whole PDF on the clipboard, and Cut takes the whole PDF off the page - its pages placed one by one and the writing on them with it - as one step; one undo brings it back as it was. The menu counts it as one PDF. A box or a lasso takes the PDF, never a page. The page selected is let go as its PDF is gathered, made an icon or taken away.
 - **Where each lies is kept from the PDF's place** (`placed` in `workspace.json`'s `pdfs`: each page's middle from where the PDF lies, in the order they were put there), so the pages go with the PDF wherever it is moved. A page in a place of its own leaves its place in its row empty; the others keep theirs.
 - **Gathered, they go back to the stack's own place**, as before, and their places are kept: spread again, each page goes back to where it was put. *Put pages in rows*, in the PDF's menu while some lie in places of their own, puts them all back in their rows, as one step.
 - **A page in a place of its own shows its number under it** (*3 / 12*), as small on the screen as the PDF's name, which stays under the pages left in their rows - under the first page, where none is left there.
@@ -1558,9 +1690,17 @@ it where it lies out of view.
   way, with nothing else ending where they meet (a double bond's other
   line, side by side, its colour changing there too, is nothing else) -
   once: a line so joined is a bond whole, and an sp carbon's single bond
-  going straight on into its triple bond's middle line is another. So is a wedge drawn in
+  going straight on into its triple bond's middle line is another. The two
+  are about as wide, the one no more than twice the other: a bond's line on
+  a band of colour across the figure, its end within the band's width of
+  the band's, was taken for the band's other half, and a nitrile's methyl
+  was lost with nothing said. So is a wedge drawn in
   two colours: a filled four-cornered shape of another colour going on
   from its wide end, the same way and wider, is its wide half. A wedge
+  drawn with thick lines ends as wide as a line, near half its wide end: a
+  filled shape of four to six corners, one edge as long as the figure's
+  lines are wide, widening from it to near twice as wide or more, is a
+  wedge, where its shape alone would not tell it from a bar. A wedge
   filled and then stroked round - as RDKit draws one, its outline a path
   of its own in the PDF - has its edges as its own: a line from one of
   its corners to another is no bond. A short line with both its ends by
@@ -1588,12 +1728,58 @@ it where it lies out of view.
   has a thousand or so). The passes that look at every line against the
   others look only at those near it, on a grid, so that a figure of many
   thousands of lines is read in time.
+- **A chart in a figure** (`withoutCharts`, lib/figure/charts): its lines
+  are no bonds, and are taken out before the figure's bond is measured, so
+  that a plot of many short lines does not say how long a bond is. Its axes
+  are a level and an upright line meeting at an end, with three ticks or
+  more along one of them or three numbers or more outside it; with neither,
+  both longer than any line between them and nothing meeting their other
+  ends - a frame's side, a table's rule and a ring's bond do meet another.
+  What is drawn between them goes too: plots, bars, the marks of points,
+  grid lines, error bars. What is drawn there as a structure is stays and
+  is read: lines with a double bond's second line beside one, a wedge or a
+  label at an end, a ring of sides alike that stands on no axis, a chain
+  bent evenly. It is said ("A chart is drawn there: its lines are read as
+  no bonds."), beside the structure read or, there being none, as the
+  reason. A chart in a plain frame, or with no axes, is not told from a
+  chain: its line is read as one, and marked (*Marked as unsure*).
+- **A curve or a circle drawn in pieces** (`withCurves`, lib/figure/charts;
+  `withRounds`, lib/figure/rounds): an open run of twelve lines or more,
+  each turning a little from the last, is a curve; and eight lines or arcs
+  or more, closed, turning evenly all the way round, their sides under six
+  tenths of the figure's bond - or twenty-four or more under eight tenths,
+  or with no structure to say how long a bond is -, in one path or a path
+  each, in dashes, or with a side or two hidden under a bond's end, are a
+  circle. So is a round band filled between its two edges. Neither is a
+  chain or a ring of atoms. The small filled pieces that round off a
+  circle's joints go with it. But a round with such a piece at most of its
+  corners and no structure beside it is drawn bond by bond: a ring of
+  atoms, however many, and said to be perhaps a circle. And a round of
+  lines with a letter in most of its gaps, cut back to its labels, is a
+  ring of atoms wherever it stands: a crown ether, a cyclic peptide.
 - **How long its bonds are drawn**: the length most of its lines that
   meet another share; a ring's inner lines and a hash's strokes, which
   meet none, do not count, nor a line shorter than its letters are tall,
   nor one more than six times as long as its labels' letters would have a
   bond (the capitals by a line's end; a caption's letters, set larger or
-  smaller, are not taken, unless no letter lies by a line's end).
+  smaller, are not taken, unless no letter lies by a line's end). Where no
+  line meets another and no wedge is drawn - a molecule with every atom
+  written, each bond cut short at both ends - the lines are measured on to
+  the middles of the letters they end at, but not where a number alone
+  stands by a line's end, a chart's by its tick. The
+  small filled pieces that round off a joint are no wedges and do not
+  count (`jointPieces`): each lies where two lines end, is at most twice as
+  long as those are wide and as it is wide itself (a sliver, as at a corner
+  nearly straight, is shorter than 0.6 of the lines' width), and a drawing
+  has them at two joints or more, or slimmer ones at five or more. A ring
+  of seven or more drawn alone, a
+  smaller one drawn flat, and a chain with narrow corners have more of them
+  than bonds: a ring of seven came out as seven propanes, a chain as no
+  structure. A wedge with a thick line's end beside it - a bar, a band, a
+  highlight, a frame's corner - counts as the bond it is, and so do two
+  wedges with a bent bar beside each; not so a stub of a wedge, no longer
+  than twice its width, with a bent bar beside it in a drawing that has such
+  pieces at its other joints.
   Of the lines that meet, those meeting another other than square count,
   where any do: where every line meets the others square - a frame, a
   graph's axes - and no wedge is drawn, no structure is drawn, and none
@@ -1613,7 +1799,12 @@ it where it lies out of view.
   arrow is a panel framing part of the scheme, whose words are kept.
   Where every line is drawn short between labels - a metal's bonds, Pt to
   N and Cl - each is measured on to the middles of the letters it is cut
-  short of.
+  short of. Where more than half of the lines of the length found are cut
+  short at a label - a chain of amides, a sugar - that length is a cut
+  bond's, and the bond is taken from the lines that run from corner to
+  corner, two at the least and none over 2.2 times as long: measured by
+  its cut lines, a structure's whole bonds came out too long to be one
+  bond, and a carbon more was read.
 - **Bonds**:
   - a line stroked, or a thin box filled, is a single bond, and a line
     much thicker than the rest - at least 1.8 times: a perspective drawing's
@@ -1697,17 +1888,42 @@ it where it lies out of view.
     shorter than 0.3 of a bond (2026-11-13: a label's hashed bond of three such
     marks was not read, and the label with it). Its
     lines all go one way, so two hashes meeting at an atom, joined there
-    through its joints' dots, are two; and a hash's narrow end set off
-    from its atom, its first line taken as a joint's or stopping short,
-    is carried on to the bond end it points at, under half a bond on -
-    such a hash may be two lines. Two hashes drawn end to end at an atom,
+    through its joints' dots, are two; its lines are of one thickness, so a
+    piece over three times as thick as most of them - of a thick curve drawn
+    in short lines past the atom - is none of them; and a hash's narrow end
+    set off from its atom, its first line taken as a joint's or stopping
+    short, is carried on to the bond end it points at, under half a bond on -
+    such a hash may be two lines; and so may one between an atom and a label
+    that reads (an OH, an NH2; an H's may be one line), cut back at the
+    label, and one bar of a thick hash is still a line across it. Where
+    there is room for one line only, square across the way from the atom to
+    such a label and centred on it, it is that hash, and the bond says so
+    ("Only one line is drawn across its way: read as a hashed bond."); the
+    two lines of an = set between an atom and the words under it, the first
+    well off the atom, are none. Two hashes drawn end to end at an atom,
     the one's wide end where the next one's narrow end starts, their lines
     near enough one way to be taken together, are two as well: a hash longer
     than 1.4 bonds is cut where its lines, growing toward one end, fall
     under three fifths of the one before at once, and each piece is read as
     a hash of its own (2026-11-26: such a pair in a cage was read as one
     hash through its carbon, the ring at that carbon lost, with nothing
-    said); a long hash with no such fall is read as it is. In a picture, a
+    said); a long hash with no such fall is read as it is. Where the two go
+    off at an angle, the dot the second starts from goes with its lines: a
+    hash has its dots at its narrow end, never past its wide one. A hash
+    to an H, or to another label, cut by a wedge or a bond in front of it
+    is one bond to the label: its part before the cut, under three quarters
+    of a bond long, ends at no carbon. So is any hash cut round a bond in
+    front of it one hash, with an atom at each end alone: its lines on both
+    sides of a gap of up to 0.65 of a bond, a bond passing between them, are
+    taken together where there are three at the least, their middles lie on
+    one way at even steps with those in the gap left out, and their lengths
+    grow evenly all along - two hashes whose wide ends face each other
+    across a bond stay two. And one short line by a corner with the filled
+    pieces that round the corner off is no hash where the line runs on to
+    that corner under a bond in front: it is the bond's. A disc
+    over a line's end, up to 1.3 of the line's width across - a joint, or a
+    round end, as many programs write one - is part of the line: taken for
+    a hash's first line, it made a carbon more. In a picture, a
     hash's widest line, where it meets the bonds at its atom, may be traced
     cut short; an end line shorter than the line inside it by more than a
     line's width, where the lines grow toward that end, is taken as cut, and
@@ -1725,9 +1941,35 @@ it where it lies out of view.
     passes across nothing (2026-11-26: in a picture, a bond ending where a
     double bond ends was carried on into a hash's bar lying on its line,
     a carbon too many, with nothing said); a line that does pass across
-    still breaks it where a third line ends beside the gap;
+    still breaks it where a third line ends beside the gap. Where two lines
+    side by side, a double bond's, and no third, pass across, the gap may
+    be three quarters of a bond, the whole no longer than one and three
+    quarters (else the broken bond was lost, and two hydrogens
+    more were read); and a plain line cut short right at its atom, a bond
+    passing in front of it there, is carried on along its own line to the
+    atom, a piece as short as 0.15 of a bond too where its other end comes
+    to a label. A bond behind two others is in three pieces, a cage's back edge
+    behind both methyls of its bridge: joined at each gap, and no row of
+    dashes. A short piece's way is told no better than a fiftieth of a
+    bond at its ends, so pieces are on one line where their ends at the
+    gap lie on the line from the one's far end to the other's;
+  - a bond led through the corner of a label's letters to the next label,
+    which it points at, goes to that one where the first has as many bonds
+    as it takes without it; a wedge's or a hash's wide end that points at
+    an H alone, with another bond's end by it that points at another label,
+    meets it at no carbon: each goes to its own;
+  - a label and an H set close by it, OHH or HOH, with a wedge or a hash
+    that comes to the H at its end and another bond to the element, are two
+    atoms: a stereocentre's H by an OH. A plain bond's end there says
+    nothing, and the letters stay one label;
+  - a wedge's wide end cut slantwise along the bond it meets, two wedges
+    at a bridge's carbon, has its middle off its atom, up to two fifths of
+    a bond: it comes to the nearest line's end that lies in the wedge
+    itself, where no bond's end is by it;
   - a ring with a circle drawn in it is given its double bonds, as an
-    aromatic ring is;
+    aromatic ring is, the circle one curve, lines, dashes or a filled band;
+    a circle too small to be that one, or a dot in the ring, is not read,
+    and the ring's bonds say so;
   - no line drawn wider than 1.2 times the figure's usual letter size -
     a band: a table's shaded row, drawn as wide lines end to end, half as
     tall again as its letters - since a bond is drawn thinner than its
@@ -1735,6 +1977,27 @@ it where it lies out of view.
     laid along a bond about as wide as them, which may be the bond's only
     line, is kept (2026-11-20; a table's shaded row was read as a straight
     chain of carbons, its headings that chain's compounds' numbers);
+  - no wide line - four times as wide as the figure's thinnest, or more -
+    that is laid behind a bond as a highlight (`withoutHighlights`): along
+    its middle, over half its length, the bond's own ink in another colour,
+    a thin line or a wedge, or a hashed bond's lines across it. It hid the
+    first lines of a hashed bond at its end, and the bond's carbon was lost
+    with nothing said. A highlight in pieces end to end, as wide as each
+    other and in one line - a bond's two halves in its atoms' colours - is
+    one, measured whole: under the half at a label the bond stops short,
+    and that half was read as a bond and the label lost. A bold bond's own
+    middle line is of the bond's colour, and the bond stays bold; and a
+    line that meets at its end another as wide, of its colour, with no
+    bond's ink on it - a frame's side that lies along a bond by chance - is
+    kept as a line;
+  - a line that lies along another is that one drawn again only where it is
+    no more than twice as wide: under a wider bar the bonds are kept, which
+    it hides (`drawnOver`). They were left out as drawn again, and a ring's
+    side or a hashed bond's lines were lost with nothing said;
+  - no filled area behind a structure, a coloured ground, which is read as
+    one wide line: another colour than what is drawn on it, three lines,
+    wedges or pieces and more lying wholly on it, and none that crosses
+    its edge (`withoutGrounds`);
   - no line more than six bonds long - a table's rule, a graph's axis, a
     frame round part of the figure - nor a short line or dash between two
     words of a line of text, a caption's "3aa, R = H, 73%": the line goes
@@ -1781,16 +2044,37 @@ it where it lies out of view.
   its letters one path (Boc, MeO), is read letter by letter, each sized on
   its own. A letter whose small form is its capital made smaller (c C,
   o O, s S, v V, w W, x X, z Z) is told by the capitals beside it on its
-  line: as tall as they, a capital; well under, small - and one set alone,
-  no letter beside it (an O at a bond's end), by the height most of the
-  figure's other capitals share. A round dot, solid - one outline, as wide
+  line, or, between letters of its kind alone (the s of a BuOsC), by those
+  one letter further: as tall as they, a capital; well under, small (not by
+  those further off where the letter nearest it stands off its line: a
+  count between an H and a C is no small z) - and one set alone, no letter
+  beside it (an O at a bond's end), by the height most of the figure's
+  other capitals share. A round dot, solid - one outline, as wide
   as it is tall, filling its box as a disc does, nothing drawn within it -
   is no letter: a mark a scheme sets at a bond's end (an o and an e have
   their holes). A letter that could
   be another (l or I, O or 0) is read as the one that makes its label
-  read; one that matched weakly is marked ("Its letters are drawn as
-  shapes: read as "Cl"."). A stem with a dot just over it, however thin
-  and however it leans (an italic i set small, as the i of an iPr is), is
+  read - a count that begins with a naught makes none (0H is OH, Ph02S
+  PhO2S; an R0 is a group's number), nor do two deuteriums or more on a
+  sulfur beside its bond, written either way (SD2Ph and PhD2S are SO2Ph), a
+  thallium in a TlPS (TIPS), and a neon or a helium with a bond to it is
+  none (Me, its M as near to an N); written as text, a label is never
+  doubted so;
+  one that matched weakly is marked ("Its letters are drawn as
+  shapes: read as "Cl"."). So is one of whose letters another reading is as
+  near, within 0.03 of the likeness, and makes another group ("Its letters
+  are drawn as shapes: read as "BiPh3", as near to "SiPh3"."), or that is
+  drawn far less often than another of its shape, however near: a D than an
+  O, an Os than an OS (a sO at a label's beginning is one turned round), a
+  Co than a CO, a CI than a Cl, a Pb than a Ph, a Mc than a Me, a PF than
+  a Pr, a K than an R. The R of what a compound varies by, alone or in an
+  OR, a CO2R, an NHR, stays the R that is printed, as it does where it is
+  text: never the B, P or K its shape is nearly like, and marked where it is
+  as near to one. An o set high beside a Pr or a Bu is the n, i, s or t it is
+  most like, and marked: a small raised n is as round as an o, and the Pr of
+  a propyl with an o after it would be Pro, proline. An o on the line is that
+  proline's, and an oPr is never turned round into one. A stem
+  with a dot just over it, however thin and however it leans (an italic i set small, as the i of an iPr is), is
   an i or a j, the nearer of the two. A minus set high after a subscript's
   digit is told by the letter before it (the - of a PF6-). A filled shape
   of straight lines with many corners and far from convex - an F, wide at
@@ -1827,7 +2111,8 @@ it where it lies out of view.
   as the word's own whose baseline is a tenth of a letter off theirs
   starts a word; two labels set touching, the first
   ending in its charge - Cl- HN+ - are two, where the word reads as
-  nothing and its pieces do): two capitals as large set
+  nothing and its pieces do, but not an onium's + before a carbon with
+  its H first, H3N+H2C, which is CH2NH3+ read outward): two capitals as large set
   off one line, two H's of atoms side by side drawn half over each other,
   are two - the word is its atom's label (at its element: an end outside it,
   much nearer its H than its element, is a carbon set close; and a label
@@ -1867,12 +2152,12 @@ it where it lies out of view.
   cut comes before the number rule: Me7OH is Me7 and OH. A number set smaller than the
   label's letters, after the first of them, is an atom's number - the small
   atom numbers a drawing sets by its atoms ("Me" and its 7) - and no part of
-  the label (2026-11-13), by these rules: an atom's number stands at the END of its label - a small digit with a letter of the label after it is never one (inside a label it is a count, or the mass number of the letter after it: CO2Me, NH4Cl, O13CH3), each run judged on its own, primes after it no letters. (1) After the name of a point of
+  the label (2026-11-13), by these rules: an atom's number stands at the END of its label - a small digit with a letter of the label after it is never one (inside a label it is a count, or the mass number of the letter after it: CO2Me, NH4Cl, an OCH3 with a 13 set high before its C), each run judged on its own, primes after it no letters. (1) After the name of a point of
   variability the number stays, high or level: the name is the unit just
   before the digit, not the whole label (R1, X1, Ar1, Het1, OR2, NR1R2,
   CO2R1, OAr1; the names are `VARIABLE_NAMES`, lib/chem/abbreviations, after
   Brecher 2008, GR-9.1 and 9.2, with Meno's own class symbols; B and P stay
-  elements, so B1 and P1 lose their number - a stated limit). (2) A digit
+  elements, so B1 and P1 lose their number - a stated limit: with one bond or two the atom's missing hydrogens are said). (2) A digit
   set clearly high - a quarter of the letter size or more - with no charge's
   sign after it, is an atom's number: a count is never set high. (3) A digit
   set about level or a little low cannot be told by its place, for a
@@ -1881,15 +2166,32 @@ it where it lies out of view.
   O14, Me7, C7, N1 and H3 lose theirs; CH2Cl2, K2CO3, Et3N, N3 and CO2Me
   keep theirs), and the atom says so - a level number's place cannot tell a count
   from an atom's number - while one clearly high needs no mark. A level number
-  that also reads as a count stays (N3, O3, Me2: a stated limit; CH3 and a
-  level 7 after it are one run, CH37). An N2 or N2+ is read by its bonds, never by its letters (IUPAC, glossary of class names, 1995): N2 at the end of ONE double bond to a carbon is a diazo group, =N+=N-, and N2+ at the end of ONE single bond to a carbon a diazonium group, N+ triply bonded to an N - each written out as its atoms (`diazoRead`, lib/figure/structure), so that files and 3D have them; any other N2 - on two bonds or more, on one single bond uncharged - stays unread and marked, as a label is that is not read: a word N2 may land on the atom beneath it, and that atom is a carbon, left as drawn. O2 at a bond's end has no one meaning (a peroxyl radical, dioxygen on a metal, two oxo groups written short) and stays unread and marked; SO2, CO2 and NO2 are as they were, and an N2 with no bond is a word of the conditions, no atom. A label that is a variable's name and an element's symbol too is read by Meno's own rule (docs/CTFILE.md): an Ar with a bond is an aryl group's, the atom unmarked and written to a MOL file as a star atom with its alias, never as argon; a Y with one bond is a variable's, as X and Z are, and the atom says it was taken so and not as yttrium (a label cannot tell them); a Y with two bonds or more, or a charge, is yttrium. A charge drawn in a small circle - a "+" or a "-" in a ring,
+  that also reads as a count stays (N3, O3, Me2: a stated limit. An N with one bond has hydrogens, which its label writes, so an N3 there is an
+  azide; O3 and Me2 are whole molecules, and one with a bond to it, to no metal, says that what is bonded there is not read). A CH3 and a level 7
+  after it are a methyl and its number: one atom holds no ten hydrogens. Deuterium and mass numbers: a D alone on one bond is hydrogen of mass 2, as
+  a 2H with its 2 set high is; one on two bonds or more is not read, and one past the end of a bond drawn its full length, longer than those cut short at other labels, where a letter
+  that names a part of the figure may stand by a methyl, says so. A label of one atom that writes D among its hydrogens (CD2, CHD, D2C, ND) is that atom, each D an atom of its own
+  bonded to it, set in the widest room its bonds leave (`deuteriumRead`, lib/figure/structure); a group's label with D (CD3, OD, ND2, OCD3) stays the
+  group (docs/CTFILE.md); C6D5 and T are not read, and marked. A mass number is its atom's, written before the symbol (13CH3) or between its hydrogens
+  and the symbol, as on a bond's left. Inside a label it is never let run into a count: a 2 set high before an H is a D (OD, not the O2H of a
+  hydroperoxide), and says that it may be the number of the atom before it, for nothing tells the two apart; any other keeps its digits high, and a
+  label with one that is no single atom's (a cyano group's 15N) is not read, and marked. A number no isotope of the atom has (lib/chem/isotopes) is left
+  out and said; one that an isotope has but few compounds are labelled with - C, N, O, B, F and H, the masses `LABELLED` does not list - is kept and
+  says that it may be the atom's own number. An atom's number that is also a common mass, a 13 high before a C or a 15 before an N, cannot be told from
+  one: a stated limit. Two labels set close share a line of small digits (`massesToTheirLetters`): the digits at the first one's end are the second
+  one's mass number where they stand high before its first letter and nearer to it, and its element has an isotope of that mass; as near to both, the
+  first says that it may be the other's; digits low before a label's first letter are no part of it, and go to the one under it in the same way (a 13CH2
+  right under an HO). An N2 or N2+ is read by its bonds, never by its letters (IUPAC, glossary of class names, 1995): N2 at the end of ONE double bond to a carbon is a diazo group, =N+=N-, and N2+ at the end of ONE single bond to a carbon a diazonium group, N+ triply bonded to an N - each written out as its atoms (`diazoRead`, lib/figure/structure), so that files and 3D have them; any other N2 - on two bonds or more, on one single bond uncharged - stays unread and marked, as a label is that is not read: a word N2 may land on the atom beneath it, and that atom is a carbon, left as drawn. O2 at a bond's end has no one meaning (a peroxyl radical, dioxygen on a metal, two oxo groups written short) and stays unread and marked; SO2, CO2 and NO2 are as they were, and an N2 with no bond is a word of the conditions, no atom. A label that is a variable's name and an element's symbol too is read by Meno's own rule (docs/CTFILE.md): an Ar with a bond is an aryl group's, the atom unmarked and written to a MOL file as a star atom with its alias, never as argon; a Y with one bond is a variable's, as X and Z are, and the atom says it was taken so and not as yttrium (a label cannot tell them); a Y with two bonds or more, or a charge, is yttrium. A charge drawn in a small circle - a "+" or a "-" in a ring,
   as Meno draws one and as many papers do - is the charge of the atom it is
   by, however the page is turned and where a box drawn across it cuts some
-  of its ring off; never a bond, nor a scheme's "+". Its ring may be drawn
+  of its ring off; never a bond, nor a scheme's "+". A bar in the ring
+  under three times as long as it is wide is no "-": it may be a "+" run
+  together in a small picture, and is no sign read. Its ring may be drawn
   as many short pieces, as Meno draws it, or as one filled ring - its outer
   and its inner circle in one outline, as some papers draw it and as a
   picture's ring is traced - with its sign one filled shape in its hole: a
-  cross for a "+", a bar for a "-". Such a ring is taken before letters
+  cross for a "+", a bar for a "-"; or as one circle stroked, its sign lines
+  or a letter. Such a ring is taken before letters
   drawn as outlines are matched, and only where both its outlines are
   round and about one middle, its hole at least half as wide as the ring,
   and its sign lies wholly in the hole, set at its middle and reaching
@@ -1897,17 +2199,34 @@ it where it lies out of view.
   an o has nothing in its hole, and a "+" set beside a ring or over its
   edge is not in it. It goes to the nearest atom within 1.2 bonds, as a
   ring of pieces does; one farther from every atom is no atom's and no
-  letter. A charge's sign set
+  letter. A ring within a label, a letter of its line close on either side
+  (Me3N+H2C, CH(NH3+)CO2-), is a letter of that label (`signsWithin`), and
+  the label turned round is read outward from its bond: Me3N+H2C is
+  CH2NMe3+. An ion's formula with a ring by it is read with its sign: BF4
+  and a minus are BF4-. In a small picture the ring is some fourteen pixels
+  across: its outlines may be a pixel off their circles, its "+" may be a
+  pixel thick, and the sign may touch its ring, the two traced as one shape
+  - then read by where its ink is, from the middle out to either side, up
+  and down too for a "+", none between (`signByInk`), which no letter in a
+  ring has. A charge's sign set
   alone by a label that reads as an atom or a group, a word of its own, is
   that atom's too (2026-11-20). A minus - a "-", a minus sign or an en
   dash, with its count where it has one (2-) - right over the label's
   letters or under them, less than a letter's height off, as a mechanism
-  sets a borate's minus over the B of its Bpin; or beside the label, level
-  with it or set high, within four fifths of the label's height, with nothing
+  sets a borate's minus over the B of its Bpin - or close over a corner of the
+  label, as a metal's 3- is set between its bonds -; or beside the label,
+  level with it or set high, within four fifths of the label's height, with nothing
   written on its other side within as much - a dash between two words is a
   bond written between them - and no bracket's side drawn between them: a
-  sign at a bracket's corner ([BF4]-) is the whole ion's, and left as words. A plus only beside the label and set high, as
+  sign at a bracket's corner ([BF4]-) is the whole ion's, and left as words. A minus by a label
+  that is no atom's charge by these rules is said there ("A minus stands by
+  it: not read as a charge."). A plus only beside the label and set high, as
   Py+ is: one over a word, under it or level beside it is a scheme's "+".
+  A sign within 0.65 bonds of an atom with no label, no word by it, is that
+  atom's charge - a benzyl cation's - and says so; but a "+" with another
+  structure or a word across it, within four bonds, is the scheme's, and
+  the atom says that. A minus drawn as a line there is not read, and said:
+  a short line is as often a part of something else.
   A charge drawn so lets the atom take the bonds it takes charged: a
   borate's B its four. A lone H at no
   bond's end, a short line or two across the way to it from an atom by
@@ -1915,16 +2234,21 @@ it where it lies out of view.
   the atom and by the H. A small round dot
   by an atom - curved, or a polygon of a dozen corners or more, as RDKit
   draws one - half as wide again as a line or more, under a sixth of a
-  bond, and at no line's end nor a hash's, is a
-  radical's unpaired electron; two side by side a pair, read as a singlet
+  bond, filled as a disc is (0.65 of its box or more: a star or a cross
+  fills about half), and at no line's end nor a hash's, nor on a bond, is a
+  radical's unpaired electron, and one up to 0.32 of a bond too, marked;
+  two side by side a pair, read as a singlet
   and marked so (a triplet is drawn the same). A lone H takes one
   bond: its wedge's, where it has one. A word with a charge - written,
-  or drawn in a ring beside it - by the structure (within two and a half
-  bonds of its ink, its labels and all), at no bond's end and
+  or drawn in a ring beside it, within three tenths of a bond of the
+  letters - by the structure (within two and a half bonds of its ink, its
+  labels and all; a bond from atom to atom, as lines
+  all cut short at labels are no measure), at no bond's end and
   not an H by another atom's label (an element's ion set close by one is
   still an ion), is an ion (Na+, Br-, PF6-), as is one in parentheses,
   counted ((Cl-)2), and several set in a
-  row each by the one before (three K+). A word written as a compound's
+  row each by the one before (three K+). In a scheme, one over or under an
+  arrow is a word of its conditions (below). A word written as a compound's
   number - 1, 12b, 3', (4) - is no atom's label, however close under a
   bond it is set.
 - **A dative bond** (`dativeArrows`, lib/figure/read; 2026-11-20): an
@@ -1998,7 +2322,33 @@ it where it lies out of view.
   a mark over a rendering and a structure over a background cannot be
   told apart there, and the structure is kept (found in review). An ion
   alone over a picture is an atom alone, a mark.
-- **Marked as unsure**, rather than guessed silently:
+- **Marked as unsure**, rather than guessed silently (what is drawn at a
+  structure and read as nothing is said there, so that no bond, and with it
+  no two hydrogens, go amiss in silence):
+  - a line beside a single or a double bond, along it, that was not taken
+    for its second or third line - further off than one is set (to 0.65 of
+    a bond), aslant, or drawn in dashes ("A line drawn beside it is not
+    read: it may be a bond of a higher order."); within a sixteenth of a
+    bond the two are one line, as above;
+  - a bond to a bare end almost along another from the same atom, within
+    17 degrees ("It runs almost along another bond: it may be the second
+    line of a double bond.");
+  - a line, a wedge or a mark within a third of a bond of an atom, longer
+    than an eighth of a bond and than two of the figure's line widths, that
+    is no part of a bond, a label, a hash, a bracket or a table read; and
+    two short lines or small filled marks or more one way from an atom,
+    or one and beyond it a label that no bond took, with no bond read that
+    way - a hash whose lines are drawn thicker than they are long ("A line or a mark drawn at it is not read: a bond
+    may be missing.");
+  - a bare end with letters ahead of it, within six tenths of a bond, that
+    are not its label ("Letters stand at its end that are not read as its
+    label: it is read as a carbon.");
+  - a bond drawn as a dashed line, or with one of its lines dashed ("It is
+    drawn as a dashed line: it may be a weak bond, or one forming or
+    breaking.");
+  - a bare end that stops short of the middle of a double or triple bond, a
+    metal's bond to it ("Its bond ends at the middle of another bond: read
+    as a carbon there.");
   - a label nothing reads ("Xq" was not read as an element or a group);
   - a row of dashes along one line - three short lines or more, each a
     tenth to two fifths of a bond, evenly spaced, the gaps shorter than
@@ -2007,7 +2357,8 @@ it where it lies out of view.
     chart's line drawn dashed. It is read as no bond, and each atom at an
     end of it (within a third of a bond) says so: "A dashed line meets
     it - a bond forming or breaking, or a weak bond: read as no bond." A
-    hash's strokes lie across their line, not along it;
+    hash's strokes lie across their line, not along it; and where a bond
+    passes in front at every gap, the row is one bond behind them;
   - **a repeat unit in brackets, counted** (2026-11-05), where it is not
     read: a pair of brackets drawn across bonds - square, a line and its
     ticks, or round, a curve - with a count at the foot of one: digits, as
@@ -2093,12 +2444,64 @@ it where it lies out of view.
     no radical is read - a speck, or a letter's round shape, lies there
     as often ("A dot by it, but its bonds leave it no unpaired electron:
     no radical is read.");
-  - a bond drawn twice over;
-  - a bond's open end drawn short, as a bond to a label is, with no label
+  - a dot larger than a radical's is drawn, read as one ("A large dot is
+    drawn by it: read as an unpaired electron.");
+  - a bead - a circle or a dot at a bond's end, on a corner or on a bond -,
+    which stands for a support, a surface, a hydrogen, or nothing: what it
+    stands for is left out ("A circle or a dot is drawn at it that is not
+    read: what it stands for is left out.");
+  - a circle too small for an aromatic ring's, a dot, an open curve or six
+    short lines or more, in a ring ("A circle or a mark drawn in the ring is
+    not read: the ring may be aromatic, or bonded there.");
+  - two double bonds of a ring of up to seven atoms meeting at one without a
+    label ("Two double bonds of a small ring meet at it: a line drawn beside
+    the ring may be no bond.");
+  - a sign by an atom with no label: its charge, a scheme's "+", or a short
+    line that may be a minus;
+  - a chain with no label, of single bonds alone, drawn as no chain is - its
+    longest line over 1.35 times its shortest, most of its corners far from a
+    chain's angle, or every line over 1.8 times the other structures' bonds
+    - which may be a chart's line ("A line of uneven
+    pieces with no label on it: read as a chain, but it may be a line of a
+    chart.");
+  - a ring of seven or eight sides alike, much shorter than the other
+    bonds, or one of thirteen or more alike, standing alone, which may be a
+    circle ("An even ring with no label on it: read as a ring of atoms, but
+    it may be a circle.");
+  - a bond drawn twice over, its lines not quite the same ones - a line, a
+    wedge or a letter's shape drawn again on itself is seen once, and is
+    read once (`withoutCopies`), with nothing said;
+  - a bond's open end drawn short (under 0.72 of a bond, a hash under 0.8),
+    as a bond to a label is, with no label
     read at it - a letter there not read (an I set alone), or a wavy line
     across it, the point a group is attached at: never a methyl, sure
     ("Its bond is drawn short, as one to a label is, but no label is read
-    at its end.");
+    at its end."). From a label read from shapes its line is measured from
+    the label's edge too, and said under half a bond - a dash or a sign by
+    the label, read as a bond - or, where its end lies a bond off the
+    label's atom as a carbon's does (0.9 to 1.15), under a quarter;
+  - a bond's open end drawn more than 2.2 of the figure's bonds away, with
+    no label read at it: a pointer, a rule or a bar that touches the
+    structure is read as a bond there ("Its bond is drawn far longer than
+    the figure's others, with no label at its end: it may be a line beside
+    the structure."), but for one whose line, from the edge of a wide label,
+    is no longer than a bond (1.15);
+  - a bond drawn far thicker than the others (`tellThicker`): over 3.8
+    times the thinnest line it hangs together with, or, where all of those
+    are as thick, the thinnest of another part of two bonds or more; or as
+    thick as a bold bond is but of another colour than the thin ones,
+    where its end is bare or its whole part is drawn so; or as thick as a
+    bold bond and over 1.6 of the figure's bonds long; or, where no line of
+    the figure is thinner, over 0.12 of a bond thick and of another colour
+    than every wedge - a frame round a molecule drawn in wedges alone. A
+    bar over a bond, a frame's side or a pointer is read as a bond there
+    ("It is drawn far thicker than the figure's other bonds: it may be a
+    bar or a frame's side beside the structure."). The bold front of a
+    ring in perspective, between the broad ends of the two wedge-shaped
+    bonds beside it, is none, however it is drawn. A bold bond is three
+    times and a half as wide as the others at the most, and a thin arrow or
+    rule elsewhere in the figure says nothing of a structure drawn in
+    thicker lines;
   - a stereocentre whose configuration the figure does not show - no
     wedge narrow at it, no wavy bond at it, and a centre left open by
     the one answer every reader asks (docs/CIP.md, *Open places*:
@@ -2123,14 +2526,19 @@ it where it lies out of view.
     stereocentres states neither: none is read here." - the one sentence
     the page's mark on such a centre gives too, `lineOpenSaid`); four plain bonds
     as a cross, the Fischer cross's words; else "A stereocentre whose
-    configuration is not drawn: none is read.". A wedge of which the
+    configuration is not drawn: none is read.". One with a wedge
+    or a hash that states nothing - its other bonds in one line, or on one
+    another - says that too. A centre lies where its plain lines meet, or
+    at the tip of a wedge, not at the first line of a hash, which is drawn
+    up to a tenth of a bond off it. A wedge of which the
     figure shows only the nearer end is narrow at the end that is a place
     for a configuration, nothing read (the same answer) - a sulfoxide's
     S, a phosphine's P among them;
   - an O alone, or a label with its hydrogens written, with more bonds
     coming to it than it takes, where one let go was all but as near as
     those kept ("More bonds come to it than it takes: those nearest its
-    letter kept.");
+    letter kept."). A line far thicker than the figure's thinnest, a bar's,
+    goes first, however near the letter it ends;
   - a molecule written as words in a scheme (below).
 
 **What is put on the page**: the structure, beside the PDF or the picture -
@@ -2192,7 +2600,10 @@ that is further), and that reads as a whole molecule is that
 molecule: a reagent Meno reads it as (H2O, HCl, NaCl), or an element its
 hydrogens and charge leave nothing to bond (I-, Na+, NH3). It is marked
 ("Written as words beside a "+": read as a molecule."). Words over or
-under an arrow stay words, and so does any word that is no whole
+under an arrow stay words, charged or not - the H+ of "MeOH, H+", a K+,
+as an HCl (`conditionsOf`) - unless it is an ion within two and a half
+bonds of a structure drawn over that arrow and charged the other way: its
+counter-ion. So does any word that is no whole
 molecule (decided 2026-10-14). Its bonds' length is its
 lines' (above) where three or more of them that long meet another long
 line at an end - a structure's joints; else, where its lines are more
@@ -2203,6 +2614,11 @@ being arrows.
   with a head at its end. The head can be filled, whole or half (its
   edges stroked as well, as some programs draw one, go with it); an open
   chevron of two strokes or an outline; or a single barb, a half head's.
+  Two strokes that each go on at their far end into another line, not one
+  line from the one to the other, are bonds: prismane's top corner over the
+  bond broken behind it. So are two strokes under a third as thick as the
+  line that ends by them: a thick line drawn over a structure takes none
+  of its bonds for a head.
   A head may be small beside the bonds, as RDKit's reaction drawing
   draws one - a twelfth of a bond - but is two of its line's widths long
   at least. It narrows to its point: a quarter of its length back from
@@ -2211,7 +2627,14 @@ being arrows.
   table marks where its compounds differ - is as wide there as 0.87 of
   it, and no head; nor is a dative bond's arrow, an atom at each end (a
   letter, or another line's end) - the structure's bond, *A dative bond*
-  (2026-11-20); nor is a letter drawn as its outline, round as a C or
+  (2026-11-20); nor is a filled bar, a hash's line, of four corners each
+  near a right angle (a head's point is sharp); nor
+  is a bond cut short at its label, by a line whose other end runs into a
+  label too, stops short of a line passing in front, or meets two lines or
+  more - a cage's bonds, at a sharp angle: a half head of one stroke ends
+  at no label, its arrow's tail in the open; nor is a stroke where a wedge
+  begins too, a stereocentre's next bond, or one under a third as wide as
+  the arrow's line, a bond beside a bar; nor is a letter drawn as its outline, round as a C or
   an O is, by a bond's end (2026-11-20).
   An arrow drawn as one filled outline, its line and its head in one
   shape, is read by how wide it is along its length, measured from its
@@ -2233,7 +2656,9 @@ being arrows.
 - **"+" signs**: a "+" set alone, two strokes crossing at their middles,
   square to each other and as long, touching nothing - no other line
   ending at its arms' ends, though a molecule may stand a little past
-  them - or a filled cross.
+  them - or a filled cross; but not one within a quarter of a letter's
+  height after a letter drawn as an outline, nearer than a space is wide:
+  that is the sign of its label's charge (NH3+; an SiMe3+ is said).
 - **Words**: letters set in lines - a smaller letter set high or low with
   its line - and lines one close under another in blocks. A space goes
   where letters stand apart, measured by how they are set: each letter's
@@ -2316,14 +2741,37 @@ words are: by itself, not by a box drawn round it.
   style's: every bond its length, the standard angles, regular rings. A
   ring drawn unevenly is the regular one, where it is and turned as it is,
   as a fused system is; a chain goes the way it is drawn, a third of a turn
-  at each atom, on the side it is drawn. A ring drawn as a chair, a bridged
+  at each atom, on the side it is drawn. An atom of four bonds in no ring
+  keeps the form it is drawn in, told by all four of its angles at once, at
+  the style's angles: the cross, four bonds at 90 degrees; the fan of a
+  tert-butyl or a CF3, three at 60 opposite the fourth; or two at 60
+  opposite two at 120, as a CMe2 in a chain - a fan drawn 70 degrees wide
+  is a fan, never a cross (`inFormsDrawn`, lib/figure/fourBonds). A figure
+  that draws a cross is read as a cross. A ring drawn as a chair, a bridged
   system and a cage are drawings in perspective, kept as drawn at the
-  style's scale, with the bonds out of them. Crowded, or crossing what the
+  style's scale, with the bonds out of them; so is a molecule with a Haworth
+  ring whose near edge is marked: its front bond bold and the two ring bonds
+  that run to it wedge-shaped, which show how near they are and no
+  configuration (`nearEdgeSides`, lib/figure/nearEdge) - its groups are read
+  up or down, as in one Meno draws. Drawn askew, 12 degrees say, such a
+  structure is stood level (`turnedLevel`), for the page reads a ring as one
+  seen from above only where its front is level within ten degrees: turned
+  only where every bond out of the ring goes up or down of the ring itself,
+  and where all such rings of the structure are turned alike; else it is
+  left as drawn, its open centres said. A Haworth ring in plain lines is kept
+  where its groups, drawn straight up and down, say its configuration.
+  Crowded, or crossing what the
   drawing does not cross, it is cleared, its arrangement kept; where it
   cannot be, or where its stereochemistry would read otherwise, it is left
   as drawn (lib/layout/regularise).
 - **Clicked, it is selected**, and Shift adds another. Its right-click menu
-  has *Copy structures* and *Put structures on the page*.
+  has *Copy structures* and *Put structures on the page*. Put down so, or
+  dragged out of its figure or a number's card, it has the PDF's number
+  under it as its compound's (docs/EDITOR-2D.md, *Numbers in words read as
+  compounds'*), in the same step, where the index has read one that is its
+  own (`utils/compoundIndex` `ownNumberIn`): none where the caption names
+  several, where the drawing stands for its number's family, and none for a
+  name (S3, A).
 - **Its own labels are its**: a press on a label's letters takes the
   structure, not the text. Words outside a structure, a compound's number
   under it among them, stay text.
@@ -2348,7 +2796,7 @@ words are: by itself, not by a box drawn round it.
 
 **Read from a figure** (`utils/figureNotes`, `components/FigureNotes2D`; the look as LOOK set it, 2026-10-24; shown only while parts are unsure, the maintainer, 2026-10-24): every structure taken from a figure - picked out of a PDF, or read from a box of it or a picture - keeps where it came from with its atoms (`seen`), saved with the workspace. It has a notice (WORKSPACE.md, *A thing's notice*): a small mark at its top right, as a 3D molecule's notes are - the warning sign while parts of it are still marked unsure and it is not said to be checked, else the grey ring - its words in the page's tip as the mark is pointed at, the parts unsure first, then where it came from; and where it came from in its menu:
 - **What it says**: in the mark's tip, while the pointer rests on the mark, a line each: "Read from a figure: check it", and "2 parts unsure" - how many parts are still marked unsure (the dashed rings). How it was read is never said; where it came from is said in its menu (below).
-- **How it looks**: the mark of a 3D molecule's notes (WORKSPACE.md, *Notes*; `components/NotesMark3D`): the warning sign a compound set's table shows before a row to check, in the same accent colour, drawn by WebGL with the page and scaled with it - 18 page pixels square (`NOTES_SIGN_PX`; a bond is 48), its line growing with it so that its "!" reads - beside the top right corner of the structure's ink, its labels and all - 6 page pixels out, its top level with the ink's top (`figureNotePlaces`), so clear of a label at that corner, a nitrile's N; its words in the page's tip (`PageTip`), never under the drawing. It follows the structure as it is dragged, eased, as the magnification mark at that corner does; where the structure is shown magnified the two stand in one row, the sign first (WORKSPACE.md, *Magnified display*). It takes the pointer in a round a little wider than itself, as one of the page's regions: a set's port beside it is pressed first, never the mark, and an atom under it is the drawing's.
+- **How it looks**: the mark of a 3D molecule's notes (WORKSPACE.md, *Notes*; `components/NotesMark3D`): the warning sign a compound set's table shows before a row to check, in the same accent colour, drawn by WebGL with the page and scaled with it - 18 page pixels square (`NOTES_SIGN_PX`; a bond is 48), its line growing with it so that its "!" reads - at the top right of the structure's ink, its labels and all - its top level with the ink's top, 6 page pixels out from the furthest right the ink reaches beside it (`figureNotePlaces`, `noteCorner`), so clear of a label there, a nitrile's N, and not out in the corner of the ink's box where that is empty, where it read as under the drawing above; its words in the page's tip (`PageTip`), never under the drawing. It follows the structure as it is dragged, eased, as the magnification mark does; where the structure is shown magnified the two stand in one row, the sign first, by the same end of its ink (WORKSPACE.md, *Magnified display*). It takes the pointer in a round a little wider than itself, as one of the page's regions: a set's port beside it is pressed first, never the mark, and an atom under it is the drawing's. The frame of a set a chemist made, or of a PDF's compounds, stands a quarter of a bond past the mark, checked or not (`noteRoom`), so that a port at the mark's height does not lie on it.
 - **When it goes**: when no part of it is marked unsure any longer - each part's dashed ring goes as that part is changed - or when *Checked against the figure*, in the structure's menu (a right-click on the mark gives the same menu), says it was checked: one step to undo, kept with its atoms (`seen.checked`) and saved with the workspace; the mark fades over `DURATION.base`, as what leaves does, and the dashed rings of its parts with it - drawn only on what is not said to be checked, as they are counted (`readMarksShown`); they stay in the drawing, so undoing the check brings both back.
 - **Where it came from**: its mark's last line says "From <file>, p. <page>" - the grey ring's only line once none of it is unsure, or all of it is said to be checked. Its menu has the same words, greyed, over *Checked against the figure* (that item only while it is not said to be checked); the mark right-clicked opens the same menu.
 - **Joined to another**: a structure stays unchecked while any atom of it read from a figure is not said to be checked - a checked one bonded to an unchecked one leaves the unchecked one's mark - and its count of unsure parts, and where it was read from, are of the unchecked atoms.
@@ -2462,7 +2910,17 @@ mention a number, and the card.
   at, read as an atom bonded to the arrow - is passed over, and the word
   is the nearest other structure's (2026-11-20). It is the
   nearest structure's, and none where an arrow or a
-  "+" lies nearer it: a scheme's conditions ("2"), a step's number. A word
+  "+" lies nearer it: a scheme's conditions ("2"), a step's number. Nor is
+  a piece of a name set in another weight or as a word of its own (the 4
+  of a ligand's "L4", the 24 of "24l", the 1 of "1-dodecanethiol"), an
+  amount or an ordinal set with no space (5ml, 10mg, 3eq, 2nd; a 2h, set
+  plainly, may be hours, and is a number only where the figure names another
+  of its family, a 2a or a 2g, or its line says its R: `mayBeHours`), or a
+  table's row: plain numbers in a
+  column from 1 on, two or more, each with two words or more apart to its
+  right and no "=" among them (`tableRows`). A structure within 1.2 bonds
+  of one of twice its bonds or more is a piece of it, read apart, and takes
+  no number: it is the whole's, or nobody's (`piecesBeside`). A word
   much shorter than the figure's other words (under 0.7 of their usual
   height: a superscript, a footnote's mark) is none - their usual height
   measured of its words alone, not of a structure's atoms' labels set as
@@ -2494,7 +2952,9 @@ mention a number, and the card.
   for 12a, "1 01" for 101; never "12 h", "1 23 45", "3 80 °C"). A single
   capital letter, then the number, a comma and its yield or ratio, is a
   method's letter before it ("B 12, 80%": 12; "B 12" alone is none). None in
-  a title's line ("Scheme 3. Synthesis of 12", "Table 1", "entry 4"), after
+  a title's line ("Scheme 3. Synthesis of 12", "Table 1", "entry 4", or one
+  that says what is made, "Synthesis of X (6)": its number names the
+  product, wherever that is drawn), after
   a comma followed by a digit that is no yield or ratio ("2, 3", "10, 20
   nm"), before a ratio's colon ("1:1 d.r."), a yield alone ("85%"), two
   numbers ("12 (13)"), or a sentence ending in one in parentheses (more
@@ -2508,12 +2968,16 @@ mention a number, and the card.
   number they make (its primes not counted) are separate numbers; a formula's subscript is none, as above; and the words
   set on its line (middles within 0.3 of its height, gaps within one
   height) are read with it as one line, which must give the same number -
-  "see (1) then" gives none. Each structure then wishes for the numbers in
+  "see (1) then" gives none. Two captions side by side that each begin with
+  their number and say more ("10 R = Me", "11 R = Et") are lines of their
+  own, however near. Each structure then wishes for the numbers in
   its places, never one an arrow or a "+" lies nearer than the structure
   does: below it - the number's top from 0.3 of a bond inside the box's
   foot (a group hanging below) to 2.5 bonds below it, its middle within the
-  structure's breadth widened half a bond each side, the first or second
-  line of its word, and between the two no other structure and no line of
+  structure's breadth widened half a bond each side (for a number at the
+  head or the end of a line longer than the structure is wide, the line's
+  middle, within a bond of the structure's), the first or second line of its
+  word - or, alone on its line, after a name of up to three - and between the two no other structure and no line of
   another word at least 0.85 of the figure's usual line high (a bold
   number is set apart by its weight and passes); else level beside it, its
   middle within the structure's height, within a bond of its box and not
@@ -2535,7 +2999,16 @@ mention a number, and the card.
   structure's box, set plain, is an atom's locant - none - where that
   structure won another number and the inside one is shorter than 0.85 of
   it, or the won one's line is set (partly) bold; a bold number inside the
-  box stays, as one set under a hanging group is. Each structure read with
+  box stays where it stands in the room beside a hanging group, and is a
+  position's too where it lies on the structure's lines and the number won
+  stands under it, bold. Plain numbers inside one structure's box, two or
+  more, and a row of three plain numbers or more on a line, two or more of
+  them across one structure's breadth - a spectrum's positions, its axis -
+  are positions, and number nothing (`locantRows`). So is one plain number
+  alone, by a structure or inside its box and no higher than it has atoms,
+  where every other number of the figure's structures is set bold
+  (`maybePosition`); where nothing tells it from a compound's number, it is
+  taken as one. Each structure read with
   no number left takes the caption it won, unless the reading above gives
   that same number there to another structure.
 
@@ -2671,7 +3144,7 @@ mention a number, and the card.
   and the number drawn nowhere in it, it says so in words ("No drawing of
   this compound was found in this PDF."), never a guess. The picture
   dragged onto the canvas - pressed on the structure or on its caption -
-  puts the structure alone there, lifted from where it is drawn within the
+  puts the structure there, its number under it but nothing else of the picture, lifted from where it is drawn within the
   picture, as one dragged out of its
   figure is (*Structures picked from a PDF*: the same reading, its note and
   unsure marks) - where it was read whole; a structure not read whole is
@@ -2699,7 +3172,8 @@ Meno's other notices, says so: "Reading paper.pdf", "Page 12 of 40". It
 stays while the pages are read, said again in its place as each is, and
 is never let go between pages. Once they have been, it says how that
 ended - "All 40 pages read.", or "38 of 40 pages read; 2 pages could not
-be read." - for a notice's while, and goes: a page that could not be read
+be read."; of a PDF of one page, "1 page read." or "Its page could not be
+read." - for a notice's while, and goes: a page that could not be read
 is not said to be reading. Right-clicked, it goes, and is not said again
 until that reading ends. Nothing is drawn over the PDF itself, on the page
 or in the column (the maintainer's ruling): a mark there could be taken
@@ -2712,53 +3186,95 @@ Built in `utils/pdfReadingNotice`, told by `utils/compoundIndex`
 
 Every structure a PDF draws, numbered or not, in one set beside it: a row
 for each structure, with all its numbers and every place the PDF draws it -
-to check, to copy out, or to wire into a step (*Conformers*, *Remove duplicates*):
-the rows read with certainty from the set's own port, those to check
-from its *To check*.
+to check, to put on the page, to write as an SD file, to copy out, or to
+wire into a step (*Conformers*, *Remove duplicates*): the rows read with
+certainty from the set's own port, those to check from its *To check*.
 
 **How a chemist uses it.**
 
-- **Finding it.** The PDF's right-click menu on the page: *Compounds as a
-  set*, under *Write on it*.
+- **Finding it.** The PDF's right-click menu, on the page or in the column:
+  *Compounds as a set*.
 - **Doing it.** Chosen, a set named "Compounds of" the PDF's name is put
   beside the PDF, to its right and level with its top where that is clear,
-  and opened as a table in the column. The PDF's pages are then gone
+  and opened as a table in the column. It is seen beside the column,
+  whole across, and stays so as it gets wider with the compounds put in
+  it: the view eases along, or out as little as needed, until the chemist
+  presses, types or scrolls (`compoundSetFill` `shownAsFilled`). The PDF's pages are then gone
   through for their numbers at once, not waiting for the hands to rest,
   and the set fills as each page is read; the table's head says how far
   it is ("12 compounds · reading p. 4 of 9") while its pages are being
   read, and no more once none is: a page that could not be read is left,
-  not said to be reading. Chosen again, the same set is opened, any page
-  left gone through again, and filled on from where it was.
+  not said to be reading. A figure that is a picture gives no structure,
+  and the head says how many there are ("3 figures are pictures"), their
+  pages where the pointer rests on it. A shape drawn across the whole page
+  is a ground behind it, no figure; but one that reads as a structure from
+  edge to edge, of bonds each at most a tenth of its width - a chain of
+  forty carbons drawn in one line - is counted, and said as the pictures
+  are ("1 drawing as wide as the page left out"; `wideDrawings`). Chosen again, the same set is
+  opened, any page left gone through again, and filled on from where it
+  was. On the page, too, its structures lie in the PDF's order, by page and
+  then down and across it, row by row and each row from the left, in
+  whatever order the pages were read. Two drawings are of one row where
+  they share most of the height of the less tall one, whichever begins higher
+  (`utils/downAndAcross`, the one rule for the set on the page, its table
+  and the PDF's numbers wherever they are listed). One found
+  later on an earlier page goes in at its place, those after it moving on.
+  Once a person has a layout of their own there - a structure moved, taken
+  out, put in, drawn to another size, words set among them, or more asked
+  for of a conversation - what the set holds stays where it lies, and new
+  ones come under it, in that order (`utils/compoundSetPage`
+  `compoundsFilled`).
 - **Seeing it.** One row for each structure (the maintainer's ruling):
   - its numbers as the PDF prints them - each its caption's own picture,
-    drawn from the PDF, never a number Meno writes;
+    drawn from the PDF, never a number Meno writes. Its letters are as tall
+    as the table's own, however large the PDF sets them (lib/pdf/text
+    `lettersTall`: their size, not the caption's height, which may be
+    several lines); where the PDF's words cannot be read, the picture has
+    the size it is printed at, or up to one and a half times that;
   - its drawing as it is on the page, which can be edited there;
   - its SMILES as Meno writes it from the drawing (*A structures set as a
-    table*, docs/WORKFLOWS.md);
+    table*, docs/WORKFLOWS.md); its tip says where the drawing states
+    stereo that the SMILES does not write;
   - the pages that draw it: "p. 3 · also p. 7".
 
   A number, or a page, pressed shows that place in the PDF in the column,
   marked a moment, as a compound's card does. The table opens in number
   order, as a reader orders numbers - 2 before 10, 4a before 4b before 5,
   a row by the first of its numbers in that order - with the rows that
-  have no number after the rest, in the PDF's order: by page, then top
-  down and left to right (`COMPOUND_ORDER`, the one place that sets it). A column's name pressed - *Number*, *SMILES* or *Source* - puts the
+  have no number after the rest, in the PDF's order: by page, then row by
+  row down it, each from the left (`COMPOUND_ORDER`, the one place that sets it). A column's name pressed - *Number*, *SMILES* or *Source* - puts the
   rows in its order, up, and pressed again, down, with the chevron the
   structures table shows (`workflow/compoundOrder`, by that table's
-  `sortedRows`); *Source* goes by page, then by place on the page, top
-  down and then left to right; the drawing's column is a picture, not
+  `sortedRows`); *Source* goes in the PDF's order; the drawing's column is a picture, not
   ordered by. A row to check has the warning sign before its numbers,
   wherever it stands, and why only while the pointer rests on the sign: a
   number the PDF sets under two different structures, a number whose
   caption names another number with it ("4a,b": its picture the whole
-  line), or a part of the drawing Meno did not read with certainty (its
-  mark on the page says which). There are no groups and no lines over
+  line), a group filled in from what the PDF says of the number (*Its
+  groups filled in*, below), or a part of the drawing Meno did not read
+  with certainty (its mark on the page says which). There are no groups and no lines over
   them; the table's head counts the compounds alone ("8 compounds"), the
-  signs saying which to check. Rows are chosen as in any of the column's
-  tables, and *Copy* puts those chosen - *Copy all* where none is - on the
-  clipboard as text, in the table's order, a line each under a line naming
-  the columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs
-  between.
+  signs saying which to check.
+- **Sending rows on.** Rows are chosen as in any of the column's tables,
+  and go on in the table's order, whichever column it is ordered by:
+  - *Put on the page* copies those chosen to a set of their own, named
+    "From" and this set's name, beside it where that is clear, and shows
+    it. Each row is drawn as it is here, and keeps its numbers, its pages
+    and why it is to check, so the new set opens as the same table, with
+    the same two ports. It is a set of copies: an edit in one is not in
+    the other, and nothing the PDF's reading finds later comes into it.
+    Words tied to a structure on the page stay with the one they are on.
+  - *Export...* writes those chosen - *Export all...* where none is - in
+    Export's own card, under the button (`components/cardBeside`), an SD
+    file suggested: a record each, as drawn, with its numbers, its
+    pages, the PDF's name and why it is to check (docs/FILE-IO.md, *An
+    SD file of a PDF's compounds*).
+  - *Copy* puts those chosen - *Copy all* where none is - on the clipboard
+    as text, a line each under a line naming the columns: number, SMILES
+    and page ("1, 1'", "CCO", "3, 7"), tabs between - and, where the
+    drawing of any of them states stereo that its SMILES does not write, a
+    column that says which, *stereo in the drawing*, as a structures set's
+    table has it.
 - **Wiring it on.** The set gives from two ports on its right side: its
   own, half way down, gives the rows that need no check, and *To check*,
   a port's step below and named so, the rows with the warning sign - by
@@ -2770,12 +3286,55 @@ from its *To check*.
   *Checked against the figure*, which answers it whole, its number's
   doubt too. The steps wired on say *Changed · run again*.
   docs/WORKFLOWS.md, *A set that sets aside what is unsure*.
+- **Asked beside To check** (`workflow/rowsAsked`). A card stands beside
+  that exit while it gives any row, folded to its head: *Compare with the
+  PDF*, "3 of 40 structures to check". It opens only as it is pressed, and
+  then asks of one row at a time, *Earlier* and *Later* going on to the
+  others; a new one never opens it. One answered gives way to the next in its
+  place: the card goes from the one's height straight to the other's. It is
+  the card a workflow's step asks by (docs/WORKFLOWS.md, *A step that asks*;
+  components/QuestionCard2D), with the page's own figure over each question.
+  - *The figure* (`workflow/figureAsked`, components/CardFigure2D) is drawn
+    from the PDF, the number under it with it, its letters 13 page pixels
+    tall where there is room and never under 8 - as large as they are read
+    from the card. One too large for that is shown round the part in doubt,
+    as much of it as fits. Drawn again finer as the page is zoomed into; a
+    PDF taken off the page has none.
+  - *A structure read with a doubt*: its drawing, the part in doubt lit, why
+    in the words of its mark, and *Checked against the figure*, the same
+    edit as that line of its menu. Its only answer, it is a button on the
+    row at once, with nothing to open first (`workflow/askedCard`
+    `soleAnswer`), as any question's is that has one answer alone.
+  - *One number under two structures* is one question for both rows, *Which
+    structure is 3?*, the two figures and the two drawings called *This one*
+    and *That one*, and *Both* (of three, *All of them*). The one chosen has
+    the number, and the other keeps its structure and its place without it
+    (`CompoundSource.was`): neither is to check for the number any more. It
+    is the chemist's word, so the PDF read on, or its pages gone through
+    again, does not change it, and the doubt is not asked again
+    (`CompoundSource.checked`). A row in doubt for its drawing too is asked
+    about that after.
+  - *Handed to a conversation*, at the card's foot once it is open, to one
+    whose frame holds the set: it reads the questions, looks at the figures
+    where the PDF lies in its frame too, and proposes answers, each kept or
+    discarded under its row (docs/CONVERSATIONS.md, *A PDF's rows to check*).
+  - *Put right by hand*, a row is no longer one to check, so nothing is
+    asked of it: the questions are worked out from the page as it is, and
+    kept nowhere. No line answers all at once: each is compared by itself.
+  - An answer is one step to undo. What is put on the page keeps clear of the
+    card, folded (`workflow/place`). A file that holds an answered number
+    opens in a Meno before this with the other structure unnumbered, and is
+    to be checked there as before.
 - **Undoing it.** Making the set is one step: *Undo* takes it away,
   rows and all; *Redo* brings it back filled. What the reading finds is
   learnt of the PDF, not done by the chemist, and comes in as a step's
-  results do, with no undo step of its own. A row taken out of the set
-  (deleted, or dragged out) is not put back while the workspace is open;
-  an edited row keeps the chemist's drawing and only gains places.
+  results do, with no undo step of its own; each entry has its lasting id
+  as it comes in. A row taken out of the set
+  (deleted, or dragged out) is not put back, the workspace saved and
+  opened again included - until the set is emptied and asked for again,
+  which fills it anew, or a conversation is asked for that number. An
+  edited row keeps the chemist's drawing and only gains places. *Put on
+  the page* is one step too.
 - **Asked of a conversation.** A conversation that may propose changes puts
   the compounds it names by their numbers in the same set - or one made as
   this one is - as one step that waits for *Keep* or *Discard*, the PDF's
@@ -2802,16 +3361,109 @@ from its *To check*.
 - **One number under two different structures** is two rows, each marked
   to check, naming the other's page.
 - **A family's generic drawing** - one with an R group or Ar - gives a row
-  for each number set under it ("4a, R = Me", "4b, R = Cl"), the same
-  drawing on each (the maintainer's ruling). A number that stands for its
-  family alone ("5" under it, *A compound's number*) gives a row for each
-  member the PDF's text names that has no drawing of its own ("compounds
-  5a and 5b"), else a row for the number itself - only once every page is
-  read, as a compound's card waits for it.
+  for each number set under it ("4a, R = Me", "4b, R = Cl"), its groups
+  filled in where the PDF states them (below), else the drawing as it is
+  (the maintainer's ruling). A number that stands for its family alone
+  ("5" under it, *A compound's number*) gives a row for each member the
+  PDF's text names that has no drawing of its own ("compounds 5a and 5b"),
+  else a row for the number itself - only once every page is read, as a
+  compound's card waits for it.
+- **Its groups filled in** (the maintainer's ruling). Where the PDF says
+  what a number's R is, its row is that compound's own structure: the
+  family's drawing with the group in the R's place, every other atom and
+  bond where the figure has it. So it goes on as any compound does - into
+  *Conformers*, into an SD file. It is always a row to check: the sign
+  says "To check: R = Me filled in (p. 3)", the page being the one that
+  says so, and the group has the dashed ring of a part not read with
+  certainty, until it is said to be checked or the group is changed.
+  - *Where it is said.* First the number's own line under the drawing
+    ("4a, R = Me", "4a (R1 = OMe, R2 = H), 85%"): its row comes filled in
+    as its page is read. Where that line says none, the rest of the PDF,
+    once every page has been gone through - the row waits till then,
+    rather than change: just after the number in the text ("Nitriles 5a
+    (R = OMe) and 5b (R = CF3)"), or in a table with a column headed by
+    the group's name (R, R1, R', Ar, X) and one of the compounds' numbers,
+    row by row. An *Entry* column's numbers are no compounds'.
+  - *What is filled in.* One group, whole, as a label typed on an atom is
+    read (Me, t-Bu, CO2Me, 4-MeOC6H4), or an element with its hydrogens
+    (H, Cl, OH, NH2, the O or NH of an X in a ring) where the bonds there
+    are as many as it has. Every place in the drawing with a group stated
+    is filled in by its name, in a label too: OR, SR, NHR, CO2R, RO.
+  - *What is never guessed.* A value that is no one group ("alkyl"), or a
+    list of several ("R = Me, Et"); a place with no group stated, the
+    others then left too - never half a structure; two places of the PDF
+    that disagree. The row is the family's drawing then, its R and all.
+  - *One with the same structure.* A compound filled in and one the PDF
+    draws whole are one row where their structures are the same, shown as
+    it is drawn whole. If the whole drawing has another number, the number
+    that was filled in is to check: "4a with R = Me filled in (p. 3)".
 - **Not made a row**: a structure in a figure that is a picture (numbers
   read from pictures are not taken, nor are their structures), and a
   structure that could not be read - a numbered one counted in the
   table's head, its pages on hover.
+
+**A paper and its supporting information.** Two PDFs or more, selected
+together, give one set (the maintainer's ruling): the structures and their
+numbers are often in the one, the data under those numbers in the other.
+
+- *Asked for* by *Compounds as a set* on the selection's right-click menu,
+  over *Combine into one PDF*. The PDFs are taken in the order they are read
+  on the page, and read one after another, the head naming the one being
+  read ("reading p. 4 of 30 of SI.pdf"). The set is named by them:
+  "Compounds of paper.pdf and SI.pdf", of three "Compounds of paper.pdf and
+  2 more PDFs". Where one of them has a set, the others are added to that
+  set, one step, its name following unless it was changed; a set filled from
+  just these PDFs is opened again. Of one PDF, its own set is opened before
+  one it shares.
+- *One compound, one row*: the same structure under the same number, in
+  whichever PDFs, with every place. The same structure under another number
+  in another PDF is another row, and each is to check, saying so: "the same
+  structure is also S3 (SI.pdf, p. 7)"; *Remove duplicates* takes them for
+  one. A structure drawn with no number is on that structure's row where
+  there is one alone, else on a row of its own.
+- *One number, two structures* is two rows, both to check, each saying which
+  PDF has the other: "3 also numbers a different structure (SI.pdf, p. 5)".
+  A number in a supporting information is not always the paper's.
+- *A number with no structure* in one PDF, set by a structure in another, is
+  on that row: the page that first names it is one of the row's places. On
+  none where two rows have the number, nor where the PDF sets the number by
+  a drawing of its own that could not be read. Named surely, as a compound's
+  number in the text is (*A compound's number*), and not just after a year,
+  where a bold number is a journal's volume, nor where it counts something
+  else ("Step 1", "General procedure 2", "Page 3") or is a piece of another
+  number ("3.1", "7.26"). One that begins a line as a heading's does ("2.
+  General"), or ends or begins a page's first or last line, may be a
+  heading's or the page's own: it is taken only where nothing names the
+  number more surely, and is to check, saying so.
+- *Numbers written otherwise*: spaces, primes and dashes aside, a number is
+  the same only where it is the same whole. "12 a" with both bold is 12a;
+  where it may be 12 and the word "a", it is neither. S12 is never 12, nor
+  12A 12a.
+- *Groups filled in* are each PDF's own: a family's drawing is filled in from
+  what its own PDF says, the PDF named with the page. A compound filled in
+  in one and drawn whole under that number in another is shown as drawn
+  whole, and is not to check.
+- *What waits*: a row that a page still to be read may join to another PDF's,
+  or draw whole, comes once every page has been gone through, so no row
+  comes twice. The rows are the same whichever order the PDFs are in, and
+  whether they are added one at a time or all together: a drawing with no
+  number leaves a number's row where a PDF added since gives its structure
+  another, a place only named goes where one sets the number under another
+  structure, and a group filled in is no longer to check where one draws the
+  compound whole. One difference is left: two rows of one structure under two
+  numbers, which a PDF added since sets under both, stay two, since a drawing
+  on the page is never taken off it; both are to check, "another row of this
+  set has the same places".
+- *Which PDF*: in the table's *Source*, each PDF's name, shortened where it is
+  long, before its pages; a page pressed shows that PDF there. *Source*
+  orders by PDF, then by page. *Copy* has a column more, *PDF*, and an SD
+  file names each PDF with its pages. A set of one PDF's rows says pages
+  alone, as before.
+- *Undoing it*: the set's making, or the PDFs added to it, is one step; the
+  rows an added PDF gave go with it.
+- *A PDF taken off the page*: its rows stay, their places said to be of "a PDF
+  no longer on the page", and a number it sets still counts, so the other
+  PDF's row stays to check.
 
 **Where its rows are kept.** Each row is a structure on the page, a member
 of the set; the record it carries (*A structure drawn's record*,
@@ -2821,29 +3473,50 @@ structure's box, its caption's, its number, the place the text names a
 family's member, and why it is to be checked. They are saved with the
 workspace and read back as data, a source whose region does not read left
 out and counted; two rows joined by an edit keep both's sources. The set
-is told as the PDF's by these sources - no field of its own.
+itself says which PDFs it is filled from and every place a row was put
+from (`WorkflowSet.compounds`), so that a row taken out stays out; a set
+of a workspace saved before it said so is told as the PDF's by its rows'
+sources, and says it from the next filling on. A set of rows put on the
+page says it is filled from none.
 
 **How it is built.** `utils/compoundIndex` (the PDF's index of its
 numbers, which now says when it grows, how far through its pages it is
 and whether it is going through them now, and which figures were
-pictures), `utils/compoundSet` (the rows, pure),
+pictures), `utils/compoundSet` (the rows, pure), `utils/statedGroups` (what a page
+states of a number's groups, and a drawing with them filled in, pure),
 `utils/compoundSetPage` (the set on the page, filled), `utils/compoundSetFill`
 (the menu's command, and the filling as the index grows),
-`workflow/CompoundSetTableBody` (the table), `utils/rowCheck` (which
-rows are to check, for the table's sign and the *To check* port alike;
+`utils/compoundsJoined` (several PDFs' rows as one set's, and the numbers a
+text surely names, pure),
+`workflow/CompoundSetTableBody` (the table), `utils/compoundSetPage`
+`chosenAsSet` (*Put on the page*), `utils/compoundsExported` and
+`utils/compoundItems` (what *Export...* writes), `workflow/rowsAsked` and
+`workflow/figureAsked` (what is asked beside *To check*, and the figure
+beside it, pure), `utils/rowCheck` (which rows are to check, for the
+table's sign, the *To check* port and that card alike;
 the ports' rows: flow `wiredMembers`). The known answers are read
 from a PDF made of Meno's own drawings by the figure script
 (scripts/figure), printed with its words kept as words, and read by the
-app's PDF reader (`utils/compoundSetPdf.test.ts`).
+app's PDF reader (`utils/compoundSetPdf.test.ts`); the SD file written
+from its rows is read back atom by atom, by Meno's reader and by one that
+knows only a record's columns (`utils/compoundsSent.test.ts`).
 
-**Not yet.** The column's own PDF menu does not offer it - the page's
-does. A family's generic drawing goes into a step as drawn, its R group
-and all, so *Conformers* cannot make it in 3D. Each figure is read as the
+**Not yet.** Of several PDFs: a family drawn in the one whose groups only
+the other states keeps its R, and a member drawn whole in the other is a
+second row under that number, both to check; two rows already in a set that a
+PDF added since shows to be one compound stay two, both to check. A family's generic drawing whose groups are not filled in goes
+into a step as drawn, its R group and all, so *Conformers* cannot make it
+in 3D. Not filled in: a place written NR2, whose 2 may be how many; a group
+with two bonds that is no element (NMe, CMe2 at an X); a number that shares
+its line with another ("4a,b"); a group named before its number ("the
+methyl ester 4a", "R = Me (4a)"); a table set in two halves side by side.
+A set filled by an earlier Meno keeps its rows' drawings: emptied and asked
+for again, it is filled anew. Each figure is read as the
 column reads it, when the hands rest: a set asked for while the chemist
 goes on working fills a little later. The set grows downward as rows come,
-and may come to lie over what is under it. The rows a chemist took out are
-remembered while the workspace is open: chosen again after it is opened
-anew, the menu's command puts them back.
+and may come to lie over what is under it. A row put from a drawing that
+is read otherwise later - its box another - is a place not seen before,
+and comes in again even if it was taken out.
 
 ### A picture read (part B, built 2026-10-11)
 
@@ -2986,10 +3659,9 @@ drawn beside its figure and tied to it.
 - **Annotating a PDF** (highlights, notes on its pages). Notes go on the
   page beside it instead.
 - **Opening a PDF from the web**, by its address or its DOI.
-- **A repeat unit's count read** (2026-11-05): a unit in brackets,
-  counted, is marked as not read (*A figure read*, *Marked as unsure*),
-  never expanded. Reading it - the unit written out as many times as its
-  count says, or a polymer's held as one - comes after.
+- **A polymer's repeat unit read** from a figure, its count an n: it is
+  marked as not read (*A figure read*, *Marked as unsure*). One counted
+  with a whole number is read, written out so many times.
 
 ## Questions
 

@@ -14,6 +14,7 @@ import { useEditor, useEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { useLitShade } from "./litShade";
 import { POINTED_SHADE } from "./selectionShade";
 import SelectionShade2D from "./SelectionShade2D";
 
@@ -50,6 +51,8 @@ export default function AskCard2D() {
     return { atoms, bonds: model.bonds.filter((b) => of.has(b.a) && of.has(b.b)) };
   }, [asked, model, drawn.atoms]);
   const lit = useMemo(() => ({ atoms: new Set(shown.atoms.map((a) => a.id)), bonds: new Set(shown.bonds.map((b) => b.id)) }), [shown]);
+  // (and as small and as strong as it is drawn, leaving the page with it: components/litShade)
+  const { shown: shaded, atoms, bonds, ...going } = useLitShade(shown, lit);
   const box = useMemo(() => (asked ? structureBox(shown, asked.atoms, style) : null), [asked, shown, style]);
 
   // (none of it left - undone, taken away: answered none)
@@ -107,7 +110,7 @@ export default function AskCard2D() {
   useEffect(() => invalidate(), [drawnCards, invalidate]);
   return (
     <>
-      <SelectionShade2D shown={shown} atoms={lit.atoms} bonds={lit.bonds} color={POINTED_SHADE} />
+      <SelectionShade2D shown={shaded} atoms={atoms} bonds={bonds} color={POINTED_SHADE} {...going} />
       <PageLayer shapes={drawnCards.flatMap((c) => c.shapes)} texts={drawnCards.flatMap((c) => c.texts)} regions={regions} on={on} order={RAISED_ORDER} />
     </>
   );

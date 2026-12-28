@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type * as THREE from "three";
+import { KEPT_ON_LEAVING } from "../../../controls/keptOnLeaving";
 import PageHtml from "../components/PageHtml";
 import { useEasedValues } from "./faded";
 import { caretPx, fieldParts, indexAt, pressAt } from "./field";
@@ -166,6 +167,7 @@ export default function PageField({
             defaultValue={initial}
             spellCheck={false}
             autoComplete="off"
+            {...KEPT_ON_LEAVING}
             style={style}
             onInput={(e) => {
               // (what an input method composed, put in: composing no more)

@@ -116,7 +116,7 @@ Resume-Steps
 
 Step choose Shortcut -Text "A"
 Step right-click RightClick -At (Point 820 830)
-Step render Click -At (Part MenuItem "Render…")
+Step render Click -At (Part MenuItem "Render$($Sign.Ellipsis)")
 Start-Sleep -Seconds 2
 Rest-Pointer
 Step eevee Click -At (Part RadioButton "EEVEE: drawn in real time")

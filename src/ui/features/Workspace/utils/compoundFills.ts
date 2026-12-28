@@ -8,13 +8,42 @@ import { create } from "zustand";
 
 /**
  * How a set of a PDF's compounds stands as it fills: its PDF; how many pages have been read, of how many, and whether they are being
- * read now; how many numbered structures could not be read, and on which pages.
+ * read now; how many numbered structures could not be read, and on which pages; and the page of each figure read that is a picture,
+ * whose structures are not taken.
  */
-export type CompoundFill = { sha256: string; pdf: number; read: number; of: number; reading: boolean; unread: { label: string; page: number }[] };
+export type PdfFill = { sha256: string; pdf: number; read: number; of: number; reading: boolean; unread: { label: string; page: number }[]; pictures: number[]; /** The pages of the drawings left out as wide as their page, one for each. */ wide?: number[]; name?: string };
+/** How a set stands as it fills: how its PDF does - or, of one filled from several, how the first of them does, and the `rest` in their order, each by its `name`. */
+export type CompoundFill = PdfFill & { rest?: PdfFill[] };
 
-/** What a set's table head says of its PDF being read: the page it is on, while its pages are being read - nothing once none is left to read, a page that could not be read included. */
-export const fillReading = (fill: CompoundFill | undefined): string | null =>
-  fill?.reading && fill.read < fill.of ? `reading p. ${Math.min(fill.read + 1, fill.of)} of ${fill.of}` : null;
+/** How each of a set's PDFs stands as it fills - of those it is filled from (`pdfs`) where that is said: one undone from it is no longer said of. */
+export const fillParts = (fill: CompoundFill | undefined, pdfs?: readonly string[]): PdfFill[] => {
+  if (!fill) return [];
+  const all = [fill, ...(fill.rest ?? [])];
+  return fill.rest && pdfs ? all.filter((p) => pdfs.includes(p.sha256)) : all;
+};
+
+/** Pages said of a PDF among several by its name: "SI.pdf, p. 2, p. 5" - of the only one, the pages alone. */
+export const inPdf = (part: PdfFill, said: string, parts: readonly PdfFill[]): string => (parts.length > 1 && part.name ? `${part.name}, ${said}` : said);
+
+/** What a set's table head says of its PDF being read: the page it is on, while its pages are being read - nothing once none is left to read, a page that could not be read included. Of several, the one being read, by its name. */
+export function fillReading(fill: CompoundFill | undefined, pdfs?: readonly string[]): string | null {
+  const parts = fillParts(fill, pdfs);
+  const now = parts.find((p) => p.reading && p.read < p.of);
+  return now ? `reading p. ${Math.min(now.read + 1, now.of)} of ${now.of}${parts.length > 1 && now.name ? ` of ${now.name}` : ""}` : null;
+}
+
+/** What a set's table head says of what gives none of its structures, `pagesOf` each PDF - and, resting on it, their pages: nothing where there is none. */
+function fillLeft(fill: CompoundFill | undefined, pdfs: readonly string[] | undefined, pagesOf: (p: PdfFill) => readonly number[], [one, more]: [string, string]): { said: string; pages: string } | null {
+  const parts = fillParts(fill, pdfs);
+  const n = parts.reduce((all, p) => all + pagesOf(p).length, 0);
+  if (!n) return null;
+  return { said: `${n.toLocaleString("en-US")} ${n === 1 ? one : more}`, pages: parts.flatMap((part) => (pagesOf(part).length ? [inPdf(part, [...new Set(pagesOf(part).map((p) => `p. ${p + 1}`))].join(", "), parts)] : [])).join("; ") };
+}
+
+/** Of the figures that are pictures (`fillLeft`). */
+export const fillPictures = (fill: CompoundFill | undefined, pdfs?: readonly string[]) => fillLeft(fill, pdfs, (p) => p.pictures, ["figure is a picture", "figures are pictures"]);
+/** Of the drawings as wide as their page, left out (`fillLeft`). */
+export const fillWide = (fill: CompoundFill | undefined, pdfs?: readonly string[]) => fillLeft(fill, pdfs, (p) => p.wide ?? [], ["drawing as wide as the page left out", "drawings as wide as the page left out"]);
 
 /** Each set of a PDF's compounds filling - or filled - this session, by its workspace and id (`fillKey`). */
 export const useCompoundFills = create<{ fills: Record<string, CompoundFill> }>(() => ({ fills: {} }));

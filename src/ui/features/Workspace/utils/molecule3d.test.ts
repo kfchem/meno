@@ -43,6 +43,7 @@ import {
   spotFollowed,
   fadeStep,
   type LabelFade,
+  VALUE_OFF_PX,
   valueSpots,
   VALUE_SLACK_PX,
   type SpotAbout,
@@ -123,6 +124,10 @@ describe("a molecule in 3D as it is drawn", () => {
     expect(moleculeSays(m, solid, "primary", { drawingChanged: true })).toEqual({ warnings: ["Its drawing has changed", "No H in file"], info: [] });
     const edited: Molecule3D = { ...m, edited: { from: "opt.log" } };
     expect(moleculeSays(edited, solid, "primary")).toEqual({ warnings: ["No H in file"], info: ["Edited from opt.log"] });
+    // (orders read with a charge its file does not give: under what they are read for, and only there)
+    const offered = ["Read with charge -1: the file gives none."];
+    expect(moleculeSays({ ...m, bondOrders: "unknown" }, solid, "primary", { offered }).warnings).toEqual(["No H in file", "Bond orders unknown", ...offered]);
+    expect(moleculeSays(m, solid, "primary", { offered }).warnings).toEqual(["No H in file"]);
     const both = moleculeSays(edited, solid, "primary", { drawingChanged: true });
     expect(noticeOf(both.warnings, both.info)).toEqual({ sign: NOTES_SIGN, words: "Its drawing has changed\nNo H in file\nEdited from opt.log" });
     // (nothing wrong, only what it was edited from: the grey ring)
@@ -571,6 +576,9 @@ describe("a biopolymer's molecule in 3D, its chains as ribbons", () => {
     const marks = pictureMarks(chain(), STYLE_3D);
     expect(marks.length).toBeGreaterThan(2);
     expect(marks.every((x) => x.kind === "stick")).toBe(true);
+    // (and in the colour its chain is given)
+    const blue = pictureMarks({ ...chain(), chainsDrawn: { primary: { chains: [{ chain: chain().biopolymer!.residues[0].chain, colour: "#0072b2" }] } } }, STYLE_3D);
+    expect(new Set(blue.map((x) => x.color.toLowerCase()))).toEqual(new Set(["#0072b2"]));
   });
 });
 
@@ -693,7 +701,7 @@ describe("coveredLength", () => {
 
 describe("the shares a conformer set's chip shows", () => {
   const frame = [0, 0, 0];
-  const set = { atoms: [], frames: [frame], energies: [-0.5, -0.5], degeneracies: [1, 3], conformerSet: true };
+  const set = { atoms: [], frames: [frame], energies: [-0.5, -0.5], degeneracies: [1, 3], countsFrom: "search" as const, conformerSet: true };
   it("are by Boltzmann where none were worked out - each counted as often as its search found it - or those a Populations step worked out", () => {
     // (two of one energy, the second found three times: 1 and 3 of 4)
     expect(sharesOf(set)).toEqual([0.25, 0.75]);
@@ -794,6 +802,16 @@ describe("a molecule's bonds frame by frame", () => {
     expect(fb.bonds.length).toBeGreaterThan(bonds.length);
     expect(fb.present.some((p) => p.includes(0))).toBe(true);
     expect(bondsAt(m, 0)[0].order).toBe(2);
+  });
+
+  it("are a metal's to what binds it in every frame: a calcium passing from both O of a carboxylate to one, never its carbon", () => {
+    const acetate = [2.226, 1.093, 0, 2.226, -1.093, 0, 2.832, 0, 0, 4.352, 0, 0];
+    const at = (y: number) => [0, y, 0, ...acetate];
+    const [first, ...frames] = [at(0), at(0.6), at(0.75)];
+    const atoms = ["Ca", "O", "O", "C", "C"].map((el, i) => ({ el, x: first[3 * i], y: first[3 * i + 1], z: first[3 * i + 2] }));
+    const m = { atoms, bonds: bondsByDistance(atoms), frames, bondsFrom: "distance" as const };
+    const ofCalcium = (f: number) => bondsAt(m, f).filter((b) => b.a1 === 0).map((b) => b.a2);
+    expect([0, 1, 2].map(ofCalcium)).toEqual([[1, 2], [1, 2], [1]]);
   });
 
   it("are its bonds, in every frame, where its file gave them", () => {
@@ -905,6 +923,54 @@ describe("measurements' values close together on the screen", () => {
       { o: { x: 2 * half.x + VALUE_SLACK_PX + 1, y: 0 }, half, way: { x: 0, y: 1 }, was: off },
     ]);
     expect(clear[1].r).toBe(0);
+  });
+
+  describe("on a forming bond's stick", () => {
+    // (a level stick from 0 to 200 at y 0, 6 thick; a value 44 by 18 on its middle; y down)
+    const on = (others: { x: number; y: number; r: number }[], over: { was?: SpotAbout; r?: number; o?: { x: number; y: number } } = {}) => ({
+      o: over.o ?? { x: 100, y: 0 },
+      half,
+      way: { x: 0, y: 200 },
+      ...(over.was ? { was: over.was } : {}),
+      stick: { r: 3, ends: [{ x: 0, y: 0, r: over.r ?? 10 }, { x: 200, y: 0, r: over.r ?? 10 }] as const, others },
+    });
+    const up = (s: SpotAbout) => Math.sign(-Math.sin(s.a));
+
+    it("stand beside it, on the side with more room, their way off where there is as much on both", () => {
+      const [spot] = valueSpots([on([])]);
+      expect([spot.a, spot.r]).toEqual([Math.PI / 2, expect.closeTo(3 + VALUE_OFF_PX + half.y, 9)]);
+      expect(up(valueSpots([on([{ x: 100, y: 40, r: 10 }])])[0])).toBe(1);
+      expect(up(valueSpots([on([{ x: 100, y: -40, r: 10 }])])[0])).toBe(-1);
+      expect(up(valueSpots([on([{ x: 100, y: 40, r: 10 }, { x: 100, y: -41, r: 25 }])])[0])).toBe(-1);
+    });
+
+    it("keep the side they are on until the other has more room by the slack: a view turning does not throw them from side to side", () => {
+      const both = (more: number) => [{ x: 100, y: 40, r: 5 }, { x: 100, y: -40 - more, r: 5 }];
+      const below = { a: Math.PI / 2, r: 15 };
+      const above = { a: -Math.PI / 2, r: 15 };
+      expect(up(valueSpots([on(both(VALUE_SLACK_PX - 0.5), { was: below })])[0])).toBe(-1);
+      expect(up(valueSpots([on(both(VALUE_SLACK_PX + 0.5), { was: below })])[0])).toBe(1);
+      expect(up(valueSpots([on(both(-VALUE_SLACK_PX + 0.5), { was: above })])[0])).toBe(1);
+      expect(up(valueSpots([on(both(-VALUE_SLACK_PX - 0.5), { was: above })])[0])).toBe(-1);
+    });
+
+    it("stand further off where the balls at its ends are in their way", () => {
+      // (balls of 90 at 0 and 200, the box from 78 to 122: its near edge at the height of each ball 78 out from its middle)
+      const [spot] = valueSpots([on([], { r: 90 })]);
+      expect(spot.r - half.y).toBeCloseTo(Math.sqrt(90 ** 2 - 78 ** 2), 6);
+    });
+
+    it("go to the other side where a value before them is on the roomier one, and off it where both are taken", () => {
+      const before = (y: number) => ({ o: { x: 100, y }, half, way: { x: 0, y: 1 } });
+      const room = [{ x: 100, y: 60, r: 10 }];
+      expect(up(valueSpots([before(-20), on(room)])[1])).toBe(-1);
+      const values = [before(-20), before(20), on(room)];
+      const spots = valueSpots(values);
+      const at = place(values[2], spots[2]);
+      expect(spots.slice(0, 2).map((s) => s.r)).toEqual([0, 0]);
+      for (const k of [0, 1]) expect(apart(at, place(values[k], spots[k]))).toBe(true);
+      expect(Math.abs(at.y)).toBeGreaterThan(half.y + 3);
+    });
   });
 
   it("keep apart by page lengths: the page drawn twice as large, the same values twice as large stand off twice as far", () => {

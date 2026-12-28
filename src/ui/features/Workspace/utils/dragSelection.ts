@@ -1,17 +1,25 @@
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { setMembers } from "../workflow/entries";
-import { selectionScheme, wordsLeft } from "./selectionScheme";
+import { arrowsAlone, selectionScheme, wordsLeft } from "./selectionScheme";
 import { guideMove, type Held } from "./guiding";
 import { shapePlace, type MarkPlaces } from "../document";
+import { arrowDrop } from "./arrowDrop";
 import { spreadSheets } from "../../../../lib/pdf/layout";
 import { strokeMoved } from "../../../../lib/chem/ink";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings, snapToCycles } from "./cycles";
 import { atomsTaken } from "./selection";
+import { dragSelectedGroup } from "./dragAtom";
+import { newmanTurnable } from "./newmanTurn";
+import { carriedWith, wholeGroup } from "../projections/extend";
+import { selectedOf } from "../store/slices/selectionSlice";
+import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 import { partTaken } from "./partTaken";
+import { freeSelected } from "./orbitals";
 import { MOV_PX } from "../constants";
 import { marksMoved, marksShown } from "./markPlaces";
+import { wholesOf } from "./superposition3d";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { DURATION, easeOut } from "../../../theme/motion";
 
@@ -34,6 +42,13 @@ export const selectionOf = (st: EditorState): Selection => Object.fromEntries(SE
 
 /** How long what goes back where it began, or comes on under the pointer, takes, in ms: as long as the drawing takes to go anywhere (components/DrawnLayout `GLIDE_MS`). */
 export const PUT_BACK_MS = DURATION.move * 1000;
+
+/** The first atom of the group of a chair, a Haworth ring or a Newman pair that is all there is selected, and can go to a place of its own there; else none. */
+function groupHeld(st: EditorState): number | null {
+  if (selectedOf({ ...st, sel: { atoms: new Set(), bonds: new Set() } }).any) return null;
+  const first = wholeGroup(st.model, atomsTaken(st.model, st.sel));
+  return first != null && (carriedWith(st.model, first) || newmanTurnable(st.model, first)) ? first : null;
+}
 
 /**
  * The selection dragged, from the press at `from` (on the screen): moved by
@@ -69,6 +84,10 @@ export const PUT_BACK_MS = DURATION.move * 1000;
  * taken over by the copy key (utils/dragCopy `copyTakesOver`): how far it had
  * gone (`at`), from where this drag goes on, and the selection before it
  * (`was`), put back should it be let go of.
+ *
+ * A group of a projection selected whole, and nothing else - an ethyl on a
+ * chair - is dragged as by its first atom, from place to place of its ring
+ * atom (`groupHeld`; ./dragAtom), whichever of it is pressed.
  */
 export function dragSelection(
   store: EditorStore,
@@ -78,12 +97,17 @@ export function dragSelection(
   step?: { gesture?: string; letGo?: () => void; copy?: Selection; first?: PointerEvent; at?: Pt; was?: Selection },
   mac = IS_MAC,
 ) {
+  const group = step?.first && !step.copy && !step.at ? groupHeld(store.getState()) : null;
+  if (group != null)
+    return dragSelectedGroup(store, toWorld, group, from, step!.first!, (ev) => done(ev, true), (now) => dragSelection(store, toWorld, from, done, { ...step, first: now as PointerEvent, at: { x: 0, y: 0 } }, mac), mac);
   // (the selection as the drag began: what a move moves and a copy is of; and what is put back, a copy let go of)
   const own = selectionOf(store.getState());
   const was = step?.copy ?? step?.was ?? own;
   const p0 = toWorld(from.x, from.y);
   // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*)
   const guide = guideMove(store, toWorld, from);
+  // (a structure carried over a reaction arrow: a step put in there - ./arrowDrop)
+  const onArrow = arrowDrop(store);
   let keys: Held = { shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
   selectionMoving.active = true;
   let frame: number | null = null;
@@ -143,12 +167,13 @@ export function dragSelection(
       put = d;
       going.mover.to(d.x, d.y);
     }
+    if (onArrow.step(going.gesture, last, going.mover.atoms) && !ended) frame = window.requestAnimationFrame(apply);
     if (!c) return;
     // (what the copy is of, on its way: back where it began, or on to under the pointer)
     const e = glide(c, c.on ? d : { x: 0, y: 0 });
     // (come under the pointer: the copy, which it covers, gone - a move)
     if (e >= 1 && c.on) return intoMove(d);
-    if (e < 1 && !ended) frame = window.requestAnimationFrame(apply);
+    if (e < 1 && !ended && frame == null) frame = window.requestAnimationFrame(apply);
   };
   /** The copy let go of, what it is of moved `at` the pointer, in a step of its own: a move. */
   const intoMove = (at: Pt) => {
@@ -216,6 +241,7 @@ export function dragSelection(
     // (back where it was; the button's release still ends the press)
     letGo = true;
     stop();
+    onArrow.end();
     store.getState().dropMoveAtoms(going.gesture);
     if (going.copy) store.setState(was);
     step?.letGo?.();
@@ -252,7 +278,7 @@ export function dragSelection(
     else if (c && (c.now.x || c.now.y)) c.home.to(0, 0);
     const moved = last.x !== p0.x || last.y !== p0.y;
     if (moved) {
-      going.mover.ontoCycle();
+      if (!onArrow.drop(going.gesture, going.mover.atoms)) going.mover.ontoCycle();
       // (and its end: a mark between two bonds it has left apart taken away, in its own step - chem/crossings)
       going.mover.settle();
     } else if (going.copy) {
@@ -285,7 +311,7 @@ type Leave = { arrows: Set<number>; pluses: Set<number>; captions: Set<number>; 
  * What a move of the selection of `st` carries - the atoms
  * selected (a bond's two with it), the arrows, "+" signs and words among them,
  * the molecules in 3D, pictures, texts' sheets, PDFs - or a page of one spread, alone - slides, shapes, writing
- * by hand, catalytic cycles with what lies on them, a workflow's sets with
+ * by hand, orbitals free on the page, catalytic cycles with what lies on them, a workflow's sets with
  * what they hold, and steps, and conversations by their cards (their frames,
  * not what lies inside) - and where all of it is, (dx, dy) from where it was
  * then (`at`): the atoms, and the rest (document `placeMarks`). `leave`: the
@@ -307,7 +333,8 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
     .map((o) => (leave ? { atoms: o.atoms.filter((id) => !leave.atoms?.has(id)), captions: o.captions.filter((id) => !leave.captions.has(id)) } : o));
   // (a bond selected takes its two atoms: utils/selection `atomsTaken`)
   const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
-  const takenSolids = new Set([...st.sel3d, ...views3d, ...held.flatMap((h) => h.molecules)]);
+  // (one of a superposition selected takes the others along: ./superposition3d)
+  const takenSolids = new Set(wholesOf(st.molecules3d, [...st.sel3d, ...views3d, ...held.flatMap((h) => h.molecules)]));
   const atoms = st.model.atoms.filter((a) => takenAtoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
   // (the arrows, "+" signs and words among them, and those selected for themselves - each once)
   const carried = selectionScheme(st, takenAtoms);
@@ -317,6 +344,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
   const words = [...among.captions, ...st.captions.filter((c) => onCycles.some((o) => o.captions.includes(c.id)) && !among.captions.some((w) => w.id === c.id)).map((c) => ({ id: c.id, x: c.x, y: c.y }))];
   // (the words over an arrow it carries that are not in it themselves: left where they stand - an arrow and its words are two things)
   const left = wordsLeft(st.captions, among.arrows, words);
+  const arrows = left.length ? arrowsAlone(st, among.arrows, among.captions) : among.arrows;
   const solids = st.molecules3d.filter((m) => takenSolids.has(m.id)).map((m) => ({ id: m.id, at: m.at }));
   const steps = st.steps.filter((s) => st.selFlow.steps.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
   // (a set's pictures - a Render step's - with it)
@@ -328,9 +356,10 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
   const pageOf = st.selPdfPage ? st.pdfs.find((p) => p.id === st.selPdfPage!.id) : undefined;
   const sheet = pageOf && st.selPdfPage ? spreadSheets(pageOf)[st.selPdfPage.page] : undefined;
   const pdfPages = sheet && st.selPdfPage ? [{ ...st.selPdfPage, x: sheet.x, y: sheet.y }] : [];
-  const slides = st.slides.filter((s) => st.selSlides.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
+  const slides = st.slides.filter((s) => st.selSlides.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y, h: s.h }));
   const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
   const inks = st.inks.filter((k) => st.selInks.has(k.id));
+  const orbitals = freeSelected(st);
   // (conversations selected by their cards: each frame with its card, what lies inside left where it is - as its tab drags it)
   const conversations = st.conversations.filter((c) => st.selConversations.has(c.id) && !c.wholePage);
   const at = (dx: number, dy: number): { atoms: { id: number; x: number; y: number }[]; marks: MarkPlaces } => {
@@ -338,7 +367,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
     return {
       atoms: atoms.map(by),
       marks: {
-        arrows: among.arrows.map(by),
+        arrows: arrows.map(by),
         pluses: among.pluses.map(by),
         captions: words.map(by),
         wordsLeft: left,
@@ -349,8 +378,9 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
         texts: texts.map(by),
         pdfs: pdfs.map(by),
         pdfPages: pdfPages.map((q) => ({ ...q, x: q.x + dx, y: q.y + dy })),
-        slides: slides.map(by),
+        slides: slides.map((s) => ({ ...by(s), h: s.h })),
         shapes: shapes.map((s) => shapePlace(s, { x: dx, y: dy })),
+        orbitals: orbitals.map((r) => ({ id: r.id, x: r.at.x + dx, y: r.at.y + dy })),
         inks: inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeMoved(s, { x: dx, y: dy })) })),
         cycles: cycles.map((c) => ({ id: c.id, x: c.x + dx, y: c.y + dy })),
         conversations: conversations.map((c) => ({ id: c.id, x0: c.x0 + dx, y0: c.y0 + dy, x1: c.x1 + dx, y1: c.y1 + dy })),
@@ -377,7 +407,8 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: Leav
   /** All of it put (`dx`, `dy`) from where it was as the move began: an edit of the move's one step. */
   const to = (dx: number, dy: number) => {
     const { atoms, marks } = placesAt(dx, dy);
-    store.getState().moveAtoms(atoms, gesture, { ...marks, ...(marksAt ? { markAts: marksAt(dx, dy) } : {}) });
+    // (from where the drag began, so that a place it only passed, a group in line with its double bond there, leaves nothing behind)
+    store.getState().moveAtoms(withDoubleHydrogens(st.model, atoms), gesture, { ...marks, ...(marksAt ? { markAts: marksAt(dx, dy) } : {}) });
   };
   /**
    * A structure alone, or words alone, let go near a catalytic cycle's line -
@@ -401,5 +432,5 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: Leav
       t.caption != null ? { captions: s.captions.filter((c) => c.id === t.caption).map((c) => ({ id: c.id, x: c.x + by.x, y: c.y + by.y })) } : {},
     );
   };
-  return { to, ontoCycle, settle: () => store.getState().settleMove(gesture, takenAtoms) };
+  return { atoms: takenAtoms as ReadonlySet<number>, to, ontoCycle, settle: () => store.getState().settleMove(gesture, takenAtoms) };
 }

@@ -6,8 +6,8 @@ Markdown texts, structures drawn from MOL, SD and RXN files with their names
 under them, and molecules in 3D from XYZ files with their energies - so that a
 report another program writes can be opened in Meno and worked on there.
 
-It is not part of the app, and its input is not a promised interface: **the
-manifest's fields may change** from one version of Meno to the next.
+It is not part of the app. Its manifest is a promised interface: one written
+today is read by later versions of Meno too (*The version*, below).
 
 ## Running it
 
@@ -24,6 +24,7 @@ the manifest's `out` says.
 ## The manifest
 
     {
+      "version": 1,
       "title": "Three chains and a water",
       "out": "report.meno",
       "style": "meno",
@@ -40,9 +41,9 @@ the manifest's `out` says.
       ]
     }
 
-Paths are from the manifest's folder. A key the manifest does not know is
-refused, not passed over.
+Paths are from the manifest's folder.
 
+- `version`: the version the manifest is written in, 1; left out, it is 1.
 - `title` (needed): words over everything, at the page's top left.
 - `out`: the `.meno` written; unset, the manifest's name with `.meno`.
 - `style`: the workspace's drawing style, a preset's id as the app's styles list
@@ -63,6 +64,17 @@ refused, not passed over.
     frame's energy is read where its comment line gives it as Meno writes it,
     `E = -76.400000 Eh` (in hartrees): every frame's, or none.
   - `break`: `true` - the row ends here.
+
+### The version
+
+The manifest's form is written down in `manifest-v1.schema.json`, a JSON Schema,
+and the script checks a manifest by that file: a field it does not have, or one
+given what it does not take, is refused by name, with what it takes. A field of
+version 1 keeps its name and what it does from one version of Meno to the next,
+and a manifest that says no version is read as version 1, for good;
+docs/MANIFESTS.md says what is kept and what is not. An editor that checks JSON
+by a schema finds it where the manifest names it, in `"$schema"`: Meno reads
+nothing from that field.
 
 ## What it does
 
@@ -86,7 +98,7 @@ refused, not passed over.
   keeping the place the build gave it, and "Free from its structure" frees it.
   A reaction's name (an .rxn file's `id`) names a scheme of several structures
   and stays free text.
-- A mistake - a file missing, a key not known, a structure file that is not flat,
+- A mistake - a file missing, a field not known, a structure file that is not flat,
   frames of other atoms in a file marked `conformers` - stops the build with a
   sentence naming the entry. Nothing is skipped without saying so.
 - **A text longer than its sheet.** A sheet shows a text's first part, as in the
@@ -112,4 +124,6 @@ refused, not passed over.
 `npx vitest run scripts/document` (they are part of the whole run): a manifest
 of invented files built, read back as Open reads a workspace, and loaded into a
 page - its texts, structures, names, energies and the conformer mark, its ids and
-counters - and wrong manifests refused.
+counters - and wrong manifests refused. The manifest's form, every field once
+right and once wrong, is tested with the other scripts' in
+`scripts/figure/manifest.test.ts`.

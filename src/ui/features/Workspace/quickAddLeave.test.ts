@@ -82,7 +82,7 @@ describe("a SMILES typed in Quick Add that no plugin here reads", () => {
       if (!added) throw new NoPlugin("smiles");
     });
     const first = await readSmiles("CCO", onSmiles, "Sketchkit");
-    expect(first).toEqual({ error: "Needs a plugin: Structures from SMILES, and SMILES from structures.", needs: "smiles" });
+    expect(first).toEqual({ error: "Needs a plugin: Structures from SMILES Meno cannot lay out.", needs: "smiles" });
     // (the offer's Add: got and set up, then done - Quick Add reads what was typed again: QuickAdd's RoleOffer `done`)
     let again: Awaited<ReturnType<typeof readSmiles>> | undefined;
     const entry = { id: "sketchkit", name: "Sketchkit" } as CatalogueEntry;
@@ -173,6 +173,11 @@ describe("one phrase for where chemistry's set-up stands", () => {
     const setting = { state: "setting-up" as const, plugin: "P", id: "p" };
     expect(`${chemistryStep(setting, 0.42)}.`).toBe(firstSetUpSaid("files", "P", 0.42));
     expect(`${chemistryStep(setting, undefined)}.`).toBe(firstSetUpSaid("environment", "P"));
+    expect(`${chemistryStep(setting, undefined, undefined, 38e6)}.`).toBe(firstSetUpSaid("environment", "P", undefined, 38e6));
+    // (and while the card sets it up: its environment's packages as they come)
+    const card = { phase: "going" as const, step: "environment" as const, plugin: { id: "p", name: "P", licence: "MIT", size: "1 MB" } };
+    expect(chemistryLine({ state: "idle" }, 0.42, card)).toBe("Setting up chemistry: downloading P (42%).");
+    expect(chemistryLine({ state: "idle" }, undefined, card, 38e6)).toBe("Setting up chemistry: downloading P (38 MB so far).");
   });
 });
 

@@ -6,10 +6,20 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
-import { currentForm, inCurrentForm, RECORD, WORKSPACE, type SavedData } from "./index";
+import { currentForm, FORMS, inCurrentForm, RECORD, WORKSPACE, type Converter, type SavedData, type Step } from "./index";
+import { arrangementsUntold } from "./arrangementsUntold";
+import { arrowsDrawnOut } from "./arrowsDrawnOut";
+import { cageCentresMarked } from "./cageCentresMarked";
 import { electronsAsRelations } from "./electronsAsRelations";
+import { electronsOfMetals } from "./electronsOfMetals";
+import { conformersAsked } from "./conformersAsked";
+import { conformersShownAsSaved } from "./conformersShownAsSaved";
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
+import { groupsBoundAsDrawn } from "./groupsBoundAsDrawn";
+import { mapsOfEarlierForm } from "./mapsOfEarlierForm";
 import { numbersAsKinds } from "./numbersAsKinds";
+import { pairsLentToMetals } from "./pairsLentToMetals";
+import { valuesToRead } from "./valuesToRead";
 import { callSaid } from "../../ui/features/Workspace/conversation/said";
 import { connectStoreToDocument, createEditorStore } from "../../ui/features/Workspace/store";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
@@ -253,6 +263,67 @@ describe("the converter of atom numbers to kinds", () => {
   });
 });
 
+describe("the converter of a mapped arrow to one with its own map", () => {
+  // (a double bond with the configuration it keeps and its label, in a structure no map is of, on the page of a mapped arrow)
+  const saved = {
+    format: WORKSPACE,
+    version: 7,
+    atoms: [{ id: 1, el: "C", x: 0, y: 0, map: 1 }, { id: 2, el: "C", x: 9, y: 0 }, { id: 3, el: "C", x: 10, y: 1, label: "R" }, { id: 4, el: "C", x: 11, y: 0 }, { id: 5, el: "C", x: 12, y: 1 }],
+    bonds: [{ id: 6, a: 2, b: 3, order: 1 }, { id: 7, a: 3, b: 4, order: 2, config: { set: { refs: [2, 5], cis: false } } }, { id: 8, a: 4, b: 5, order: 1 }],
+    arrows: [null, 7, { id: 1, x: 0, y: 0 }, { id: 2, atomMap: { maps: [] } }],
+  };
+
+  it("marks a page and a copy that have one for the page to go through, and touches nothing else", () => {
+    for (const [kind, version] of [[WORKSPACE, 7], [RECORD, 5]] as const) {
+      const given = { ...saved, format: kind, version };
+      const before = structuredClone(given);
+      expect(converted(given, kind)).toEqual({ ...before, version: currentForm(kind), mapsOfEarlierForm: true });
+      expect(given).toEqual(before);
+    }
+  });
+
+  it("leaves one with no mapped arrow as it is, a map between structures and one of the form written now too", () => {
+    for (const arrows of [undefined, [], [{ id: 1 }, { id: 2, atomMap: null }], "x"]) expect(mapsOfEarlierForm({ ...saved, arrows })).toEqual({ ...saved, arrows });
+    expect(mapsOfEarlierForm({ format: RECORD, structureMaps: [{ map: { maps: [] } }] })).toEqual({ format: RECORD, structureMaps: [{ map: { maps: [] } }] });
+    const now = { ...saved, version: currentForm(WORKSPACE) };
+    expect(converted(now, WORKSPACE)).toBe(now);
+  });
+});
+
+describe("a page and a copy saved while words drew their arrow out", () => {
+  const saved = { atoms: [], bonds: [], arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4 }], captions: [null, 7, { id: 1, text: "3a", x: 9, y: 9 }, { id: 2, text: "H2, Pd/C", x: 0, y: 1, arrow: 1 }] };
+
+  it("are marked for the page to go through where words are an arrow's, and nothing else is touched", () => {
+    for (const [kind, version] of [[WORKSPACE, 7], [RECORD, 5]] as const) {
+      const given = { ...saved, format: kind, version };
+      const before = structuredClone(given);
+      expect(converted(given, kind)).toEqual({ ...before, version: currentForm(kind), arrowsDrawnOut: true });
+      expect(given).toEqual(before);
+      const now = { ...saved, format: kind, version: currentForm(kind) };
+      expect(converted(now, kind)).toBe(now);
+    }
+  });
+
+  it("are left as they are where no words are an arrow's", () => {
+    for (const captions of [undefined, [], [{ id: 1, text: "3a" }, { id: 2, arrow: null }], "x"]) expect(arrowsDrawnOut({ ...saved, captions })).toEqual({ ...saved, captions });
+  });
+});
+
+describe("a page and a copy saved before a slide could have steps", () => {
+  const slides = [{ id: 1, x: 0, y: 0, w: 32, h: 18 }, { id: 2, x: 40, y: 0, w: 21, h: 29.7, paper: { size: "A4" } }];
+  const saved = { atoms: [{ id: 1, el: "O", x: 0, y: 0 }], bonds: [], slides };
+
+  it("are read as they are, and the page opens with its slides as they were: each shows all of itself, come to by a move", () => {
+    for (const kind of [WORKSPACE, RECORD] as const) {
+      const given = { ...saved, format: kind, version: currentForm(kind) };
+      const before = structuredClone(given);
+      expect(converted(given, kind)).toEqual(before);
+    }
+    const page = readWorkspace(JSON.stringify({ ...saved, pictures: [], format: WORKSPACE, version: currentForm(WORKSPACE) }));
+    expect(page?.drawn.slides?.map((s) => [s.w, s.h, s.steps, s.change])).toEqual([[32, 18, undefined, undefined], [21, 29.7, undefined, undefined]]);
+  });
+});
+
 describe("a copy of the second form, its map numbers shown", () => {
   it("reads with each map number shown as a plain number", () => {
     const saved = { ...SN2_MAPPED_4, format: RECORD, version: 2 };
@@ -326,6 +397,52 @@ describe("data refused", () => {
     for (const data of [null, 7, "meno-workspace", [], { ...SN2 }, { format: RECORD, version: 1 }]) {
       expect(inCurrentForm(data, WORKSPACE)).toEqual({ problem: "it is not a workspace Meno reads" });
     }
+  });
+});
+
+describe("a converter that cannot read what a file holds", () => {
+  // (each converter there is, by the step it is in: a step of several has each of them run alone)
+  const each = ([WORKSPACE, RECORD] as const).flatMap((kind) => FORMS[kind].converters.flatMap((step, k) => [step].flat().map((c) => [kind, c.name, k, c] as const)));
+  /** What `then` gives, the converter `c` of `kind`, in its step at `k`, throwing. */
+  function throwing<T>(kind: typeof WORKSPACE | typeof RECORD, k: number, c: Converter, then: () => T): T {
+    const converters = FORMS[kind].converters as Step[];
+    const was = converters[k];
+    const thrown: Converter = () => {
+      throw new Error("not read");
+    };
+    converters[k] = [was].flat().map((own) => (own === c ? thrown : own));
+    try {
+      return then();
+    } finally {
+      converters[k] = was;
+    }
+  }
+
+  it.each(each)("%s, %s: the file opens with it as it was, the others run, and it is said", (kind, _name, k, c) => {
+    const saved = { format: kind, ...SN2 };
+    throwing(kind, k, c, () => {
+      expect(inCurrentForm(saved, kind)).toMatchObject({ data: { version: currentForm(kind) }, unread: 1 });
+      const text = JSON.stringify({ ...saved, pushes: OLD_PUSHES });
+      const [read, model] = kind === WORKSPACE ? ((w) => [w, w?.drawn] as const)(readWorkspace(text)) : ((r) => [r, r] as const)(readRecord(text));
+      expect(model?.atoms.map((a) => a.el)).toEqual(["O", "C", "Br"]);
+      expect(read?.leftOut).toEqual({ earlier: 1 });
+      // (the arrows moved by their own converter, before or after it, unless it is that one)
+      expect(model?.relations).toEqual(c === electronsAsRelations ? undefined : ARROWS);
+    });
+  });
+
+  it("asks each thing once, and what version 0.1.37 wrote in the order written down", () => {
+    for (const [kind, from] of [[WORKSPACE, 5], [RECORD, 3]] as const) {
+      const all = FORMS[kind].converters.flat();
+      expect(new Set(all).size).toBe(all.length);
+      expect(FORMS[kind].converters.slice(from - FORMS[kind].first)).toEqual([[cageCentresMarked, groupsBoundAsDrawn, electronsOfMetals, pairsLentToMetals, valuesToRead], arrangementsUntold, [mapsOfEarlierForm, arrowsDrawnOut, conformersAsked, conformersShownAsSaved]]);
+      // (neither form of a page nor of a copy is a new one for it)
+      expect(currentForm(kind)).toBe(from + 3);
+    }
+  });
+
+  it("does not run for a file of the form after it", () => {
+    for (const [kind, , k, c] of each) throwing(kind, k, c, () => expect(inCurrentForm({ format: kind, version: FORMS[kind].first + k + 1, ...SN2 }, kind)).not.toHaveProperty("unread"));
   });
 });
 

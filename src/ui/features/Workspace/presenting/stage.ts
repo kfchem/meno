@@ -13,7 +13,16 @@ export type Stage = {
   bands: (HTMLDivElement | null)[];
   screen: HTMLDivElement | null;
   count: HTMLDivElement | null;
+  /** The black about the slide shown, as the veil has it - or, as a slide comes by a fade, as the page is drawn with it (./TalkPage): the slide's frame on the canvas, and how black what is outside it is, 0 to 1. */
+  black: Black | null;
+  /** Whether that black is the veil's, laid over the page; else the page is drawn with it. One of the two always has it: `layVeil`. */
+  veiled: boolean;
+  /** How far down from the screen's top a slide keeps clear, in pixels (./Presenter). */
+  top: number;
 };
+
+/** What is black of a picture of the page `width` by `height` pixels: all outside `frame`, as much as `dark` says. */
+export type Black = { frame: OnScreen; width: number; height: number; dark: number };
 
 const stages = new WeakMap<EditorStore, Stage>();
 
@@ -21,11 +30,24 @@ const stages = new WeakMap<EditorStore, Stage>();
 export function stageOf(store: EditorStore): Stage {
   let s = stages.get(store);
   if (!s) {
-    s = { layer: null, veil: null, bands: [null, null, null, null], screen: null, count: null };
+    s = { layer: null, veil: null, bands: [null, null, null, null], screen: null, count: null, black: null, veiled: true, top: 0 };
     stages.set(store, s);
   }
   return s;
 }
+
+/**
+ * What is black about the slide shown laid over the page by the veil, as black as it is (`dark`) - or, `drawn`, left to the page, drawn
+ * with it (`blackDrawn`) from the frame in which the veil is taken off to the one in which it is laid again: were the page to leave it
+ * out as soon as a fade is over, a frame would be seen before the veil is back, with no black at all.
+ */
+export function layVeil(stage: Stage, dark: number, drawn: boolean): void {
+  stage.veiled = !drawn;
+  if (stage.veil) stage.veil.style.opacity = drawn ? "0" : String(dark);
+}
+
+/** The black the page is to be drawn with now: none, while the veil has it. */
+export const blackDrawn = (stage: Stage): Black | null => (stage.veiled ? null : stage.black);
 
 /**
  * The four bands of the veil about a slide that lies at `r` on a canvas

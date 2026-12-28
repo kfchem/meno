@@ -6,7 +6,7 @@
  */
 import { leftOut } from "../utils/readNotes";
 import { framedForCard } from "../pageGl/conversationCard";
-import type { Conversation, Rights, Said, Sent, SentPicture, ToolCall } from "./types";
+import type { Conversation, Rights, Said, Sent, SentPicture, SentTo, ToolCall } from "./types";
 
 const MOST_TEXT = 1_000_000;
 /** How many things said a conversation keeps at most, as saved, and how long a tool's answer may be, written out. */
@@ -36,6 +36,12 @@ function callsOf(v: unknown): ToolCall[] | null {
 /** That a row was a session outside Meno's call, or its answer (conversation/outside): kept, so that it is never sent to a model as the model's own. */
 const outsideOf = (s: Record<string, unknown>): { outside?: true } => (s.outside === true ? { outside: true } : {});
 
+/** Whom a tool's answer was handed over to, as saved: each by its plugin and where it sends. One not as Meno writes it is none: the answer then was not sent to it. */
+function sentToOf(v: unknown): { sent?: SentTo[] } {
+  const to = (Array.isArray(v) ? (v as (Partial<SentTo> | null)[]) : []).flatMap((s) => (typeof s?.id === "string" && ID.test(s.id) && text(s.to) ? [{ id: s.id, to: s.to, ...(s.had === true ? { had: true as const } : {}) }] : []));
+  return to.length ? { sent: to } : {};
+}
+
 /** A thing said, as saved; null, where it is not as Meno writes one. */
 function saidOf(v: unknown): Said | null {
   const s = v as Record<string, unknown> | null;
@@ -48,7 +54,7 @@ function saidOf(v: unknown): Said | null {
   if (s.by === "tool") {
     const things = s.things == null ? [] : Array.isArray(s.things) && s.things.length <= MOST_SAID && s.things.every((t) => text(t, 40)) ? (s.things as string[]) : null;
     const size = JSON.stringify(s.answer ?? null)?.length ?? 0;
-    return text(s.tool, 100) && typeof s.ok === "boolean" && "answer" in s && things && size <= MOST_ANSWER ? { by: "tool", tool: s.tool, answer: s.answer, ok: s.ok, ...(things.length ? { things } : {}), at: s.at, ...outsideOf(s) } : null;
+    return text(s.tool, 100) && typeof s.ok === "boolean" && "answer" in s && things && size <= MOST_ANSWER ? { by: "tool", tool: s.tool, answer: s.answer, ok: s.ok, ...(things.length ? { things } : {}), ...sentToOf(s.sent), at: s.at, ...outsideOf(s) } : null;
   }
   return null;
 }
@@ -79,11 +85,11 @@ function sentOf(v: unknown): Sent | null {
   return { at: s.at, to: s.to, things, ...(pictures.length ? { pictures } : {}), chars: s.chars };
 }
 
-/** The conversations a file holds, each as saved - those not as Meno writes them left out, and said (`left`). */
-export function readConversations(v: unknown, left: () => void = () => leftOut("conversation")): Omit<Conversation, "id">[] {
+/** The conversations a file holds, each as saved - those not as Meno writes them left out, and said (`left`); the place in the file of each that reads told in turn (`from`): what else names one there names it by that. */
+export function readConversations(v: unknown, left: () => void = () => leftOut("conversation"), from: (at: number) => void = () => {}): Omit<Conversation, "id">[] {
   if (!Array.isArray(v)) return [];
   const out: Omit<Conversation, "id">[] = [];
-  for (const raw of v as Record<string, unknown>[]) {
+  for (const [at, raw] of (v as Record<string, unknown>[]).entries()) {
     const rights = rightsOf(raw?.rights);
     const frame = raw && num(raw.x0) && num(raw.y0) && num(raw.x1) && num(raw.y1) && (raw.x1 as number) > (raw.x0 as number) && (raw.y1 as number) > (raw.y0 as number);
     if (!frame || !rights || (raw.connection != null && !(typeof raw.connection === "string" && ID.test(raw.connection)))) {
@@ -112,6 +118,7 @@ export function readConversations(v: unknown, left: () => void = () => leftOut("
       said,
       sent,
     });
+    from(at);
   }
   return out;
 }

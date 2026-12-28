@@ -9,7 +9,7 @@ import {
   insidePolygon,
   lineWidthOf,
   moved,
-  outlineOf,
+  outlinesOf,
   reshaped,
   shapeBounds,
   shapeHit,
@@ -30,13 +30,13 @@ const box = (kind: ShapeGeometry["kind"], more: Partial<ShapeGeometry> = {}): Sh
 
 describe("what a shape draws", () => {
   it("goes round a box, its corners square or rounded, and an ellipse smoothly", () => {
-    expect(outlineOf(box("rect"), PT)).toEqual({ points: [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }, { x: 0, y: 10 }], closed: true });
-    const rounded = outlineOf(box("rect", { radius: 9 }), PT).points;
+    expect(outlinesOf(box("rect"), PT)[0]).toEqual({ points: [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }, { x: 0, y: 10 }], closed: true });
+    const rounded = outlinesOf(box("rect", { radius: 9 }), PT)[0].points;
     // (no corner itself: rounded off, 9 points round)
     expect(rounded.some((p) => p.x === 0 && p.y === 0)).toBe(false);
     expect(Math.min(...rounded.map((p) => p.x))).toBeCloseTo(0);
     expect(Math.max(...rounded.map((p) => p.y))).toBeCloseTo(10);
-    const ellipse = outlineOf(box("ellipse"), PT).points;
+    const ellipse = outlinesOf(box("ellipse"), PT)[0].points;
     for (const p of ellipse) expect(((p.x - 10) / 10) ** 2 + ((p.y - 5) / 5) ** 2).toBeCloseTo(1);
   });
 
@@ -69,7 +69,7 @@ describe("what a shape draws", () => {
   });
 
   it("runs a line from end to end, open", () => {
-    expect(outlineOf({ kind: "line", x0: 0, y0: 0, x1: 20, y1: 0 }, PT)).toEqual({ points: [{ x: 0, y: 0 }, { x: 20, y: 0 }], closed: false });
+    expect(outlinesOf({ kind: "line", x0: 0, y0: 0, x1: 20, y1: 0 }, PT)[0]).toEqual({ points: [{ x: 0, y: 0 }, { x: 20, y: 0 }], closed: false });
   });
 
   it("breaks a dashed line into dashes along it, round its corners", () => {

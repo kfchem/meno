@@ -5,20 +5,27 @@ import {
   ACS_LABEL_SET,
   labelHulls,
   placeLabel,
+  runsPlaces,
+  runsWidth,
   type TextItem,
 } from "./layout2d";
 import { ARIAL, arialHeight, CAP_HEIGHT, X_HEIGHT } from "./arial";
 import { IBM_PLEX_SANS } from "./fonts/ibmPlexSans";
+import { readKerning } from "./kerning";
 import {
   addFallbackGlyphs,
   advanceIn,
+  cutParts,
   hasLabelFont,
   inkHullIn,
   labelFont,
+  letterPlaces,
   readGlyphs,
+  registerCut,
   registerGlyphs,
   STAND_IN,
   tableGlyphs,
+  type GlyphSource,
 } from "./labelFonts";
 
 const cl: TextItem = {
@@ -180,7 +187,118 @@ describe("a font read from its file", () => {
     expect(f.shown("\u{1F468}\u200D\u{1F469}")).toBe(STAND_IN + STAND_IN);
     expect(f.advance("\u{1F4A6}")).toBe(f.advance(STAND_IN));
     expect(f.advance("\u200D")).toBe(0);
+    // (half a letter, left by a cut through it: nothing)
+    expect(f.shown("a\uD83Db\uDE00")).toBe("ab");
+    expect(f.advance("\uD83D")).toBe(0);
     // (what it has, as it is)
     expect(f.shown("Pd(PPh3)4, 水")).toBe("Pd(PPh3)4, 水");
+  });
+});
+
+describe("a wide letter no typeface of Meno's has", () => {
+  // (Korean, which Plex Sans JP has not, and an emoji: the reader's own typefaces write them, about an em wide)
+  const table = tableGlyphs(IBM_PLEX_SANS);
+  /** A typeface with a white square of its own, narrower than an em, as Arial has. */
+  const square: GlyphSource = { ...table, has: (ch) => ch === STAND_IN || table.has(ch), advance: (ch) => (ch === STAND_IN ? 0.6 : table.advance(ch)), kern: () => 0 };
+
+  it("is measured an em wide, whatever stands in for it on the canvas, so that a picture written with it is not cut off", () => {
+    registerGlyphs("Narrow Square", square);
+    const f = labelFont("Narrow Square");
+    for (const ch of ["\uAC00", "\uD658", "\u{1F4A6}"]) {
+      expect(f.has(ch)).toBe(false);
+      expect(f.shown(ch)).toBe(STAND_IN);
+      expect(f.advance(ch)).toBe(1);
+      expect(Math.max(...f.hull(ch).map((p) => p.x))).toBe(1);
+    }
+    expect(letterPlaces(f, "\uAC00o\uD658")).toEqual([0, 1, 1 + f.advance("o"), 2 + f.advance("o")]);
+    // (a letter it has keeps its own width; a half-width one is measured as the square it is drawn as)
+    expect(f.advance("H")).toBe(table.advance("H"));
+    expect(f.advance("\uFFA1")).toBe(0.6);
+  });
+
+  it("gives no room to a mark that comes with a kana - its voicing typed apart, as in the names of files from some computers", () => {
+    registerGlyphs("Narrow Square", square);
+    const f = labelFont("Narrow Square");
+    for (const mark of ["\u3099", "\u309A"]) {
+      expect(f.has(mark)).toBe(false);
+      expect(f.advance(mark)).toBe(0);
+      expect(f.shown(`\uAC00${mark}`)).toBe(STAND_IN);
+    }
+    expect(letterPlaces(f, "\uAC00\u3099\uD658\u309Ao")).toEqual([0, 1, 1, 2, 2, 2 + f.advance("o")]);
+  });
+});
+
+describe("a typeface's own bold and italic", () => {
+  const file = (path: string) => {
+    const b = readFileSync(new URL(path, import.meta.url));
+    const bytes = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    return readGlyphs(parse(bytes), readKerning(bytes));
+  };
+  const upright = file("../../assets/fonts/IBMPlexSans-Regular.ttf");
+  const bold = file("../../../src-tauri/resources/fonts/IBMPlexSans-Bold.ttf");
+  const italic = file("../../../src-tauri/resources/fonts/IBMPlexSans-Italic.ttf");
+  registerGlyphs("Cut Sans", upright);
+  const font = () => labelFont("Cut Sans");
+
+  it("are its upright letters until their file is read, and then their own: widths, ink and kerning", () => {
+    expect(font().cut({ bold: true })).toBe(font());
+    registerCut("Cut Sans", { bold: true }, bold);
+    const cut = font().cut({ bold: true });
+    expect(cut).not.toBe(font());
+    expect(cut.advance("m")).toBe(bold.advance("m"));
+    expect(cut.advance("m")).not.toBeCloseTo(upright.advance("m"), 3);
+    expect(cut.hull("m")).toEqual(bold.hull("m"));
+    // (V and A drawn together, as its own file says)
+    expect(bold.kern!("V", "A")).toBeLessThan(0);
+    expect(letterPlaces(cut, "VA")[1]).toBeCloseTo(bold.advance("V") + bold.kern!("V", "A"), 12);
+    // (asked for as neither, and as one not read: upright)
+    expect(font().cut({})).toBe(font());
+    expect(font().cut({ bold: true, italic: true })).toBe(font());
+    expect(font().cut({ italic: true })).toBe(font());
+    // (the same each time, its own cut itself)
+    expect(font().cut({ bold: true })).toBe(cut);
+    expect(cut.cut({ bold: true })).toBe(cut);
+  });
+
+  it("take a letter they lack from the upright ones, or where those get it: drawn as a part of its own, white space and marks with the letter before", () => {
+    registerCut("Cut Sans", { italic: true }, italic);
+    const japanese = file("../../assets/fonts/IBMPlexSansJP-Regular.ttf");
+    addFallbackGlyphs(japanese);
+    const cut = font().cut({ italic: true });
+    const text = "in \u6c34 \u4e2d at";
+    expect(italic.has("\u6c34")).toBe(false);
+    expect(cut.advance("\u6c34")).toBe(japanese.advance("\u6c34"));
+    const parts = cutParts(cut, text);
+    expect(parts.map((p) => [p.text, p.own])).toEqual([["in ", true], ["\u6c34 \u4e2d ", false], ["at", true]]);
+    const places = letterPlaces(cut, text);
+    expect(parts.map((p) => p.at)).toEqual([places[0], places[3], places[7]]);
+    // (the space after a Japanese letter as wide as that typeface's)
+    expect(places[5] - places[4]).toBeCloseTo(japanese.advance(" "), 12);
+    expect(cutParts(cut, "e\u0301")).toHaveLength(1);
+    // (a typeface with no such cut: all of it upright)
+    expect(cutParts(font(), "at").every((p) => !p.own)).toBe(true);
+  });
+
+  it("are the default typeface's where the typeface itself cannot be had, as its letters are", () => {
+    registerCut("IBM Plex Sans", { bold: true }, bold);
+    expect(labelFont("No Such Sans").cut({ bold: true }).advance("m")).toBe(bold.advance("m"));
+  });
+
+  it("measure a bold run where a drawing is drawn, and never where it is cleaned up", () => {
+    const runs = [{ text: "with " }, { text: "warm", bold: true }];
+    const plain = { ...ACS_LABEL_SET, fontFamily: "Cut Sans" };
+    const drawn = { ...plain, ownCuts: true };
+    // (as wide as its letters are drawn: each file's own advances, and its own pairs nearer together)
+    const wide = (f: GlyphSource, text: string) => [...text].reduce((w, ch, i, all) => w + f.advance(ch) + (i ? f.kern!(all[i - 1], ch) : 0), 0) * 10;
+    expect(bold.kern!("w", "a")).not.toBe(0);
+    expect(runsWidth(runs, 10, plain)).toBeCloseTo(wide(upright, "with ") + wide(upright, "warm"), 9);
+    expect(runsWidth(runs, 10, drawn)).toBeCloseTo(wide(upright, "with ") + wide(bold, "warm"), 9);
+    const places = runsPlaces(runs, 10, drawn);
+    expect(places[5]).toBeCloseTo(wide(upright, "with "), 9);
+    expect(places[7]).toBeCloseTo(wide(upright, "with ") + wide(bold, "wa"), 9);
+    const item: TextItem = { x: 0, y: 0, text: "warm", fontPx: 10, runs: [runs[1]], anchorRun: 0 };
+    expect(placeLabel(item, 10, drawn)[0].x).toBeCloseTo((-bold.advance("w") * 10) / 2, 9);
+    expect(placeLabel(item, 10, plain)[0].x).toBeCloseTo((-upright.advance("w") * 10) / 2, 9);
+    expect(labelHulls(item, 10, drawn)).not.toEqual(labelHulls(item, 10, plain));
   });
 });

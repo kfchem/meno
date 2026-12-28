@@ -99,7 +99,7 @@ Rest-Pointer
 
 # a journal's style for the workspace, from the page's menu
 Step page-menu RightClick -At (Point $empty[0] $empty[1])
-Step styles Click -At (Part MenuItem "Styles…")
+Step styles Click -At (Part MenuItem "Styles$($Sign.Ellipsis)")
 Start-Sleep -Seconds 2
 Rest-Pointer
 # (each style's card is named by its name and the words under it: found by its name's start)

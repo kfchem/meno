@@ -77,8 +77,10 @@ describe("Meno's own SMILES read back by its own reader", () => {
   it("reads a carbonyl drawn with a plain line back as the page's carbonyl ligand, its bond lent by its C (SO-Q6)", () => {
     // (a neutral C#O on a metal by a plain bond is written so, [Ni]C#O, and read as the carbonyl ligand it is: the one bond that does
     //  not come back as drawn - its atoms, charges and H do)
-    const plain = drawnFromSmiles("O#C[Ni](C#O)(C#O)C#O");
-    expect(plain.bonds.some((b) => b.dative)).toBe(false);
+    const typed = drawnFromSmiles("O#C[Ni](C#O)(C#O)C#O");
+    expect(typed.bonds.filter((b) => b.coordination)).toHaveLength(4);
+    expect(roundTrip(typed)).toBeNull();
+    const plain = { ...typed, bonds: typed.bonds.map(({ coordination: _lent, ...b }) => b) };
     const said = roundTrip(plain);
     expect(said).toMatch(/^O#C\[Ni\]\(C#O\)\(C#O\)C#O: bonds were .* 1; read .* lent by /);
     expect(said?.split("; read ")[1].split(", ")).toHaveLength(4);

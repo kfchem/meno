@@ -108,8 +108,8 @@ describe("an Add step", () => {
   it("runs with nothing wired into Number, and sets aside one whose part is of another geometry, saying why on it", () => {
     const { doc, add } = adding([water(-76.4, { "thermo.g-correction": gcorr(0.0012) }), water(-76.3, { "thermo.g-correction": gcorr(0.0011, "elsewhere") }, { x: 3, y: 0 })], { parts: "energy; thermo.g-correction", as: "G" });
     const done = runStep(doc, add, W);
-    expect(ran(done, add)?.said).toBe("1 of 2 entries given G · rest 1 (1: its thermo.g-correction was worked out at another geometry than its own)");
-    expect(out(done, add, "rest")[0].properties![0][SET_ASIDE]?.value).toBe("its thermo.g-correction was worked out at another geometry than its own");
+    expect(ran(done, add)?.said).toBe("1 of 2 entries given G · rest 1 (1: its thermal correction to G was worked out at another geometry than its own)");
+    expect(out(done, add, "rest")[0].properties![0][SET_ASIDE]?.value).toBe("its thermal correction to G was worked out at another geometry than its own");
   });
 
   it("never sums an entry that is no result - not converged - set aside saying so, counted on the line", () => {
@@ -126,8 +126,8 @@ describe("an Add step", () => {
 
   it("says on its card what it adds, and what it still needs", () => {
     const info = kindInfo("add");
-    expect(howOf(info.options!, { parts: "energy; thermo.g-correction", as: "G-DFT" }, info.how)).toBe("G-DFT = energy + thermo.g-correction");
-    expect(addHow({ parts: "energy; thermo.g-correction", as: "G-DFT" }, true)).toBe("G-DFT = energy + thermo.g-correction + number");
+    expect(howOf(info.options!, { parts: "energy; thermo.g-correction", as: "G-DFT" }, info.how)).toBe("G-DFT = energy + thermal correction to G");
+    expect(addHow({ parts: "energy; thermo.g-correction", as: "G-DFT" }, true)).toBe("G-DFT = energy + thermal correction to G + number");
     expect(needsOf({ kind: "add", options: {} })).toBe("Name the properties to add");
     expect(needsOf({ kind: "add", options: { parts: "energy" } })).toBe("Name what the sum is written as");
     expect(info.inputs?.map((p) => [p.name, p.optional ?? false])).toEqual([

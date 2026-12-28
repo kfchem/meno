@@ -4,10 +4,9 @@ import { rolePlugin } from "../../../lib/roles/worker";
 import { useReaders } from "../../../lib/calc/workers";
 import { forgetKey, keepKey, keyHeld } from "../../../lib/roles/modelKey";
 import type { PythonPlugin } from "../../../lib/calc/catalog";
-import { ensurePyEnv } from "../../../lib/pyEnv";
 import { writeClipboard } from "../../../lib/clipboard";
 import { tabLabel } from "../../../lib/doc/savers";
-import { commandLine, endPairIn, entranceCommand, heldAlong, joinedLine, pairsNow, SCOPE_LINE, useOutside } from "../Workspace/conversation/outside";
+import { commandToCopy, endPairIn, heldAlong, joinedLine, pairsNow, SCOPE_LINE, useOutside } from "../Workspace/conversation/outside";
 import { Eased } from "../Workspace/conversation/OutsideRow";
 
 const BUTTON = "h-7 shrink-0 rounded-md border border-gh-line bg-white px-3 text-xs text-gh-black hover:bg-gh-base disabled:opacity-50";
@@ -42,13 +41,20 @@ export function OutsideRows({ plugin }: { plugin: PythonPlugin }) {
   const rows = heldAlong(useRef(new Map<string, (typeof pairs)[number]>()).current, pairs, (p) => `${p.tab}:${p.conversation}`);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // (the button says it was copied, for a moment)
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
   const copy = async () => {
+    setCopied(false);
     setBusy(true);
     setProblem(null);
     try {
-      const python = await ensurePyEnv(plugin.profile);
-      const { bridge, root } = await entranceCommand();
-      await writeClipboard([{ flavor: "text", text: commandLine(python, bridge, root) }]);
+      await writeClipboard([{ flavor: "text", text: await commandToCopy(plugin) }]);
+      setCopied(true);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
     } finally {
@@ -61,9 +67,9 @@ export function OutsideRows({ plugin }: { plugin: PythonPlugin }) {
       <div className="mt-2 rounded-lg border border-gh-line bg-white px-3 py-2.5 text-sm flex flex-col gap-2">
         <p className="text-gh-gray">A session is joined to one conversation, by a code you give it there.</p>
         <div className="flex items-center gap-3">
-          <span className="flex-1 text-gh-gray">Paste it once into the program&apos;s settings, as the command for its tools.</span>
-          <button type="button" className={BUTTON} disabled={busy} onClick={() => void copy()}>
-            Copy the command
+          <span className="flex-1 text-gh-gray">Paste the command once into the program&apos;s settings, as the command for its tools.</span>
+          <button type="button" className={`${BUTTON} min-w-[9.5rem]`} disabled={busy} onClick={() => void copy()}>
+            {copied ? "Copied" : "Copy the command"}
           </button>
         </div>
         {problem && <p className="text-accel-accent">{problem}</p>}

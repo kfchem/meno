@@ -17,7 +17,7 @@ const SKETCHKIT: CatalogueEntry = {
   licence: "Apache-2.0",
   contract: 1,
   systems: [],
-  roles: ["smiles", "checks"],
+  roles: ["smiles", "conformers"],
   kinds: [],
   reads: [],
   fileKinds: [],

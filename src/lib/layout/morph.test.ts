@@ -201,6 +201,23 @@ describe("two analogues, matched on the core they share", () => {
     expect(commonAtoms(line(["C", "C", "C", "O", "O", "O"]), line(["C", "C", "C", "N", "N", "N"]))).toBeNull();
   });
 
+  it("are matched where the fewest bonds change, and by what each atom has bonded to it, before by how they lie", () => {
+    // (a benzene with a Br, and beside it a Cl that becomes an N: drawn mirrored, its ring lies better on the first's the wrong way round)
+    const ring = benzene();
+    const beside = (el: string, m: 1 | -1): MatchDrawing => ({
+      atoms: [...ring.atoms, { el: "Br", x: 2, y: 0 }, { el, x: 1, y: Math.sqrt(3) }].map((p) => ({ ...p, y: m * p.y })),
+      bonds: [...ring.bonds, { a: 0, b: 6, order: 1 }, { a: 1, b: 7, order: 1 }],
+    });
+    for (const m of [1, -1] as const) expect(commonAtoms(beside("Cl", 1), beside("N", m))).toEqual([0, 1, 2, 3, 4, 5, 6, -1]);
+    // (an ammonium and, across from it, an F, that become an amine and a Cl: turned half round, the N is still at the N's carbon)
+    const across = (n: MatchDrawing["atoms"][number], x: string, m: 1 | -1): MatchDrawing => ({
+      atoms: [...ring.atoms, n, { el: x, x: -2, y: 0 }].map((p) => ({ ...p, x: m * p.x, y: m * p.y })),
+      bonds: [...ring.bonds, { a: 0, b: 6, order: 1 }, { a: 3, b: 7, order: 1 }],
+    });
+    const N = { el: "N", x: 2, y: 0 };
+    for (const m of [1, -1] as const) expect(commonAtoms(across({ ...N, charge: 1 }, "F", 1), across(N, "Cl", m))![0]).toBe(0);
+  });
+
   it("are not looked for past the most atoms a core is looked for in", () => {
     const carbons = (n: number) => Array.from({ length: n }, () => "C");
     // (given steps enough to find it either way: only the most decides)

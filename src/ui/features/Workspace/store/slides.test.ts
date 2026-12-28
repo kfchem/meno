@@ -195,7 +195,7 @@ describe("slides on the page", () => {
 });
 
 describe("a slide's Select what is on it, over a stack of molecules in 3D", () => {
-  it("takes only the molecule the stack shows, as a box and Select All do - so a Delete leaves the others", () => {
+  it("takes the stack whole by the molecule it shows, as a box and Select All do - so a Delete leaves none of it", () => {
     const water = (k: number) => ({
       atoms: [
         { el: "O", x: k / 100, y: 0, z: 0 },
@@ -218,6 +218,6 @@ describe("a slide's Select what is on it, over a stack of molecules in 3D", () =
     st().selectOnSlide(slide);
     expect([...st().sel3d].sort()).toEqual(all);
     st().deleteSelection();
-    expect(st().molecules3d).toHaveLength(2);
+    expect(st().molecules3d).toHaveLength(0);
   });
 });

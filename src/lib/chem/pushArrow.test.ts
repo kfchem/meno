@@ -332,15 +332,18 @@ describe("where an electron-pushing arrow's line meets its head", () => {
         // (on the middle of a full head's back; a fishhook's inner corner on the line's inner side)
         const tolerance = 0.01 / (px * 4);
         const t = m.thickness / 2;
-        const at = half ? add(end, mul(left(way), dotOf(sub(head[1], end), left(way)) > 0 ? -t : t)) : end;
-        expect(Math.hypot(at.x - head[2].x, at.y - head[2].y)).toBeLessThan(tolerance);
+        const inner = half ? mul(left(way), dotOf(sub(head[1], end), left(way)) > 0 ? -t : t) : { x: 0, y: 0 };
+        const at = add(end, inner);
+        const back = head[half ? 3 : 2];
+        expect(Math.hypot(at.x - back.x, at.y - back.y)).toBeLessThan(tolerance);
         // (the canvas's line ends there too, square to the head's way)
         const ends = [line[64], line[65]];
         const middle = mid(ends[0], ends[1]);
         expect(Math.hypot(middle.x - end.x, middle.y - end.y)).toBeLessThan(tolerance);
         expect(Math.abs(dotOf(sub(ends[0], ends[1]), way))).toBeLessThan(tolerance);
-        // (and the head's point is the arrow's end, where it was laid)
-        expect(head[0]).toEqual(shape.end);
+        // (and the head's point is the arrow's end, where it was laid - a fishhook's on the line's inner edge there)
+        if (!half) expect(head[0]).toEqual(shape.end);
+        else expect(Math.hypot(head[0].x - shape.end.x - inner.x, head[0].y - shape.end.y - inner.y)).toBeLessThan(tolerance);
       });
 
       it(`${name}, with ${kind}: leaves no gap between line and head, a line 1 to 4 px wide at 50% to 400%`, () => {
@@ -377,6 +380,34 @@ describe("where an electron-pushing arrow's line meets its head", () => {
         expect(gaps).toBe(0);
       });
     }
+
+  it("runs a fishhook's inner edge on to its point as one smooth edge, no corner on that side, a line 1 to 4 px wide at 50% to 400%", () => {
+    for (const [, shape] of cases)
+      for (const headInset of [0, m.headInset, 0.6])
+        for (const zoom of [0.5, 1, 2, 4])
+          for (const width of [1, 2, 3, 4]) {
+            const mm = { ...m, headInset, round: false, thickness: width / (px * zoom) };
+            const t = mm.thickness / 2;
+            const [line, head] = pushOutlines(shape, true, mm);
+            const { curve } = pushStroke(shape, true, mm);
+            const heading = axisOf(head, true);
+            const barb = Math.sign(crossOf(heading, sub(head[1], head[0])));
+            const inner = mul(left(heading), -barb);
+            // (the point half the line's width in from the curve's end)
+            expect(Math.hypot(...Object.values(sub(head[0], add(shape.end, mul(inner, t)))))).toBeLessThan(1e-9);
+            // (the head's own inner edge starts where the line's ends, on the line's edge: the corner of the line there)
+            const corner = [line[64], line[65]].reduce((a, b) => (dotOf(sub(a, curve[3]), inner) > dotOf(sub(b, curve[3]), inner) ? a : b));
+            expect(Math.hypot(...Object.values(sub(corner, head[3])))).toBeLessThan(1e-9 + 0.01 / (px * 4));
+            // (and goes on the way the line's edge comes in, within half a degree)
+            const before = barb > 0 ? line[line.indexOf(corner) + 1] : line[line.indexOf(corner) - 1];
+            expect(degrees(sub(corner, before), heading)).toBeLessThan(2);
+            // (nothing of the head further in than that edge)
+            for (const p of head) expect(dotOf(sub(p, head[0]), inner)).toBeLessThan(1e-9);
+            // (the line's end wholly beneath the barb: its outer corner on the head's side of the edge from the point to the barb)
+            const outer = corner === line[64] ? line[65] : line[64];
+            expect(barb * crossOf(sub(head[1], head[0]), sub(outer, head[0]))).toBeGreaterThan(-1e-9);
+          }
+  });
 
   it("bends the line the one way the curve bends right up to the head, never much sharper than the curve and never far off it", () => {
     for (const [, shape] of cases)

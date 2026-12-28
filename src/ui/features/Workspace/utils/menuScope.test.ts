@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { menuScope, pageScope, reachedOf, structuresSelected, unselectedScope, wholeStructures } from "./menuScope";
+import { menuScope, pageScope, reachedOf, structuresSelected, unitScope, unselectedScope, wholeStructures } from "./menuScope";
 
 // A right-click menu's first line: what it acts on (docs/EDITOR-2D.md, *Selecting*).
 
@@ -94,12 +94,43 @@ describe("which menu a right-click gives (docs/EDITOR-2D.md, *What a right-click
 });
 
 describe("whole structures, counted", () => {
+  it("are as Meno takes a structure: ferrocene bound at its rings' middles is one, its iron without a ring none; a salt made one structure is one", () => {
+    const { st } = page();
+    st().setSel({ atoms: new Set(st().model.atoms.map((a) => a.id)), bonds: new Set() });
+    st().deleteSelection();
+    const ring = (y: number) => [0, 1, 2, 3, 4].map((k) => st().addAtom(20 + 1.5 * Math.cos((2 * Math.PI * k) / 5), y + 0.5 * Math.sin((2 * Math.PI * k) / 5), "C"));
+    const iron = st().addAtom(20, 0, "Fe");
+    const rings = [ring(3), ring(-3)];
+    const bonds = rings.flatMap((r) => r.map((a, k) => st().addBond(a, r[(k + 1) % 5])));
+    const stars = [st().addAtom(20, 3, "*"), st().addAtom(20, -3, "*")];
+    stars.forEach((s) => bonds.push(st().addBond(s, iron)));
+    const given = st().model;
+    const held = { ...st(), model: { ...given, bonds: given.bonds.map((b) => (stars.includes(b.a) ? { ...b, endpoints: rings[stars.indexOf(b.a)] } : b)) } };
+    const all = { atoms: new Set(given.atoms.map((a) => a.id)), bonds: new Set(given.bonds.map((b) => b.id)) };
+    expect(bonds).toHaveLength(12);
+    const scope = menuScope({ ...held, sel: all }, "atom", iron);
+    expect(scope).toMatchObject({ menu: "structure", count: "This structure", whole: true });
+    expect(pageScope({ ...held, sel: all })).toMatchObject({ count: "This structure" });
+    const without = { atoms: new Set([iron, ...stars]), bonds: new Set(given.bonds.filter((b) => stars.includes(b.a)).map((b) => b.id)) };
+    expect(structuresSelected({ ...held, sel: without })).toBe(0);
+    expect(menuScope({ ...held, sel: without }, "atom", iron)).toMatchObject({ menu: "parts", count: "3 atoms, 2 bonds", whole: false });
+    // (sodium chloride, its ions made one; then the two apart)
+    const [na, cl] = [st().addAtom(40, 0, "Na"), st().addAtom(43, 0, "Cl")];
+    st().setSel({ atoms: new Set([na, cl]), bonds: new Set() });
+    expect(structuresSelected(st())).toBe(2);
+    st().joinStructures([na, cl]);
+    st().setSel({ atoms: new Set([na, cl]), bonds: new Set() });
+    expect(menuScope(st(), "atom", na).count).toBe("This structure");
+  });
+
   it("are none where the selection holds part of one, or anything but them and words that are theirs", () => {
     const { st, a, b, c, d, ab, bc, cd } = page();
     const all = { atoms: new Set([a, b, c, d]), bonds: new Set([ab, bc, cd]) };
     st().setSel(all);
     expect(structuresSelected(st())).toBe(1);
     st().setSel({ atoms: new Set([a, b, c]), bonds: new Set([ab, bc]) });
+    expect(structuresSelected(st())).toBe(0);
+    st().setSel({ atoms: new Set([b, c, d]), bonds: new Set([bc, cd]) });
     expect(structuresSelected(st())).toBe(0);
     // (words of the structure, selected with it: still the structure)
     const theirs = st().addCaption("1", 0, -2, undefined, undefined, undefined, undefined, { of: { atom: a } });
@@ -238,5 +269,20 @@ describe("what a menu's own items reach", () => {
     expect(st().captions.map((c) => c.size)).toEqual([14, 14]);
     doc.undo();
     expect(st().captions.map((c) => c.size ?? null)).toEqual([null, null]);
+  });
+});
+
+describe("brackets in a menu's first line", () => {
+  it("are named as brackets, and counted in pairs; with a box among them, shapes", () => {
+    const { st } = page();
+    const [p, q] = [0, 10].map((x) => st().addShape({ kind: "brackets", x0: x, y0: 0, x1: x + 5, y1: 5 })!);
+    st().selectAlone("shape", p);
+    expect(menuScope(st(), "shape", p)).toMatchObject({ menu: "thing", thing: "These brackets", count: "These brackets", more: false });
+    st().selectShapes([p, q]);
+    expect(menuScope(st(), "shape", p)).toMatchObject({ menu: "kind", count: "2 pairs of brackets" });
+    const box = st().addShape({ kind: "rect", x0: 20, y0: 0, x1: 25, y1: 5 })!;
+    st().selectShapes([p, box]);
+    expect(menuScope(st(), "shape", p)).toMatchObject({ count: "2 shapes" });
+    expect(unitScope()).toMatchObject({ menu: "thing", thing: "These brackets", more: false });
   });
 });

@@ -15,6 +15,7 @@ import {
   type Style3D,
   type Style3DChoice,
 } from "../../../lib/chem/style3d";
+import Takes from "../../controls/Takes";
 import { DURATION, EASE } from "../../theme/motion";
 import CardMenu from "./CardMenu";
 import { givenRole, styleMenuItems3d } from "./styleMenus";
@@ -344,36 +345,40 @@ function Picture({ choice, id, style }: { choice: Style3DChoice; id: string; sty
   );
 }
 
-/** A style's name - or, being renamed, a field for it: Enter keeps it, Escape keeps the old one; a name another style has, or none, is said and not kept. */
-function Name({ id, choice, renaming, onDone }: { id: string; choice: Style3DChoice; renaming: boolean; onDone: (name: string | null) => void }) {
+/** A style's name - or, being renamed, a field for it: Enter keeps it, Escape keeps the old one; a name another style has, or none, is said under it and not kept. */
+export function Name({ id, choice, renaming, onDone }: { id: string; choice: Style3DChoice; renaming: boolean; onDone: (name: string | null) => void }) {
   const was = styleName3d(choice, id);
   const [text, setText] = useState(was);
+  const field = useRef<HTMLInputElement>(null);
   useEffect(() => setText(was), [was, renaming]);
   if (!renaming) return <>{was}</>;
   const n = text.trim();
   const wrong = !n ? "A style needs a name." : styleNameTaken3d(choice, n, id) ? "Another style has this name." : null;
   return (
-    <input
-      autoFocus
-      value={text}
-      maxLength={STYLE_NAME_MOST}
-      aria-label="Style name"
-      aria-invalid={!!wrong}
-      title={wrong ?? undefined}
-      onFocus={(e) => e.currentTarget.select()}
-      onChange={(e) => setText(e.target.value)}
-      onPointerDown={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter" && !wrong) onDone(n);
-        else if (e.key === "Escape") onDone(null);
-      }}
-      onBlur={() => onDone(wrong ? null : n)}
-      className={clsx(
-        "w-full rounded border bg-white px-1 text-sm font-medium text-gh-black outline-none",
-        wrong ? "border-red-500" : "border-accel-base",
-      )}
-    />
+    <>
+      <input
+        ref={field}
+        autoFocus
+        value={text}
+        maxLength={STYLE_NAME_MOST}
+        aria-label="Style name"
+        aria-invalid={!!wrong}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setText(e.target.value)}
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter" && !wrong) onDone(n);
+          else if (e.key === "Escape") onDone(null);
+        }}
+        onBlur={() => onDone(wrong ? null : n)}
+        className={clsx(
+          "w-full rounded border bg-white px-1 text-sm font-medium text-gh-black outline-none",
+          wrong ? "border-red-500" : "border-accel-base",
+        )}
+      />
+      <Takes field={field} refused={!!wrong} said={wrong ?? ""} />
+    </>
   );
 }
 

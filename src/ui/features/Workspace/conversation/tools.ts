@@ -30,34 +30,46 @@ import { showsLabel } from "../../../../lib/chem/layout2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { WorkspaceDocument } from "../document";
-import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../store/types";
+import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D, WorkflowStep } from "../store/types";
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
+import { lowestElsewhere } from "../utils/lowest";
 import { stylesOf } from "../../../../lib/chem/captions";
-import { arrowEnds, betweenStructures, stepSides } from "../../../../lib/chem/reactionScheme";
+import { bondingPairs, isQuadruple } from "../../../../lib/chem/perception/graph";
+import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
+import { arrowLines, headsInOrder, wordsHead } from "../../../../lib/chem/arrowBranches";
 import type { ArrowKind, ArrowLonger } from "../../../../lib/chem/reactionArrow";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
+import { resultsFrom } from "../workflow/earlierRuns";
 import { nameOf, setMembers } from "../workflow/entries";
 import { exitsOf, kindInfo } from "../workflow/kinds";
+import { STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
 import { inputsFor, setName } from "../workflow/doers";
 import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
-import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
+import { drawnWritten } from "../chem/drawnSmiles";
+import { shapeOfAtom } from "../chem/shapeOfAtom";
+import { reactionsRead } from "../chem/atomMap";
+import { unitsDrawn } from "../chem/repeatUnits";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
-import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
+import { indexGoing, indexPlaces, indexWhole } from "../utils/compoundIndex";
+import { numbersIn } from "../utils/numbersLit";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
-import { linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
+import { isFree, linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
+import { anyLevel, atomLevels, thingsOrdered } from "../utils/pageOrder";
 import { refPageOf } from "../utils/relations";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { pointAt, pushMeasures } from "../../../../lib/chem/pushArrow";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { pushShapes } from "../utils/pushes";
 import { drawnHydrogenEnds, linkShapes } from "../utils/links";
+import { orbitalPoints, orbitalShapes } from "../utils/orbitals";
 import { hydrogenJobsOf, hydrogensSaidFrom } from "../chem/hydrogensSaid";
 import { mappedSmiles } from "./mapped";
+import { arrowsAsLaid, wordsAsLaid } from "../utils/arrowWords";
 
 /** A tool's answer: what it found, or why not, in plain words. */
 export type ToolAnswer = { ok: true; value: unknown } | { ok: false; why: string };
@@ -77,8 +89,8 @@ export const LIST_MOST = 500;
 /** How many of a PDF's compounds `read` gives; past that, how many more there are. */
 export const COMPOUNDS_MOST = 200;
 
-/** A line of what a thing is, as `list` gives it. */
-export type Listed = { id: SeenId; kind: SeenKind; line: string };
+/** A line of what a thing is, as `list` gives it: a thing by its kind; an orbital free on the page by its name as a relation. */
+export type Listed = { id: SeenId | `relation:${number}`; kind: SeenKind | "orbital"; line: string };
 
 /** A structure drawn alone: its atoms, and the bonds between them. */
 function structureModel(d: WorkspaceDocument, ids: readonly number[]): Model {
@@ -86,13 +98,26 @@ function structureModel(d: WorkspaceDocument, ids: readonly number[]): Model {
   return { atoms: d.model.atoms.filter((a) => mine.has(a.id)), bonds: d.model.bonds.filter((b) => mine.has(b.a) && mine.has(b.b)) };
 }
 
+/** A structure in a line: its SMILES, or why it has none - and whether the drawing states stereo it does not write (`left`). */
+function structureSaid(drawn: Model): { said: string; left: boolean } {
+  const { smiles, why, left } = drawnWritten(drawn);
+  return { said: smiles || (why ? `no SMILES: ${why}` : "no atoms"), left };
+}
+
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Each thing in scope, as a line. */
 export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   const out: Listed[] = [];
-  const add = (kind: SeenKind, id: number, line: string) => out.push({ id: seenId(kind, id), kind, line });
-  for (const id of s.structure) add("structure", id, `a structure drawn: ${drawnSmiles(structureModel(d, s.structureAtoms.get(id)!)) || "no atoms"}`);
+  const over = anyLevel(d) ? new Map(thingsOrdered(d).map((t) => [`${t.kind}:${t.id}`, t.level])) : null;
+  // (brought to the front or sent to the back, said after what it is: docs/EDITOR-2D.md, *Front and back*)
+  const lying = (line: string, level: number | undefined) => (level ? `${line} · ${level > 0 ? "brought to the front" : "sent to the back"}` : line);
+  const add = (kind: SeenKind, id: number, line: string) =>
+    out.push({ id: seenId(kind, id), kind, line: lying(line, over ? (kind === "structure" ? atomLevels(d.model).get(id) : over.get(`${kind}:${id}`)) : 0) });
+  for (const id of s.structure) {
+    const { said, left } = structureSaid(structureModel(d, s.structureAtoms.get(id)!));
+    add("structure", id, [`a structure drawn: ${said}`, left ? STEREO_NOT_WRITTEN : ""].filter(Boolean).join(" · "));
+  }
   for (const id of s.molecule) {
     const m = d.molecules3d!.find((x) => x.id === id)!;
     const frames = framesIn(m);
@@ -114,8 +139,10 @@ export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   }
   for (const id of s.step) {
     const t = d.steps!.find((x) => x.id === id)!;
-    add("step", id, [`a step: ${kindInfo(t.kind).name}`, `by ${t.by ?? "meno"}`, t.ran ? (t.ran.ok ? "done" : "failed") : "not run"].join(" · "));
+    add("step", id, [`a step: ${kindInfo(t.kind).name}`, `by ${t.by ?? "meno"}`, ...(ranSaid(d, s, t) ?? ["not run"])].join(" · "));
   }
+  // (an orbital on an atom or a bond is read with its structure: one free on the page is on none)
+  for (const id of s.orbitals) out.push({ id: `relation:${id}`, kind: "orbital", line: lying(`an orbital: ${d.relations!.find((r) => r.id === id)!.shape?.form} · on no atom or bond`, over?.get(`orbital:${id}`)) });
   return out;
 }
 
@@ -125,11 +152,17 @@ const placed = (v: number) => Math.round(v * 100) / 100;
 /** What the page says of a unit with no R or S, E or Z drawn at all - every other atom and bond: never given. */
 const NONE_DRAWN = new Set([cipSaid("undrawn", "centre"), cipSaid("undrawn", "bond"), cipSaid("undrawn", "axis")]);
 
-/** How a bond is drawn, where it is drawn other than as a plain line, in words - a wedge's narrow end given beside it. */
+/** How a bond is drawn, where it is drawn other than as a plain line, in words - a wedge's narrow end given beside it; a line that lends a pair, both. */
 function drawnAs(b: Model["bonds"][number]): string | null {
   if (b.dative) return `arrow from ${refText({ atom: b.a })}`;
   if (b.hydrogen) return "hydrogen bond";
-  if (b.coordination) return "coordination";
+  if (b.coordination) return [lineDrawnAs(b), "coordination"].filter(Boolean).join(", ");
+  return lineDrawnAs(b);
+}
+
+/** How the line of a bond is drawn, where it is no plain one, in words. */
+function lineDrawnAs(b: Model["bonds"][number]): string | null {
+  if (isQuadruple(b)) return "quadruple bond";
   if (b.stereo === "up") return "wedge";
   if (b.stereo === "down") return "hashed wedge";
   if (b.stereo === "wavy") return "wavy";
@@ -142,8 +175,10 @@ function drawnAs(b: Model["bonds"][number]): string | null {
  * A structure in full, named `structure:<id>`: each atom and bond by its lasting name; what is drawn - each atom's label, the H's it
  * carries (in its label, `atom:12/h`, where it has one), each bond's wedge or other line and a wedge's narrow end; Meno's reading - each
  * centre's R or S and each double bond's E or Z (an axis's Ra or Sa), as the page works them out for its marks (chem/cipMarks), with
- * the page's words where a drawn unit has none; and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
- * in the order it writes them and what of the drawing it does not write.
+ * the page's words where a drawn unit has none, and how the donors of an atom of five or six stand, in the line its menu has
+ * (chem/shapeOfAtom); and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
+ * in the order it writes them and what of the drawing it does not write - or why it has none - and its repeat units, each with its
+ * atoms and the count its brackets have; `mappedSmiles` writes each once, as it is drawn.
  */
 export function structureRead(d: WorkspaceDocument, id: number, ids: readonly number[], s?: InScope) {
   const drawn = structureModel(d, ids);
@@ -163,10 +198,14 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
     return said && !NONE_DRAWN.has(said) ? { note: said } : {};
   };
   const atom = (n: number) => refText({ atom: n });
+  const units = unitsDrawn(drawn);
   const notInSmiles = [...written.unwritten.atoms.map(atom), ...written.unwritten.bonds.map((n) => refText({ bond: n }))];
   return {
     ref: refText({ structure: id }),
     smiles: written.smiles,
+    // (none, where a repeat unit's count is a letter, or it cannot be written out: why)
+    ...(written.why ? { noSmiles: written.why } : {}),
+    ...(units.length ? { repeatUnits: units.map((u) => ({ atoms: u.atoms.map(atom), count: u.count })) } : {}),
     mappedSmiles: mappedSmiles(drawn),
     smilesOrder: written.order.map(atom),
     atoms: drawn.atoms.map((a) => {
@@ -179,6 +218,8 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
       const label = !labelled ? "" : labelTextOf(element ? { ...a, el: `${a.el}${hWritten ? `H${hWritten > 1 ? hWritten : ""}` : ""}` } : a);
       const rs = cip.centres.get(a.id);
       const g = a.stereoGroup;
+      // (how the donors of an atom of five or six stand, in its menu's words)
+      const arrangement = shapeOfAtom(drawn, a.id);
       return {
         ref: atom(a.id),
         el: a.el,
@@ -191,7 +232,9 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(a.charge ? { charge: a.charge } : {}),
         ...(a.color ? { colour: a.color } : {}),
         ...(a.highlight ? { highlight: a.highlight } : {}),
+        ...(a.weight && label ? { bold: true } : {}),
         ...(rs ? { rs } : {}),
+        ...(arrangement ? { arrangement } : {}),
         ...(g ? { stereoGroup: g.kind === "abs" ? "abs" : `${g.kind}${g.n ?? 1}` } : {}),
         ...note(`centre-${a.id}`),
       };
@@ -203,7 +246,8 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
       return {
         ref: refText({ bond: b.id }),
         atoms: [atom(b.a), atom(b.b)],
-        order: b.order,
+        // (a quadruple bond's four pairs, as it reads outside: inside it is a bond of order 3 that is said to be one)
+        order: bondingPairs(b),
         ...(way ? { drawn: way } : {}),
         ...(wedged ? { narrow: atom(narrowEnd(b, degree)) } : {}),
         ...(said === "E" || said === "Z" ? { ez: said } : said ? { axis: said } : {}),
@@ -218,7 +262,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
 }
 
 /** A relation's kind, in the page's own words. */
-export const RELATION_KIND: Readonly<Record<Relation["kind"], string>> = { link: "arrow between atoms", electrons: "electron arrow" };
+export const RELATION_KIND: Readonly<Record<Relation["kind"], string>> = { link: "arrow between atoms", electrons: "electron arrow", orbital: "orbital" };
 
 /** Which ends of an arrow between atoms have a head, in words: none where both do, as an arrow between atoms is first drawn. */
 function headsSaid(r: Relation): { heads?: string } {
@@ -228,8 +272,9 @@ function headsSaid(r: Relation): { heads?: string } {
 }
 
 /**
- * Each arrow between atoms and electron arrow of the page as it is laid on the drawing - as the canvas lays them - by id: the points
- * its curve runs through, tail to tip. What words are kept off, and where `read` says an arrow's middle lies.
+ * Each arrow between atoms, electron arrow and orbital of the page as it is laid on the drawing - as the canvas lays them - by id: the
+ * points its curve runs through, tail to tip; an orbital's, what it is on between the points round its lobes. What words are kept off,
+ * and where `read` says an arrow's middle lies.
  */
 export function laidRelations(d: WorkspaceDocument): Map<number, { x: number; y: number }[]> {
   const relations = d.relations ?? [];
@@ -243,7 +288,10 @@ export function laidRelations(d: WorkspaceDocument): Map<number, { x: number; y:
     ...pushShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, pushMeasures(style, NOMINAL_BOND_LENGTH)),
     ...linkShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, linkMeasures(style, NOMINAL_BOND_LENGTH)),
   ];
-  return new Map(laid.map(({ push, shape }) => [push.id, Array.from({ length: 21 }, (_, k) => pointAt(shape, k / 20))]));
+  return new Map([
+    ...laid.map(({ push, shape }) => [push.id, Array.from({ length: 21 }, (_, k) => pointAt(shape, k / 20))] as const),
+    ...orbitalShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH).map((o) => [o.orbital.id, orbitalPoints(o)] as const),
+  ]);
 }
 
 /** Where an arrow between atoms or an electron arrow is laid at its middle, to two places: none where it is not laid. */
@@ -257,10 +305,24 @@ export function relationMiddle(d: WorkspaceDocument, id: number): { x: number; y
 /**
  * A relation as `read` gives it: by name, its kind in the page's words, its two ends by name, which ends of an arrow between atoms have
  * a head, how they are drawn where not as first drawn - an arrow between atoms' filled, an electron arrow's a fishhook - its line in
- * dashes, its colour; and `which` H a drawn H it ends on is, where said. Nothing of what it means: it holds none.
+ * dashes, its colour; and `which` H a drawn H it ends on is, where said. An orbital's: what it is on - or, free on the page, where its
+ * middle lies (`at`) - what it is (`orbital`), the way its first lobe points, its size where not the regular one, whether its phases are
+ * swapped, and the colours its two phases are filled with, where given. Nothing of what it means: it holds none.
  */
 export function relationSaid(r: Relation, which?: Record<string, string>) {
   const s = r.shape ?? {};
+  if (r.kind === "orbital")
+    return {
+      ref: refText({ thing: "relation", id: r.id }),
+      kind: RELATION_KIND[r.kind],
+      ...(isFree(r) ? { at: { x: placed(r.at.x), y: placed(r.at.y) } } : { on: refText(r.ends[0]) }),
+      orbital: s.form,
+      ...(s.way != null ? { way: Math.round(s.way) } : {}),
+      ...(s.size != null ? { size: Math.round(s.size * 100) / 100 } : {}),
+      ...(s.swapped ? { swapped: true } : {}),
+      ...(r.color ? { colour: r.color } : {}),
+      ...(s.other ? { otherColour: s.other } : {}),
+    };
   return {
     ref: refText({ thing: "relation", id: r.id }),
     kind: RELATION_KIND[r.kind],
@@ -302,17 +364,16 @@ function relationsRead(d: WorkspaceDocument, s: InScope | undefined, ids: readon
 }
 
 /**
- * A PDF's compounds as Meno holds them now (utils/compoundIndex `numbersRead`): each number, where a structure in its figures is
+ * A PDF's compounds as Meno holds them now (utils/compoundIndex `indexPlaces`): each number, where a structure in its figures is
  * numbered so, with the region of that figure and of the caption that gave the number - each place, a number drawn twice twice - in
- * the order of its pages; and how much of the PDF they are from - the rest of it still being read, where it is. Nothing is read of the
+ * the PDF's order, by page and then down and across it; and how much of the PDF they are from - the rest of it still being read, where it is. Nothing is read of the
  * PDF here: the table's `read` has its pages read first (./compounds `readAwhile`), as the person's Compounds as a set reads them.
  */
 function compoundsRead(sha256: string) {
   const region = (page: number, box: readonly number[]) => refText({ pdf: sha256, page, box: box.map((v) => Math.round(v * 10) / 10) as [number, number, number, number] });
-  const all = [...numbersRead(sha256)].flatMap(([number, places]) => places.map((p) => ({ number, p })));
-  all.sort((u, v) => u.p.page - v.p.page || u.p.figure[1] - v.p.figure[1] || u.p.figure[0] - v.p.figure[0] || u.number.localeCompare(v.number));
-  const compounds = all.slice(0, COMPOUNDS_MOST).map(({ number, p }) => ({
-    number,
+  const all = indexPlaces(sha256);
+  const compounds = all.slice(0, COMPOUNDS_MOST).map(({ label, place: p }) => ({
+    number: label,
     figure: region(p.page, p.figure),
     caption: region(p.page, p.caption),
     // (its drawing may stand for its number's family too: "12" under a drawing with an R group, for 12a, 12b)
@@ -355,12 +416,16 @@ export function wordsColour(c: Pick<Caption, "text" | "marks">): string | undefi
 }
 
 /**
- * Words in full: what they say, where their middle lies, the arrow they are over or the structure they belong to - where it is in scope
- * - whether they are its compound's number, and their colour.
+ * Words in full: what they say, where their middle lies - as the page lays them -, the arrow they are over or the structure they belong to - where it is in scope
+ * - whether they are its compound's number, the numbers in them tied to compounds in scope, and their colour.
  */
 function wordsRead(s: InScope, c: Caption) {
   const of = c.of && "atom" in c.of ? structureHolding(s, c.of.atom) : undefined;
   const colour = wordsColour(c);
+  const numbers = numbersIn(c).flatMap((m) => {
+    const its = structureHolding(s, m.of);
+    return its === undefined ? [] : [{ letters: c.text.slice(m.from, m.to), of: seenId("structure", its) }];
+  });
   return {
     ref: refText({ thing: "caption", id: c.id }),
     text: c.text,
@@ -369,28 +434,62 @@ function wordsRead(s: InScope, c: Caption) {
     ...(c.arrow != null && s.arrow.includes(c.arrow) ? { over: refText({ thing: "arrow", id: c.arrow }) } : {}),
     ...(of !== undefined ? { of: seenId("structure", of) } : {}),
     ...(c.number ? { number: true } : {}),
+    ...(numbers.length ? { numbers } : {}),
     ...(colour ? { colour } : {}),
   };
 }
 
 /**
  * A reaction arrow in full: its kind, heads, lengths, line and colour where not as first drawn; where its tail and its point lie; its words, by
- * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now (lib/chem/
- * reactionScheme `stepSides`) - none for a dipole arrow, which stands by a molecule - nothing kept on the arrow.
+ * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now, those its
+ * menu's *Atom map* takes (chem/atomMap `reactionOf`), with those it leaves out as the drawing does not say whose they are - none for a
+ * dipole arrow, which stands by a molecule - nothing kept on the arrow. One with several heads,
+ * by branches: for each head, in the order they lie, its point, its words and those of its own reaction (chem/atomMap `reactionsRead`).
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
-  const { from, to } = arrowEnds(a);
-  const sides = betweenStructures(a) ? stepSides(d.model, a, d.pluses, NOMINAL_BOND_LENGTH) : { reactants: [], products: [] };
+  // (where it lies: as it is seen, drawn out for its words - docs/CONVERSATIONS.md, `read`)
+  const drawn = arrowsAsLaid(d, editorLayoutOptions(styleOf(d.style))).find((x) => x.id === id)!;
+  const { from, to } = arrowEnds(drawn);
+  const each = betweenStructures(a) ? reactionsRead(d.model, a, d.pluses, d.arrows, d.cycles) : [];
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
+  // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there; and the next arrow's, before whose
+  //  tail they stand, this one's product perhaps)
+  const unsaid = (of: typeof each) => {
+    const [left, either] = [of.flatMap((r) => r.left), of.flatMap((r) => r.either)];
+    return { ...(left.length ? { thisArrowsOrAnothers: named(left) } : {}), ...(either.length ? { nextArrowsPerhapsMadeHere: named(either) } : {}) };
+  };
+  const { line, branches } = arrowLines(drawn);
+  const points = [line, ...branches].map((l) => l[l.length - 1]);
+  const words = (d.captions ?? []).filter((c) => c.arrow === id);
+  const wordsRead = (by: typeof words) => by.map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text }));
+  if (points.length > 1)
+    return {
+      ref: refText({ thing: "arrow", id }),
+      ...arrowFormSaid(a),
+      tail: { x: placed(from.x), y: placed(from.y) },
+      words: wordsRead(words.filter((c) => wordsHead(a, c) == null)),
+      atTail: named(each.flatMap((r) => r.reactants)),
+      branches: headsInOrder(a, NOMINAL_BOND_LENGTH / 2).map((head) => {
+        const its = each.filter((r) => r.head === head);
+        return {
+          point: { x: placed(points[head].x), y: placed(points[head].y) },
+          words: wordsRead(words.filter((c) => wordsHead(a, c) === head)),
+          pastPoint: named(its.flatMap((r) => r.products)),
+          ...unsaid(its),
+        };
+      }),
+      meaning: "Several heads: each a reaction of its own, from what is at the tail to what is past that head",
+    };
   return {
     ref: refText({ thing: "arrow", id }),
     ...arrowFormSaid(a),
     tail: { x: placed(from.x), y: placed(from.y) },
     point: { x: placed(to.x), y: placed(to.y) },
-    words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text })),
-    atTail: named(sides.reactants),
-    pastPoint: named(sides.products),
+    words: wordsRead(words),
+    atTail: named(each.flatMap((r) => r.reactants)),
+    pastPoint: named(each.flatMap((r) => r.products)),
+    ...unsaid(each),
   };
 }
 
@@ -414,6 +513,12 @@ export function measureRead(xyz: readonly number[], atoms: readonly number[]): R
   return { [kind]: Number.isFinite(v) ? Math.round(v * places) / places + 0 : null };
 }
 
+/** Beside a molecule's energies, the lowest they are told from on the page where that is none of its frames (utils/lowest): its energy, its number among its compound's conformers where it has one. */
+const lowestRead = (m: Molecule3D) => {
+  const z = lowestElsewhere(m);
+  return z ? { lowest: { value: z.energy, ...(z.number != null ? { conformer: z.number } : {}), among: false } } : {};
+};
+
 /** One thing in full, named as a tool names it (`ref`) - or none, where it is not in scope: words over an arrow seen with it. A molecule in 3D as `view` shows it. */
 export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: number, view?: View3D): unknown {
   if (kind === "caption" ? !wordsSeen(d, s, id) : !s[kind].includes(id)) return undefined;
@@ -434,7 +539,8 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
         frame: frameShownOf(m, view) + 1,
         frames: framesIn(m),
         ...(m.measures?.length ? { measures: m.measures.map((x) => ({ atoms: x.atoms.map((a) => a + 1), ...measureRead(placesOf(m, frameShownOf(m, view)), x.atoms) })) } : {}),
-        ...(m.energies?.length ? { energies: { values: m.energies, unit: "hartree" } } : {}),
+        ...(m.forming?.length ? { forming: m.forming.map((pair) => pair.map((a) => a + 1)) } : {}),
+        ...(m.energies?.length ? { energies: { values: m.energies, unit: "hartree", ...lowestRead(m) } } : {}),
         ...(m.calc
           ? {
               calculation: {
@@ -464,7 +570,7 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
     case "plus":
       return { ref };
     case "caption":
-      return wordsRead(s, d.captions!.find((x) => x.id === id)!);
+      return wordsRead(s, wordsAsLaid(d, editorLayoutOptions(styleOf(d.style))).find((x) => x.id === id)!);
     case "set": {
       // (its rows in scope alone, by name: a set's frame may reach past the conversation's, its middle inside it)
       const b = d.sets!.find((x) => x.id === id)!;
@@ -493,7 +599,18 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
 const boxPlaced = (b: { x0: number; y0: number; x1: number; y1: number }) => ({ x0: placed(Math.min(b.x0, b.x1)), y0: placed(Math.min(b.y0, b.y1)), x1: placed(Math.max(b.x0, b.x1)), y1: placed(Math.max(b.y0, b.y1)) });
 
 /**
- * A step in full: its kind, its doer, its options and whether its last run was done or failed - never its run's line; where its card
+ * How a step's last run ended, in its card's words - done, failed, or stopped by the person - and, where it brought nothing in, whose
+ * results stand under it (workflow/earlierRuns `resultsFrom`), those of its sets in scope alone; none, where it was not run.
+ */
+function ranSaid(d: WorkspaceDocument, s: InScope, t: WorkflowStep): [ended: string, results?: string] | undefined {
+  if (!t.ran) return undefined;
+  const results = resultsFrom({ ...d, sets: d.sets?.filter((b) => s.set.includes(b.id)) }, t);
+  const ended = t.ran.ok ? "done" : t.ran.stopped ? "stopped" : "failed";
+  return results ? [ended, results] : [ended];
+}
+
+/**
+ * A step in full: its kind, its doer, its options and how its last run ended - never its run's line; where its card
  * lies (a Repeat's frame with it); each input it takes, by its port, with the wires into it from a set in scope, by name; and the set
  * each of its exits gives, where it lies in scope. A wire from a set outside the frame is not given.
  */
@@ -505,12 +622,13 @@ function stepRead(d: WorkspaceDocument, s: InScope, id: number) {
     const b = (d.sets ?? []).find((x) => x.made?.step === id && x.made.exit === e.id && s.set.includes(x.id));
     return b ? [{ exit: e.id, name: setName(b, d.steps ?? []), set: seenId("set", b.id) }] : [];
   });
+  const ran = ranSaid(d, s, t);
   return {
     ref: seenId("step", id),
     kind: kindInfo(t.kind).name,
     by,
     options: { ...t.options },
-    ...(t.ran ? { ran: t.ran.ok ? "done" : "failed" } : {}),
+    ...(ran ? { ran: ran[0], ...(ran[1] ? { results: ran[1] } : {}) } : {}),
     ...(t.running ? { running: true } : {}),
     box: boxPlaced(stepBox(t)),
     inputs: inputsFor(t.kind, by).map((p) => {
@@ -522,11 +640,12 @@ function stepRead(d: WorkspaceDocument, s: InScope, id: number) {
 }
 
 /**
- * An arrow between atoms or an electron arrow in full (`relation:5`), as a structure's read gives it - where all its ends lie in
- * structures in scope; else none. `read` gives it with where its middle is laid: where words beside it go.
+ * An arrow between atoms, an electron arrow or an orbital in full (`relation:5`), as a structure's read gives it - where all its ends
+ * lie in structures in scope; an orbital free on the page, where it lies in scope; else none. `read` gives it with where its middle is laid: where words beside it go.
  */
 function relationRead(d: WorkspaceDocument, s: InScope, id: number): unknown {
   const r = d.relations?.find((x) => x.id === id);
+  if (r && isFree(r)) return s.orbitals.includes(id) ? relationSaid(r) : undefined;
   const on = r ? relationAtoms(r, refPageOf(d.model)) : null;
   if (!on?.length || on.some((a) => structureHolding(s, a) === undefined)) return undefined;
   const holding = structureHolding(s, on[0])!;
@@ -549,7 +668,8 @@ export function callTool(d: WorkspaceDocument, scope: Scope, call: ToolCall, sel
       const asked = typeof call.args?.id === "string" ? readRef(call.args.id) : null;
       if (asked && "ref" in asked && "thing" in asked.ref && asked.ref.thing === "relation") {
         const r = relationRead(d, s, asked.ref.id);
-        const middle = r === undefined ? undefined : relationMiddle(d, asked.ref.id);
+        // (where an orbital free on the page lies is said by its place)
+        const middle = r === undefined || "at" in (r as object) ? undefined : relationMiddle(d, asked.ref.id);
         return r === undefined ? { ok: false, why: NO_SUCH } : { ok: true, value: { ...r, ...(middle ? { middle } : {}) } };
       }
       const named = nameRead(call.args?.id);

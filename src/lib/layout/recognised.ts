@@ -8,21 +8,45 @@ import { everyCageView, type projectCage, type CageView } from "./cage";
 import { CAGE_MOST_ATOMS, isCage } from "../chem/perception/cages";
 import { perceive, type Molecule } from "./perceive";
 import { ofTheStructure } from "../chem/perception/graph";
+import { factsOf } from "../chem/perception/facts";
 
-/** The engine's views of a drawing's ring systems, for `withRecognisedDepth` and `recognisedSaid` (lib/chem/perception/projection/depth). */
+/** A structure of a drawing as the engine is given it here, its atoms in their order in the drawing, each by its number in the structure (`at`). */
+type Structure = { at: ReadonlyMap<number, number>; given: { atoms: { el: string; hs: number }[]; bonds: { a: number; b: number; order: number }[] }; mol: Molecule };
+
+/**
+ * The engine's views of a drawing's ring systems, for `withRecognisedDepth` and `recognisedSaid` (lib/chem/perception/projection/depth).
+ * Each structure of the drawing is asked of the engine on its own: a cage's views are found in the order of all it is given, so that
+ * beside another structure one would be fitted to other views than it is alone.
+ */
 export const cageViews: CageViewsOf = (atoms, drawn) => {
-  // (the drawing perceived by the engine once, and only where a system is asked of that could be a cage: a flake of many fused rings never)
-  let mol: Molecule | null = null;
-  const given = () => ({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds: drawn.filter(ofTheStructure).map(({ a, b, order }) => ({ a, b, order })) });
-  const perceived = () => (mol ??= perceive(given()));
+  // (the structure a system is in found and perceived once - and only where a system is asked of that could be a cage: a flake of many fused
+  //  rings never)
+  let all: Structure["given"] | null = null;
+  const made = new Map<readonly number[], Structure>();
+  const structureOf = (atom: number): Structure => {
+    const { atoms: every, bonds: joins } = (all ??= {
+      atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })),
+      bonds: drawn.filter(ofTheStructure).map(({ a, b, order }) => ({ a, b, order })),
+    });
+    const piece = factsOf(all).pieces.find((p) => p.includes(atom))!;
+    const had = made.get(piece);
+    if (had) return had;
+    const ids = [...piece].sort((p, q) => p - q);
+    const at = new Map(ids.map((i, k) => [i, k]));
+    const given = { atoms: ids.map((i) => every[i]), bonds: joins.flatMap(({ a, b, order }) => (at.has(a) ? [{ a: at.get(a)!, b: at.get(b)!, order }] : [])) };
+    const own: Structure = { at, given, mol: perceive(given) };
+    made.set(piece, own);
+    return own;
+  };
   return (system) => {
     // (no cage is larger than a cage is - the core's answer, `isCage` - and a bridged system so large has no views of its own)
     if (system.length > CAGE_MOST_ATOMS) return { cage: false, views: () => [] };
     // (the engine's ring system holding these atoms - its own ring set; it may hold more, a metal's star atoms round a ring bound to it)
-    const m = perceived();
-    const sys = m.systems.find((s) => system.every((i) => s.atoms.includes(i)));
+    const { at, given, mol } = structureOf(system[0]);
+    const inside = system.map((i) => at.get(i)!);
+    const sys = mol.systems.find((s) => inside.every((i) => s.atoms.includes(i)));
     if (!sys) return { cage: false, views: () => [] };
-    return { cage: isCage(m, sys), views: () => keptViews(given(), system, () => viewsOf(m, sys, system)) };
+    return { cage: isCage(mol, sys), views: () => keptViews(given, inside, () => viewsOf(mol, sys, inside)) };
   };
 };
 
@@ -38,7 +62,7 @@ const kept = new Map<string, ViewPoint[][]>();
 /** How many systems' views are kept (`kept`). */
 const KEPT_VIEWS = 64;
 
-function keptViews(given: { atoms: { el: string; hs: number }[]; bonds: { a: number; b: number; order: number }[] }, system: readonly number[], find: () => ViewPoint[][]): ViewPoint[][] {
+function keptViews(given: Structure["given"], system: readonly number[], find: () => ViewPoint[][]): ViewPoint[][] {
   const key = `${given.atoms.map((a) => `${a.el}:${a.hs}`).join(" ")}|${given.bonds.map((b) => `${b.a}-${b.b}:${b.order}`).join(",")}|${system.join(",")}`;
   let views = kept.get(key);
   if (!views) {

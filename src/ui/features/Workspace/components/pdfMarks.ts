@@ -30,8 +30,8 @@ export function flashOf(start: number, now: number): number {
 const SELECTED = 0.3;
 const BOX = 0.08;
 export const FOUND_COLOR = "#d4a72c";
-const FOUND = 0.3;
-const FOUND_NOW = 0.6;
+export const FOUND = 0.3;
+export const FOUND_NOW = 0.6;
 
 /** A structure's shade on its way: from one colour to another, since when, and whether it is going out of view. */
 type Fading = { s: PageStructure; from: string; to: string; start: number; leaving: boolean };

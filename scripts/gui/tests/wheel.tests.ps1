@@ -4,7 +4,7 @@
 #   pwsh -NoProfile -File scripts/gui/tests/wheel.tests.ps1
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-Import-Module (Join-Path $PSScriptRoot ".." "MenoSettings.psm1") -Force
+Import-Module (Join-Path $PSScriptRoot "../MenoSettings.psm1") -Force
 
 $failed = 0
 function Check([string] $what, $got, $want) {

@@ -30,9 +30,11 @@ const CODE_ERRORS: ReadonlySet<string> = new Set(["TypeError", "ReferenceError",
  * file or quote a document. A message newly logged is added here.
  */
 const KNOWN: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
-  // (ui/layouts/ErrorBoundary: the part that stopped - a tab by its name, a file's, left out)
-  [/^Meno: the (window|canvas|column) stopped working\.$/, (m) => m[0]],
+  // (ui/layouts/ErrorBoundary, and components/DrawnAlone's: the part that stopped - a tab by its name, a file's, left out)
+  [/^Meno: the (window|canvas|column|selection|marks) stopped working\.$/, (m) => m[0]],
   [/^Meno: the tab "[\s\S]*" stopped working\.$/, () => 'Meno: the tab "…" stopped working.'],
+  // (the canvas: components/FramesAlone's, a part's own step of a frame; utils/menuOn3d `completedAt`'s)
+  [/^Meno: (a part of the canvas failed in a frame|what a menu completes could not be worked out)\.$/, (m) => m[0]],
   // (hooks/useStructureEvents, clipboardActions, useOfficeLink, chem/fromSmiles)
   [/^(initial payload|append) import failed$/, (m) => m[0]],
   // (configuration/watch: one of Meno's own moves changed a configuration the drawing states - the move's name, nothing of the drawing)

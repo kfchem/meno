@@ -4,8 +4,9 @@
  * `isomersOf`) - each given whole to the plugin that makes structures in 3D, which makes it or says it cannot. The plugin is asked
  * nothing of which places are open or how many ways they go: that is Meno's.
  */
+import { askedAs, isAsAsked, namedBack } from "../../../../lib/chem/askedAs";
 import { automorphismGroup, identityKey, type IdentityInput } from "../../../../lib/chem/identity";
-import { decidesAny, decidingOf, decidingWaited, firstWayOf, isomersOf, type Deciding, type Stereoisomer } from "../../../../lib/chem/isomers";
+import { decidesAny, decidingWaited, firstWayOf, isomersOf, openDeciding, type Deciding, type Stereoisomer } from "../../../../lib/chem/isomers";
 import { tiesOf } from "../../../../lib/chem/perception/stereo/ties";
 import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { symmetryOrbits } from "../../../../lib/chem/perception/symmetry";
@@ -19,6 +20,9 @@ import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils
 import { editorModelOf } from "../utils/io";
 import { identityInputOf } from "./identityOf";
 import { decidingOff } from "./decidingOff";
+
+/** What a structure's stereoisomers are asked of: the plugin that fills the role, by its requests alone (chem/asked3d `stereoAsked`). */
+export type StereoAsked = Pick<ChemClient, "request">;
 
 /**
  * A structure's MOL blocks as Meno reads them for its stereoisomers: identity's input, its atoms and bonds in the blocks' order one
@@ -62,21 +66,27 @@ export function countOf(read: BlocksRead): { count: number } | { upTo: number } 
   return "tooMany" in counted ? { upTo: counted.tooMany } : { count: counted.isomers.length };
 }
 
-/** The open places of each structure read whose choice changes the compound (lib/chem/isomers `decidingOf`), found once and kept. */
+/** The open places of each structure read whose choice changes the compound (lib/chem/isomers `openDeciding`), found once and kept. */
 const decidingKept = new WeakMap<BlocksRead, Deciding | null>();
 function decidingFor(read: BlocksRead): Deciding | null {
-  if (!decidingKept.has(read)) decidingKept.set(read, decidingOf(read.input));
+  if (!decidingKept.has(read)) decidingKept.set(read, openDeciding(read.input));
   return decidingKept.get(read)!;
 }
 
-/** `decidingFor`, the page given back between every few identities written (`pause`): kept for `leftByMeno` to read. */
+/** `decidingFor`, the page given back before it and after (`pause`): kept for `leftByMeno` to read. */
 export async function decidingAwaited(read: BlocksRead, pause: () => Promise<void>): Promise<void> {
   if (!decidingKept.has(read)) decidingKept.set(read, await decidingWaited(read.input, pause));
 }
 
-/** `decidingFor`, worked out off the page within `within` ms (./decidingOff), refused past them: kept for `leftByMeno` to read. */
-export async function decidingWithin(read: BlocksRead, within: number): Promise<void> {
-  if (!decidingKept.has(read)) decidingKept.set(read, await decidingOff(read.input, within));
+/**
+ * `decidingFor`, worked out off the page within `within` ms (./decidingOff), refused past them - and where the symmetry it is told by was
+ * not worked out in full (`cut`): no count is given then - dropped where who asks leaves (`signal`): kept for `leftByMeno` to read.
+ */
+export async function decidingWithin(read: BlocksRead, within: number, signal?: AbortSignal): Promise<void> {
+  if (decidingKept.has(read)) return;
+  const found = await decidingOff(read.input, within, signal);
+  if (found?.cut) throw new Error("which of its open places decide was not worked out in full");
+  decidingKept.set(read, found);
 }
 
 /**
@@ -122,7 +132,7 @@ export function leftByMeno(molblocks: readonly string[], read: BlocksRead, every
     return out;
   };
   let handed = false;
-  // (which places decide, by witnesses - never the whole count, which only the number of stereoisomers needs)
+  // (which places decide, by its symmetry - never the count, which only the number of stereoisomers needs)
   const deciding = every ? null : decidingFor(read);
   const decides = (c: ReturnType<typeof candidates>[number]): boolean => {
     if (!deciding) return true;
@@ -146,9 +156,9 @@ export function leftByMeno(molblocks: readonly string[], read: BlocksRead, every
       if (c.kind !== "biaryl" && !given.has(pair(c.ends[0], c.ends[1])) && decides(c)) runs.push(runOf(c.ends[0], c.ends[1]));
     }
   }
-  // (a C=N whose E/Z is none of its own: never a candidate, said where it is drawn open)
+  // (a C=N whose E/Z is none of its own: never a candidate, said where it is drawn open; a carboxylate's C=O on two metals is not said)
   const moving = movingCN(graph.atoms, graph.bonds);
-  const notEnumerated = graph.bonds.flatMap((b, k) => (b.order === 2 && moving.has(k) && !(bondAt[k] >= 0 && read.input.bonds[bondAt[k]].stereo) ? [k] : [])).sort(byIndex);
+  const notEnumerated = graph.bonds.flatMap((b, k) => (b.order === 2 && moving.has(k) && moving.get(k) !== "carboxylate" && !(bondAt[k] >= 0 && read.input.bonds[bondAt[k]].stereo) ? [k] : [])).sort(byIndex);
   const cumulenes = runs.flat().sort(byIndex);
   const left: StereoLeft = {
     atoms: openAtoms.sort(byIndex),
@@ -163,7 +173,7 @@ export function leftByMeno(molblocks: readonly string[], read: BlocksRead, every
 
 /**
  * Whether a structure read leaves open some stereo whose choice changes the compound - `leftByMeno`'s centres and double bonds, not
- * none - asked without the whole count where it is not already known (lib/chem/isomers `decidesAny`).
+ * none - asked without the count (lib/chem/isomers `decidesAny`).
  */
 export function leavesOpen(molblocks: readonly string[], read: BlocksRead): boolean {
   if (decidingKept.has(read)) return anyLeft(leftByMeno(molblocks, read).left);
@@ -220,6 +230,9 @@ export function asGiven(read: BlocksRead, molblocks: readonly string[], isomer: 
   const cumulated = (g.cumulated ?? []).map((x) => ({ ...placesOf(inputAt, x), cis: x.cis }));
   return { configuration: { centres, doubles, ...(axes.length ? { axes } : {}), ...(cumulated.length ? { cumulated } : {}) }, handed: !!(axes.length || cumulated.length) };
 }
+
+/** `xs` and `more`, each once, rising. */
+const withAll = (xs: readonly number[], more: readonly number[]) => [...new Set([...xs, ...more])].sort((p, q) => p - q);
 
 /** An axis's or a run's two atoms and refs, by the blocks' places (`inputAt`). */
 const placesOf = (inputAt: readonly number[], x: { atoms: readonly [number, number]; refs: readonly [number, number] }) => ({
@@ -306,12 +319,14 @@ export function flipIsOwn(g: ChemGraph, set: readonly number[]): boolean {
  * A structure's stereoisomers made in 3D as Meno counts them: each given whole to the plugin (`stereoisomers`, its configuration
  * `configured`, one asked), those it cannot make left out - none made, `free`; at most `most`, refused whole past it where `whole`;
  * with `first`, only the first made of those tried (past the ways the count tries, the first way), none made never `free`.
+ * Each is asked by blocks that say no other (lib/chem/askedAs), and what comes back is held to what was asked: where one is another,
+ * or leaves open what was asked, no drawing is given of any (`another`) - with no drawings asked, only that it can be made is taken.
  * An axis's or a run's configuration goes with each, Meno's own: chem/make3d keeps among the conformers made those that have it. The
  * axes the drawing states go beside the structure (`axesSent`), the only ones the plugin holds as it tries each in 3D. A structure
  * Meno does not count (`isomersOf`: a cage left open) is said so.
  */
 export async function isomersByMeno(
-  chem: ChemClient,
+  chem: StereoAsked,
   molblocks: readonly string[],
   read: BlocksRead,
   readBack: { atoms: number[]; bonds: number[] },
@@ -330,13 +345,15 @@ export async function isomersByMeno(
   const started = Date.now();
   const isomers: Extract<IsomersMade, { isomers: unknown }>["isomers"] = [];
   const axes = axesSent(read);
+  let another = 0;
   for (const x of kept.slice(0, asked.most)) {
     if (asked.withinMs != null && Date.now() - started > asked.withinMs) return { made: { tooLong: true }, said: [] };
+    const blocks = askedAs(molblocks, x.configuration);
     const made = await chem.request(
       "stereoisomers",
       {
-        molblocks: [...molblocks],
-        open: readBack,
+        molblocks: blocks,
+        open: { atoms: withAll(readBack.atoms, x.configuration.centres.map((c) => c.atom)), bonds: withAll(readBack.bonds, x.configuration.doubles.map((d) => d.bond)) },
         configured: sentOf(x.configuration),
         ...axes,
         notEnumerated: [...notEnumerated],
@@ -346,9 +363,15 @@ export async function isomersByMeno(
       },
       ms,
     );
-    if ("isomers" in made && made.isomers.length) isomers.push({ ...made.isomers[0], configured: x.configuration });
+    if ("isomers" in made && made.isomers.length) {
+      const [one] = made.isomers;
+      if (isAsAsked(one.configured, x.configuration, readBack)) isomers.push({ ...one, ...(one.molblock != null ? { molblock: namedBack(one.molblock, blocks, molblocks) } : {}), configured: x.configuration });
+      else if (asked.drawings) another++;
+      else isomers.push({ configured: x.configuration, smiles: "" });
+    }
     if (asked.first && isomers.length) break;
   }
+  if (another) return { made: { another, of: isomers.length + another }, said: [] };
   // (the first asked of more than are tried: none made is not none that holds - not all were tried)
   return { made: { isomers, free: !isomers.length && !asked.first }, said: [] };
 }

@@ -140,6 +140,17 @@ describe("a one-atom bridge drawn inside the ring it spans", () => {
     }
   }, 120000);
 
+  it("a group on the bridge lies on the bridge's side of the ring, in front with it or behind: benzovindiflupyr's CCl2, the OH of a 3',8-cyclonucleoside, both hands", () => {
+    const amide = "Cn1cc(C(=O)Nc2cccc3c2[C@H]2CC[C@@H]3C2=C(Cl)Cl)c(C(F)F)n1", nucleoside = "[H][C@]12Nc3c([nH]c(N)nc3=O)N1[C@@H]1O[C@H](CO)[C@]2(O)[C@H]1O";
+    const mirrored = (smiles: string) => smiles.replace(/@@|@/g, (m) => (m === "@@" ? "@" : "@@"));
+    for (const smiles of [amide, mirrored(amide), nucleoside, mirrored(nucleoside)]) {
+      const { g, out } = laid(smiles);
+      const layered = g.atoms.flatMap((_, a) => (out.depth[a] ? [a] : []));
+      expect(layered).toHaveLength(2);
+      expect(out.depth[layered[1]]).toBe(out.depth[layered[0]]);
+      expect(misreadCentres(g, out)).toEqual([]);
+    }
+  });
   it("of two one-atom bridges across one ring, the barer is drawn inside: 5,5-dimethylbenzobicyclo[2.1.1]hexene's CH2, its CMe2 on the pentagon", () => {
     const { g, out } = laid("CC1(C)C2CC1c1ccccc21");
     const ring = [3, 1, 5, 6, 11];

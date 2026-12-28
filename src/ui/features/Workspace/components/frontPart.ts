@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { bondRadiusOf, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D, Turn3D } from "../store/types";
-import { bondLines, bondReach, frameBondsOf, frameOf, heightOf, linesOf, lookOf, magnifiedOf, reachOf, RIBBON_REACH, solidOf, withCentres, WORLD_PER_ANGSTROM, type Look, type Solid } from "../utils/molecule3d";
+import { bondLines, bondReach, drawnBonds, drawnLines, frameBondsOf, frameOf, heightOf, lookOf, magnifiedOf, reachOf, RIBBON_REACH, solidOf, WORLD_PER_ANGSTROM, type Look, type Solid } from "../utils/molecule3d";
 import { residueOnRay, ribbonBand, type RibbonBand } from "../utils/ribbon";
 import { bentPieces } from "../utils/stickBend";
 import { placeAtoms, placePiece } from "./placed3d";
@@ -33,10 +33,10 @@ export type FrontPart = {
 export type Standing = { turn?: Turn3D; frame?: number };
 
 /** A stick, or a piece of one that curves: the bond it is of, and that bond's atoms. */
-type StickOf = { bond: number | null; a1: number; a2: number | null; reach: number };
+type StickOf = { bond: number | null; /** Where it is no bond's: the atom's it is. */ atom?: number; a1: number; a2: number | null; reach: number };
 
 type Drawn = {
-  of: Pick<Molecule3D, "bonds" | "centres" | "biopolymer" | "bondsFrom">;
+  of: Pick<Molecule3D, "bonds" | "centres" | "forming" | "biopolymer" | "bondsFrom">;
   look: Look;
   frame: number;
   places: Float32Array;
@@ -65,7 +65,7 @@ const kept = new WeakMap<Solid, Drawn[]>();
 function drawnOf(m: Molecule3D, solid: Solid, style: Style3D, look: Look, frame: number): Drawn {
   let list = kept.get(solid);
   if (!list) kept.set(solid, (list = []));
-  const at = list.findIndex((d) => d.look === look && d.frame === frame && d.of.bonds === m.bonds && d.of.centres === m.centres && d.of.biopolymer === m.biopolymer && d.of.bondsFrom === m.bondsFrom);
+  const at = list.findIndex((d) => d.look === look && d.frame === frame && d.of.bonds === m.bonds && d.of.centres === m.centres && d.of.forming === m.forming && d.of.biopolymer === m.biopolymer && d.of.bondsFrom === m.bondsFrom);
   if (at >= 0) return list[at];
   const n = m.atoms.length;
   const places = solid.frames[frame];
@@ -78,26 +78,28 @@ function drawnOf(m: Molecule3D, solid: Solid, style: Style3D, look: Look, frame:
   const r = bondRadiusOf(style[look]) * WORLD_PER_ANGSTROM;
   if (r > 0) {
     const fb = frameBondsOf(m);
-    const bonds = withCentres(m, fb ? fb.bonds : m.bonds);
+    const bonds = drawnBonds(m, fb ? fb.bonds : m.bonds);
     // (where the bonds go frame by frame, those the frame shown has - said by the molecule's own bond, where it is one)
     const keyOf = (b: { a1: number; a2: number }) => (b.a1 < b.a2 ? b.a1 * n + b.a2 : b.a2 * n + b.a1);
     const own = fb ? new Map(m.bonds.map((b, i) => [keyOf(b), i])) : null;
     const there = fb?.present[Math.min(frame, fb.present.length - 1)];
     const one = style[look].multipleBonds === "one";
-    const lines = bondLines({ ...m, bonds }, places, r, solid.ends[look], one);
+    const lines = bondLines({ ...m, bonds }, places, r, solid.ends[look], one, { balls: (i) => radii[i] });
     const pieces: { a: THREE.Vector3; b: THREE.Vector3; r: number }[] = [];
-    let k = 0;
-    bonds.forEach((b, i) => {
-      const lineCount = linesOf(b.order);
-      const centre = !!(b as { endpoints?: number[] }).endpoints?.length;
-      for (let j = 0; j < lineCount; j++) {
-        const line = lines[k++];
-        if (!(line.r > 0 && radii[b.a1] > 0 && radii[b.a2] > 0) || (there && !centre && !there[i])) continue;
-        const of: StickOf = { bond: centre ? null : own ? (own.get(keyOf(b)) ?? null) : i, a1: b.a1, a2: centre ? null : b.a2, reach: one ? r : bondReach(b.order, r) };
-        for (const p of bentPieces(line)) {
-          pieces.push(p);
-          stickOf.push(of);
-        }
+    drawnLines(bonds).forEach(({ bond: i, a: near }, k) => {
+      const b = bonds[i];
+      const line = lines[k];
+      const centre = !!b.endpoints?.length;
+      if (!(line.r > 0 && radii[b.a1] > 0 && radii[b.a2] > 0) || (there && there[i] === 0)) return;
+      const bondAt = (at: number) => (own ? (own.get(keyOf(bonds[at])) ?? null) : at);
+      // (a forming bond's dash: the bond's whose place it takes - where its atoms are not bonded, the atom's it is nearer)
+      const of: StickOf =
+        b.dashed && b.dashed.over === null
+          ? { bond: null, atom: near, a1: b.a1, a2: b.a2, reach: r }
+          : { bond: centre ? null : bondAt(b.dashed?.over ?? i), a1: b.a1, a2: centre ? null : b.a2, reach: one || b.dashed ? r : bondReach(b.order, r) };
+      for (const p of bentPieces(line)) {
+        pieces.push(p);
+        stickOf.push(of);
       }
     });
     if (pieces.length) {
@@ -113,8 +115,8 @@ function drawnOf(m: Molecule3D, solid: Solid, style: Style3D, look: Look, frame:
     band = ribbonBand(places, runs, m.biopolymer, WORLD_PER_ANGSTROM, through);
     traces = runs.flatMap((run) => run.residues.map((residue, i) => ({ residue, atom: run.trace[i] })));
   }
-  const { bonds, centres, biopolymer, bondsFrom } = m;
-  const drawn: Drawn = { of: { bonds, centres, biopolymer, bondsFrom }, look, frame, places, radii, balls, sticks, stickOf, band, traces, last: null };
+  const { bonds, centres, forming, biopolymer, bondsFrom } = m;
+  const drawn: Drawn = { of: { bonds, centres, forming, biopolymer, bondsFrom }, look, frame, places, radii, balls, sticks, stickOf, band, traces, last: null };
   list.push(drawn);
   if (list.length > KEPT) list.shift();
   return drawn;
@@ -158,7 +160,7 @@ function onStick(d: Drawn, k: number, point: THREE.Vector3, back: THREE.Matrix4)
       if (joint(a2, length - s)) return { atom: a2, bond: null };
     }
   }
-  return { atom: null, bond };
+  return { atom: d.stickOf[k].atom ?? null, bond };
 }
 
 /** What of a molecule a ray meets first, as it is drawn; else, meeting nothing of it, a ribbon near enough; else null. */

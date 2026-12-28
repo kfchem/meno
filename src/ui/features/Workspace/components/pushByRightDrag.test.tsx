@@ -19,6 +19,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { rightPressDown, rightPressMoved, rightPressUp } from "../utils/rightDrag";
 import PushDraw2D from "./PushDraw2D";
+import { heardOnMac } from "../../../../test/macCtrl";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -106,15 +107,15 @@ async function scene() {
   /** The pointer onto a point of the page, with what lies there lit (as the page lights it as the pointer goes). */
   const lit = (atomId: number | null, bondId: number | null = null) => store.setState({ hovered: { atomId, bondId } });
   /** A right press at a point of the page, moved `by` px to the right: the press held, and the arrow begun if it draws one. */
-  const rightDrag = async (at: { x: number; y: number }, by = 10, button = 2) => {
-    const down = { button, buttons: button === 2 ? 2 : 1, ctrlKey: button === 0, pointerType: "mouse", ...screenOf(at.x, at.y) };
-    const r = rightPressDown<string>(down, st(), true, button === 0);
+  const rightDrag = async (at: { x: number; y: number }, by = 10, press: object = { button: 2, buttons: 2 }) => {
+    const down = { button: 2, ...press, pointerType: "mouse", ...screenOf(at.x, at.y) };
+    const r = rightPressDown<string>(down, st(), true, false);
     r!.pending = () => "menu";
     await act(async () => rightPressMoved(r, screenOf(at.x + by, at.y), store, toWorld));
     return r;
   };
   /** The pointer moved to a point of the page, the button held. */
-  const move = async (at: { x: number; y: number }, button = 2) => act(async () => send("pointermove", { button: -1, buttons: button === 2 ? 2 : 1, ...screenOf(at.x, at.y) }));
+  const move = async (at: { x: number; y: number }) => act(async () => send("pointermove", { button: -1, buttons: 2, ...screenOf(at.x, at.y) }));
   /**
    * The button let go at a point of the page: heard by the drawing first - the arrows there then noted (`drawn`) - then by the page
    * (Workspace `onRightUp`); the menu opened then, if any.
@@ -239,14 +240,17 @@ describe("an electron-pushing arrow drawn by a right drag", () => {
     expect(st().relations).toHaveLength(0);
   });
 
-  it("on a Mac, a Ctrl-press and drag from an atom draws one as the right drag does", async () => {
+  it("on a Mac, a Ctrl-press and drag from an atom, heard as a right press, draws one as the right drag does", async () => {
     const { st, c, oh, lit, rightDrag, move, up } = await scene();
     lit(oh);
-    const r = await rightDrag({ x: -100, y: 0 }, 10, 0);
-    expect(st().pushDraw).toMatchObject({ from: { atom: oh }, held: 0 });
+    const told = heardOnMac();
+    const down = told("pointerdown", { button: 0, buttons: 1, ctrlKey: true, ...screenOf(-100, 0) })!;
+    const r = await rightDrag({ x: -100, y: 0 }, 10, down);
+    expect(st().pushDraw).toMatchObject({ from: { atom: oh }, held: 2 });
     lit(c);
-    await move({ x: 0, y: 0 }, 0);
-    expect(await up(r, { x: 0, y: 0 }, 0)).toBeNull();
+    await move({ x: 0, y: 0 });
+    const released = told("pointerup", { button: 0, buttons: 0, ctrlKey: true, ...screenOf(0, 0) })!;
+    expect(await up(r, { x: 0, y: 0 }, released.button as number)).toBeNull();
     expect(st().relations).toEqual([{ id: 1, kind: "electrons", ends: [{ atom: oh }, { atom: c }] }]);
   });
 });

@@ -50,12 +50,12 @@ describe("whether any open place decides the compound", () => {
     expect(decidesAny(input("C[C@H](O)CC"))).toBe(false);
   });
 
-  it("tells a chain of ten open centres from two identities, where the whole count writes all 1024 ways", () => {
+  it("tells a chain of ten open centres with no identity written, where the whole count writes all 1024 ways", () => {
     // (dodecane-2,3,4,5,6,7,8,9,10,11-decol: ten carbinol centres in a row, C2 to C11; turning C2 alone gives another compound)
     const chain = "CC(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C";
     written = 0;
     expect(decidesAny(input(chain))).toBe(true);
-    expect(written).toBe(2);
+    expect(written).toBe(0);
     written = 0;
     isomersOf(input(chain));
     expect(written).toBe(1024);
@@ -94,28 +94,17 @@ describe("whether any open place decides the compound", () => {
     expect(pauses).toBe(0);
   });
 
-  it("gives the caller's thread back after every 32 identities while it goes through the ways", async () => {
-    // (4,4-diethylheptane-2,3,5,6-tetrol: five open places, C4 holding two ethyls never a centre; the four others, the two ends alike,
-    //  (2^4 + 2^2) / 2 = 10 stereoisomers; C4 without a witness after all 32 ways)
-    const smiles = "CC(O)C(O)C(CC)(CC)C(O)C(O)C";
-    const whole = isomersOf(input(smiles));
-    if (!("deciding" in whole)) throw new Error("not counted");
-    expect(whole.isomers).toHaveLength(10);
-    expect(whole.deciding.atoms).toEqual([1, 3, 10, 12]);
+  it("gives the caller's thread back before it works a large structure's places out and after, and is given up where that throws; a small one is told at once", async () => {
     let pauses = 0;
+    const pause = async () => void pauses++;
+    // (4,4-diethylheptane-2,3,5,6-tetrol: C4 holds two ethyls, never a centre; no stereoisomer is written)
     written = 0;
-    expect(await decidingWaited(input(smiles), async () => void pauses++)).toEqual(whole.deciding);
-    expect(written).toBe(32);
-    expect(pauses).toBe(1);
-    // (and, given a slice of no time, after every identity it writes past the first - each step a way or two: at least 16 of the 32,
-    //  the same places found)
-    pauses = 0;
-    written = 0;
-    expect(await decidingWaited(input(smiles), async () => void pauses++, undefined, 0)).toEqual(whole.deciding);
-    expect([written, pauses >= 16 && pauses <= 32]).toEqual([32, true]);
-    // (a slice longer than the whole: as without one)
-    pauses = 0;
-    expect(await decidingWaited(input(smiles), async () => void pauses++, undefined, 60_000)).toEqual(whole.deciding);
-    expect(pauses).toBe(1);
+    expect((await decidingWaited(input("CC(O)C(O)C(CC)(CC)C(O)C(O)C"), pause))!.atoms).toEqual([1, 3, 10, 12]);
+    expect([written, pauses]).toEqual([0, 0]);
+    // (a chain of thirty serines, 30 x 6 + 1 atoms, the first with no configuration given)
+    const large = `NC(CO)C(=O)${"N[C@@H](CO)C(=O)".repeat(29)}O`;
+    expect((await decidingWaited(input(large), pause))!.atoms).toEqual([1]);
+    expect([written, pauses]).toEqual([0, 2]);
+    await expect(decidingWaited(input(large), () => Promise.reject(new Error("late")))).rejects.toThrow("late");
   });
 });

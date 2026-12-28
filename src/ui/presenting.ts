@@ -26,9 +26,25 @@ export function setPresentingWindow(on: boolean): void {
  * What a window given over to a talk was given: whether it was made full
  * screen - so that only one the talk made full screen is put back - and
  * how far down from the screen's top a slide keeps clear of what the
- * screen holds there, a Mac's notch, in pixels of the page.
+ * screen holds there, a Mac's notch, in pixels of the page. And whether the
+ * presenter has a view of their own, on another screen (./presenter).
  */
-export type Presented = { made: boolean; top: number };
+export type Presented = { made: boolean; top: number; presenter: boolean };
+
+/** The presenter's view in a page in a browser: a second window of it, where there is a second screen. */
+let second: Window | null = null;
+function secondWindow(): boolean {
+  if (!(window.screen as Screen & { isExtended?: boolean }).isExtended) return false;
+  second = window.open("/presenter.html", "meno-presenter", "popup,width=1280,height=760");
+  return !!second;
+}
+
+const NONE: Presented = { made: false, top: 0, presenter: false };
+
+/** The talk and the presenter's view each on the other's screen, at once (src-tauri present.rs), and so again the next time these screens are there; none, where there are no two of the app's own to swap. */
+export async function screensSwapped(): Promise<Presented | null> {
+  return isTauri() ? invoke<Presented>("present_swap").catch(() => null) : null;
+}
 
 /**
  * The window full screen for a talk, or back as it was: `on`, made full
@@ -36,22 +52,27 @@ export type Presented = { made: boolean; top: number };
  * talk's own over the whole of the screen where it is - borderless, the
  * menu bar and Dock hidden - as slides software plays a talk, not in a
  * space of its own, which the system slides to and away from; elsewhere,
- * the system's full screen (src-tauri present.rs). Outside the app (a page
- * in a browser), the page's own full screen.
+ * the system's full screen (src-tauri present.rs). With two screens, the
+ * talk is on the audience's, and the presenter's view in a window of its own
+ * on the other, which goes as the talk does. Outside the app (a page in a
+ * browser), the page's own full screen, or a second window beside it.
  */
 export async function windowFullScreen(on: boolean): Promise<Presented> {
   try {
     if (isTauri()) return await invoke<Presented>("present_window", { on });
-    if (typeof document === "undefined") return { made: false, top: 0 };
+    if (typeof document === "undefined") return NONE;
     if (on) {
-      if (document.fullscreenElement || !document.documentElement.requestFullscreen) return { made: false, top: 0 };
+      if (secondWindow()) return { ...NONE, presenter: true };
+      if (document.fullscreenElement || !document.documentElement.requestFullscreen) return NONE;
       await document.documentElement.requestFullscreen();
-      return { made: true, top: 0 };
+      return { ...NONE, made: true };
     }
+    second?.close();
+    second = null;
     if (document.fullscreenElement) await document.exitFullscreen();
-    return { made: true, top: 0 };
+    return { ...NONE, made: true };
   } catch {
     // (a window that cannot be made full screen gives the talk what it has)
-    return { made: false, top: 0 };
+    return NONE;
   }
 }

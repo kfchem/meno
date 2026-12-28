@@ -9,6 +9,7 @@ import { formFaults } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { perceive } from "./perceive";
 import { fromSmiles } from "./testdata/fromSmiles";
+import { measured } from "../../testing/timeouts";
 
 const ACONITINE = "CCN1C[C@@]2([C@@H](C[C@@H]([C@@]34[C@@H]2[C@H]([C@@H]([C@H]31)[C@@]5([C@@H]6[C@H]4C[C@@]([C@@H]6OC(=O)C7=CC=CC=C7)([C@H]([C@@H]5O)OC)O)OC(=O)C)OC)OC)O)COC";
 const GELSEMINE = "CN1C[C@]2([C@@H]3C[C@@H]4[C@]5([C@H]2[C@H]1[C@H]3CO4)C6=CC=CC=C6NC5=O)C=C";
@@ -41,7 +42,7 @@ describe("a structure typed with no configuration: its systems drawn flat", () =
 
   it("with their centres given, each keeps its solid: aconitine 40 atoms with a depth, gelsemine 23, tetrodotoxin 21", () => {
     expect([deep(ACONITINE), deep(GELSEMINE), deep(TETRODOTOXIN)]).toEqual([40, 23, 21]);
-  }, 60000);
+  }, measured(10_000));
 
   it("aconitine with one centre left unmarked, or with only one marked, keeps its solid: some configuration is given", () => {
     expect(deep(ACONITINE.replace("[C@@]2", "[C]2"))).toBe(40);

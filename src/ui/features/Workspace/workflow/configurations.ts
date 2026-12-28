@@ -34,7 +34,8 @@ const known = new Map<string, EntryStereo>();
 const again = new Set<string>();
 
 /** An entry's place in what is known: its atoms (element, charge, isotope, radical), its bonds, and where its atoms are. */
-const keyOf = (e: Geometry) =>
+/** What a geometry is known by: its atoms, bonds and places. */
+export const keyOf = (e: Geometry) =>
   `${e.atoms.map((a) => `${a.el}${a.charge ?? ""}${a.isotope ? `@${a.isotope}` : ""}${a.radical ?? ""}`).join(",")}|${e.bonds.map((b) => `${b.a1}-${b.a2}:${b.order}`).join(",")}|${geometryKey(e.xyz)}`;
 
 /** Which stereoisomer an entry is, where it has been asked: absent where it has not. */

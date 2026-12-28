@@ -71,6 +71,7 @@ export default function OptionRows({
                 <input
                   type="text"
                   aria-label={o.label}
+                  placeholder={o.type === "text" ? o.example : undefined}
                   value={String(values[o.id] ?? "")}
                   onChange={(e) => set(o.id, e.target.value)}
                   className="h-7 w-48 rounded-md border border-gh-line bg-white px-2 text-xs text-gh-black"

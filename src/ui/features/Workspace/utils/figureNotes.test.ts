@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Bond, Model } from "../store/types";
 import { emptyWorkspaceDocument, setFigureChecked } from "../document";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { magnifiedTo } from "../../../../lib/chem/magnified2d";
 import { drawnBox } from "../../../../utils/importers";
-import { figureNoteLines, figureNotePlaces, figureNoteSays, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
+import { figureNoteLines, figureNotePlaces, figureNoteSays, figureNoteShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
 import { atomAs, bondAs, readMarks } from "./figures";
+import { readMarksShown } from "./readMarks";
 import { INFO_SIGN, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN, noticeOf, notesTip } from "./molecule3d";
 import { pageLength } from "./pageScale";
 
@@ -156,6 +158,37 @@ describe("the note over a structure read from a figure", () => {
     // (a bond with an end not checked: drawn still, as it is counted)
     const half = { ...both, atoms: both.atoms.map((a) => (a.id === 2 && a.seen ? { ...a, seen: { ...a.seen, checked: true as const } } : a)) };
     expect(shown(half)).toEqual([[3], [5]]);
+  });
+
+  it("stands by the ink that is at the top right, where the corner of its box is empty: not out over a label lower down", () => {
+    // (R at the top left of a six-membered ring, CHO at its lower right)
+    const ring = [90, 30, -30, -90, -150, 150].map((d, i) => ({ id: i + 1, x: 1.5 * Math.cos((d * Math.PI) / 180), y: 1.5 * Math.sin((d * Math.PI) / 180), r: 0.9, el: "C" }));
+    const atoms: Model["atoms"] = [
+      ...ring,
+      { id: 7, x: 1.5 * Math.cos((150 * Math.PI) / 180) * 2, y: 1.5, r: 0.9, el: "R" },
+      { id: 8, x: 1.5 * Math.cos((-30 * Math.PI) / 180) * 2, y: -1.5, r: 0.9, el: "CHO" },
+    ];
+    const bond = (id: number, a: number, b: number, order: 1 | 2 = 1) => ({ id, a, b, order });
+    const read: Model = { atoms: atoms.map((a) => ({ ...a, seen: { sha256: SHA, page: 0, x: 0, y: 0, bond: 14.4 } })), bonds: [1, 2, 3, 4, 5, 6].map((k) => bond(10 + k, k, (k % 6) + 1, k % 2 ? 2 : 1)).concat([bond(20, 6, 7), bond(21, 3, 8)]) };
+    const ink = drawnBox(read);
+    const mark = pageLength(NOTES_MARK_PX);
+    const at = figureNotePlaces(read, figureNotesOf(read), new Map()).get(1)!;
+    expect(at.y).toBeCloseTo(ink.maxY, 9);
+    // (the CHO reaches far past the ring's right side: the mark stands over the ring's, clear of what is beside it)
+    expect(ink.maxX).toBeGreaterThan(3);
+    expect(at.x).toBeLessThan(1.4);
+    expect(at.x).toBeGreaterThan(0);
+    const beside = ring.slice(0, 2);
+    const y = at.y - mark;
+    const onBond = beside[0].x + ((beside[0].y - y) / (beside[0].y - beside[1].y)) * (beside[1].x - beside[0].x);
+    expect(at.x).toBeGreaterThanOrEqual(onBond - 1e-9);
+    // (drawn magnified, by its ink still, over the ring's right side: not out over the CHO)
+    const large: Model = { ...read, atoms: magnifiedTo(read.atoms, read.bonds, new Set(read.atoms.map((a) => a.id)), 1.5) };
+    const box = drawnBox(large);
+    const there = figureNotePlaces(large, figureNotesOf(large), new Map()).get(1)!;
+    expect(there.y).toBeCloseTo(box.maxY, 9);
+    expect(box.maxX - ink.maxX).toBeGreaterThan(1);
+    expect(box.maxX - there.x).toBeGreaterThan(ink.maxX - at.x);
   });
 
   it("stands at its structure's ink's top right corner, its labels and all - its mark beside it", () => {

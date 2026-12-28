@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { COPIES_WHY } from "./copies";
 import { geometryKey, type Property } from "../../../../lib/entry";
 import { boltzmann } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
@@ -11,6 +12,9 @@ import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { IN_3D, NO_3D, ontoStructures } from "./ontoStructures";
 import { convergedAt } from "./converged";
+import { namedDrawn } from "../utils/quickAddSmiles";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { alkane, neopentane, type Shape } from "./shapes.fixtures";
 
 // 3D results onto structures (docs/WORKFLOWS.md, *3D results onto structures*): each structure drawn given what the 3D set
 // holds made of it, by its lasting id alone.
@@ -92,6 +96,10 @@ describe("3D results onto structures", () => {
     const rows = [row(0, "a"), row(1, "b")];
     const quanta = { calc: { readers: [], program: "quanta", method: "TB1" } as SetEntry["calc"] };
     // (each structure's conformers of one calculation, but not the two structures': no share, for either, saying why)
+    // (copies of one conformer among one's: no share of either isomer, saying why)
+    const copied = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0), { ...conformer("b", 1, 1, C3H8O, 0), mayHoldCopies: true }], 298.15);
+    if (!copied.ok) throw new Error(copied.said);
+    expect(JSON.stringify(copied.kept.map((r) => r.record?.properties?.["share among isomers"]))).toContain(COPIES_WHY);
     const mixed = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0), conformer("b", 1, 1, C3H8O, 0, quanta)], 298.15);
     for (const k of [0, 1]) expect(valueOf(mixed, k, IN_3D.share)?.status).toMatchObject({ failed: expect.stringMatching(/^its isomers' energies come from different calculations/) });
     // (their free energies of two methods: weighed by their electronic energies, of one calculation, said so)
@@ -112,6 +120,13 @@ describe("3D results onto structures", () => {
     const rows = [row(0, "a"), row(1, "b")];
     const deg = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0, { degeneracy: 1 }), conformer("b", 1, 1, C3H8O, 0, { degeneracy: 3 })], 298.15);
     expect(valueOf(deg, 1, IN_3D.share)?.value).toBeCloseTo(0.75, 12);
+    // (two isomers of one energy: neopentane, which lies on itself in 12 ways, and pentane's straight chain, in 2 - 1/12 to 1/2, 1 to 6)
+    const of = (s: Shape): Partial<SetEntry> => ({ atoms: s.atoms.map((a, i) => ({ ...a, x: s.xyz[i][0], y: s.xyz[i][1], z: s.xyz[i][2] })), bonds: s.bonds, xyz: s.xyz.flat() });
+    const turned = ontoStructures(rows, [conformer("a", 0, 1, [], 0, of(neopentane())), conformer("b", 1, 1, [], 0, of(alkane(180, 180)))], 298.15);
+    expect([valueOf(turned, 0, IN_3D.share)?.value, valueOf(turned, 1, IN_3D.share)?.value].map((x) => +(x as number).toFixed(6))).toEqual([0.142857, 0.857143]);
+    // (one a search counted, one counted by hands: two counts that are not of one kind, neither taken)
+    const mixed = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0, { degeneracy: 1 }), conformer("b", 1, 1, C3H8O, 0, { degeneracy: 3, countsFrom: "search" })], 298.15);
+    expect(valueOf(mixed, 1, IN_3D.share)?.value).toBeCloseTo(0.5, 12);
     // (by G: the electronic energies one way, the free energies the other)
     const free = ontoStructures(rows, [conformer("a", 0, 1, C3H8O, 0, g(2)), conformer("b", 1, 1, C3H8O, 2, g(0))], 298.15);
     expect(valueOf(free, 1, IN_3D.share)?.value).toBeGreaterThan(0.9);
@@ -220,6 +235,26 @@ describe("3D results onto structures", () => {
     });
     // (each finished: shared as before)
     expect(valueOf(ontoStructures(rows.slice(0, 2), [conformer("a", 0, 1, C3H8O, 0), conformer("b", 1, 1, C3H8O, 0)], 298.15), 0, IN_3D.share)?.value).toBeCloseTo(0.5, 12);
+  });
+
+  it("finds an isomer drawn whose ligands are bound to a metal by the middle of a ring or a C=C, or typed as such: a middle is no atom", () => {
+    const share = (one: Model, other: Model) =>
+      valueOf(ontoStructures([row(0, "a", one), row(1, "b", other)], [conformer("a", 0, 1, ["Fe", "C"], 0)], 298.15), 0, IN_3D.share)?.status;
+    const refused = { failed: expect.stringMatching(/^structure 2, of its formula and charge/) };
+    // (diallylnickel to its two middles, and an isomer by plain bonds alone, C6H10Ni too)
+    const diallyl = namedDrawn("Ni(allyl)2");
+    expect(diallyl.atoms.filter((a) => a.el === "*")).toHaveLength(2);
+    const plain = drawnFromSmiles("[Ni]=C1CCCCC1");
+    expect(share(diallyl, plain)).toMatchObject(refused);
+    expect(share(plain, diallyl)).toMatchObject(refused);
+    // (each typed on its metal, and an isomer of it by plain bonds: C10H15, C5H5, C3H5 and C8H12)
+    const typed = (el: string, label: string): Model => ({ atoms: [{ id: 1, el, x: 0, y: 0, r: 0.9 }, { id: 2, el: label, x: 1.8, y: 0, r: 0.9 }] as Model["atoms"], bonds: [{ id: 3, a: 1, b: 2, order: 1 }] });
+    for (const [el, label, isomer] of [["Fe", "Cp*", "[Fe]CC1=C(C)C(C)C(C)=C1C"], ["Fe", "Cp", "[Fe]C#CCC=C"], ["Pd", "allyl", "[Pd]C1CC1"], ["Ni", "cod", "[Ni]=C1CCCC=CCC1"]] as const)
+      expect([label, share(typed(el, label), drawnFromSmiles(isomer))]).toMatchObject([label, refused]);
+    // (an atom said to be any, "*", is no bond's middle: another formula)
+    const nickel = plain.atoms.find((a) => a.el === "Ni")!;
+    const open: Model = { atoms: [...plain.atoms, { ...nickel, id: 900, el: "*", x: nickel.x - 1.5 }], bonds: [...plain.bonds, { id: 901, a: nickel.id, b: 900, order: 1 }] };
+    expect(share(plain, open)).toBe("computed");
   });
 
   it("reads a structure drawn's formula and charge for it: its hydrogens, its labels drawn out, its charge", () => {

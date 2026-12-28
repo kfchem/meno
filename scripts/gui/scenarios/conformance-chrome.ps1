@@ -2,12 +2,12 @@
 # files, each turned into a step and a shot or a film - to run again on every
 # release candidate (bug hunt C, 2026-10-13; the 2D drawing's are
 # conformance-2d.ps1). It is run in two parts: first
-# with CONFORMANCE_PART=first from an emptied settings.json - a first run,
+# with CONFORMANCE_PART=first in an empty home - a first run,
 # which ends as its one tab is closed and Meno goes - then with
-# CONFORMANCE_PART=rest, Meno started again on the settings the first part
-# left (whoever runs it empties settings.json, and puts it back after).
-# Run in one (no CONFORMANCE_PART), Meno is started again between them -
-# which the system may not let come to the front. What each must show:
+# CONFORMANCE_PART=rest, a run of its own with the first start's questions
+# answered. Run in one (no CONFORMANCE_PART), Meno is started again between
+# them, in the first part's home - which the system may not let come to the
+# front. What each must show:
 #
 # - "first-start": the page alone - no guide opens of itself (Getting
 #   started's is shown only when asked, from Settings, Plugins).
@@ -88,7 +88,7 @@ $Part = if ($env:CONFORMANCE_PART) { $env:CONFORMANCE_PART } else { "all" }
 
 # --- a first run --------------------------------------------------------------
 if ($Part -ne "rest") {
-Start-Meno
+Start-Meno -Fresh
 Start-Sleep -Milliseconds 1500
 Save-Step "first-start"
 Start-Sleep -Milliseconds 4000
@@ -107,7 +107,7 @@ Start-Sleep -Milliseconds 400
 Save-Step "chrome"
 & /usr/sbin/screencapture -x -R "0,0,900,25" (Join-Path $Out "menu-bar.png")
 # (what each of its menus holds, as the system reads them; logged)
-$menus = & /usr/bin/osascript -e 'tell application "System Events" to tell process "Meno" to get {name of every menu bar item of menu bar 1, name of every menu item of every menu of every menu bar item of menu bar 1}' 2>&1
+$menus = & /usr/bin/osascript -e "tell application ""System Events"" to tell (first process whose unix id is $((Get-MenoApp).Id)) to get {name of every menu bar item of menu bar 1, name of every menu item of every menu of every menu bar item of menu bar 1}" 2>&1
 Write-Host "  menu bar: $menus"
 
 # Settings' tab closed (opened above, a tab of its own, which Escape leaves open); then the one tab left - nothing
@@ -125,7 +125,8 @@ if ($Part -eq "first") { return }
 # (started again: the system may have given the front to another program as Meno went - Meno is brought to it)
 try { Start-Meno } catch {
   Write-Host "  (Meno started behind another program: brought to the front)"
-  $again = @(Get-MenoApp)[0].Id
+  if (-not (Get-MenoApp)) { throw }
+  $again = (Get-MenoApp).Id
   & /usr/bin/osascript -e "tell application ""System Events"" to set frontmost of (first process whose unix id is $again) to true" | Out-Null
   Start-Sleep -Milliseconds 1000
   Get-MenoWindow | Out-Null

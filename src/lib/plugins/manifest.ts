@@ -32,7 +32,7 @@
 import { rangeOf, type DependDecl, type InterfaceDecl, type UsedInterface, type UsedProgram } from "./depends";
 import { acceptOptions, type Option } from "../options";
 import { TONE_NAMES, type Tone } from "../text/tones";
-import { isRole, ROLES, type RoleId } from "./roles";
+import { isRole, isRoleOrWas, ROLES, type RoleId } from "./roles";
 import { acceptsOf, type AcceptsDecl } from "./accepts";
 import { HELD_KINDS, HOLDS_RESTRAINTS, isStepKind, LONE_ATOM_PASSES, MENO_ONLY, VALUE_KINDS, type HeldKind, type StepKind, type ValueKind } from "./steps";
 
@@ -164,7 +164,15 @@ export type LookDecl = { id: string; label: string; description?: string; parts?
  * short description. The plugin builds it from the scene and its molecules' atoms and bonds; Meno writes the scene still for it.
  * Its options - Once or Loop among them - are the role's, each `when` this motion is chosen.
  */
-export type MotionDecl = { id: string; label: string; description?: string; shortest?: Shortest; fixed?: FixedChoice[] };
+export type MotionDecl = { id: string; label: string; description?: string; shortest?: Shortest; fixed?: FixedChoice[]; starts?: MotionStart; ends?: MotionEnd };
+
+/**
+ * What a motion's film begins and ends with, for one that can be one of several in a film (docs/RENDER.md, *Several motions in
+ * one film*): the molecule as Meno wrote it, at rest (`whole`), none of it (`empty`), or - a beginning alone, and a film's first -
+ * the molecule out of the dark (`dark`). Each begins as the one before it ends.
+ */
+export type MotionStart = "whole" | "empty" | "dark";
+export type MotionEnd = "whole" | "empty";
 
 /**
  * A choice a motion is always made with, whatever was chosen - a renderer of light traced, say: the card shows it so, and says
@@ -217,6 +225,13 @@ export type RoleDecl = {
    * role's alone, with `tries`.
    */
   draws?: true;
+  /**
+   * Its conformer search takes a share of its tries free of any rule of its
+   * own that keeps a torsion from a form it can have - an amide's cis, a
+   * diene's gauche - where Meno asks for it (`free`, from 0 to 1), which it
+   * always does (./searchFree): the conformers role's alone, with `tries`.
+   */
+  free?: true;
   /** The looks it makes, each declared in full, where the role has looks (Render: docs/RENDER.md); none declared, none said. */
   looks?: LookDecl[];
   /** The motions it makes of a film, each declared in full, where the role has them (Render); none declared, none said. */
@@ -425,6 +440,8 @@ export type Manifest = {
   environment?: Maker;
   /** About how much room its environment takes once set up, in bytes, as measured - said as asking to set it up says what it fetches; unsaid, where none was measured. */
   setUpBytes?: number;
+  /** About how much the packages of its environment are to download, in bytes, by system - and processor, where they differ: said as asking to set it up says what it fetches, and what how far they have come is a share of; unsaid, where none is given for this computer. */
+  packageBytes?: PackageBytes[];
   /** Every kind of file it knows. */
   kinds: KindDecl[];
   /** The kinds it reads, by id: its own (`kinds`), or Meno's. */
@@ -672,8 +689,8 @@ function acceptLooks(v: unknown): LookDecl[] {
   return out;
 }
 
-/** The ids Meno's own film motions have (render/renderScene): a plugin's motion takes none of them. */
-export const MENO_MOTIONS = ["turn", "frames", "vibration"] as const;
+/** The ids Meno's own film motions have (render/renderScene), and several of a plugin's in one film (render/filmSteps): a plugin's motion takes none of them. */
+export const MENO_MOTIONS = ["turn", "frames", "vibration", "several"] as const;
 
 /** A motion's shortest lengths, each a number of seconds from 0 to 600; what is not that is left out, and none of them, none. */
 function shortestOf(v: unknown): Shortest | undefined {
@@ -685,6 +702,11 @@ function shortestOf(v: unknown): Shortest | undefined {
     if (typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 600) out[k] = x;
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+/** What a motion begins and ends with, where it says both as Meno knows them; one amiss or left out, neither: it is a whole film's alone. */
+function startEndOf(starts: unknown, ends: unknown): Pick<MotionDecl, "starts" | "ends"> {
+  return (starts === "whole" || starts === "empty" || starts === "dark") && (ends === "whole" || ends === "empty") ? { starts, ends } : {};
 }
 
 /** The choices a motion is always made with, each an option's id, its value and why, read as data; what is not that is left out. */
@@ -743,7 +765,7 @@ function acceptMotions(v: unknown): MotionDecl[] {
     const description = typeof r.description === "string" && r.description.trim() ? r.description.trim().slice(0, 200) : undefined;
     const shortest = shortestOf(r.shortest);
     const fixed = fixedOf(r.fixed);
-    out.push({ id: r.id, label, ...(description ? { description } : {}), ...(shortest ? { shortest } : {}), ...(fixed.length ? { fixed } : {}) });
+    out.push({ id: r.id, label, ...(description ? { description } : {}), ...(shortest ? { shortest } : {}), ...(fixed.length ? { fixed } : {}), ...startEndOf(r.starts, r.ends) });
     if (out.length >= 40) break;
   }
   return out;
@@ -1029,6 +1051,17 @@ const DOWNLOAD_FILE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 /** The most a file may be: a model's weights, a few gigabytes at most. */
 const DOWNLOAD_MOST = 20e9;
 
+/** How much the packages of an environment are to download on one system, in bytes; `arch` where that is one processor's alone. */
+export type PackageBytes = { system: System; arch?: string; bytes: number };
+
+function packageBytesOf(v: unknown): PackageBytes | null {
+  const d = v as Record<string, unknown> | null;
+  const system = SYSTEMS.find((s) => s === d?.system);
+  const arch = d?.arch === undefined ? undefined : text(d.arch, 20);
+  if (!system || arch === null || !Number.isInteger(d?.bytes) || (d!.bytes as number) <= 0 || (d!.bytes as number) > DOWNLOAD_MOST) return null;
+  return { system, ...(arch ? { arch } : {}), bytes: d!.bytes as number };
+}
+
 /** Whether a URL is one a file may be fetched from: HTTPS, with a host, and nothing in it that is not a URL's. The backend's rule (`url_ok`). */
 function downloadUrlOk(v: unknown): v is string {
   if (typeof v !== "string" || v.length > 500 || !v.startsWith("https://") || !/^[\x21-\x7e]+$/.test(v)) return false;
@@ -1104,7 +1137,7 @@ export function newerOf(raw: unknown): string | null {
   const said: string[] = [];
   if (m.contract !== undefined && (typeof m.contract !== "number" || !CONTRACTS.includes(m.contract))) said.push("a contract");
   if (m.environment !== undefined && m.environment !== "uv" && m.environment !== "pixi") said.push("an environment");
-  if (list(m.roles).some((r) => typeof (r as Record<string, unknown> | null)?.role === "string" && !isRole((r as Record<string, string>).role))) said.push("a role");
+  if (list(m.roles).some((r) => typeof (r as Record<string, unknown> | null)?.role === "string" && !isRoleOrWas((r as Record<string, string>).role))) said.push("a role");
   if (list(m.steps).some((st) => list((st as Record<string, unknown> | null)?.kinds).some((k) => typeof k === "string" && !isStepKind(k)))) said.push("a kind of step");
   if (!said.length) return null;
   return `It says ${said.length < 2 ? said[0] : `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`} this Meno does not know`;
@@ -1162,6 +1195,7 @@ export function acceptManifest(raw: unknown): Manifest | null {
             options: "options" in ROLES[r.role] ? acceptOptions(r.options) : [],
             ...(r.role === "conformers" && r.tries === true ? { tries: true as const } : {}),
             ...(r.role === "conformers" && r.tries === true && r.draws === true ? { draws: true as const } : {}),
+            ...(r.role === "conformers" && r.tries === true && r.free === true ? { free: true as const } : {}),
             ...(looks.length ? { looks } : {}),
             ...(motions.length ? { motions } : {}),
             ...(unsure ? { unsure } : {}),
@@ -1225,6 +1259,11 @@ export function acceptManifest(raw: unknown): Manifest | null {
     homepage: text(m.homepage, 200) ?? "",
     ...(environment ? { environment } : {}),
     ...(Number.isInteger(m.setUpBytes) && (m.setUpBytes as number) > 0 && (m.setUpBytes as number) <= DOWNLOAD_MOST ? { setUpBytes: m.setUpBytes as number } : {}),
+    ...(() => {
+      // (one that is not as it must be: unsaid, as a size not measured is)
+      const packageBytes = environment ? list(m.packageBytes).map(packageBytesOf).filter((d) => d != null) : [];
+      return packageBytes.length ? { packageBytes } : {};
+    })(),
     // (written by one of its own programs - one its steps or roles run - or by none it says)
     kinds: kinds.map(({ writtenBy, ...k }) => (writtenBy && [...steps, ...roles].some((s) => s.programs.includes(writtenBy)) ? { ...k, writtenBy } : k)),
     reads: readable,

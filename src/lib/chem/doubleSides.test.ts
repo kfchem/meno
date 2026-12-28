@@ -172,6 +172,35 @@ describe("a ring's double bond", () => {
   });
 });
 
+describe("a carboxylate on two metals", () => {
+  // two metals upright, a carboxylate to the right, its C=O above; and three more like it, laid anywhere
+  const metals = [C(0, 1, "Rh"), C(0, -1, "Rh")];
+  const acid = (x: number) => [C(x, 1, "O"), C(x + Math.sign(x) * 0.5, 0), C(x, -1, "O"), C(x + Math.sign(x) * 1.5, 0)];
+  const bondsOf = (k: number) => [b(0, 2 + 4 * k), b(2 + 4 * k, 3 + 4 * k, 2), b(3 + 4 * k, 4 + 4 * k), b(4 + 4 * k, 1), b(3 + 4 * k, 5 + 4 * k)];
+  const held = (n: number, tie: SideBond[] = [b(0, 1)]) => ({ atoms: [...metals, ...[1.2, -1.2, 2.4, -2.4].slice(0, n).flatMap(acid)], bonds: [...tie, ...Array.from({ length: n }, (_, k) => bondsOf(k)).flat()] });
+
+  it.each([["a bond between the metals", [b(0, 1)]], ["none", []]])("one of four: the second line away from the metals, %s", (_name, tie) => {
+    const { atoms, bonds } = held(4, tie);
+    for (const k of [0, 1, 2, 3]) {
+      const at = tie.length + 5 * k + 1;
+      expect(sideOf(atoms, bonds, at)).not.toBeUndefined();
+      expect(toward(atoms, bonds, at, 0)).toBe(false);
+    }
+  });
+
+  it("one of three, or of two: inside the ring it makes with the metals, as any ring's", () => {
+    for (const n of [2, 3]) {
+      const { atoms, bonds } = held(n);
+      for (let k = 0; k < n; k++) expect(toward(atoms, bonds, 5 * k + 2, 0)).toBe(true);
+    }
+  });
+
+  it("a side the chemist picked is kept", () => {
+    const { atoms, bonds } = held(4);
+    expect(doubleBondSides(atoms, bonds.map((x, i) => (i === 2 ? { ...x, doubleMode: "right" as const } : x))).has(2)).toBe(false);
+  });
+});
+
 describe("what Meno does not choose", () => {
   it("a side the chemist picked is not Meno's: not in the answer", () => {
     const atoms = zigzag(4);

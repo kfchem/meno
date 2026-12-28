@@ -24,6 +24,27 @@ describe("identity's fill, moved into the core", () => {
     expect(new Set([id("C[C@H](O)C"), id("C[C@@H](O)C"), id("CC(O)C")]).size).toBe(1);
   });
 
+  it("settles a main-group atom of six bonds, five of whose groups are alike as wholes, with no search, its arrangement given or not", () => {
+    // (SF5Cl, SF(OMe)5, and a benzene with three SF5: one compound each, whatever lies across)
+    for (const smiles of ["FS(F)(F)(F)(F)Cl", "FS(OC)(OC)(OC)(OC)OC", "c1c(S(F)(F)(F)(F)F)cc(S(F)(F)(F)(F)F)cc1S(F)(F)(F)(F)F"]) {
+      const g = smilesInput(smiles);
+      const metals = g.atoms.flatMap((a, i) => (a.el === "S" ? [i] : []));
+      const arrangements = metals.map((m) => {
+        const d = g.bonds.flatMap((b) => (b.a === m ? [b.b] : b.b === m ? [b.a] : []));
+        return { metal: m, pairs: [[d[0], d[3]], [d[1], d[4]], [d[2], d[5]]] as [number, number][] };
+      });
+      const none = filledIn(g);
+      const given = filledIn({ ...g, arrangements });
+      expect([smiles, none.searches, given.searches, none.settledMetals, given.settledMetals, given.input.arrangements ?? []]).toEqual([smiles, 0, 0, metals, metals, []]);
+    }
+  });
+
+  it("takes two groups alike whose SF4Cl's arrangement nobody gave as alike: the carbon between them is no centre", () => {
+    const smiles = (c: string) => `O${c}(S(F)(F)(F)(F)Cl)S(F)(F)(F)(F)Cl`;
+    one(smiles("[C@H]"), smiles("[C@@H]"), smiles("C"));
+    for (const c of ["[C@H]", "[C@@H]", "C"]) expect(filledIn(smilesInput(smiles(c))).input.atoms.filter((a) => a.tetra)).toEqual([]);
+  });
+
   it("takes a ring's double bond as able to carry cis or trans from eight atoms: cyclooctene's (trans-cyclooctene is made), not cycloheptene's", () => {
     const bonds = (smiles: string) => blanksOf(smilesInput(smiles) as unknown as Parameters<typeof blanksOf>[0]).filter((b) => b.kind === "bond").length;
     expect([bonds("C1=CCCCCC1"), bonds("C1=CCCCCCC1")]).toEqual([0, 1]);
@@ -209,5 +230,43 @@ describe("a secondary phosphine's P: a centre with its H among its three, as wit
     expect(new Set([...drawn, text(carried("ethyl", 1)), text(carried("ethyl", -1))]).size).toBe(2);
     expect(id("C[P@]([H])C")).toBe(id("CPC"));
     expect(id("C[P@@]([H])C")).toBe(id("CPC"));
+  });
+});
+
+describe("a metal with four groups on it, rings and alkenes bound by their centres among them: a group compared with its ring", () => {
+  type Input = Parameters<typeof identity>[0];
+  /** A metal with a chlorine for each of `chlorines` and a ring bound by its centre for each of `rings`: C5H5, or C5H4Me. */
+  const bound = (el: string, rings: readonly ("Cp" | "MeCp")[], chlorines: number, from = 0): Input => {
+    const atoms: Input["atoms"][number][] = [{ el, hs: 0 }];
+    const bonds: Input["bonds"][number][] = [];
+    const add = (a: Input["atoms"][number]) => atoms.push(a) - 1;
+    for (let k = 0; k < chlorines; k++) bonds.push({ a: 0, b: add({ el: "Cl", hs: 0 }), order: 1 });
+    rings.forEach((ring) => {
+      const at = Array.from({ length: 5 }, (_, i) => add({ el: "C", hs: ring === "MeCp" && i === from ? 0 : 1 }));
+      at.forEach((a, i) => bonds.push({ a, b: at[(i + 1) % 5], order: 1.5 }));
+      if (ring === "MeCp") bonds.push({ a: at[from], b: add({ el: "C", hs: 3 }), order: 1 });
+      bonds.push({ a: 0, b: add({ el: "*", hs: 0, pi: at }), order: 1 });
+    });
+    return { atoms, bonds } as Input;
+  };
+  /** The same structure with its atoms listed the other way round. */
+  const turned = (g: Input): Input => {
+    const at = (i: number) => g.atoms.length - 1 - i;
+    return { atoms: [...g.atoms].reverse().map((a) => (a.pi ? { ...a, pi: a.pi.map(at) } : a)), bonds: g.bonds.map((b) => ({ ...b, a: at(b.a), b: at(b.b) })) };
+  };
+
+  it.each<[string, Input]>([
+    ["(C5H5)3UCl", bound("U", ["Cp", "Cp", "Cp"], 1)],
+    ["(C5H5)4U", bound("U", ["Cp", "Cp", "Cp", "Cp"], 0)],
+    ["(C5H5)2TiCl2", bound("Ti", ["Cp", "Cp"], 2)],
+    ["(C5H5)(C5H4Me)ZrCl2", bound("Zr", ["Cp", "MeCp"], 2)],
+  ])("%s has one identity, whichever way its atoms are listed", (_name, g) => {
+    expect(identity(turned(g)).text).toBe(identity(g).text);
+  });
+
+  it("a ring with a methyl on it is another group than one without, at whichever carbon it is listed", () => {
+    const [plain, one, two] = [bound("U", ["Cp", "Cp", "Cp"], 1), bound("U", ["Cp", "Cp", "MeCp"], 1), bound("U", ["Cp", "MeCp", "MeCp"], 1)].map((g) => identity(g).text);
+    expect(new Set([plain, one, two]).size).toBe(3);
+    expect(identity(bound("U", ["Cp", "MeCp", "Cp"], 1, 3)).text).toBe(one);
   });
 });

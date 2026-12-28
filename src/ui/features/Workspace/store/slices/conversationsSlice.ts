@@ -1,12 +1,16 @@
 import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
-import { gestureStep } from "../../../../../lib/doc/document";
+import { amendedState, gestureStep, type EditMeta } from "../../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../../document";
 import { addConversation, clearSaid, removeConversations, scrolledConversation, updateConversation, type ConversationPatch } from "../../conversation/ops";
 import { connectionFor } from "../../conversation/connections";
-import { runTurn, type Connection, type Trial, type Turn } from "../../conversation/turn";
-import { changesCounted, goneOf, type Gone } from "../../conversation/changesSaid";
-import type { Lit } from "../../conversation/change";
+import { runTurn, scopeOf, type Connection, type Trial } from "../../conversation/turn";
+import { takenBack, type SetPages } from "../../conversation/takenBack";
+import { askedAnew, changedOver, onPageYet, SHOWN_NONE, shownOf, waitingOf, type Waiting } from "../../conversation/waiting";
+import { noteTurns } from "../turnJournal";
+import { noteFrames } from "../frameJournal";
+import { askerOf, type Proposed } from "../../workflow/asked";
+import { proposedSettled } from "../../workflow/rowsProposed";
 import type { View3D } from "../../conversation/tools";
 import type { EditorState } from "../types";
 import { framedForCard } from "../../pageGl/conversationCard";
@@ -26,17 +30,10 @@ type GetState = StoreApi<EditorState>["getState"];
  * deleted (drawn faint till then), its card's words for it all (`changes`), and the steps it makes run again. Lit, faint and counted as
  * it goes; kept or discarded once it is done. While a command waits on a program, what it is doing, in the table's words (`working`).
  */
-export type Talking = { running: boolean; stop?: true; heard?: string; changed?: string; lit?: Lit; gone?: Gone; changes?: string; runsAgain?: string[]; said?: string; working?: string };
-
-/** What a turn's changes so far show: lit, deleted and drawn faint, and counted in words. */
-const shownOf = (soFar: Pick<Turn, "lit" | "pages" | "shown">): Pick<Talking, "lit" | "gone" | "changes"> => ({
-  lit: soFar.lit,
-  gone: soFar.pages && goneOf(soFar.pages.was, soFar.pages.now),
-  changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now, soFar.shown),
-});
-
-/** None of a turn's changes shown: kept, discarded, or a new turn begun. */
-const SHOWN_NONE = { changed: undefined, lit: undefined, gone: undefined, changes: undefined, runsAgain: undefined } as const;
+export type Talking = { running: boolean; stop?: true; heard?: string; changed?: string; said?: string; working?: string } & Omit<Waiting, "changed"> & {
+  /** Change sets of it from before the one shown - the page changed otherwise since, or their *Discard* was refused: waiting along with it, the oldest first, till each is kept or taken back. */
+  earlier?: Waiting[];
+};
 
 /** How long a frame is where there is none to wait for (no window: tests, a worker), in ms - one at 60 a second. */
 export const HEARD_MS = 16;
@@ -90,6 +87,76 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
       else delete talking[id];
       return { ...prev, talking };
     });
+  /** Answers proposed kept, or discarded, all those named in one step of the history - where any still stands. */
+  const settleProposed = (p: Proposed | undefined, how: "keep" | "discard", meta?: EditMeta) => {
+    const n = (p?.of ?? []).reduce((sum, { keys, ...of }) => sum + keys.filter((k) => askerOf(doc.getState(), of)?.proposed?.[k]).length, 0);
+    if (!p || !n) return;
+    const at = Date.now();
+    doc.edit(`${how} ${n === 1 ? "an answer" : `${n} answers`}`, (d) => p.of.reduce((now, { keys, ...of }) => proposedSettled(now, of, how, keys, at), d), meta);
+  };
+  /** Each set whose changes were answers alone, none of them standing any more, waits for nothing: its card says so. */
+  const settled = () => {
+    const stands = (w: Waiting) => !w.proposed?.alone || w.proposed.of.some(({ keys, ...of }) => keys.some((k) => askerOf(doc.getState(), of)?.proposed?.[k]));
+    for (const [id, t] of Object.entries(get().talking)) {
+      const sets = waitingOf(t);
+      if (!t.running && !sets.every(stands)) left(Number(id), sets.filter(stands));
+    }
+  };
+  /** What still waits of a conversation's sets, the oldest first: its card shows the last, with those before it. */
+  const left = (id: number, sets: readonly Waiting[]) => talk(id, { ...SHOWN_NONE, ...sets[sets.length - 1], ...(sets.length > 1 ? { earlier: sets.slice(0, -1) } : {}) });
+  /**
+   * A set taken back: dropped, where it is the newest step; else, where its conversation's own frame is as the set left it, by an edit
+   * of its own that puts back what it changed and leaves what others did since (conversation/takenBack); or why not, and nothing is.
+   * `together`, where several are taken back at one press: each by such an edit, all of them one step to undo.
+   */
+  const takeBack = (id: number, set: Waiting, together?: EditMeta): "dropped" | "running" | "since" => {
+    const pages = set.pages && { was: amendedState(set.pages.was), now: amendedState(set.pages.now) };
+    const steps = doc.getState().steps ?? [];
+    const before = new Map((pages?.was.steps ?? []).map((s) => [s.id, s]));
+    const own = new Map((pages?.now.steps ?? []).filter((s) => !before.has(s.id)).map((s) => [s.id, s]));
+    // (a step it made that is running: the person's to stop first, as undo asks of one)
+    if (steps.some((s) => s.running && own.has(s.id))) return "running";
+    if (!together && doc.drop(set.changed)) return "dropped";
+    // (answers alone, waiting to be kept: let go by an edit of its own, whatever else was done since)
+    if (set.proposed?.alone) {
+      settleProposed(set.proposed, "discard", together);
+      return "dropped";
+    }
+    if (!pages || !takenOut(id, set, pages, together)) {
+      if (together && doc.drop(set.changed)) return "dropped";
+      // (but answers among them that still wait are let go all the same)
+      settleProposed(set.proposed, "discard");
+      return "since";
+    }
+    return "dropped";
+  };
+  const takenOut = (id: number, set: Waiting, pages: SetPages, together?: EditMeta): boolean => {
+    const now = doc.getState();
+    const st = get();
+    const frames = [pages.now, now].flatMap((d) => (d.conversations ?? []).filter((c) => c.id === id));
+    // (how it turned a molecule in 3D, and the frame it showed, the view's: as it left them too)
+    const [turns, shown] = [set.shown?.turns ?? {}, set.shown?.frames ?? {}];
+    const as = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    if (Object.entries(turns).some(([m, t]) => !as(st.turns3d[Number(m)], t.now)) || Object.entries(shown).some(([m, f]) => (st.frames3d[Number(m)] ?? 0) !== (f.now ?? 0))) return false;
+    const page = frames.length === 2 ? takenBack(doc, pages, frames.map(scopeOf)) : null;
+    if (!page) return false;
+    const end = <T, K extends "was" | "now">(r: Record<number, { was?: T; now: T }>, k: K) => Object.fromEntries(Object.entries(r).map(([m, x]) => [Number(m), x[k]])) as Record<number, T | undefined>;
+    if (Object.keys(turns).length) noteTurns(doc, `${set.changed}:taken-back`, now, page, end(turns, "now"), end(turns, "was"));
+    if (Object.keys(shown).length) noteFrames(doc, now, page, end(shown, "now"), end(shown, "was"));
+    // (whole as it is: nothing settled anew, so that nothing else moves)
+    return doc.edit("discard changes", () => page, { ...together, settled: true, putsBack: true });
+  };
+  /** Several sets taken back as one step, the newest first: how they had turned molecules in 3D, and the frames they showed, go back across it too. */
+  const notedTogether = (sets: readonly Waiting[], gesture: string, was: WorkspaceDocument) => {
+    const ends = <T>(of: (w: Waiting) => Record<number, { was?: T; now: T }> | undefined) => {
+      const [before, after]: Record<number, T | undefined>[] = [{}, {}];
+      for (const w of sets) for (const [m, x] of Object.entries(of(w) ?? {})) [before[Number(m)], after[Number(m)]] = [Number(m) in before ? before[Number(m)] : x.now, x.was];
+      return [before, after] as const;
+    };
+    const [turns, frames] = [ends((w) => w.shown?.turns), ends((w) => w.shown?.frames)];
+    if (Object.keys(turns[0]).length) noteTurns(doc, `${gesture}:taken-back`, was, doc.getState(), ...turns);
+    if (Object.keys(frames[0]).length) noteFrames(doc, was, doc.getState(), ...frames);
+  };
   return {
     setHoveredConversation: (id: number | null) => set((prev: EditorState) => (prev.hoveredConversation === id ? prev : { ...prev, hoveredConversation: id })),
     // (selected by their cards, as cycles and steps are: one of the whole page has none - conversation/selected)
@@ -112,7 +179,14 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
     },
     resizeConversation: (id: number, frame: { x0: number; y0: number; x1: number; y1: number }, gesture?: string) =>
       doc.edit("resize conversation", (d) => updateConversation(d, id, { frame }), gesture ? gestureStep(`conversation-size:${id}:${gesture}`) : {}),
-    updateConversation: (id: number, patch: ConversationPatch) => doc.edit("change conversation", (d) => updateConversation(d, id, patch)),
+    // (what it may do is what the person lets it, not a thing on the page: no step - so that no undo and no Discard gives back what was
+    //  switched off, nor splits a turn's changes in two - and kept with the file)
+    updateConversation: (id: number, { rights, ...patch }: ConversationPatch) => {
+      if (rights) doc.amend((d) => updateConversation(d, id, { rights }), { unsaved: true });
+      // (a question of its own before the person: whatever they picked would not be given - it goes)
+      if (rights?.read === false && get().asked?.conversation === id) get().answerAsk(null);
+      if (Object.keys(patch).length) doc.edit("change conversation", (d) => updateConversation(d, id, patch));
+    },
     removeConversation: (id: number) => {
       if (get().talking[id]?.running) return;
       if (doc.edit("delete conversation", (d) => removeConversations(d, [id])))
@@ -123,7 +197,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
         }));
     },
     /** A conversation read in the column, over what it showed. */
-    readConversation: (id: number) => set({ conversationShown: id, textsOpen: true, pdfShown: null, setTableShown: null }),
+    readConversation: (id: number) => set({ conversationShown: id, textsOpen: true, pdfShown: null, setTableShown: null, stepListShown: false }),
     stopReadingConversation: () =>
       set((prev: EditorState) => {
         const nothing = prev.pdfShown == null && prev.setTableShown == null && !prev.texts.some((t) => t.id === prev.textShown && t.reading !== false) && !prev.textsLost.some((t) => t.id === prev.textShown);
@@ -149,7 +223,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
         return;
       }
       const before = new Map((doc.getState().steps ?? []).map((s) => [s.id, s]));
-      talk(id, { running: true, stop: undefined, heard: undefined, ...SHOWN_NONE, said: undefined, working: undefined });
+      talk(id, { running: true, stop: undefined, heard: undefined, ...askedAnew(get().talking[id]), said: undefined, working: undefined });
       // (the words of a reply as they come, shown once a frame at most: the latest, with the next frame; none once it has come)
       let latest = "";
       let showing: (() => void) | null = null;
@@ -186,7 +260,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           look: async (scope, asked) => (await import("../../conversation/look")).lookAt(get(), scope, asked),
           // (one thing in its scope as a file's text, as Export writes it: conversation/written)
           write: async (scope, thing, as) => (await import("../../conversation/written")).writtenAs(get(), scope, thing, as),
-          made: (soFar) => talk(id, shownOf(soFar)),
+          made: (soFar, began) => talk(id, changedOver(doc, get().talking[id], soFar, began)),
           signal: end.signal,
           // (clear of all there is on the page, as the page measures it - what the person's own 3D structure and figure read keep clear of)
           boxes: () => pageBoxes(get(), styleOf(get().docStyle)),
@@ -195,10 +269,11 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           working: (what) => talk(id, { working: what ?? undefined }),
           // (how the page shows its molecules in 3D at each moment it is asked: what read gives of them, and a turn or a frame is set from)
           view: () => get(),
+          passes: () => get().repeatPasses,
           // (what the person has selected when list is asked: never what lies outside the frame - conversation/scope `selectedIn`)
           selected: () => {
             const st = get();
-            return { atoms: st.sel.atoms, bonds: st.sel.bonds, arrows: st.selArrows, pluses: st.selPluses, captions: st.selCaptions, texts: st.selTexts, pictures: st.selPictures, pdfs: st.selPdfs, molecules: st.sel3d, sets: st.selFlow.sets, steps: st.selFlow.steps };
+            return { atoms: st.sel.atoms, bonds: st.sel.bonds, arrows: st.selArrows, pluses: st.selPluses, captions: st.selCaptions, texts: st.selTexts, pictures: st.selPictures, pdfs: st.selPdfs, molecules: st.sel3d, sets: st.selFlow.sets, steps: st.selFlow.steps, relations: st.selPushes };
           },
         });
       } finally {
@@ -216,6 +291,8 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           }).map((s) => String(s.id))
         : [];
       talk(id, { running: false, stop: undefined, working: undefined, ...(turn.changed ? { changed: turn.changed, ...shownOf(turn) } : {}), ...(runsAgain.length ? { runsAgain } : {}), ...(turn.sent ? {} : { said: turn.why }) });
+      // (nothing changed by it: what waited from before is what the card shows)
+      if (!turn.changed) left(id, get().talking[id]?.earlier ?? []);
     },
     /** Stop: the turn ends - a reply under way where it is, what it said so far kept; else at its next reply. */
     stopConversation: (id: number) => {
@@ -249,18 +326,46 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
       resolve?.(atom);
     },
     /** A turn's changes kept: nothing to undo of them but by undo itself. */
-    keepConversationChanges: (id: number) => talk(id, SHOWN_NONE),
-    /** A turn's changes dropped, as an undo would - unless a step it made is running, which the person stops first. */
-    discardConversationChanges: (id: number): "dropped" | "running" | "since" | "none" => {
-      const key = get().talking[id]?.changed;
-      if (!key) return "none";
-      // (a step it made that is running: the person's to stop first, as undo asks of one)
-      const before = new Set((doc.peek("undo")?.steps ?? []).map((s) => s.id));
-      if ((doc.getState().steps ?? []).some((s) => s.running && !before.has(s.id))) return "running";
-      // (changed since, by the person: undo is theirs, step by step)
-      if (!doc.drop(key)) return "since";
+    keepConversationChanges: (id: number) => {
+      // (the answers among them are the step's from now on: one edit, the person's)
+      for (const set of waitingOf(get().talking[id])) settleProposed(set.proposed, "keep");
       talk(id, SHOWN_NONE);
-      return "dropped";
+    },
+    // (one row's, or all of a step's, from the step's own card)
+    keepProposed: (step: number, keys: readonly string[]) => {
+      settleProposed({ of: [{ step, keys: [...keys] }], alone: true }, "keep");
+      settled();
+    },
+    discardProposed: (step: number, keys: readonly string[]) => {
+      settleProposed({ of: [{ step, keys: [...keys] }], alone: true }, "discard");
+      settled();
+    },
+    // (and a set's, from the card of its rows to check)
+    settleRows: (set: number, how: "keep" | "discard", keys: readonly string[]) => {
+      settleProposed({ of: [{ set, keys: [...keys] }], alone: true }, how);
+      settled();
+    },
+    /**
+     * A conversation's changes that wait taken back, the newest set first, each as `takeBack` says - as an undo would where nothing came
+     * after. One that cannot be stays offered, with why on it, till it is kept or the page allows it; one undone since has nothing to
+     * take back, and waits no more.
+     */
+    discardConversationChanges: (id: number): "dropped" | "running" | "since" | "none" => {
+      const waiting = waitingOf(get().talking[id]);
+      if (!waiting.length) return "none";
+      const sets = waiting.filter((w) => onPageYet(doc, w)).reverse();
+      const [was, gesture] = [doc.getState(), `discard:${id}:${doc.editsMade()}`];
+      const together: EditMeta | undefined = sets.length > 1 ? { coalesceKey: gesture, coalesceWithinMs: Infinity, evenIfAlike: true } : undefined;
+      const stay: Waiting[] = [];
+      const taken: Waiting[] = [];
+      for (const set of sets) {
+        const how = takeBack(id, set, together);
+        if (how === "dropped") taken.push(set);
+        else stay.unshift({ ...set, refused: how });
+      }
+      if (taken.length > 1) notedTogether(taken, gesture, was);
+      left(id, stay);
+      return stay.length ? stay[stay.length - 1].refused! : "dropped";
     },
   };
 }

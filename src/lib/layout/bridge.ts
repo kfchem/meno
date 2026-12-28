@@ -355,6 +355,8 @@ export function bridgeAcross(given: Molecule, givenSys: RingSystem): Bridged | n
       for (let i = 0; i + 1 < chain.length; i++) bonds.push([chain[i], chain[i + 1]]);
     }
     if (!ok) continue;
+    // (where every ring system is asked flat: the path that carries least is the bridge - quinine's bare CH2-CH2, its vinyl on a ring)
+    if (given.input.ringsFlat) for (const path of paths) for (const a of path.atoms) cost += mol.neighbours[a].filter((b) => !givenSys.atoms.includes(b)).length;
     if (!best || cost < best.cost) best = { pos, paths, cost };
   }
   if (!best) return null;

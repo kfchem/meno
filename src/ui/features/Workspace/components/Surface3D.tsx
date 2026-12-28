@@ -64,6 +64,7 @@ export default function Surface3D({
   // one under way is done - a slider dragged asks for many - and none for
   // a grid no longer shown
   const mounted = useRef(true);
+  const left = useRef<AbortController | null>(null);
   const busy = useRef(false);
   const wanted = useRef<{ grid: Grid; centre: Vec3; iso: number; colour?: { grid: Grid; from: number; to: number } } | null>(null);
   const showing = useRef<Grid | null>(grid);
@@ -76,7 +77,8 @@ export default function Surface3D({
       const want = wanted.current;
       wanted.current = null;
       try {
-        const m = await surfaceOf(want.grid, want.centre, want.iso, want.colour);
+        left.current = new AbortController();
+        const m = await surfaceOf(want.grid, want.centre, want.iso, want.colour, left.current.signal);
         if (!mounted.current || showing.current !== want.grid) continue;
         setMeshes((was) => {
           was?.geometry.dispose();
@@ -85,7 +87,7 @@ export default function Surface3D({
         sortedFor.current = null;
         invalidate();
       } catch {
-        // (a grid the worker could not take: nothing shown)
+        // (gone, or a grid whose surface was not worked out: nothing shown)
       }
     }
     busy.current = false;
@@ -94,6 +96,7 @@ export default function Surface3D({
   const by = colour?.grid;
   const from = colour?.from;
   const to = colour?.to;
+  useEffect(() => () => left.current?.abort(), [grid]);
   useEffect(() => {
     if (!grid) return;
     wanted.current = { grid, centre: [cx, cy, cz], iso, ...(by && from != null && to != null ? { colour: { grid: by, from, to } } : {}) };

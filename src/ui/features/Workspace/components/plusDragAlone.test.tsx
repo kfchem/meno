@@ -9,6 +9,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import Pluses2D from "./Pluses2D";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
+import { heardOnMac } from "../../../../test/macCtrl";
 
 // A "+" dragged by itself through the real component (Pluses2D's own press, the pointer's moves on the window): it lines up with what
 // is beside it as the selection does - the middle of the boxes either side, the guide shown - goes as the pointer does while the
@@ -60,6 +61,8 @@ const listeners = new Map<string, Set<Listener>>();
 const fire = (type: string, x: number, y: number, keys: Keys = {}) => {
   for (const f of [...(listeners.get(type) ?? [])]) f({ clientX: x, clientY: y, pointerId: 1, button: 0, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...keys });
 };
+/** A press as the page hears it, on the system it is on. */
+const pressed = (e: Record<string, unknown>) => (platform.mac ? heardOnMac()("pointerdown", e)! : e);
 /** The frames asked for: each comes after what asked for it is done, as the window's do. */
 const frames = new Map<number, (t: number) => void>();
 let asked = 0;
@@ -134,7 +137,7 @@ async function page() {
   });
   /** Pressed in the screen's middle with `keys` and moved by `dx`, `dy` pixels with `on` held, a frame later still held. */
   const hold = async (dx: number, dy: number, keys: Keys = {}, on: Keys = keys) => {
-    await act(async () => down!({ stopPropagation: () => undefined, nativeEvent: { clientX: 400, clientY: 300, button: 0, pointerId: 1, ...keys } }));
+    await act(async () => down!({ stopPropagation: () => undefined, nativeEvent: pressed({ clientX: 400, clientY: 300, button: 0, buttons: 1, pointerId: 1, ...keys }) }));
     await act(async () => fire("pointermove", 400 + dx, 300 + dy, on));
     await pass();
   };

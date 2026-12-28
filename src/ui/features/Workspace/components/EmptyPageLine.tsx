@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionValue, usePresence, useReducedMotion } from "motion/react";
 import { EASE, EASE_LEAVE, LEAVE } from "../../../theme/motion";
+import { APPEAR_MS, HELD_MOST_MS } from "../utils/appear";
+import { giveWay, type PageComing } from "../utils/pageComing";
 import { comeInFor, EMPTY_PAGE_MARK, emptyPageMarkMotion, markUnderPointer, pointerInsideMark, pointerRippleMotion } from "../utils/emptyPage";
 
 /** What the empty page says, in its two short lines (docs/WORKSPACE.md, *First steps*). */
@@ -100,37 +102,69 @@ function useHeldFor(show: boolean, still: number): boolean {
 }
 
 /**
+ * How opaque the line is: come in as it is first shown, and gone as it stops holding - eased out (`LEAVE`), or, where structures are
+ * coming onto the page (`page`), as they come (utils/pageComing `giveWay`), written to the line itself in the frame that draws them.
+ */
+function useLineOpacity(page: PageComing | undefined) {
+  const [present, gone] = usePresence();
+  const lessMotion = !!useReducedMotion();
+  const opacity = useMotionValue(0);
+  const words = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (present) {
+      const come = animate(opacity, 1, { duration: comeInFor(lessMotion), ease: EASE });
+      return () => come.stop();
+    }
+    let leave: { stop: () => void } | null = null;
+    const ease = () => void (leave = animate(opacity, 0, { ...LEAVE, onComplete: gone }));
+    if (!page?.any()) {
+      ease();
+      return () => leave?.stop();
+    }
+    const show = (left: number) => {
+      if (words.current) words.current.style.opacity = String(left);
+    };
+    const unhear = giveWay(page, show, gone, ease);
+    // (the drawing not told of again - its window put away as it came: eased out by itself)
+    const late = setTimeout(ease, HELD_MOST_MS + APPEAR_MS);
+    return () => {
+      clearTimeout(late);
+      unhear();
+      leave?.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as it comes, and as it goes
+  }, [present]);
+  return { opacity, words };
+}
+
+function Line({ right, page }: { right: number; page?: PageComing }) {
+  const { opacity, words } = useLineOpacity(page);
+  return (
+    <motion.div
+      role="img"
+      aria-label={EMPTY_PAGE_LINE}
+      data-empty-page-line
+      className="pointer-events-none absolute inset-y-0 left-0 z-10 flex select-none items-center justify-center"
+      style={{ right, opacity }}
+    >
+      <div ref={words} className="flex flex-col items-center gap-[5px]">
+        <Mark />
+        <span className="text-xs text-gh-gray">{EMPTY_PAGE_LINES[0]}</span>
+        <span className="text-[11px] text-gh-gray">{EMPTY_PAGE_LINES[1]}</span>
+      </div>
+    </motion.div>
+  );
+}
+
+/**
  * One quiet mark (`Mark`) and two short lines in the middle of the page in view, where it holds nothing at all and nothing is in hand or
  * on its way (`show`): come in once that has held for a still while (`still`, `EMPTY_PAGE_MARK.still`), faded in over
- * `EMPTY_PAGE_MARK.comeIn` (at once where the system asks for less motion), and eased out as it stops holding. Not an object of the
- * page - never saved, exported, printed, selected or filmed: HTML over it, taking no pointer, still as the page is zoomed or moved.
+ * `EMPTY_PAGE_MARK.comeIn` (at once where the system asks for less motion), and eased out as it stops holding - as a structure coming
+ * onto the page comes, where that is why (`page`: `useLineOpacity`). Not an object of the page - never saved, exported, printed,
+ * selected or filmed: HTML over it, taking no pointer, still as the page is zoomed or moved.
  * `right`: how much of the page's right side is covered (the column over it), so the line stands in the middle of what is seen.
  */
-export default function EmptyPageLine({ show, right = 0, still = EMPTY_PAGE_MARK.still }: { show: boolean; right?: number; still?: number }) {
+export default function EmptyPageLine({ show, right = 0, still = EMPTY_PAGE_MARK.still, page }: { show: boolean; right?: number; still?: number; page?: PageComing }) {
   const shown = useHeldFor(show, still);
-  const lessMotion = !!useReducedMotion();
-  return (
-    <AnimatePresence>
-      {shown && (
-        <motion.div
-          key="empty-page-line"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: LEAVE }}
-          transition={{ duration: comeInFor(lessMotion), ease: EASE }}
-          role="img"
-          aria-label={EMPTY_PAGE_LINE}
-          data-empty-page-line
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 flex select-none items-center justify-center"
-          style={{ right }}
-        >
-          <div className="flex flex-col items-center gap-[5px]">
-            <Mark />
-            <span className="text-xs text-gh-gray">{EMPTY_PAGE_LINES[0]}</span>
-            <span className="text-[11px] text-gh-gray">{EMPTY_PAGE_LINES[1]}</span>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+  return <AnimatePresence>{shown && <Line key="empty-page-line" right={right} page={page} />}</AnimatePresence>;
 }

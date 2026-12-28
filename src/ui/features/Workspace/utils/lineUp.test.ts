@@ -295,8 +295,9 @@ describe("lined up", () => {
     vi.restoreAllMocks();
     delete (globalThis as { window?: unknown }).window;
   });
-  const finish = () => {
-    clock.to(LINE_UP_MS);
+  /** One lined up is there; one begun as that was, at the clock it left, is by `at`. */
+  const finish = (at = LINE_UP_MS) => {
+    clock.to(at);
     clock.frame();
     clock.frame();
   };
@@ -413,7 +414,8 @@ describe("lined up", () => {
     lineUp(p.store, "left");
     finish();
     lineUp(p.store, "right");
-    finish();
+    finish(2 * LINE_UP_MS);
+    expect(p.plan()!.ways.find((w) => w.way === "right")!.on).toBe(true);
     expect(p.doc.history().undoDepth).toBe(2);
   });
 

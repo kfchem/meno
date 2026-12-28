@@ -190,13 +190,13 @@ describe("read in a form: a file's text, as Export writes it", () => {
 
   it("refuses a form a kind is not written in, saying the forms it is - and a kind that is no structure", async () => {
     const { store, water, write } = page();
-    expect(await write("structure:1", "xyz")).toEqual({ ok: false, why: 'structure:1 is drawn: it has no places in 3D, which an XYZ file holds. It is written as "molfile", "sdf" or "svg": {"id": "structure:1", "as": "molfile"}' });
-    expect(await write(water, "molfile")).toEqual({ ok: false, why: `${water} is in 3D: Export writes its molfile, in 3D, in an SD file. It is written as "sdf", "xyz" or "svg": {"id": "${water}", "as": "sdf"}` });
+    expect(await write("structure:1", "xyz")).toEqual({ ok: false, why: 'The structure is drawn: it has no places in 3D, which an XYZ file holds. It is written as "molfile", "sdf" or "svg": {"id": "structure:1", "as": "molfile"}' });
+    expect(await write(water, "molfile")).toEqual({ ok: false, why: `The molecule is in 3D: Export writes its molfile, in 3D, in an SD file. It is written as "sdf", "xyz" or "svg": {"id": "${water}", "as": "sdf"}` });
     const arrow = store.getState().addArrow(8, 0, 0, 4);
-    expect(await write(`arrow:${arrow}`, "svg")).toEqual({ ok: false, why: `Only a structure or a molecule in 3D is written as a file: read arrow:${arrow} as it is` });
+    expect(await write(`arrow:${arrow}`, "svg")).toEqual({ ok: false, why: "Only a structure or a molecule in 3D is written as a file: read it as it is" });
     // (an arrow between atoms: written with its structure, and said so by name)
     const link = store.getState().addLink({ atom: 3 }, { atom: 1 });
-    expect(await write(`relation:${link}`, "molfile")).toEqual({ ok: false, why: "An arrow between atoms is drawn with its structure: ask for structure:1" });
+    expect(await write(`relation:${link}`, "molfile")).toEqual({ ok: false, why: 'An arrow between atoms is drawn with its structure. Ask for the structure: {"id": "structure:1"}' });
     expect(await write("atom:2", "molfile")).toEqual({ ok: false, why: NOT_A_THING });
   });
 
@@ -229,7 +229,7 @@ describe("read in a form: a file's text, as Export writes it", () => {
     const atoms = Array.from({ length: 5000 }, (_, k) => ({ el: "C", x: k % 100, y: Math.floor(k / 100), z: 0 }));
     doc.edit("a large molecule", (d) => addMolecule3d(d, { atoms, bonds: [], at: { x: 30, y: 20 } } as Parameters<typeof addMolecule3d>[1]));
     const big = `molecule:${doc.getState().molecules3d![1].id}`;
-    expect(await write(big, "xyz")).toEqual({ ok: false, why: `${big} as xyz is 240,016 characters, more than are given (200,000)` });
+    expect(await write(big, "xyz")).toEqual({ ok: false, why: "The molecule as an XYZ file is 240,016 characters, more than are given (200,000)" });
   });
 });
 

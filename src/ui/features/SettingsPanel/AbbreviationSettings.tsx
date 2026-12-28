@@ -1,20 +1,22 @@
 import { memo, useState, type ReactNode } from "react";
-import { ABBREVIATIONS, abbreviationStructure, labelRuns, precatalystDrawn, type CustomAbbreviation } from "../../../lib/chem/abbreviations";
+import { ABBREVIATIONS, abbreviationStructure, circledRuns, labelRuns, precatalystDrawn, type CustomAbbreviation } from "../../../lib/chem/abbreviations";
 import { COUNTER_IONS, counterIonStructure, LIGAND_FAMILIES, ligandPicture, structureFormula, type GroupStructure, type Ligand } from "../../../lib/chem/ligands";
 import { shownAs } from "../../../lib/chem/enantiomers";
+import { styleOf } from "../../../lib/chem/style";
 import { PRECATALYST_GENERATIONS, REAGENT_USES, REAGENTS, type Reagent } from "../../../lib/chem/reagents";
 import { TEMPLATE_NAME_MOST, useAppSettings, type SavedTemplate } from "../../../lib/settings/appSettings";
 import AbbreviationForm from "../../abbreviations/AbbreviationForm";
 import AbbreviationPicture from "../../abbreviations/AbbreviationPicture";
-import { FormulaText } from "../../abbreviations/FormulaText";
+import { ChargeMark, FormulaText } from "../../abbreviations/FormulaText";
 import { removeTemplate, renameTemplate, templateDrawing, templateFormula, templateNameProblem } from "../Workspace/utils/templates";
+import { finds } from "./dictionarySearch";
 
 /**
  * Settings › Dictionary: what each label stands for. The user's own -
  * added, changed and taken away here, or saved from a canvas - with the
  * templates kept from one, each renamed or taken away here; and Meno's:
  * groups, reagents, ligands, Buchwald's precatalysts and counter-anions,
- * each drawn as what it is, all of them found by one search. Made again
+ * each drawn as what it is, all of them - the user's and Meno's - found by one search. Made again
  * only when what it shows changes: Settings' tab coming back to the front
  * leaves its hundreds of entries as they are.
  */
@@ -27,9 +29,17 @@ function AbbreviationSettings() {
   // the one being changed, or "new" while one is being added
   const [editing, setEditing] = useState<CustomAbbreviation | "new" | null>(null);
   const [query, setQuery] = useState("");
-  const matches = (a: { label: string; also?: string[]; name: string; smiles?: string }) => {
-    const q = query.trim().toLowerCase();
-    return !q || [a.label, ...(a.also ?? []), a.name, a.smiles ?? ""].some((t) => t.toLowerCase().includes(q));
+  const matches = (a: { label: string; also?: string[]; name: string; smiles?: string }) => finds(query, [a.label, ...(a.also ?? []), a.name, a.smiles]);
+  // (the user's own as Meno's - and one being changed, whatever is typed: its form does not go from under the hands)
+  const mineFound = mine.filter((a) => a === editing || matches(a));
+  // (and the templates, by the name each was given - one being renamed as long as it is)
+  const [renaming, setRenaming] = useState<ReadonlySet<string>>(new Set());
+  const templatesFound = templates.filter((t) => renaming.has(t.id) || finds(query, [t.name]));
+  // (one just saved is seen: a search it does not match is let go)
+  const saved = (a: CustomAbbreviation, all: CustomAbbreviation[]) => {
+    setAbbreviations(all);
+    setEditing(null);
+    if (!matches(a)) setQuery("");
   };
   const groups = ABBREVIATIONS.filter(matches);
   const reagentMatches = (r: Reagent) => matches({ ...r, smiles: r.smiles ?? r.complex ?? "" });
@@ -86,10 +96,7 @@ function AbbreviationSettings() {
               initial={{}}
               saveText="Add"
               onCancel={() => setEditing(null)}
-              onSave={(a) => {
-                setAbbreviations([...mine, a]);
-                setEditing(null);
-              }}
+              onSave={(a) => saved(a, [...mine, a])}
             />
           </div>
         )}
@@ -98,18 +105,16 @@ function AbbreviationSettings() {
             None yet.
           </p>
         )}
+        {mine.length + templates.length > 0 && mineFound.length + templatesFound.length === 0 && <p className="mt-3 text-sm text-gh-gray">Nothing of yours matches.</p>}
         <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
-          {mine.map((a) =>
+          {mineFound.map((a) =>
             editing === a ? (
               <div key={a.label} className="col-span-full rounded-lg border border-gh-line bg-white p-4 meno-fade-in">
                 <AbbreviationForm
                   initial={a}
                   editing={a}
                   onCancel={() => setEditing(null)}
-                  onSave={(next) => {
-                    setAbbreviations(mine.map((x) => (x === a ? next : x)));
-                    setEditing(null);
-                  }}
+                  onSave={(next) => saved(next, mine.map((x) => (x === a ? next : x)))}
                 />
               </div>
             ) : (
@@ -132,12 +137,19 @@ function AbbreviationSettings() {
             ),
           )}
         </div>
-        {templates.length > 0 && (
+        {templatesFound.length > 0 && (
           <div className="mt-3 meno-fade-in">
             <h4 className="text-xs font-semibold text-gh-black">Templates</h4>
             <div className="mt-2 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
-              {templates.map((t) => (
-                <TemplateEntry key={t.id} t={t} />
+              {templatesFound.map((t) => (
+                <TemplateEntry
+                  key={t.id}
+                  t={t}
+                  onRenaming={(on) => setRenaming((was) => new Set(on ? [...was, t.id] : [...was].filter((id) => id !== t.id)))}
+                  onRenamed={(name) => {
+                    if (!finds(query, [name])) setQuery("");
+                  }}
+                />
               ))}
             </div>
           </div>
@@ -235,11 +247,16 @@ const SMALL_BUTTON = "h-7 rounded-md border border-gh-line bg-white px-2 text-xs
 /**
  * A template: its drawing as it is laid, its name and its formula; renamed
  * where it stands, or taken away. One this Meno does not read - a later
- * one's - is kept, and said so.
+ * one's - is kept, and said so. `onRenaming` hears a rename begun and
+ * ended, `onRenamed` the name it was given.
  */
-function TemplateEntry({ t }: { t: SavedTemplate }) {
+function TemplateEntry({ t, onRenaming, onRenamed }: { t: SavedTemplate; onRenaming: (on: boolean) => void; onRenamed: (name: string) => void }) {
   // the name being given it, while it is renamed
-  const [name, setName] = useState<string | null>(null);
+  const [name, setNameTyped] = useState<string | null>(null);
+  const setName = (next: string | null) => {
+    if ((next === null) !== (name === null)) onRenaming(next !== null);
+    setNameTyped(next);
+  };
   const drawn = templateDrawing(t);
   const formula = drawn ? templateFormula(drawn) : "";
   const problem = name?.trim() ? templateNameProblem(name, t.id) : null;
@@ -277,6 +294,7 @@ function TemplateEntry({ t }: { t: SavedTemplate }) {
               e.preventDefault();
               if (!name.trim() || problem) return;
               renameTemplate(t.id, name);
+              onRenamed(name);
               setName(null);
             }}
             onKeyDown={(e) => {
@@ -388,7 +406,7 @@ function Entry({
       <div className="space-y-0.5 px-3 py-2">
         <div className="flex items-baseline gap-2">
           <span className="text-base font-semibold text-gh-black">
-            <LabelText label={a.label} />
+            <LabelText label={a.label} drawn />
           </span>
           {a.free && (
             <span
@@ -422,19 +440,20 @@ function AlsoNames({ names }: { names?: string[] }) {
       {names.map((x, i) => (
         <span key={x}>
           {i ? ", " : ""}
-          <LabelText label={x} />
+          <LabelText label={x} drawn />
         </span>
       ))}
     </div>
   );
 }
 
-/** A label - or a formula - set as a drawing sets it: its counts below the line (PPh₃, C₄₅H₅₉ClNPPd), a descriptor's R and S and a t- in italics. */
-function LabelText({ label }: { label: string }) {
+/** A label - or a formula - set as a drawing sets it: its counts below the line (PPh₃, C₄₅H₅₉ClNPPd), a descriptor's R and S and a t- in italics; a label (`drawn`) with its charge of one in a circle where the style circles them. */
+function LabelText({ label, drawn = false }: { label: string; drawn?: boolean }) {
+  const circled = useAppSettings((s) => styleOf(s.drawingStyle).chargeCircles !== "none");
   return (
     <>
-      {labelRuns(label).map((r, i) =>
-        r.sub ? <sub key={i}>{r.text}</sub> : r.sup ? <sup key={i}>{r.text}</sup> : r.italic ? <i key={i}>{r.text}</i> : <span key={i}>{r.text}</span>,
+      {(drawn && circled ? circledRuns(label) : labelRuns(label)).map((r, i) =>
+        r.mark ? <ChargeMark key={i} sign={r.text} /> : r.sub ? <sub key={i}>{r.text}</sub> : r.sup ? <sup key={i}>{r.text}</sup> : r.italic ? <i key={i}>{r.text}</i> : <span key={i}>{r.text}</span>,
       )}
     </>
   );

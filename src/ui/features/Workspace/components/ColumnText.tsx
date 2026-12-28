@@ -18,9 +18,11 @@ import { selFrom, selTo } from "../../../../lib/text/editing";
 import { lineComposing } from "../../../../lib/text/field";
 import { colouringFor } from "../../../../lib/text/colouring";
 import { useKinds } from "../../../../lib/io/kinds";
-import { useEditorStore } from "../store";
+import { useEditor, useEditorStore } from "../store";
 import type { WorkspaceText } from "../store/types";
 import { columnText } from "../../TextEditor/columnText";
+import { findInText, firstFrom } from "../../../../lib/text/find";
+import { FOUND, FOUND_COLOR, FOUND_NOW } from "./pdfMarks";
 import { BAR_EDGE, BAR_PX, NUMBER_PAD, PAD_PX } from "../../TextEditor/editor";
 import { BAND_PX, INK, LINE_PX, linePicture, PAPER, typeReady, xAt } from "../../TextEditor/linePictures";
 
@@ -96,6 +98,8 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     if (caretRef.current) caretRef.current.visible = ed.focused && (since < BLINK_MS || Math.floor(since / BLINK_MS) % 2 === 0);
   });
 
+  // (looked for in it: each place marked, the one gone to more strongly)
+  const find = useEditor((s) => s.textFind);
   // (coloured as what it is told to be by its name, or by what it held as it came - again as plugins are added or taken away)
   const told = useKinds();
   // (drawn again once a plugin's grammar has been made into a parser)
@@ -118,6 +122,8 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     );
   const from = selFrom(ed.sel);
   const to = selTo(ed.sel);
+  const found = find && !comp ? findInText(ed.text, find.q) : [];
+  const gone = find ? Math.max(0, Math.min(find.now, found.length - 1)) : 0;
   for (let i = first; i <= last; i++) {
     const top = ed.topOf(i);
     const start = ed.lines.start(i);
@@ -143,6 +149,11 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
         const x1 = Math.max(ed.xOf(start + w.to), x0 + WRONG_LEAST_PX);
         box(`w${i}:${k}`, x0, top + LINE_PX - 3, x1 - x0, 2, COLORS.attention, 1, 2);
       });
+    }
+    for (let k = firstFrom(found, start); k < found.length && found[k][0] <= end; k++) {
+      const x0 = ed.xOf(Math.max(found[k][0], start));
+      const x1 = ed.xOf(Math.min(found[k][1], end));
+      if (x1 > x0) box(`f${i}:${k}`, x0, top, x1 - x0, LINE_PX, FOUND_COLOR, k === gone ? FOUND_NOW : FOUND, 1);
     }
     // (what is selected on the line - and past its end, where it goes on to the next)
     if (!comp && from !== to && from <= end && to > start) {

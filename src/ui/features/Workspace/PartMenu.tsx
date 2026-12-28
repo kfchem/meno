@@ -1,3 +1,4 @@
+import type { TableLines } from "../../../lib/chem/tableWords";
 import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { compoundNumberTyped } from "../../../lib/chem/reactionScheme";
 import { AnimatePresence, motion } from "motion/react";
@@ -12,15 +13,24 @@ import { ICONS_WIDEST, MENU_ICON, iconLines, iconsWidth, oneLineWidth } from "./
 import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, type BondKindName } from "./utils/bondKinds";
 import { swallowPress } from "./utils/press";
 import { guideNotice } from "../../../lib/guide/guide";
-import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
+import type { OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalName } from "./utils/orbitals";
+import ScrollRail from "../../controls/ScrollRail";
+import { askedFocus, takesSaid } from "../../controls/number";
+import Takes from "../../controls/Takes";
+import MenuChoice, { ChoicesEasing, ChoicesOpen, type ChoiceSet } from "./MenuChoice";
+import { EASING_BOX } from "./choicesOpen";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
+import { TypedWidth } from "./ExportSize";
+import { readWidth } from "../../../lib/picture/askedWidth";
+import { COLUMN_LEAST, COLUMN_MOST, isColumn } from "./presenting/printFrames";
+import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, columnChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, tableChoice, tableLinesChoice, toldApartChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
-import type { ChipCopy, CopyLine, Paper } from "./store/types";
+import type { ChipCopy, CopyLine, Paper, StepMotion } from "./store/types";
 import type { PdfLink } from "../../../lib/pdf/reader";
 import { MENU_MARGIN, MENU_OFF } from "./menuAt";
 import { useMenuAt, type MenuAnchor } from "./useMenuAt";
@@ -38,7 +48,7 @@ export type MenuTarget = {
    * The atom, bond, reaction arrow or "+" right-clicked, or a molecule in 3D
    * or a measurement on one; null, when it was nothing.
    */
-  kind: "atom" | "bond" | "arrow" | "plus" | "caption" | "pdf" | "picture" | "text" | "molecule3d" | "measure3d" | "chip" | "set" | "step" | "wire" | "push" | "ring" | "slide" | "shape" | "ink" | "cycle" | "conversation" | null;
+  kind: "atom" | "bond" | "arrow" | "plus" | "caption" | "pdf" | "picture" | "text" | "molecule3d" | "measure3d" | "chip" | "set" | "step" | "wire" | "push" | "ring" | "slide" | "shape" | "unit" | "ink" | "cycle" | "conversation" | null;
   /** Its id: for a measurement, its molecule's; for a ring, one of its atoms'. */
   id: number | null;
   /** A ring right-clicked inside: its key (utils/rings). */
@@ -60,6 +70,8 @@ export type MenuTarget = {
    * own rows alone - nothing of the molecule's, which is not selected (`selection` none).
    */
   parts3d?: true;
+  /** The atoms selected in it as that menu opened, by index: what its *Select* row goes from, whatever has been picked in it since (utils/selectRow). */
+  atoms3d?: number[];
   /**
    * Whether there is a selection, and whether the menu is its: right-clicked
    * on something selected, or on nothing.
@@ -91,8 +103,8 @@ const WIDTH = 240;
 const ROW = MENU_ICON;
 /** The margin either side of the icons, in px (`px-1`). */
 const ICONS_PAD = 4;
-/** A compact row under the icons: a molecule in 3D's magnifications. (The other kinds of bond, under the first row, are as large as it.) */
-const ROW2 = 28;
+/** The menu's border and the room above and under its rows, together. */
+const FRAME = 10;
 /** How a row comes into the menu or leaves it while it is open: as a set of choices eases open. */
 const ROW_EASE = { duration: 0.18, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
@@ -121,6 +133,9 @@ const choiceItem = (set: ChoiceSet, extra?: Partial<Item>): Item => ({ name: set
 /** A command of the canvas's menu - with a note under it, where it says what pressing it drops. */
 export type CanvasCommand = { name: string; keys: string; run: () => void; divider?: boolean; note?: string };
 
+/** What a superposition's menu does (docs/WORKSPACE.md, *Superposition*): what its structures are told apart by, and taking it apart. */
+export type MenuSuperposition = { pale: boolean; onPale: (pale: boolean) => void; onSeparate: () => void };
+
 /** What can be done to a molecule in 3D from the menu. */
 export type MenuMolecule3D = {
   /**
@@ -132,15 +147,19 @@ export type MenuMolecule3D = {
   /** How many atoms what is selected of it measures: two, three or four make a measurement. */
   chosen: number;
   onMeasure: () => void;
+  /** Two atoms of it selected: marks them as joined by a forming bond - or, marked so (`on`), takes the mark off. */
+  forming?: { on: boolean; run: () => void };
   /** What is selected of it measured and its value opened to be typed, to set it; unset, where it cannot be set (a torsion angle about a ring's bond). */
   onSetChosen?: () => void;
   /** Turned back to face as its file has it. */
   onResetTurn: () => void;
   /** Turned once round about the screen's up, and back as it was - with the others selected with it, each about its own centre. */
   onTurnOnce: () => void;
-  /** It alone, cut or copied. */
+  /** It alone, cut or copied; on the menu of atoms selected in it, those. */
   onCut: () => void;
   onCopy: () => void;
+  /** The atoms selected in it are cut, copied and deleted by themselves, on their menu: a PDB entry's (utils/menuOn3d `partsTaken`). */
+  taken?: boolean;
   /** Turned to lie as the drawing it was made from does; unset, where it was made from none there is. */
   onTurnLikeDrawing?: () => void;
   /** Made again from its drawing, which has changed since; unset, where it has not. */
@@ -155,22 +174,34 @@ export type MenuMolecule3D = {
   onEstimateOrders?: () => void;
   /** The hydrogens its file leaves out - its ligand's - added, the chemist choosing how it is protonated (ProtonationCard): unset, where it has them or its bond orders are not known. */
   onAddHydrogens?: () => void;
+  /** The hydrogens its file leaves out of its chains - a PDB entry's - added, the chemist choosing how each kind of residue is protonated (ChainHydrogensCard): unset, where they have them, or a ligand is pointed at. */
+  onAddToChains?: () => void;
+  /** Its waters' hydrogens added, or its waters taken off, on the same card: unset, where they have them, its chains have none - asked with them - or a ligand is pointed at. */
+  onAddToWaters?: () => void;
   /** Its hydrogens wait for its bond orders - its ligand's - which are not known: said so in the place of *Add hydrogens…*, not to be pressed. */
   hydrogensWait?: boolean;
   /** Its bond orders and its hydrogens are its ligand's - a PDB entry's - and their rows say so: a chain's are not among them. */
   ofLigand?: boolean;
-  /** Said to be whole without hydrogens - it has none to add (lib/chem/skeleton): unset, where it is no skeleton, or a PDB entry. */
+  /** Said to be whole without hydrogens - it has none to add (lib/chem/skeleton): unset, where it is no skeleton; of a PDB entry, also where its chains can be given theirs, or a ligand is pointed at. */
   onWholeWithoutH?: () => void;
+  /** The residues, the ligand and the chain the atoms selected are of, each to be selected: on the menu of those atoms, of a PDB entry (utils/selectRow). */
+  select?: ChoiceSet;
   /** What is seen of a PDB entry's chains - their ribbon, their atoms: rows of the whole entry, or of the residues and the chains the atoms selected are of (utils/chainRows); unset, where it has none. */
   chains?: ChoiceSet[];
+  /** The ribbon of the chains the atoms selected are of given a colour, on a card of them (utils/chainRows `ribbonToColour`); unset, where none is drawn. */
+  ribbonColour?: { name: string; run: () => void };
   /** Its frames all shown at once, or one: unset, where it has one only; `conformers`, whether they are a conformer set's. */
   overlay?: { on: boolean; conformers: boolean; set: (on: boolean) => void };
   /** *Paleness by share*, while its conformers are shown together: ticked where each of the others is as strong as its share; unset, where they are not shown so or have no shares. */
-  overlayByShare?: { on: boolean; set: (on: boolean) => void };
+  overlayByShare?: { on: boolean; set: (on: boolean) => void } | { why: string };
   /** *Frames are conformers*, ticked where they are marked so: unset, where its frames are not each alike (utils/asConformers `conformersOffered`). */
   framesConformers?: { on: boolean; set: (on: boolean) => void };
   /** *Join as conformers*: the molecules selected with it, one compound, made one set; unset, where they are not (utils/asConformers `joinable`). */
   onJoinConformers?: () => void;
+  /** *Superpose*: the molecules selected with it laid on it; unset, where it is the only one (utils/superposeOffered). */
+  onSuperpose?: () => void;
+  /** The superposition it is of, the menu of its structures alone (utils/superposeOffered). */
+  superposition?: MenuSuperposition;
   /** Its calculation's lists - its vibrations, its orbitals - each opened under it by name: none, where it gave none. */
   lists?: { name: string; open: () => void }[];
   /** The output it was read from, shown in a tab of its own, by its name: unset, where it was read from none. */
@@ -215,6 +246,8 @@ function mapShownItems(
     closing?: string;
     /** The atoms it pairs that have no number in 3D (chem/atomMap `notNumberedSaid`). */
     notNumbered?: string;
+    /** The metals with their ligands not stated that alone are mapped of what is drawn (chem/atomMap `metalAloneSaid`). */
+    metalAlone?: string;
   },
   divider: boolean,
 ): Item[] {
@@ -236,6 +269,7 @@ function mapShownItems(
         ]),
     // (the atoms it pairs that have no number in 3D; the sides' conformers, said: how many pairs there are, before any is made; those not
     //  numbered; then paired, as said)
+    ...(m.metalAlone ? [{ name: m.metalAlone, keys: "", run: () => {}, disabled: true }] : []),
     ...(m.notNumbered ? [{ name: m.notNumbered, keys: "", run: () => {}, disabled: true }] : []),
     ...(m.conformers ?? []).map((name) => ({ name, keys: "", run: () => {}, disabled: true })),
     ...(m.pair ? [{ name: m.pair.name, keys: "", run: m.pair.run }] : []),
@@ -262,13 +296,17 @@ function ScopeLine({ text }: { text: string }) {
 function StartAt({ from, onNumber }: { from: number; onNumber: (from: number) => void }) {
   const [typed, setTyped] = useState(() => String(from));
   const ok = compoundNumberTyped(typed) != null;
+  const field = useRef<HTMLInputElement>(null);
+  // (the keys its own as it opens, nothing scrolled to it)
+  useEffect(() => askedFocus(field.current), []);
   return (
     <>
       <span className="text-xs text-gh-gray">Start at</span>
+      <Takes field={field} refused={!ok} said={takesSaid({ min: 1, whole: true })} />
       <input
+        ref={field}
         aria-label="Start at"
         inputMode="numeric"
-        autoFocus
         onFocus={(e) => e.currentTarget.select()}
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
@@ -282,6 +320,38 @@ function StartAt({ from, onNumber }: { from: number; onNumber: (from: number) =>
   );
 }
 
+/** The numbers in words that read as a scheme's compounds and are not tied, offered under *Number compounds* (utils/numbersFound): how many; `light` lights them on the page, or no more; `words`, where some were left by a numbering before. */
+export type NumbersOffered = { count: number; tie: () => void; words?: () => void; light: (on: boolean) => void };
+
+/** The line that offers them: lit on the page, each with its compound, while the pointer is on it or a button of it has the keys. */
+function Offered({ count, tie, words, light }: NumbersOffered) {
+  const lit = useRef(light);
+  lit.current = light;
+  useEffect(() => () => lit.current(false), []);
+  const button = "h-6 px-2 rounded-md text-xs text-gh-black outline-none hover:bg-gh-base focus-visible:bg-gh-base transition-colors duration-150 ease-meno";
+  return (
+    <div className="pt-1.5 pb-1" onPointerEnter={() => light(true)} onPointerLeave={() => light(false)} onFocus={() => light(true)} onBlur={() => light(false)}>
+      {count > 0 && <div className="text-[11px] leading-4 text-gh-gray">{count === 1 ? "1 number in words reads as one of these" : `${count} numbers in words read as these`}</div>}
+      <div className="flex gap-1 -mx-2">
+        {count > 0 && (
+          <button type="button" className={button} onClick={tie}>
+            {count === 1 ? "Tie it" : "Tie them"}
+          </button>
+        )}
+        {words && (
+          <button type="button" className={button} onClick={words}>
+            These are words
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** *Paleness by share*: ticked or not - or there and saying why it cannot be. */
+const byShareItem = (o: { on: boolean; set: (on: boolean) => void } | { why: string }): Item =>
+  "why" in o ? { name: "Paleness by share", keys: "", run: () => {}, disabled: true, tip: o.why } : { name: "Paleness by share", keys: "", run: () => o.set(!o.on), checked: o.on };
+
 export default function PartMenu({
   target,
   scope,
@@ -291,6 +361,8 @@ export default function PartMenu({
   asChair,
   fischer,
   figure,
+  donorsSaid,
+  labels,
   numbers,
   onDelete,
   onCleanUp,
@@ -313,9 +385,12 @@ export default function PartMenu({
   onAddText,
   onFreeText,
   asLabel,
+  onDrawWords,
   onShowSource,
   onFitWords,
   captionAlign,
+  tableLines,
+  tableChanges,
   onRunStep,
   onStepOptions,
   step,
@@ -328,9 +403,13 @@ export default function PartMenu({
   keepInFile,
   shownOnPage,
   onOpenAsTable,
+  setCleanUp,
   setHoldsOwn,
   onUseAsInput,
+  onSelectionAsTable,
   onJoinConformers,
+  onSuperpose,
+  superposition,
   joinKnownNot,
   onSaveAbbreviation,
   onSaveTemplate,
@@ -339,6 +418,7 @@ export default function PartMenu({
   push,
   onLink,
   link,
+  orbital,
   arrow,
   pageMap,
   parts,
@@ -348,19 +428,26 @@ export default function PartMenu({
   words,
   slide,
   onSlideAround,
+  onStep,
+  onMorph,
   printFrame,
   onPrintFrameAround,
   shape,
+  unit,
   cycle,
   onBoxAround,
+  onBracketsAround,
   lineUp,
+  onFrontBack,
   onCombinePdfs,
+  onPdfsCompounds,
   canvas = [],
   clipboard,
   molecule3d,
   measure3d,
   magnify,
   labelSide,
+  labelWeight,
   onClose,
   anchor,
 }: {
@@ -400,6 +487,8 @@ export default function PartMenu({
     lie?: { narrowLeft: boolean; side: "upper" | "lower" | "center" };
     /** Whether the menu acts on that one bond alone: only then is each kind's key shown beside it - a key changes one bond. */
     one?: boolean;
+    /** The kinds it does not take, each with why, in words. */
+    refused?: Partial<Record<BondKindName, string>>;
   };
   /**
    * Where the bond right-clicked crosses another bond of its structure that no depth orders: which of the two is in front, said of the bond
@@ -431,12 +520,18 @@ export default function PartMenu({
   onFreeText?: () => void;
   /** The words right-clicked made one atom carrying them as its label, where they read as one (chem/wordsAsLabel): to do it, or why it is not offered. */
   asLabel?: { run: () => void } | { why: string };
+  /** The words right-clicked read as the Space-twice field reads what is typed in it, and drawn beside them (utils/drawWords). */
+  onDrawWords?: () => void;
   /** Words taken out of a PDF: where they came from shown, marked, in the column. */
   onShowSource?: () => void;
   /** Words made as wide as something: as wide as their words again, a line for each line typed. */
   onFitWords?: () => void;
   /** How the words' lines lie, and setting it. */
-  captionAlign?: { now: "left" | "center" | "right" | "justify"; set: (align: "left" | "center" | "right" | "justify") => void };
+  /** The lines the table right-clicked is drawn with. */
+  tableLines?: { now: TableLines; set: (lines: TableLines) => void };
+  /** What is done to its rows and columns, at the cell right-clicked. */
+  tableChanges?: readonly { name: string; run: () => void }[];
+  captionAlign?: { now: "left" | "center" | "right" | "justify"; /** A table's cells. */ cells?: boolean; set: (align: "left" | "center" | "right" | "justify") => void };
   /**
    * What the words right-clicked can do besides (docs/EDITOR-2D.md,
    * *Text*): a size, line spacing and typeface of their own, under the
@@ -508,6 +603,8 @@ export default function PartMenu({
   };
   /** The PDFs selected made one new PDF, in the order they are read on the page. */
   onCombinePdfs?: () => void;
+  /** The compounds of the PDFs selected as one set: a paper's and its supporting information's. */
+  onPdfsCompounds?: () => void;
   /** The figure in the box drawn on the PDF right-clicked, or the picture right-clicked cut out of a PDF, read as a structure drawn beside it (docs/PDF.md, *Stage 5*). */
   onReadStructure?: () => void;
   /** What a text whose sheet was right-clicked can do: read in the column, made an icon or full size. */
@@ -527,12 +624,19 @@ export default function PartMenu({
   shownOnPage?: { shown: boolean; set: (show: boolean) => void };
   /** A large result set right-clicked (`WorkflowSet.collection`): read as a table in the column. */
   onOpenAsTable?: () => void;
+  /** A set right-clicked that holds structures drawn on the page: they, and no others, cleaned up; and whether the Clean-up key does the same there (chem/cleanUpAsked `keyCleansSet`). */
+  setCleanUp?: { run: () => void; key: boolean };
   /** A set right-clicked that holds its molecules itself, on no page (a large set's `collection`): what it holds, said ("118 molecules"), since they go with it when it is deleted. */
   setHoldsOwn?: string;
   /** The selection made a set, a workflow's input; unset, where it holds no whole structure or molecule in 3D. */
   onUseAsInput?: () => void;
+  /** That set made and read as a table in the column, in one: where the selection is two compounds or more (workflow/selectionSet `tableOfFrame`). */
+  onSelectionAsTable?: () => void;
   /** *Join as conformers*, on the page beside the molecules selected: they, one compound, made one set (utils/asConformers `joinOffered`). */
   onJoinConformers?: () => void;
+  /** *Superpose*, on the page beside the molecules selected: laid on the first of them (utils/superposeOffered); and the superposition selected there. */
+  onSuperpose?: () => void;
+  superposition?: MenuSuperposition;
   /**
    * Whether the molecules *Join as conformers* is offered for - here or on a molecule of them - are known since the menu opened
    * not to be one compound (utils/asConformers `joinKnownNot`): asked again as each structure's identity is answered while the
@@ -572,12 +676,31 @@ export default function PartMenu({
     onUnside?: () => void;
   };
   /**
+   * What the orbitals right-clicked can be (docs/EDITOR-2D.md, *Orbital lobes*): their two phases swapped, where they have two; which
+   * orbital each is, and how large; and, turned by hand, laid again as Meno lays them.
+   */
+  orbital?: {
+    form: OrbitalForm | null;
+    setForm: (form: OrbitalForm) => void;
+    onBond: boolean;
+    size: number | null;
+    setSize: (size: number) => void;
+    onSwap?: () => void;
+    onLay?: () => void;
+  };
+  /**
    * What an arrow right-clicked can be (docs/EDITOR-2D.md, *Arrows*): its
    * kind, its heads - one or two; an equilibrium's half or full - which of
    * an equilibrium's lines is the longer, dashed or not, how heavy its line
-   * is, and straight again where it turns.
+   * is, and straight again where it turns. A reaction's with one head given
+   * another, on a branch of its line, and another after that (`onAddHead`);
+   * one of several taken away, where the line to it alone was right-clicked
+   * (`onRemoveHead`, by the Delete key too where that takes it: `byKey`).
    */
   arrow?: {
+    branched?: boolean;
+    onAddHead?: () => void;
+    onRemoveHead?: { run: () => void; byKey: boolean };
     kind: ArrowKind | null;
     setKind: (kind: ArrowKind | null) => void;
     heads: 1 | 2;
@@ -591,12 +714,16 @@ export default function PartMenu({
     weight: ArrowWeight | "regular";
     setWeight: (weight: ArrowWeight | "regular") => void;
     onStraighten?: () => void;
+    /** One more step put in at it: a copy of its starting material past it, with an arrow on from there (utils/stepPutIn); where it has one. */
+    onAddStep?: () => void;
+    /** Words over it, the caret in them. */
+    onAddText?: () => void;
     /**
      * Its scheme's compounds numbered in reading order, under each (docs/EDITOR-2D.md, *Numbering a scheme's compounds*): the
      * number they start at now - the lowest of the scheme's numbers, or 1 - and numbered from the one given; where a compound is
      * drawn by it.
      */
-    numberCompounds?: { from: number; run: (from: number) => void };
+    numberCompounds?: { from: number; run: (from: number) => void; found?: NumbersOffered };
     /**
      * Its reaction's atom map (docs/ATOM-MAPPING.md, *On a drawn scheme*):
      * how it stands - none made, made of a drawing changed since, made with
@@ -625,6 +752,8 @@ export default function PartMenu({
       closing?: string;
       /** The atoms it pairs that have no number in 3D, in words. */
       notNumbered?: string;
+      /** The metals of which nothing but themselves is mapped, in words. */
+      metalAlone?: string;
     };
   };
   /**
@@ -664,6 +793,7 @@ export default function PartMenu({
       paired?: number;
       closing?: string;
       notNumbered?: string;
+      metalAlone?: string;
     };
   };
   /** The part - an atom, a bond, a ring, the selection - given a colour, a highlight or a fill, in a card where the menu was. */
@@ -675,12 +805,16 @@ export default function PartMenu({
   /**
    * What the slide right-clicked can do (docs/PRESENTING.md): a talk given
    * from it; put earlier or later in the talk - none, where it is first or
-   * last; the page about it shown while it is, or not; the other
+   * last; put beside a copy of itself, next in the talk; the page about it shown while it is, or not; the other
    * proportions; and what is on it selected.
    */
-  slide?: { onPresent: () => void; onEarlier?: () => void; onLater?: () => void; around: boolean; onAround: () => void; standard: boolean; onShape: () => void; onSelectOn: () => void };
+  slide?: { onPresent: () => void; onEarlier?: () => void; onLater?: () => void; onDuplicate: () => void; around: boolean; onAround: () => void; standard: boolean; onShape: () => void; onSelectOn: () => void; onSteps: () => void; onPdf: () => void };
   /** A slide made round what is selected, last in the talk. */
   onSlideAround?: () => void;
+  /** A step of its slide made for what is selected (docs/PRESENTING.md, *Steps*): fading in, or out. Unset, where none of it lies on a slide of the talk. */
+  onStep?: (motion: StepMotion) => void;
+  /** What is selected made to become something else in the talk (docs/PRESENTING.md, *One thing becoming another*). Unset, where it cannot. */
+  onMorph?: () => void;
   /**
    * What the print frame right-clicked can do (docs/PRESENTING.md, *Print
    * frames*) - a slide with a paper, in its place: what lies in it printed,
@@ -703,15 +837,21 @@ export default function PartMenu({
     onWidth: (width: number | null) => void;
     dash: boolean;
     onDash: () => void;
-    onFront: () => void;
-    onBack: () => void;
+    /** Brackets (docs/PRESENTING.md, *Brackets*): square or round, and - one pair right-clicked - what stands at their upper right. */
+    brackets?: { round: boolean; onRound: (round: boolean) => void; corner?: Parameters<typeof bracketWordChoice>[0] };
   };
-  /** What a catalytic cycle right-clicked on its line can do there: an arrow coming in or going out, the arrow there taken away, the way it goes turned round (lib/chem/cycle). */
-  cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
+  /** A repeat unit's brackets right-clicked (docs/EDITOR-2D.md, *Brackets round a repeat unit*): its count written anew, square or round, and its atoms selected. */
+  unit?: { onCount?: () => void; round: boolean; onRound: (round: boolean) => void; onSelect: () => void };
+  /** What a catalytic cycle right-clicked on its line can do there: an arrow coming in or going out, the arrow there taken away, the atom map of its arrow there (chem/cycleMaps), the way it goes turned round (lib/chem/cycle). */
+  cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; atomMap?: Omit<Parameters<typeof mapShownItems>[0], "standing"> & { standing: "none" | "changed" | "incomplete" | "ready"; onMake: () => void }; numberCompounds?: { from: number; run: (from: number) => void; found?: NumbersOffered }; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
   /** A rectangle, its corners rounded, made round what is selected. */
   onBoxAround?: () => void;
+  /** Brackets round the atoms and bonds selected - a repeat unit's, or round all of them - or round whatever else is selected. */
+  onBracketsAround?: () => void;
   /** What is selected lined up with each other (utils/lineUp): the ways there are, which it is lined up by already, and doing it; unset, where there are not two things to line up. */
   lineUp?: { ways: readonly { way: LineUpWay; on: boolean }[]; set: (way: LineUpWay) => void };
+  /** What the menu acts on brought over everything else on the page (true), or sent under it: unset, where it overlaps nothing (utils/frontBack). */
+  onFrontBack?: (front: boolean) => void;
   /** What the workspace does as a whole - open, save as, fit, R and S, its style - offered on empty space. */
   canvas?: CanvasCommand[];
   clipboard: MenuClipboard;
@@ -729,6 +869,10 @@ export default function PartMenu({
   fischer?: { run: () => void };
   /** The structure right-clicked read from a figure (utils/figureNotes): where it came from - and, not yet said to be checked against it, saying so. */
   figure?: { from: string; run?: () => void };
+  /** What the drawing says of how the donors of the centre of five or six under the menu stand, or that it does not (chem/shapesOfDrawing `shapeSaid`): a greyed line. */
+  donorsSaid?: string;
+  /** The structure right-clicked has labels marked to be checked (utils/labelMarks), `n` of them: saying they are; and `here`, the one right-clicked. */
+  labels?: { n: number; run: () => void; here?: () => void };
   /** Atom numbers on the molecules in 3D right-clicked, or chosen or selected there, and on the structures or drawn atoms the menu is on: shown or hidden, in the words each says, and the kinds offered (utils/atomNumbersShown); unset, where there is none. */
   numbers?: { items: { name: string; run: () => void }[]; kinds: { name: string; checked: boolean; run: () => void }[] };
   /** A measurement right-clicked that can be set: how many atoms it is of, and its value opened to be typed. */
@@ -745,6 +889,11 @@ export default function PartMenu({
    * and the side set - on every atom selected with it; unset, for an atom whose label has nothing to place.
    */
   labelSide?: { now: LabelSide | null; sides: readonly LabelSide[]; set: (side: LabelSide | null) => void };
+  /**
+   * Whether the labels of the atoms it is on are bold (docs/EDITOR-2D.md, *Label weight*) - null, where not all alike - and all of them
+   * set so, or regular; unset, where none of them has a label: a corner's carbon.
+   */
+  labelWeight?: { bold: boolean | null; set: (bold: boolean) => void };
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -854,6 +1003,8 @@ export default function PartMenu({
   // (a colour, a highlight or a ring's fill, for what is drawn)
   const colour: Item[] = onColour ? [{ name: "Colour…", keys: "", run: onColour, icon: MENU_ICONS.colour }] : [];
   // (a record of a stack of drawings: its stack laid out as a grid, or stacked again)
+  // (its labels an earlier Meno's file left in doubt said to have been checked: their marks go)
+  const labelItems: Item[] = labels ? [{ name: labels.n === 1 ? "Label checked" : "Labels checked", keys: "", run: labels.run, divider: !figure }] : [];
   const stackItem: Item[] = records ? [{ name: records.spread ? "Stack again" : "Lay out as a grid", keys: "", run: records.run, divider: true }] : [];
   // (atom maps between structures on the page: made from two or more selected; those its structure is in, shown or hidden, another taken, written in 3D)
   const mapsHeld = pageMap?.held;
@@ -861,6 +1012,8 @@ export default function PartMenu({
     ...(parts?.onJoin ? [{ name: "Make one structure", keys: "", run: parts.onJoin, divider: true }] : []),
     ...(parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
   ];
+  // (atoms and bonds, less than whole structures, put in brackets: a repeat unit - whole structures', beside *Box around*)
+  const bracketsItem: Item[] = onBracketsAround && target.kind != null ? [{ name: `Brackets around ${scope?.more ? "these" : "this"}`, keys: "", run: onBracketsAround }] : [];
   const pageMapItems: Item[] = [
     ...(pageMap?.onMake ? [{ name: "Atom map", keys: "", run: pageMap.onMake, divider: true }] : []),
     // (a structure of a scheme of arrows' maps: the whole scheme's numbers and reacting centres shown or hidden from it)
@@ -905,6 +1058,7 @@ export default function PartMenu({
         ...(molecule3d.chosen >= 2 && molecule3d.chosen <= 4 && molecule3d.onSetChosen
           ? [{ name: SET_NAME[molecule3d.chosen], keys: "", run: molecule3d.onSetChosen }]
           : []),
+        ...(molecule3d.forming ? [{ name: molecule3d.forming.on ? "Remove forming bond" : "Forming bond", keys: "", run: molecule3d.forming.run }] : []),
       ]
     : [];
   // (*Join as conformers* as offered when the menu opened; its molecules known since not to be one compound, in the same place - no
@@ -912,10 +1066,16 @@ export default function PartMenu({
   const joinNot = !!joinKnownNot?.();
   const joinItem = (run: () => void): Item =>
     joinNot ? { name: "Join as conformers (not one compound)", keys: "", run: () => {}, disabled: true } : { name: "Join as conformers", keys: "", run };
+  // (structures superposed, taken apart, and what they are told apart by)
+  const superposeItems = (superpose?: () => void, of?: MenuSuperposition): Item[] => [
+    ...(superpose ? [{ name: "Superpose", keys: "", run: superpose }] : []),
+    ...(of ? [choiceItem(toldApartChoice(of)), { name: "Separate", keys: "", run: of.onSeparate }] : []),
+  ];
   // (the molecule's own, in groups, each a line above it where something is over it: what is shown on it; how it is turned; what
   //  it is made of; its conformers; what its calculations gave; and what is made of it - each row where it applies, as before)
   const group = (items: Item[]): Item[] => items.map((item, k) => (k === 0 ? { ...item, divider: true } : item));
-  // (its bond orders given and its hydrogens added - of a PDB entry, its ligand's, and said to be: the same rows on the ligand's atoms)
+  // (its bond orders given and its hydrogens added, or it said to be whole without - of a PDB entry, its ligand's, and said to be: the
+  //  same rows on the ligand's atoms; and its chains', on theirs)
   const ligand = molecule3d?.ofLigand;
   const completing: Item[] = molecule3d
     ? [
@@ -926,6 +1086,9 @@ export default function PartMenu({
           : molecule3d.hydrogensWait
             ? [{ name: ligand ? "Add hydrogens to ligand… (needs its bond orders)" : "Add hydrogens… (needs its bond orders)", keys: "", run: () => {}, disabled: true }]
             : []),
+        ...(molecule3d.onAddToChains ? [{ name: "Add hydrogens to chains…", keys: "", run: molecule3d.onAddToChains }] : []),
+        ...(molecule3d.onAddToWaters ? [{ name: "Add hydrogens to waters…", keys: "", run: molecule3d.onAddToWaters }] : []),
+        ...(molecule3d.onWholeWithoutH ? [{ name: "Complete without hydrogens", keys: "", run: molecule3d.onWholeWithoutH }] : []),
       ]
     : [];
   const moleculeOwn: Item[] = molecule3d
@@ -943,7 +1106,7 @@ export default function PartMenu({
               ]
             : []),
           ...(molecule3d.overlayByShare
-            ? [{ name: "Paleness by share", keys: "", run: () => molecule3d.overlayByShare!.set(!molecule3d.overlayByShare!.on), checked: molecule3d.overlayByShare.on }]
+            ? [byShareItem(molecule3d.overlayByShare)]
             : []),
           ...(molecule3d.framesConformers
             ? [{ name: "Frames are conformers", keys: "", run: () => molecule3d.framesConformers!.set(!molecule3d.framesConformers!.on), checked: molecule3d.framesConformers.on }]
@@ -960,10 +1123,10 @@ export default function PartMenu({
           ...(molecule3d.onDrawFormula ? [{ name: "Draw as formula", keys: "", run: molecule3d.onDrawFormula }] : []),
           ...(molecule3d.onOrdersFromDictionary ? [{ name: "Bond orders from the CCD", keys: "", run: molecule3d.onOrdersFromDictionary }] : []),
           ...completing,
-          ...(molecule3d.onWholeWithoutH ? [{ name: "Complete without hydrogens", keys: "", run: molecule3d.onWholeWithoutH }] : []),
         ]),
         ...group([
           ...(molecule3d.onJoinConformers ? [joinItem(molecule3d.onJoinConformers)] : []),
+          ...superposeItems(molecule3d.onSuperpose, molecule3d.superposition),
           ...(molecule3d.stack ? [{ name: molecule3d.stack.spread ? "Stack again" : "Lay out as a grid", keys: "", run: molecule3d.stack.run }] : []),
         ]),
         ...group([
@@ -980,6 +1143,8 @@ export default function PartMenu({
   const magnifyItems: Item[] = magnify ? [choiceItem(magnifyChoice(magnify), { divider: true })] : [];
   // (the side an atom's label runs to: one row, the sides easing open under it)
   const labelSideItems: Item[] = labelSide ? [choiceItem(labelSideChoice(labelSide))] : [];
+  // (its labels regular or bold: one row, the two easing open under it)
+  const labelWeightItems = (extra?: Partial<Item>): Item[] => (labelWeight ? [choiceItem(labelWeightChoice(labelWeight), extra)] : []);
   // Which menu it is (utils/menuScope `MenuOf`, docs/EDITOR-2D.md, *What a right-click gives*): an atom's, a bond's, a ring's, a
   // reaction arrow's, a plus sign's, words', a shape's or a catalytic cycle's hold only their own rows - for every one of them
   // selected, where several of one kind are; atoms and bonds selected, less than whole structures, theirs together (`parts`);
@@ -1013,7 +1178,45 @@ export default function PartMenu({
   const these = (structures ? oneStructure : pageSelection && !scope?.more) ? "this" : "these";
   // (several of one kind - arrows, "+" signs, words, shapes, cycles - on whose own menu the selection's rows are not: lined up there)
   const lineUpOwn = (extra?: Partial<Item>): Item[] => (ownRule && menuOf === "kind" ? lineUpItem(extra) : []);
+  // (*Number compounds*, a scheme's by its arrow or a cycle's: from the number in a field under it, as it is pressed, given with Enter,
+  //  as a size typed in the words' menu is)
+  const numberRow = (numbered: { from: number; run: (from: number) => void; found?: NumbersOffered } | undefined): Item[] =>
+    numbered
+      ? [
+          {
+            name: "Number compounds",
+            keys: "",
+            run: () => setNumbering((m) => !m),
+            keep: true,
+            divider: true,
+            after: (
+              <ChoicesEasing open={numbering} name="Number compounds" intoView className="px-3">
+                <div className="flex items-center gap-2 pb-1">
+                  <StartAt
+                    from={numbered.from}
+                    onNumber={(from) => {
+                      onClose();
+                      numbered.run(from);
+                    }}
+                  />
+                </div>
+                <ChoicesEasing open={!!numbered.found}>{numbered.found && <Offered {...numbered.found} />}</ChoicesEasing>
+              </ChoicesEasing>
+            ),
+          },
+        ]
+      : [];
+  // (over everything else on the page, or under it: on a thing's own menu, on its kind's, on a structure's and on the selection's -
+  //  there for all of the selection, once - with how it is lined up)
+  const orderItems: Item[] = onFrontBack
+    ? [
+        { name: "Bring to front", keys: "", run: () => onFrontBack(true) },
+        { name: "Send to back", keys: "", run: () => onFrontBack(false) },
+      ]
+    : [];
+  const lieOwn = (): Item[] => [...lineUpOwn(), ...(mixed ? [] : orderItems)];
   const paste: Item = { name: "Paste", keys: shortcut("V"), run: clipboard.onPaste, icon: MENU_ICONS.paste };
+  const donorsLine: Item[] = donorsSaid ? [{ name: donorsSaid, keys: "", run: () => {}, disabled: true, divider: true }] : [];
   // an atom's own: its charge - the + and - keys do it too - the arrows from it, its colour; its label and its electron
   const atomOwn: Item[] = [
     { name: "Charge one up", keys: "+", run: () => onCharge(1), icon: MENU_ICONS.chargeUp },
@@ -1026,17 +1229,27 @@ export default function PartMenu({
     del("Delete atom", keys),
     ...(onEditLabel ? [{ name: "Edit label", keys: "", run: onEditLabel }] : []),
     ...labelSideItems,
+    ...labelWeightItems(),
     ...(onChain ? [{ name: "Chain from here", keys: "", run: onChain }] : []),
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
     ...(onExpand ? [{ name: "Expand abbreviation", keys: "", run: onExpand }] : []),
     ...(asTyped ? [{ name: `As typed: ${asTyped.typed}`, keys: "", run: asTyped.run }] : []),
+    ...(labels?.here ? [{ name: "Label checked", keys: "", run: labels.here }] : []),
+    ...bracketsItem,
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...numberItems(!!stereo),
+    // (how the donors of the one centre of five or six right-clicked stand as they are drawn, the last)
+    ...(scope?.more ? [] : donorsLine),
   ];
   // a bond's own: its kinds first, as icons - the other ways it is drawn as a compact row under them - its colour; the arrows
   // that leave it, listed; which of two crossing bonds is in front; a chair fused on it
   // (the bond's own kind drawn as the bond lies - a wedge narrow where it is, a double bond's second line on its side - pressed
   //  again, one step on in its round; each kind's key beside it only where the menu acts on that one bond)
+  // (one of the other kinds, in the compact row: one the bond does not take is shown as not to be pressed, its reason in its tip)
+  const otherKind = (k: BondKindName): Item => {
+    const why = bondKind?.refused?.[k];
+    return { name: BOND_KIND_NAMES[k], keys: "", run: () => bondKind?.choose(k), icon: BOND_ICONS[k], checked: bondKind?.current === k, compact: true, ...(why ? { disabled: true, tip: `${BOND_KIND_NAMES[k]}: ${why}` } : {}) };
+  };
   const bondKinds: Item[] = bondKind
     ? [
         ...COMMON_BOND_KINDS.map((k): Item => ({
@@ -1047,7 +1260,7 @@ export default function PartMenu({
           checked: bondKind.current === k,
         })),
         { name: "More kinds of bond", keys: "", run: () => setMore((m) => !m), icon: BOND_ICONS.more, checked: more, keep: true },
-        ...OTHER_BOND_KINDS.map((k): Item => ({ name: BOND_KIND_NAMES[k], keys: "", run: () => bondKind.choose(k), icon: BOND_ICONS[k], checked: bondKind.current === k, compact: true })),
+        ...OTHER_BOND_KINDS.map(otherKind),
       ]
     : [];
   const bondOwn: Item[] = [
@@ -1055,6 +1268,7 @@ export default function PartMenu({
     ...colour,
     del("Delete bond", keys),
     ...[...pushFrom, ...linkFrom].map((i): Item => ({ ...i, icon: undefined })),
+    ...bracketsItem,
     ...(crossing ? [choiceItem(crossingChoice(crossing), { divider: true })] : []),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     // (the three ways, never two: the two cis are different compounds on a ring that carries a group)
@@ -1065,10 +1279,8 @@ export default function PartMenu({
   const chairItems: Item[] = asChair
     ? "run" in asChair
       ? [{ name: "Draw as chair", keys: "", run: asChair.run }]
-      : [
-          { name: "Draw as chair", keys: "", run: () => {}, disabled: true },
-          { name: asChair.why, keys: "", run: () => {}, disabled: true },
-        ]
+      : // (one row, why in its tip: as Make atom label's)
+        [{ name: "Draw as chair", keys: "", run: () => {}, disabled: true, tip: asChair.why }]
     : [];
   const ringRows: Item[] = [
     ...chairItems,
@@ -1087,7 +1299,9 @@ export default function PartMenu({
     ...colour,
     del("Delete", keys),
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
+    ...bracketsItem,
     ...magnifyItems,
+    ...labelWeightItems({ divider: !magnify }),
     ...numberItems(false),
     // (the rings the selection holds whole: drawn as chairs, flipped, laid flat - every other ring keeping its form)
     ...ringRows,
@@ -1103,6 +1317,7 @@ export default function PartMenu({
     del(oneStructure ? "Delete structure" : "Delete"),
     ...(oneStructure && onAddText ? [{ name: "Add text", keys: "", run: onAddText }] : []),
     ...magnifyItems,
+    ...labelWeightItems({ divider: !magnify }),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...(oneStructure && fischer ? [{ name: "Read as Fischer projection", keys: "", run: fischer.run, divider: !stereo }] : []),
     ...numberItems(!!stereo || (oneStructure && !!fischer)),
@@ -1110,7 +1325,9 @@ export default function PartMenu({
     ...(parts?.onJoin ? [{ name: "Make one structure", keys: "", run: parts.onJoin, divider: true }] : []),
     ...(oneStructure && parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
     ...pageMapItems,
+    ...donorsLine,
     ...(oneStructure && figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
+    ...(oneStructure ? labelItems : []),
     ...(oneStructure ? stackItem : []),
   ];
 
@@ -1122,12 +1339,23 @@ export default function PartMenu({
           // an atom or a bond of it right-clicked: what acts on the atoms and bonds selected in it, and nothing of the molecule's -
           // its own menu is had off its atoms, on its mark, or on it selected whole by a long press (the maintainer, 2026-12-02 and
           // 2026-12-11): measured and set; R and S, and their numbers, shown or hidden on them - the kind of number is the molecule's;
-          // and, where they are a ligand's of a PDB entry, that ligand completed: which of them, only its atoms can say; where they
-          // are a chain's, what is seen of their residues and their chain
+          // where they are a PDB entry's, their residue, their ligand, their chain selected, and what is seen of a chain's; and what is
+          // under them completed: their ligand - which of them, only its atoms can say - or the chains; and those of an entry cut,
+          // copied and deleted, as icons
+          ...(molecule3d.taken
+            ? [
+                { name: "Cut", keys: shortcut("X"), run: molecule3d.onCut, icon: MENU_ICONS.cut },
+                { name: "Copy", keys: shortcut("C"), run: molecule3d.onCopy, icon: MENU_ICONS.copy },
+                del("Delete"),
+              ]
+            : []),
           ...measureItems,
           ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
           ...(numbers?.items ?? []).map((it, k) => ({ name: it.name, keys: "", run: it.run, ...(k === 0 && !stereo ? { divider: true } : {}) })),
-          ...group((molecule3d.chains ?? []).map((set) => choiceItem(set))),
+          ...group([
+            ...[...(molecule3d.select ? [molecule3d.select] : []), ...(molecule3d.chains ?? [])].map((set) => choiceItem(set)),
+            ...(molecule3d.ribbonColour ? [{ name: molecule3d.ribbonColour.name, keys: "", run: molecule3d.ribbonColour.run }] : []),
+          ]),
           ...group(ligand ? completing : []),
         ]
       : target.kind === "molecule3d" && molecule3d
@@ -1144,6 +1372,7 @@ export default function PartMenu({
             // (rendered, by a plugin added that renders)
             ...(onRender ? [{ name: "Render…", keys: "", run: onRender }] : []),
             ...magnifyItems.map((i) => ({ ...i, divider: false })),
+            ...lieOwn(),
             // (a picture of it is made to be exported; and it taken into a workflow)
             ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
             ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput }] : []),
@@ -1152,7 +1381,12 @@ export default function PartMenu({
       : target.kind === "arrow"
       ? [
           ...colour,
-          del("Delete arrow"),
+          // (the key takes what is under the pointer: the one head, on the line to it alone)
+          del("Delete arrow", !arrow?.onRemoveHead?.byKey),
+          ...(arrow?.onRemoveHead ? [{ name: "Remove this head", keys: arrow.onRemoveHead.byKey ? deleteKey : "", run: arrow.onRemoveHead.run }] : []),
+          ...(arrow?.onAddHead ? [{ name: "Add a head", keys: "", run: arrow.onAddHead }] : []),
+          ...(arrow?.onAddStep ? [{ name: "Add a reaction step", keys: "", run: arrow.onAddStep }] : []),
+          ...(arrow?.onAddText ? [{ name: "Add text", keys: "", run: arrow.onAddText }] : []),
           // (what it is - its kind, its heads, its line's weight - each one row the choices ease open under; dashed or not; straight again)
           ...(arrow
             ? [
@@ -1166,7 +1400,7 @@ export default function PartMenu({
             ? arrow.atomMap.standing === "refused"
               ? [
                   // (made while the arrow meant a reaction: kept, said not to be one now, never shown - taken off by the chemist)
-                  { name: "Not a reaction now", keys: "", run: () => {}, disabled: true, divider: true },
+                  { name: arrow.branched ? "No map with several heads" : "Not a reaction now", keys: "", run: () => {}, disabled: true, divider: true },
                   ...(arrow.atomMap.onRemove ? [{ name: "Remove map", keys: "", run: arrow.atomMap.onRemove }] : []),
                 ]
               : arrow.atomMap.standing === "ready" || arrow.atomMap.standing === "incomplete"
@@ -1177,46 +1411,12 @@ export default function PartMenu({
                   ...(arrow.atomMap.standing === "changed" && arrow.atomMap.shown ? [{ name: "Hide atom map", keys: "", run: () => arrow.atomMap!.onShow(false) }] : []),
                 ]
             : []),
-          // (its scheme's compounds numbered in reading order: where one is drawn by it - from the number in a field under it, as it
-          //  is pressed, given with Enter, as a size typed in the words' menu is)
-          ...(arrow?.numberCompounds
-            ? [
-                {
-                  name: "Number compounds",
-                  keys: "",
-                  run: () => setNumbering((m) => !m),
-                  keep: true,
-                  divider: true,
-                  after: (
-                    <AnimatePresence initial={false}>
-                      {numbering && (
-                        <motion.div
-                          key="numbered-from"
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: ROW2 + 4, opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                          className="flex items-center gap-2 px-3 overflow-hidden"
-                        >
-                          <StartAt
-                            from={arrow.numberCompounds.from}
-                            onNumber={(from) => {
-                              onClose();
-                              arrow.numberCompounds!.run(from);
-                            }}
-                          />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  ),
-                },
-              ]
-            : []),
-          ...lineUpOwn({ divider: true }),
-          { name: "Arrow style…", keys: "", run: onArrowStyle, divider: !lineUpOwn().length },
+          // (its scheme's compounds numbered in reading order: where one is drawn by it)
+          ...numberRow(arrow?.numberCompounds),
+          ...group([...lieOwn(), { name: "Arrow style…", keys: "", run: onArrowStyle }]),
         ]
       : target.kind === "plus"
-      ? [del("Delete plus"), ...lineUpOwn()]
+      ? [del("Delete plus"), ...lieOwn()]
       : target.kind === "caption"
       ? [
           { name: "Edit text", keys: "", run: onEditText, icon: MENU_ICONS.edit },
@@ -1224,7 +1424,8 @@ export default function PartMenu({
             ? [
                 { name: "Bold", keys: shortcut("B"), run: words.onBold, icon: MENU_ICONS.bold, checked: words.bold },
                 { name: "Italic", keys: shortcut("I"), run: words.onItalic, icon: MENU_ICONS.italic, checked: words.italic },
-                { name: "Bullets", keys: "", run: words.onList, icon: MENU_ICONS.bullets, checked: words.list },
+                // (a table's cells are no list's lines)
+                ...(tableLines ? [] : [{ name: "Bullets", keys: "", run: words.onList, icon: MENU_ICONS.bullets, checked: words.list }]),
               ]
             : []),
           ...colour,
@@ -1232,13 +1433,18 @@ export default function PartMenu({
           // (how its lines lie: one row, after its size, line spacing and typeface - `font`, drawn before the list - the ways easing
           //  open under it; raised and lowered letters are the keys' and the menu's of words being written)
           ...(captionAlign ? [choiceItem(alignChoice(captionAlign))] : []),
+          // (a table's rows and columns, easing open under one row; and its lines, their three ways under another)
+          ...(tableChanges?.length ? [choiceItem(tableChoice(tableChanges))] : []),
+          ...(tableLines ? [choiceItem(tableLinesChoice(tableLines))] : []),
           ...group([
-            ...lineUpOwn(),
+            ...lieOwn(),
             ...(onFreeText ? [{ name: "Free from its structure", keys: "", run: onFreeText }] : []),
             ...(onFitWords ? [{ name: "As wide as its words", keys: "", run: onFitWords }] : []),
             ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource }] : []),
           // (made an atom's label - grey where the words read as no label, why in its tip)
           ...(asLabel ? [{ name: "Make atom label", keys: "", run: "run" in asLabel ? asLabel.run : () => {}, ...("why" in asLabel ? { disabled: true, tip: asLabel.why } : {}) }] : []),
+          // (a name or a SMILES, drawn beside the words, which stay)
+          ...(onDrawWords ? [{ name: "Draw as structure", keys: "", run: onDrawWords }] : []),
           ]),
         ]
       : target.kind === "pdf"
@@ -1282,6 +1488,7 @@ export default function PartMenu({
             ...(pdf ? [{ name: "Page numbers…", keys: "", run: pdf.onNumbers }, { name: "Pages…", keys: "", run: pdf.onPages }] : []),
             ...(pdf?.onWrite && !pdf.icon ? [{ name: "Write on it", keys: "", run: pdf.onWrite }] : []),
           ]),
+          ...group(lieOwn()),
           // (it as a file: saved, printed - greyed where its author does not allow printing, why said in the manual)
           ...group([
             ...(pdf ? [{ name: "Save as PDF…", keys: "", run: pdf.onSave }] : []),
@@ -1300,6 +1507,7 @@ export default function PartMenu({
               ]
             : []),
           del("Delete text"),
+          ...group(lieOwn()),
         ]
       : target.kind === "picture"
       ? [
@@ -1310,14 +1518,30 @@ export default function PartMenu({
           ...(onReadStructure ? [{ name: "Read as structure", keys: "", run: onReadStructure }] : []),
           ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource }] : []),
           ...(picture?.film && picture.playing != null ? [{ name: picture.playing ? "Pause" : "Play", keys: "", run: () => picture.onPlay(!picture.playing) }] : []),
+          ...group(lieOwn()),
         ]
       : target.kind === "slide" && printFrame
       ? [
-          // (what lies in it printed; its paper - one row, the four easing open under it; what lies on it selected)
+          // (what lies in it printed; its paper - one row, the four easing open under it; a journal's column instead, its widths and one
+          //  typed under theirs; what lies on it selected)
           { name: "Print…", keys: "", run: printFrame.onPrint },
           del("Delete print frame"),
           choiceItem(paperChoice(printFrame)),
+          choiceItem(columnChoice(printFrame), {
+            more: (shut) => (
+              <TypedWidth
+                done={(said) => {
+                  const width = readWidth(said);
+                  if (width == null || width < COLUMN_LEAST || width > COLUMN_MOST) return;
+                  printFrame.onPaper({ width });
+                  shut();
+                }}
+              />
+            ),
+          }),
           { name: "Select what is on it", keys: "", run: printFrame.onSelectOn },
+          // (a column written at its own width: presenting/columnPicture)
+          ...(onExport && isColumn(printFrame.paper) ? [{ name: "Export…", keys: "", run: onExport }] : []),
         ]
       : target.kind === "slide" && slide
       ? [
@@ -1326,26 +1550,36 @@ export default function PartMenu({
           { name: "Later in the talk", keys: "", run: slide.onLater ?? (() => {}), icon: MENU_ICONS.later, disabled: !slide.onLater },
           { name: "Show the page around it", keys: "", run: slide.onAround, icon: MENU_ICONS.around, checked: slide.around },
           del("Delete slide"),
+          { name: "Duplicate", keys: "", run: slide.onDuplicate },
           // (its shape: one row, 16:9 and 4:3 easing open under it; what lies on it selected; a slide is made to be exported)
           choiceItem(slideShapeChoice(slide)),
           { name: "Select what is on it", keys: "", run: slide.onSelectOn },
+          { name: "Steps", keys: "", run: slide.onSteps },
           ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
+          // (all the talk's, a page each: docs/PRESENTING.md, *Slides as a PDF*)
+          { name: "Slides as PDF…", keys: "", run: slide.onPdf },
         ]
       : target.kind === "shape" && shape
       ? [
           ...colour,
-          del("Delete shape"),
+          del(shape.brackets ? "Delete brackets" : "Delete shape"),
           // (its line's width - as the bonds', as one is made, or its own - one row the widths ease open under; dashed or not; a
           //  rectangle's corners; its place among the shapes)
           choiceItem(shapeLineChoice(shape)),
+          ...(shape.brackets ? [choiceItem(bracketFormChoice(shape.brackets)), ...(shape.brackets.corner ? [choiceItem(bracketWordChoice(shape.brackets.corner))] : [])] : []),
           { name: "Dashed line", keys: "", run: shape.onDash, checked: shape.dash, keep: true },
           ...(shape.onCorners ? [{ name: "Corners…", keys: "", run: shape.onCorners }] : []),
-          ...lineUpOwn({ divider: true }),
-          { name: "Bring to front", keys: "", run: shape.onFront, divider: !lineUpOwn().length },
-          { name: "Send to back", keys: "", run: shape.onBack },
+          ...group(lieOwn()),
+        ]
+      : target.kind === "unit" && unit
+      ? [
+          del("Delete brackets"),
+          ...(unit.onCount ? [{ name: "Write count\u2026", keys: "", run: unit.onCount }] : []),
+          choiceItem(bracketFormChoice(unit)),
+          { name: "Select what is in them", keys: "", run: unit.onSelect },
         ]
       : target.kind === "ink"
-      ? [...colour, del("Delete writing")]
+      ? [...colour, del("Delete writing"), ...lieOwn()]
       : target.kind === "conversation" && conversation
       ? [
           // (what a click on its tab and the key do there: read in the column, deleted - not while it talks, as the key does not)
@@ -1359,8 +1593,18 @@ export default function PartMenu({
           cycle.inHere ? { name: "Arrow coming in (one is here)", keys: "", run: () => {}, disabled: true } : { name: "Arrow coming in", keys: "", run: cycle.onIn },
           cycle.outHere ? { name: "Arrow going out (one is here)", keys: "", run: () => {}, disabled: true } : { name: "Arrow going out", keys: "", run: cycle.onOut },
           ...(cycle.onRemoveArrow ? [{ name: "Remove this arrow", keys: "", run: cycle.onRemoveArrow }] : []),
-          ...lineUpOwn({ divider: true }),
-          { name: cycle.ccw ? "Turn clockwise" : "Turn anticlockwise", keys: "", run: cycle.onTurn, divider: !lineUpOwn().length },
+          // (the atom map of its arrow there: the rows a reaction arrow's has)
+          ...(cycle.atomMap
+            ? cycle.atomMap.standing === "ready" || cycle.atomMap.standing === "incomplete"
+              ? mapShownItems({ ...cycle.atomMap, standing: cycle.atomMap.standing }, true)
+              : [
+                  { name: "Atom map", keys: "", run: cycle.atomMap.onMake, divider: true },
+                  ...(cycle.atomMap.standing === "changed" && cycle.atomMap.shown ? [{ name: "Hide atom map", keys: "", run: () => cycle.atomMap!.onShow(false) }] : []),
+                ]
+            : []),
+          // (the structures on it numbered, from the top round)
+          ...numberRow(cycle.numberCompounds),
+          ...group([...lieOwn(), { name: cycle.ccw ? "Turn clockwise" : "Turn anticlockwise", keys: "", run: cycle.onTurn }]),
           // (how far its arrows stop short of what is on it: one row, the gaps easing open under it)
           choiceItem(cycleGapChoice(cycle), { divider: true }),
           // (ends set by hand given back the cycle's gap: the arrow's right-clicked, or all)
@@ -1371,7 +1615,10 @@ export default function PartMenu({
       : target.kind === "set"
       ? [
           ...(shownOnPage ? [{ name: "Show on the page", keys: "", run: () => shownOnPage.set(!shownOnPage.shown), checked: shownOnPage.shown }] : []),
+          ...(setCleanUp ? [{ name: "Clean up its structures", keys: setCleanUp.key ? cleanUpKey : "", run: setCleanUp.run }] : []),
           ...(onOpenAsTable ? [{ name: "Open as a table", keys: "", run: onOpenAsTable }] : []),
+          // (what it holds on the page written, or a picture of it - as the menus of what lies in it have it)
+          ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
           ...(setHoldsOwn ? [] : [{ ...del("Delete set"), divider: !!onOpenAsTable }]),
           ...(onSaveProcedure ? [{ name: "Save as procedure…", keys: "", run: onSaveProcedure }] : []),
           ...(keepInFile ? [{ name: "Don't keep in the file", keys: "", run: () => keepInFile.set(!keepInFile.kept), checked: !keepInFile.kept, divider: true }] : []),
@@ -1404,6 +1651,16 @@ export default function PartMenu({
           ...(target.copy ? [{ name: "Copy", keys: "", run: () => void copyText(target.copy!.all) }] : []),
           ...(target.copy?.energies ? [{ name: "Copy energies", keys: "", run: () => void copyText(target.copy!.energies!) }] : []),
         ]
+      : target.kind === "push" && orbital
+        ? [
+            ...(orbital.onSwap ? [{ name: "Swap phases", keys: "", run: orbital.onSwap, icon: MENU_ICONS.swapPhases }] : []),
+            ...colour,
+            del("Delete orbital", keys),
+            // (which it is and how large: each one row the choices ease open under)
+            ...orbitalChoices(orbital).map((set) => choiceItem(set)),
+            ...(orbital.onLay ? [{ name: "Lay as Meno does", keys: "", run: orbital.onLay, divider: true }] : []),
+            ...group(mixed ? [] : orderItems),
+          ]
       : target.kind === "push" && link
         ? [
             // (where its heads are and how they are drawn: each one row the choices ease open under; dashed or not)
@@ -1412,6 +1669,7 @@ export default function PartMenu({
             ...colour,
             del("Delete arrow", keys),
             ...(link.onUnside ? [{ name: "Lay as Meno does", keys: "", run: link.onUnside, divider: true }] : []),
+            ...group(lieOwn()),
           ]
       : target.kind === "push" && push
         ? [
@@ -1422,9 +1680,10 @@ export default function PartMenu({
             ...(push.source ? [choiceItem(pushSourceChoice(push.source))] : []),
             ...(push.pair ? [{ name: "Lone pair", keys: "", run: () => push.pair!.set(!push.pair!.shown), checked: push.pair.shown, keep: true }] : []),
             ...(push.onUnbend ? [{ name: "Bend as Meno does", keys: "", run: push.onUnbend }] : []),
+            ...group(lieOwn()),
           ]
       : target.kind === "ring"
-        ? [...colour, ...ringRows]
+        ? [...colour, ...labelWeightItems({ divider: true }), ...ringRows]
       : structures
         ? structureOwn
       : pageSelection
@@ -1459,7 +1718,7 @@ export default function PartMenu({
                   checked: bondKind.current === k,
                 })),
                 { name: "More kinds of bond", keys: "", run: () => setMore((m) => !m), icon: BOND_ICONS.more, checked: more, keep: true },
-                ...OTHER_BOND_KINDS.map((k): Item => ({ name: BOND_KIND_NAMES[k], keys: "", run: () => bondKind.choose(k), icon: BOND_ICONS[k], checked: bondKind.current === k, compact: true })),
+                ...OTHER_BOND_KINDS.map(otherKind),
               ]
             : []),
           ...[
@@ -1496,13 +1755,15 @@ export default function PartMenu({
           ...pageMapItems,
           ...(onAddText && !wholeSel ? [{ name: "Add text", keys: "", run: onAddText }] : []),
           ...(figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
+          ...labelItems,
           ...stackItem,
           ...magnifyItems,
+          ...labelWeightItems({ divider: !magnify }),
         ];
   // (a thing's own items reach every selected thing of its kind - an atom's charge, a bond's kind, a shape's line, words' bold -
   //  and what is about the one thing stays its own; clean up, 3D, colour and Delete reach the whole selection: each said for what
   //  it reaches where the selection holds more - "Charge one up on 3 atoms", "Delete selection" - docs/EDITOR-2D.md, *Selecting*)
-  const own: Item[] = items.map((i): Item => {
+  const ownRows: Item[] = items.map((i): Item => {
     // (and an atom's or a bond's of a molecule in 3D: its own rows the molecule's, acting on it alone)
     if (!scope?.more || target.kind == null || target.parts3d) return i;
     // (several of one kind: the first line counts them, and each row keeps its plain name - Delete is just that)
@@ -1513,6 +1774,15 @@ export default function PartMenu({
     if (target.kind === "atom" && (i.name === "Charge one up" || i.name === "Charge one down" || i.name === "Unpaired electron" || i.name === "No unpaired electron")) return { ...i, name: `${i.name} on ${scope.ofKind}` };
     return i;
   });
+  // (a step in the talk for what stands alone on the page, an arrow or words or a molecule in 3D: last among its own rows, as the
+  //  selection's rows - where the others have it - are not on its menu)
+  // (and, several of what stands alone on the page chosen - words, arrows - a box round them, above the brackets: with a selection of
+  //  several kinds, and whole structures, it is among the selection's rows)
+  const steps: Item[] = ownRule && (alone || molecule) && onStep ? [...ownRows, choiceItem(stepChoice(onStep, onMorph))] : ownRows;
+  const boxed = ownRule && alone && menuOf === "kind" && onBoxAround;
+  const under = steps.findIndex((i) => i.name.startsWith("Brackets around"));
+  const boxAt = under < 0 ? steps.length : under;
+  const own: Item[] = boxed ? [...steps.slice(0, boxAt), { name: `Box around ${these}`, keys: "", run: boxed }, ...steps.slice(boxAt)] : steps;
   // (the selection's own: cut and copy, after the thing's icons - on empty space, its clean up, 3D, colour and Delete beside them -
   //  and its listed items under a line; none twice)
   // (by the rule: cut and copy beside what stands alone on the page - an arrow, a plus sign, words, structures - and not beside an
@@ -1537,6 +1807,7 @@ export default function PartMenu({
       ]
     : []
   ).filter((i) => !ownNames.has(i.name));
+  const lies = !!lineUp || orderItems.length > 0;
   const selList: Item[] = listsSelection
     ? [
         // (on empty space: the selection's own clean up with options first, under its Clean-up among the icons)
@@ -1546,20 +1817,27 @@ export default function PartMenu({
         ...(drawing ? [{ name: "Copy as SMILES", keys: "", run: clipboard.onCopySmiles }] : []),
         ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
         ...(onRender ? [{ name: "Render…", keys: "", run: onRender }] : []),
-        // (how it lies on the page: lined up, turned over - with no drawing in it, lined up and what is made round it, one group)
-        ...lineUpItem({ divider: true }),
+        // (how it lies on the page: lined up, over the rest or under it, turned over - with no drawing in it, lined up and what is made round it, one group)
+        ...group([...lineUpItem(), ...orderItems]),
         ...(drawing
           ? [
-              { name: "Turn over left to right", keys: "", run: () => onTurnOver("vertical"), divider: !lineUp },
+              { name: "Turn over left to right", keys: "", run: () => onTurnOver("vertical"), divider: !lies },
               { name: "Turn over top to bottom", keys: "", run: () => onTurnOver("horizontal") },
             ]
           : []),
-        ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: drawing || !lineUp }] : []),
-        ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && (drawing || !lineUp) }] : []),
-        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onPrintFrameAround && (drawing || !lineUp) }] : []),
-        ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
-        ...(onJoinConformers && target.kind == null ? [{ ...joinItem(onJoinConformers), divider: true }] : []),
+        ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: drawing || !lies }] : []),
+        ...(onStep ? [choiceItem(stepChoice(onStep, onMorph), { divider: !onSlideAround && (drawing || !lies) })] : []),
+        ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && !onStep && (drawing || !lies) }] : []),
+        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onStep && !onPrintFrameAround && (drawing || !lies) }] : []),
+        ...(onBracketsAround ? [{ name: `Brackets around ${these}`, keys: "", run: onBracketsAround }] : []),
+        // (several PDFs: what is read from them, as one PDF's menu names it, and a new PDF of them)
+        ...group([
+          ...(onPdfsCompounds ? [{ name: "Compounds as a set", keys: "", run: onPdfsCompounds }] : []),
+          ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs }] : []),
+        ]),
+        ...(target.kind == null ? group([...(onJoinConformers ? [joinItem(onJoinConformers)] : []), ...superposeItems(onSuperpose, superposition)]) : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
+        ...(onSelectionAsTable ? [{ name: "Open as a table", keys: "", run: onSelectionAsTable }] : []),
         ...(drawing
           ? [
               { name: "Save as abbreviation…", keys: "", run: onSaveAbbreviation, divider: !onUseAsInput },
@@ -1635,7 +1913,11 @@ export default function PartMenu({
                     : target.kind === "measure3d"
                       ? "Measurement"
                     : target.kind === "push"
-                      ? link
+                      ? orbital
+                        ? orbital.form
+                          ? orbitalName(orbital.form)
+                          : "Orbitals"
+                      : link
                         ? "Arrow between atoms"
                         : "Electron-pushing arrow"
                     : target.kind === "ring"
@@ -1645,7 +1927,11 @@ export default function PartMenu({
                         ? "Print frame"
                         : "Slide"
                     : target.kind === "shape"
-                      ? "Shape"
+                      ? shape?.brackets
+                        ? "Brackets"
+                        : "Shape"
+                    : target.kind === "unit"
+                      ? "Brackets"
                     : target.kind === "ink"
                       ? "Writing"
                     : target.kind === "cycle"
@@ -1659,9 +1945,6 @@ export default function PartMenu({
       style={{
         left: target.x + MENU_OFF,
         top: target.y - MENU_OFF,
-        // (taller than the canvas: it scrolls inside)
-        maxHeight: target.within.height - 2 * MENU_MARGIN,
-        overflowY: "auto",
         minWidth: least,
       }}
       onMouseDown={(e) => e.stopPropagation()}
@@ -1672,6 +1955,9 @@ export default function PartMenu({
         e.stopPropagation();
       }}
     >
+      {/* (taller than the canvas, it scrolls inside, by a rail of Meno's: the system's bar took its width from the rows, and Delete at
+          the icons' right end lay past it) */}
+      <ScrollRail maxHeight={target.within.height - 2 * MENU_MARGIN - FRAME}>
       {/* what it acts on, said first */}
       {firstLine && <ScopeLine text={firstLine} />}
       {/* the frequent, as icons - named as the pointer rests on one - the selection's after the thing's, a small gap between,
@@ -1754,21 +2040,24 @@ export default function PartMenu({
           animate={{ height: ROW + 4, opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
           transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-          className="flex items-center gap-0.5 px-1 overflow-hidden"
+          className="flex items-center gap-0.5 px-1 overflow-clip"
         >
           {row2.map((item) => (
-            <button
-              key={item.name}
-              role="menuitem"
-              aria-label={item.name}
-              aria-pressed={item.checked}
-              data-tip={item.name}
-              onClick={run(item)}
-              className={`meno-press shrink-0 rounded-md flex items-center justify-center outline-none transition-colors duration-150 ease-meno ${item.checked ? "bg-gh-base text-gh-black" : "text-gh-black hover:bg-gh-base focus:bg-gh-base"}`}
-              style={{ width: ROW, height: ROW }}
-            >
-              {item.icon}
-            </button>
+            // (one not to be pressed says why from round it, as in the row above)
+            <span key={item.name} data-tip={item.disabled ? item.tip : item.name} className="shrink-0 flex">
+              <button
+                role="menuitem"
+                aria-label={item.name}
+                aria-pressed={item.checked}
+                aria-description={item.disabled ? item.tip : undefined}
+                disabled={item.disabled}
+                onClick={run(item)}
+                className={`meno-press shrink-0 rounded-md flex items-center justify-center outline-none transition-colors duration-150 ease-meno disabled:pointer-events-none disabled:text-gh-line ${item.checked ? "bg-gh-base text-gh-black" : "text-gh-black hover:bg-gh-base focus:bg-gh-base"}`}
+                style={{ width: ROW, height: ROW }}
+              >
+                {item.icon}
+              </button>
+            </span>
           ))}
         </motion.div>
       )}
@@ -1782,7 +2071,7 @@ export default function PartMenu({
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={ROW_EASE}
-            className="overflow-hidden"
+            className={EASING_BOX}
             // (one not to be pressed is named from round it, as an icon is: a disabled button is not sent the pointer in every engine)
             data-tip={item.disabled ? item.tip : undefined}
           >
@@ -1843,6 +2132,7 @@ export default function PartMenu({
           <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>
         </button>,
       ])}
+      </ScrollRail>
     </motion.div>
     </ChoicesOpen>
   );

@@ -67,6 +67,21 @@ describe("a PDF being read, said in the corner", () => {
     expect(card()).toBeUndefined();
   });
 
+  it("says a PDF of one page as one: its page read, or not", async () => {
+    for (const [fail, said] of [
+      [[], "1 page read."],
+      [[0], "Its page could not be read."],
+    ] as const) {
+      forgetIndex(SHA);
+      const { read, next } = pages([...fail]);
+      const done = indexPdf(SHA, 1, read, now, now);
+      expect(card()).toMatchObject({ title: "Reading paper.pdf", text: "Page 1 of 1", stays: true });
+      await next();
+      await done;
+      expect(card()).toMatchObject({ title: "Finished reading paper.pdf", text: said });
+    }
+  });
+
   it("says once, quietly, how many pages could not be read, and goes - a page not read is not still reading", async () => {
     const { read, next } = pages([1]);
     const done = indexPdf(SHA, 3, read, now, now);

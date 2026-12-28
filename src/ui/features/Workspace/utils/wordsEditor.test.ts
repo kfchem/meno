@@ -158,6 +158,35 @@ describe("words written in place", () => {
 });
 
 describe("letters set otherwise, and lists, as words are written", () => {
+  it("all the words typed over are set as they were: a bold number stays bold, over a selection or after deleting it; words set in part, as the letter beside", () => {
+    const number = (text: string) => {
+      const ed = writing(text);
+      ed.sel = { anchor: 0, head: text.length };
+      ed.toggle("bold");
+      return ed;
+    };
+    const ed = number("4");
+    ed.replaceSelection("A");
+    expect([ed.text, ed.marks()]).toEqual(["A", [{ from: 0, to: 1, bold: true }]]);
+    ed.replaceSelection("1");
+    expect(ed.marks()).toEqual([{ from: 0, to: 2, bold: true }]);
+    ed.undo();
+    expect([ed.text, ed.marks()]).toEqual(["4", [{ from: 0, to: 1, bold: true }]]);
+    const deleted = number("12");
+    deleted.replaceSelection("");
+    expect(deleted.marks()).toEqual([]);
+    deleted.replaceSelection("5");
+    deleted.replaceSelection("a");
+    expect([deleted.text, deleted.marks()]).toEqual(["5a", [{ from: 0, to: 2, bold: true }]]);
+    // (only its first letter set italic: the words typed over all of it are plain)
+    const part = writing("p-TsOH");
+    part.sel = { anchor: 0, head: 1 };
+    part.toggle("italic");
+    part.sel = { anchor: 0, head: 6 };
+    part.replaceSelection("HCl");
+    expect(part.marks()).toEqual([]);
+  });
+
   it("set what is selected bold, and back; what is typed after it as the letter before", () => {
     const ed = writing("dG kcal");
     ed.sel = { anchor: 0, head: 2 };
@@ -306,6 +335,44 @@ describe("letters set otherwise, and lists, as words are written", () => {
     const plain = writing("plain");
     plain.newLine();
     expect(plain.text).toBe("plain\n");
+  });
+
+  it("take an item's number typed as well as the one that is there; an undo gives back what was typed", () => {
+    const type = (ed: ReturnType<typeof writing>, letters: string) => [...letters].forEach((l) => ed.replaceSelection(l));
+    const second = (first: string, typed: string) => {
+      const ed = writing(first);
+      ed.newLine();
+      type(ed, typed);
+      return ed.text.slice(first.length + 1);
+    };
+    // (what is put and then typed, and what is there then)
+    const table: [string, string, string][] = [
+      ["1) H2, Pd/C", "2) Ac2O", "2) Ac2O"],
+      ["1) H2, Pd/C", "2)Ac2O", "2) Ac2O"],
+      ["1) H2, Pd/C", "Ac2O", "2) Ac2O"],
+      ["1. H2, Pd/C", "2. Ac2O", "2. Ac2O"],
+      ["\t9) a", "10) b", "\t10) b"],
+      // (another number, an amount or a name that begins with it is what it says)
+      ["1) H2, Pd/C", "3) Ac2O", "2) 3) Ac2O"],
+      ["1. a", "2.5 equiv", "2. 2.5 equiv"],
+      ["1) a", "2 equiv", "2) 2 equiv"],
+      ["1) a", "2-propanol", "2) 2-propanol"],
+    ];
+    expect(table.map(([first, typed]) => second(first, typed))).toEqual(table.map(([, , there]) => there));
+    // (all at once, as an input method gives it; pasted, it is left as it is)
+    const ed = writing("1) a");
+    ed.newLine();
+    ed.replaceSelection("2) b");
+    expect(ed.text).toBe("1) a\n2) b");
+    ed.undo();
+    expect(ed.text).toBe("1) a\n2) 2) b");
+    type(ed, "c d");
+    expect(ed.text).toBe("1) a\n2) 2) bc d");
+    const pasted = writing("1) a");
+    pasted.newLine();
+    pasted.replaceSelection("2) b", true);
+    type(pasted, "c");
+    expect(pasted.text).toBe("1) a\n2) 2) bc");
   });
 
   it("make lines a list, and plain again; take items in and out a level", () => {

@@ -25,17 +25,22 @@ import { seenDrawing, seenOnly } from "./utils/stacks";
 import { clipboardTakes, type ClipItem, type Flavor } from "../../../lib/clipboard";
 import { cfbStreams } from "../../../lib/binary/cfb";
 import { textOf, withDpi, withText } from "../../../lib/binary/png";
-import { emfComments, layoutEmf } from "../../../lib/chem/emf";
+import { emfComments, layoutEmf, MOST_EMF_BYTES } from "../../../lib/chem/emf";
 import { createSVG, SolidsNotDrawn, solidsHeld, type Layout, type LayoutOptions } from "../../../lib/chem/layout2d";
+import { levelParts, pictureSvg, type PictureLayout } from "../../../lib/chem/levelledPicture";
 import { style3dOf } from "./style3dOf";
 import { inPoints, type DrawingStyle } from "../../../lib/chem/style";
 import { gvmlImages, gvmlPicture } from "../../../lib/office/gvml";
-import { drawingLayout, type PictureState } from "./fileActions";
+import { drawingLayout, seenAsDrawn, type PictureState } from "./fileActions";
+import type { PictureLaid } from "./utils/pictureShown";
 import type { Drawn } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
-import { solidsDrawnInSteps, solidsImageOn, solidsPicture, type SolidsDrawn } from "./render3d";
+import { withoutRuns } from "./workflow/parts";
+import { solidsImageOn, solidsPicture, type SolidsDrawn } from "./render3d";
+import { solidsOnLevels } from "./solidsOnLevels";
 import { plexReady } from "./pageGl/valueChips";
 import { breath } from "./utils/breath";
+import { withLetters } from "./utils/withLetters";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import { pictureCopiedAt } from "../../../lib/settings/copiedPicture";
 
@@ -78,8 +83,9 @@ const utf8 = new TextEncoder();
  * draws it: its molecules in 3D as seen, and the layout of the rest.
  */
 export function laidOut(part: Drawn, aromatic: PictureState, style: DrawingStyle) {
-  // (the bond's printed length always said: a copy pasted into a workspace of another style is converted)
-  const record = recordText({ ...part, bondPt: part.bondPt ?? style.bondLengthPt, labelPt: part.labelPt ?? inPoints(style.fontSize, style) });
+  // (the bond's printed length always said: a copy pasted into a workspace of another style is converted; the runs a step carries left to
+  //  the clipboard's own record: a picture in a document is kept with it, read back and drawn again each time it is opened there)
+  const record = recordText({ ...part, ...(part.flow ? { flow: withoutRuns(part.flow) } : {}), bondPt: part.bondPt ?? style.bondLengthPt, labelPt: part.labelPt ?? inPoints(style.fontSize, style) });
   // (the picture, of a stack, the one it shows - of a stack of drawings, the record; the record, all of it: utils/stacks)
   const drawing = seenDrawing(part);
   const seen = drawing.molecules3d ? { ...drawing, molecules3d: seenOnly(drawing.molecules3d) } : drawing;
@@ -99,16 +105,24 @@ export async function structurePicture(part: Drawn, aromatic: PictureState, styl
   await plexReady();
   const { record, molecules3d, layout, opts, reach } = laidOut(part, aromatic, style);
   // (the layout then draws them so too, for the PNG)
-  const drawn = await solidsDrawnInSteps(molecules3d, layout, style3dOf(aromatic), dpi, reach).catch(() => null);
+  const drawn = await solidsOnLevels(molecules3d, layout, style3dOf(aromatic), dpi, reach);
   return { record, layout, opts, ...(await withEmf(record, layout, opts, drawn)) };
 }
 
-/** The EMF of `layout`, carrying `record`, its molecules in 3D the bitmap `drawn`. */
-async function withEmf(record: string, layout: Layout, opts: LayoutOptions, drawn: SolidsDrawn | null) {
+/** The EMF of `layout`, carrying `record`, its molecules in 3D the bitmaps `drawn`: one for each level they lie on (./solidsOnLevels). */
+async function withEmf(record: string, layout: PictureLayout, opts: LayoutOptions, drawn: readonly (SolidsDrawn | null)[]) {
   const comment = utf8.encode(EMF_MARK + record);
-  const png = drawn && (await solidsImageOn(drawn, layout).catch(() => null));
+  const images: { drawn: SolidsDrawn; png: Uint8Array; part: number }[] = [];
+  for (const [part, { layout: on }] of levelParts(layout).entries()) {
+    const d = drawn[part];
+    const png = d && (await solidsImageOn(d, on).catch(() => null));
+    if (d && png) images.push({ drawn: d, png, part });
+  }
   await breath();
-  return layoutEmf(layout, opts, comment, drawn && png ? solidsPicture(drawn, png, comment.length) : undefined);
+  // (what room the EMF has for their pixels, shared out among them)
+  const room = (MOST_EMF_BYTES - images.reduce((n, i) => n + i.png.length, comment.length)) / Math.max(images.length, 1);
+  const solids = images.map((i) => ({ part: i.part, picture: solidsPicture(i.drawn, i.png, MOST_EMF_BYTES - room - i.png.length) }));
+  return layoutEmf(layout, opts, comment, levelParts(layout).map((_, part) => solids.find((s) => s.part === part)?.picture));
 }
 
 /**
@@ -144,20 +158,20 @@ export async function pictureItems(
   await plexReady();
   await breath();
   if (stale()) return [];
-  const { record, molecules3d, layout, opts, reach } = laidOut(part, aromatic, style);
+  const { record, molecules3d, layout, opts, reach } = await withLetters(() => laidOut(part, aromatic, style));
   await breath();
   if (stale()) return [];
   // (drawn a step at a time, the page drawn between them)
-  const drawn = await solidsDrawnInSteps(molecules3d, layout, style3dOf(aromatic), dpi, reach, stale).catch(() => null);
+  const drawn = await solidsOnLevels(molecules3d, layout, style3dOf(aromatic), dpi, reach, stale);
   await breath();
   if (stale()) return [];
-  if (!drawn && solidsHeld(layout)) throw new SolidsNotDrawn();
+  if (levelParts(layout).some((p, i) => !drawn[i] && solidsHeld(p.layout))) throw new SolidsNotDrawn();
   // (a bitmap, where the platform takes one, is made from the PNG by the app: clipboard.rs `bitmap`)
   // (the resolution its molecules in 3D were drawn at, lower where they are large: said in Settings, where it is chosen - of the last copy, not of one begun before it and done after)
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
-  const drawnAt = drawn ? (96 * drawn.pxPerWorld) / zoom : Infinity;
+  const drawnAt = Math.min(...drawn.map((d) => (d ? (96 * d.pxPerWorld) / zoom : Infinity)));
   const pictured = wanted("gvml") || wanted("png") || wanted("dib");
-  const own = drawn && onlySolids(layout) && pictured ? await solidsPng(layout, opts, drawn, dpi).catch(() => null) : null;
+  const own = onlySolids(layout) && pictured ? await solidsPng(layout, opts, drawn, dpi).catch(() => null) : null;
   if (own) {
     const png = withText(withDpi(own.png, own.dpi), PNG_KEY, record);
     if (wanted("emf")) await breath();
@@ -181,7 +195,9 @@ export async function pictureItems(
   ].filter((i) => wanted(i.flavor as ClipItem["flavor"])) as ClipItem[];
   let rasterAt = Infinity;
   if (wanted("png") || wanted("dib")) {
-    const svg = createSVG(layout, opts);
+    // (its letters drawn, not text: an image is drawn by itself, and the web view reads a typeface it carries too late for the
+    // first drawing, and may be given none the chemist or Meno installed - lib/chem/svgOutlines)
+    const svg = pictureSvg(layout, opts, "drawn");
     await breath();
     const raster = await rasterized(svg, dpi).catch(() => null);
     if (raster) items.push({ flavor: "png", bytes: withText(withDpi(raster.png, raster.dpi), PNG_KEY, record) });
@@ -208,31 +224,36 @@ export function onlySolids(layout: Layout): boolean {
  * SVG over it, at the same resolution. No second
  * drawing of the molecules: where the two resolutions agree, as they do
  * unless the picture is too large for one, the canvas is copied pixel for
- * pixel. Its size in points, for Office, is its pixels at its resolution.
+ * pixel. Molecules on several levels of the page were each drawn on a
+ * canvas of its level's (`drawn`, from the back): one after another. Its size in points, for Office, is its pixels at its resolution.
  */
 export async function solidsPng(
-  layout: Layout,
+  layout: PictureLayout,
   opts: LayoutOptions,
-  drawn: SolidsDrawn,
+  drawn: readonly (SolidsDrawn | null)[],
   wantedDpi: number,
 ): Promise<{ png: Uint8Array; dpi: number; widthPt: number; heightPt: number } | null> {
   if (typeof document === "undefined") return null;
-  const over: Layout = { ...layout, solidsImage: { href: "", bounds: drawn.bounds } };
-  const frame = rasterFrame(createSVG(over, opts), wantedDpi);
+  // (what is over the molecules, theirs drawn under it here)
+  const over = (l: Layout) => rasterFrame(createSVG({ ...l, solidsImage: { href: "", bounds: l.bounds } }, opts, "drawn"), wantedDpi);
+  const frame = over(layout);
   if (!frame.view || !frame.perUnit) return null;
   const canvas = document.createElement("canvas");
   canvas.width = frame.width;
   canvas.height = frame.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  // (the molecules where the SVG would put them: its view's unit is the layout's, y down)
-  const x = (drawn.bounds.min.x - frame.view[0]) * frame.perUnit;
-  const y = (-drawn.bounds.max.y - frame.view[1]) * frame.perUnit;
-  const k = frame.perUnit / drawn.pxPerWorld;
-  if (Math.abs(k - 1) < 1e-6) ctx.drawImage(drawn.canvas, Math.round(x), Math.round(y));
-  else ctx.drawImage(drawn.canvas, x, y, drawn.canvas.width * k, drawn.canvas.height * k);
-  if (layout.solidsTexts?.length || layout.measures?.some((m) => !m.chip)) {
-    const url = URL.createObjectURL(new Blob([frame.svg], { type: "image/svg+xml" }));
+  for (const [i, part] of levelParts(layout).entries()) {
+    const d = drawn[i];
+    if (!d) continue;
+    // (the molecules where the SVG would put them: its view's unit is the layout's, y down)
+    const x = (d.bounds.min.x - frame.view[0]) * frame.perUnit;
+    const y = (-d.bounds.max.y - frame.view[1]) * frame.perUnit;
+    const k = frame.perUnit / d.pxPerWorld;
+    if (Math.abs(k - 1) < 1e-6) ctx.drawImage(d.canvas, Math.round(x), Math.round(y));
+    else ctx.drawImage(d.canvas, x, y, d.canvas.width * k, d.canvas.height * k);
+    if (!part.layout.solidsTexts?.length && !part.layout.measures?.some((m) => !m.chip)) continue;
+    const url = URL.createObjectURL(new Blob([over(part.layout).svg], { type: "image/svg+xml" }));
     try {
       const img = new Image();
       img.src = url;
@@ -250,6 +271,32 @@ export async function solidsPng(
     widthPt: (frame.width * 72) / frame.dpi,
     heightPt: (frame.height * 72) / frame.dpi,
   };
+}
+
+/** What an Export to PNG says where a picture so large cannot be drawn; the card it is asked in says what can be (ExportSize). */
+export const PNG_TOO_LARGE = "The picture is too large to draw at this width and resolution, so nothing was saved.";
+
+/**
+ * `part` as a PNG file (Export), `dpi` dots to the inch of the size it is
+ * written at - its own, or as much smaller as `wide` asks, in millimetres
+ * (lib/picture/askedWidth) - which the file says, so that it opens at that
+ * size. Drawn as a copy's PNG is: molecules in 3D alone the canvas they are
+ * drawn on (`solidsPng`), all else its SVG, its letters shapes
+ * (`rasterized`) - with the `pictures` on the page under it, as Export's SVG
+ * has them - and with no record of Meno's in it. Refused where its molecules
+ * in 3D cannot be drawn (`SolidsNotDrawn`), or where it is too large: never
+ * at a lower resolution than asked.
+ */
+export async function drawnPng(part: Drawn, aromatic: PictureState, style: DrawingStyle, dpi: number, pictures: readonly PictureLaid[], wide: number | null): Promise<Uint8Array> {
+  const { layout, opts, drawn, factor } = await seenAsDrawn(part, aromatic, style, "drawn", dpi, pictures, wide);
+  if (levelParts(layout).some((p, i) => !drawn[i] && solidsHeld(p.layout))) throw new SolidsNotDrawn();
+  // (the drawing at its own size with so many dots fewer to the inch is the smaller one at `dpi`; a hair under, so that one a whole
+  //  number of pixels wide is not a pixel wider)
+  const at = factor === 1 ? dpi : dpi * factor * (1 - 1e-12);
+  const made = onlySolids(layout) && !layout.pictures?.length ? await solidsPng(layout, opts, drawn, at) : await rasterized(pictureSvg(layout, opts, "drawn"), at);
+  if (!made) throw new Error("the picture could not be drawn");
+  if (made.dpi < at) throw new Error(PNG_TOO_LARGE);
+  return withDpi(made.png, dpi);
 }
 
 /** The structure a picture on the clipboard carries, if it carries one. */
@@ -332,7 +379,9 @@ export function rasterFrame(
  * An SVG drawn at `dpi` - its pixels CSS pixels, 96 to the inch - or lower
  * where it is large (`pictureDpiFor`), at its own scale (`rasterFrame`): as
  * a PNG, and the resolution it was drawn at; null where there is no page to
- * draw it in.
+ * draw it in. Its letters are to be drawn ones (`createSVG`'s "drawn"): text
+ * in a typeface an SVG carries is drawn only once the web view has read it,
+ * which `decode` does not wait for.
  */
 export async function rasterized(
   svg: string,

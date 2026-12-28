@@ -20,7 +20,7 @@ import { onPluginsChanged, usePluginsHere } from "../../../lib/plugins/known";
 import { KINDS } from "../Workspace/workflow/kinds";
 import { actOnFiles, filesCanGo, filesView, type FilesAsked } from "./pluginFiles";
 import { kindById } from "../../../lib/io/kinds";
-import { useCheckingFiles, useDownloads } from "../../../lib/pyEnv";
+import { sizeOf, useCheckingFiles, useDownloads, useFetched } from "../../../lib/pyEnv";
 import { updatable, updatedSaid, updateEach, updateOne as updateWith } from "./updateAll";
 
 /** A list in words: "a", "a and b", "a, b and c". */
@@ -258,8 +258,9 @@ function Plugin({ plugin: p, state, problem, offer, locked = false }: { plugin: 
     busy,
   );
 
-  // (its files besides its packages, as they come - all come, and a program's build being unpacked: no share said)
+  // (its packages, then its files besides, as they come - all come, and put in place or unpacked: no share said - or how much has come, where no share is known)
   const share = useDownloads((s) => s[p.id]);
+  const fetched = useFetched((s) => s[p.id]);
   // (its files read through for their fingerprints, where that takes more than a moment: a model's weights)
   const checking = useCheckingFiles((s) => !!s[p.id]);
   const status =
@@ -274,7 +275,9 @@ function Plugin({ plugin: p, state, problem, offer, locked = false }: { plugin: 
           : state === "adding"
             ? share != null && share < 1
               ? `Adding… ${Math.floor(share * 100)}%`
-              : "Adding…"
+              : fetched
+                ? `Adding… ${sizeOf(fetched)}`
+                : "Adding…"
             : state === "removing"
               ? "Removing…"
               : state === "absent"

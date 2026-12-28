@@ -5,6 +5,7 @@
  * atoms (OMe, Ph, Boc), or one that stands for none (R) - as [*:n], kept as it is where the form keeps it. Pure: no store.
  */
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { readIn } from "../chem/drawing";
 import { labelsDrawnOut } from "../chem/identityOf";
 import { drawnWritten } from "../chem/drawnSmiles";
 import type { Model } from "../store/types";
@@ -20,9 +21,10 @@ export function elementsOf(part: Model): { el: Map<number, string>; groups: Set<
   const drawn = new Map(out.atoms.map((a) => [a.id, a]));
   const el = new Map<number, string>();
   const groups = new Set<number>();
+  const read = readIn(part);
   for (const a of part.atoms) {
     const d = drawn.get(a.id);
-    if (expanded.has(a.id) || !d || d.abbrev || !isElementSymbol(d.el)) groups.add(a.id);
+    if (expanded.has(a.id) || !d || !isElementSymbol(read(d))) groups.add(a.id);
     else el.set(a.id, d.el);
   }
   return { el, groups };
@@ -64,11 +66,12 @@ function atomTokens(text: string): { at: number; end: number }[] {
 
 /**
  * A structure's SMILES as Meno writes it (chem/drawnSmiles), each atom mapped by its id - [CH3:7] for atom:7, a drawn H [H:15] - and an
- * atom that stands for a group as [*:n]: what `read` gives for `rewrite` to be given back, changed. Empty for no atom.
+ * atom that stands for a group as [*:n]: what `read` gives for `rewrite` to be given back, changed - with no arrangement at a metal,
+ * which a rewrite does not draw. Empty for no atom.
  */
 export function mappedSmiles(part: Model): string {
   if (!part.atoms.length) return "";
-  const written = drawnWritten(asElements(part, true));
+  const written = drawnWritten(asElements(part, true), "as drawn");
   // (the writer writes a group's atom as a bare "*": its map put in, by the atom's place in the order written)
   const tokens = atomTokens(written.smiles);
   if (tokens.length !== written.order.length) return written.smiles;

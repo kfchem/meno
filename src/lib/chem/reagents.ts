@@ -1,3 +1,4 @@
+import { COMMON_COMPOUNDS } from "./commonCompounds";
 import type { Enantiomers } from "./enantiomers";
 import { axesWith, splitDescriptor, withConfiguration } from "./enantiomers";
 import { kekuleOrders } from "./kekulize";
@@ -35,6 +36,8 @@ export type ReagentUse =
   | "organocatalyst"
   | "photocatalyst"
   | "solvent"
+  | "cofactor"
+  | "compound"
   | "other";
 
 /** What each use is called, in the order Settings shows them. */
@@ -51,7 +54,9 @@ export const REAGENT_USES: { use: ReagentUse; title: string }[] = [
   { use: "organocatalyst", title: "Organocatalysts and chiral reagents" },
   { use: "photocatalyst", title: "Photocatalysts" },
   { use: "solvent", title: "Solvents" },
+  { use: "cofactor", title: "Cofactors" },
   { use: "other", title: "Other named reagents" },
+  { use: "compound", title: "Common compounds" },
 ];
 
 export type Reagent = {
@@ -65,10 +70,18 @@ export type Reagent = {
   complex?: string;
   /** Ligands of its own, by the names `complex` gives them. */
   ligands?: Record<string, Ligand>;
+  /** Which of the donors on the complex's metal lie across from each other, where the name is one known compound's. */
+  across?: Across;
   enantiomers?: Enantiomers;
   /** Written as a formula: NaBH4, Boc2O. Its counts are set as subscripts; a name's (T3P) are not. */
   formula?: boolean;
 };
+
+/**
+ * Pairs of donors across from each other round a complex's one metal, each donor by its place in the formula, from 1:
+ * PdCl(L)(abp)'s Cl is 1, its phosphine 2, and the aminobiphenyl's carbon and nitrogen 3 and 4. Every donor is in one pair.
+ */
+export type Across = readonly (readonly [number, number])[];
 
 /** An axially chiral one's: (R) and (S), its axis's - a ligand's own descriptor, in its formula, (R). */
 const AXIAL: Enantiomers = { as: ["(R)", "(Ra)"], mirror: ["(S)", "(Sa)"], axial: true };
@@ -124,13 +137,15 @@ export const REAGENTS: Reagent[] = [
   },
   { label: "OsO4", use: "oxidation", smiles: "O=[Os](=O)(=O)=O", name: "osmium tetroxide", formula: true },
   { label: "RuO4", use: "oxidation", smiles: "O=[Ru](=O)(=O)=O", name: "ruthenium tetroxide", formula: true },
-  { label: "NaBO3·4H2O", use: "oxidation", smiles: "[Na+].[Na+].[B-]1(O)(O)OO[B-](O)(O)OO1.O.O.O.O.O.O", name: "sodium perborate tetrahydrate (the peroxoborate dimer, as two NaBO3·4H2O)", formula: true },
+  // (one NaBO3, as its label writes it, and with its waters by rule (NaBO3·4H2O): in the solid two of them are one peroxoborate dimer, which weighs twice what the label says)
+  { label: "NaBO3", use: "oxidation", smiles: "[Na+].[O-]OB=O", name: "sodium perborate", formula: true },
   { label: "KMnO4", use: "oxidation", smiles: "[K+].[O-][Mn](=O)(=O)=O", name: "potassium permanganate", formula: true },
   { label: "MnO2", use: "oxidation", smiles: "O=[Mn]=O", name: "manganese dioxide", formula: true },
   { label: "SeO2", use: "oxidation", smiles: "O=[Se]=O", name: "selenium dioxide", formula: true },
   { label: "CrO3", use: "oxidation", smiles: "O=[Cr](=O)=O", name: "chromium trioxide", formula: true },
   {
     label: "CAN",
+    also: ["(NH4)2[Ce(NO3)6]", "(NH4)2Ce(NO3)6"],
     use: "oxidation",
     smiles: "[NH4+].[NH4+].[Ce+4].[O-][N+](=O)[O-].[O-][N+](=O)[O-].[O-][N+](=O)[O-].[O-][N+](=O)[O-].[O-][N+](=O)[O-].[O-][N+](=O)[O-]",
     name: "ceric ammonium nitrate",
@@ -146,6 +161,8 @@ export const REAGENTS: Reagent[] = [
   // --- reduction ---------------------------------------------------------------
   { label: "LAH", use: "reduction", smiles: "[Li+].[AlH4-]", name: "lithium aluminium hydride" },
   { label: "STAB", use: "reduction", smiles: "[Na+].CC(=O)O[BH-](OC(C)=O)OC(C)=O", name: "sodium triacetoxyborohydride" },
+  { label: "Na2S2O3", use: "reduction", smiles: "[Na+].[Na+].[O-]S(=O)(=S)[O-]", name: "sodium thiosulfate", formula: true },
+  { label: "HCO2NH4", also: ["HCOONH4"], use: "reduction", smiles: "[NH4+].[O-]C=O", name: "ammonium formate", formula: true },
   { label: "Zn(BH4)2", use: "reduction", smiles: "[Zn+2].[BH4-].[BH4-]", name: "zinc borohydride", formula: true },
   { label: "DIBAL", also: ["DIBAL-H", "DIBALH", "DIBAH"], use: "reduction", smiles: "CC(C)C[AlH]CC(C)C", name: "diisobutylaluminium hydride" },
   { label: "Red-Al", use: "reduction", smiles: "[Na+].COCCO[AlH2-]OCCOC", name: "sodium bis(2-methoxyethoxy)aluminium hydride" },
@@ -155,7 +172,9 @@ export const REAGENTS: Reagent[] = [
   { label: "9-BBN", also: ["9-BBN-H"], use: "reduction", smiles: "[BH]1C2CCCC1CCC2", name: "9-borabicyclo[3.3.1]nonane" },
   { label: "HBcat", also: ["catecholborane"], use: "reduction", smiles: "[BH]1Oc2ccccc2O1", name: "catecholborane" },
   { label: "B2pin2", use: "reduction", smiles: "CC1(C)OB(B2OC(C)(C)C(C)(C)O2)OC1(C)C", name: "bis(pinacolato)diboron", formula: true },
+  { label: "TIS", use: "reduction", smiles: "CC(C)[SiH](C(C)C)C(C)C", name: "triisopropylsilane" },
   { label: "TTMSS", also: ["(Me3Si)3SiH"], use: "reduction", smiles: "C[Si](C)(C)[SiH]([Si](C)(C)C)[Si](C)(C)C", name: "tris(trimethylsilyl)silane" },
+  { label: "N2H4·H2O", also: ["N2H4.H2O", "N2H4•H2O", "NH2NH2·H2O", "NH2NH2.H2O", "H2NNH2·H2O", "H2NNH2.H2O"], use: "reduction", smiles: "NN.O", name: "hydrazine hydrate", formula: true },
   { label: "HEH", also: ["Hantzsch ester"], use: "reduction", smiles: "CCOC(=O)C1=C(C)NC(C)=C(C(=O)OCC)C1", name: "diethyl 1,4-dihydro-2,6-dimethylpyridine-3,5-dicarboxylate (Hantzsch ester)" },
 
   // --- bases -------------------------------------------------------------------
@@ -178,11 +197,17 @@ export const REAGENTS: Reagent[] = [
   { label: "TEA", use: "base", smiles: "CCN(CC)CC", name: "triethylamine" },
   { label: "DABCO", use: "base", smiles: "C1CN2CCN1CC2", name: "1,4-diazabicyclo[2.2.2]octane" },
   { label: "NMM", use: "base", smiles: "CN1CCOCC1", name: "N-methylmorpholine" },
+  { label: "pyridine", use: "base", smiles: "c1ccncc1", name: "pyridine" },
+  { label: "piperidine", use: "base", smiles: "C1CCNCC1", name: "piperidine" },
+  { label: "pyrrolidine", use: "base", smiles: "C1CCNC1", name: "pyrrolidine" },
+  { label: "morpholine", use: "base", smiles: "C1COCCN1", name: "morpholine" },
   { label: "2,6-lutidine", also: ["lutidine"], use: "base", smiles: "Cc1cccc(C)n1", name: "2,6-dimethylpyridine" },
   { label: "collidine", also: ["2,4,6-collidine"], use: "base", smiles: "Cc1cc(C)nc(C)c1", name: "2,4,6-trimethylpyridine" },
   { label: "Proton-Sponge", also: ["proton sponge", "DMAN"], use: "base", smiles: "CN(C)c1cccc2cccc(N(C)C)c12", name: "1,8-bis(dimethylamino)naphthalene" },
   { label: "TMG", use: "base", smiles: "CN(C)C(=N)N(C)C", name: "1,1,3,3-tetramethylguanidine" },
   { label: "imidazole", use: "base", smiles: "c1c[nH]cn1", name: "imidazole" },
+  { label: "NH4OH", use: "base", smiles: "[NH4+].[OH-]", name: "ammonium hydroxide", formula: true },
+  { label: "NH4HCO3", use: "base", smiles: "[NH4+].OC(=O)[O-]", name: "ammonium bicarbonate", formula: true },
   { label: "LDA", use: "base", smiles: "[Li+].CC(C)[N-]C(C)C", name: "lithium diisopropylamide" },
   { label: "LiHMDS", also: ["LHMDS"], use: "base", smiles: `[Li+].${HMDS}`, name: "lithium bis(trimethylsilyl)amide" },
   { label: "NaHMDS", use: "base", smiles: `[Na+].${HMDS}`, name: "sodium bis(trimethylsilyl)amide" },
@@ -201,6 +226,17 @@ export const REAGENTS: Reagent[] = [
   },
   { label: "PPTS", use: "acid", smiles: "Cc1ccc(cc1)S(=O)(=O)[O-].c1cc[nH+]cc1", name: "pyridinium p-toluenesulfonate" },
   { label: "H2SO4", use: "acid", smiles: "OS(=O)(=O)O", name: "sulfuric acid", formula: true },
+  // (no rule reads an acid of N, P, Cl, B or F by its formula, nor ammonium's salts and thiosulfate)
+  { label: "HNO3", use: "acid", smiles: "O[N+](=O)[O-]", name: "nitric acid", formula: true },
+  { label: "HNO2", use: "acid", smiles: "ON=O", name: "nitrous acid", formula: true },
+  { label: "H3PO4", use: "acid", smiles: "OP(=O)(O)O", name: "phosphoric acid", formula: true },
+  { label: "HClO4", use: "acid", smiles: "OCl(=O)(=O)=O", name: "perchloric acid", formula: true },
+  { label: "HBF4", use: "acid", smiles: `[H+].${BF4}`, name: "tetrafluoroboric acid", formula: true },
+  { label: "HPF6", use: "acid", smiles: `[H+].${PF6}`, name: "hexafluorophosphoric acid", formula: true },
+  { label: "NH4Cl", use: "acid", smiles: "[NH4+].[Cl-]", name: "ammonium chloride", formula: true },
+  { label: "NH4OAc", also: ["AcONH4"], use: "acid", smiles: "[NH4+].CC(=O)[O-]", name: "ammonium acetate", formula: true },
+  { label: "NH4Br", use: "acid", smiles: "[NH4+].[Br-]", name: "ammonium bromide", formula: true },
+  { label: "(NH4)2SO4", use: "acid", smiles: "[NH4+].[NH4+].[O-]S(=O)(=O)[O-]", name: "ammonium sulfate", formula: true },
 
   // --- coupling, condensation and the Mitsunobu reaction -----------------------
   { label: "DCC", use: "coupling", smiles: "C(=NC1CCCCC1)=NC1CCCCC1", name: "N,N'-dicyclohexylcarbodiimide" },
@@ -263,8 +299,10 @@ export const REAGENTS: Reagent[] = [
   { label: "Hu reagent", also: ["Hu Reagent", "2-PySO2CF2H"], use: "halogenation", smiles: "FC(F)S(=O)(=O)c1ccccn1", name: "difluoromethyl 2-pyridyl sulfone" },
   { label: "PhSO2CF2H", use: "halogenation", smiles: "FC(F)S(=O)(=O)c1ccccc1", name: "difluoromethyl phenyl sulfone", formula: true },
   { label: "SOCl2", use: "halogenation", smiles: "O=S(Cl)Cl", name: "thionyl chloride", formula: true },
+  { label: "SO2Cl2", use: "halogenation", smiles: "O=S(=O)(Cl)Cl", name: "sulfuryl chloride", formula: true },
   { label: "Ghosez's reagent", also: ["Ghosez reagent"], use: "halogenation", smiles: "CC(C)=C(Cl)N(C)C", name: "1-chloro-N,N,2-trimethyl-1-propenylamine" },
   { label: "POCl3", use: "halogenation", smiles: "O=P(Cl)(Cl)Cl", name: "phosphoryl chloride", formula: true },
+  { label: "NH4F", use: "halogenation", smiles: "[NH4+].[F-]", name: "ammonium fluoride", formula: true },
   { label: "PCl5", use: "halogenation", smiles: "ClP(Cl)(Cl)(Cl)Cl", name: "phosphorus pentachloride", formula: true },
 
   // --- acylation, sulfonylation, silylation and alkylation -----------------------
@@ -291,6 +329,7 @@ export const REAGENTS: Reagent[] = [
   { label: "Schwartz's reagent", also: ["Schwartz reagent"], use: "organometallic", complex: "Cp2ZrHCl", name: "zirconocene chloride hydride" },
   { label: "Stryker's reagent", also: ["Stryker reagent"], use: "organometallic", complex: "[CuH(PPh3)]6", name: "hexa(μ-hydrido)hexakis(triphenylphosphine)hexacopper" },
   { label: "Me2CuLi", also: ["LiCuMe2"], use: "organometallic", smiles: "[Li+].C[Cu-]C", name: "lithium dimethylcuprate (Gilman reagent)", formula: true },
+  { label: "ferrocene", use: "organometallic", complex: "FeCp2", name: "bis(cyclopentadienyl)iron(II)" },
 
   // --- metal catalysts -----------------------------------------------------------
   { label: "Grubbs I", also: ["Grubbs-I", "G-I", "GI", "Grubbs 1st"], use: "catalyst", complex: "RuCl2(=CHPh)(PCy3)2", name: "first-generation Grubbs catalyst" },
@@ -307,12 +346,16 @@ export const REAGENTS: Reagent[] = [
     name: "Schrock's molybdenum alkylidene",
   },
   { label: "Wilkinson's catalyst", also: ["Wilkinson catalyst", "Wilkinson's cat."], use: "catalyst", complex: "RhCl(PPh3)3", name: "chloridotris(triphenylphosphine)rhodium(I)" },
+  // (its two phosphines across from each other, so the chloride from the carbon monoxide)
+  { label: "Vaska's complex", also: ["Vaska complex"], use: "catalyst", complex: "IrCl(CO)(PPh3)2", across: [[1, 2], [3, 4]], name: "trans-carbonylchloridobis(triphenylphosphine)iridium(I)" },
   { label: "Crabtree's catalyst", also: ["Crabtree catalyst", "Crabtree's cat."], use: "catalyst", complex: "[Ir(cod)(PCy3)(py)]PF6", name: "(1,5-cyclooctadiene)(pyridine)(tricyclohexylphosphine)iridium(I) hexafluorophosphate" },
   {
     label: "PEPPSI-IPr",
     also: ["Pd-PEPPSI-IPr"],
     use: "catalyst",
     complex: "PdCl2(IPr)(clpy)",
+    // (its two Cl across from each other, so the carbene from the pyridine)
+    across: [[1, 2], [3, 4]],
     ligands: { clpy: { label: "3-Cl-py", smiles: "Clc1ccc[n:1]c1", name: "3-chloropyridine" } },
     name: "[1,3-bis(2,6-diisopropylphenyl)imidazol-2-ylidene](3-chloropyridyl)palladium(II) dichloride",
   },
@@ -427,12 +470,78 @@ export const REAGENTS: Reagent[] = [
   { label: "benzene", use: "solvent", smiles: "c1ccccc1", name: "benzene" },
   { label: "hexane", also: ["n-hexane", "hexanes"], use: "solvent", smiles: "CCCCCC", name: "hexane" },
   { label: "pentane", also: ["n-pentane"], use: "solvent", smiles: "CCCCC", name: "pentane" },
+  { label: "heptane", also: ["n-heptane", "heptanes"], use: "solvent", smiles: "CCCCCCC", name: "heptane" },
+  { label: "octane", also: ["n-octane"], use: "solvent", smiles: "CCCCCCCC", name: "octane" },
+  { label: "nonane", also: ["n-nonane"], use: "solvent", smiles: "CCCCCCCCC", name: "nonane" },
+  { label: "decane", also: ["n-decane"], use: "solvent", smiles: "CCCCCCCCCC", name: "decane" },
+  { label: "undecane", also: ["n-undecane"], use: "solvent", smiles: "CCCCCCCCCCC", name: "undecane" },
+  { label: "dodecane", also: ["n-dodecane"], use: "solvent", smiles: "CCCCCCCCCCCC", name: "dodecane" },
+  { label: "tridecane", also: ["n-tridecane"], use: "solvent", smiles: "CCCCCCCCCCCCC", name: "tridecane" },
+  { label: "tetradecane", also: ["n-tetradecane"], use: "solvent", smiles: "CCCCCCCCCCCCCC", name: "tetradecane" },
+  { label: "pentadecane", also: ["n-pentadecane"], use: "solvent", smiles: "CCCCCCCCCCCCCCC", name: "pentadecane" },
+  { label: "hexadecane", also: ["n-hexadecane"], use: "solvent", smiles: "CCCCCCCCCCCCCCCC", name: "hexadecane" },
+  { label: "cyclohexane", use: "solvent", smiles: "C1CCCCC1", name: "cyclohexane" },
+  { label: "o-xylene", use: "solvent", smiles: "Cc1ccccc1C", name: "o-xylene" },
+  { label: "m-xylene", use: "solvent", smiles: "Cc1cccc(C)c1", name: "m-xylene" },
+  { label: "p-xylene", use: "solvent", smiles: "Cc1ccc(C)cc1", name: "p-xylene" },
+  { label: "mesitylene", use: "solvent", smiles: "Cc1cc(C)cc(C)c1", name: "mesitylene" },
+  { label: "ethylene glycol", use: "solvent", smiles: "OCCO", name: "ethylene glycol" },
   { label: "IPA", use: "solvent", smiles: "CC(C)O", name: "2-propanol" },
   { label: "HFIP", use: "solvent", smiles: "OC(C(F)(F)F)C(F)(F)F", name: "1,1,1,3,3,3-hexafluoro-2-propanol" },
   { label: "TFE", use: "solvent", smiles: "OCC(F)(F)F", name: "2,2,2-trifluoroethanol" },
 
+  // --- cofactors ------------------------------------------------------------------
+  // (each neutral, its acids and phosphates with their H, but for the one minus a pyridinium or a sulfonium has beside it; the nucleotides
+  // are ./residueTable's. TPP is not here: thiamine diphosphate, tetraphenylporphyrin and triphenylphosphine are all written so)
+  { label: "HEM", use: "cofactor", smiles: "Cc1c2n3c(c1CCC(=O)O)C=C4C(=C(C5=[N]4[Fe]36[N]7=C(C=C8N6C(=C5)C(=C8C)C=C)C(=C(C7=C2)C)C=C)C)CCC(=O)O", name: "haem b" },
+  { label: "NAD", use: "cofactor", smiles: "NC(=O)c1ccc[n+](c1)[C@@H]1O[C@H](COP(=O)([O-])OP(=O)(O)OC[C@H]2O[C@H]([C@H](O)[C@@H]2O)n2cnc3c(N)ncnc23)[C@@H](O)[C@H]1O", name: "nicotinamide adenine dinucleotide" },
+  { label: "FAD", use: "cofactor", smiles: "Cc1cc2nc3c(=O)[nH]c(=O)nc-3n(C[C@H](O)[C@H](O)[C@H](O)COP(=O)(O)OP(=O)(O)OC[C@H]3O[C@H]([C@H](O)[C@@H]3O)n3cnc4c(N)ncnc34)c2cc1C", name: "flavin adenine dinucleotide" },
+  { label: "FMN", use: "cofactor", smiles: "Cc1cc2nc3c(=O)[nH]c(=O)nc-3n(C[C@H](O)[C@H](O)[C@H](O)COP(=O)(O)O)c2cc1C", name: "flavin mononucleotide" },
+  { label: "CoA", use: "cofactor", smiles: "CC(C)(COP(=O)(O)OP(=O)(O)OC[C@H]1O[C@H]([C@H](O)[C@@H]1OP(=O)(O)O)n1cnc2c(N)ncnc12)[C@@H](O)C(=O)NCCC(=O)NCCS", name: "coenzyme A" },
+  { label: "SAM", use: "cofactor", smiles: "C[S@@+](CC[C@H](N)C(=O)[O-])C[C@H]1O[C@H]([C@H](O)[C@@H]1O)n1cnc2c(N)ncnc12", name: "S-adenosyl-L-methionine" },
+  { label: "PLP", use: "cofactor", smiles: "Cc1ncc(COP(=O)(O)O)c(C=O)c1O", name: "pyridoxal 5'-phosphate" },
+
   // --- other named reagents --------------------------------------------------------
+  // (the plain alkanes to icosane that are nobody's solvent; methane's name is its formula's, CH4: ./compoundNames)
+  { label: "ethane", use: "other", smiles: "CC", name: "ethane" },
+  { label: "propane", use: "other", smiles: "CCC", name: "propane" },
+  { label: "butane", also: ["n-butane"], use: "other", smiles: "CCCC", name: "butane" },
+  { label: "heptadecane", also: ["n-heptadecane"], use: "other", smiles: "CCCCCCCCCCCCCCCCC", name: "heptadecane" },
+  { label: "octadecane", also: ["n-octadecane"], use: "other", smiles: "CCCCCCCCCCCCCCCCCC", name: "octadecane" },
+  { label: "nonadecane", also: ["n-nonadecane"], use: "other", smiles: "CCCCCCCCCCCCCCCCCCC", name: "nonadecane" },
+  { label: "icosane", also: ["n-icosane", "eicosane", "n-eicosane"], use: "other", smiles: "CCCCCCCCCCCCCCCCCCCC", name: "icosane" },
+  { label: "naphthalene", use: "other", smiles: "c1ccc2ccccc2c1", name: "naphthalene" },
+  { label: "furan", use: "other", smiles: "c1ccoc1", name: "furan" },
+  { label: "pyrrole", use: "other", smiles: "c1cc[nH]c1", name: "pyrrole" },
+  { label: "thiophene", use: "other", smiles: "c1ccsc1", name: "thiophene" },
+  { label: "indole", use: "other", smiles: "c1ccc2[nH]ccc2c1", name: "indole" },
+  { label: "quinoline", use: "other", smiles: "c1ccc2ncccc2c1", name: "quinoline" },
+  { label: "styrene", use: "other", smiles: "C=Cc1ccccc1", name: "styrene" },
+  { label: "urea", use: "other", smiles: "NC(N)=O", name: "urea" },
   { label: "Burgess reagent", also: ["Burgess' reagent"], use: "other", smiles: "CC[N+](CC)(CC)S(=O)(=O)[N-]C(=O)OC", name: "methyl N-(triethylammoniosulfonyl)carbamate" },
+  // (platinum(II), square: which donors are across from each other is what tells cisplatin from transplatin; a chelate's two are side by side)
+  { label: "cisplatin", use: "other", complex: "PtCl2(NH3)2", across: [[1, 3], [2, 4]], name: "cis-diamminedichloridoplatinum(II)" },
+  { label: "transplatin", use: "other", complex: "PtCl2(NH3)2", across: [[1, 2], [3, 4]], name: "trans-diamminedichloridoplatinum(II)" },
+  {
+    label: "carboplatin",
+    use: "other",
+    complex: "Pt(cbdca)(NH3)2",
+    across: [[1, 3], [2, 4]],
+    ligands: { cbdca: { label: "cbdca", smiles: "[O:1]C(=O)C9(CCC9)C(=O)[O:2]", anionic: [1, 2], name: "cyclobutane-1,1-dicarboxylate" } },
+    name: "cis-diammine(cyclobutane-1,1-dicarboxylato)platinum(II)",
+  },
+  {
+    label: "oxaliplatin",
+    use: "other",
+    complex: "Pt(oxalate)(dach)",
+    across: [[1, 3], [2, 4]],
+    ligands: {
+      oxalate: { label: "oxalate", smiles: "[O:1]C(=O)C(=O)[O:2]", anionic: [1, 2], name: "oxalate" },
+      dach: { label: "dach", smiles: "[NH2:1][C@@H]9CCCC[C@H]9[NH2:2]", enantiomers: { as: [], mirror: [], plain: true }, name: "(1R,2R)-cyclohexane-1,2-diamine" },
+    },
+    enantiomers: { as: [], mirror: [], plain: true },
+    name: "[(1R,2R)-cyclohexane-1,2-diamine](oxalato)platinum(II)",
+  },
   {
     label: "Martin sulfurane",
     also: ["Martin's sulfurane"],
@@ -446,6 +555,7 @@ export const REAGENTS: Reagent[] = [
   { label: "TBAF", also: ["Bu4NF"], use: "other", smiles: `${TBA}.[F-]`, name: "tetrabutylammonium fluoride" },
   { label: "TBAI", also: ["Bu4NI"], use: "other", smiles: `${TBA}.[I-]`, name: "tetrabutylammonium iodide" },
   { label: "TBAB", also: ["Bu4NBr"], use: "other", smiles: `${TBA}.[Br-]`, name: "tetrabutylammonium bromide" },
+  ...COMMON_COMPOUNDS,
 ];
 
 /** A reagent's labels as they are looked up: an apostrophe and a dash as typed or as set. */
@@ -469,6 +579,9 @@ export function reagentOf(label: string): { reagent: Reagent; descriptor: string
   if (!d || !named || !withConfiguration([], named.enantiomers, d.descriptor)) return undefined;
   return { reagent: named, descriptor: d.descriptor };
 }
+
+/** Whether a label is a common compound's name (./commonCompounds): one that a name of the chemist's own goes before, whatever it was given to. */
+export const isCommonCompound = (label: string): boolean => reagentOf(label)?.reagent.use === "compound";
 
 /**
  * The reagents' labels that are names, not formulas: each read as one unit
@@ -505,7 +618,7 @@ export function reagentStructure(
   const found = reagentOf(label);
   if (found) {
     const { reagent: r, descriptor } = found;
-    const made = r.smiles ? smilesStructure(r.smiles) : complexStructure(r.complex!, groupOf, r.ligands);
+    const made = r.smiles ? smilesStructure(r.smiles) : arranged(complexStructure(r.complex!, groupOf, r.ligands), r.across);
     if (!made) return null;
     const atoms = withConfiguration(made.atoms, r.enantiomers, descriptor);
     if (!atoms) return null;
@@ -517,6 +630,19 @@ export function reagentStructure(
   return null;
 }
 
+/**
+ * A complex with its donors across from each other as its name says (`across`). As it is where nothing is said, or what is said does
+ * not name each donor of its one metal once: then which are next to each other is not given.
+ */
+function arranged<T extends GroupStructure>(made: T | null, across: Across | undefined): T | null {
+  if (!made || !across) return made;
+  // (its metals first: ./ligands `complexStructure`)
+  const donors = made.bonds.flatMap((b) => (b.a1 === 0 ? [b.a2] : b.a2 === 0 ? [b.a1] : []));
+  const said = across.flat();
+  if (said.length !== donors.length || new Set(said).size !== said.length || said.some((n) => !donors[n - 1])) return made;
+  return { ...made, arrangements: [{ metal: 0, pairs: across.map(([p, q]) => [donors[p - 1], donors[q - 1]]) }] };
+}
+
 // --- Buchwald's precatalysts, by rule ---------------------------------------------
 
 /** The palladacycles' 2-aminobiphenyl, bound by its carbon (an anion) and its nitrogen; G4's N-methylated. */
@@ -526,6 +652,13 @@ const AMINOBIPHENYL: Record<string, Ligand> = {
 };
 /** Each generation's palladacycle, as a complex's formula: its ligand where `L` is. */
 const GENERATIONS: Record<string, string> = { G2: "PdCl(L)(abp)", G3: "Pd(OMs)(L)(abp)", G4: "Pd(OMs)(L)(mabp)" };
+
+/**
+ * The phosphine across from the nitrogen, and the chloride or the mesylate from the aryl's carbon, in every generation and with every
+ * phosphine, as their crystals have them (docs/LAYOUT-2D.md, *A metal with four bonds*). A mesylate that leaves the metal in the crystal
+ * of a bulky phosphine's leaves the phosphine where it is.
+ */
+const PALLADACYCLE: Across = [[1, 3], [2, 4]];
 
 /** What each generation of Buchwald's precatalysts is, for a list of them. */
 export const PRECATALYST_GENERATIONS: { generation: string; name: string }[] = [
@@ -548,7 +681,7 @@ export function precatalystStructure(
   const m = /^(.+?)[ -]Pd[ -](G[234])$/.exec(label);
   const ligand = m && LIGANDS.find((l) => l.label === m[1] || l.also?.includes(m[1]));
   if (!m || !ligand || /:2\]/.test(ligand.smiles)) return null;
-  const made = complexStructure(GENERATIONS[m[2]], groupOf, { ...AMINOBIPHENYL, L: ligand });
+  const made = arranged(complexStructure(GENERATIONS[m[2]], groupOf, { ...AMINOBIPHENYL, L: ligand }), PALLADACYCLE);
   return made && { ...made, name: `${ligand.label} Pd ${m[2]} (${made.name})` };
 }
 
@@ -559,7 +692,7 @@ export function precatalystStructure(
  */
 export function precatalystPicture(generation: string, groupOf: (label: string) => GroupStructure | null): GroupStructure | null {
   if (!GENERATIONS[generation]) return null;
-  const made = complexStructure(GENERATIONS[generation], groupOf, { ...AMINOBIPHENYL, L: { label: "L", smiles: "[P:1]", name: "the phosphine" } });
+  const made = arranged(complexStructure(GENERATIONS[generation], groupOf, { ...AMINOBIPHENYL, L: { label: "L", smiles: "[P:1]", name: "the phosphine" } }), PALLADACYCLE);
   if (!made) return null;
   // (the stand-in phosphine's P, the only P there is, labelled L)
   const { name: _name, ...s } = made;

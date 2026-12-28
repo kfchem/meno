@@ -8,6 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { it } from "vitest";
+import { manifestIn } from "../figure/manifest";
 import { buildDocument, type Manifest } from "./build";
 
 it("builds the manifest's workspace", async () => {
@@ -15,7 +16,7 @@ it("builds the manifest's workspace", async () => {
   if (!path) throw new Error("Set MENO_DOCUMENT_MANIFEST to the manifest's path (see scripts/document/README.md).");
   const file = resolve(process.cwd(), path);
   const folder = dirname(file);
-  const manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+  const manifest = manifestIn(file) as Manifest;
   const { bytes, notes } = await buildDocument(manifest, (p) => readFileSync(resolve(folder, p), "utf8"));
   for (const note of notes) console.warn(note);
   const out = resolve(folder, manifest.out ?? `${basename(file).replace(/\.json$/i, "")}.meno`);

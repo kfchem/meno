@@ -1,3 +1,4 @@
+import { twoWays } from "./labelTurned";
 import { describe, expect, it } from "vitest";
 import { abbreviationOf, abbreviationStructure, bondsUnwrittenOO, labelRefused } from "./abbreviations";
 import { structureFormula, type GroupStructure } from "./ligands";
@@ -87,6 +88,25 @@ describe("a metal's salt of an oxoanion", () => {
     expect(abbreviationOf("AgOTf")?.kind).toBe("complex");
     expect(abbreviationOf("Cu(OAc)2")?.kind).toBe("complex");
     expect(abbreviationOf("MoO2Cl2")?.kind).toBe("complex");
+  });
+});
+
+describe("a metal's oxo groups and the O's of a sulfinate, a sulfonate or a phosphinate", () => {
+  it("are not told apart in no brackets on a metal of oxo groups: MoO2SPh, ReO3SPh, MoO2PPh2 and MoO2SO3Me are not read", () => {
+    for (const label of ["MoO2SPh", "VO2SMe", "ReO3SPh", "MoO3SMe", "MoO2PPh2", "MoO2SO3Me", "MoO2SO2Me"]) expect(abbreviationOf(label), label).toBeUndefined();
+  });
+
+  it("are in brackets, on a metal of none, and where nothing but the oxo groups takes the O's: MoO2(O2SPh)2, PdO2SPh, MoO2Cl2, MoO2(SPh)2", () => {
+    const bondsOf = (label: string, el: string) => {
+      const { atoms, bonds } = abbreviationStructure(label)!;
+      const m = atoms.findIndex((a) => a.el === el);
+      return bonds.filter((b) => b.a1 === m || b.a2 === m).map((b) => `${atoms[b.a1 === m ? b.a2 : b.a1].el}${b.order}`).sort().join();
+    };
+    expect(bondsOf("MoO2(O2SPh)2", "Mo")).toBe("O2,O2,S1,S1");
+    expect(bondsOf("MoO2(SPh)2", "Mo")).toBe("O2,O2,S1,S1");
+    expect(bondsOf("MoO2Cl2", "Mo")).toBe("Cl1,Cl1,O2,O2");
+    expect(bondsOf("PdO2SPh", "Pd")).toBe("S1");
+    expect(bondsOf("CuO3SCF3", "Cu")).toBe("O1");
   });
 });
 
@@ -225,10 +245,23 @@ describe("a metal oxoacid, as HnMOm or with its hydroxo written out", () => {
     expect(labelRefused("CrO3(OH)")).toMatchObject({ why: "a state not held", state: 7, held: 6 });
   });
 
-  it("leaves the main-group acids and a bare hydroxy as they were: H2SO4 sulfuric acid from the table, HNO3 and H3PO4 unread, HO and OH unread", () => {
+  it("leaves the main-group acids and a bare hydroxy as they were: H2SO4, HNO3 and H3PO4 from the table, HO and OH unread", () => {
     expect([abbreviationOf("H2SO4")?.name, structureFormula(of("H2SO4"))]).toEqual(["sulfuric acid", "H2O4S"]);
-    for (const label of ["HNO3", "H3PO4", "HO", "OH"]) {
+    expect(["HNO3", "H3PO4"].map((l) => abbreviationOf(l)?.name)).toEqual(["nitric acid", "phosphoric acid"]);
+    for (const label of ["HO", "OH"]) {
       expect([abbreviationOf(label) ?? null, labelRefused(label) ?? null], label).toEqual([null, null]);
     }
+  });
+});
+
+describe("a metal's oxo groups and an S or a P in no brackets", () => {
+  it("is said to be either of two, both of which are read", () => {
+    expect(twoWays("MoO2SPh")).toEqual(["MoO2(SPh)", "Mo(O2SPh)"]);
+    expect(twoWays("ReO3SPh")).toEqual(["ReO3(SPh)", "ReO(O2SPh)"]);
+    expect(twoWays("MoO2PPh2")).toEqual(["MoO2(PPh2)", "Mo(O2PPh2)"]);
+    for (const one of ["MoO2(SPh)", "Mo(O2SPh)", "ReO3(SPh)", "ReO(O2SPh)"]) expect(abbreviationOf(one), one).toBeDefined();
+    // (no two where one of them is not read, nor of what is no metal)
+    expect(twoWays("MoO3SMe")).toBeNull();
+    expect(twoWays("CO2SPh")).toBeNull();
   });
 });

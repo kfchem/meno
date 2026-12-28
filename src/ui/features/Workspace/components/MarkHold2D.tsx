@@ -160,7 +160,6 @@ export function MarkHold({ of, at, halfW, halfH, from, em, own }: { of: MarkOf; 
             toggle: () => store.getState().toggleMarkSel(key),
             drag,
             holdsView: true,
-            movesSelected: true,
           });
         }}
       >

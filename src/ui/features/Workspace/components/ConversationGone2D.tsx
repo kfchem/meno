@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { Suspense, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { arrowsAsLaid, wordsAsLaid } from "../utils/arrowWords";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
@@ -9,19 +10,23 @@ import { linkOutlines, pushMeasures, pushOutlines } from "../../../../lib/chem/p
 import { schemePieces } from "../../../../lib/chem/reactionScheme";
 import { linkHeads, relationAtoms } from "../../../../lib/chem/relation";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
+import { COLORS } from "../../../theme/colors";
 import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import type { Gone } from "../conversation/changesSaid";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { useEditor } from "../store";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { linkShapes } from "../utils/links";
+import { orbitalShapes } from "../utils/orbitals";
 import { pushShapes } from "../utils/pushes";
 import { refPageOf } from "../utils/relations";
 import { Bonds2D } from "./Bonds2D";
 import { DrawnLayoutContext, useDrawnLayout } from "./drawnLayoutContext";
+import { goneShown, type GoneShown } from "./conversationLit";
 import JoinCaps2D from "./JoinCaps2D";
 import { fadeLetters } from "./labelFade";
 import { Texts2D, WholeTexts2D } from "./Labels2D";
+import { LobesStill } from "./Lobes2D";
 import Wedges2D from "./Wedges2D";
 
 /** How strongly what a conversation deleted is drawn while it waits: faint against what stands, never mistaken for it. */
@@ -30,12 +35,9 @@ export const FAINT = 0.28;
 /** Under the drawing, over the light of what a conversation changed (ConversationLit2D). */
 const FAINT_DEPTH = -0.02;
 
-/** A conversation's gone part, drawn: what it is; since when it came; whether it is going, and since when. */
-type Shown = { gone: Gone; came: number; out?: number };
-
 /**
- * What a conversation deleted, drawn faint where it stood - its atoms, bonds and labels, its arrows, "+" signs, words and arrows between
- * atoms - till its changes are kept or discarded (docs/CONVERSATIONS.md, *Keep and Discard*): eased from as it stood to faint as it goes,
+ * What a conversation deleted, drawn faint where it stood - its atoms, bonds and labels, its arrows, "+" signs, words, arrows between
+ * atoms and orbitals - till its changes are kept or discarded (docs/CONVERSATIONS.md, *Keep and Discard*): eased from as it stood to faint as it goes,
  * and out of view once kept. Discarded, it is back on the page, and this goes with it. What the person put back since - an undo - is not
  * drawn twice. Nothing of it is taken hold of: a picture only.
  */
@@ -46,17 +48,11 @@ export default function ConversationGone2D() {
   const arrows = useEditor((s) => s.arrows);
   const pluses = useEditor((s) => s.pluses);
   const captions = useEditor((s) => s.captions);
-  const shown = useRef(new Map<number, Shown>());
+  const shown = useRef(new Map<string, GoneShown>());
   const now = performance.now();
   // (each conversation's: come as it deletes, kept a while as it goes once kept or discarded)
   const list = shown.current;
-  for (const [key, t] of Object.entries(talking)) {
-    const id = Number(key);
-    const had = list.get(id);
-    if (t?.gone) list.set(id, had && had.out == null ? (had.gone === t.gone ? had : { ...had, gone: t.gone }) : { gone: t.gone, came: now });
-  }
-  for (const [id, s] of list) if (!talking[id]?.gone && s.out == null) list.set(id, { ...s, out: now });
-  for (const [id, s] of list) if (s.out != null && now - s.out > DURATION.base * 1000) list.delete(id);
+  goneShown(list, talking, now);
   // (what of it is still gone from the page: what came back - an undo, Discard - is the page's to draw)
   const still = useMemo(() => {
     const has = <T extends { id: number }>(xs: readonly T[] | undefined) => new Set((xs ?? []).map((x) => x.id));
@@ -64,8 +60,8 @@ export default function ConversationGone2D() {
   }, [model, relations, arrows, pluses, captions]);
   return (
     <>
-      {[...list].map(([id, s]) => (
-        <GonePart key={`${id}-${s.came}`} shown={s} still={still} />
+      {[...list.values()].map((s) => (
+        <GonePart key={s.key} shown={s} still={still} />
       ))}
     </>
   );
@@ -74,7 +70,7 @@ export default function ConversationGone2D() {
 type Still = { atoms: Set<number>; bonds: Set<number>; relations: Set<number>; arrows: Set<number>; pluses: Set<number>; captions: Set<number> };
 
 /** One conversation's gone part, laid as it stood - each label as the whole structure drew it - and drawn faint. */
-function GonePart({ shown, still }: { shown: Shown; still: Still }) {
+function GonePart({ shown, still }: { shown: GoneShown; still: Still }) {
   const { opts, laidAt } = useDrawnLayout();
   const style = useDrawingStyle();
   const invalidate = useThree((s) => s.invalidate);
@@ -115,7 +111,7 @@ function GonePart({ shown, still }: { shown: Shown; still: Still }) {
       return i != null && atoms.has(wholeAtoms[i]?.id);
     });
     // (its arrows and "+" signs, and its arrows between atoms - laid on the whole as they stood)
-    const scheme = schemePieces({ arrows: was.arrows.filter((a) => left.arrows.includes(a.id)), pluses: was.pluses.filter((p) => left.pluses.includes(p.id)) }, style, NOMINAL_BOND_LENGTH);
+    const scheme = schemePieces({ arrows: arrowsAsLaid(was, opts).filter((a) => left.arrows.includes(a.id)), pluses: was.pluses.filter((p) => left.pluses.includes(p.id)) }, style, NOMINAL_BOND_LENGTH);
     const lm = linkMeasures(style, NOMINAL_BOND_LENGTH);
     const pm = pushMeasures(style, NOMINAL_BOND_LENGTH);
     const links = linkShapes(goneRelations, wholeAtoms, was.model.bonds, whole, opts, opts.fontPx, lm).map((x) => ({
@@ -130,8 +126,9 @@ function GonePart({ shown, still }: { shown: Shown; still: Still }) {
     ];
     // (its words, each set as the page sets it)
     const set = labelSetOf(opts);
-    const words = (was.captions ?? []).filter((c) => left.captions.includes(c.id)).map((c) => ({ c, items: wordsSet(c, opts, set, { x: 0, y: 0 }).items }));
-    return { drawn: { atoms: drawnAtoms, bonds: drawnBonds, opts, layout: { ...layout, texts, polys }, laidAt }, words };
+    const words = wordsAsLaid(was, opts).filter((c) => left.captions.includes(c.id)).map((c) => ({ c, items: wordsSet(c, opts, set, { x: 0, y: 0 }).items }));
+    const lobes = orbitalShapes(goneRelations, wholeAtoms, was.model.bonds, whole, opts, opts.fontPx, NOMINAL_BOND_LENGTH);
+    return { drawn: { atoms: drawnAtoms, bonds: drawnBonds, opts, layout: { ...layout, texts, polys }, laidAt }, words, lobes };
   }, [gone, left, opts, laidAt, style]);
   const group = useRef<THREE.Group>(null!);
   const level = useRef(1);
@@ -169,6 +166,7 @@ function GonePart({ shown, still }: { shown: Shown; still: Still }) {
         <Bonds2D />
         <JoinCaps2D />
         <Wedges2D />
+        <LobesStill drawn={value.lobes} ink={opts.bondColor ?? COLORS.bond} width={opts.lineWidthPx} />
         <Suspense fallback={null}>
           <Texts2D texts={value.drawn.layout.texts} fade={false} opacity={level} />
           {value.words.map(({ c, items }) => (

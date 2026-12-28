@@ -12,6 +12,7 @@ import type { FieldAim } from "./fieldAim";
 import { groupTyped, namedDrawn, putDownSmiles, putDownTemplate, TEMPLATE_STEP, templateTyped } from "./quickAddSmiles";
 import { editorLayoutOptions } from "../layoutOptions";
 import { arrowBox, captionBox } from "./extent";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { drawnFromSmiles } from "./smilesDrawn";
 import { labelIsTemplate, removeTemplate, renameTemplate, saveTemplate, templateDrawing, templateFormula, templateNamed, templateNameProblem, templateSelected, templateTaken } from "./templates";
 
@@ -90,7 +91,8 @@ describe("a drawing kept as a template, and its name typed", () => {
 
     const to = editor();
     const typedIn = typed(to, "testosterone");
-    expect(typedIn).toMatchObject({ said: ["testosterone \u00b7 C19H28O2"], does: "template" });
+    // (theirs first, then the common compound of that name)
+    expect(typedIn).toMatchObject({ said: ["testosterone \u00b7 C19H28O2", "testosterone \u00b7 C19H28O2"], does: "template" });
     const now = to.st().model;
     expect(shape(now.atoms)).toEqual(shape(was.atoms));
     expect(joins(now)).toEqual(joins(was));
@@ -134,6 +136,30 @@ describe("a drawing kept as a template, and its name typed", () => {
     expect(Object.values(to.st().ringFills)).toEqual(["#ffcc00"]);
   });
 
+  it("keeps an aromatic ring's circle, of naphthalene's two rings the one that has it, on another page and out of Settings' file", () => {
+    const from = editor();
+    const ids = drawnOnPage(from.st, "c1ccc2ccccc2c1");
+    const all = { ...from.st(), aromaticEnabled: true };
+    const rings = Object.keys(templateTaken(all, templateSelected(all).of)!.aromaticRings!);
+    // (of a page that gives every aromatic ring its circle, each that can have one)
+    expect(rings.length).toBeGreaterThan(0);
+    expect(templateTaken(from.st(), templateSelected(from.st()).of)!.aromaticRings).toBeUndefined();
+    from.st().toggleRing(rings[0]);
+    from.st().setSel({ atoms: new Set(ids), bonds: new Set() });
+    keep(from.st, "my naphthalene");
+    const { templates } = useAppSettings.getState();
+    useAppSettings.setState({ templates: acceptAppSettings(JSON.parse(settingsFileText({ ...acceptAppSettings({}), templates }))).templates });
+
+    const to = editor();
+    typed(to, "my naphthalene");
+    const at = new Map(from.st().model.atoms.map((a, i) => [a.id, i]));
+    const now = to.st().model.atoms.map((a) => a.id);
+    const there = rings[0].split("-").map((id) => now[at.get(Number(id))!]).sort((a, b) => a - b).join("-");
+    expect(to.st().aromaticRings).toEqual({ [there]: true });
+    to.doc.undo();
+    expect(to.st().aromaticRings).toEqual({});
+  });
+
   it("goes where the field is aimed on empty page, never over what is there; with an atom or a bond aimed at, it is put down whole on its own", () => {
     const from = editor();
     drawnOnPage(from.st, "C1CCCCC1");
@@ -161,25 +187,33 @@ describe("a drawing kept as a template, and its name typed", () => {
   });
 
   it("has its arrows and words clear of what is there too, wherever it is asked for about a benzene on the page", () => {
-    // (cyclohexane with something standing out to its left: an arrow, or words)
-    for (const kind of ["arrow", "words"] as const) {
+    // (cyclohexane with something standing out to its left: an arrow, one with two heads, or words)
+    for (const kind of ["arrow", "fork", "words"] as const) {
       const from = editor();
       const ids = drawnOnPage(from.st, "C1CCCCC1");
       const atoms = from.st().model.atoms;
       const mid = { x: atoms.reduce((n, a) => n + a.x, 0) / 6, y: atoms.reduce((n, a) => n + a.y, 0) / 6 };
-      const id = kind === "arrow" ? from.st().addArrow(mid.x - 6 * L, mid.y, 0, 4 * L) : from.st().addCaption("reflux, 12 h", mid.x - 6 * L, mid.y);
-      from.store.setState({ sel: { atoms: new Set(ids), bonds: new Set() }, selArrows: new Set(kind === "arrow" ? [id] : []), selCaptions: new Set(kind === "words" ? [id] : []) });
+      const id = kind === "words" ? from.st().addCaption("reflux, 12 h", mid.x - 6 * L, mid.y) : from.st().addArrow(mid.x - 6 * L, mid.y, 0, 4 * L);
+      if (kind === "fork") from.st().addArrowHead(id);
+      from.store.setState({ sel: { atoms: new Set(ids), bonds: new Set() }, selArrows: new Set(kind === "words" ? [] : [id]), selCaptions: new Set(kind === "words" ? [id] : []) });
       keep(from.st, `with ${kind}`);
       for (let step = -8; step <= 8; step++) {
         const to = editor();
         drawnOnPage(to.st, "c1ccccc1");
         const there = to.st().model.atoms;
         typed(to, `with ${kind}`, { at: { x: there[0].x + step * L, y: there[0].y } });
-        const box = kind === "arrow" ? arrowBox(to.st().arrows[0]) : captionBox(to.st().captions[0], editorLayoutOptions(styleOf(to.st().docStyle)));
+        const box = kind === "words" ? captionBox(to.st().captions[0], editorLayoutOptions(styleOf(to.st().docStyle))) : arrowBox(to.st().arrows[0]);
+        // (its second head and the line to it, too: kept, and in its box)
+        if (kind === "fork") {
+          const reach = arrowReach(to.st().arrows[0]);
+          expect(reach.length).toBeGreaterThan(2);
+          expect(box.y1 - box.y0).toBeGreaterThan(L);
+          expect(reach.every((p) => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1)).toBe(true);
+        }
         expect(there.filter((p) => p.x > box.x0 - L / 2 && p.x < box.x1 + L / 2 && p.y > box.y0 - L / 2 && p.y < box.y1 + L / 2), `${kind}, ${step} bonds off`).toEqual([]);
         // (as far from its ring as it was kept)
         const ring = to.st().model.atoms.slice(there.length);
-        const x = kind === "arrow" ? to.st().arrows[0].x : to.st().captions[0].x;
+        const x = kind === "words" ? to.st().captions[0].x : to.st().arrows[0].x;
         expect(x - ring.reduce((n, a) => n + a.x, 0) / 6).toBeCloseTo(-6 * L, 6);
       }
     }
@@ -210,7 +244,7 @@ describe("a drawing kept as a template, and its name typed", () => {
         { id: 1, x: a.x, y: a.y, text: "1a", of: { atom: ids[0] }, number: true },
         { id: 2, x: a.x, y: a.y, text: "endo", of: { atom: ids[0] } },
       ],
-      model: { ...from.st().model, atoms: from.st().model.atoms.map((x) => (x.id === ids[0] ? { ...x, unsure: "?" as never, stack: { id: 1 } as never } : x)) },
+      model: { ...from.st().model, atoms: from.st().model.atoms.map((x) => (x.id === ids[0] ? { ...x, unsure: { said: ["C or G?"], as: "C" }, stack: { id: 1 } as never } : x)) },
     };
     const part = templateTaken(page, templateSelected(page).of)!;
     expect(part.captions?.map((c) => c.text)).toEqual(["endo"]);
@@ -228,6 +262,23 @@ describe("a drawing kept as a template, and its name typed", () => {
     expect(templateSelected(from.st()).more).toBe(false);
     from.store.setState({ sel3d: new Set([1]) });
     expect(templateSelected(from.st()).more).toBe(true);
+    // (nor is an orbital free on the page: a template is a drawing's atoms and what is on them)
+    const orbital = from.st().putOrbital("p", { at: { x: -30, y: 0 } })!;
+    from.store.setState({ sel: near, sel3d: new Set(), selPushes: new Set([orbital]) });
+    expect(templateSelected(from.st()).more).toBe(true);
+  });
+});
+
+describe("a template of a drawing with brackets round it", () => {
+  it("does not keep the brackets, and says so", () => {
+    const from = editor();
+    const ids = drawnOnPage(from.st, "C1CCCCC1");
+    const { sel } = from.st();
+    expect(templateSelected(from.st()).more).toBe(false);
+    from.st().addShape({ kind: "brackets", x0: -5, y0: -5, x1: 5, y1: 5, around: ids });
+    from.store.setState({ sel, selShapes: new Set() });
+    expect(templateSelected(from.st()).more).toBe(true);
+    expect("shapes" in templateTaken(from.st(), templateSelected(from.st()).of)!).toBe(false);
   });
 });
 
@@ -255,6 +306,20 @@ describe("what a template's name typed reads as", () => {
     // (nothing else read: in any capitals)
     saveTemplate("Steroid core", six());
     expect(typed(editor(), "steroid  CORE")).toMatchObject({ said: ["Steroid core \u00b7 C6H12"], does: "template" });
+  });
+
+  it("comes before a common compound of its name in any capitals, and wherever the field is aimed; after any other compound's", () => {
+    saveTemplate("Cholesterol", six());
+    saveTemplate("Toluene", six());
+    for (const text of ["cholesterol", "Cholesterol", "CHOLESTEROL"])
+      expect([text, typed(editor(), text)]).toMatchObject([text, { said: ["Cholesterol \u00b7 C6H12", "cholesterol \u00b7 C27H46O"], does: "template" }]);
+    const e = editor();
+    drawnOnPage(e.st, "C1CCCCC1");
+    const { atoms, bonds } = e.st().model;
+    for (const aim of [{ atom: atoms[0].id }, { bond: bonds[0].id }] as FieldAim[]) expect(typed(e, "cholesterol", aim)).toMatchObject({ said: ["Cholesterol \u00b7 C6H12", "cholesterol \u00b7 C27H46O"], does: "template" });
+    // (the compound a row away)
+    expect(typed(editor(), "cholesterol", undefined, 1).does).toBe("named");
+    expect(typed(editor(), "toluene")).toMatchObject({ said: ["toluene \u00b7 C7H8", "Toluene \u00b7 C6H12"], does: "named" });
   });
 
   it("is put down where what else the text is would be refused: a side chain written with its star, typed at a bond", () => {
@@ -303,19 +368,23 @@ describe("what a template's name typed reads as", () => {
 describe("a template's name", () => {
   const one = { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }], bonds: [] };
 
-  it("cannot be what means something already, as an abbreviation's label cannot: an element, a group, a reagent, a ring's size, one's own", () => {
+  it("cannot be what means something already, as an abbreviation's label cannot: an element, a group, a reagent, a ring's size, an orbital, one's own", () => {
     expect(templateNameProblem("")).toBe("Give it a name.");
     expect(templateNameProblem("Ca")).toBe("Ca is an element's symbol.");
     expect(templateNameProblem("Ph")).toBe("Ph already means phenyl.");
     expect(templateNameProblem("DMF")).toBe("DMF already means N,N-dimethylformamide.");
     expect(templateNameProblem("8")).toBe("8 is a ring's size.");
+    expect(templateNameProblem("p orbital")).toBe("p orbital is an orbital's name.");
+    expect(templateNameProblem("Sigma orbitals")).toBe("Sigma orbitals is an orbital's name.");
     expect(templateNameProblem("n".repeat(81))).toBe("A name is at most 80 characters.");
     useAppSettings.getState().setAbbreviations([{ label: "Xyl", smiles: "*C", name: "my xylyl" }]);
     expect(templateNameProblem("Xyl")).toBe("Xyl is already one of yours: my xylyl.");
     saveTemplate("Steroid", one);
     expect(templateNameProblem("steroid")).toBe("Steroid is already one of your templates.");
+    // (a common compound's: one's own goes first)
+    for (const n of ["cholesterol", "Cholesterol", "oleic acid", "L-alanine"]) expect(templateNameProblem(n), n).toBeNull();
     // (names of skeletons, with spaces and figures: each may be)
-    for (const n of ["taxane core", "ergoline", "PNP", "2nd generation", "TS1", "A ring"]) expect(templateNameProblem(n), n).toBeNull();
+    for (const n of ["taxane core", "ergoline", "PNP", "2nd generation", "TS1", "A ring", "p orbital of ethene"]) expect(templateNameProblem(n), n).toBeNull();
   });
 
   it("cannot be an abbreviation's label either, written so", () => {

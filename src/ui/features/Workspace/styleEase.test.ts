@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument } from "./document";
-import { restyledDocument } from "./restyle";
+import { bondPtOf, labelPtOf, restyledDocument } from "./restyle";
 import { easeStyle } from "./styleEase";
 
 const ACS = { preset: "acs1996", changes: {} };
@@ -63,8 +63,33 @@ describe("a preset taken without a jump", () => {
     expect(d.history().undoDepth).toBe(depth);
   });
 
+  it("is one movement: the bond, the labels' size and the words' go over together, none ahead of the others", () => {
+    const d = doc();
+    d.edit("add words", (w) => ({ ...w, captions: [{ id: 1, x: 0, y: 0, text: "heat", size: 12 }] }));
+    let clock = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const frames: (() => void)[] = [];
+    easeStyle(d, RSC, (go) => frames.push(go));
+    const seen: [bond: number, label: number, words: number][] = [];
+    while (frames.length) {
+      clock += 16;
+      frames.shift()!();
+      const now = d.getState();
+      // (how much of the way each has gone)
+      seen.push([(bondPtOf(now.style) - 14.4) / (12.2 - 14.4), (labelPtOf(now.style) - 10) / (7 - 10), (now.captions![0].size! - 12) / ((12 * 12.2) / 14.4 - 12)]);
+      expect(now.slides![0]).toEqual({ id: 1, x: 10, y: 20, w: 160, h: 90 });
+    }
+    expect(seen.length).toBeGreaterThan(5);
+    for (const [bond, label, words] of seen) {
+      expect(label).toBeCloseTo(bond, 6);
+      expect(words).toBeCloseTo(bond, 6);
+    }
+    expect(seen[seen.length - 1][0]).toBeCloseTo(1, 9);
+  });
+
   it("gives way to another edit during it: that edit kept, the style taken as chosen", () => {
     const d = doc();
+    d.edit("add words", (w) => ({ ...w, captions: [{ id: 1, x: 0, y: 0, text: "heat", size: 12 }] }));
     let clock = 1000;
     vi.spyOn(performance, "now").mockImplementation(() => clock);
     const frames: (() => void)[] = [];
@@ -79,8 +104,9 @@ describe("a preset taken without a jump", () => {
     const now = d.getState();
     expect(now.style).toEqual(RSC);
     expect(now.pluses.some((p) => p.id === 9)).toBe(true);
-    // (the page as the change at once leaves it: the slide as wide in print)
-    expect(now.slides![0].w).toBeCloseTo(160 * (14.4 / 12.2), 9);
+    // (the page as the change at once leaves it: its words by the ratio, its slide as it lay among them)
+    expect(now.captions![0].size).toBeCloseTo((12 * 12.2) / 14.4, 9);
+    expect(now.slides![0].w).toBe(160);
   });
 
   it("is taken at once where the bond prints as long, or the document had no style", () => {

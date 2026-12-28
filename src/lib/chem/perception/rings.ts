@@ -127,8 +127,24 @@ export function ringParts(n: number, edges: readonly Edge[]): { atoms: number[];
   return parts;
 }
 
-/** The rings of one connected part, by its own indices, each with what it was first found from. */
-function ringsOfPart(n: number, edges: readonly Edge[]): Found[] {
+/** The rings of one connected part, by its own indices, each with what it was first found from: kept for the parts last asked for, which a drawing being judged asks for again and again. */
+function ringsOfPart(n: number, edges: readonly Edge[]): readonly Found[] {
+  const part = `${n}|${edges.join(";")}`;
+  const kept = partsFound.get(part) ?? foundIn(n, edges);
+  partsFound.delete(part);
+  partsFound.set(part, kept);
+  if (partsFound.size > PARTS_KEPT) partsFound.delete(partsFound.keys().next().value!);
+  return kept;
+}
+
+/** How many parts' rings are kept (`ringsOfPart`). */
+const PARTS_KEPT = 64;
+
+/** The rings of the parts last asked for, by their atoms' number and bonds, the oldest let go first (`ringsOfPart`). */
+const partsFound = new Map<string, readonly Found[]>();
+
+/** The rings of one connected part (`ringsOfPart`), found. */
+function foundIn(n: number, edges: readonly Edge[]): Found[] {
   const adj: { to: number; edge: number }[][] = Array.from({ length: n }, () => []);
   edges.forEach(([a, b], e) => {
     adj[a].push({ to: b, edge: e });

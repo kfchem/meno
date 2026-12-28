@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
-import { cyclesIn, inBox, inLasso, insidePolygon, middleOf, pathBetween, turned, turnedArrows, turnedOver, turnedOverArrows, turnSnapped, wordsIn } from "./selection";
+import { cyclesIn, inBox, inLasso, insidePolygon, middleOf, pathBetween, slidesIn, turned, turnedArrows, turnedOver, turnedOverArrows, turnSnapped, wordsIn } from "./selection";
 
 const atom = (id: number, x: number, y: number) => ({ id, x, y, r: 0.9, el: "C" });
 
@@ -54,6 +54,30 @@ describe("wordsIn", () => {
     expect(wordsIn(words, "box", [{ x: 0, y: 0 }, { x: 5, y: 5 }])).toEqual([1, 3]);
     expect(wordsIn(words, "lasso", [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }])).toEqual([1, 2, 3]);
     expect(wordsIn(words, "box", [{ x: 20, y: 20 }, { x: 30, y: 30 }])).toEqual([]);
+  });
+});
+
+describe("slidesIn", () => {
+  // (a print frame 20 by 30 about the origin, and a slide 16 by 9 fifty to its right)
+  const slides = [
+    { id: 1, x: 0, y: 0, w: 20, h: 30, paper: { size: "a4" } },
+    { id: 2, x: 50, y: 0, w: 16, h: 9 },
+  ];
+  const round = (x: number, w: number, h: number) => [{ x: x - w / 2, y: -h / 2 }, { x: x + w / 2, y: h / 2 }];
+  const ring = (w: number, h: number) => [{ x: -w / 2, y: -h / 2 }, { x: w / 2, y: -h / 2 }, { x: w / 2, y: h / 2 }, { x: -w / 2, y: h / 2 }];
+
+  it("takes a print frame that lies whole in a box or a lasso, and none round its middle, or short of one edge", () => {
+    expect(slidesIn(slides, "box", round(0, 22, 32))).toEqual([1]);
+    expect(slidesIn(slides, "box", round(0, 4, 4))).toEqual([]);
+    expect(slidesIn(slides, "box", round(0, 22, 28))).toEqual([]);
+    expect(slidesIn(slides, "box", round(0, 18, 32))).toEqual([]);
+    expect(slidesIn(slides, "lasso", ring(22, 32))).toEqual([1]);
+    expect(slidesIn(slides, "lasso", ring(4, 4))).toEqual([]);
+  });
+
+  it("takes a slide by its middle", () => {
+    expect(slidesIn(slides, "box", round(50, 2, 2))).toEqual([2]);
+    expect(slidesIn(slides, "box", [{ x: 51, y: -9 }, { x: 60, y: 9 }])).toEqual([]);
   });
 });
 

@@ -14,13 +14,15 @@ import { createStore } from "zustand/vanilla";
 import type { DocumentStore } from "../../../../lib/doc";
 import type { WorkspaceDocument } from "../document";
 import type { EditorState } from "../store/types";
+import type { PythonPlugin } from "../../../../lib/calc/catalog";
+import { ensurePyEnv } from "../../../../lib/pyEnv";
 import { rolePlugin } from "../../../../lib/roles/worker";
 import { styleOf } from "../../../../lib/chem/style";
 import { pageBoxes } from "../utils/freePlace";
-import { changesCounted, goneOf } from "./changesSaid";
+import { changedOver } from "./waiting";
 import { addSaid } from "./ops";
 import { rightOf, toolsFor as tableTools, type Context } from "./table";
-import { answer, changeSetOf, scopeOf, TOLD_REST, type Answer, type Trial, type Turn } from "./turn";
+import { answer, changeSetOf, notLet, sameAs, scopeOf, TOLD_REST, toldOf, type Answer, type Trial } from "./turn";
 import type { Scope } from "./scope";
 import type { Form } from "./takes";
 import type { Sent as SentLine } from "./types";
@@ -204,7 +206,8 @@ export function registerOutside(tab: string, store: Ws["store"], doc: DocumentSt
     if (workspaces.get(tab) !== ws) return;
     off();
     for (const [id, s] of Object.entries(useOutside.getState().tabs[tab] ?? {})) {
-      if (s.kind === "joined") tell("entrance_end", { workspace: tab, conversation: Number(id) });
+      // (its session told that the page was closed, not that the person ended the join)
+      if (s.kind === "joined") tell("entrance_end", { workspace: tab, conversation: Number(id), closed: true });
       else if (s.kind === "waiting") tell("entrance_cancel", { workspace: tab, conversation: Number(id) });
     }
     for (const id of [...ws.pairs.keys()]) endHere(ws, id);
@@ -400,8 +403,17 @@ export function rightsSaid(r: Conversation["rights"]): string {
 
 /** The answer to `joined`: the code it joined with and since when, where its program was started, what the conversation reaches, and what it may do. */
 export function joinedSaid(s: { code: string; at: number; folder: string }, scope: OutsideScope, rights: Conversation["rights"]): string {
-  return [`Joined with the code ${s.code} since ${clockOf(s.at)}${s.folder ? `, started in ${s.folder}` : ""}.`, WORKS[scope], rightsSaid(rights)].join(" ");
+  return [`Joined with the code ${s.code} since ${clockOf(s.at)}${s.folder ? `, started in ${s.folder}` : ""}.`, joinedKept(scope, rights)].join(" ");
 }
+
+/** What of that answer is kept with what was said, and so in the file: never the code, nor the folder the program was started in - a path on this computer, the person's name in it more often than not. The row shows both while the session is joined. */
+const joinedKept = (scope: OutsideScope, rights: Conversation["rights"]): string => [WORKS[scope], rightsSaid(rights)].join(" ");
+
+/** A call's arguments as they are kept, likewise: without a key or a code given where it is none's to give. */
+const argsKept = (args: Record<string, unknown>) => Object.fromEntries(Object.entries(args).filter(([name]) => name !== "key" && name !== "code"));
+
+/** What a session is told after a change of its that waits, so that it tells the person: they may be reading the session alone. */
+export const WAITS = "This waits for the person's Keep or Discard on the conversation in Meno: tell them so.";
 
 /** The text an answer is given to a session as: its words, or - where it is no plain words - JSON. */
 const textOf = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v ?? null));
@@ -419,6 +431,7 @@ const selectedOf = (st: EditorState) => ({
   molecules: st.sel3d,
   sets: st.selFlow.sets,
   steps: st.selFlow.steps,
+  relations: st.selPushes,
 });
 
 /**
@@ -439,8 +452,9 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
   const switched = scope !== live.told ? SWITCHED[scope] : null;
   live.told = scope;
   const call: ToolCall = { tool: String(tool).slice(0, 40), ...(args && typeof args === "object" && Object.keys(args).length ? { args } : {}) };
-  const keep = (said: Said[], sent: Sent[] = []) => ws.doc.amend((d) => addSaid(d, id, said, sent), { unsaved: true });
-  keep([{ by: "model", text: "", calls: [call], at: now(), outside: true }]);
+  const keep = (said: Said[], sent: Sent[] = []) => ws.doc.amend((d) => addSaid(d, id, said, sent), { unsaved: rightOf(call.tool) === "propose" });
+  const kept = argsKept(call.args ?? {});
+  keep([{ by: "model", text: "", calls: [{ tool: call.tool, ...(Object.keys(kept).length ? { args: kept } : {}) }], at: now(), outside: true }]);
   let got: Answer;
   if (call.tool === "joined") {
     const s = stateOf(ws.tab, id);
@@ -456,9 +470,11 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
       look: async (sc, asked) => (await import("./look")).lookAt(st(), sc, asked),
       write: async (sc, thing, as) => (await import("./written")).writtenAs(st(), sc, thing, as),
       selected: () => selectedOf(st()),
+      stopped: () => live.end.signal.aborted,
       signal: live.end.signal,
       boxes: () => pageBoxes(st(), styleOf(st().docStyle)),
       view: () => st(),
+      passes: () => st().repeatPasses,
     };
     const tryOn = trials.get(ws.doc);
     // (no trial known for this page: nothing is changed in a frame untried - a change is refused, as nothing could be tried)
@@ -468,21 +484,29 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
       try {
         got = await answer(ctx, c, call, true, (make) => actIn(ws, id, make), (what) => working(ws, id, what), tryOn ?? null);
       } catch (e) {
-        got = { ok: false, answer: `The call stopped: ${e instanceof Error ? e.message : String(e)}`, gave: [] };
+        // (what a reading failed over may name what it read: not said once the conversation may not read)
+        const not = rightOf(call.tool) === "read" ? notLet("read", (conversationOf(ws, id) ?? c).rights) : null;
+        got = { ok: false, answer: not ?? `The call stopped: ${e instanceof Error ? e.message : String(e)}`, gave: [] };
       }
     }
   }
   const things = got.things ?? [...new Set(got.gave.map((g) => g.id))];
-  const text = switched ? `${switched}\n\n${textOf(got.answer)}` : textOf(got.answer);
+  // (of a change, where it may not read now, what was done alone: conversation/unread. The card keeps the whole answer)
+  const done = toldOf(call, got, (conversationOf(ws, id) ?? c).rights);
+  // (a change that waits is said to wait; nothing where none does: refused, or answered by the person meanwhile)
+  const waits = got.ok && rightOf(call.tool) === "propose" && !!ws.store.getState().talking[id]?.changed;
+  const told = `${textOf(done)}${waits ? `\n\n${WAITS}` : ""}`;
+  const text = switched ? `${switched}\n\n${told}` : told;
   const answered = ws.pairs.get(id) === live;
   keep(
-    [{ by: "tool", tool: call.tool, answer: got.answer, ok: got.ok, ...(things.length ? { things } : {}), ...(got.picture ? { picture: got.picture } : {}), at: now(), outside: true }],
+    [{ by: "tool", tool: call.tool, answer: call.tool === "joined" ? joinedKept(scope, c.rights) : got.answer, ok: got.ok, ...(things.length ? { things } : {}), ...(got.picture ? { picture: got.picture } : {}), at: now(), outside: true }],
     answered
       ? [
           {
             at: now(),
             to: OUTSIDE_TO,
-            things: got.gave,
+            // (told only what was done: nothing of the page is in it)
+            things: sameAs(done, got.answer) ? got.gave : [],
             ...(got.picture ? { pictures: [{ width: got.picture.width, height: got.picture.height, bytes: pictureBytes(got.picture), of: got.things ?? [] }] } : {}),
             chars: text.length,
           },
@@ -501,28 +525,21 @@ function talk(ws: Ws, id: number, patch: Partial<EditorState["talking"][number]>
   ws.store.setState((prev) => ({ talking: { ...prev.talking, [id]: { ...(prev.talking[id] ?? { running: false }), ...patch } } }));
 }
 
-/** What a set's changes so far show: lit, deleted and drawn faint, and counted in words - as a turn's do. */
-const shownOf = (soFar: Pick<Turn, "lit" | "pages" | "shown">) => ({
-  lit: soFar.lit,
-  gone: soFar.pages && goneOf(soFar.pages.was, soFar.pages.now),
-  changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now, soFar.shown),
-});
-
 /**
  * A change a session makes in conversation `id`: gone on with in the conversation's open set - open while its key is still the one
  * the card shows and the step on top of the history is its own - else in a new one, `conversation:<id>:outside:<m + 1>`. So *Keep*,
- * *Discard*, the person's own edit and the person's undo each close it. A set closed and still shown is taken as kept as the new one
- * shows. The set is the conversation's, never the pair's.
+ * *Discard*, the person's own edit, their undo and another conversation's change each close it. A set closed and neither kept, discarded
+ * nor undone waits along with the new one (conversation/waiting). The set is the conversation's, never the pair's.
  */
 function actIn(ws: Ws, id: number, make: () => import("./change").Changed): import("./change").Changed {
   let open = ws.sets.get(id);
   const h = ws.doc.history();
-  const isOpen = !!open && ws.store.getState().talking[id]?.changed === open.key && h.undoBy === OUTSIDE_BY && h.undoDepth === open.depth;
+  const isOpen = !!open && ws.store.getState().talking[id]?.changed === open.set.madeSoFar().changed && h.undoBy === OUTSIDE_BY && h.undoDepth === open.depth;
   if (!open || !isOpen) {
     const m = (ws.counted.get(id) ?? 0) + 1;
     ws.counted.set(id, m);
     const key = `conversation:${id}:outside:${m}`;
-    open = { key, set: changeSetOf(ws.doc, key, OUTSIDE_BY, (soFar) => talk(ws, id, { changed: key, ...shownOf(soFar), runsAgain: undefined })), depth: -1 };
+    open = { key, set: changeSetOf(ws.doc, key, OUTSIDE_BY, (soFar, began) => talk(ws, id, { ...changedOver(ws.doc, ws.store.getState().talking[id], soFar, began), changed: soFar.changed, runsAgain: undefined })), depth: -1 };
     ws.sets.set(id, open);
   }
   const out = open.set.act(make);
@@ -538,7 +555,7 @@ export const GREETING = [
   "These tools work in one conversation on a page in Meno, the chemistry drawing program: the one the person joined this chat to.",
   "A conversation works inside its frame on the page or, where the person made it so, over the whole page; join's answer says which.",
   'To join, the person presses "Join a session" on a conversation in Meno and gives you its code; call join with it.',
-  'join answers with a key: give it as "key" in every later call. A helper working for this chat may use its key.',
+  'join answers with a key: give it as "key" in every later call. It is for this chat\'s own calls and is not to be told to the person; a helper working for this chat may use it.',
   "Never guess a code or a key. You cannot choose or change the conversation yourself.",
   ...TOLD_REST,
 ].join(" ");
@@ -599,6 +616,13 @@ export async function entranceCommand(): Promise<{ bridge: string; root: string 
   return { bridge: String(got.bridge), root: String(got.root) };
 }
 
+/** The command as *Copy the command* gives it, its Python set up first: nothing asked where uv and Python are here already, from another plugin's environment - nothing is downloaded then - and asked as ever where they are not. */
+export async function commandToCopy(plugin: PythonPlugin): Promise<string> {
+  const python = await ensurePyEnv(plugin.profile, { fromHere: true });
+  const { bridge, root } = await entranceCommand();
+  return commandLine(python, bridge, root);
+}
+
 /** The last part of a folder's path. */
 const lastPart = (folder: string) => folder.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
 
@@ -613,6 +637,9 @@ export function joinedLine(s: Extract<Outside, { kind: "joined" }>): string {
 
 /** How present a conversation's ask field is, the card's and the column's: away while a session outside Meno is joined there - nothing typed in it is asked then, and its tab says it is joined - there otherwise, a code waiting too. */
 export const askFieldShown = (s: Outside | undefined): 0 | 1 => (s?.kind === "joined" ? 0 : 1);
+
+/** What the column says of a conversation no model plugin is there for, where a session can be joined: the two ways to begin. */
+export const TO_BEGIN = "To begin, join a session below, or add a model plugin in Settings, Plugins.";
 
 /** What the scope gives a session, as the row and Settings say it under the joined line. */
 export const SCOPE_LINE = { frame: "Works inside this frame.", page: "Works over the whole page." } as const;

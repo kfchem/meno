@@ -9,32 +9,38 @@
  * entry still, what was worked out at another structure or state never
  * carried. Each says what it did; nothing it does not pass on goes unsaid.
  */
-import { geometryKey, type Entry } from "../../../../lib/entry";
+import type { Entry } from "../../../../lib/entry";
 import { tag } from "../../../../lib/nodes/tag";
 import { merge } from "../../../../lib/nodes/merge";
-import { matchedOn, valuesOn } from "../../../../lib/nodes/match";
+import { matchedOn, noneHasSaid, valuesOn } from "../../../../lib/nodes/match";
 import { rebonded } from "../../../../lib/steps/rebond";
-import { structureKey } from "../../../../lib/steps/restructure";
 import { constitutionOf } from "../../../../lib/nodes/group";
+import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { identityAsked, identityKnown } from "../chem/identityOff";
 import { atomsFromOne, comparedBonding, matchingReference, type CompareOptions } from "../../../../lib/steps/compareBonding";
 import { combined } from "../../../../lib/steps/combine";
 import { measured, measurementName, measurementsTyped } from "../../../../lib/steps/measure";
 import { speciesNeeds, speciesTyped, withSpecies } from "../../../../lib/steps/species";
-import { keyNow, NONE_FOUND, NUMBERING, restraintRows, restraintsTable, torsionRowsFromReference, torsionRowsTyped, torsionsUnlike, torsionUnlikeText, type NothingRow, type RestraintRow } from "../../../../lib/steps/restraints";
+import { NONE_FOUND, restraintRows, restraintsTable, torsionRowsFromReference, torsionRowsTyped, torsionsUnlike, torsionUnlikeText, type NothingRow, type RestraintRow } from "../../../../lib/steps/restraints";
 import type { OptionValues } from "../../../../lib/options";
 import { atomMapNeeds, compareTorsionsNeeds, FLOOR_REFUSED, kindInfo, ONE_EXIT, REACH_REFUSED, restraintsTyped, torsionsRead } from "./kinds";
 import { boundValue, type Bound } from "../../../../lib/boundOptions";
 import { bondChangesTable, CHANGE, CHANGE_WORDS, MAPPED_ENTRY, renumberedEntry } from "../../../../lib/steps/reaction";
 import { MODE_NAMES, modeOnAtomsEntry } from "../../../../lib/steps/modeOnAtoms";
+import { inOneOrder, type Placed } from "../../../../lib/chem/atomOrder";
 import { mapOnto, type BondChangeRow } from "../../../../lib/chem/reactionMap";
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { atomsOfRows, type Table } from "../../../../lib/table";
 import { displacedEntry } from "../../../../lib/steps/vibrations";
-import { CALC_CARRIED, calcRenumbered, compoundLetter, entryOfSet, entryState, FINISHED, keptRenumbered, numberingKey, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
-import { convergedOf } from "./converged";
-import { ATOM_MAP_PAIR, matchesOf } from "./pairs";
+import { NEW_GEOMETRY } from "./copies";
+import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, toldTogether, type SetEntry } from "./entries";
+import { countMatched, entryPlaced, entryRenumbered, matchedSaid, noneMatched, numberedAnew, orderedLike } from "./renumbered";
+import { asks, MAPS, nothingAsked, SEVERAL } from "./asked";
+import { mapsAsked, matchesAsked, oneMatchAsked, waitSaid, type Asking, type LeftAsked, type MapsNow, type MatchedNow } from "./matchAsked";
+import { ATOM_MAP_PAIR, MAP_CHOSEN, MATCH_CHOSEN, matchChosen, matchesOf } from "./pairs";
+
+export { MAP_CHOSEN, MATCH_CHOSEN };
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
 
@@ -178,6 +184,8 @@ export const withSaid = (e: SetEntry, name: string, value: string): SetEntry => 
 const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
 /** Why an entry was set aside, as the steps of two inputs write it on it (`set_aside`): to read in its set's table, and to filter on. */
 export const SET_ASIDE = "set_aside";
+/** `e` with which entry it was matched with written on it, where that was chosen (workflow/pairs `matchChosen`). */
+const withChosen = (e: SetEntry, m: MatchedNow | undefined, others: readonly SetEntry[]): SetEntry => (m && "index" in m ? matchChosen(e, others[m.index], m.chosen) : e);
 /** How an entry is bonded against its reference, as *Compare bonding* writes it on one that is not the same: its differences, or why it was not compared. */
 export const BONDING = "bonding";
 
@@ -191,7 +199,8 @@ export function mergedSet(first: readonly SetEntry[], second: readonly SetEntry[
   const name = property.trim();
   if (keep === "one" && !name) return { ok: false, said: "Name the property to keep one of each" };
   const past = first.reduce((n, e) => Math.max(n, e.compound + 1), 0);
-  const all = [...first, ...second.map((e) => ({ ...e, compound: e.compound + past }))];
+  // (one compound's conformers in both: each told from the lowest of the two - entries `toldTogether`)
+  const all = toldTogether([...first, ...second.map((e) => ({ ...e, compound: e.compound + past }))]);
   const asEntry = (i: number) => entryOfSet(all[i], String(i));
   const out = merge(
     [first.map((_, i) => asEntry(i)), second.map((_, k) => asEntry(first.length + k))],
@@ -209,9 +218,14 @@ export function mergedSet(first: readonly SetEntry[], second: readonly SetEntry[
 /**
  * A bonding entry's structure as its key (lib/steps/restructure `structureKey`), each re-bonded entry's that takes its bonds, as
  * the drawing thread may read it: known - asked first (`rebondKeysAsked`) - or small enough to work out here (chem/identityOff
- * `identityKnown`); else worked out here all the same, as where a caller could not ask first.
+ * `identityKnown`); else none, never worked out here all the same.
  */
-const rebondKey = (e: Entry): string => identityKnown(constitutionOf(e), "constitution", rebondInPlaceMost(e))?.text ?? structureKey(e);
+const rebondKey = (e: Entry): string | undefined => {
+  const found = identityKnown(constitutionOf(e), "constitution", rebondInPlaceMost(e));
+  return found?.late ? undefined : found?.text;
+};
+/** Why a geometry is not re-bonded onto an entry whose structure's key did not come. */
+const NO_KEY = "its structure was not worked out in time";
 
 /**
  * The most atoms a bonding entry not yet known may have for its key to be worked out on the drawing thread: a constitution's key
@@ -225,28 +239,29 @@ export const REBOND_IN_PLACE_MOST = 35;
  * metal (lib/chem/perception/elements `metal`). What a key costs is not its count of atoms: it is the like atoms it must tell
  * apart, and a metal with four or six like ligands round it, well under that size, took two or three frames where organic
  * structures as symmetric and as large took far under one. So an entry with a metal is always asked of the worker, and its short
- * wait shows nothing (`REBOND_WORKING_AFTER_MS`). The size of the largest set of like atoms was weighed too: it is itself the
+ * wait shows nothing (`ASK_WORKING_AFTER_MS`). The size of the largest set of like atoms was weighed too: it is itself the
  * work the key does, so it cannot be had cheaply before it.
  */
 export const rebondInPlaceMost = (e: Pick<Entry, "structure">): number => (e.structure.atoms.some((a) => metal.has(a.el)) ? 0 : REBOND_IN_PLACE_MOST);
 
 /**
- * How long Re-bond waits on its keys before it is shown working: as long as a copy is made before "Copying…" is shown
+ * How long a step waits on what it asks before it runs - Re-bond on its keys,
+ * As conformers on which stereoisomer each entry is - before it is shown working: as long as a copy is made before "Copying…" is shown
  * (clipboardActions `COPYING_SHOWN_AFTER_MS`), Meno's wait before it says a short piece of work is under way - so that one
  * done sooner flashes nothing.
  */
-export const REBOND_WORKING_AFTER_MS = 250;
+export const ASK_WORKING_AFTER_MS = 250;
 
 /**
  * Each of `bonding`'s structures as its key (`rebondKey`) asked off the drawing thread (chem/identityOff `identityAsked`) - a large
  * structure's, a metal's with its phosphines, taking long - `answered` told as each lands: for a caller that may wait before it
- * re-bonds onto them (`rebondedSet`). What cannot be asked is worked out as it is read.
+ * re-bonds onto them (`rebondedSet`). Left where `signal` aborts: a key nobody waits for is not worked out to its end.
  */
-export function rebondKeysAsked(bonding: readonly SetEntry[], answered?: (done: number) => void): Promise<void> {
+export function rebondKeysAsked(bonding: readonly SetEntry[], answered?: (done: number) => void, signal?: AbortSignal): Promise<void> {
   let done = 0;
   return Promise.all(
     bonding.map((e, i) =>
-      identityAsked(constitutionOf(entryOfSet(e, String(i))), "constitution")
+      identityAsked(constitutionOf(entryOfSet(e, String(i))), "constitution", signal)
         .catch(() => undefined)
         .then(() => answered?.(++done)),
     ),
@@ -269,7 +284,7 @@ export const rebondKeysKnown = (bonding: readonly SetEntry[]): boolean =>
  * Re-bonded entries are grouped by the geometry's compound and the bonding
  * entry, each group a compound of its own.
  */
-export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly SetEntry[], holds: Holds3D, pairs: "each" | "property", property: string): Outcome3D {
+export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly SetEntry[], holds: Holds3D, pairs: "each" | "property", property: string, asking?: Asking): Outcome3D {
   const name = property.trim();
   if (pairs === "property" && !name) return { ok: false, said: "Name the property to pair them on" };
   const gs = geometry.map((e, i) => entryOfSet(e, String(i)));
@@ -277,28 +292,38 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
   // (each re-bonded without where it stood and how it ended - its number, state, failure - which are of the set it came from,
   //  and which Meno gives the re-bonded entry anew: none of them a value of a structure to mark. Its group names the new one)
   const bare = (e: Entry): Entry => {
-    const { number: _n, state: _s, failure: _f, ...properties } = e.properties;
+    // (nor what a calculation changed of the bonds it had: it is given others)
+    const { number: _n, state: _s, failure: _f, [BONDS_CHANGED]: _b, ...properties } = e.properties;
     return { ...e, properties };
   };
   // (the pairs: each with each, or each geometry with the one bonding entry of its value)
-  const matched = pairs === "property" ? matchedOn(gs, bs, name, "Bonding") : null;
+  const { matched, left } = pairs === "property" ? matchesAsked(matchedOn(gs, bs, name, "Bonding"), geometry, bonding, asking) : { matched: null };
   // (each bonding entry's key read once, however many geometries take its bonds)
-  const keys = new Map<number, string>();
-  const keyOf = (k: number): string => keys.get(k) ?? keys.set(k, rebondKey(bs[k])).get(k)!;
+  const keys = new Map<number, string | undefined>();
+  const keyOf = (k: number): string | undefined => {
+    if (!keys.has(k)) keys.set(k, rebondKey(bs[k]));
+    return keys.get(k);
+  };
   const kept: SetEntry[] = [];
   const aside: SetEntry[] = [];
   const notes = new Set<string>();
   const groups = new Map<string, { compound: number; count: number }>();
   geometry.forEach((g, i) => {
-    const onto = matched ? ("index" in matched[i] ? [matched[i].index] : []) : bonding.map((_, k) => k);
-    if (matched && "why" in matched[i]) {
-      aside.push(withSaid(g, SET_ASIDE, `not paired: ${matched[i].why}`));
+    const m = matched?.[i];
+    const onto = m ? ("index" in m ? [m.index] : []) : bonding.map((_, k) => k);
+    if (m && "why" in m) {
+      aside.push(withSaid(g, SET_ASIDE, `not paired: ${m.why}`));
       return;
     }
     for (const k of onto) {
-      const r = rebonded(bare(gs[i]), bare(bs[k]), `${i}:${k}`, () => keyOf(k));
-      if ("failed" in r) {
-        aside.push(withSaid(g, SET_ASIDE, `onto ${named(bonding[k])}: ${r.failed}`));
+      let keyed = true;
+      const r = rebonded(bare(gs[i]), bare(bs[k]), `${i}:${k}`, () => {
+        const key = keyOf(k);
+        keyed = key != null;
+        return key ?? "";
+      });
+      if ("failed" in r || !keyed) {
+        aside.push(withSaid(g, SET_ASIDE, `onto ${named(bonding[k])}: ${"failed" in r ? r.failed : NO_KEY}`));
         continue;
       }
       r.said.forEach((n) => notes.add(n));
@@ -307,12 +332,14 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
       group.count += 1;
       groups.set(key, group);
       const made = setEntryOfEntry(r.entry, { compound: group.compound, number: group.count });
-      if (made) kept.push(made);
+      if (made) kept.push(withChosen(made, m, bonding));
     }
   });
   const line = [`${plural(kept.length, "entry", "entries")} re-bonded${pairs === "property" ? `, paired on ${name}` : ", each with each"}`];
-  if (aside.length) line.push(`${aside.length} not re-bonded`);
-  return { ok: true, holds, kept, aside, said: [line.join(" \u00b7 "), ...notes].join(". ") };
+  const none = pairs === "property" ? noneHasSaid([{ called: "Geometry", entries: gs }, { called: "Bonding", entries: bs }], name) : null;
+  if (aside.length) line.push(`${aside.length} not re-bonded${none ? `: ${none}` : ""}`);
+  line.push(...waitSaid(matched));
+  return { ok: true, holds, kept, aside, said: [line.join(" \u00b7 "), ...notes].join(". "), ...(left ? { left } : {}) };
 }
 
 /** *Compare bonding*'s options as its card gives them: against which reference, what it writes of the match, what it compares, and what it passes over. */
@@ -342,7 +369,7 @@ export type CompareStep = {
  * compared (another numbering, frames, no reference to pair with), counted
  * apart.
  */
-export function comparedSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, o: CompareStep): Outcome3D {
+export function comparedSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, o: CompareStep, asking?: Asking): Outcome3D {
   const atoms = atomsFromOne(o.atoms);
   if ("why" in atoms) return { ok: false, said: atoms.why };
   const elements = o.elements.split(/[\s,]+/).filter(Boolean);
@@ -363,13 +390,18 @@ export function comparedSet(entries: readonly SetEntry[], references: readonly S
   };
   // (paired on a property, with more than one reference: how many came out the same for each - a reference none did said as none)
   let each: string | null = null;
+  let left: LeftAsked | undefined;
+  let waits: string[] = [];
   if (o.reference === "property") {
     const name = o.property.trim();
-    const matched = matchedOn(es, rs, name, "Reference");
+    const { matched, left: asked } = matchesAsked(matchedOn(es, rs, name, "Reference"), entries, references, asking);
+    [left, waits] = [asked, waitSaid(matched)];
     const sameFor = rs.map(() => 0);
-    entries.forEach((e, i) => {
+    entries.forEach((was, i) => {
       const m = matched[i];
-      if ("why" in m) return unpaired(e, m.why);
+      if ("waits" in m) return;
+      if ("why" in m) return unpaired(was, m.why);
+      const e = withChosen(was, m, references);
       const r = comparedBonding(es[i], rs[m.index], options);
       if ("failed" in r) return unpaired(e, r.failed);
       if (r.same) {
@@ -401,8 +433,9 @@ export function comparedSet(entries: readonly SetEntry[], references: readonly S
       different(withSaid(e, writes, "none"), one && !one.same ? `different: ${one.differences.join(" ")}` : `bonded as none of the ${rs.length} references`);
     });
   }
-  const line = [`${kept.length} same`, `${aside.length - notCompared} different`, ...(notCompared ? [`${notCompared} not compared`] : []), ...(each ? [each] : [])];
-  return { ok: true, holds, kept, aside, said: line.join(" \u00b7 ") };
+  const none = o.reference === "property" ? noneHasSaid([{ called: "Molecules", entries: es }, { called: "Reference", entries: rs }], o.property.trim()) : null;
+  const line = [`${kept.length} same`, `${aside.length - notCompared} different`, ...(notCompared ? [`${notCompared} not compared${none ? `: ${none}` : ""}`] : []), ...waits, ...(each && !none ? [each] : [])];
+  return { ok: true, holds, kept, aside, said: line.join(" \u00b7 "), ...(left ? { left } : {}) };
 }
 
 
@@ -463,9 +496,9 @@ export function restrainedSet(entries: readonly SetEntry[], holds: Holds3D, v: O
 }
 
 /** Each entry's reference among `references`, as the step's *Against* says: the one there is, or the one with the same value of a property - or why not. */
-function referencesOf(es: readonly Entry[], rs: readonly Entry[], property?: string): ({ index: number } | { why: string })[] | { why: string } {
+function referencesOf(es: readonly Entry[], rs: readonly Entry[], property?: string): ReturnType<typeof matchedOn> | { why: string } {
   // (a match's why as a why of its own, as Failed says it: begun with a capital)
-  if (property) return matchedOn(es, rs, property, "Reference").map((m) => ("why" in m ? { why: m.why.charAt(0).toUpperCase() + m.why.slice(1) } : m));
+  if (property) return matchedOn(es, rs, property, "Reference").map((m) => ("why" in m ? { ...m, why: m.why.charAt(0).toUpperCase() + m.why.slice(1) } : m));
   if (rs.length !== 1) return { why: `Against the one reference, but ${rs.length} came into Reference: match them on a property` };
   return es.map(() => ({ index: 0 }));
 }
@@ -488,9 +521,12 @@ function strengthOf(e: Entry, name: string): { strength: number } | { why: strin
  * reference's double bonds unlike here - at 180° where trans there, or at
  * the reference's own angle. Each held by its strength, or exactly. One it
  * cannot make rows for - no ID, an ID another has too, no reference, three
- * atoms on a line - out of *Failed*, saying why.
+ * atoms on a line - out of *Failed*, saying why. `asking`, of a step that
+ * asks which of several references is meant (workflow/matchAsked): one that
+ * waits has no rows and is in no exit, and one refused for another reason
+ * is not asked about.
  */
-export function torsionsSet(entries: readonly SetEntry[], references: readonly SetEntry[] | null, holds: Holds3D, v: OptionValues, bound?: Bound): Outcome3D {
+export function torsionsSet(entries: readonly SetEntry[], references: readonly SetEntry[] | null, holds: Holds3D, v: OptionValues, bound?: Bound, asking?: Asking): Outcome3D {
   const r = torsionsRead(v, bound);
   if ("why" in r) return { ok: false, said: r.why };
   if ("from" in r && !references) return { ok: false, said: "Nothing comes into Reference: wire the reference, or type the torsions" };
@@ -506,13 +542,20 @@ export function torsionsSet(entries: readonly SetEntry[], references: readonly S
   let none = 0;
   let notHeld = 0;
   const nothing: NothingRow[] = [];
+  const left = asking && nothingAsked();
+  let waits = 0;
+  let chosen = 0;
   entries.forEach((e, i) => {
     const refuse = (why: string) => aside.push({ ...e, failed: { kind: "refused", why } });
     const id = ids[i];
     if (id == null) return refuse(`It has no ${r.on} to make its rows for: give it one (Tag)`);
     if (shared.has(id)) return refuse(`Its ${r.on}, ${id}, is another entry's here too: rows made for it would be both's`);
-    const m = matched[i];
+    const found = matched[i];
+    const held = !("strengthFrom" in r.hold) || "strength" in strengthOf(es[i], r.hold.strengthFrom);
+    const m: MatchedNow = asking && left && references && held && "why" in found && found.found ? oneMatchAsked({ why: found.why, found: found.found }, [e], references, asking, left) : found;
+    if ("waits" in m) return void waits++;
     if ("why" in m) return refuse(m.why);
+    if (m.chosen) chosen++;
     // (its strength taken from its own property, where the step's is: lib/boundOptions - one it cannot take refused, saying why)
     const hold = "strengthFrom" in r.hold ? strengthOf(es[i], r.hold.strengthFrom) : r.hold;
     if ("why" in hold) return refuse(hold.why);
@@ -526,15 +569,18 @@ export function torsionsSet(entries: readonly SetEntry[], references: readonly S
     }
     for (const x of made.rows) rows.push({ ...x, for: id, on: r.on, numbering: numberingOf(e) });
   });
-  const made = entries.length - aside.length;
+  const made = entries.length - aside.length - waits;
   const said = [`${plural(rows.length, "row")} for ${plural(made, "entry", "entries")}`];
   // (one given no row - its torsions all as the reference's, or, at 180°, unlike only across a double bond cis there, not held:
   //  none to hold - said; a step holding these refuses it, as one no row is for)
   if (none) said.push(`${plural(none, "entry", "entries")} with none to hold`);
   // (a double bond with no trans torsion in its reference, unlike here: 180° where trans cannot hold it - said, with what can)
   if (notHeld) said.push(`${plural(notHeld, "entry", "entries")} with a double bond cis in the reference not held: choose Held at: the reference's own angle`);
+  // (no entry comes out to say it on: how many are held as a reference that was chosen for them)
+  if (chosen) said.push(`${plural(chosen, "entry", "entries")} against the reference chosen for ${chosen === 1 ? "it" : "them"}`);
   if (aside.length) said.push(`${aside.length} failed`);
-  return { ok: true, holds, kept: [], aside, said: said.join(" \u00b7 "), tables: { [ONE_EXIT]: restraintsTable(rows, nothing) } };
+  if (waits) said.push(`${waits} to answer`);
+  return { ok: true, holds, kept: [], aside, said: said.join(" \u00b7 "), tables: { [ONE_EXIT]: restraintsTable(rows, nothing) }, ...(left ? { left } : {}) };
 }
 
 /** The properties *Compare torsions* writes on each entry: how many torsions are unlike its reference's, and which. */
@@ -549,19 +595,22 @@ export const TORSIONS_UNLIKE = "torsions unlike";
  * 2026-10-27: Meno writes the count, the chemist filters). Every entry
  * passes on; one it cannot set against a reference out of *Failed*.
  */
-export function comparedTorsionsSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, v: OptionValues): Outcome3D {
+export function comparedTorsionsSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, v: OptionValues, asking?: Asking): Outcome3D {
   const needs = compareTorsionsNeeds(v);
   if (needs) return { ok: false, said: needs };
   const es = entries.map((e, i) => entryOfSet(e, String(i)));
   const rs = references.map((e, i) => entryOfSet(e, String(i)));
-  const matched = referencesOf(es, rs, v.reference === "property" ? String(v.property).trim() : undefined);
-  if (!Array.isArray(matched)) return { ok: false, said: matched.why };
+  const found = referencesOf(es, rs, v.reference === "property" ? String(v.property).trim() : undefined);
+  if (!Array.isArray(found)) return { ok: false, said: found.why };
+  const { matched, left } = matchesAsked(found, entries, references, asking);
   const kept: SetEntry[] = [];
   const aside: SetEntry[] = [];
   let unlike = 0;
   let cisOnly = 0;
-  entries.forEach((e, i) => {
+  entries.forEach((was, i) => {
     const m = matched[i];
+    if ("waits" in m) return;
+    const e = withChosen(was, m, references);
     const u = "why" in m ? { failed: m.why } : torsionsUnlike(es[i], rs[m.index]);
     if ("failed" in u) return aside.push({ ...e, failed: { kind: "refused", why: u.failed } });
     if (u.unlike.length) unlike++;
@@ -573,7 +622,8 @@ export function comparedTorsionsSet(entries: readonly SetEntry[], references: re
   // (a reference's double bond with no trans torsion, checked by its cis ones: said, never passed over)
   if (cisOnly) line.push(`${plural(cisOnly, "entry", "entries")} checked by a cis torsion where the reference has no trans one`);
   if (aside.length) line.push(`${aside.length} failed`);
-  return { ok: true, holds, kept, aside, said: line.join(" \u00b7 ") };
+  line.push(...waitSaid(matched));
+  return { ok: true, holds, kept, aside, said: line.join(" \u00b7 "), ...(left ? { left } : {}) };
 }
 
 /** A step's entry as the atom mapper reads a structure: its atoms where its places are, its bonds. */
@@ -601,8 +651,11 @@ const chargeIn = (e: SetEntry): number => entryOfSet(e, "").species?.charge ?? 0
  * `aside`: each of its entries. `sides` is how many sides *Molecules* made,
  * mapped or not. A side whose total charge is not its reference side's is
  * not mapped: its reference is what it is mapped onto, one system to one.
+ * `asking`, of a step that asks which of several references a side matches
+ * is meant (workflow/matchAsked): one that waits is in none of them, nor in
+ * `sides`; one answered is said in `chosen`, by its entries.
  */
-export function atomMapPlan(entries: readonly SetEntry[], references: readonly SetEntry[], v: OptionValues): { groups: AtomMapGroup[]; aside: { entry: number; why: string }[]; sides: number } | { refused: string } {
+export function atomMapPlan(entries: readonly SetEntry[], references: readonly SetEntry[], v: OptionValues, asking?: Asking): { groups: AtomMapGroup[]; aside: { entry: number; why: string }[]; sides: number; waits: number; chosen: Map<number[], { onto: number; by: string }>; left?: LeftAsked } | { refused: string } {
   const needs = atomMapNeeds(v);
   if (needs) return { refused: needs };
   const together = { entries: v.moleculesAre === "together", reference: v.referenceIs === "together" };
@@ -614,7 +667,7 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
   const eachOf = (n: number) => Array.from({ length: n }, (_, i) => [i]);
   const allOf = (n: number) => (n ? [Array.from({ length: n }, (_, i) => i)] : []);
   // (a side: its entries, by place in *Molecules*, and the reference side it goes onto - by place in the reference's sides - or why it goes onto none)
-  type Side = { entries: number[]; to: { ref: number } | { why: string } };
+  type Side = { entries: number[]; to: { ref: number } | { why: string; found?: number[] } };
   let refSides: number[][];
   let sides: Side[];
   if (by === "property") {
@@ -643,7 +696,8 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
       if (found.length === 1) return { entries: x.entries, to: { ref: found[0] } };
       const plain = !together.entries && !together.reference;
       const why = found.length ? `${found.length} entries of Reference have its ${name}, ${x.said}` : plain ? `no entry of Reference has its ${name}, ${x.said}` : `no reference with ${name} = ${x.said}`;
-      return { entries: x.entries, to: { why: `not paired: ${why}` } };
+      // (several sides of the reference have one value only where each is an entry of its own)
+      return { entries: x.entries, to: { why, found } };
     });
   } else {
     refSides = together.reference ? allOf(references.length) : eachOf(references.length);
@@ -660,7 +714,11 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
   }
   const groups = new Map<number, number[][]>();
   const aside: { entry: number; why: string }[] = [];
-  for (const { entries: side, to } of sides) {
+  const left = asking && nothingAsked();
+  const chosen = new Map<number[], { onto: number; by: string }>();
+  let waits = 0;
+  for (const { entries: side, to: before } of sides) {
+    let to = before;
     const said = (why: string) => side.forEach((entry) => aside.push({ entry, why }));
     const unfinished = side.find((i) => entryState(entries[i]) !== FINISHED);
     if (unfinished != null) {
@@ -671,6 +729,16 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
     if (bare != null) {
       said(`${side.length > 1 ? `${named(entries[bare])} has` : "it has"} no hydrogens: every atom must map, hydrogens included`);
       continue;
+    }
+    if ("why" in to && to.found) {
+      const { why, found } = to;
+      const m: MatchedNow = asking && left && found.length > 1 && asks("atom-map", v, SEVERAL) ? oneMatchAsked({ why, found: found.map((k) => refSides[k][0]) }, side.map((i) => entries[i]), references, asking, left) : { why };
+      if ("waits" in m) {
+        waits++;
+        continue;
+      }
+      if ("index" in m && m.chosen) chosen.set(side, { onto: m.index, by: m.chosen });
+      to = "why" in m ? { why: `not paired: ${m.why}` } : { ref: refSides.findIndex((r) => r[0] === m.index) };
     }
     if ("why" in to) {
       said(to.why);
@@ -689,7 +757,7 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
     }
     groups.set(to.ref, [...(groups.get(to.ref) ?? []), side]);
   }
-  return { groups: [...groups].map(([k, ss]) => ({ reference: refSides[k], sides: ss })), aside, sides: sides.length };
+  return { groups: [...groups].map(([k, ss]) => ({ reference: refSides[k], sides: ss })), aside, sides: sides.length - waits, waits, chosen, ...(left ? { left } : {}) };
 }
 
 /**
@@ -714,32 +782,53 @@ export function atomMapPlan(entries: readonly SetEntry[], references: readonly S
  * one, in the places the map set them in, carrying none of their own
  * values.
  * `mapped`, where the mapping was worked out already (in a worker): for each
- * of `atomMapPlan`'s groups, its sides mapped, in order.
+ * of `atomMapPlan`'s groups, its sides mapped, in order - by every map,
+ * unless the first alone is wanted. Set to ask which of several maps is
+ * taken (workflow/matchAsked `mapsAsked`), a side that waits is in no exit
+ * and is not counted among those mapped or not.
  */
-export function atomMapSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, v: OptionValues, mapped?: readonly EntriesMapped[]): Outcome3D {
-  const plan = atomMapPlan(entries, references, v);
+export function atomMapSet(entries: readonly SetEntry[], references: readonly SetEntry[], holds: Holds3D, v: OptionValues, mapped?: readonly EntriesMapped[], asking?: Asking): Outcome3D {
+  const plan = atomMapPlan(entries, references, v, asking);
   if ("refused" in plan) return { ok: false, said: plan.refused };
-  const every = v.maps === "every";
+  const every = v.maps === "every" || v.maps === "ask";
+  const picks = asking && plan.left && asks("atom-map", v, MAPS) ? { asking, left: plan.left } : undefined;
   const bonds = v.bonds === "same" ? "same" : "change";
   // (a mapped side as its rows and it name it: its entries' names or places - and its map, where every map is given; two of one name told apart by their places)
   const base = entries.map((e) => e.name ?? named(e));
   const nameOf = (i: number) => (base.filter((b) => b === base[i]).length > 1 ? `${base[i]} (${named(entries[i])})` : base[i]);
-  const sideKey = (side: readonly number[], map: number) => `${side.map(nameOf).join(" + ")}${every ? `, map ${map + 1}` : ""}`;
+  const sideKey = (side: readonly number[], map: number | undefined) => `${side.map(nameOf).join(" + ")}${map != null ? `, map ${map + 1}` : ""}`;
   const kept: SetEntry[] = [];
   const asideWhy = new Map<number, string[]>();
   const why = (side: readonly number[], said: string) => side.forEach((i) => asideWhy.set(i, [...(asideWhy.get(i) ?? []), said]));
   plan.aside.forEach((a) => why([a.entry], a.why));
-  const done: { map: number; changes: BondChangeRow[]; side: number[] }[] = [];
+  const done: { map: number; changes: BondChangeRow[]; name: string }[] = [];
+  const waiting = new Set<number[]>();
+  // (every map of a side among others with one: a compound of its own, past them all)
+  const past = entries.reduce((n, e) => Math.max(n, e.compound + 1), 0);
   const mappedSides = new Set<number[]>();
   let replaced = 0;
   let calc = 0;
   let partsOwn = 0;
+  const matched = noneMatched();
+  // (the first mapped of each compound's conformers, one for each reference numbered otherwise: what the others are numbered as)
+  const firsts = new Map<number, NumberedAs[]>();
   plan.groups.forEach((g, k) => {
+    const reference = g.reference.length === 1 ? references[g.reference[0]] : undefined;
+    const asReference = reference && (!every || picks) ? { reference: k, entry: reference, order: orderedLike(reference), changes: [] } : undefined;
     const out = mapped?.[k] ?? mapOnto(g.reference.map((i) => moleculeOfEntry(references[i])), g.sides.map((side) => side.map((i) => moleculeOfEntry(entries[i]))), { bonds, every });
     for (const n of out.notMapped) why(g.sides[n.product], n.map != null && every ? `map ${n.map + 1}: ${n.reason}` : n.reason);
     const maps = new Map<number[], number>();
-    for (const m of out.mapped) {
-      const side = g.sides[m.product];
+    // (each map a side goes on by, which of several it is, and how many the side has: every one that was made, or as was answered)
+    const taken = !picks
+      ? out.mapped.map((m) => ({ m, side: g.sides[m.product], is: every ? m.map : undefined, many: every, text: undefined, chosen: undefined }))
+      : g.sides.flatMap((side, product) => {
+          const mine = out.mapped.filter((m) => m.product === product);
+          const now: MapsNow = mapsAsked(mine, side.map((i) => entries[i]), g.reference.map((i) => references[i]), picks.asking, picks.left);
+          if ("waits" in now) waiting.add(side);
+          if ("why" in now) why(side, now.why);
+          return "maps" in now ? now.maps.map(({ m, is, text }) => ({ m, side, is, many: now.maps.length > 1, text, chosen: now.chosen })) : [];
+        });
+    for (const { m, side, is, many, text, chosen } of taken) {
       const first = entries[side[0]];
       // (one entry, as it was; several, as one entry - its parts' own values none of its)
       const whole = side.length === 1 ? entryOfSet(first, String(side[0])) : combinedOf(side.map((i) => entries[i]));
@@ -749,84 +838,109 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
       }
       const r = renumberedEntry(whole, m.order, `${side.join("+")}:${m.map}`);
       if ("failed" in r) {
-        why(side, `${every ? `map ${m.map + 1}: ` : ""}${r.failed}`);
+        why(side, `${is != null ? `map ${is + 1}: ` : ""}${r.failed}`);
         continue;
       }
       // (several entries as one: in the places the map set them in, side by side)
       const placed = side.length === 1 ? r : { ...r, geometry: { kind: "3d" as const, xyz: m.molecule.atoms.flatMap((a) => [a.x, a.y, a.z]) } };
       // (its own place - every map of it, where every one is given, numbered on in its compound)
-      const number = every ? (maps.get(side) ?? 0) + 1 : first.number;
-      const e = setEntryOfEntry(placed, { compound: every ? side[0] : first.compound, number }, side.length === 1 ? first : undefined);
+      const number = many ? (maps.get(side) ?? 0) + 1 : first.number;
+      let e = setEntryOfEntry(placed, { compound: !many ? first.compound : picks ? past + side[0] : side[0], number }, side.length === 1 ? first : undefined);
       if (!e) continue;
+      // (a map is of one geometry, its equivalent atoms where it put them there. Those of a species' conformers are frames of one
+      //  molecule: the first of them as the reference has them, where no bond changes, and each other as the first - a CH2's
+      //  hydrogens, a ring's faces, the hydrogen a reaction moves - lib/chem/atomOrder)
+      // (asked which map: as one of them whose map makes the same reaction alone - and one chosen that is the first, as the card
+      //  numbered it)
+      const frames = holds === "conformers" && !many ? (firsts.get(first.compound) ?? []) : null;
+      const mine = entryPlaced(e);
+      const before = frames?.find((f) => f.text === text && (f.reference === k || inOneOrder(entryPlaced(f.entry), mine)));
+      const as = before ?? (m.changes.length || many ? undefined : asReference);
+      const again = as?.order(mine);
+      if (before && again && "why" in again) {
+        why(side, `Its atoms and those of its compound's first conformer mapped: which is which is not certain, ${again.why}`);
+        continue;
+      }
+      const other = again && "order" in again && again.order.some((j, at) => j !== at) ? again.order : null;
+      const order = other ? other.map((j) => m.order[j]) : m.order;
+      if (again) countMatched(matched, again);
+      if (other && side.length > 1) {
+        const parts = entryRenumbered(e, other, as!.entry);
+        if ("entry" in parts) e = parts.entry;
+      }
+      const changes = other ? as!.changes : m.changes;
       maps.set(side, number);
       mappedSides.add(side);
-      done.push({ map: m.map, changes: m.changes, side });
-      const moved = m.order.some((j, at) => j !== at);
+      done.push({ map: is ?? 0, changes, name: sideKey(side, is) });
+      const moved = order.some((j, at) => j !== at);
       let held = e;
+      if (side.length === 1 && !moved) held = { ...first, compound: e.compound, number: e.number };
       if (side.length === 1 && moved) {
-        // (renumbered, its energy and imaginary frequencies its geometry's, whatever its numbering: carried, and its thermochemistry
-        //  and vibrations as its own properties, renumbered with it; and what its energy is of - its calculation's program and
-        //  level, how it was made - with what else it keeps, renumbered: alike with its compound's conformers not renumbered, as
-        //  one molecule writes them, its energy in their list; its calculation's results renumbered, but those that cannot be and
-        //  the files they were read from. Where a run ended converged at its geometry, that too: the same places, renumbered - the
-        //  atoms it held with them)
-        const carried = Object.fromEntries(CALC_CARRIED.flatMap((key) => (r.properties[key] ? [[key, r.properties[key]]] : [])));
-        const now = new Array<number>(m.order.length);
-        m.order.forEach((j, at) => (now[j] = at));
-        const converged = convergedOf(first);
-        const ran = first.calc ? calcRenumbered(first.calc, m.order) : undefined;
-        const bondAt = new Map(e.bonds.map((b, i) => [`${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}`, i]));
-        const bondNow = first.bonds.map((b) => bondAt.get(`${Math.min(now[b.a1], now[b.a2])}-${Math.max(now[b.a1], now[b.a2])}`) ?? -1);
-        held = {
-          ...e,
-          properties: { ...e.properties, ...carried },
-          ...(first.energy != null ? { energy: first.energy } : {}),
-          ...(first.imaginary ? { imaginary: [...first.imaginary] } : {}),
-          ...(ran ? { calc: ran.calc } : {}),
-          ...(first.keep ? { keep: keptRenumbered(first.keep, m.order, now, bondNow) } : {}),
-          ...(converged ? { converged: { ...converged, geometry: geometryKey(e.xyz), ...(converged.held ? { held: converged.held.map((a) => now[a]) } : {}) } } : {}),
-        };
-        if (ran?.leftBehind) calc++;
+        // (renumbered, all it held is its geometry's, whatever its numbering: carried, what names atoms by number renumbered with
+        //  it - so that it stays alike with its compound's conformers not renumbered, its energy in their list - but the
+        //  results that cannot be, and the files they were read from: ./renumbered)
+        const now = entryRenumbered(first, order, other ? as!.entry : undefined);
+        if ("entry" in now) {
+          held = { ...now.entry, compound: e.compound, number: e.number };
+          if (now.leftBehind) calc++;
+        }
       }
       if (side.length > 1 && side.some((i) => entries[i].energy != null || entries[i].calc || Object.keys(entries[i].properties ?? {}).length)) partsOwn++;
       if (side.length === 1 && first.properties?.[MAPPED_ENTRY]) replaced++;
       // (numbered anew - its atoms in another order, or several made one: said in a label that rides on, each such map after the
       //  last, so that a restraint made in the numbering it had is never held on what are now other atoms - lib/steps NUMBERING)
       if (moved || side.length > 1) held = numberedAnew(held, first, g.reference.map((i) => references[i]));
-      kept.push(withSaid(held, MAPPED_ENTRY, sideKey(side, m.map)));
+      if (frames && !before) firsts.set(first.compound, [...frames, { reference: k, entry: held, order: orderedLike(held), changes, ...(text != null ? { text } : {}) }]);
+      const matchedWith = plan.chosen.get(side);
+      if (matchedWith) held = matchChosen(held, references[matchedWith.onto], matchedWith.by);
+      if (chosen) held = withSaid(held, MAP_CHOSEN, `map ${is! + 1} of ${chosen.of}, ${chosen.by}`);
+      kept.push(withSaid(held, MAPPED_ENTRY, sideKey(side, is)));
     }
   });
   // (a side of which no map went through, aside with why - each map's that did not, said on it - each entry of it as it came)
   const allSides = plan.groups.flatMap((g) => g.sides);
-  const unmapped = allSides.filter((side) => !mappedSides.has(side)).flat();
+  const unmapped = allSides.filter((side) => !mappedSides.has(side) && !waiting.has(side)).flat();
   const asideEntries = [...new Set([...plan.aside.map((a) => a.entry), ...unmapped])].sort((p, q) => p - q);
   const aside = asideEntries.map((i) => withSaid(entries[i], SET_ASIDE, (asideWhy.get(i) ?? []).join(" ")));
-  const changes = bondChangesTable(done, (d) => sideKey(d.side, d.map));
-  const line = [`${mappedSides.size} of ${plan.sides} mapped`];
-  if (plan.sides > mappedSides.size) line.push(`${plan.sides - mappedSides.size} not mapped`);
+  const changes = bondChangesTable(done, (d) => d.name);
+  const sides = plan.sides - waiting.size;
+  const waits = plan.waits + waiting.size;
+  const line = [`${mappedSides.size} of ${sides} mapped`];
+  if (sides > mappedSides.size) line.push(`${sides - mappedSides.size} not mapped`);
+  if (waits) line.push(`${waits} to answer`);
   if (calc) line.push(`part of ${calc === 1 ? "its calculation" : "their calculations"} not carried`);
   if (partsOwn) line.push("the parts' own values not carried");
+  line.push(...matchedSaid(matched));
+  const apart = holds === "conformers" ? bondedAlike(kept) : { entries: kept, more: 0 };
+  if (apart.more) line.push(`${plural(apart.more, "compound")} more, for maps that bond or number the atoms otherwise`);
   if (replaced) line.push(`the ${MAPPED_ENTRY} ${replaced === 1 ? "an entry" : `${replaced} entries`} carried replaced`);
-  return { ok: true, holds, kept, aside, said: line.join(", "), tables: { changes } };
+  return { ok: true, holds, kept: apart.entries, aside, said: line.join(", "), tables: { changes }, ...(plan.left ? { left: plan.left } : {}) };
 }
 
+/** What a conformer's atoms are numbered as: an entry - a reference, or one mapped onto it - how another's are matched with its, and the bonds its map changed. */
+type NumberedAs = { reference: number; entry: SetEntry; order: ReturnType<typeof orderedLike>; changes: BondChangeRow[]; text?: string };
+
 /**
- * `e`, numbered anew by Atom map in `references`' numbering, with its
- * numbering said (lib/steps `NUMBERING`): the one it had (`was`'s) and,
- * after it, this one - the references by name and by the key of the
- * numbering they are in, so that two references of one compound number
- * alike, and two of different compounds never do. One reference's key is
- * the one its own numbering says now: numbered as a reference itself in a
- * reactant's numbering - a product's conformer as that product - an entry
- * is in the reactant's numbering too, atom for atom. Several together, the
- * key of their atoms and bonds. A label: it rides on as an ID does.
+ * The entries of a conformer set, a compound's those whose atoms are in one
+ * order and bonded alike (lib/chem/atomOrder `inOneOrder`) - the frames of
+ * one molecule, which has one list of atoms and one of bonds: the others of
+ * a compound - every map of one entry, each with bonds of its own; two
+ * conformers mapped onto two references numbered otherwise - compounds after
+ * the last, as many as they are of `more`.
  */
-function numberedAnew(e: SetEntry, was: SetEntry, references: readonly SetEntry[]): SetEntry {
-  const n = was.properties?.[NUMBERING];
-  const before = n?.status === "computed" && typeof n.value === "string" ? n.value : null;
-  const key = (references.length === 1 ? keyNow(numberingOf(references[0])) : null) ?? numberingKey(references);
-  const now = `as ${references.map((r) => r.name ?? named(r)).join(" + ")} (${key})`;
-  return { ...e, properties: { ...e.properties, [NUMBERING]: { value: before ? `${before}, then ${now}` : now, unit: "none", status: "computed", label: true } } };
+function bondedAlike(entries: readonly SetEntry[]): { entries: SetEntry[]; more: number } {
+  const groups = new Map<number, { compound: number; first: Placed }[]>();
+  const last = entries.reduce((n, e) => Math.max(n, e.compound), -1);
+  let more = 0;
+  const out = entries.map((e) => {
+    const alike = groups.get(e.compound) ?? [];
+    const mine = entryPlaced(e);
+    const found = alike.find((g) => inOneOrder(g.first, mine));
+    const compound = found?.compound ?? (alike.length ? last + ++more : e.compound);
+    if (!found) groups.set(e.compound, [...alike, { compound, first: mine }]);
+    return compound === e.compound ? e : { ...e, compound };
+  });
+  return { entries: out, more };
 }
 
 /**
@@ -874,7 +988,7 @@ export function displacedSet(entries: readonly SetEntry[], holds: Holds3D, o: { 
     }
     if (r.said) notes.add(r.said);
     const made = setEntryOfEntry(r.entry, { compound: e.compound, number: e.number }, e);
-    if (made) kept.push(made);
+    if (made) kept.push({ ...made, ...NEW_GEOMETRY });
   });
   const line = [`${holds === "conformers" ? plural(kept.length, "frame") : plural(kept.length, "entry", "entries")} displaced`];
   if (aside.length) line.push(`${aside.length} not displaced`);

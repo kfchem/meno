@@ -9,8 +9,8 @@ type Asked = { id: number; body: Uint8Array };
 let workers: FakeWorker[] = [];
 class FakeWorker {
   onmessage: ((e: { data: unknown }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  onmessageerror: (() => void) | null = null;
+  onerror: ((e: object) => void) | null = null;
+  onmessageerror: ((e: object) => void) | null = null;
   asked: Asked[] = [];
   transferred: unknown[][] = [];
   terminated = false;
@@ -43,20 +43,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a PDF's pictures decoded in a worker", () => {
-  it("each comes back to the one that asked, answered in any order; the bytes go as a copy, transferred, and the drawing thread decodes none", async () => {
+  it("each comes back to the one that asked, answered in any order; the bytes go as a copy, and the drawing thread decodes none", async () => {
     const [a, b] = [new Uint8Array([1, 9, 9]), new Uint8Array([2, 9, 9])];
     const pa = decodedOff(a);
     const pb = decodedOff(b);
     const w = workers[0];
     expect(workers).toHaveLength(1);
     expect(w.asked.map((x) => x.body[0])).toEqual([1, 2]);
-    // (a copy, its buffer transferred: the caller's own bytes untouched)
-    expect(w.asked[0].body).not.toBe(a);
-    expect(w.transferred[0]).toEqual([w.asked[0].body.buffer]);
-    expect(a[0]).toBe(1);
+    // (nothing handed over: the caller's own bytes stay its own)
+    expect(w.transferred[0]).toEqual([]);
     // (answered the other way round)
-    w.answer(w.asked[1].id, { bitmap: bitmap(2) });
-    w.answer(w.asked[0].id, { bitmap: bitmap(1) });
+    w.answer(w.asked[1].id, { ok: true, bitmap: bitmap(2) });
+    w.answer(w.asked[0].id, { ok: true, bitmap: bitmap(1) });
     expect(await pa).toEqual(bitmap(1));
     expect(await pb).toEqual(bitmap(2));
     expect(here).not.toHaveBeenCalled();
@@ -65,33 +63,44 @@ describe("a PDF's pictures decoded in a worker", () => {
   it("decodes on the drawing thread, as before, one the worker cannot decode - and goes on with the worker for the next", async () => {
     const p = decodedOff(new Uint8Array([7]));
     const w = workers[0];
-    w.answer(w.asked[0].id, { error: "no OffscreenCanvas" });
+    w.answer(w.asked[0].id, { ok: false, error: "no OffscreenCanvas" });
     expect(await p).toEqual({ from: "here", first: 7 });
     const q = decodedOff(new Uint8Array([8]));
     expect(w.asked).toHaveLength(2);
-    w.answer(w.asked[1].id, { bitmap: bitmap(8) });
+    w.answer(w.asked[1].id, { ok: true, bitmap: bitmap(8) });
     expect(await q).toEqual(bitmap(8));
   });
 
-  it("decodes on the drawing thread every picture waiting on a worker that fails, and every one after: a PDF is never left without its pictures", async () => {
+  it("decodes on the drawing thread the picture a worker failed at, and the rest in a new one - all of them there, where none can be had: a PDF is never left without its pictures", async () => {
     for (const fail of ["onerror", "onmessageerror"] as const) {
       decoderForgotten();
       workers = [];
       here.mockClear();
-      const waiting = [decodedOff(new Uint8Array([3])), decodedOff(new Uint8Array([4]))];
-      const w = workers[0];
-      w[fail]?.();
-      expect(w.terminated, fail).toBe(true);
-      expect(await Promise.all(waiting), fail).toEqual([
-        { from: "here", first: 3 },
+      const waiting = [decodedOff(new Uint8Array([3])), decodedOff(new Uint8Array([4])), decodedOff(new Uint8Array([5]))];
+      workers[0][fail]?.({});
+      expect(workers[0].terminated, fail).toBe(true);
+      expect(await waiting[0], fail).toEqual({ from: "here", first: 3 });
+      expect(workers[1].asked.map((x) => x.body[0]), fail).toEqual([4, 5]);
+      // (a late answer of the dead worker changes nothing; and a second that fails with nothing answered is the last)
+      workers[0].answer(workers[0].asked[1].id, { ok: true, bitmap: bitmap(4) });
+      workers[1][fail]?.({});
+      expect(await Promise.all(waiting.slice(1)), fail).toEqual([
         { from: "here", first: 4 },
+        { from: "here", first: 5 },
       ]);
-      // (and no worker again)
-      expect(await decodedOff(new Uint8Array([5])), fail).toEqual({ from: "here", first: 5 });
-      expect(workers, fail).toHaveLength(1);
-      // (a late answer of the dead worker changes nothing)
-      w.answer(w.asked[0].id, { bitmap: bitmap(3) });
-      await flush();
+      expect(workers, fail).toHaveLength(2);
+    }
+  });
+
+  it("decodes on the drawing thread one the worker says nothing of within its limit", async () => {
+    vi.useFakeTimers();
+    try {
+      const p = decodedOff(new Uint8Array([6]));
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(workers[0].terminated).toBe(true);
+      expect(await p).toEqual({ from: "here", first: 6 });
+    } finally {
+      vi.useRealTimers();
     }
   });
 
@@ -99,10 +108,10 @@ describe("a PDF's pictures decoded in a worker", () => {
     const done = [decodedOff(new Uint8Array([1])), decodedOff(new Uint8Array([2]))];
     const waiting = decodedOff(new Uint8Array([3]));
     const w = workers[0];
-    w.answer(w.asked[0].id, { bitmap: bitmap(1) });
-    w.answer(w.asked[1].id, { bitmap: bitmap(2) });
+    w.answer(w.asked[0].id, { ok: true, bitmap: bitmap(1) });
+    w.answer(w.asked[1].id, { ok: true, bitmap: bitmap(2) });
     expect(await Promise.all(done)).toEqual([bitmap(1), bitmap(2)]);
-    w.onerror?.();
+    w.onerror?.({});
     expect(await waiting).toEqual({ from: "here", first: 3 });
     // (only the one still waiting decoded here)
     expect(here).toHaveBeenCalledTimes(1);
@@ -119,7 +128,7 @@ describe("a PDF's pictures decoded in a worker", () => {
     );
     expect(await decodedOff(new Uint8Array([4]))).toEqual({ from: "here", first: 4 });
     // (and nothing is left waiting on the worker for it: its failure after decodes nothing again)
-    workers[0].onerror?.();
+    workers[0].onerror?.({});
     await flush();
     expect(here).toHaveBeenCalledTimes(1);
   });

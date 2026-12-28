@@ -7,14 +7,20 @@
  * (`placeCard`) - where a wire was let go, kept clear (`placeNearest`), for a
  * card a wire from an exit or a set brought.
  */
+import { answeredOnes, setToAsk, unanswered } from "./asked";
+import { ASKED_GAP, ASKED_W, askedHigh, checkCardAt, CHECK_HIGH, FOOT, proposedHigh, ROWS_SHOWN } from "./askedCard";
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
 import { boxOf } from "../chem/make3d";
+import { conversationRooms, cycleRooms } from "../utils/conversationRooms";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";
 import { isHeld, unseenSets } from "./onPage";
-import { BETWEEN, CARD_H, CARD_TALL, CARD_W, GAP, givesAt, inputLead, nearWire, setGives, setTakes, stepGives, stepTakes, wirePath } from "./look";
+import { emptyAt, setsAside, TO_CHECK } from "./flow";
+import { gapPast } from "./exitNames";
+import { intoNamed } from "./inputNames";
+import { BETWEEN, CARD_H, CARD_TALL, CARD_W, checkGives, GAP, givesAt, nearWire, setGives, setTakes, stepGives, stepTakes, wirePath, type WireEnds } from "./look";
 
 /** A frame `w` by `h`, its top left at (x, y). */
 export const frameAt = (x: number, y: number, w: number, h: number): Frame => ({ x0: x, x1: x + w, y0: y - h, y1: y });
@@ -31,9 +37,10 @@ export const frameAt = (x: number, y: number, w: number, h: number): Frame => ({
  * set not made yet. `self`: the set it is, where it was made before, and
  * what goes with it.
  */
-export function placeFor(doc: WorkspaceDocument, step: { id: number; x: number; y: number }, exit: string, width: number, height: number, self?: Self): Frame {
+export function placeFor(doc: WorkspaceDocument, step: { id: number; x: number; y: number; kind?: StepKind }, exit: string, width: number, height: number, self?: Self): Frame {
   // (half a card at a time, down to below all that is on the page)
-  return placeBelow(doc, step.x + CARD_W + GAP, step.y, width, height, { ...self, step: step.id, exit });
+  const kind = step.kind ?? doc.steps?.find((s) => s.id === step.id)?.kind;
+  return placeBelow(doc, step.x + CARD_W + (kind ? gapPast(kind, exit) : GAP), step.y, width, height, { ...self, step: step.id, exit });
 }
 
 /**
@@ -41,9 +48,31 @@ export function placeFor(doc: WorkspaceDocument, step: { id: number; x: number; 
  * go with it - none of them in its way; and the step whose result it is,
  * its line from its exit's port on the card to be clear too, as the wires
  * from it to the steps it goes into are (`lineFrom`): the exit it was made
- * by, where it is made - `exit`, where it is not yet.
+ * by, where it is made - `exit`, where it is not yet. `card`: it is no set but
+ * a step's card, put where the person points: kept clear of what is seen
+ * there alone.
  */
-export type Self = { set?: number; molecules?: ReadonlySet<number>; sets?: ReadonlySet<number>; step?: number; exit?: string };
+export type Self = { card?: true; set?: number; molecules?: ReadonlySet<number>; sets?: ReadonlySet<number>; step?: number; exit?: string; within?: Pt; outside?: boolean };
+
+/**
+ * The conversations' frames and the catalytic cycles' circles a card or a
+ * set being placed keeps clear of: what lies inside a frame is what it may
+ * send, and what stands on or in a cycle is of it, so nothing a step gives,
+ * nor a step added, goes into one by itself (utils/conversationRooms).
+ * Not in the way: a frame round `self.within` - where the person let a wire
+ * go, or the card whose exits these are - nor, for a set that stands on the
+ * page already, one it lies in or over: it was put there. `self.outside`:
+ * all of them, for the exits just made of a card the person put in one -
+ * they put the card there, not what it gives.
+ */
+function roomsKept(doc: WorkspaceDocument, self?: Self): Frame[] {
+  if (self?.outside) return roomsOf(doc);
+  if (self?.within) return roomsOf(doc, self.within);
+  const b = self?.set != null ? doc.sets?.find((x) => x.id === self.set) : undefined;
+  return roomsOf(doc).filter((c) => !(b && b.x0 < c.x1 && c.x0 < b.x1 && b.y0 < c.y1 && c.y0 < b.y1));
+}
+
+const roomsOf = (doc: WorkspaceDocument, by?: Pt): Frame[] => [...conversationRooms(doc, by), ...cycleRooms(doc, by)];
 
 /**
  * Where a step's result set's line leaves the step's card: its exit's
@@ -77,19 +106,64 @@ export function wireStart(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
   return s && set.made ? exitStart(s, set.made.exit) : givesAt(set, exit);
 }
 
+/** The sets on the page (`shown`) that the exits of step `by` above its exit `exit` give: what a wire out of that exit passes under (look `WireEnds` `above`). */
+export const givenAbove = <T extends Frame & Pick<WorkflowSet, "made">>(shown: readonly T[], by: Pick<WorkflowStep, "id" | "kind">, exit: string): T[] =>
+  shown.filter((b) => b.made?.step === by.id && exitPlace(by.kind, b.made.exit) < exitPlace(by.kind, exit));
+
 /** A step's card, shut: where it stands on the page, as tall as its kind's ports make it (kinds `cardHighOf`) - what wires go round, and where a step's text flies from (utils/textBody). */
 export const cardFrameOf = (s: { x: number; y: number; kind: StepKind }): Frame => frameAt(s.x, s.y, CARD_W, cardHighOf(s.kind));
 
-/** A wire as Workflow2D draws it: round its ends, and the sets and cards near it (look `nearWire`) - its whole path, close enough everywhere to stand for it (look `wirePath`). */
-const routed = (p: Pt, q: Pt, e: { from?: Frame; to?: Frame; lead?: number }, round: readonly Frame[]) => wirePath(p, q, e, nearWire(p, q, e, round));
+/** A wire as Workflow2D draws it - but for its going past the names beside its card's ports (exitNames `exitWords`), between the card and what stands `gapPast` from it, where nothing is placed -: round its ends, and the sets and cards near it (look `nearWire`) - its whole path, close enough everywhere to stand for it (look `wirePath`). */
+const routed = (p: Pt, q: Pt, e: WireEnds, round: readonly Frame[]) => wirePath(p, q, e, nearWire(p, q, e, round));
 
 
 type Pt = { x: number; y: number };
-/** What a frame keeps clear of: frames - a card's with its step - and points; and the lines its own wires would be, each with the card at its far end, which it meets. */
-type Taken = { frames: (Frame & { card?: number })[]; round: Frame[]; points: Pt[]; from?: { step: number; at: Pt; card: Frame }; to: { step: number; at: Pt; card: Frame; lead?: number }[] };
+/** What a frame keeps clear of: frames - a card's with its step, and its own step's questions, which it may stand `beside` - and points; and the lines its own wires would be, each with the card at its far end, which it meets. */
+type Taken = { frames: (Frame & { card?: number; beside?: true })[]; round: Frame[]; points: Pt[]; from?: { step: number; at: Pt; card: Frame }; to: { step: number; at: Pt; card: Frame; into: Pick<WireEnds, "lead" | "names"> }[] };
 
 /** How far a structure's ink may reach past its atoms, about: its labels' letters - "OSiPh2tBu" written out from its O. A structure whose atoms lie further than this from where a frame is looked for cannot reach it. */
 const INK_REACH = 8 * NOMINAL_BOND_LENGTH;
+
+/** Where the questions a step's run left waiting stand, and those answered (workflow/askedCard): under the step's card, as tall as they are closed, those answered folded; none where there are neither. Its top at `y`, where the step's card as it is now leaves it; else under the tallest its card gets closed. */
+export function askedFrame(s: WorkflowStep, y = s.y - CARD_TALL - ASKED_GAP): Frame[] {
+  const n = unanswered(s).length;
+  const had = answeredOnes(s).length > 0;
+  if (!n && !had) return [];
+  // (and what is proposed in the rows it shows, at its tallest, and its foot)
+  const proposed = Object.values(s.proposed ?? {}).map(proposedHigh).sort((a, b) => b - a).slice(0, ROWS_SHOWN);
+  const more = proposed.reduce((sum, h) => sum + h, 0) + (proposed.length > 1 ? FOOT.line : 0) + (s.handed != null ? FOOT.line : 0) + (had ? FOOT.line : 0);
+  return [frameAt(s.x, y, ASKED_W, askedHigh(n, more))];
+}
+
+/**
+ * The room under the card of a step set to ask that its questions will take,
+ * at their most, where none are there yet: a set put into it before the step
+ * runs would lie under them, and one that holds results is not moved.
+ */
+function askedRoom(s: WorkflowStep): Frame[] {
+  const now = askedFrame(s);
+  return now.length || !setToAsk(s) ? now : [frameAt(s.x, s.y - CARD_TALL - ASKED_GAP, ASKED_W, askedHigh(ROWS_SHOWN + 1))];
+}
+
+/**
+ * What the page's wires go round (look `wireRoute`): its sets `shown`, its
+ * steps' cards, each shut, and under them the cards of the questions they
+ * left waiting (`askedFrame`) - those of `askedAt` alone, by step, each its
+ * top where it is drawn, where given; and the cards of the rows to check of
+ * the sets `checks`, folded (`checkFrameOf`).
+ */
+export function wiresPass(shown: readonly Frame[], steps: readonly WorkflowStep[], askedAt?: ReadonlyMap<number, number>, checks: readonly Frame[] = []): Frame[] {
+  const asking = askedAt ? steps.filter((s) => askedAt.has(s.id)) : steps;
+  return [...shown, ...steps.map(cardFrameOf), ...asking.flatMap((s) => askedFrame(s, askedAt?.get(s.id))), ...checks.map(checkFrameOf)];
+}
+
+/** Where the card of a set's rows to check stands, folded (workflow/rowsAsked): beside that exit. */
+export function checkFrameOf(set: Frame): Frame {
+  const { x, y } = checkCardAt(checkGives(set));
+  return frameAt(x, y, ASKED_W, CHECK_HIGH);
+}
+/** Whether a set has that card: while that exit gives any. */
+const hasChecks = (doc: WorkspaceDocument, set: WorkflowSet): boolean => setsAside(set) && !emptyAt(doc, { set: set.id, exit: TO_CHECK });
 
 /**
  * What a frame keeps clear of on the page: its sets and steps' cards, as
@@ -107,18 +181,15 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   const steps = new Map((doc.steps ?? []).map((s) => [s.id, s]));
   const takes = (s: { x: number; y: number; kind: Parameters<typeof inputsOf>[0] }, port: string) => stepTakes(s, Math.max(0, inputsOf(s.kind).findIndex((p) => p.id === port)));
   // (into a card that names its inputs: in level under the name, as Workflow2D draws it)
-  const lead = (s: { kind: Parameters<typeof inputsOf>[0] }, port: string) => {
-    const inputs = inputsOf(s.kind);
-    const name = inputs.length > 1 ? inputs.find((p) => p.id === port)?.name : undefined;
-    return name ? { lead: inputLead(name) } : {};
-  };
+  const lead = (s: WorkflowStep, port: string) => intoNamed(s, port, (id) => (doc.wires ?? []).filter((w) => w.to.step === s.id && w.to.port === id).length);
   // (a set drawn nowhere lies nowhere: held off the page, or an exit's for what its step sets aside, holding nothing - workflow/held)
   const unseen = unseenSets(doc);
   const shown = (doc.sets ?? []).filter((b) => !own(b.id) && !unseen.has(b.id));
   // (what wires go round: the sets and cards, as Workflow2D has them go round - look `wireCurve`)
-  const round: Frame[] = [...shown, ...(doc.steps ?? []).map(cardFrameOf)];
+  const checks = shown.filter((b) => hasChecks(doc, b));
+  const round = wiresPass(shown, doc.steps ?? [], undefined, checks);
   // (and what is kept clear of: each card as tall as its words can draw it closed - look `CARD_TALL`)
-  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...inkOf(doc, own, along)];
+  const frames: Taken["frames"] = [...shown, ...(doc.steps ?? []).map((s) => ({ ...frameAt(s.x, s.y, CARD_W, CARD_TALL), card: s.id })), ...(doc.steps ?? []).flatMap((s) => (self?.card ? askedFrame(s) : s.id === self?.step ? askedFrame(s).map((f) => ({ ...f, beside: true as const })) : askedRoom(s))), ...checks.map(checkFrameOf), ...roomsKept(doc, self), ...inkOf(doc, own, along)];
   const points: Pt[] = [...doc.model.atoms.map((a) => ({ x: a.x, y: a.y })), ...(doc.molecules3d ?? []).filter((m) => !self?.molecules?.has(m.id)).map((m) => m.at)];
   const to: Taken["to"] = [];
   // (each wire from a set into a step's input - a step's result set's from its exit's port on the card, which a frame placed does
@@ -128,9 +199,9 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
     const s = steps.get(w.to.step);
     if (!b || !s) continue;
     const by = b.made ? steps.get(b.made.step) : undefined;
-    if (b.id === self?.set && !by) to.push({ step: s.id, at: takes(s, w.to.port), card: cardFrameOf(s), ...lead(s, w.to.port) });
+    if (b.id === self?.set && !by) to.push({ step: s.id, at: takes(s, w.to.port), card: cardFrameOf(s), into: lead(s, w.to.port) });
     else if (by || !own(b.id)) {
-      const e = { from: by ? cardFrameOf(by) : b, to: cardFrameOf(s), ...lead(s, w.to.port) };
+      const e = { ...(by ? { from: cardFrameOf(by), above: givenAbove(shown, by, b.made!.exit) } : { from: b }), to: cardFrameOf(s), ...lead(s, w.to.port) };
       const p = wireStart(steps, b, w.from.exit);
       const q = takes(s, w.to.port);
       points.push(...wirePath(p, q, e, nearWire(p, q, e, round)));
@@ -174,16 +245,17 @@ function inkOf(doc: WorkspaceDocument, own: (id: number) => boolean, along?: { x
  * its own lines, to it from its step and from it to the steps it goes into,
  * cross no card, set or structure's ink but those they meet - nor `f`
  * itself: a wire from it into a step to the left of its right side would
- * turn back over what it holds.
+ * turn back over what it holds. Beside its own step's questions it may stand as near as they reach (askedCard `ASKED_W`, 8 px short of
+ * where it goes): they come under the step's card once its run asks, and it stays beside that card.
  */
 function clearIn(taken: Taken, f: Frame, lines = true): boolean {
   const near = { x0: f.x0 - BETWEEN, x1: f.x1 + BETWEEN, y0: f.y0 - BETWEEN, y1: f.y1 + BETWEEN };
-  if (taken.frames.some((t) => t.x0 < near.x1 && t.x1 > near.x0 && t.y0 < near.y1 && t.y1 > near.y0) || taken.points.some((p) => inside(near, p))) return false;
+  if (taken.frames.some((t) => t.x0 < near.x1 && t.x1 > (t.beside ? f.x0 : near.x0) && t.y0 < near.y1 && t.y1 > near.y0) || taken.points.some((p) => inside(near, p))) return false;
   if (!lines) return true;
   const over = [...taken.frames, f];
   const crosses = (pts: readonly Pt[], meets: number) => pts.some((p) => over.some((t) => (t as { card?: number }).card !== meets && p.x > t.x0 && p.x < t.x1 && p.y > t.y0 && p.y < t.y1));
   if (taken.from && crosses(routed(taken.from.at, setTakes(f), { from: taken.from.card, to: f }, taken.round), taken.from.step)) return false;
-  return !taken.to.some((w) => crosses(routed(setGives(f), w.at, { from: f, to: w.card, lead: w.lead }, taken.round), w.step));
+  return !taken.to.some((w) => crosses(routed(setGives(f), w.at, { from: f, to: w.card, ...w.into }, taken.round), w.step));
 }
 
 /**
@@ -277,12 +349,18 @@ export function placeBelow(doc: WorkspaceDocument, x: number, top: number, width
  * Where a step's card goes, put down with its top left at (x, y) - where a
  * wire was let go, or Quick Add opened: there, where it is clear of the
  * page's sets, cards, structures, molecules and wires; else lower, half a
- * card at a time, as far as it must (`placeBelow`) - never over one. Its
- * top left.
+ * card at a time, as far as it must (`placeBelow`) - never over one, nor in
+ * a conversation's frame but one round `within`. Its top left.
  */
-export function placeCard(doc: WorkspaceDocument, x: number, y: number): { x: number; y: number } {
-  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL);
+export function placeCard(doc: WorkspaceDocument, x: number, y: number, within?: Pt): { x: number; y: number } {
+  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL, { card: true, ...(within ? { within } : {}) });
   return { x: f.x0, y: f.y1 };
+}
+
+/** What a step's card put down in the frame the point `within` lies in keeps clear of, by `placeCard`'s own rule, as boxes: a wire's points and a structure's atoms each a box of no size. */
+export function cardKeepsOff(doc: WorkspaceDocument, within: Pt): Frame[] {
+  const { frames, points } = takenOn(doc, { card: true, within });
+  return [...frames, ...points.map((p) => ({ x0: p.x, x1: p.x, y0: p.y, y1: p.y }))];
 }
 
 /**
@@ -300,7 +378,7 @@ export function placeCard(doc: WorkspaceDocument, x: number, y: number): { x: nu
  * the search is clear, lower (`placeBelow`), where there always is one.
  */
 export function placeNearest(doc: WorkspaceDocument, x: number, y: number, self?: Self): { x: number; y: number } {
-  const taken = takenOn(doc, self, { x0: x - NEAREST_RINGS * BETWEEN, x1: x + CARD_W + NEAREST_RINGS * BETWEEN });
+  const taken = takenOn(doc, { ...self, card: true, within: { x, y } }, { x0: x - NEAREST_RINGS * BETWEEN, x1: x + CARD_W + NEAREST_RINGS * BETWEEN });
   const at = (i: number, j: number) => frameAt(x + i * BETWEEN, y - j * BETWEEN, CARD_W, CARD_TALL);
   const free = (i: number, j: number) => clearIn(taken, at(i, j), false);
   for (let r = 0; r <= NEAREST_RINGS; r++) {
@@ -315,7 +393,7 @@ export function placeNearest(doc: WorkspaceDocument, x: number, y: number, self?
       return { x: f.x0, y: f.y1 };
     }
   }
-  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL, self);
+  const f = placeBelow(doc, x, y, CARD_W, CARD_TALL, { ...self, card: true });
   return { x: f.x0, y: f.y1 };
 }
 
@@ -343,7 +421,7 @@ export function selfOfWire(doc: WorkspaceDocument, from: { set: number }): Self 
  * there is no such card.
  */
 export function columnWidth(doc: WorkspaceDocument, step: { id: number; x: number; y: number; kind: StepKind }): number {
-  const x = step.x + CARD_W + GAP;
+  const x = step.x + CARD_W + gapPast(step.kind);
   const next = (doc.steps ?? []).filter((s) => s.id !== step.id && s.x > step.x && s.y - cardHighOf(s.kind) < step.y && s.y > step.y - cardHighOf(step.kind)).map((s) => s.x);
   return next.length ? Math.min(...next) - BETWEEN - x : Infinity;
 }

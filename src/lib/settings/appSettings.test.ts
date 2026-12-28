@@ -127,8 +127,8 @@ describe("the settings file", () => {
     expect(
       acceptAppSettings({ options: { "write:mol": { version: "V3000", scale: 2, x: null, "a b": 1 }, "Bad Role": { a: 1 }, export: "sdf" } }).options,
     ).toEqual({ "write:mol": { version: "V3000", scale: 2 } });
-    // the plugins taken away and the roles chosen - roles Meno defines: ids only; what no longer is kept (guides shown, before they were shown only when asked) dropped
-    const plugins = { removed: ["sketchkit", "sketchkit", "Not An Id", 3], roles: { smiles: "sketchkit", checks: 4, "no-such-role": "sketchkit" }, guided: ["getting-started"] };
+    // the plugins taken away and the roles chosen - roles Meno defines: ids only; what no longer is kept (who does a role Meno does itself now; guides shown, before they were shown only when asked) dropped
+    const plugins = { removed: ["sketchkit", "sketchkit", "Not An Id", 3], roles: { smiles: "sketchkit", conformers: 4, checks: "sketchkit", "no-such-role": "sketchkit" }, guided: ["getting-started"] };
     expect(acceptAppSettings({ plugins }).plugins).toEqual({
       removed: ["sketchkit"],
       roles: { smiles: "sketchkit" },

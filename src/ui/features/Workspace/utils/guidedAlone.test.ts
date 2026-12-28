@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { EditorState } from "../store/types";
-import { guidedAlone } from "./guiding";
+import { onceFree } from "../store/gesture";
+import { guidedAlone, guideMove } from "./guiding";
 import { PAGE_PX } from "./pageScale";
 
 // A step, a set or a conversation dragged by its tab, by itself, as its tab drags it (components/Workflow2D, conversation/
@@ -131,7 +132,8 @@ describe("a step's card dragged by itself", () => {
     // (a click: nothing listened to, nothing lined up)
     expect(w.listening()).toBe(0);
     g.move(pointer(40, 0));
-    expect(w.listening()).toBe(2);
+    // (the drag's two - a key pressed, a key let go - and its guides' one, for Escape: guiding `guidesOfDrag`)
+    expect(w.listening()).toBe(3);
     g.end();
     expect(w.listening()).toBe(0);
     g.move(pointer(120, 0));
@@ -191,5 +193,77 @@ describe("a conversation dragged by its tab", () => {
     doc.undo();
     expect(frame().x0).toBe(-39.8);
     expect(frame().y1).toBe(8);
+  });
+});
+
+describe("what arrives by itself, a paste laid out or a compound looked up", () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it("waits for a step, a set, a conversation or the selection being dragged, and lands once it is let go", () => {
+    vi.useFakeTimers();
+    withWindow();
+    const { store, id } = page();
+    const set = store.getState().addSet({ x0: 30, y0: -19, x1: 36, y1: -3.15 });
+    const conversation = store.getState().addConversation({ x0: -39.8, y0: -12, x1: -20, y1: 8 })!;
+    for (const alone of [{ step: id }, { set }, { conversation }]) {
+      const landed = vi.fn();
+      const g = guidedAlone(store, world, { x: 0, y: 0 }, alone, () => {});
+      g.move(pointer(40, 0));
+      onceFree(store, landed);
+      // (the page changing meanwhile, as the drag changes it at each move, lets nothing in)
+      store.getState().addAtom(50, 50, "C");
+      vi.runAllTimers();
+      expect(landed, JSON.stringify(alone)).not.toHaveBeenCalled();
+      g.end();
+      // (not into what the button coming up still does: after it)
+      expect(landed).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(landed).toHaveBeenCalledTimes(1);
+      store.getState().addAtom(51, 51, "C");
+      expect(landed).toHaveBeenCalledTimes(1);
+    }
+    const landed = vi.fn();
+    const g = guideMove(store, world, { x: 0, y: 0 });
+    g.step(1, 0, pointer(1, 0));
+    onceFree(store, landed);
+    g.end();
+    vi.runAllTimers();
+    expect(landed).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for no press that moved nothing, and for a drag that began as another ended, till that one ends too", () => {
+    vi.useFakeTimers();
+    withWindow();
+    const { store, id } = page();
+    const clicked = guideMove(store, world, { x: 0, y: 0 });
+    const landed = vi.fn();
+    onceFree(store, landed);
+    expect(landed).toHaveBeenCalledTimes(1);
+    clicked.end();
+    const first = guidedAlone(store, world, { x: 0, y: 0 }, { step: id }, () => {});
+    first.move(pointer(40, 0));
+    onceFree(store, landed);
+    first.end();
+    const second = guidedAlone(store, world, { x: 0, y: 0 }, { step: id }, () => {});
+    second.move(pointer(40, 0));
+    vi.runAllTimers();
+    expect(landed).toHaveBeenCalledTimes(1);
+    second.end();
+    vi.runAllTimers();
+    expect(landed).toHaveBeenCalledTimes(2);
+  });
+
+  it("dropped while it waits, never lands", () => {
+    vi.useFakeTimers();
+    withWindow();
+    const { store, id } = page();
+    const g = guidedAlone(store, world, { x: 0, y: 0 }, { step: id }, () => {});
+    g.move(pointer(40, 0));
+    const landed = vi.fn();
+    const drop = onceFree(store, landed);
+    g.end();
+    drop();
+    vi.runAllTimers();
+    expect(landed).not.toHaveBeenCalled();
   });
 });

@@ -19,6 +19,12 @@ const NATIVE_CONTROLS_NOT_YET = Object.keys(LOOK.notYet.nativeControls);
 /** Files written before the look rules that still write a colour out. */
 const COLOUR_LITERALS_NOT_YET = Object.keys(LOOK.notYet.colourLiterals);
 
+// Meno also runs in a browser page (docs/ARCHITECTURE.md, "Meno in a browser
+// page"): the files that reach the desktop shell (@tauri-apps) are listed in
+// shellTies.json, each with how many places it has, which
+// src/lib/platform/shellTies.test.ts holds as a ceiling. No other file may.
+const SHELL = JSON.parse(readFileSync(new URL("./src/lib/platform/shellTies.json", import.meta.url), "utf8"));
+
 export default tseslint.config(
   { ignores: ["dist", "src-tauri", ".cache"] },
   {
@@ -63,8 +69,47 @@ export default tseslint.config(
   }
 ,
   ...lookRules(),
-  sameEverywhere()
+  sameEverywhere(),
+  shellTies()
 );
+
+/**
+ * Code written from now on does not tie itself to the desktop shell without
+ * being noticed: an import of a module of @tauri-apps - static, `import()`, a
+ * re-export or a type taken with `import()` - is refused in every file not
+ * listed in shellTies.json. Tests, which stand in for the shell, are exempt.
+ * (A rule of its own, as no-restricted-syntax is the look rules' and a later
+ * block's would take its place.)
+ */
+function shellTies() {
+  const SHELL_MODULE = /^@tauri-apps\//;
+  const rule = {
+    meta: {
+      type: "problem",
+      docs: { description: "Imports of the desktop shell's modules, refused outside the files listed in src/lib/platform/shellTies.json" },
+      messages: { tie: "{{module}} ties this file to the desktop shell, and Meno also runs in a browser page (docs/ARCHITECTURE.md): take it through a file that already does (src/lib/platform/shellTies.json)." },
+      schema: [],
+    },
+    create(context) {
+      const seen = (node, source) => {
+        if (source?.type === "Literal" && typeof source.value === "string" && SHELL_MODULE.test(source.value)) context.report({ node, messageId: "tie", data: { module: source.value } });
+      };
+      return {
+        ImportDeclaration: (node) => seen(node, node.source),
+        ImportExpression: (node) => seen(node, node.source),
+        ExportNamedDeclaration: (node) => seen(node, node.source),
+        ExportAllDeclaration: (node) => seen(node, node.source),
+        TSImportType: (node) => seen(node, node.source ?? node.argument?.literal ?? node.argument),
+      };
+    },
+  };
+  return {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "src/test/**", ...Object.keys(SHELL.files)],
+    plugins: { shell: { rules: { "no-new-tie": rule } } },
+    rules: { "shell/no-new-tie": "error" },
+  };
+}
 
 /**
  * The same drawing in every engine (docs/LAYOUT-2D.md, "The same drawing in

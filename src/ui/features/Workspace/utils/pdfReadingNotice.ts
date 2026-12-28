@@ -45,7 +45,9 @@ export function pdfReadingSaid(sha256: string, now: IndexRead): void {
   if (!said.delete(sha256)) return;
   if (quiet.delete(sha256)) return;
   const left = now.of - now.read;
-  const text = left ? `${now.read} of ${now.of} pages read; ${left === 1 ? "1 page" : `${left} pages`} could not be read.` : `All ${now.of} ${now.of === 1 ? "page" : "pages"} read.`;
+  // (a PDF of one page: how it ended is said of that page alone, not as a count)
+  const one = now.of === 1;
+  const text = left ? (one ? "Its page could not be read." : `${now.read} of ${now.of} pages read; ${left === 1 ? "1 page" : `${left} pages`} could not be read.`) : one ? "1 page read." : `All ${now.of} pages read.`;
   notices.show({ id, title: `Finished reading ${name}`, text });
 }
 

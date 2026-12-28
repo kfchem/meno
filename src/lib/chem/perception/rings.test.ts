@@ -31,6 +31,24 @@ function hexes(cells: [number, number][]): ChemGraph {
 
 const sizes = (g: ChemGraph) => g.bonds.map((_, i) => factsOf(g).sizeThrough(i));
 
+describe("the rings of a graph asked for again", () => {
+  it("are the same, each caller's own - and those of its own bonds, however like another's", () => {
+    const six = cycle([0, 1, 2, 3, 4, 5]);
+    const first = smallestRings(6, six);
+    expect(first.map((r) => r.length)).toEqual([6]);
+    first[0].reverse();
+    first.push([]);
+    const again = smallestRings(6, six);
+    expect([again.length, again[0].length]).toEqual([1, 6]);
+    expect(again[0]).not.toEqual(first[0]);
+    expect(smallestRings(6, [...six.slice(0, 5), [5, 1]]).map((r) => r.length)).toEqual([5]);
+    expect(smallestRings(7, six)).toEqual(again);
+    // (many others asked for in between)
+    for (let n = 3; n < 40; n++) expect(smallestRings(n, cycle(Array.from({ length: n }, (_, i) => i)))[0]).toHaveLength(n);
+    expect(smallestRings(6, six)).toEqual(again);
+  });
+});
+
 describe("rings, by hand", () => {
   const cyclohexane = graph(6, cycle([0, 1, 2, 3, 4, 5]));
   const decalin = graph(10, [...cycle([0, 1, 2, 3, 4, 5]), [5, 6], [6, 7], [7, 8], [8, 9], [9, 0]]);

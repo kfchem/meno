@@ -1,4 +1,6 @@
+import { fragmentsHolding } from "../chem/cleanUp";
 import type { EditorState } from "../store/types";
+import { freeSelected } from "./orbitals";
 
 /**
  * Which menu a right-click gives (docs/EDITOR-2D.md, *What a right-click gives*): the thing's own (`thing`), selected alone;
@@ -41,6 +43,7 @@ const NAMES = {
   ink: ["writing", "pieces of writing"],
   cycle: ["catalytic cycle", "catalytic cycles"],
   shape: ["shape", "shapes"],
+  orbital: ["orbital", "orbitals"],
   picture: ["picture", "pictures"],
   pdf: ["PDF", "PDFs"],
   slide: ["slide", "slides"],
@@ -52,7 +55,7 @@ const NAMES = {
 export type ScopedKind = keyof typeof NAMES;
 
 type Held = Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selTexts" | "selInks" | "selCycles" | "selShapes" | "selPictures" | "selPdfs" | "selSlides" | "selFlow" | "model"> &
-  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage" | "slides">>;
+  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage" | "slides" | "shapes" | "relations" | "selPushes">>;
 
 /** How many of the slides selected are print frames (slides with a paper: presenting/printFrames), where the slides are known. */
 const framesSelected = (st: Held): number => (st.slides ? st.slides.filter((s) => s.paper && st.selSlides.has(s.id)).length : 0);
@@ -70,6 +73,8 @@ function counts(st: Held): [ScopedKind, number][] {
     ["ink", st.selInks.size],
     ["cycle", st.selCycles.size],
     ["shape", st.selShapes.size],
+    // (those free on the page: one on an atom goes with it, as the arrows on the atoms do)
+    ["orbital", st.relations && st.selPushes ? freeSelected({ relations: st.relations, selPushes: st.selPushes }).length : 0],
     ["picture", st.selPictures.size],
     // (a page of one spread, selected: its PDF, as Copy and Cut take it)
     ["pdf", st.selPdfs.size + (st.selPdfPage ? 1 : 0)],
@@ -100,28 +105,11 @@ export function oneAtomOrBond(st: Held): number | null {
 export function wholeStructures(st: Pick<Held, "sel" | "model">): boolean {
   const { atoms, bonds } = st.sel;
   if (!atoms.size) return false;
-  const next = new Map<number, number[]>();
-  for (const b of st.model.bonds) {
-    (next.get(b.a) ?? next.set(b.a, []).get(b.a)!).push(b.b);
-    (next.get(b.b) ?? next.set(b.b, []).get(b.b)!).push(b.a);
-  }
-  const seen = new Set<number>();
-  for (const start of atoms) {
-    if (seen.has(start)) continue;
-    const stack = [start];
-    seen.add(start);
-    while (stack.length) {
-      const a = stack.pop()!;
-      if (!atoms.has(a)) return false;
-      for (const n of next.get(a) ?? []) {
-        if (!seen.has(n)) {
-          seen.add(n);
-          stack.push(n);
-        }
-      }
-    }
-  }
-  return st.model.bonds.every((b) => !atoms.has(b.a) || bonds.has(b.id));
+  // (no bond from an atom selected to one that is not: a metal's to the middle of a ring joins it to each of the ring's atoms)
+  return st.model.bonds.every((b) => {
+    const held = atoms.has(b.a);
+    return atoms.has(b.b) === held && !b.endpoints?.some((e) => atoms.has(e) !== held) && (!held || bonds.has(b.id));
+  });
 }
 
 /**
@@ -137,29 +125,8 @@ export function structuresSelected(st: Held): number {
     const of = words.get(id)?.of;
     if (!of || !("atom" in of) || !st.sel.atoms.has(of.atom)) return 0;
   }
-  // (each structure counted once: the atoms reached from one along the bonds)
-  const next = new Map<number, number[]>();
-  for (const b of st.model.bonds) {
-    (next.get(b.a) ?? next.set(b.a, []).get(b.a)!).push(b.b);
-    (next.get(b.b) ?? next.set(b.b, []).get(b.b)!).push(b.a);
-  }
-  const seen = new Set<number>();
-  let n = 0;
-  for (const start of st.sel.atoms) {
-    if (seen.has(start)) continue;
-    n++;
-    const stack = [start];
-    seen.add(start);
-    while (stack.length) {
-      for (const x of next.get(stack.pop()!) ?? []) {
-        if (!seen.has(x)) {
-          seen.add(x);
-          stack.push(x);
-        }
-      }
-    }
-  }
-  return n;
+  // (each structure once, as Clean-up and a set take it: a metal with each ring bound to it at its middle, a salt made one)
+  return fragmentsHolding(st.model, st.sel.atoms).length;
 }
 
 /** The first line of whole structures' menu: "This structure", "3 structures". */
@@ -178,8 +145,11 @@ export function menuScope(st: Held, given: ScopedKind, id: number): MenuScope {
   // (words that are a compound's number - Number compounds writes them - said to be one: "This number", "2 numbers")
   const words = kind === "caption" && st.captions ? new Map(st.captions.map((c) => [c.id, c])) : null;
   const numbers = !!words?.get(id)?.number && [...st.selCaptions].every((c) => words!.get(c)?.number);
-  const name = (k: ScopedKind, n: number): string => (k === "caption" && numbers ? (n === 1 ? "number" : "numbers") : NAMES[k][n === 1 ? 0 : 1]);
-  const thing = `This ${name(kind, 1)}`;
+  // (shapes that are brackets, and no others: "These brackets", "2 pairs of brackets")
+  const brackets = kind === "shape" && !!st.shapes?.some((s) => s.id === id && s.kind === "brackets") && st.shapes.every((s) => s.kind === "brackets" || !st.selShapes.has(s.id));
+  const name = (k: ScopedKind, n: number): string =>
+    k === "caption" && numbers ? (n === 1 ? "number" : "numbers") : k === "shape" && brackets ? (n === 1 ? "pair of brackets" : "pairs of brackets") : NAMES[k][n === 1 ? 0 : 1];
+  const thing = brackets ? BRACKETS_SAID : `This ${name(kind, 1)}`;
   const held = counts(st);
   // (the selection is the one thing: it alone - a bond selected alone, its atoms not with it; a bond with its two atoms is "2 atoms, 1 bond")
   const alone = held.length === 1 && held[0][0] === kind && held[0][1] === 1 && (kind !== "bond" || st.sel.bonds.has(id));
@@ -227,6 +197,13 @@ export function partsScope(chosen: { atoms: readonly number[]; bonds: readonly n
   const ofKind = said(kind, held[0]?.[1] ?? 1);
   const alone = held.length === 1 && held[0][1] === 1;
   return { menu: "mixed", thing, count: alone || !held.length ? thing : held.map(([k, n]) => said(k, n)).join(", "), more: !alone && held.length > 0, ofKind, whole: false };
+}
+
+const BRACKETS_SAID = "These brackets";
+
+/** The first line of the menu of a repeat unit's brackets, which act on them alone. */
+export function unitScope(): MenuScope {
+  return { menu: "thing", thing: BRACKETS_SAID, count: BRACKETS_SAID, more: false, ofKind: "1 pair of brackets", whole: false };
 }
 
 /**

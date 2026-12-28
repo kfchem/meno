@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { longPressMs } from "../longPress";
 import { pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import { COLORS } from "../../../theme/colors";
@@ -14,7 +14,7 @@ import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { addsToSelection, asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
 import { wordsUnderWay } from "../store/gesture";
-import { arrowsIn, atomsTaken, cyclesIn, inBox, inLasso, molecules3dIn, turnStops, turned, wordsIn } from "../utils/selection";
+import { arrowsIn, atomsTaken, cyclesIn, inBox, inLasso, molecules3dIn, slidesIn, turnStops, turned, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
 import { middleOf as shapeMiddle, turned as turnedShape } from "../../../../lib/chem/shapes";
@@ -34,6 +34,7 @@ import { TAU, follow } from "../../../theme/motion";
 import { hiddenInStacks } from "../utils/stacks";
 import SelectionShade2D from "./SelectionShade2D";
 import { selectionShadeOf } from "./selectionParts";
+import { besideDrawing, useRiding } from "./besideDrawing";
 import { drawingUnder } from "./drawingUnder";
 import { usePageBeneath } from "../pageGl/PageHits";
 import { pressMovedUnder } from "./viewGoal";
@@ -43,12 +44,18 @@ import { labelReach } from "../workflow/selectionSet";
 import { HANDLE_PX, handleOf, selectionExtent, type Extent } from "./selectionExtent";
 import { keptBeside, seenBox } from "./keepInView";
 import { conversationsIn } from "../conversation/selected";
-import { pushesIn, pushesShown } from "../utils/pushesShown";
+import { orbitalsIn, orbitalsShown, pushesIn, pushesShown } from "../utils/pushesShown";
 import { marksIn, marksShown } from "../utils/markPlaces";
+import { wholesSelected } from "../utils/superposition3d";
 import { wiresIn } from "../workflow/parts";
+import { freeSelected, orbitalTurned } from "../utils/orbitals";
+import { arrowsAsLaid } from "../utils/arrowWords";
+import { editorLayoutOptions } from "../layoutOptions";
+import { styleOf } from "../../../../lib/chem/style";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
+const NO_IDS: ReadonlySet<number> = new Set();
 
 /** How far off the handle a press still takes it, as a share of its radius on the screen at the page's own scale. */
 const HANDLE_HIT = 2;
@@ -172,9 +179,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         const bonds = add ? new Set([...s.sel.bonds, ...got.bonds]) : got.bonds;
         const taken = [...got.atoms];
         // (the molecules in 3D whose centres it takes, with the drawing - and pictures, and a workflow's sets and steps, likewise)
-        // (of a stack, only the one it shows: utils/stacks)
+        // (a stack whole, by the one it shows: utils/stacks `stacksTaken`)
         const outOfSight = hiddenInStacks(s.molecules3d, s.stacksShown);
-        s.selectMolecules3d(molecules3dIn(s.molecules3d.filter((m) => !outOfSight.has(m.id)), kind, points), add);
+        s.selectMolecules3d(molecules3dIn(s.molecules3d.filter((m) => !outOfSight.has(m.id)), kind, points), add, true);
         s.selectPictures(molecules3dIn(s.pictures.map((p) => ({ id: p.id, at: p })), kind, points), add);
         // (and texts' sheets, by their middles - and PDFs, by the middle of what they cover)
         s.selectTexts(molecules3dIn(s.texts.flatMap((t) => (t.at ? [{ id: t.id, at: sheetMiddle(t.at, t.text, !!t.markdown, pointOf(t)) }] : [])), kind, points), add);
@@ -189,8 +196,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
           ),
           add,
         );
-        // (and slides and shapes, by their middles)
-        s.selectSlides(molecules3dIn(s.slides.map((x) => ({ id: x.id, at: x })), kind, points), add);
+        // (and slides and shapes, by their middles, but a print frame only whole)
+        s.selectSlides(slidesIn(s.slides, kind, points), add);
         s.selectShapes(molecules3dIn(s.shapes.map((x) => ({ id: x.id, at: shapeMiddle(x) })), kind, points), add);
         // (and writing by hand, each piece by its middle)
         s.selectInks(molecules3dIn(s.inks.flatMap((k) => {
@@ -198,7 +205,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
           return b ? [{ id: k.id, at: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }] : [];
         }), kind, points), add);
         // (and arrows standing wholly in it - each end and corner - and "+" signs, by their middles: those among the atoms it takes are carried with them, once)
-        s.selectArrows(arrowsIn(s.arrows, kind, points), add);
+        s.selectArrows(arrowsIn(arrowsAsLaid(s, editorLayoutOptions(styleOf(s.docStyle))), kind, points), add);
         s.selectPluses(molecules3dIn(s.pluses.map((x) => ({ id: x.id, at: x })), kind, points), add);
         // (and catalytic cycles whose whole circle it holds, as an arrow is taken wholly in it: what lies on one, by its own place)
         s.selectCycles(cyclesIn(s.cycles, kind, points), add);
@@ -208,9 +215,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         // (and conversations, by their cards' middles - a step's card is taken by its own: conversation/selected)
         s.selectConversations(conversationsIn(s.conversations, kind, points), add);
         // (and the arrows on the atoms - electron-pushing arrows, arrows between atoms - whose two ends and the top of whose bend it
-        //  holds; a workflow's wires both of whose ends it takes, of the selection's sets and steps; and charges, R and S, E and Z, by
+        //  holds - and orbitals, by the middles of their lobes; a workflow's wires both of whose ends it takes, of the selection's sets and steps; and charges, R and S, E and Z, by
         //  their middles: docs/EDITOR-2D.md, *Selecting*)
-        s.selectPushes(pushesIn(pushesShown(store), kind, points), add);
+        s.selectPushes([...pushesIn(pushesShown(store), kind, points), ...orbitalsIn(orbitalsShown(store), kind, points)], add);
         s.selectWires(wiresIn(s, store.getState().selFlow), add);
         s.selectMarks(marksIn(marksShown(store).values(), kind, points), add);
         s.setSel({ atoms, bonds }, taken.length ? taken[taken.length - 1] : s.selAnchor);
@@ -342,8 +349,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   // way into view, grows with it from the first frame - utils/appear)
   const leaving = useEditor((s) => s.leaving);
   const shade = useMemo(
-    () => selectionShadeOf(shownModel, { atoms: sel.atoms, bonds: sel.bonds }, { atoms: drawn.atoms, growing: drawn.growing, leaving: drawn.leaving, held: drawn.held }, leaving),
-    [shownModel, sel.atoms, sel.bonds, drawn.atoms, drawn.growing, drawn.leaving, drawn.held, leaving],
+    () => selectionShadeOf(shownModel, { atoms: sel.atoms, bonds: sel.bonds }, { atoms: drawn.atoms, growing: drawn.growing, leaving: drawn.leaving, faded: drawn.faded, held: drawn.held }, leaving),
+    [shownModel, sel.atoms, sel.bonds, drawn.atoms, drawn.growing, drawn.leaving, drawn.faded, drawn.held, leaving],
   );
   // (the atoms a turn takes: those selected, and the two ends of each bond selected - utils/selection `atomsTaken`)
   const taken = useMemo(() => atomsTaken(shownModel, sel), [shownModel, sel]);
@@ -353,6 +360,18 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   );
   const turnable = extent != null && (taken.size > 1 || sel3d.size > 0 || picked.length > 0);
   const handleAt = turnable ? handleOf(extent!) : null;
+  // (its structures on their way into view, or out of it: the handle and the 3D button as strong as they are, on the drawing's one clock -
+  //  by what was selected of those leaving, where nothing is selected now: components/besideDrawing)
+  const goneTaken = useMemo(() => new Set(!turnable && shade.gone ? shade.shown.atoms.filter((a) => shade.gone!.has(a.id)).map((a) => a.id) : []), [turnable, shade]);
+  const besideNow = useMemo(
+    () => (turnable ? (sel3d.size || picked.length ? null : besideDrawing(shownModel, taken, drawn)) : goneTaken.size > 1 ? besideDrawing(shade.shown, goneTaken, drawn) : null),
+    [turnable, sel3d, picked, shownModel, taken, drawn, goneTaken, shade],
+  );
+  const beside = useRiding(besideNow);
+  const goneAt = useMemo(() => {
+    const by = beside?.left ? selectionExtent(shade.shown, goneTaken, [], NO_IDS, {}, {}, style3d) : null;
+    return by && handleOf(by);
+  }, [beside, shade, goneTaken, style3d]);
   // (where it stands: by the selection, but kept inside what is seen of the page - never under the tab bar or the column)
   const handleKept = (at: { x: number; y: number }, zoom?: number) => {
     const cam = camera as THREE.OrthographicCamera;
@@ -367,7 +386,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   usePageBeneath((x, y, zoom) => drawingUnder(drawn.atoms, model.bonds, handleAt && { ...handleKept(handleAt, zoom), reach: reachAt(HANDLE_HIT * HANDLE_PX, zoom, pageLength(HANDLE_PX)) }, { x, y }));
 
   const startTurn = (e: PointerEvent) => {
-    const st = store.getState();
+    // (one of a superposition selected: all of it turned, as one - utils/superposition3d)
+    const st = wholesSelected(store.getState());
     const molecules = st.molecules3d.filter((m) => st.sel3d.has(m.id));
     const pics = st.pictures.filter((p) => st.selPictures.has(p.id));
     const turning = atomsTaken(st.model, st.sel);
@@ -397,6 +417,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     // (shapes likewise - a line's or an arrow's ends carried round with it)
     const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
     const shapesAt = (angle: number) => shapes.map((s) => shapePlace(turnedShape(s, about, angle), { x: 0, y: 0 }));
+    // (orbitals free on the page carried round by their middles, each pointing as far round)
+    const orbitals = freeSelected(st);
+    const orbitalsAt = (angle: number) => orbitals.map((r) => orbitalTurned(r, about, angle));
     const inks = st.inks.filter((k) => st.selInks.has(k.id));
     const inksAt = (angle: number) => inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeTurned(s, about, angle)) }));
     // (catalytic cycles carried round by their middles, their arrows in and out joining them as far round)
@@ -407,7 +430,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const a0 = Math.atan2(p0.y - about.y, p0.x - about.x);
     const gesture = `turn-${performance.now()}`;
     // (a ring in perspective with no depth: its depth stored as the turn begins, so the turn keeps the compound - chem/depthHeld)
-    if (turning.size) store.getState().holdRecognisedDepth(turning, gesture);
+    if (turning.size) store.getState().holdRecognisedDepth(turning, gesture, carried.length > 0);
     // (the steps are the drawing's own: from the direction of a bond of it; and it stops where any bond of it stands upright or level)
     const stops = turnStops(st.model, turning);
     let pause: number | null = null;
@@ -427,7 +450,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       // (molecules with the drawing: carried round in its plane, and turned with it)
       const drawing = drawingAt(angle);
       const marks =
-        pics.length || drawing.marks || sheets.length || pdfs.length || slides.length || shapes.length || inks.length || cycles.length
+        pics.length || drawing.marks || sheets.length || pdfs.length || slides.length || shapes.length || orbitals.length || inks.length || cycles.length
           ? {
               ...drawing.marks,
               ...(pics.length ? { pictures: picturesAt(angle) } : {}),
@@ -435,6 +458,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
               ...(pdfs.length ? { pdfs: turned(pdfs, about, angle) } : {}),
               ...(slides.length ? { slides: turned(slides, about, angle) } : {}),
               ...(shapes.length ? { shapes: shapesAt(angle) } : {}),
+              ...(orbitals.length ? { orbitals: orbitalsAt(angle) } : {}),
               ...(inks.length ? { inks: inksAt(angle) } : {}),
               ...(cycles.length ? { cycles: cyclesAt(angle) } : {}),
             }
@@ -490,8 +514,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       window.removeEventListener("keydown", onKey, true);
       selectionMoving.active = false;
       const s = store.getState();
-      // (a mark between two bonds the turn has left apart taken away, in its own step - chem/crossings)
+      // (what the turn has left behind settled, in its own step - a mark between two bonds left apart, a label's side: store/moveSettled)
       if (!carried.length) s.settleMove(gesture, from.map((a) => a.id));
+      else s.settleTurn3d(gesture, from.map((a) => a.id));
       s.endPanHold(ev.pointerId);
       // (and its end is no click on nothing, which would let it go)
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
@@ -589,11 +614,49 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   // The box or lasso, and the handle, each come into view and go out of it
   // rather than appear and vanish (TAU.quick): the last box drawn, and the
   // handle's last place, with how far in view each is. (What is selected
-  // of the drawing does so in its shading: SelectionShade2D.)
+  // of the drawing does so in its shading: SelectionShade2D.) The handle of
+  // structures on their way into view, or out of it, is as they are (`beside`).
   const box = useRef<{ level: number; outline: { line: THREE.LineLoop; fill: THREE.Mesh } | null }>({ level: 0, outline: null });
-  const handleSeen = useRef<{ level: number; at: { x: number; y: number } | null }>({ level: 0, at: null });
+  const handleSeen = useRef<{ level: number; at: { x: number; y: number } | null; from: number | null }>({ level: 0, at: null, from: null });
   const [, setFrame] = useState(0);
   if (handleAt) handleSeen.current.at = handleAt;
+  else if (goneAt) handleSeen.current.at = goneAt;
+  /** The handle as large on the page at every zoom, growing in and shrinking out; a press taking it from as far on the screen at any zoom. */
+  const paintHandle = () => {
+    const h = handleSeen.current;
+    if (!handle.current) return;
+    const grown = 0.6 + 0.4 * h.level;
+    const k = pageLength(HANDLE_PX) * grown;
+    handle.current.scale.setScalar(k);
+    if (h.at) {
+      const kept = handleKept(h.at);
+      handle.current.position.set(kept.x, kept.y, 0.006);
+    }
+    const reach = reachAt(HANDLE_HIT * HANDLE_PX * grown, (camera as THREE.OrthographicCamera).zoom, k) / (HANDLE_HIT * k);
+    handle.current.traverse((o) => {
+      if (o.userData.hit) o.scale.setScalar(reach);
+      const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+      if (m && m.userData.seen) m.opacity = h.level;
+    });
+  };
+  // (written in the same commit as the drawing they stand by: a frame drawn between would show it as it was)
+  useLayoutEffect(() => {
+    const h = handleSeen.current;
+    if (beside) {
+      // (leaving: from as far as it had come)
+      h.from = beside.left ? (h.from ?? h.level) : null;
+      h.level = beside.strength * (h.from ?? 1);
+    } else if (h.from != null) {
+      // (its structures gone: with them)
+      h.from = null;
+      if (turnable) return;
+      h.level = 0;
+      setFrame((f) => f + 1);
+    } else return;
+    paintHandle();
+    invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as they come, and go
+  }, [beside, turnable, invalidate]);
   useFrame((_, dt) => {
     const d = Math.min(dt, 1 / 20);
     let moving = false;
@@ -618,27 +681,12 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     }
     const h = handleSeen.current;
     const handleTo = turnable ? 1 : 0;
-    if (h.level !== handleTo) {
+    if (!beside && h.level !== handleTo) {
       const n = follow(h.level, handleTo, d, TAU.quick);
       h.level = Math.abs(n - handleTo) < 0.01 ? handleTo : n;
       moving = true;
     }
-    // the handle as large on the page at every zoom, growing in and shrinking out; a press taking it from as far on the screen at any zoom
-    if (handle.current) {
-      const grown = 0.6 + 0.4 * h.level;
-      const k = pageLength(HANDLE_PX) * grown;
-      handle.current.scale.setScalar(k);
-      if (h.at) {
-        const kept = handleKept(h.at);
-        handle.current.position.set(kept.x, kept.y, 0.006);
-      }
-      const reach = reachAt(HANDLE_HIT * HANDLE_PX * grown, (camera as THREE.OrthographicCamera).zoom, k) / (HANDLE_HIT * k);
-      handle.current.traverse((o) => {
-        if (o.userData.hit) o.scale.setScalar(reach);
-        const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
-        if (m && m.userData.seen) m.opacity = h.level;
-      });
-    }
+    paintHandle();
     if (moving) {
       setFrame((f) => f + 1);
       invalidate();
@@ -728,8 +776,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const handlePlace = handleSeen.current.at && handleKept(handleSeen.current.at);
   return (
     <group>
-      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} held={shade.held} click={click} />
-      <Make3dButton2D make3d={make3d} labels={labels} asking={asking} />
+      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} held={shade.held} faded={shade.faded} click={click} />
+      <Make3dButton2D make3d={make3d} labels={labels} asking={asking} beside={beside} />
       {lastBox && <primitive object={lastBox.fill} />}
       {lastBox && <primitive object={lastBox.line} />}
       {handlePlace && (handleAt || handleSeen.current.level > 0) && (

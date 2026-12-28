@@ -7,6 +7,7 @@
  */
 import type { NumberValue } from "../../../../lib/table";
 import { add, type GivenPart } from "../../../../lib/nodes/add";
+import { propertyWords } from "../../../../lib/nodes/base";
 import { standardStateBy, standardStateTerm } from "../../../../lib/nodes/standardState";
 import { isUnit, type Unit } from "../../../../lib/units";
 import { entryOfSet, entryState, FINISHED, MENO_OWN, numberShown, type SetEntry } from "./entries";
@@ -60,9 +61,9 @@ export function addNeeds(v: Values): string | undefined {
   return undefined;
 }
 
-/** How an Add step does its work, in a line: "G-DFT = energy + thermo.g-correction" - and "+ number", where a number is wired into its Number. */
+/** How an Add step does its work, in a line: "G-DFT = energy + thermal correction to G" - and "+ number", where a number is wired into its Number. */
 export function addHow(v: Values, number = false): string {
-  return addNeeds(v) ?? `${String(v.as).trim()} = ${[...partsIn(String(v.parts)), ...(number ? ["number"] : [])].join(" + ")}`;
+  return addNeeds(v) ?? `${String(v.as).trim()} = ${[...partsIn(String(v.parts)).map(propertyWords), ...(number ? ["number"] : [])].join(" + ")}`;
 }
 
 /** A number a set holds as a part of a sum (`GivenPart`): named by what worked it out - the standard state - else "the number"; of the temperature it carries, where it is of one. */

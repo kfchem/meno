@@ -8,9 +8,9 @@
  */
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { usePageCorner } from "./pageCorner";
-import { DURATION, EASE, LEAVE, RISE } from "./theme/motion";
+import { DURATION, EASE, FADE, LEAVE, RISE } from "./theme/motion";
 
 /** The stack, its right edge `right` from the window's (./pageCorner `cornerRight`): `children` its cards; with `talk`, a talk given in the window, nothing under way is said. */
 export function CornerStack({ right, talk = false, children }: { right: number; talk?: boolean; children?: ReactNode }) {
@@ -35,10 +35,28 @@ export function CornerPill({ said, className = "px-3 py-1.5", children }: { said
   return (
     <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0, transition: LEAVE }} transition={{ duration: DURATION.base, ease: EASE }}>
       <div className="pt-2">
-        <motion.div {...RISE} layout layoutDependency={said} role="status" className={`pointer-events-auto flex items-center gap-2 whitespace-nowrap rounded-full border border-gh-line bg-white/95 shadow-sm text-xs text-gh-gray ${className}`}>
+        <motion.div {...RISE} layout layoutDependency={said} role="status" className={`pointer-events-auto relative flex items-center gap-2 whitespace-nowrap rounded-full border border-gh-line bg-white/95 shadow-sm text-xs text-gh-gray ${className}`}>
           {children}
         </motion.div>
       </div>
     </motion.div>
   );
 }
+
+/**
+ * A pill's words: new ones are there from the first frame, the old faded over them out of the line, so that the pill, measured as they
+ * change, eases to their width - taken one after the other, they came in once it had been measured, and it widened in one frame.
+ * `of`: the phrase they are, where a number in it goes on: new numbers of one phrase take the old's place, and fade nothing.
+ */
+export function PillWords({ children, of = children }: { children: string; of?: string }) {
+  return (
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.span key={of} {...FADE} className="block">
+        {children}
+      </motion.span>
+    </AnimatePresence>
+  );
+}
+
+/** The phrase words are, whatever numbers stand in them (`PillWords` `of`). */
+export const phraseOf = (words: string): string => words.replace(/[\d.,]+/g, "");

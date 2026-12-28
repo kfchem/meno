@@ -26,6 +26,7 @@ import { sendEscape } from "../columnEscape";
 import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
 import { PanZoom2D } from "./PanZoom2D";
 import Selection2D from "./Selection2D";
+import { macWindow } from "../../../../test/macCtrl";
 
 // (the system the press is on, whatever system the tests run on - on a Mac a Ctrl-press is the system's right-click)
 const platform = vi.hoisted(() => ({ mac: null as boolean | null }));
@@ -120,6 +121,7 @@ async function page() {
   const host = win.part(app);
   const canvas = win.part(host);
   const column = win.part(app);
+  if (platform.mac) gone.push(macWindow(win, host));
   const root3 = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(root3);
   await act(async () => {

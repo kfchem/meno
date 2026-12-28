@@ -92,7 +92,7 @@ describe("a structure in 2D shown magnified", () => {
       {
         name: "a Clean-up's places, given at true size",
         run: (st) =>
-          st().relayout({ atoms: [{ id: 1, x: -L, y: 0 }, { id: 2, x: 0, y: 0 }, { id: 3, x: L, y: 0 }, { id: 4, x: 2 * L, y: 0 }], bonds: [] } as never),
+          st().relayout({ change: { atoms: [{ id: 1, x: -L, y: 0 }, { id: 2, x: 0, y: 0 }, { id: 3, x: L, y: 0 }, { id: 4, x: 2 * L, y: 0 }], bonds: [] }, labels: [], drawnOut: [] }),
       },
       { name: "a bond deleted - two structures, each as large", run: (st) => st().deleteBond(11) },
       { name: "an atom dropped onto another", run: (st) => st().replaceDraggedAtomWith(4, 3) },

@@ -2,6 +2,10 @@ import { schemeAmong } from "./copyPaste";
 import { selectedOf } from "../store/slices/selectionSlice";
 import type { EditorStore } from "../store";
 import type { Arrow, Caption, EditorState, Plus } from "../store/types";
+import { styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
+import type { ArrowWordsPage } from "./arrowWords";
+import { asTaken } from "./wordsStand";
 
 type Of = Pick<EditorState, "model" | "sel" | "arrows" | "pluses" | "captions" | "selArrows" | "selPluses" | "selCaptions">;
 
@@ -38,6 +42,9 @@ export function wordsLeft(captions: readonly Caption[], arrows: readonly { id: n
   const going = new Set(words.map((w) => w.id));
   return captions.flatMap((c) => (c.arrow != null && moved.has(c.arrow) && !going.has(c.id) ? [{ id: c.id, arrow: c.arrow }] : []));
 }
+
+/** `arrows` as they go without some of their words (`words`, those that go with them): from where they are drawn (./wordsStand). */
+export const arrowsAlone = <A extends Arrow>(st: ArrowWordsPage & Pick<EditorState, "docStyle">, arrows: readonly A[], words: readonly Caption[]): A[] => asTaken(st, arrows, words, editorLayoutOptions(styleOf(st.docStyle))).arrows;
 
 /** Whether the arrow or "+" `id` is carried by a selection that holds more than it: a press on it then takes all of it, as on a picture selected with more. */
 export function carriedWithMore(store: EditorStore, kind: "arrow" | "plus", id: number): boolean {

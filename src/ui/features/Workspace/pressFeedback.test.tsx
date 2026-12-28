@@ -39,8 +39,8 @@ describe("the icons of a right-click menu", () => {
   it("each give under the press: the first row, Delete among them, and the second row of kinds", () => {
     const html = menu("dashed");
     const all = icons(html);
-    // (the first row's six, Delete, and the second row's five)
-    expect(all.length).toBe(12);
+    // (the first row's six, Delete, and the second row's six)
+    expect(all.length).toBe(13);
     for (const tag of all) expect(tag).toMatch(/class="[^"]*\bmeno-press\b/);
   });
 });

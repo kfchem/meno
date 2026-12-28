@@ -10,6 +10,7 @@
 import { laidOutWithoutForms, layout2D, layout2DAfterForms, layout2DFirst, type LayoutInput, type WithoutForms } from "../../../../lib/layout/engine";
 import { laidOutChecked } from "../../../../lib/layout/many";
 import { layoutAround, type FixedDrawing } from "../../../../lib/layout/around";
+import { foldedToward, type ShapeAsked } from "../../../../lib/layout/foldToward";
 
 // (the app is typed against the DOM's window, not a worker's scope)
 type Layout2DOf = WithoutForms["laid"];
@@ -23,6 +24,7 @@ const scope = self as unknown as {
       | { id: number; after: { input: LayoutInput; fresh: WithoutForms; today: Layout2DOf | null } }
       | { id: number; batch: LayoutInput[] }
       | { id: number; around: { input: LayoutInput; part: number[]; fixed: FixedDrawing } }
+      | { id: number; toward: { input: LayoutInput; laid: Layout2DOf; shape: ShapeAsked } }
     >,
   ) => void;
   postMessage: (message: unknown) => void;
@@ -46,7 +48,8 @@ scope.onmessage = (e) => {
     return;
   }
   try {
-    if ("apart" in e.data) {
+    if ("toward" in e.data) scope.postMessage({ id, ok: true, folded: foldedToward(e.data.toward.input, e.data.toward.laid, e.data.toward.shape) });
+    else if ("apart" in e.data) {
       // (laid out with its ring systems drawn by their forms; where that made a fault, said at once - so that the layout by today's
       //  choices is begun on another worker - and laid out by the rules here: the drawing, or, where the rules took part, that layout)
       const input = e.data.apart;

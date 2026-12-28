@@ -1,15 +1,10 @@
-import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { FADE } from "../theme/motion";
+import { useSeconds } from "./seconds";
 
 /** How long something has been going, in whole seconds, once it has gone two: said beside what it is, after `before` where something is said before it. */
 export function Elapsed({ since, before = "" }: { since: number; before?: string }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, []);
-  const s = Math.floor((now - since) / 1000);
+  const [s] = useSeconds([since]);
   return (
     <AnimatePresence initial={false}>
       {s >= 2 && (

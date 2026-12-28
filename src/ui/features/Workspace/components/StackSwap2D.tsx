@@ -1,6 +1,5 @@
 import * as THREE from "three";
-import { readAs } from "../chem/drawing";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
 import type { Model, RecordSwap } from "../store/types";
@@ -12,11 +11,13 @@ import Wedges2D from "./Wedges2D";
 import Fills2D from "./Fills2D";
 import { Texts2D } from "./Labels2D";
 import { recordsOf, shownRecord, STACK_SWAP_MS } from "../utils/stacks";
+import type { LayoutOptions } from "../../../../lib/chem/layout2d";
+import { highestLevel } from "../../../../lib/doc/level";
+import { atLevel } from "../pageGl/levels";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
-import { fitOnto, fitted, matchedAtoms, morphAt, unfitted, type Fit, type MatchDrawing } from "../../../../lib/layout/morph";
+import { becomingOf, type Becoming } from "../utils/becoming";
+import { Becoming2D } from "./Becoming2D";
 
-/** Steps through a stack come closer together than this, and a record goes over by fading alone: none moves while the next is already asked for. */
-const HELD_MS = 120;
 const easeInOutCubic = (u: number) => {
   const t = Math.min(Math.max(u, 0), 1);
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -27,72 +28,31 @@ const easeInOutCubic = (u: number) => {
  * (`rest`) - its labels set already, so that it goes at once when it is let
  * go of - or one coming into view, or going; and since when. Records
  * going out of sight as their stack is stacked again go as one, as they
- * stood (`as`), fading where they are (`still`).
+ * stood (`as`), fading where they are (`still`). Of two that become one
+ * another atom for atom, neither is drawn on the way: what is, is the way
+ * between them (`way`).
  */
-type Going = { stack: number; record: number; atoms: number[]; mode: "rest" | "in" | "out"; start: number; as?: Model; still?: true; morph?: Morph };
+type Going = { stack: number; record: number; atoms: number[]; mode: "rest" | "in" | "out"; start: number; as?: Model; still?: true; way?: Way };
 
 /**
- * A record becoming the next, atom for atom (lib/layout/morph): when it began; the fit of the next's atoms onto where the
- * one let go of stood, by what the two share; for each atom of the next, by id, where it begins - where its match in the
- * one let go of stood, or, outside what they share, where the fit puts it - and its match's id; and each atom of the one
- * let go of outside what they share, by id, where it stood. Both records are drawn on these places as they go, the one let
- * go of fading and the next coming - what they do not share riding with what they do, turned as one with it.
+ * A record becoming the next, atom for atom (utils/becoming): since when; whether its letters are all set - until then the one let go
+ * of is drawn, as it stood; and when it was left on the way, for a third record, if it was: it fades from there, as it then was.
  */
-type Morph = { start: number; fit: Fit; was: Map<number, { x: number; y: number }>; from: Map<number, number>; gone: Map<number, { x: number; y: number }> };
+type Way = { stack: number; becoming: Becoming; start: number; ready: boolean; left?: number };
 
-/** Where each atom of a record going over stands at `now`: by id - the next's atoms on their ways, and the one let go of on its matches' ways, or on its own. */
-function morphPlaces(m: Morph, model: Model, role: "in" | "out", now: number): Map<number, { x: number; y: number }> {
-  const u = easeInOutCubic((now - m.start) / STACK_SWAP_MS);
-  const at = new Map(model.atoms.map((a) => [a.id, a]));
-  const out = new Map<number, { x: number; y: number }>();
-  for (const [id, was] of m.was) {
-    const a = at.get(id);
-    if (!a) continue;
-    if (role === "in") out.set(id, morphAt(m.fit, was, a, u));
-    else if (m.from.has(id)) out.set(m.from.get(id)!, morphAt(m.fit, was, a, u));
-  }
-  // (of the one let go of, what the next does not share: turned with what it does, from where it stood)
-  if (role === "out") for (const [id, was] of m.gone) out.set(id, morphAt(m.fit, was, unfitted(m.fit, was), u));
-  return out;
-}
-
-/**
- * How the record let go of becomes the next (`to`, its atoms by id), where they share a core - the same structure atom for
- * atom, or analogues: from where the one let go of stands now (`from`, its atoms' places by id - on their way still, where
- * it was coming), each atom of the next matched to the one it is, where it has one. None where they share too little.
- */
-function morphOf(model: Model, from: Map<number, { x: number; y: number }>, to: readonly number[], start: number): Morph | undefined {
-  const at = new Map(model.atoms.map((a) => [a.id, a]));
-  const drawing = (ids: readonly number[], place: (id: number) => { x: number; y: number }): MatchDrawing => {
-    const index = new Map(ids.map((id, k) => [id, k]));
-    return {
-      atoms: ids.map((id) => ({ el: readAs(at.get(id)!), ...(at.get(id)!.charge ? { charge: at.get(id)!.charge } : {}), ...place(id) })),
-      bonds: model.bonds.flatMap((b) => (index.has(b.a) && index.has(b.b) ? [{ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }] : [])),
-    };
-  };
-  const was = [...from.keys()].filter((id) => at.has(id));
-  const now = to.filter((id) => at.has(id));
-  const match = matchedAtoms(drawing(was, (id) => from.get(id)!), drawing(now, (id) => at.get(id)!));
-  if (!match) return undefined;
-  const pairs = now.flatMap((id, i) => (match[i] >= 0 ? [[id, was[match[i]]] as const] : []));
-  const fit = fitOnto(
-    pairs.map(([id]) => at.get(id)!),
-    pairs.map(([, w]) => from.get(w)!),
-  );
-  const shared = new Set(pairs.map(([, w]) => w));
-  return {
-    start,
-    fit,
-    was: new Map(now.map((id, i) => [id, match[i] >= 0 ? from.get(was[match[i]])! : fitted(fit, at.get(id)!)])),
-    from: new Map(pairs),
-    gone: new Map(was.filter((w) => !shared.has(w)).map((w) => [w, from.get(w)!])),
-  };
+/** How the record of `from` (its atoms, by id) becomes that of `to`, drawn as the page is; none, where they share too little. */
+function wayOf(model: Model, stack: number, from: readonly number[], to: readonly number[], start: number, opts: LayoutOptions, laidAt: number): Way | undefined {
+  const part = (its: ReadonlySet<number>): Model => ({ atoms: model.atoms.filter((a) => its.has(a.id)), bonds: model.bonds.filter((b) => its.has(b.a) && its.has(b.b)) });
+  const [a, b] = [part(new Set(from)), part(new Set(to))];
+  if (!a.atoms.length || !b.atoms.length) return undefined;
+  const becoming = becomingOf(a, b, opts, laidAt);
+  return becoming.of ? { stack, becoming, start, ready: false } : undefined;
 }
 
 /**
  * Stacks of drawings going over from one record to the next (utils/stacks,
  * EditorState `recordSwaps`): atom for atom where the two share a core
- * (`morphOf`), else the one let go of fading where it stands as
+ * (`wayOf`), else the one let go of fading where it stands as
  * the next comes in where it will stand, neither growing nor shrinking -
  * each drawn here, in the drawing's style, apart from the drawing, which
  * draws the next once it is there. Gone through quickly, a stack draws the last two it let go of
@@ -103,6 +63,8 @@ export default function StackSwap2D() {
   const swaps = useEditor((s) => s.recordSwaps);
   const full = useEditor((s) => s.fullModel);
   const shown = useEditor((s) => s.recordsShown);
+  const { opts, laidAt } = useDrawnLayout();
+  const ways = useRef(new Map<string, Way>());
   const going = useRef(new Map<string, Going>());
   const seen = useRef<Record<number, RecordSwap>>({});
   const now = performance.now();
@@ -112,8 +74,9 @@ export default function StackSwap2D() {
   for (const [key, g] of list) {
     if (now - g.start < STACK_SWAP_MS) continue;
     if (g.mode === "out") list.delete(key);
-    else if (g.mode === "in") list.set(key, { ...g, mode: "rest" });
+    else if (g.mode === "in") list.set(key, { ...g, mode: "rest", way: undefined });
   }
+  for (const [key, w] of ways.current) if (now - (w.left ?? w.start) >= STACK_SWAP_MS) ways.current.delete(key);
   // a stack going over: the one let go of going - from as far as it had come - and the next coming
   if (seen.current !== swaps) {
     const was = seen.current;
@@ -123,22 +86,20 @@ export default function StackSwap2D() {
       if (was[stack] === swap) continue;
       const before = [...list.values()].find((g) => g.stack === stack && g.mode !== "out");
       const record = full.atoms.find((a) => a.id === swap.to[0])?.stack?.record;
-      // (the one let go of becoming the next, atom for atom, where they share a core - from where it stands now, on
-      //  its way still where it was coming; not where steps come faster than one can be followed)
-      const held = before?.mode === "in" && now - before.start < HELD_MS;
-      const from = before && (before.morph && before.mode === "in" ? morphPlaces(before.morph, full, "in", now) : new Map(before.atoms.flatMap((id) => {
-        const a = full.atoms.find((x) => x.id === id);
-        return a ? [[id, { x: a.x, y: a.y }] as const] : [];
-      })));
-      const morph = before && from && record != null && !held && !swap.gone?.atoms.length ? morphOf(full, from, swap.to, swap.start) : undefined;
+      // (the one let go of becoming the next, atom for atom, where they share a core - but not from the middle of its own
+      //  coming, as where steps come faster than one can be followed: from there both fade)
+      const way = before && before.mode === "rest" && record != null && !swap.gone?.atoms.length ? wayOf(full, stack, before.atoms, swap.to, swap.start, opts, laidAt) : undefined;
+      if (way) ways.current.set(`${stack}-${swap.start}`, way);
+      for (const w of ways.current.values()) if (w.stack === stack && w !== way) w.left ??= now;
       if (before) {
         const came = before.mode === "in" ? Math.min(1, (now - before.start) / STACK_SWAP_MS) : 1;
-        // (going over atom for atom, it fades as the next comes, from where it stands: else from as far as it had come)
-        list.set(keyOf(stack, before.record), morph ? { ...before, mode: "out", start: swap.start, morph, still: true } : { ...before, mode: "out", start: now - (1 - came) * STACK_SWAP_MS, still: true, morph: undefined });
+        // (one that was on its way there atom for atom was not drawn itself: the way there fades)
+        if (before.way && before.mode === "in") list.delete(keyOf(stack, before.record));
+        else list.set(keyOf(stack, before.record), way ? { ...before, mode: "out", start: swap.start, way, still: true } : { ...before, mode: "out", start: now - (1 - came) * STACK_SWAP_MS, still: true, way: undefined });
       }
       const outs = [...list.entries()].filter(([, g]) => g.stack === stack && g.mode === "out");
       for (const [k] of outs.slice(0, -2)) list.delete(k);
-      if (record != null) list.set(keyOf(stack, record), { stack, record, atoms: swap.to, mode: "in", start: swap.start, ...(morph ? { morph } : {}) });
+      if (record != null) list.set(keyOf(stack, record), { stack, record, atoms: swap.to, mode: "in", start: swap.start, ...(way ? { way } : {}) });
       // (stacked again: the others fading where they stood, all as one)
       if (swap.gone?.atoms.length) list.set(`${stack}-gone-${swap.start}`, { stack, record: -1, atoms: swap.from, mode: "out", start: swap.start, as: swap.gone, still: true });
     }
@@ -163,7 +124,38 @@ export default function StackSwap2D() {
       {[...list.entries()].map(([key, g]) => (
         <RecordGoing key={key} going={g} model={g.as ?? full} />
       ))}
+      {[...ways.current.entries()].map(([key, w]) => (
+        <group key={key} userData={atLevel(highestLevel(full.atoms.filter((a) => a.stack?.id === w.stack)))}>
+          <OnTheWay way={w} />
+        </group>
+      ))}
     </>
+  );
+}
+
+/** One record becoming the next, from the moment its letters are set. */
+function OnTheWay({ way }: { way: Way }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const group = useRef<THREE.Group>(null!);
+  const [, frame] = useState(0);
+  const ready = useCallback(() => {
+    way.ready = true;
+    invalidate();
+  }, [way, invalidate]);
+  const now = performance.now();
+  const t = Math.min(1, ((way.left ?? now) - way.start) / STACK_SWAP_MS);
+  const much = way.left == null ? 1 : 1 - easeInOutCubic((now - way.left) / STACK_SWAP_MS);
+  useFrame(() => {
+    group.current.visible = way.ready;
+    if (t < 1 || much < 1) {
+      invalidate();
+      frame((k) => k + 1);
+    }
+  });
+  return (
+    <group ref={group} position={[0, 0, 0.02]} visible={false}>
+      <Becoming2D way={way.becoming} t={t} u={easeInOutCubic(t)} much={much} ready={ready} />
+    </group>
   );
 }
 
@@ -171,9 +163,6 @@ export default function StackSwap2D() {
 function RecordGoing({ going, model }: { going: Going; model: Model }) {
   const { opts, laidAt } = useDrawnLayout();
   const invalidate = useThree((s) => s.invalidate);
-  // (going over atom for atom: drawn again each frame, its atoms where their ways have come)
-  const [, frame] = useState(0);
-  const moving = going.morph && going.mode !== "rest" ? morphPlaces(going.morph, model, going.mode === "out" ? "out" : "in", performance.now()) : null;
   // (as it is - and once it goes, as it was as it began to go: what it is drawn from all the way)
   const kept = useRef<Model | null>(null);
   if (going.mode !== "out" || !kept.current) {
@@ -184,8 +173,7 @@ function RecordGoing({ going, model }: { going: Going; model: Model }) {
     const same = <T,>(p: readonly T[], q: readonly T[]) => p.length === q.length && p.every((x, i) => x === q[i]);
     if (!was || !same(atoms, was.atoms) || !same(bonds, was.bonds)) kept.current = { atoms, bonds };
   }
-  const kept2 = kept.current!;
-  const part = useMemo(() => (moving ? { atoms: kept2.atoms.map((a) => (moving.has(a.id) ? { ...a, ...moving.get(a.id)! } : a)), bonds: kept2.bonds } : kept2), [kept2, moving]);
+  const part = kept.current!;
   const value = useMemo(() => {
     const drawn = part.atoms.map((a) => layoutAtomOf(a));
     const index = new Map(drawn.map((a, i) => [a.id, i]));
@@ -203,12 +191,10 @@ function RecordGoing({ going, model }: { going: Going; model: Model }) {
   useFrame(() => {
     const t = going.mode === "rest" ? 1 : Math.min(1, (performance.now() - going.start) / STACK_SWAP_MS);
     const u = easeInOutCubic(t);
-    // (never larger or smaller: where it stands, fading - and, going over atom for atom, moving)
+    // (never larger or smaller: where it stands, fading)
     const scale = 1;
-    // (going over atom for atom: the next comes in over the first half while the one let go of stays, which goes over the
-    //  second - so what the two share stays as it is all the way, never fading through half of each)
-    const half = (v: number) => Math.min(1, Math.max(0, v));
-    const seenBy = going.mode === "rest" ? 0 : going.morph ? (going.mode === "out" ? 1 - half(2 * u - 1) : half(2 * u)) : going.mode === "out" ? 1 - u : u;
+    // (becoming the next atom for atom: as it was until the way there is drawn, and then not at all - the next, once it is there)
+    const seenBy = going.mode === "rest" ? 0 : going.way ? (going.mode === "out" ? (going.way.ready ? 0 : 1) : t < 1 ? 0 : 1) : going.mode === "out" ? 1 - u : u;
     outer.current.position.set(middle.x, middle.y, going.mode === "out" ? 0.02 : 0.01);
     outer.current.scale.setScalar(scale);
     inner.current.position.set(-middle.x, -middle.y, 0);
@@ -229,13 +215,10 @@ function RecordGoing({ going, model }: { going: Going; model: Model }) {
         if (text.outlineWidth) text.outlineOpacity = seenBy;
       }
     });
-    if (t < 1) {
-      invalidate();
-      if (going.morph) frame((k) => k + 1);
-    }
+    if (t < 1) invalidate();
   });
   return (
-    <group ref={outer} visible={false}>
+    <group ref={outer} visible={false} userData={atLevel(highestLevel(part.atoms))}>
       <group ref={inner}>
         <DrawnLayoutContext.Provider value={value}>
           <Fills2D />

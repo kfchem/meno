@@ -65,6 +65,6 @@ describe("a centre that two alike groups leave no stereocentre is not read from 
     const c = { frames: fs, how: [] as { label: string; text: string }[] };
     const kept = bySense(c, config, part)!;
     expect(kept.frames).toEqual([fs.find((f) => sense(f) === s.sense)]);
-    expect(kept.how).toEqual([{ label: "Stereo", text: `1 of 2 came out as the mirror form at S${s.atom + 1}: set aside` }]);
+    expect(kept.how).toEqual([{ label: "Stereo", text: `1 of 2 came out as the mirror form at atom ${s.atom + 1} (atom order): set aside` }]);
   });
 });

@@ -25,6 +25,27 @@ export const paleUniforms = (): PaleUniforms => ({ paleLevel: { value: 0 } });
 /** How far behind the molecules the others stand, of the depth the page's camera sees (-1 to 1, the page at about 0): the strongest there could be, and how much further one of no strength. */
 const BACK = { strongest: 0.3, paler: 0.6 };
 
+/**
+ * A shader taught to stand behind all that is drawn paler, while `u` is 1: the light round a molecule drawn paler - its outline, its chosen
+ * atoms' rings - which is that molecule a little larger, in one colour, under it. Round one drawn at full strength only its rim shows; under
+ * one that is seen through, all of it would. So it is drawn after the paler molecule's depth, and further off: nothing of it where that is.
+ */
+export function withStoodBack(shader: Shader, u: { value: number }): void {
+  shader.uniforms.stoodBack = u;
+  shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float stoodBack;").replace(
+    "#include <logdepthbuf_vertex>",
+    `#include <logdepthbuf_vertex>
+      if ( stoodBack > 0.0 ) gl_Position.z = min( gl_Position.z + ${(BACK.strongest + BACK.paler + 0.05).toFixed(3)} * gl_Position.w, 0.9999 * gl_Position.w );`,
+  );
+}
+
+/** The material of such a light, in one flat colour. */
+export function haloMaterial(u: { value: number }, colour?: THREE.Color): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 1, depthWrite: false, toneMapped: false });
+  if (colour) material.color.copy(colour);
+  return menoShader(material, "halo", (shader) => withStoodBack(shader, u));
+}
+
 type Shader = { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string };
 
 /** A shader taught to be drawn pale, after all else it was taught; `faced`, its geometry a dome that always faces the viewer (`domeGeometry`). */

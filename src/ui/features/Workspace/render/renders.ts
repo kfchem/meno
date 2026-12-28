@@ -25,6 +25,8 @@ import { finished, jobFolder, jobOf, readJobLog, removeJob, runningOf, startJob,
 import type { OptionValues } from "../../../../lib/options";
 import { CANVAS_LOOK, finishEntry, motionEntry, tooShort } from "./renderOptions";
 import { withPresets } from "./presets";
+import type { MoleculeName } from "./filmSteps";
+import { formulaOf } from "../../../../lib/io/coordinates";
 import { lookFor, tooOld } from "../../../../lib/plugins/installed";
 import { holdFilm } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
@@ -35,7 +37,7 @@ import type { EditorStore } from "../store";
 import type { Molecule3D, PictureItem } from "../store/types";
 import { withEnding } from "../../../../lib/io/beside";
 import { pictureToAdd } from "../utils/pictures";
-import { freePlace, pageBoxes } from "../utils/freePlace";
+import { conversationRooms, freeOutside, pageBoxes } from "../utils/freePlace";
 import { PX } from "../workflow/look";
 import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "../utils/molecule3d";
 import { frameWords, wordsReach } from "./frameWords";
@@ -182,19 +184,16 @@ export function renderWords(film: boolean, frames: number | undefined, progress:
  */
 export async function shownOf(store: EditorStore, ids: readonly number[]): Promise<Shown3D[]> {
   const st = store.getState();
-  const carried = carriedOf(st);
+  const carried = carriedOf(st, ids);
   const asks = useAsks.getState().state;
   const out: Shown3D[] = [];
-  for (let i = 0; i < st.molecules3d.length; i++) {
-    const id = st.molecules3d[i].id;
-    if (!ids.includes(id)) continue;
+  for (const [i, { id, calc }] of st.molecules3d.filter((x) => ids.includes(x.id)).entries()) {
     const m = carried[i];
     const open = st.lists3d[id];
-    const list = open ? resultsOn(st.molecules3d[i].calc?.results, "list").find((r) => resultKey(r) === open.list) : undefined;
+    const list = open ? resultsOn(calc?.results, "list").find((r) => resultKey(r) === open.list) : undefined;
     const row = list && open?.row != null ? list.rows[open.row] : undefined;
     const given = <T>(v: unknown, read: (x: unknown) => T | undefined): T | undefined => {
       if (!isAsk(v)) return read(v);
-      const calc = st.molecules3d[i].calc;
       if (!calc || asks[askKey(calc.source, list?.from, v.ask)] !== "given") return undefined;
       return read(givenValue(calc.source, list?.from, v.ask));
     };
@@ -254,7 +253,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
   const there = pageBoxes(st, styleOf(st.docStyle));
   // (with its words, where they stand below it: clear of all as the frame is)
   const reach = withWords({ x: 0, y: 0, w, h }, !!rendered.note);
-  const place = freePlace(there, reach, { x: page.maxX + NOMINAL_BOND_LENGTH + reach.x1, y: (page.minY + page.maxY) / 2 }, NOMINAL_BOND_LENGTH);
+  const place = freeOutside(there, conversationRooms(st), reach, { x: page.maxX + NOMINAL_BOND_LENGTH + reach.x1, y: (page.minY + page.maxY) / 2 }, NOMINAL_BOND_LENGTH);
   const at = { x: place.x, y: place.y, w, h };
   const around = { x0: page.minX, x1: page.maxX, y0: page.minY, y1: page.maxY };
   renders.setState((s) => ({ list: [...s.list, { key, kind: ask.kind, at, around, state: "preparing", started: Date.now(), ...(ask.kind === "film" ? { frames: rendered.frames } : {}), ...(rendered.note ? { note: rendered.note } : {}) }] }));
@@ -270,7 +269,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
       paths.set(decl.name, where);
     }
     const client = await pluginClient(plugin);
-    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask) }, ask.presets, CANVAS_LOOK.id);
+    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask, rendered.frames) }, ask.presets, CANVAS_LOOK.id);
     const prepared = readPrepared(await client.prepare("render", [entry], options, cores), 1);
     if (typeof prepared === "string") return fail(prepared);
     const p = prepared[0];
@@ -327,7 +326,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
   };
   try {
     const client = await pluginClient(plugin);
-    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask) }, ask.presets, CANVAS_LOOK.id);
+    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask, rendered.frames) }, ask.presets, CANVAS_LOOK.id);
     const said = (await client.collect("render", [entry], options, {}, log, state)) as { why?: unknown; made?: unknown };
     if (typeof said?.why === "string") return failed(said.why.trim().slice(0, 300) || "It did not say why");
     const { page: made, forSlides } = madeOf(said?.made);
@@ -417,6 +416,22 @@ export function stopRenders(store: EditorStore): Promise<void> {
 /** What a render is called: after the molecule rendered, where it is one with a name. */
 function renderName(store: EditorStore, ids: readonly number[], extension: string): string {
   return renderFileName(store.getState().molecules3d.filter((m) => ids.includes(m.id)), extension);
+}
+
+/**
+ * What the Render card calls each of the molecules rendered: its title, as the page says it below the molecule - or, with none,
+ * the name of its file, that file's ending gone - or its formula; the second of a name numbered, and the third, so that no two
+ * are called the same.
+ */
+export function moleculeNames(ms: readonly Pick<Molecule3D, "name" | "title" | "atoms">[]): MoleculeName[] {
+  const seen = new Map<string, number>();
+  return ms.map((m) => {
+    const name = m.title || (m.name ? withEnding(m.name, "").replace(/\.$/, "") : "");
+    const text = name || formulaOf(m.atoms);
+    const n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n);
+    return n > 1 ? { text: `${text} (${n})` } : { text, ...(name ? {} : { formula: true as const }) };
+  });
 }
 
 /**

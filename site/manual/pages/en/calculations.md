@@ -22,7 +22,7 @@ Meno looks for a program you installed where the system finds programs. Its plug
 
 - A plugin is set up the first time you add it or something needs it, and Meno asks first: *Download xTB?*, say, or *Set up the ORCA interface?* for an interface. *Allow and download* sets it up; *Not now* fetches nothing ([Plugins](plugins#adding)).
 - Where running a step again would take earlier runs out of the workspace, its menu says so with *Run*, before you choose it.
-- Deleting a step that is running asks first (*Delete a step that is running?*): *Delete step* stops its jobs, and their files go with it.
+- Deleting a step that is running asks first (*Delete a step that is running?*): *Delete step* stops its jobs, and their files go with it. Deleting a step with a run you marked *Keep* asks too, and says which runs go with it.
 
 ## Jobs {#jobs}
 
@@ -41,14 +41,14 @@ Jobs go on when Meno closes, and those waiting start in turn. When the workspace
 Right-click a step: the first row of its menu is icons, among them a play button whose tip says *Run*, and *Run from here* beside it. Or right-click empty space for *Run all* ([Workflows](workflows#running)). Before a run, the frames of the sets a step will give say *Not run yet*. The step's card says how it is going:
 
 - *Waiting*, with its place in the queue, as *Waiting · 2nd*.
-- *Running*, with the time since it started, or how many of its jobs have ended, as *Running · 3 of 12*; and *no output for*, with the minutes, where a job has been quiet past *Say a job is quiet after*.
+- *Running*, with the time since it started, or how many of its jobs have ended and how many wait their turn, as *Running · 3 of 12 · 5 waiting*; and *no output for*, with the minutes, where a job has been quiet past *Say a job is quiet after*.
 - *Done*, *Failed* with why, or *Stopped*.
 
 *Show log*, on the step's right-click menu, opens its log in the column of texts on the right, following it while the job runs. For a step of several jobs, a list at the top of the column shows another, as *Job 2 of 12 · failed*. *Show files* shows the job's folder in Finder or File Explorer.
 
 ## Stopping {#stopping}
 
-- On a running step's right-click menu, a stop button in place of the play button, its tip *Stop*, stops the whole step, and nothing of that run comes in.
+- On a running step's right-click menu, a stop button in place of the play button, its tip *Stop*, stops the whole step, its waiting jobs too, and nothing of that run comes in. What an earlier run gave stays where it is, and the card says which run it is of: *Stopped after 0:31 · results from 14:02*.
 - *Stop all*, on the right-click menu of empty space, stops every step that is running.
 - *Stop this job*, the button beside that list in a step's log, stops the job shown alone. The step goes on and brings in what its other jobs gave; that job's molecules go out of the step's *Failed* exit, where a step puts what it could not do ([Where results go](workflows#results)).
 

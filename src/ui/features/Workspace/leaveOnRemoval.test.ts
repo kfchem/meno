@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { deleteFromMenu } from "./menuDelete";
-import { LEAVE_MS, stillLeaving } from "./utils/appear";
+import { LEAVE_MS, MARK_KEPT_MS, stillLeaving } from "./utils/appear";
 import type { Drawn, Model } from "./store/types";
 
 /** Three atoms in a row, made up, and a lone one beside them. */
@@ -154,14 +154,46 @@ describe("what leaves is only a copy to draw: the document, the hits and a new p
     expect(JSON.stringify(doc.getState())).not.toContain('"el":"O"');
   });
 
-  it("the copy is let go of once its time is up, at the next change", () => {
+  it("the copy is kept past its time by the page's own - the drawing counts by the frames it draws, however slow - and let go of long after, at the next change", () => {
     const { st, put } = editor();
     put();
     st().deleteSelection();
     expect(st().leaving[0].at).toBe(now);
     now += LEAVE_MS + 1;
     put();
+    expect(st().leaving).toHaveLength(1);
+    now += MARK_KEPT_MS;
+    put();
     expect(st().leaving).toEqual([]);
+  });
+
+  it("a ring's circle and its fill, which the undo of a put-down takes from the document with it, are kept with the copy", () => {
+    const { doc, st } = editor();
+    const ring = { atoms: row().atoms, bonds: [...row().bonds, { id: 3, a: 3, b: 1, order: 1 }] };
+    st().pasteModel({ ...ring, arrows: [], pluses: [], ringFills: { "1-2-3": "#ff0000" }, aromaticRings: { "1-2-3": true } } as unknown as Drawn);
+    const fills = st().ringFills;
+    const circles = Object.keys(st().aromaticRings).filter((k) => st().aromaticRings[k]);
+    expect(Object.values(fills)).toEqual(["#ff0000"]);
+    doc.undo();
+    expect(st().model.atoms).toHaveLength(0);
+    expect(st().ringFills).toEqual({});
+    expect(st().leaving).toHaveLength(1);
+    expect(st().leaving[0].fills).toEqual(fills);
+    expect(st().leaving[0].circles ?? []).toEqual(circles);
+  });
+
+  it("an undo that takes one structure off the page and puts another on keeps the one leaving", () => {
+    const { doc, st, put, leaving } = editor();
+    put();
+    // (one step: the structure out, another in its place somewhere else)
+    doc.edit("replace", (d) => ({ ...d, model: { atoms: row(20).atoms.map((a) => ({ ...a, id: a.id + 10 })), bonds: row(20).bonds.map((b) => ({ id: b.id + 10, a: b.a + 10, b: b.b + 10, order: b.order })) } }));
+    expect(st().model.atoms.map((a) => a.id)).toEqual([11, 12, 13]);
+    // (by a hand: a structure made over is not one that left)
+    expect(leaving()).toEqual([]);
+    now += 1;
+    doc.undo();
+    expect(leaving()).toEqual([11, 12, 13]);
+    expect([1, 2, 3].every((id) => st().appeared[id] === now)).toBe(true);
   });
 });
 

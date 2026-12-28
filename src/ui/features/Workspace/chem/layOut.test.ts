@@ -5,6 +5,7 @@ import { laidOutChecked } from "../../../../lib/layout/many";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import molecules from "../../../../../scripts/layout/molecules.json";
 import { layOut, layOutAhead, layOutMany } from "./layOut";
+import { measured } from "../../../../testing/timeouts";
 
 describe("many structures laid out off the drawing's thread", () => {
   it("hands each back in the order given, read back against itself, saying how far it has got", async () => {
@@ -92,7 +93,7 @@ describe("a structure laid out on the app's workers", () => {
     expect(kinds()).toEqual(["apart"]);
   });
 
-  it("where the forms make a fault, begins the layout by today's choices beside the drawing's at once, and lets it go where the rules take no part - its worker kept for the next", { timeout: 120_000 }, async () => {
+  it("where the forms make a fault, begins the layout by today's choices beside the drawing's at once, and lets it go where the rules take no part - its worker kept for the next", { timeout: measured(13_000) }, async () => {
     await played();
     const input = tetrodotoxin();
     const whole = alone(input);

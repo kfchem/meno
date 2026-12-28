@@ -12,7 +12,9 @@
  * - After each round, a conformer is new where it lies within the chemist's
  *   window of the lowest found so far, by the search's own energies - its
  *   force field's - and is none of those found before, by Meno's one
- *   definition of the same conformer (workflow/sameConformer) (`RoundsSeen`).
+ *   definition of the same conformer (workflow/sameConformer) (`RoundsSeen`)
+ *   - of a complex whose rings were held over a metal, each piece of it by
+ *   itself (./heldPieces), or a ring free to turn is new at every try.
  * - It ends where a round brings none new; where it has tried the most the
  *   chemist allows; or where the next round would take it past its time.
  * - A plugin whose search gives no other tries for another draw (its role
@@ -21,7 +23,8 @@
  */
 import type { Conformers } from "../../../../lib/roles/client";
 import { factor } from "../../../../lib/units";
-import { SAME_CONFORMER, Sameness } from "../workflow/sameConformer";
+import { SAME_CONFORMER } from "../workflow/sameConformer";
+import { toldApart, type Telling } from "./heldPieces";
 
 /** How long a search made on the canvas may take, in ms: ten minutes, the maintainer's ruling (2026-10-29). Said on what it made where it ended so. */
 export const SEARCH_BUDGET_MS = 600_000;
@@ -59,7 +62,7 @@ export function roundEnergies(c: Pick<Conformers, "frames" | "energies" | "model
  * kcal/mol of the lowest: what a round's are new against.
  */
 export class RoundsSeen {
-  private same: Sameness | null = null;
+  private same: Telling | null = null;
   private readonly kept: { frame: readonly number[]; mark: Float64Array }[] = [];
   private lowest = Number.POSITIVE_INFINITY;
 
@@ -81,7 +84,7 @@ export class RoundsSeen {
     this.lowest = Math.min(this.lowest, ...finite);
     const within = frames.map((_, i) => i).filter((i) => Number.isFinite(energies[i]) && (energies[i] - this.lowest) * KCAL_PER_HARTREE <= this.window + 1e-9);
     within.sort((x, y) => energies[x] - energies[y] || x - y);
-    this.same ??= new Sameness(this.atoms, this.bonds, frames[within[0] ?? 0]);
+    this.same ??= toldApart(this.atoms, this.bonds, frames[within[0] ?? 0]);
     const same = this.same;
     let fresh = 0;
     for (const i of within) {
@@ -196,6 +199,8 @@ export class RoundsSearch {
       if (!this.o.draws) return this.end("one");
       const energies = roundEnergies(got);
       if (!energies) return this.end("unjudged");
+      // (a round none of whose conformers stood, and none before it: nothing to judge by yet, the next asked)
+      if (!this.made.frames.length) return this.rounds < this.sizes.length || this.end("most");
       this.judging ??= this.judge(got);
       if (!(await this.judging.add(got.frames, energies, got)) && this.made.frames.length) return this.end("settled");
       return this.rounds < this.sizes.length || this.end("most");

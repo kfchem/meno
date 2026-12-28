@@ -132,7 +132,6 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   // known: an atom of a ring of nine or more
   "Epothilone B": { C6: [180, "large ring"] },
   Natamycin: { C23: [180, "large ring"] },
-  "Halichondrin B": { C14: [166, "large ring"], C22: [160, "large ring"] },
 };
 
 /**

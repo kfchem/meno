@@ -4,7 +4,7 @@ import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { inRow } from "../components/structureDrag";
 import { contractToAbbreviation, emptyWorkspaceDocument, expandAbbreviation, replaceDraggedAtomWith } from "../document";
 import type { Model } from "../store/types";
-import { numberedApart } from "../workflow/run";
+import { numberedApart } from "../utils/renumbered";
 import { bondAs } from "../utils/figures";
 import { degrees } from "./drawing";
 

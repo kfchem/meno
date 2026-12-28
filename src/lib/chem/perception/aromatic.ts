@@ -149,15 +149,17 @@ export function aromaticAtoms(rings: readonly (readonly number[])[], electrons: 
  *   3D, where a 4n ring's bonds are really long and short.
  *
  * What neither joins: both are about single and double bonds in turn round a
- * cycle, and nothing else. A charge or an unpaired electron drawn at another
- * atom of one delocalised system is another structure to Meno - the
- * 1-methylallyl cation with its charge at either end is two, as is
- * methylcyclopentadienide with its charge on C1 or on C2 - and two tautomers
+ * cycle, and nothing else. A charge drawn at another atom of one delocalised
+ * system is another structure to Meno - the 1-methylallyl cation with its
+ * charge at either end is two, as is methylcyclopentadienide with its charge
+ * on C1 or on C2 - unless the system has an unpaired electron: identity takes
+ * both as the system's, by a form of its own (./openShell). And two tautomers
  * are two (4- and 5-methylimidazole: a drawing is the tautomer drawn,
  * Brecher, Pure Appl. Chem. 80, 277, 2008, GR-10). So neither is "resonance
  * forms are one".
  *
- * Order 4 enters a graph only through these two. A structure that comes with
+ * Order 4 enters a graph only through these two and the forms identity writes
+ * by them (./donorEnds, ./faceOnForm, ./openShell). A structure that comes with
  * aromatic bonds (a file's, a SMILES's) is given Kekulé orders first
  * (lib/chem/kekulize), once, where it is read.
  */

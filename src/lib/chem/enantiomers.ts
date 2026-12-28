@@ -8,6 +8,10 @@ import type { SmilesAtom } from "./smiles";
  * configuration's mirror image. For one whose chirality is axial (BINAP,
  * SEGPHOS), which SMILES has no way to say, the configuration is its axis's
  * (`Axial`, given with the structure): as given, or turned the other way.
+ *
+ * Given only for one that chemists have as either: a compound that is one
+ * enantiomer whoever writes it - NAD, coenzyme A - has none of these, and is
+ * as its SMILES has it.
  */
 export type Enantiomers = {
   /** The descriptors of the configuration its SMILES has: (S,S), L. */
@@ -49,8 +53,9 @@ export function splitDescriptor(label: string): { descriptor: string; rest: stri
 /**
  * The atoms of a structure with the configuration a descriptor says: as
  * its SMILES has them, mirrored, or - with none, where the label alone says
- * none, and with (±) - without one. Null for a descriptor that does not
- * name one of its enantiomers, or for one before a label that has none.
+ * none, and with (±) - without one. One with no enantiomers to tell apart
+ * (`e` undefined) is as its SMILES has it. Null for a descriptor that does
+ * not name one of its enantiomers, or for one before a label that has none.
  */
 export function withConfiguration(
   atoms: readonly SmilesAtom[],
@@ -58,7 +63,7 @@ export function withConfiguration(
   descriptor: string | null,
 ): SmilesAtom[] | null {
   const bare = () => atoms.map(({ tetra: _tetra, ...a }) => a);
-  if (descriptor == null) return e?.plain ? [...atoms] : bare();
+  if (descriptor == null) return !e || e.plain ? [...atoms] : bare();
   if (!e) return null;
   if (descriptor === "(±)") return bare();
   const as = e.as.map(plainDescriptor).includes(descriptor);
@@ -75,7 +80,7 @@ export function withConfiguration(
  */
 export function axesWith(axes: readonly Axial[] | undefined, e: Enantiomers | undefined, descriptor: string | null): Axial[] | undefined {
   if (!axes?.length) return undefined;
-  if (descriptor == null) return e?.plain ? [...axes] : undefined;
+  if (descriptor == null) return !e || e.plain ? [...axes] : undefined;
   if (!e || descriptor === "(±)") return undefined;
   const mirror = e.mirror.map(plainDescriptor).includes(descriptor);
   return axes.map((ax) => (mirror ? { ...ax, sense: (-ax.sense) as 1 | -1 } : ax));

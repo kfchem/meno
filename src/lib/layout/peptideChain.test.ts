@@ -4,6 +4,7 @@ import { forgetLaidOut, layout2D, measureLaidOut, OPENED_TO, type Layout2D } fro
 import { landingOf } from "./labelsRead";
 import { bisectorMisses, trigonalBends } from "./metrics";
 import { fromSmiles } from "./testdata/fromSmiles";
+import { measured } from "../../testing/timeouts";
 
 // A peptide's main chain laid as a regular zigzag, level, its N end on the left - every bond along it 30 degrees above or below level
 // in turn, 120 degrees at every atom, each C=O and each side chain's first bond straight up or down on its atom's bisector, from its N
@@ -178,7 +179,7 @@ describe("a peptide's main chain", () => {
     expect(read("C[C@@H](C(=O)N1CCC[C@H]1C(=O)NCC(=O)O)N")).not.toContain(8);
     expect(read(smilesOf("L-Proline"))).toContain(2);
     expect(read(smilesOf("Benzylpenicillin"))).toContain(2);
-  });
+  }, measured(400));
 
   it("ends on its C end's zigzag: what is bonded on carries it on, the C=O on the carbon's bisector, up or down by the phase", () => {
     // (each as [SMILES, its last alpha carbon, the C(=O) carbon, its =O, what is bonded on, the C=O up]: Ala-Pro-Gly's and
@@ -220,7 +221,7 @@ describe("a peptide's main chain", () => {
       expect(direction(out, c, o), smiles).toBeCloseTo(up ? 90 : -90, 6);
       expect(measureLaidOut(input, out), smiles).toMatchObject({ overlaps: 0, crossings: 0, clashes: 0 });
     }
-  });
+  }, measured(500));
 
   it("leaves a lone amino acid's C=O and any other acid's up", () => {
     // (L-alanine's carboxyl C 2 and =O 3; acetic acid's C 1 and =O 2)

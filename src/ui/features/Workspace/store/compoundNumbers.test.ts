@@ -1,13 +1,17 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
 import { centredAt, partToCopy, readRecord, recordText } from "../utils/copyPaste";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnOf } from "../fileActions";
-import { compoundNumbers, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
+import { compoundNumbers, notNumberedSaid, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
 import { enterGives } from "../utils/menuKeys";
+import { namedDrawn } from "../utils/quickAddSmiles";
 import { compoundNumberTyped } from "../../../../lib/chem/reactionScheme";
+import { tableNow } from "../utils/tableMenu";
 import { drawnStructureBox } from "../utils/tiedCaptions";
+import { wordsSet } from "../../../../lib/chem/captions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 
@@ -55,6 +59,43 @@ type St = ReturnType<ReturnType<typeof editor>["st"]>;
 const numberOf = (st: () => St, ids: number[]) => st().captions.find((c) => c.number && c.of && "atom" in c.of && ids.includes(c.of.atom));
 
 describe("a scheme's compounds numbered", () => {
+  // (a table close below the second structure, its uppermost line and its head's words where the number would stand)
+  it("stand clear of a table, at the nearest place that is", () => {
+    const free = scheme();
+    free.st().numberCompounds([free.a1, free.a2]);
+    const at = (e: ReturnType<typeof scheme>, ids: number[]) => (({ x, y }) => ({ x, y }))(numberOf(e.st, ids)!);
+    const s = scheme();
+    const would = at(free, s.B);
+    const id = s.st().addCaption("Entry\tYield\n1\t88", would.x + 2, would.y - 2.2, undefined, undefined, undefined, undefined, { grid: {} });
+    const { c, laid } = tableNow({ getState: s.st } as never, id)!;
+    const t = laid(c);
+    s.st().numberCompounds([s.a1, s.a2]);
+    expect([at(s, s.A), at(s, s.C)]).toEqual([at(free, s.A), at(free, s.C)]);
+    const n = at(s, s.B);
+    const { halfW, halfH } = wordsSet(numberOf(s.st, s.B)!, editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE)));
+    const meets = (p: { x: number; y: number }, b: { x0: number; x1: number; y0: number; y1: number }) => p.x - halfW < b.x1 && p.x + halfW > b.x0 && p.y - halfH < b.y1 && p.y + halfH > b.y0;
+    const table = { x0: c.x - t.w / 2, x1: c.x + t.w / 2, y0: c.y - t.h / 2, y1: c.y + t.h / 2 };
+    expect(meets(would, table)).toBe(true);
+    // (off the table, off the structure it is of, and by it: no more than three of its letters from where it would stand)
+    expect([meets(n, table), meets(n, drawnStructureBox(s.st().model, new Set(s.B))!)]).toEqual([false, false]);
+    expect(Math.hypot(n.x - would.x, n.y - would.y)).toBeLessThan(3 * FONT);
+    // (and once there, it stays: numbered again, nothing changes)
+    const before = s.st().captions;
+    s.st().numberCompounds([s.a1, s.a2]);
+    expect(s.st().captions).toEqual(before);
+    // (a structure in a cell of one has its number in that cell, off its lines)
+    const inside = scheme();
+    const cell = inside.st().addCaption("\t\n\t", would.x, would.y, undefined, undefined, undefined, undefined, { grid: { widths: [30, 30], lines: "all" } });
+    const g = tableNow({ getState: inside.st } as never, cell)!;
+    const grid = g.laid(g.c);
+    // (the line down its middle where the number would stand, the table's top well over the structure)
+    inside.st().updateCaption(cell, { y: would.y + grid.h / 2 - 1 });
+    inside.st().numberCompounds([inside.a1, inside.a2]);
+    const inCell = at(inside, inside.B);
+    expect(Math.abs(inCell.x - would.x)).toBeGreaterThan(halfW);
+    expect(inCell.y - halfH).toBeGreaterThan(would.y - 1);
+    expect(Math.hypot(inCell.x - would.x, inCell.y - would.y)).toBeLessThan(2 * FONT);
+  }, 20_000);
   it("are those of the scheme of the arrow asked on: the steps joined by a compound they share, or the arrows selected", () => {
     const { st, a1, a2, a3 } = scheme();
     expect(schemeArrows(st(), a1, new Set())).toEqual([a1, a2]);
@@ -102,6 +143,23 @@ describe("a scheme's compounds numbered", () => {
     doc.undo();
     expect(numberOf(st, D)!.text).toBe("2");
     expect(compoundNumbers(st(), [a1, a2, a3]).map((c) => c.number)).toEqual([1, 1, 2, 3, 4]);
+  });
+
+  it("are given to a metal's complex with several pi ligands too, one number to the one drawn twice", () => {
+    const { st } = editor();
+    const complex = namedDrawn("Ni(cod)2");
+    const xs = complex.atoms.map((a) => a.x);
+    const [left, wide] = [Math.min(...xs), Math.max(...xs) - Math.min(...xs)];
+    // (the complex, an arrow, and the complex again, its atoms in the other order)
+    const at = (first: number, x: number, order: <T>(xs: readonly T[]) => T[]) => ({
+      atoms: order(complex.atoms).map((a) => ({ ...a, id: a.id + first, x: a.x - left + x })),
+      bonds: complex.bonds.map((b) => ({ ...b, id: b.id + first, a: b.a + first, b: b.b + first, ...(b.endpoints ? { endpoints: b.endpoints.map((e) => e + first) } : {}) })),
+    });
+    const [one, two] = [at(0, 0, (ys) => [...ys]), at(1000, wide + 12, (ys) => [...ys].reverse())];
+    const mid = (Math.max(...complex.atoms.map((a) => a.y)) + Math.min(...complex.atoms.map((a) => a.y))) / 2;
+    st().putRead({ atoms: [...one.atoms, ...two.atoms], bonds: [...one.bonds, ...two.bonds] } as never, { arrows: [{ x: wide + 6, y: mid, angle: 0, length: 6 }] as never, pluses: [], captions: [] });
+    st().numberCompounds(st().arrows.map((a) => a.id));
+    expect(st().captions.map((w) => w.text)).toEqual(["1", "1"]);
   });
 
   it("go under words typed under a structure, and leave those as they are", () => {
@@ -202,13 +260,13 @@ describe("a scheme's compounds numbered from a number chosen", () => {
     expect(texts(again.st, again.A, again.B, again.C)).toEqual(["5", "6", "7"]);
   });
 
-  it("start where their numbers read as whole numbers only: a number typed over as 5a is not read", () => {
+  it("start at the lowest of their numbers, a letter aside: 5a typed over 5 is read as 5", () => {
     const { st, A, B, a1, a2 } = scheme();
     st().numberCompounds([a1, a2], 5);
     st().updateCaption(numberOf(st, A)!.id, { text: "5a" });
     expect(numberOf(st, A)).toMatchObject({ text: "5a", number: true });
     expect(numberOf(st, B)!.text).toBe("6");
-    expect(numberedFrom(st(), [a1, a2])).toBe(6);
+    expect(numberedFrom(st(), [a1, a2])).toBe(5);
   });
 
   it("asked again from 1, are written anew where they stand - 1, 2, 3 - in one step, which gives 5, 6, 7 back", () => {
@@ -236,5 +294,124 @@ describe("a scheme's compounds numbered from a number chosen", () => {
     if (given != null) st().numberCompounds([a1, a2], given);
     expect(st().captions).toEqual([]);
     expect(doc.history().undoDepth).toBe(depth);
+  });
+});
+
+describe("compounds' numbers with letters, and numbers typed", () => {
+  // (typed under a structure, as Add text keeps them)
+  const typed = (st: () => St, ids: number[], text: string) => st().addCaption(text, 0, -5, undefined, undefined, undefined, undefined, { of: { atom: ids[0] }, marks: [{ from: 0, to: text.length, bold: true }] });
+
+  it("are their compound's number as they are typed as its own words; a name, a yield and a mass are words", () => {
+    const { st, A, B } = scheme();
+    typed(st, A, "5a");
+    expect(numberOf(st, A)).toMatchObject({ text: "5a", number: true });
+    for (const text of ["A", "S3", "85%", "5mg", "2nd", "ethanal", "1.2"]) {
+      const id = typed(st, B, text);
+      expect(numberOf(st, B)).toBeUndefined();
+      st().removeCaption(id);
+    }
+    // (over an arrow, or free: words)
+    st().addCaption("4", 7, 2);
+    expect(st().captions.filter((c) => c.number)).toHaveLength(1);
+  });
+
+  it("are one to a structure: a second number typed under it is words", () => {
+    const { st, A } = scheme();
+    typed(st, A, "3");
+    const more = typed(st, A, "4");
+    expect(st().captions.find((c) => c.id === more)!.number).toBeUndefined();
+  });
+
+  it("written over by a name stay its number, never written anew, and take no place; written over by words, are words", () => {
+    const { st, A, B, C: Cc, a1, a2 } = scheme();
+    st().numberCompounds([a1, a2]);
+    st().updateCaption(numberOf(st, B)!.id, { text: "A" });
+    st().numberCompounds([a1, a2], 4);
+    expect([A, B, Cc].map((ids) => numberOf(st, ids)!.text)).toEqual(["4", "A", "5"]);
+    const b = numberOf(st, B)!.id;
+    st().updateCaption(b, { text: "ethanal, 85%" });
+    st().numberCompounds([a1, a2], 1);
+    expect(st().captions.find((c) => c.id === b)).toMatchObject({ text: "ethanal, 85%" });
+    expect([A, B, Cc].map((ids) => numberOf(st, ids)!.text)).toEqual(["1", "2", "3"]);
+  });
+
+  it("are numbered on as one family: 5a and 5b become 2a and 2b, then 3a and 3b, their letters set as they were", () => {
+    const { doc, st, A, B, C: Cc, A2, D, a1, a2, a3 } = scheme();
+    // (ethanol 1, ethanal 5a, acetic acid 5b; a row below ethanol again and ethylamine)
+    const id = typed(st, B, "5a");
+    st().updateCaption(id, { marks: [{ from: 0, to: 1, bold: true }, { from: 1, to: 2, italic: true }], size: 14 });
+    typed(st, Cc, "5b");
+    const depth = doc.history().undoDepth;
+    st().numberCompounds([a1, a2, a3], 1);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    expect([A, B, Cc, A2, D].map((ids) => numberOf(st, ids)!.text)).toEqual(["1", "2a", "2b", "1", "3"]);
+    expect(numberOf(st, B)).toMatchObject({ id, size: 14, marks: [{ from: 0, to: 1, bold: true }, { from: 1, to: 2, italic: true }] });
+    st().numberCompounds([a1, a2, a3], 9);
+    expect(numberOf(st, B)).toMatchObject({ text: "10a", marks: [{ from: 0, to: 2, bold: true }, { from: 2, to: 3, italic: true }] });
+    doc.undo();
+    expect([B, Cc].map((ids) => numberOf(st, ids)!.text)).toEqual(["2a", "2b"]);
+  });
+});
+
+describe("a compound that carries a name of its own", () => {
+  // (three rows: 1 to 4, then 4 > A > B, an equilibrium with C, and a branched arrow to 5a and 5b; A marked as its number, B, C, 5a and 5b words typed under them)
+  it("keeps it and takes no number, whichever arrow leads to it, and is named once; a number typed under one is its number", () => {
+    const { st } = editor();
+    st().openWorkspace(readWorkspace(readFileSync(`${__dirname}/fixtures/threeRowScheme.json`, "utf8"))!, true);
+    const under = () => st().captions.filter((c) => c.of && "atom" in c.of).map((c) => c.text);
+    const was = under();
+    expect(was).toEqual(["1", "2", "3", "4", "A", "B", "5a", "5b", "C"]);
+    const scheme = schemeArrows(st(), st().arrows[0].id, new Set());
+    st().numberCompounds(scheme, 1);
+    expect(under()).toEqual(was);
+    // (5a and 5b, which nothing marked so, are their compounds' numbers from now on)
+    expect(st().captions.filter((c) => c.number).map((c) => c.text)).toEqual(["1", "2", "3", "4", "A", "5a", "5b"]);
+    expect(notNumberedSaid(st(), scheme)).toBe("A, B and C keep their own names and have no number.");
+    expect(numberedFrom(st(), scheme)).toBe(1);
+    st().numberCompounds(scheme, 3);
+    expect(under()).toEqual(["3", "4", "5", "6", "A", "B", "7a", "7b", "C"]);
+    expect(st().captions.filter((c) => c.number).map((c) => c.text)).toEqual(["3", "4", "5", "6", "A", "7a", "7b"]);
+    expect(numberedFrom(st(), scheme)).toBe(3);
+  });
+
+  it("is named alone, and none is where every compound has a number", () => {
+    const { st, B, a1, a2 } = scheme();
+    st().numberCompounds([a1, a2]);
+    expect(notNumberedSaid(st(), [a1, a2])).toBeNull();
+    st().updateCaption(numberOf(st, B)!.id, { text: "A" });
+    expect(notNumberedSaid(st(), [a1, a2])).toBe("A keeps its own name and has no number.");
+  });
+});
+
+describe("a compound a plus well off the middle leaves out of a step", () => {
+  // (ethanol, a plus, ethanal, an arrow and ethyl acetate's acid: the plus midway, or by the ethanal)
+  const page = (plus: number) => {
+    const e = editor();
+    const atoms = [C(-12, 0), C(-10.44, 0.9), O(-8.88, 0), C(4, 0), C(5.56, 0.9), O(7.12, 0), C(18, 0), C(19.56, 0.9), O(21.12, 0)].map((a, i) => ({ id: i + 1, ...a }));
+    const bonds = [[1, 2], [2, 3], [4, 5], [5, 6], [7, 8], [8, 9]].map(([a, b], i) => ({ id: 100 + i, a, b, order: 1 }));
+    e.st().putRead({ atoms, bonds } as never, { arrows: [{ x: 12.5, y: 0, angle: 0, length: 6 }], pluses: [{ x: plus, y: 0.45 }], captions: [] });
+    const arrow = e.st().arrows[0].id;
+    return { numbered: compoundNumbers(e.st(), [arrow]).length, said: notNumberedSaid(e.st(), [arrow]) };
+  };
+
+  it("has a number where it is joined; where it is not, it has none, and is named", () => {
+    expect(page(-2.4)).toEqual({ numbered: 3, said: null });
+    const off = page(1.5);
+    expect(off.numbered).toBe(2);
+    expect(off.said).toMatch(/^C2H6O could be one arrow's or another's, so it has no number\./);
+  });
+});
+
+describe("a salt drawn as its ions, more than a bond apart", () => {
+  it("has one number, under both", () => {
+    // (acetate and sodium, an arrow, and chloroethane and chloride and sodium: sodium acetate 1, chloroethane 2, sodium chloride 3)
+    const e = editor();
+    const atoms = [C(0, 0), C(1.56, 0.9), O(3.12, 0), { ...O(1.56, 2.7), charge: -1 }, { x: 7, y: 0.9, r: 0.9, el: "Na", charge: 1 }, C(18, 0), C(19.56, 0.9), { ...C(21.12, 0), el: "Cl" }, { x: 27, y: 0.9, r: 0.9, el: "Cl", charge: -1 }, { x: 30.6, y: 0.9, r: 0.9, el: "Na", charge: 1 }].map((a, i) => ({ id: i + 1, ...a }));
+    const bonds = [[1, 2, 1], [2, 3, 2], [2, 4, 1], [6, 7, 1], [7, 8, 1]].map(([a, b, order], i) => ({ id: 100 + i, a, b, order }));
+    e.st().putRead({ atoms, bonds } as never, { arrows: [{ x: 12, y: 0.9, angle: 0, length: 6 }], pluses: [{ x: 24, y: 0.9 }], captions: [] });
+    const ids = e.st().model.atoms.map((a) => a.id);
+    e.st().numberCompounds([e.st().arrows[0].id]);
+    expect(e.st().captions.map((c) => c.text)).toEqual(["1", "2", "3"]);
+    expect([ids.slice(0, 5), ids.slice(5, 8), ids.slice(8)].map((of) => numberOf(e.st, of)?.text)).toEqual(["1", "2", "3"]);
   });
 });

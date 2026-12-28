@@ -61,10 +61,9 @@ export type StepKind = (typeof STEP_KINDS)[number];
  * program (docs/WORKFLOWS-FOUNDATION.md, *Enumerate is Meno's own*; the plugin
  * boundary, 2026-10-31 - a plugin runs its program and converts what it made,
  * and fills only kinds that run one). A manifest's step of one is left out, as
- * one of a kind not here is. *Check structures* is Meno's on what the plugin
- * that does the checks makes of each structure (workflow/checkStructures);
- * *Stereoisomers*, on what the plugin that finds stereoisomers perceives and
- * makes (workflow/stereoisomers).
+ * one of a kind not here is. *Check structures* is Meno's own reading of each
+ * structure (workflow/checkStructures); *Stereoisomers* is Meno's on what the
+ * plugin that finds stereoisomers perceives and makes (workflow/stereoisomers).
  */
 export const MENO_ONLY: readonly StepKind[] = [
   "repeat",

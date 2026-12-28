@@ -59,7 +59,7 @@ describe("a set holding structures drawn it does not show", () => {
     expect(setMembers(st(), st().sets.find((b) => b.id === id)!).structures).toHaveLength(DRAWN_ON_PAGE.most);
     const menu: MenuTarget = { kind: "set", id, selection: "none", at: { x: 0, y: 0 }, x: 0, y: 0, within: { width: 800, height: 600 } };
     deleteFromMenu(st(), menu, () => {});
-    expect([st().askDeleteSet, st().sets.some((b) => b.id === id)]).toEqual([[id], true]);
+    expect([st().askDelete, st().sets.some((b) => b.id === id)]).toEqual([{ sets: [id], steps: [] }, true]);
     expect(heldOwn(st(), st().sets.find((b) => b.id === id)!)).toBe("70 structures");
   });
 
@@ -67,7 +67,7 @@ describe("a set holding structures drawn it does not show", () => {
     const { store, st, id } = page120();
     store.setState({ selFlow: { sets: new Set([id]), steps: new Set() } });
     st().deleteSelection();
-    expect([st().askDeleteSet, st().sets.some((b) => b.id === id)]).toEqual([[id], true]);
+    expect([st().askDelete, st().sets.some((b) => b.id === id)]).toMatchObject([{ sets: [id], steps: [] }, true]);
   });
 
   it("cut and pasted, holds all 120 again - those it shows, the rest held - none left behind, none lost", () => {

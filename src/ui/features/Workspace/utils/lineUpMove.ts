@@ -1,5 +1,5 @@
 import type { EditorStore } from "../store";
-import type { MarkPlaces } from "../document";
+import type { MarkPlaces, WorkspaceDocument } from "../document";
 import { styleOf } from "../../../../lib/chem/style";
 import { DURATION, easeOut } from "../../../theme/motion";
 import { setMovedByKeys } from "../components/buttonHeld";
@@ -27,9 +27,15 @@ export function lineUp(store: EditorStore, way: LineUpWay, then?: () => void): v
   const st = store.getState();
   const plan = lineUpOf(st, styleOf(st.docStyle));
   if (!plan || plan.ways.find((w) => w.way === way)?.on !== false) return;
-  const going = plan.by(way).map(({ only, by }) => ({ by, of: selectionCarried(only) }));
-  const gesture = `line-up-${performance.now()}`;
-  const framed = st.writing();
+  goTogether(store, `line-up-${performance.now()}`, plan.by(way).map(({ only, by }) => ({ by, of: selectionCarried(only) })), st.writing(), then);
+}
+
+/**
+ * Each of `going` - what a move carries (`selectionCarried`) - taken `by` as far, all of them together on one clock, as `lineUp` says:
+ * edits of the one step `gesture` names. `framed`: the page as it was before the step, for the frames settled after it.
+ */
+export function goTogether(store: EditorStore, gesture: string, going: readonly { by: { x: number; y: number }; of: ReturnType<typeof selectionCarried> }[], framed: WorkspaceDocument, then?: () => void): void {
+  finish?.();
   const put = (e: number) => {
     const at = going.map(({ by, of }) => of.at(by.x * e, by.y * e));
     store.getState().moveAtoms(at.flatMap((p) => p.atoms), gesture, together(at.map((p) => p.marks)));
@@ -81,7 +87,7 @@ export function lineUp(store: EditorStore, way: LineUpWay, then?: () => void): v
 }
 
 /** The places of several things put as one. */
-function together(all: readonly MarkPlaces[]): MarkPlaces {
+export function together(all: readonly MarkPlaces[]): MarkPlaces {
   const out: Record<string, unknown[]> = {};
   for (const p of all) for (const [k, v] of Object.entries(p)) if (Array.isArray(v) && v.length) (out[k] ??= []).push(...v);
   return out as MarkPlaces;

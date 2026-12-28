@@ -13,12 +13,12 @@
  * Meno's identity (lib/chem/identity `identity`), the first by number is
  * made and each later one set aside, saying which it is the same as.
  */
-import { isNotStatedText, notComparedSaid } from "../../../../lib/chem/ligandsNotStated";
+import { notComparedSaid, stateOfText } from "../../../../lib/chem/ligandsNotStated";
 import { identity } from "../../../../lib/chem/identity";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { LineRead } from "../../../../lib/options";
 import { emptyWorkspaceDocument, expandAbbreviation, setAtomChemistry } from "../document";
-import { identityInputOf, withGroups } from "../chem/identityOf";
+import { identityInputOf, statedInput, withGroups } from "../chem/identityOf";
 import { degrees, narrowEnd, wedgesHeld } from "../chem/drawing";
 import type { Model, SeriesCore } from "../store/types";
 import { resolve, type Reading } from "../chem/resolve";
@@ -36,11 +36,11 @@ export type OptionProblem = { typed: string; problem: string };
 /**
  * A line of a list, read as an R group is wherever one is typed
  * (chem/resolve, `"group"`): its one reading, or why it cannot be an R
- * group.
+ * group - or which of two it may be, neither taken unsaid (Cys: `asks`).
  */
 export function readOption(typed: string): OptionRead | OptionProblem {
-  const { readings, problem } = resolve(typed, "group");
-  return readings[0] ?? { typed, problem: problem! };
+  const { readings, problem, asks } = resolve(typed, "group");
+  return asks ? { typed, problem: asks } : readings[0] ?? { typed, problem: problem! };
 }
 
 /** A line that starts an R number's list - R1:, r1: - and what follows on it. */
@@ -240,7 +240,7 @@ export function enumerated(template: Model, text: string, style?: StyleChoice): 
   const aside: (Made & { why: string })[] = [];
   const seen = new Map<string, number>();
   let missed = 0;
-  let unstated = 0;
+  const unstated = new Map<string, number>();
   const choice = options.map(() => 0);
   const refused: string[] = [];
   for (let number = 1; number <= count; number++) {
@@ -253,8 +253,9 @@ export function enumerated(template: Model, text: string, style?: StyleChoice): 
     else {
       // (a centre no longer one, two of its groups now alike: drawn plain)
       const drawnNow = plainWhereAlike(held, differences);
-      const found = identity(withGroups(identityInputOf(drawnNow).input, drawnNow));
-      if (isNotStatedText(found.text)) unstated++;
+      const found = identity(statedInput(withGroups(identityInputOf(drawnNow).input, drawnNow), drawnNow));
+      const state = stateOfText(found.text);
+      if (state) unstated.set(state, (unstated.get(state) ?? 0) + 1);
       else if (!found.complete) missed++;
       const first = seen.get(found.text);
       if (first != null) aside.push({ number, drawn: drawnNow, how, why: `Same as ${first}` });
@@ -291,7 +292,7 @@ export function enumerated(template: Model, text: string, style?: StyleChoice): 
     said: [
       `${made.length} made${aside.length ? ` · ${aside.length} aside` : ""}`,
       ...(missed ? [`Duplicates may be missed among ${missed}: the canonical search ran out of steps`] : []),
-      ...(unstated ? [notComparedSaid(unstated)] : []),
+      ...(unstated.size ? [notComparedSaid(unstated)] : []),
       "Duplicates judged by Meno's identity: constitution and configurations as drawn, aromatic rings as one form",
     ],
   };

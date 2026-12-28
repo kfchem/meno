@@ -14,6 +14,8 @@ type OptionBase = {
   label: string;
   /** What a step's line calls it, where its label is too long to say there ("Radicals" for "A structure with radicals"); none, its label without what it says in brackets. */
   brief?: string;
+  /** Left out of a step's line while it has its default, or what a choice made fills it in with (`sets`): what the step does then is said by the rest of the line. */
+  quiet?: true;
   /** Shown only while another option of the role has one of these values (`shownOptions`): a part that applies to one choice only. */
   when?: { id: string; in: readonly (string | number | boolean)[] };
   /** Shown folded, under this name, with those beside it that say the same: a choice's parts, which it fills in (`sets`). */
@@ -75,7 +77,8 @@ export type NumberOption = OptionBase & {
   unset?: number;
 };
 /** `unit`: the unit a number typed in it is in, where it is one (a strength's) - Meno's units table's name or label - so that one taken from a property is converted to it. */
-export type TextOption = OptionBase & { type: "text"; default: string; from?: Known; unit?: string };
+/** `example`: what stands in its field, pale, while it is empty - how what it takes is written. */
+export type TextOption = OptionBase & { type: "text"; default: string; from?: Known; unit?: string; example?: string };
 export type SwitchOption = OptionBase & { type: "switch"; default: boolean };
 /**
  * Lines of text, one item to a line - Meno's own kinds' alone: a plugin's

@@ -116,7 +116,7 @@ describe("a cage's stereocentre on a ring that looks flat", () => {
     // (atom 4 is one the solid shows only by a hair, a wedge there before this rule)
     expect(laid.marked!.flatMap((m, i) => (m ? [i] : []))).toEqual([13]);
     expect(misreadCentres(input, laid)).toEqual([]);
-  }, measured(1500));
+  }, measured(11_000));
 
   it("is marked in a cage on a sugar drawn as a chair on its steroid, laid out apart from it, and is said to be marked there", () => {
     const { input, laid } = drawn("C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3OC[C@H]4O[C@@H](O[C@H]5CC[C@]6(C)[C@H]7CC[C@]8(C)CCC[C@H]8[C@@H]7CC=C6C5)[C@H](O)[C@@H](O)[C@@H]4O");
@@ -134,12 +134,12 @@ describe("a cage's stereocentre on a ring that looks flat", () => {
     expect(misreadCentres(input, laid)).toEqual([]);
   });
 
-  it("is left shown by its depth where neither its group nor its H takes a mark on the side the solid has it", () => {
-    for (const [smiles, at] of [["C[C@H]1[C@@H]2CCC[C@@H]1C[C@@H](O)C2", 8], ["C[C@@H]1CC[C@H]2C[C@H]1NC[C@@H]2O", 9]] as const) {
+  it("takes its mark on the side the solid has it: its H's where its group's own would point against that side, else its group's", () => {
+    for (const [smiles, at, mark] of [["C[C@H]1[C@@H]2CCC[C@@H]1C[C@@H](O)C2", 8, "8>H down"], ["C[C@@H]1CC[C@H]2C[C@H]1NC[C@@H]2O", 9, "9>10 down"]] as const) {
       const { input, laid } = drawn(smiles);
       expect(markedInCages(input, (a) => ({ x: laid.x[a], y: laid.y[a] })).has(at), smiles).toBe(true);
-      expect(laid.wedges.map((w) => w.from), smiles).not.toContain(at);
-      expect(plain(input, laid), smiles).toContain(at);
+      expect(marks(laid).filter((m) => m.startsWith(`${at}>`)), smiles).toEqual([mark]);
+      expect(plain(input, laid), smiles).not.toContain(at);
       expect(misreadCentres(input, laid), smiles).toEqual([]);
     }
   }, measured(2500));

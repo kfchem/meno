@@ -60,7 +60,7 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
 import { PX } from "../workflow/look";
 import { pictureBytes } from "../../../../lib/picture/held";
 import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "../utils/molecule3d";
-import { boxOf, madeOf, moveRender, progressOf, rendersOf, startRender, stopRender, stopRenders, withWords } from "./renders";
+import { boxOf, madeOf, moleculeNames, moveRender, progressOf, rendersOf, startRender, stopRender, stopRenders, withWords } from "./renders";
 import { askOf, renderOptions } from "./renderOptions";
 import type { RenderAsk } from "./renderScene";
 import { valuesOf } from "../../../../lib/options";
@@ -363,5 +363,18 @@ describe("What a render's job made", () => {
     expect(madeOf([{ entry: 0, file: "../film.mp4", media: "video/mp4" }]).page).toBeNull();
     expect(madeOf([{ entry: 0, file: "film.mov", media: "video/quicktime" }]).page).toBeNull();
     expect(madeOf(undefined).page).toBeNull();
+  });
+});
+
+describe("What the card calls the molecules", () => {
+  const ethane = [...Array.from({ length: 2 }, () => ({ el: "C" })), ...Array.from({ length: 6 }, () => ({ el: "H" }))].map((a) => ({ ...a, x: 0, y: 0, z: 0 }));
+  const named = (...ms: { name?: string; title?: string }[]) => moleculeNames(ms.map((m) => ({ ...m, atoms: ethane as never })));
+
+  it("is a molecule's title, as the page says it, before its file's name, and its formula where it has neither", () => {
+    expect(named({ name: "batch-7.sdf", title: "Caffeine" }, { name: "aspirin.mol" }, {})).toEqual([{ text: "Caffeine" }, { text: "aspirin" }, { text: "C2H6", formula: true }]);
+  });
+
+  it("is never the same for two", () => {
+    expect(named({ name: "a.mol", title: "Caffeine" }, { name: "b.mol", title: "Caffeine" }, {}, {}).map((n) => n.text)).toEqual(["Caffeine", "Caffeine (2)", "C2H6", "C2H6 (2)"]);
   });
 });

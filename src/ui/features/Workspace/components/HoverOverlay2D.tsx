@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
+import { hoveredLit } from "../store/gesture";
 import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { lineHalfOf, type BondReach } from "../../../../lib/chem/layout2d";
@@ -57,7 +58,7 @@ type Band = {
 export default function HoverOverlay2D() {
   // (what it reads, and only that: the whole state renders it again at every change of anything)
   const model = useEditor((s) => s.model);
-  const hovered = useEditor((s) => s.hovered);
+  const hovered = useEditor(hoveredLit);
   const hoverPulse = useEditor((s) => s.hoverPulse);
   const drawn = useDrawnLayout();
   // (where a band's bond is in the layout: looked for once each time the

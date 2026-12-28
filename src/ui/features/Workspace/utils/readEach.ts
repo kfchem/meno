@@ -13,10 +13,12 @@ import { isMarkdown } from "../../../../lib/text/markdown";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorModelOf, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
 import { readRecord } from "./copyPaste";
-import { drawnFoot, freeRoomFor, importedScheme, placeOpened } from "./freePlace";
+import { putAndShown } from "./arrivalView";
+import { putPdfs, putPictures } from "./putRows";
+import { drawnFoot, footOf, freeRoomFor, importedScheme, placeOpened, pointedPlace } from "./freePlace";
 import { style3dOf } from "../style3dOf";
 import { asFrames } from "./asConformers";
-import { framesGroups, moleculeOf, type FramesAnswer, type ReadFile } from "./framesOfFiles";
+import { bondedOtherwise, framesGroups, moleculeOf, type FramesAnswer, type ReadFile } from "./framesOfFiles";
 import { holdPdfBytes } from "../../../../lib/pdf/reader";
 import { pictureToAdd } from "./pictures";
 import { heldEach } from "./heldEach";
@@ -71,13 +73,14 @@ type Pt = { x: number; y: number };
 
 /**
  * What a structure's file brings, added to the page as one step: at `at`
- * (dropped), or in free space near it (`free`: opened, or one of several
- * files) - its arrow, "+" signs and molecules in 3D placed with its atoms.
+ * (dropped: ./freePlace `pointedPlace`), or in free space near it (`free`: opened - never into a
+ * conversation's frame - or one of several files dropped or pasted there) - its arrow, "+" signs and molecules in 3D placed with its atoms.
  */
-export function putStructure(st: EditorState, result: ProcessedFileResult, at: Pt, free: boolean): void {
+export function putStructure(st: EditorState, result: ProcessedFileResult, at: Pt, free: false | "opened" | "dropped"): void {
   const drawingStyle = styleOf(st.docStyle);
   const style = style3dOf(st);
-  const place = free ? placeOpened(st, result, importedScheme(result, -result.centroid.x, -result.centroid.y, style), at, drawingStyle) : at;
+  const about = importedScheme(result, -result.centroid.x, -result.centroid.y, style);
+  const place = free ? placeOpened(st, result, about, at, drawingStyle, free === "dropped") : pointedPlace(st, footOf(result, about, drawingStyle, style), at, drawingStyle);
   const dx = place.x - result.centroid.x;
   const dy = place.y - result.centroid.y;
   const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
@@ -105,7 +108,7 @@ export function putAnswered(st: EditorState, groups: readonly (readonly ReadFile
   if (!molecules.length) return;
   const result: ProcessedFileResult = { model: { atoms: [], bonds: [] } as unknown as ProcessedFileResult["model"], centroid: { x: 0, y: 0 }, molecules3d: molecules };
   const style = style3dOf(st);
-  const place = placeOpened(st, result, importedScheme(result, 0, 0, style, { x: 0, y: 0 }, true), at, styleOf(st.docStyle));
+  const place = placeOpened(st, result, importedScheme(result, 0, 0, style, { x: 0, y: 0 }, true), at, styleOf(st.docStyle), true);
   st.appendModel(editorModelOf(result.model), importedScheme(result, place.x, place.y, style, place, true));
 }
 
@@ -120,14 +123,14 @@ type Text = Extract<FileRead, { kind: "text" }>;
  * one beside the other. Those that cannot be read named together
  * (`failed`, none where all were), keeping none of the rest off the page.
  * The files that can be one molecule's frames (utils/framesOfFiles) wait
- * for the question's answer (`ask`): none - the question let go - and none
+ * for the question's answer (`ask`, given those of them bonded otherwise): none - the question let go - and none
  * of them is put down. Whether anything was.
  */
 export async function putSeveral(
   get: () => EditorState,
   reads: readonly FileRead[],
   at: Pt,
-  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][]) => Promise<FramesAnswer | null> },
+  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null> },
 ): Promise<boolean> {
   const failed: string[] = [];
   const of = <K extends FileRead["kind"]>(kind: K) => reads.filter((r): r is Extract<FileRead, { kind: K }> => r.kind === kind);
@@ -149,24 +152,27 @@ export async function putSeveral(
   // what lands on the page without a question: one act of the chemist, one step to undo
   get().asOneStep("add files", () => {
     // PDFs and pictures put on the page where they were dropped (docs/PDF.md)
-    if (heldPdfs?.held.length) get().addPdfs(heldPdfs.held, at);
-    if (pictures.length) get().addPictures(pictures, at);
+    if (heldPdfs?.held.length) putPdfs({ getState: get }, heldPdfs.held, at);
+    if (pictures.length) putPictures({ getState: get }, pictures, at);
     // texts: held in the workspace, their sheets in a row where they were dropped
     if (texts.length) to.texts(texts);
     // records: what each holds, in free space from the drop, selected
     for (const r of records) {
       const st = get();
       const style = styleOf(st.docStyle);
-      st.pasteModel(centredAt(r.drawn, freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style)));
+      const place = freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style, [at]);
+      const put = () => st.pasteModel(centredAt(r.drawn, place), "add structure");
+      if (place === at) put();
+      else putAndShown({ getState: get }, put);
     }
     // structures' files that are no group: each in free space, one beside the other
-    for (const k of alone) putStructure(get(), structures[k].result, at, true);
+    for (const k of alone) putStructure(get(), structures[k].result, at, "dropped");
   });
   const put = !!heldPdfs?.held.length || pictures.length > 0 || workspaces.length > 0 || texts.length > 0 || records.length > 0 || alone.length > 0;
   to.failed(failed);
   // those that can be one molecule's frames: asked about, and put down as answered - its own step
   if (!groups.length) return put;
-  const answer = await to.ask(groups);
+  const answer = await to.ask(groups, bondedOtherwise(structures, groups));
   if (!answer) return put;
   putAnswered(get(), groups.map((g) => g.map((k) => structures[k])), answer, at);
   return true;

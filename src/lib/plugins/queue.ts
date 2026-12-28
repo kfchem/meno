@@ -3,7 +3,10 @@
  * plugins run*): handed to the worker one at a time, in the order asked -
  * the next once the one before is answered - so that a question's time runs
  * from its hand-over, never from its asking, and none waits out its time
- * behind another.
+ * behind another. A question may give how its line is made, not the line
+ * (`Asked.line`): it is made as the question is handed over, and holds what
+ * is so then - what a conversation sends, say. Not to be made any more, that
+ * question fails, and the next is handed over.
  *
  * - **Past its time**, or **let go of** by whoever asked it while the worker
  *   is on it: that worker is stopped - there is no other way to stop what
@@ -199,7 +202,19 @@ export class WorkerQueue {
     }
     const [q] = this.waiting.splice(k, 1);
     this.on = q;
-    q.begun(this.worker.send(q.line));
+    let line: string;
+    try {
+      line = typeof q.line === "string" ? q.line : q.line();
+    } catch (e) {
+      // (nothing of it was handed over: the worker is free)
+      if (this.on === q) this.on = null;
+      this.watch?.settled(q.id);
+      q.fail(e instanceof Error ? e.message : String(e));
+      return this.next();
+    }
+    // (let go of as its line was made: not handed over)
+    if (this.on !== q || !this.worker) return;
+    q.begun(this.worker.send(line));
   }
 
   private begin(): Promise<QueueWorker> {

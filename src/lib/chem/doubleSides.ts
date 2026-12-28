@@ -7,6 +7,8 @@
  * - a bond in a ring: inside it - an aromatic ring's as `aromaticSides` shows it; a fusion bond into the ring with more other
  *   double bonds, a six-membered one on a tie, never a ring of more than eight atoms where a smaller shares it (GR-1.10.3 and
  *   GR-1.10.4, `aromaticSides` `ringSides`);
+ * - a carboxylate's C=O, one of four that hold two metals together: away from the metals, all four alike (`heldByFour`) - inside, the
+ *   line of the one drawn before the metals or behind them would run through the O of the one beside it;
  * - more of its neighbours on one side of its line than on the other: that side (GR-1.10.1) - propene's toward the methyl;
  * - as many on each side, all at one end: centred (GR-1.10.2) - a C=O, a C=CH2, an acid's C=O;
  * - as many on each side, at both ends - a trans bond with one group at each end (GR-1.10.3), four groups (GR-1.10.4) - in a
@@ -20,11 +22,13 @@
  * right, undefined centred.
  */
 import { ringSidesOf } from "./aromaticSides";
+import { drawnRoundMetal } from "./perception/elements";
+import { ofTheStructure } from "./perception/graph";
 import { symmetryClasses } from "./perception/symmetry";
 import * as ownMath from "../ownMath";
 
 export type SideAtom = { x: number; y: number; el: string; charge?: number; hs?: number };
-export type SideBond = { a1: number; a2: number; order: number; doubleMode?: "auto" | "center" | "left" | "right" };
+export type SideBond = { a1: number; a2: number; order: number; doubleMode?: "auto" | "center" | "left" | "right"; hydrogen?: boolean };
 export type SideOptions = {
   /** A neighbour nearer the bond's line than this share of the bond's length counts on neither side (the style's). */
   doubleSideThreshold?: number;
@@ -57,12 +61,38 @@ function classesOf(atoms: readonly SideAtom[], bonds: readonly SideBond[]): numb
 }
 
 /**
+ * The two metals each carboxylate's carbon holds together, by its index in `atoms`, where four hold the same two - Mo2(OAc)4,
+ * Rh2(OAc)4, Cu2(OAc)4(H2O)2 (docs/LAYOUT-2D.md, *Two metals held by four carboxylates*) -, whatever the bond between them, or none.
+ */
+function heldByFour(atoms: readonly SideAtom[], around: readonly (readonly number[])[]): Map<number, readonly [number, number]> {
+  const out = new Map<number, readonly [number, number]>();
+  if (atoms.reduce((n, a) => n + (drawnRoundMetal.has(a.el) ? 1 : 0), 0) < 2) return out;
+  const by = new Map<string, { metals: readonly [number, number]; held: number[] }>();
+  atoms.forEach((c, i) => {
+    if (c.el !== "C") return;
+    const on = around[i].filter((o) => atoms[o].el === "O").map((o) => around[o].filter((m) => drawnRoundMetal.has(atoms[m].el)));
+    if (on.length !== 2 || on.some((ms) => ms.length !== 1) || on[0][0] === on[1][0]) return;
+    const metals: readonly [number, number] = on[0][0] < on[1][0] ? [on[0][0], on[1][0]] : [on[1][0], on[0][0]];
+    const key = metals.join("-");
+    if (!by.has(key)) by.set(key, { metals, held: [] });
+    by.get(key)!.held.push(i);
+  });
+  for (const { metals, held } of by.values()) if (held.length === 4) for (const c of held) out.set(c, metals);
+  return out;
+}
+
+/**
  * The side of each double bond whose side Meno chooses (`doubleMode` unset or "auto"), by its index in `bonds`: +1, -1 or
- * undefined (centred). A bond whose side the chemist picked is not in it.
+ * undefined (centred). A bond whose side the chemist picked is not in it. A hydrogen bond closes no ring and is no neighbour
+ * (perception/graph `ofTheStructure`): a double bond is drawn beside one as without it.
  */
 export function doubleBondSides(atoms: readonly SideAtom[], bonds: readonly SideBond[], opts: SideOptions = {}): Map<number, 1 | -1 | undefined> {
   const out = new Map<number, 1 | -1 | undefined>();
   if (!bonds.some((b) => b.order === 2 && (b.doubleMode ?? "auto") === "auto")) return out;
+  if (!bonds.every(ofTheStructure)) {
+    const own = bonds.flatMap((b, i) => (ofTheStructure(b) ? [i] : []));
+    return new Map([...doubleBondSides(atoms, own.map((i) => bonds[i]), opts)].map(([k, side]) => [own[k], side]));
+  }
   // A ring's double bond goes inside the ring - an aromatic ring's into the ring that shows as aromatic by it, since fused rings
   // share a bond and it can go into only one of them (aromaticSides)
   const ringSide = ringSidesOf(
@@ -96,6 +126,7 @@ export function doubleBondSides(atoms: readonly SideAtom[], bonds: readonly Side
     }
     return n;
   };
+  const four = heldByFour(atoms, around);
   bonds.forEach((b, i) => {
     if (b.order !== 2 || (b.doubleMode ?? "auto") !== "auto") return;
     const p1 = atoms[b.a1];
@@ -105,6 +136,16 @@ export function doubleBondSides(atoms: readonly SideAtom[], bonds: readonly Side
     const L0 = ownMath.hypot(axis.x, axis.y);
     const dir = L0 > 1e-9 ? { x: axis.x / L0, y: axis.y / L0 } : { x: 1, y: 0 };
     const n = { x: -dir.y, y: dir.x }; // +n: the left
+    // (one of four carboxylates on two metals: away from the middle of the two)
+    const metals = atoms[b.a1].el === "O" ? four.get(b.a2) : atoms[b.a2].el === "O" ? four.get(b.a1) : undefined;
+    if (metals) {
+      const [m, o] = metals.map((k) => atoms[k]);
+      const toward = dot(sub({ x: (m.x + o.x) / 2, y: (m.y + o.y) / 2 }, { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }), n);
+      if (Math.abs(toward) > 1e-9) {
+        out.set(i, toward > 0 ? -1 : 1);
+        return;
+      }
+    }
     const ring = ringSide.get(i);
     if (ring) {
       const c = ring.reduce((acc, k) => ({ x: acc.x + atoms[k].x / ring.length, y: acc.y + atoms[k].y / ring.length }), { x: 0, y: 0 });

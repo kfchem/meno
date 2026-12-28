@@ -1,13 +1,15 @@
 /**
  * Enumerate's products made off the thread the drawing runs on (enumerateWorker.ts): its lists or substituents on a template,
  * each product laid out and told from the others by its identity. The worker started the first time it is asked for and kept;
- * where none can be made - tests - made here.
+ * where none can be made - tests - made here. *Check structures* on many drawings is done by the same worker (./checkOff).
  */
+import { customAbbreviations, type CustomAbbreviation } from "../../../../lib/chem/abbreviations";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { Model } from "../store/types";
 import { enumerated, type Enumerated } from "./enumerate";
 import { substituted, type Combine } from "./substituents";
 import { enumerateAsked, enumerateOutcome, runMenoDrawn } from "./meno";
+import type { Check, Checked } from "./checkStructures";
 import type { StepKind } from "./kinds";
 import type { DrawnEntry } from "./entries";
 import type { DrawnOutcome } from "./meno";
@@ -18,11 +20,20 @@ export type EnumerateAsked =
   | { way: "lists"; template: Model; text: string; style?: StyleChoice }
   | { way: "substituents"; template: Model; positions: number[]; text: string; combine: Combine; style?: StyleChoice };
 
-type Answer = { id: number; ok: true; made: Enumerated } | { id: number; ok: false; error: string };
+/** What *Check structures* asks: structures drawn, and which of its findings it keeps. */
+export type CheckAsked = { way: "check"; drawn: readonly Model[]; keep: readonly Check[] };
+/** What the worker is asked, and what it makes of each. */
+export type WorkerAsked = EnumerateAsked | CheckAsked;
+export type WorkerMade<A extends WorkerAsked> = A extends CheckAsked ? Checked[] : Enumerated;
+
+/** A message to the worker: what is asked, and the chemist's own labels (Settings, *Dictionary*), which it reads a drawing's and a list's by as the page does. */
+export type WorkerMessage = { id: number; asked: WorkerAsked; own: readonly CustomAbbreviation[] };
+
+type Answer = { id: number; ok: true; made: Enumerated | Checked[] } | { id: number; ok: false; error: string };
 let worker: Worker | null = null;
 let sent = 0;
 /** What the worker was asked and has not answered, by message, in the order sent: the first is the one it is making now. */
-const waiting = new Map<number, { run: number; asked: EnumerateAsked; done: (made: Enumerated) => void; fail: (e: Error) => void }>();
+const waiting = new Map<number, { run: number; asked: WorkerAsked; done: (made: Enumerated | Checked[]) => void; fail: (e: Error) => void }>();
 
 /**
  * How the worker is made, given by the app as it starts (main.tsx `enumerateWorkerMade`): named here, its URL would put the
@@ -35,6 +46,8 @@ let make: (() => Worker) | null = null;
 export function enumerateWorkerMade(f: () => Worker): void {
   make = f;
 }
+
+const message = (id: number, asked: WorkerAsked): WorkerMessage => ({ id, asked, own: customAbbreviations() });
 
 function started(): Worker {
   if (worker) return worker;
@@ -78,18 +91,34 @@ export function enumerateStopped(run: number): void {
   worker = null;
   if (!waiting.size) return;
   const again = started();
-  for (const [id, w8] of waiting) again.postMessage({ id, asked: w8.asked });
+  for (const [id, w8] of waiting) again.postMessage(message(id, w8.asked));
 }
 
-/** Enumerate's products for `asked`, for run `run` (the step's, whose Stop stops it alone): made in the worker, or here where there are no workers. */
-export function enumeratedOff(asked: EnumerateAsked, run = 0): Promise<Enumerated> {
-  if (!make || typeof Worker === "undefined")
-    return Promise.resolve().then(() => (asked.way === "substituents" ? substituted(asked.template, asked.positions, asked.text, asked.combine, asked.style) : enumerated(asked.template, asked.text, asked.style)));
-  return new Promise((done, fail) => {
+/** Whether there is a worker to ask. */
+const workerAtHand = (): boolean => !!make && typeof Worker !== "undefined";
+/** Whether the worker would take up what it is asked now at once: there is one, and nothing before it waits. */
+export const workerFree = (): boolean => workerAtHand() && !waiting.size;
+
+/** What the worker makes of `asked`, for run `run` (the step's, whose Stop stops it alone). */
+export function askedOff<A extends WorkerAsked>(asked: A, run: number): Promise<WorkerMade<A>> {
+  return new Promise<WorkerMade<A>>((done, fail) => {
     const id = ++sent;
-    waiting.set(id, { run, asked, done, fail });
-    started().postMessage({ id, asked });
+    waiting.set(id, { run, asked, done: done as (made: Enumerated | Checked[]) => void, fail });
+    try {
+      started().postMessage(message(id, asked));
+    } catch (e) {
+      // (not sent: nothing waits for an answer to it)
+      waiting.delete(id);
+      fail(e as Error);
+    }
   });
+}
+
+/** Enumerate's products for `asked`, for run `run`: made in the worker, or here where there are no workers. */
+export function enumeratedOff(asked: EnumerateAsked, run = 0): Promise<Enumerated> {
+  if (!workerAtHand())
+    return Promise.resolve().then(() => (asked.way === "substituents" ? substituted(asked.template, asked.positions, asked.text, asked.combine, asked.style) : enumerated(asked.template, asked.text, asked.style)));
+  return askedOff(asked, run);
 }
 
 /**

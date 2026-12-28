@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Atom, Bond, Model } from "../store/types";
-import { crossingsApart, crossingsHeld, crossingsOf, crossingsRemapped, gapsLaid, gapsLetGo, gapsOfAll, gapsWhereMoved, gapsWithin, orderBetween, orderedCrossing, turnedOverCrossings, type LaidGaps } from "./crossings";
+import { crossingsApart, crossingsHeld, crossingsOf, gapsLaid, gapsLetGo, gapsOfAll, gapsWhereMoved, gapsWithin, orderBetween, orderedCrossing, turnedOverCrossings, type LaidGaps } from "./crossings";
 
 // Two bonds drawn across each other by hand: 10 from (0, 0) to (2, 2) and 11 from (0, 2) to (2, 0), crossing at (1, 1); a third, 12, from
 // atom 4 at (2, 1) to atom 1, that crosses neither; and a bond 13 of another structure (atoms 5 and 6) lying over the crossing.
@@ -61,13 +61,6 @@ describe("which bond is in front where two cross, said by the chemist", () => {
     it("leaves a model with nothing said as it is, the same object", () => {
       expect(crossingsHeld(base)).toBe(base);
     });
-  });
-
-  it("puts a bond's marks on new ids, dropping one whose bond did not come with it", () => {
-    const to = (id: number) => (id === 11 ? 111 : undefined);
-    expect(crossingsRemapped({ behind: [11, 12], behindLaid: [11], noGap: [12] }, to)).toEqual({ behind: [111], behindLaid: [111] });
-    expect(crossingsRemapped({ behind: [12] }, () => undefined)).toEqual({});
-    expect(crossingsRemapped({}, () => 1)).toEqual({});
   });
 
   it("exchanges front and behind for bonds turned over together, as a depth turns; one turned alone keeps what it says", () => {

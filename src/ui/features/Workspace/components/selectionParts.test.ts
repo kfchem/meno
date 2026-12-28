@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { roomFor, selectedParts, selectionShadeOf, type ShadedPart } from "./selectionParts";
+import { inPieces, roomFor, selectedParts, selectionShadeOf, type ShadedPart } from "./selectionParts";
 import { BAND_OF_DISC, DISC_OF_BOND, END_OF_DISC } from "./selectionShade";
 
 const propane = {
@@ -23,6 +23,54 @@ describe("the selection's shading", () => {
     expect(parts.get("b4")).toEqual({ bond: { p: { x: -1.3, y: -0.4 }, q: { x: 0, y: 0.35 } } });
     // (an atom or a bond the drawing no longer has: nothing)
     expect([...selectedParts(propane, new Set([9]), new Set([8])).keys()]).toEqual([]);
+  });
+
+  // (an η3-allyl on a metal, its chain bent by `bend` at its middle carbon, 0 straight; its bond to the metal selected)
+  const allyl = (bend: number, length = L) => {
+    const at = (way: number) => ({ x: length * Math.cos(way), y: length * Math.sin(way) });
+    const model = {
+      atoms: [
+        { id: 1, ...at(Math.PI / 2 - bend / 2), el: "C" },
+        { id: 2, x: 0, y: 0, el: "C" },
+        { id: 3, ...at(-Math.PI / 2 + bend / 2), el: "C" },
+        { id: 4, x: 2 * L, y: 0, el: "Pd" },
+        { id: 5, x: 0.3, y: 0, el: "*" },
+      ],
+      bonds: [
+        { id: 6, a: 1, b: 2, order: 1 },
+        { id: 7, a: 2, b: 3, order: 1 },
+        { id: 8, a: 4, b: 5, order: 1, endpoints: [1, 2, 3], attach: "all" },
+      ],
+    } as unknown as Parameters<typeof selectedParts>[0];
+    return [...selectedParts(model, new Set(), new Set([8]))].flatMap(([k, p]) => (k.startsWith("b8~") ? [p.bond!] : []));
+  };
+
+  it("lies along an allyl's curve in four pieces end to end, however its chain is bent", () => {
+    for (const bend of [Math.PI / 3, Math.PI / 6, 0.01]) {
+      const pieces = allyl(bend);
+      expect(pieces).toHaveLength(4);
+      for (let k = 1; k < 4; k++) expect(pieces[k].p).toEqual(pieces[k - 1].q);
+    }
+  });
+
+  it("and along one drawn straight, its curve two pieces, or with its three atoms at one place, one: each between two points there are", () => {
+    for (const [pieces, count] of [[allyl(0), 2], [allyl(0, 0), 1]] as const) {
+      expect(pieces).toHaveLength(count);
+      for (const { p, q } of pieces) for (const v of [p.x, p.y, q.x, q.y]) expect(Number.isFinite(v)).toBe(true);
+    }
+    expect(allyl(0)[0].p.y).toBeCloseTo(-allyl(0)[1].q.y, 9);
+  });
+
+  it("takes a curve's pieces from its own points, never between two of them", () => {
+    const points = (n: number) => Array.from({ length: n }, (_, i) => i);
+    expect(inPieces(points(17), 4)).toEqual([[1, [0, 4]], [2, [4, 8]], [3, [8, 12]], [4, [12, 16]]]);
+    for (let n = 0; n < 20; n++) {
+      const pieces = inPieces(points(n), 4).map(([, piece]) => piece);
+      expect(pieces.flat().every((i) => points(n).includes(i)), `${n} points`).toBe(true);
+      // (end to end, from the first to the last)
+      if (n > 1) expect([pieces[0][0], pieces[pieces.length - 1][1]]).toEqual([0, n - 1]);
+      for (let k = 1; k < pieces.length; k++) expect(pieces[k][0]).toBe(pieces[k - 1][1]);
+    }
   });
 
   it("is drawn as instances of two meshes, made again only as a selection outgrows them", () => {

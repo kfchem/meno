@@ -264,3 +264,21 @@ describe("a finger whose lift never came", () => {
     expect(await pagePans()).toBe(true);
   });
 });
+
+describe("a view the column takes along", () => {
+  it("is left to the column while the column is on its way, and eased there where the column stops or never sets off", async () => {
+    const { besideColumn, letViewGoalGo, setViewGoal, viewGoalOf } = await import("./viewGoal");
+    rest();
+    const before = viewAt();
+    const zoom = camera.zoom;
+    setViewGoal(camera, besideColumn({ x: before.x + 40, y: before.y, zoom }));
+    // (no ease of its own meanwhile: it would go out and come back)
+    for (let i = 0; i < 5; i++) expect(viewAt()).toEqual(before);
+    await wait(200);
+    expect(viewAt().x).toBeGreaterThan(before.x);
+    rest();
+    expect(viewAt().x).toBeCloseTo(before.x + 40);
+    expect(viewGoalOf(camera)).toBeUndefined();
+    letViewGoalGo(camera);
+  });
+});

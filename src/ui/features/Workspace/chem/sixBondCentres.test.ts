@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { forgetLaidOut } from "../../../../lib/layout/engine";
 import { MENO } from "../../../../lib/chem/style";
 import { readSmiles } from "../../../../lib/chem/smiles";
-import { identityText, type IdentityInput } from "../../../../lib/chem/identity";
+import { arrangementOpen, identityText, type IdentityInput } from "../../../../lib/chem/identity";
 import type { Model } from "../store/types";
 import { readMarks } from "../utils/figures";
 import { ARRANGEMENT_SAID, BONDED_ARRANGEMENT_SAID, arrangementSaid } from "../utils/arrangement";
@@ -38,8 +38,7 @@ function drawn(centre: string, spokes: readonly Spoke[]): Model {
 const six = (els: readonly string[]) => drawn("S", els.map((el, k) => ({ el, at: 60 * k })));
 
 /** The atoms round the centre that lie across from each other as drawn (within 30 degrees of a straight line), each pair by its elements. */
-function across(m: Model): string[] {
-  const c = m.atoms[0];
+function across(m: Model, c = m.atoms[0]): string[] {
   const round = m.bonds.filter((b) => b.a === c.id || b.b === c.id).map((b) => m.atoms.find((a) => a.id === (b.a === c.id ? b.b : b.a))!);
   const t = round.map((a) => Math.atan2(a.y - c.y, a.x - c.x));
   const out: string[] = [];
@@ -77,12 +76,74 @@ describe("a main-group centre of six bonds: its bonds across kept as drawn, and 
     expect(readMarks(arrangementsMarked(cage)).atoms.get(1)).toBeUndefined();
   });
 
-  it("trans-SF4Cl2 typed with its octahedral mark, which Meno does not keep, is refused saying so; typed with none, it comes marked not given", { timeout: 120000 }, async () => {
+  it("a silicon at a cage's corner - a carborane's with Si for a BH - is no octahedron: no mark, and one compound however drawn", () => {
+    // (its six neighbours: an H, and the ring of a C and four B under it, bonded to each other round the ring)
+    const cage = (els: readonly string[], closed: boolean): Model => {
+      const m = drawn("Si", els.map((el, k) => ({ el, at: 60 * k })));
+      const ring = m.atoms.slice(1).filter((a) => a.el !== "H");
+      const around = ring.map((a, k) => ({ id: 200 + k, a: a.id, b: ring[(k + 1) % ring.length].id, order: 1, stereo: "none" }));
+      return { ...m, bonds: closed ? [...m.bonds, ...(around as Model["bonds"])] : m.bonds };
+    };
+    const across = cage(["H", "C", "B", "B", "B", "B"], true);
+    expect(markedAt(arrangementsMarked(across), "Si")).toBeUndefined();
+    expect(arrangementsDrawn(drawingOf(across), across)).toEqual([]);
+    // (the ring's C two places from the H, and three: the same cage)
+    const texts = [["H", "C", "B", "B", "B", "B"], ["H", "B", "C", "B", "B", "B"], ["H", "B", "B", "C", "B", "B"]].map((els) => identityOfDrawn(cage(els, true)).text);
+    expect(new Set(texts).size).toBe(1);
+    // (and an arrangement given there says nothing, whichever it is)
+    const atoms = [{ el: "Si", hs: 0 }, { el: "C", hs: 3 }, { el: "C", hs: 1 }, ...Array.from({ length: 4 }, () => ({ el: "B", hs: 1 }))];
+    const corner = [1, 2, 3, 4, 5, 6];
+    const input: IdentityInput = { atoms, bonds: [...corner.map((b) => ({ a: 0, b, order: 1 })), ...[2, 3, 4, 5, 6].map((a) => ({ a, b: a === 6 ? 2 : a + 1, order: 1 }))] };
+    for (const pairs of [[[1, 2], [3, 5], [4, 6]], [[1, 3], [2, 4], [5, 6]]] as [number, number][][]) expect(identityText({ ...input, arrangements: [{ metal: 0, pairs }] })).toBe(identityText(input));
+    // (the six with no bonds between them: an octahedron, C and H across or beside)
+    expect(markedAt(arrangementsMarked(cage(["H", "C", "B", "B", "B", "B"], false)), "Si")).toBe(BONDED_ARRANGEMENT_SAID);
+  });
+
+  it("a platinum with four SF4Cl groups: open where two of them are cis and two trans, not where one is the other isomer, as they are given", () => {
+    // (Pt 0, and four S, each with a Cl and four F: the Cl across from the Pt, or beside it. Three alike and one: one way to lie round
+    //  the Pt. Two and two: cis or trans)
+    const s = (k: number) => 1 + 6 * k;
+    const atoms = [{ el: "Pt", hs: 0, charge: -2 }, ...Array.from({ length: 4 }, () => ["S", "Cl", "F", "F", "F", "F"].map((el) => ({ el, hs: 0 }))).flat()];
+    const bonds = [0, 1, 2, 3].flatMap((k) => [{ a: 0, b: s(k), order: 1 }, ...[1, 2, 3, 4, 5].map((i) => ({ a: s(k), b: s(k) + i, order: 1 }))]);
+    const given = (trans: boolean, k: number) => ({ metal: s(k), pairs: (trans ? [[0, s(k) + 1], [s(k) + 2, s(k) + 3], [s(k) + 4, s(k) + 5]] : [[0, s(k) + 2], [s(k) + 1, s(k) + 3], [s(k) + 4, s(k) + 5]]) as [number, number][] });
+    const open = (...trans: boolean[]) => arrangementOpen({ atoms, bonds, arrangements: trans.map(given) }, 0);
+    expect(open(true, true, true, true)).toBe(false);
+    expect(open(true, true, true, false)).toBe(false);
+    expect(open(true, true, false, false)).toBe(true);
+  });
+
+  it("a phosphate of three glycol chelates is one compound, given or not; of two chelates and two F, cis or trans", () => {
+    // (P 0 with O 1 to 6 or F; a chelate joins two O by two CH2. Three chelates: every pairing that joins no chelate's two O across is
+    //  the same one, its hand apart. Two chelates and two F: the two F across, or beside)
+    const input = (chelates: readonly (readonly [number, number])[]): IdentityInput => {
+      const on = new Set(chelates.flat());
+      return {
+        atoms: [{ el: "P", hs: 0, charge: -1 }, ...[1, 2, 3, 4, 5, 6].map((i) => ({ el: on.has(i) ? "O" : "F", hs: 0 })), ...chelates.flatMap(() => [{ el: "C", hs: 2 }, { el: "C", hs: 2 }])],
+        bonds: [...[1, 2, 3, 4, 5, 6].map((b) => ({ a: 0, b, order: 1 })), ...chelates.flatMap(([p, q], k) => [{ a: p, b: 7 + 2 * k, order: 1 }, { a: 7 + 2 * k, b: 8 + 2 * k, order: 1 }, { a: 8 + 2 * k, b: q, order: 1 }])],
+      };
+    };
+    const three = input([[1, 2], [3, 4], [5, 6]]);
+    const two = input([[1, 2], [3, 4]]);
+    const given = (g: IdentityInput, ...pairs: [number, number][]) => identityText({ ...g, arrangements: [{ metal: 0, pairs }] });
+    expect(given(three, [1, 3], [2, 5], [4, 6])).toBe(identityText(three));
+    expect(given(three, [1, 6], [2, 4], [3, 5])).toBe(identityText(three));
+    expect(arrangementOpen(three, 0)).toBe(false);
+    const trans = given(two, [5, 6], [1, 3], [2, 4]);
+    const cis = given(two, [1, 5], [2, 3], [4, 6]);
+    expect(new Set([trans, cis, identityText(two)]).size).toBe(3);
+    expect(given(two, [5, 6], [1, 4], [2, 3])).toBe(trans);
+    expect(arrangementOpen(two, 0)).toBe(true);
+  });
+
+  it("trans-SF4Cl2 typed with its octahedral mark is drawn trans, with nothing said; typed with none, it comes marked not given", { timeout: 120000 }, async () => {
     forgetLaidOut();
     const { structureFromSmiles } = await import("./fromSmiles");
-    // (the mark: OH1 puts the first neighbour across the last - the two Cl across each other - which Meno reads only on a metal)
-    const smiles = "Cl[S@OH1](F)(F)(F)(F)Cl";
-    await expect(structureFromSmiles(smiles, MENO)).rejects.toMatchObject({ name: "SmilesNotRead", message: "This SMILES could not be read: [S@OH1] has a mark Meno reads only on a metal." });
+    // (the mark: OH1 puts the first neighbour across the last - the two Cl across each other - and OH3 across the fourth: cis)
+    const sulfur = (m: Model) => m.atoms.find((a) => a.el === "S")!;
+    const trans = await structureFromSmiles("Cl[S@OH1](F)(F)(F)(F)Cl", MENO);
+    expect([across(trans, sulfur(trans)), markedAt(trans, "S")]).toEqual([["Cl-Cl", "F-F", "F-F"], undefined]);
+    const cis = await structureFromSmiles("Cl[S@OH3](F)(F)(F)(F)Cl", MENO);
+    expect([across(cis, sulfur(cis)), markedAt(cis, "S")]).toEqual([["Cl-F", "Cl-F", "F-F"], undefined]);
     // (with no mark: cis or trans, nobody gave it - marked so, never drawn one way with nothing said)
     expect(markedAt(await structureFromSmiles("ClS(F)(F)(F)(F)Cl", MENO), "S")).toBe(BONDED_ARRANGEMENT_SAID);
     // (and SF6 typed: one arrangement, nothing to say)

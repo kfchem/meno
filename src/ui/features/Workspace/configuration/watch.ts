@@ -18,7 +18,8 @@
  *   its label shows it; the step keeps the action's own name where nothing else is said.
  * - Nothing said of a change the chemist's own gesture makes on purpose (`OWN_TURNS`: a chair pair's junction changed by a drop, a projection's two groups changed places).
  * - A change made by one of Meno's own moves (Clean-up, Turn over, Rotate...) is no change the move should make: it is said as that
- *   move's, and logged for a bug report.
+ *   move's, and logged for a bug report. But a ring drawn with no depth is read by the way it lies on the page, so any turn, the chemist's
+ *   or Turn over, may have it read as drawn in perspective: said in one line (./ringsTurned), no fault, and the step keeps its name.
  */
 import type { DocumentStore } from "../../../../lib/doc";
 import type { WorkspaceDocument } from "../document";
@@ -27,10 +28,13 @@ import { gestureUnderWay } from "../store/gesture";
 import type { Model } from "../store/types";
 import { atomNamesAsked, cipMarksAsked } from "../chem/cipRun";
 import type { CipMarks } from "../chem/cipMarks";
-import { gapsLetGo } from "../chem/crossings";
-import { changedCentres, changeWords, changesAgainstKept, partsTouched, readingOf, unitAtoms, type ConfigurationChange } from "./changes";
-import { keptFrom, marksOnly, withKept } from "./kept";
+import { changeWords, changesAgainstKept, partsTouched, unitAtoms, type ConfigurationChange } from "./changes";
+import { marksOnly } from "./kept";
+import { isKept, keptAfter, tellWatched } from "./keptAhead";
+import { readingAhead } from "./readings";
 import { notesAfter, tiedToStructures, type NotesSeen } from "../utils/configurationNotes";
+import { stepsInTurns, type Steps } from "../utils/inTurns";
+import { onceStill } from "../utils/pageMoving";
 
 /**
  * Meno's own moves, by the name of the step each makes (docs/EDITOR-2D.md): each keeps every configuration as it was, and says so where it
@@ -84,20 +88,23 @@ export async function notesOf(
   by: string | undefined,
   ask: typeof cipMarksAsked = cipMarksAsked,
   name: typeof atomNamesAsked = atomNamesAsked,
-): Promise<{ text: string; atoms: number[] }[]> {
-  const named = changes.some((c) => c.how !== "mirror");
-  const ids = [...new Set(changes.flatMap((c) => (c.how === "mirror" ? [] : unitAtoms(c.unit))))].filter((id) => after.atoms.some((a) => a.id === id));
+  signal?: AbortSignal,
+): Promise<{ text: string; atoms: number[]; rings?: true }[]> {
+  // (a mirror image, and a ring read by the way it lies, are said with no atom's name and no descriptor)
+  const byName = changes.filter((c) => c.how !== "mirror" && !c.rings);
+  const named = byName.length > 0;
+  const ids = [...new Set(byName.flatMap((c) => unitAtoms(c.unit)))].filter((id) => after.atoms.some((a) => a.id === id));
   // (each drawing's descriptors as its marks say them, what it keeps set aside: a note says what the marks turned to, against what was
   //  kept, and the CIP, given a drawing that keeps, takes what is kept - chem/identityOf)
   const [was, now, names] = named
-    ? await Promise.all([ask(marksOnly(before), unitsAsked(before, changes)), ask(marksOnly(after), unitsAsked(after, changes)), name(after, ids).catch(() => undefined)])
+    ? await Promise.all([ask(marksOnly(before), unitsAsked(before, changes), signal), ask(marksOnly(after), unitsAsked(after, changes), signal), name(after, ids, signal).catch(() => undefined)])
     : [null, null, undefined];
   const present = new Set(after.atoms.map((a) => a.id));
   return changes.flatMap((c) => {
     const atoms = unitAtoms(c.unit);
     if (!atoms.every((id) => present.has(id))) return [];
     const label = { was: was ? descriptor(was, before, c) : undefined, now: now ? descriptor(now, after, c) : undefined };
-    return [{ text: changeWords(after, c, label, by, names), atoms }];
+    return [{ text: changeWords(after, c, label, by, names), atoms, ...(c.rings ? { rings: true as const } : {}) }];
   });
 }
 
@@ -108,6 +115,12 @@ let nextNote = 1;
  * long been edited away.
  */
 export const NOTES_KEPT = 100;
+
+/**
+ * From so many atoms on the page the look after a change is made ready in turns, once nothing on the page is on its way: hundreds of
+ * structures read in one go stood in the way of the move they made. Fewer are looked at in one go.
+ */
+export const LOOK_IN_TURNS = 150;
 
 /** The longest the step after a change waits for the page to be idle, in milliseconds. */
 const IDLE_WITHIN_MS = 400;
@@ -125,6 +138,8 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
   // (what is kept being written: no change of the chemist's to look at)
   let keeping = false;
   let timer: (() => void) | null = null;
+  // (what a note is being worded for, left as the drawing changes again: what it would say is gone with it)
+  let wording = new AbortController();
   // (each note as last looked at: utils/configurationNotes `notesAfter`)
   const seen: NotesSeen = new Map();
   /** The notes brought up to the drawing as it now is (`travelled`: gone back or forward to): each said while its structure is as it was said of. */
@@ -141,24 +156,48 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
   const keepNow = (step: Step) => {
     if (step.kept || doc.getState() !== step.state || doc.history().undoDepth === 0) return;
     step.kept = true;
-    const parts = partsTouched(step.before, step.after);
-    if (!parts) return;
-    const ids = new Set(parts.now.atoms.map((a) => a.id));
-    const model = doc.getState().model;
-    const kept = keptFrom(parts.now, readingOf(parts.now));
-    // (and where the step changed the configuration at a crossing, the gap Clean-up laid there from it goes with it: chem/crossings `gapsLetGo`)
-    const changed = parts.now.bonds.some((b) => b.behindLaid) ? changedCentres(step.before, step.after) : new Set<number>();
-    const now = (m: Model) => gapsLetGo(withKept(m, ids, kept), changed, step.before);
-    if (now(model) === model) return;
+    // (made ready with it before it was put on the page: ./keptAhead)
+    if (isKept(step.before, step.after)) return;
+    const { model } = doc.getState();
+    const now = keptAfter(step.before, model);
+    if (now === model) return;
     keeping = true;
     try {
       // (joined to the step that made the change, a click's as much as a drag's: one undo takes back the change and what it keeps)
-      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: now(d.model) }), { joinTop: true, onto: step.state });
+      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: now }), { joinTop: true, onto: step.state });
     } finally {
       keeping = false;
     }
     step.state = doc.getState();
     step.after = step.state.model;
+  };
+  /** What `run` will ask of every step made since the last look, read a structure at a time - and of those made meanwhile. */
+  function* reading(): Steps<void> {
+    for (let taken = steps, k = 0; steps === taken && k < taken.length; k++) {
+      const { before, after, label } = taken[k];
+      if (before === after || (label != null && OWN_TURNS.has(label))) continue;
+      const parts = partsTouched(before, after);
+      yield;
+      if (!parts) continue;
+      yield* readingAhead(parts.now);
+      yield* readingAhead(parts.was);
+    }
+  }
+  /** The look, at once - or, on a page of many atoms, once its move is over and what it reads is read in turns. */
+  const look = () => {
+    timer = null;
+    if (gestureUnderWay(store.getState()) || doc.getState().model.atoms.length < LOOK_IN_TURNS) return run();
+    let stopped = false;
+    const still = onceStill(store, () => {
+      // (read, or let go of as the watch ends)
+      const read = stepsInTurns(reading(), { stopped: () => stopped });
+      void read.then(() => !stopped && run());
+    });
+    // (already going, where nothing moved: `onceStill` calls at once)
+    timer = () => {
+      stopped = true;
+      still();
+    };
   };
   const run = () => {
     timer = null;
@@ -194,14 +233,15 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
       if (!changes.length) return;
       const by = step.label ? MENO_MOVES[step.label] : undefined;
       // (one of Meno's moves changed what the drawing states: never silent - said, and logged: ui/lib log `KNOWN`)
-      if (by) console.warn(`Meno: ${by} changed a configuration`);
-      void notesOf(step.before, step.after, changes, by, ask).then(
+      if (by && changes.some((c) => !c.rings)) console.warn(`Meno: ${by} changed a configuration`);
+      void notesOf(step.before, step.after, changes, by, ask, undefined, wording.signal).then(
         (notes) => {
           // (the drawing changed again meanwhile: what they say is gone with it)
           if (!notes.length || doc.getState().model !== now) return;
           // (the chemist's step named with what it did - "move atoms: C3: R, now S" - where it is still the step undo would take back; a
           //  move of Meno's keeps its own name)
-          if (!by && step.label) doc.named(`${step.label}: ${notes.map((n) => n.text).join("; ")}`, step.state);
+          const naming = notes.filter((n) => !n.rings);
+          if (!by && step.label && naming.length) doc.named(`${step.label}: ${naming.map((n) => n.text).join("; ")}`, step.state);
           // (each tied to its structure as its step left it: said by that structure's mark while it is so - not where a later step of
           //  the same look edited it again, until an undo of that one gives it back)
           const tied = tiedToStructures(notes, step.after).map((n) => ({ ...n, id: nextNote++ }));
@@ -218,26 +258,31 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
   const later = () => {
     if (timer != null) return;
     if (typeof requestIdleCallback === "function") {
-      const asked = requestIdleCallback(run, { timeout: IDLE_WITHIN_MS });
+      const asked = requestIdleCallback(look, { timeout: IDLE_WITHIN_MS });
       timer = () => cancelIdleCallback(asked);
     } else if (typeof requestAnimationFrame === "function") {
       let inner: ReturnType<typeof setTimeout> | null = null;
-      const frame = requestAnimationFrame(() => (inner = setTimeout(run, 0)));
+      const frame = requestAnimationFrame(() => (inner = setTimeout(look, 0)));
       timer = () => {
         cancelAnimationFrame(frame);
         if (inner != null) clearTimeout(inner);
       };
     } else {
-      const asked = setTimeout(run, 0);
+      const asked = setTimeout(look, 0);
       timer = () => clearTimeout(asked);
     }
   };
+  tellWatched(doc, true);
   const offDoc = doc.subscribe(() => {
     if (keeping) return;
     const state = doc.getState();
     // (undone or redone, a file opened, the history rewritten: the drawing as it now is, with nothing to say - only an edit is said; the
     //  notes said stay, each shown while its structure is as it was said of - but none of a drawing put in anew)
     const change = doc.lastChange();
+    if (state.model !== stable) {
+      wording.abort();
+      wording = new AbortController();
+    }
     if (change === "reset") {
       seen.clear();
       if (store.getState().configurationNotes.length) store.setState({ configurationNotes: [] });
@@ -270,8 +315,10 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
     if (waiting) later();
   });
   return () => {
+    tellWatched(doc, false);
     offDoc();
     offStore();
+    wording.abort();
     timer?.();
   };
 }

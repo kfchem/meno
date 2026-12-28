@@ -50,7 +50,7 @@ export const FRAMES: Frame[] = [false, true].flatMap((mirrored) =>
 );
 
 
-/** For each acyclic bond (by key, and which end), how many atoms lie beyond it. */
+/** For each acyclic bond (by key, and which end), how many atoms lie beyond it - what an atom standing for the structure a group goes on into stands for among them (`LayoutAtom.beyond`). */
 export function sidesOf(mol: Molecule): Map<string, number> {
   const out = new Map<string, number>();
   for (const [k] of mol.bondIndex) {
@@ -71,7 +71,9 @@ export function sidesOf(mol: Molecule): Map<string, number> {
           }
         }
       }
-      out.set(`${from}>${to}`, seen.size - 1);
+      let past = 0;
+      for (const [a, more] of mol.beyond) if (a !== from && seen.has(a)) past += more;
+      out.set(`${from}>${to}`, seen.size - 1 + past);
     }
   }
   return out;
@@ -101,11 +103,14 @@ function middleOfLongestPath(mol: Molecule, piece: number[]): { middle: number; 
   };
   const same = byStructure(mol);
   const carbon = (v: number) => (mol.el[v] === "C" ? 1 : 0);
+  // (an atom standing for what a group goes on into is no end: the chain runs on through it, before one as long that ends)
+  const on = (v: number) => (mol.beyond.has(v) ? 1 : 0);
   let best: { a: number; b: number; length: number; parent: Map<number, number> } | null = null;
   for (const u of piece) {
     const { d, parent } = bfs(u);
-    for (const [v, length] of d) {
+    for (const [v, steps] of d) {
       if (v === u) continue;
+      const length = steps + on(u) + on(v);
       // (each pair once, from a carbon end, as a chain is read - then the
       // end the structure puts first)
       const [a, b] = carbon(u) - carbon(v) > 0 || (carbon(u) === carbon(v) && same(u, v) < 0) ? [u, v] : [v, u];
@@ -660,7 +665,7 @@ function openPi(mol: Molecule, star: number): number[] | null {
 }
 
 /** Which child goes which way from atom `a`. */
-function assign(
+export function assign(
   mol: Molecule,
   pos: Grown,
   sides: Map<string, number>,
@@ -743,7 +748,7 @@ function assign(
             spokes.reduce((t, u) => t + ownMath.cos(u), 0),
           );
           const byCentre = [...spokes].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)));
-          return byWeight.map((c, i) => [c, byCentre[i]]);
+          return acrossAsGiven(mol, pos, a, byWeight.map((c, i) => [c, byCentre[i]]));
         }
       }
     }
@@ -759,14 +764,14 @@ function assign(
       for (const t of inAt) free.splice(free.reduce((b, u, i) => (Math.abs(wrap(u - t)) < Math.abs(wrap(free[b] - t)) ? i : b), 0), 1);
       const mid = all.reduce((sum, t) => sum + t, 0) / all.length;
       const byCentre = [...free].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)));
-      return byWeight.map((c, i) => [c, byCentre[i]]);
+      return acrossAsGiven(mol, pos, a, byWeight.map((c, i) => [c, byCentre[i]]));
     }
     // (a pair on the tip of a three-membered ring fused on another: 90 degrees apart, `TIP_PAIR_HALF`)
     const even = mol.systemOf[a] >= 0 ? splitOutside(taken, centres, k, threeRingTip(mol, a) ? TIP_PAIR_HALF : undefined) : splitWidestGap(taken, k);
     const slots = mol.systemOf[a] >= 0 ? leanAway(mol, pos, a, taken, even) : even;
     const mid = slots.reduce((s, t) => s + t, 0) / slots.length;
     const byCentre = [...slots].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)));
-    return byWeight.map((c, i) => [c, byCentre[i]]);
+    return acrossAsGiven(mol, pos, a, byWeight.map((c, i) => [c, byCentre[i]]));
   }
 
   const parent = placed[0];
@@ -1268,9 +1273,10 @@ function placeChild(
   );
   const mid = slots.reduce((sum, x) => sum + x, 0) / slots.length;
   const hinted = hints.get(child)?.get(a);
-  const slot = hinted
-    ? angleOf(sub(hinted, c0))
-    : [...slots].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)))[0];
+  // (a chelate's metal reached from a ligand given across from one of its donors: the way out furthest from that one)
+  const across = L.get(acrossInChelate(mol, child, a) ?? -1);
+  const off = across ? (p: number) => -Math.abs(wrap(p - angleOf(sub(across, c0)))) : (p: number) => Math.abs(wrap(p - mid));
+  const slot = hinted ? angleOf(sub(hinted, c0)) : [...slots].sort((p, q) => off(p) - off(q))[0];
   const turn = t + Math.PI - slot;
   // hung from a ring's atom (a biaryl's bond), the ring system the way round
   // that puts what hangs beside the bond on its side opposite what hangs
@@ -1293,6 +1299,34 @@ function placeChild(
     pos.set(v, T(p));
     queue.push(v);
   }
+}
+
+/** The donor of four-bond metal `m`'s chelate that its ligand `v`, on no ring with it, is across from, where the input says (`LayoutInput.arrangements`). */
+export function acrossInChelate(mol: Molecule, m: number, v: number): number | undefined {
+  if (mol.systemOf[m] < 0 || mol.neighbours[m].length !== 4) return undefined;
+  const pair = mol.input.arrangements?.find((x) => x.metal === m)?.pairs.find((p) => p.includes(v));
+  const o = pair && pair[pair[0] === v ? 1 : 0];
+  return o != null && mol.systemOf[v] !== mol.systemOf[m] && mol.systemOf[o] === mol.systemOf[m] ? o : undefined;
+}
+
+/** Whether a drawing keeps each such ligand plainly across from its donor, within 30 degrees of a line, as it is set down: the steps that set a drawing right keep it so (engine, with `antiKept`). */
+export function acrossKept(mol: Molecule): (pos: Grown) => boolean {
+  const held = (mol.input.arrangements ?? []).flatMap(({ metal, pairs }) => pairs.flat().flatMap((v) => (acrossInChelate(mol, metal, v) != null ? [[metal, v, acrossInChelate(mol, metal, v)!]] : [])));
+  return (pos) =>
+    held.every((atoms) => {
+      const [m, v, o] = atoms.map((a) => pos.get(a));
+      return !m || !v || !o || Math.abs(wrap(angleOf(sub(v, m)) - angleOf(sub(o, m)))) > (5 * Math.PI) / 6 - 1e-3;
+    });
+}
+
+/** `set` - the two ligands of metal `a` out of its chelate, each with its bond's way - changed over where so each lies across from the donor it is given across from (`acrossInChelate`). */
+function acrossAsGiven(mol: Molecule, pos: Grown, a: number, set: [number, number][]): [number, number][] {
+  if (set.length !== 2) return set;
+  const [[c, t], [d, u]] = set;
+  const [p, q] = [c, d].map((v) => pos.get(acrossInChelate(mol, a, v) ?? -1));
+  if (!p || !q) return set;
+  const off = (way: number, o: Point) => Math.abs(wrap(way - angleOf(sub(o, pos.get(a)!))));
+  return off(t, p) + off(u, q) < off(u, p) + off(t, q) ? [[c, u], [d, t]] : set;
 }
 
 /** `v` reflected across the line through the origin at angle `t`. */
@@ -1449,6 +1483,8 @@ export function flippable(mol: Molecule, sides: Map<string, number>): [number, n
   for (const [k, i] of mol.bondIndex) {
     if (mol.ringBonds.has(k) || mol.bonds[i].order !== 1) continue;
     const [a, b] = k.split(",").map(Number);
+    // (an atom standing for what a group goes on into is alone in the drawing, whatever lies past it)
+    if (mol.beyond.has(a) || mol.beyond.has(b)) continue;
     const small = Math.min(sides.get(`${a}>${b}`) ?? 0, sides.get(`${b}>${a}`) ?? 0);
     // one atom beyond is on the line itself; two or more can move
     if (small >= 2) out.push([a, b]);

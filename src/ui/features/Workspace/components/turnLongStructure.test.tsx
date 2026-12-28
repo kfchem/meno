@@ -10,7 +10,8 @@ import * as THREE from "three";
 import { act } from "react";
 import { _roots, createRoot, extend, type RootState } from "@react-three/fiber";
 import { EditorProvider, connectStoreToDocument, storeOf } from "../store";
-import { createWorkspaceDocument } from "../document";
+import { addMolecule3d, createWorkspaceDocument } from "../document";
+import type { Model } from "../store/types";
 import { layoutMolecule } from "../../../../lib/chem/layout2d";
 import { peptide } from "../../../../testing/peptide";
 import { selectionMoving } from "../utils/dragSelection";
@@ -18,6 +19,7 @@ import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 import DrawingMarks2D from "./DrawingMarks2D";
 import Selection2D from "./Selection2D";
+import { heardOnMac } from "../../../../test/macCtrl";
 
 // (how often the stereochemistry is read from the drawing: counted, and read as it is)
 const reading = vi.hoisted(() => ({ times: 0 }));
@@ -97,14 +99,16 @@ afterEach(async () => {
 });
 
 type Handlers = { onPointerDown?: (e: unknown) => void };
+/** A press as the page hears it, on the system it is on. */
+const pressed = (e: Record<string, unknown>) => (platform.mac ? heardOnMac()("pointerdown", e)! : e);
 
-/** A page with a peptide of `n` residues, all of it selected, and the handle that turns it. */
-async function page(n: number) {
+/** A page with the drawing `m`, its atoms `taken` selected - all of it, unless said - and the handle that turns them; `with3d`, a molecule in 3D there too, on the middle of those atoms, turned with them. */
+async function pageOf(m: Model, taken: readonly number[] = m.atoms.map((a) => a.id), with3d = false) {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
-  const m = peptide(n);
   doc.edit("add", (d) => ({ ...d, model: m, nextId: 1 + Math.max(...m.bonds.map((b) => b.id)) }));
+  if (with3d) doc.edit("add", (d) => addMolecule3d(d, { atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], at: { x: 0, y: 0 } }));
   const seen: { drawn: DrawnLayout | null } = { drawn: null };
   function Seen() {
     seen.drawn = useDrawnLayout();
@@ -134,7 +138,11 @@ async function page(n: number) {
       three.advance(clock);
     });
   };
-  await act(async () => store.getState().setSel({ atoms: new Set(m.atoms.map((a) => a.id)), bonds: new Set(m.bonds.map((b) => b.id)) }));
+  const on = new Set(taken);
+  await act(async () => {
+    store.getState().setSel({ atoms: on, bonds: new Set(m.bonds.filter((b) => on.has(b.a) && on.has(b.b)).map((b) => b.id)) });
+    if (with3d) store.getState().selectMolecules3d(store.getState().molecules3d.map((x) => x.id), true);
+  });
   for (let k = 0; k < 40; k++) await frame();
   // (the handle: the one thing here that takes a press)
   let press: Handlers["onPointerDown"];
@@ -147,8 +155,8 @@ async function page(n: number) {
     const v = new THREE.Vector3(p.x, p.y, 0).project(three.camera);
     return { x: ((v.x + 1) / 2) * 800, y: ((1 - v.y) / 2) * 600 };
   };
-  const xs = m.atoms.map((a) => a.x);
-  const ys = m.atoms.map((a) => a.y);
+  const xs = m.atoms.filter((a) => on.has(a.id)).map((a) => a.x);
+  const ys = m.atoms.filter((a) => on.has(a.id)).map((a) => a.y);
   const mid = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
   const from = { x: handle!.position.x, y: handle!.position.y };
   /** Where the pointer is on the screen with the handle carried `degrees` round the middle. */
@@ -164,11 +172,14 @@ async function page(n: number) {
     m,
     seen,
     frame,
-    hold: (keys: { ctrlKey?: boolean } = {}) => act(async () => press!({ nativeEvent: { ...nativeEvent(at(0)), ...keys }, stopPropagation: () => undefined })),
+    hold: (keys: { ctrlKey?: boolean } = {}) => act(async () => press!({ nativeEvent: pressed({ ...nativeEvent(at(0)), ...keys }), stopPropagation: () => undefined })),
     turnTo: (degrees: number) => act(async () => fire("pointermove", at(degrees).x, at(degrees).y, 1)),
     letGo: (degrees: number) => act(async () => fire("pointerup", at(degrees).x, at(degrees).y, 0)),
   };
 }
+
+/** A page with a peptide of `n` residues, all of it selected. */
+const page = (n: number) => pageOf(peptide(n));
 
 /** Each atom, where it is. */
 const places = (atoms: readonly { id: number; x: number; y: number }[]) => atoms.map((a) => [a.id, a.x, a.y]);
@@ -242,4 +253,34 @@ describe("a Ctrl-press on the turn handle", () => {
       }
     });
   }
+});
+
+describe("part of a drawing turned by the handle", () => {
+  // (four atoms, A-C crossing B-D at the middle, A-C said to be behind; C and D turned half round their middle, each where the other was:
+  //  the two bonds no longer cross - drawn by hand)
+  const crossed: Model = {
+    atoms: [[1, -2, -2], [2, 2, -2], [3, 2, 2], [4, -2, 2]].map(([id, x, y]) => ({ id, x, y, el: "C", r: 0 })),
+    bonds: [{ id: 11, a: 1, b: 3, order: 1, behind: [12] }, { id: 12, a: 2, b: 4, order: 1 }],
+  };
+
+  it.each([["alone", false], ["together with a molecule in 3D", true]])("%s: a mark between bonds it leaves apart is kept while it turns, and gone as it is let go, in the turn's one step", async (_how, with3d) => {
+    const { doc, store, frame, hold, turnTo, letGo } = await pageOf(crossed, [3, 4], with3d);
+    const mark = () => store.getState().model.bonds.find((b) => b.id === 11)!.behind;
+    const at = (id: number) => store.getState().model.atoms.find((a) => a.id === id)!;
+    const before = doc.getState();
+    await hold();
+    for (const degrees of [60, 120, 180]) {
+      await turnTo(degrees);
+      for (let k = 0; k < 30; k++) await frame();
+    }
+    expect([at(3).x, at(4).x].map((x) => Math.round(x * 100) / 100)).toEqual([-2, 2]);
+    expect(mark()).toEqual([12]);
+    await letGo(180);
+    expect(mark()).toBeUndefined();
+    expect(Object.keys(store.getState().turns3d)).toHaveLength(with3d ? 1 : 0);
+    doc.undo();
+    expect(mark()).toEqual([12]);
+    expect(doc.getState().model).toEqual(before.model);
+    expect(Object.values(store.getState().turns3d).filter(Boolean)).toEqual([]);
+  });
 });

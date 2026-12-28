@@ -36,7 +36,7 @@ describe("conformers kept by the sense of an axis asked for", () => {
 
   it("reads an axis back: named where a frame turns it the other way", () => {
     expect(notKept({ frames: [frame(1)] }, allene, axis(up))).toEqual([]);
-    expect(notKept({ frames: [frame(-1)] }, allene, axis(up))).toEqual(["C2~C4"]);
+    expect(notKept({ frames: [frame(-1)] }, allene, axis(up))).toEqual([{ of: "axis", atoms: [1, 3] }]);
   });
 
   it("keeps a butatriene's frames whose run is cis or trans as asked", () => {
@@ -74,7 +74,7 @@ describe("conformers kept by the sense of a ring N asked for (225, the chemistry
     const kept = bySense(c, asked(plus, minus), n2)!;
     expect(kept.frames).toEqual([frame(1, -1), frame(1, -1)]);
     expect(kept.energies).toEqual([-1, -3]);
-    expect(kept.how).toEqual([{ label: "Stereo", text: "1 of 3 came out as the mirror form at N1, N5: set aside" }]);
+    expect(kept.how).toEqual([{ label: "Stereo", text: "1 of 3 came out as the mirror form at atoms 1 and 5 (atom order): set aside" }]);
   });
 
   it("given a form no frame has (Troeger's base in,out): none kept - it cannot be made in 3D", () => {

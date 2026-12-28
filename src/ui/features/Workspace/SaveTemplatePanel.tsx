@@ -32,12 +32,19 @@ export default function SaveTemplatePanel({ of, more, onClose }: { of: TemplateO
   const model = useEditor((s) => s.model);
   const relations = useEditor((s) => s.relations);
   const ringFills = useEditor((s) => s.ringFills);
+  const aromaticEnabled = useEditor((s) => s.aromaticEnabled);
+  const aromaticRings = useEditor((s) => s.aromaticRings);
   const arrows = useEditor((s) => s.arrows);
   const pluses = useEditor((s) => s.pluses);
   const captions = useEditor((s) => s.captions);
   const docStyle = useEditor((s) => s.docStyle);
   // (drawn again after the canvas, never before it: a drag under way is not kept waiting for its picture here)
-  const page = useDeferredValue(useMemo(() => ({ model, relations, ringFills, arrows, pluses, captions, docStyle }), [model, relations, ringFills, arrows, pluses, captions, docStyle]));
+  const page = useDeferredValue(
+    useMemo(
+      () => ({ model, relations, ringFills, aromaticEnabled, aromaticRings, arrows, pluses, captions, docStyle }),
+      [model, relations, ringFills, aromaticEnabled, aromaticRings, arrows, pluses, captions, docStyle],
+    ),
+  );
   const drawn = useMemo(() => templateTaken(page, of), [page, of]);
   return (
     <aside aria-label="Save as template" className="w-[25rem] max-w-[50vw] shrink-0 h-full border-l border-gh-line bg-white flex flex-col">

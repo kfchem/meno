@@ -19,7 +19,7 @@ import { boltzmann } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
 
 const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
-import { rmsd } from "./rmsd";
+import { rmsd } from "../../../../lib/chem/rigidFit";
 import { addSet, addStep, connect, moveSet, removeSet, removeStep, removeWire, updateStep } from "./model";
 import { frameAround, framesFitted, framesSettled, structureBox } from "./fitFrames";
 import { energiesBy, laidOver, placeResults, resultsOf, runStep, type RunWith } from "./run";
@@ -530,8 +530,8 @@ describe("Meno's own steps", () => {
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.shares![0] + out.shares![1]).toBeCloseTo(1, 10);
-    // exp(-1 kcal/mol / RT) at 298.15 K: 0.1849
-    expect(out.shares![1] / out.shares![0]).toBeCloseTo(0.1849, 3);
+    // exp(-1 kcal/mol / RT) at 298.15 K: 0.1849; the first, its two O-H alike, lies on itself in two ways, the second in one: twice that
+    expect(out.shares![1] / out.shares![0]).toBeCloseTo(2 * 0.18493, 3);
     const hot = boltzmann([0, kcal(1)], 1000);
     expect(hot[1]).toBeGreaterThan(out.shares![1]);
   });
@@ -545,7 +545,7 @@ describe("Meno's own steps", () => {
     // (counted once each, the gauche form's share is half as much)
     expect(boltzmann([0, kcal(0.4527)], 298.15)[1]).toBeCloseTo(0.318, 3);
     // a Populations step over the search's conformers counts them in too: its shares, the search's
-    const m = { ...bent({ x: 0, y: 0 }, 2, [0, kcal(0.4527)]), conformerSet: true, degeneracies: [1, 2] };
+    const m = { ...bent({ x: 0, y: 0 }, 2, [0, kcal(0.4527)]), conformerSet: true, degeneracies: [1, 2], countsFrom: "search" as const };
     const out = runMeno("populations", entries(m, "conformers"), "conformers", { temperature: 298.15 });
     if (!out.ok) throw new Error(out.said);
     near(out.shares!);
@@ -569,8 +569,8 @@ describe("Meno's own steps", () => {
 });
 
 describe("running", () => {
-  /** set 1 → As conformers (step 2; its set 3) → Energy window (step 4; its sets 5, within, and 6, outside), 1 kcal/mol. */
-  const [CONVERT, WINDOW] = [2, 4];
+  /** set 1 → As conformers (step 2; its sets 3 and 4, set aside) → Energy window (step 5; its sets 6, within, and 7, outside), 1 kcal/mol. */
+  const [CONVERT, WINDOW] = [2, 5];
   function chain(): WorkspaceDocument {
     let doc = addStep(page(), "as-conformers", 5, 0);
     doc = addStep(doc, "energy-window", 20, 0, { window: 1 });
@@ -715,7 +715,7 @@ describe("a step's exits", () => {
     doc = connect(doc, exitSet(doc, step, "rest"), lastStep(doc));
     expect(doc.wires).toHaveLength(1);
     const gone = removeStep(doc, step);
-    expect(gone.sets!.map((b) => b.id)).toEqual([1, resultOf(doc, lastStep(doc))!.id]);
+    expect(gone.sets!.map((b) => b.id)).toEqual([1, resultOf(doc, lastStep(doc))!.id, resultOf(doc, lastStep(doc), "rest")!.id]);
     expect(gone.wires).toEqual([]);
   });
 });
@@ -980,7 +980,7 @@ describe("Quick Add's calculations", () => {
       ["Meno", ["energy-window", "duplicates", "populations", "filter", "rank", "take-frames", "choose", "check-structures", "stereoisomers", "enumerate", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]],
     ]);
     expect(offered(doc, { set: 1 })).toEqual([
-      ["Sketchkit", ["conformers", "minimise"]],
+      ["Sketchkit", ["conformers", "minimise", "descriptors"]],
       ["Tightbind", ["optimise", "energy", "frequencies"]],
       ["Meno", ["energy-window", "duplicates", "filter", "rank", "take-frames", "as-conformers", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "add", "atom-map", "displace", "ensemble"]],
     ]);

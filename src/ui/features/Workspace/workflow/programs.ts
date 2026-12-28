@@ -21,12 +21,18 @@ import { REFINED_SAID } from "../../../../lib/calc/paths";
 import { angle, dihedral, distance } from "../../../../lib/steps/measure";
 import { LINE_WITHIN, restraintSaid } from "../../../../lib/steps/restraints";
 import type { JobFile } from "../../../../lib/jobs";
+import { BONDS_CHANGED, bondsChanged, changedText } from "../../../../lib/chem/bondsChanged";
+import { NEW_GEOMETRY } from "./copies";
 import { CALC_CARRIED, calcProperties, setEntries, withoutCarried, type SetEntry } from "./entries";
 import { convergedAt, convergedOf, heldSaid } from "./converged";
-import { inputOf, type Flow } from "./flow";
-import { levelKey, levelSaid, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
+import { ASIDE, asks, asksHydrogens, EVERY, SEVERAL, type Open } from "./asked";
+import { inputOf, repeatHolding, type Flow } from "./flow";
+import { levelKey, levelSaid, MATCH_CHOSEN, matchChosen, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
+import { hydrogensAsked, hydrogensGiven } from "./hydrogensAsked";
+import { matchAsks, type LeftAsked, type MatchAsks } from "./matchAsked";
 import type { OptionValues } from "../../../../lib/options";
-import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
+import type { WorkflowStep } from "../store/types";
+import { bondedPairs } from "../../../../utils/structureParsers";
 import type { Worked } from "./run";
 import { failureKindOf, WORDS_MOST, type Failure, type FailureKind } from "./failures";
 import { inputsOf, kindInfo, type Holds3D, type StepKind } from "./kinds";
@@ -95,7 +101,8 @@ export function pluginEntry(e: SetEntry, wired?: readonly Restraint[]): PluginEn
       ...(a.radical ? { radical: a.radical } : {}),
       ...(a.isotope ? { isotope: a.isotope } : {}),
     })),
-    // (a coordination bond single and marked, as the entry record holds one: docs/PLUGINS.md, *The entry a plugin is given*)
+    // (a coordination bond single and marked, as the entry record holds one: docs/PLUGINS.md, *The entry a plugin is given*;
+    //  a quadruple bond of order 3, a triple bond: an entry given has no word for one)
     bonds: e.bonds.map((b) => (b.order === COORDINATION_BOND ? { a1: b.a1, a2: b.a2, order: 1, coordination: true as const } : { a1: b.a1, a2: b.a2, order: b.order })),
   };
   // (an isotope's mass with it, where NIST gives a measured one: what a program's input may take for an atom)
@@ -165,7 +172,13 @@ const KIND_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const texts = (v: unknown, most: number) => (Array.isArray(v) && v.length <= most && v.every((t) => typeof t === "string") ? (v as string[]) : null);
 
 /** An entry a plugin would not prepare a job for, by its place among those sent - and why, its kind one of core's (`refused` where it names none). */
-export type Refusal = { entry: number; kind: FailureKind; why: string };
+export type Refusal = { entry: number; kind: FailureKind; why: string; aside?: true };
+/** One refused before anything is sent - or, `aside`, set aside by the chemist's answer, which is no failure - as its run keeps it. */
+export const refusalOf = (u: { entry: number; why: string; aside?: true }): Refusal => ({ entry: u.entry, kind: "refused", why: u.why, ...(u.aside ? { aside: true as const } : {}) });
+/** How many the chemist's answers set aside, as a step's line says it: "2 set aside"; none, nothing. */
+export const asideSaid = (n: number): string[] => (n ? [`${n} set aside`] : []);
+/** What a run keeps of it, of `all` out of its *Failed* exit: all of them, or some - which that exit is named by (doers `setName`). */
+export const asideOf = (n: number, all: number): { aside?: "all" | "some" } => (n ? { aside: n < all ? "some" : "all" } : {});
 
 /**
  * The entries a plugin refused as it prepared the others' jobs (`refused`
@@ -381,7 +394,7 @@ export function readCollected(raw: unknown, count: number): (ReaderOutput | Fail
  * conformer's free energy, its vibrations (entries `CALC_CARRIED`) - which
  * the new one reads again, or is no longer so.
  */
-const anew = ({ calc: _calc, keep: _keep, failed: _failed, imaginary: _imaginary, marksUnread: _unread, end: _end, sides: _sides, paired: _paired, converged: _converged, ...entry }: SetEntry): SetEntry => withoutCarried(entry);
+const anew = ({ zero: _zero, calc: _calc, keep: _keep, failed: _failed, imaginary: _imaginary, marksUnread: _unread, end: _end, sides: _sides, paired: _paired, converged: _converged, ...entry }: SetEntry): SetEntry => withoutCarried(entry);
 
 /** The property a path search writes on each path: how its start and end were paired ("in order, by place: start a #2 with end b #2"). */
 export const PAIRED = "path.paired";
@@ -394,6 +407,39 @@ const anewWithoutEnergy = (entry: SetEntry): SetEntry => {
 
 /** A failed run's entry as a step starts from it (docs/WORKFLOWS.md, *Runs again*): its geometry alone - worked out anew, and without the energy it came with, as no result. */
 const startOnly = anewWithoutEnergy;
+
+/** The kinds of step that give back the compound that went in, its atoms moved: one bonded otherwise says so. */
+const SAME_BONDING: ReadonlySet<StepKind> = new Set<StepKind>(["conformers", "optimise", "minimise"]);
+/** Those whose geometry is between two bondings, or goes from one to the other, as it was asked to: nothing said of it. */
+const BETWEEN_BONDINGS: ReadonlySet<StepKind> = new Set<StepKind>(["saddle-point", "path-search", "reaction-path"]);
+
+/**
+ * What a step's program made of an entry, saying on itself what of its
+ * bonding changed (lib/chem/bondsChanged; docs/WORKFLOWS.md, *Bonds that
+ * changed in a calculation*): its geometry against the bonds the entry came
+ * with, which stay as they are. Whatever program it was: asked of every
+ * result alike, once, where it comes in. `rows`: the restraints it was held
+ * by - what the chemist held is no change. A single point and frequencies,
+ * which move no atom, leave what an entry says already.
+ */
+export function bondsSaidOn(kind: StepKind, entry: SetEntry, made: Worked, rows: readonly Restraint[] = []): Worked {
+  if (!SAME_BONDING.has(kind) && !BETWEEN_BONDINGS.has(kind)) return made;
+  const said = entry.properties?.[BONDS_CHANGED];
+  const lines = SAME_BONDING.has(kind)
+    ? bondsChanged({
+        els: entry.atoms.map((a) => a.el),
+        bonds: entry.bonds,
+        xyz: made.xyz,
+        held: { pairs: rows.flatMap((r) => (r.kind === "distance" ? [r.atoms] : [])), fixed: fixedAtoms(rows) },
+        ...(said ? {} : { start: entry.xyz }),
+      })
+    : [];
+  const { [BONDS_CHANGED]: _was, ...others } = made.properties ?? {};
+  if (!lines.length && !_was) return made;
+  const properties = { ...others, ...(lines.length ? { [BONDS_CHANGED]: { value: changedText(lines), unit: "none" as const, status: "computed" as const } } : {}) };
+  const { properties: _all, ...rest } = made;
+  return Object.keys(properties).length ? { ...rest, properties } : rest;
+}
 
 /** What an entry worked out anew says where its bonds are no longer those it came with: no longer the structure drawn it was made from. */
 export const UNLINKED_WHY = "its bonds or charge changed in the calculation: no longer the structure drawn it was made from";
@@ -408,8 +454,8 @@ export const UNLINKED_WHY = "its bonds or charge changed in the calculation: no 
  * formed, or another charge, is another compound.
  */
 export function sameCompound(entry: Pick<SetEntry, "atoms" | "xyz" | "charge" | "multiplicity" | "skeleton">, xyz: readonly number[], charge?: number | null): boolean {
-  const radii = bondRadii(entry.atoms.map((a) => a.el));
-  if (bondedPairs(entry.xyz, radii).join() !== bondedPairs(xyz, radii).join()) return false;
+  const els = entry.atoms.map((a) => a.el);
+  if (bondedPairs(entry.xyz, els).join() !== bondedPairs(xyz, els).join()) return false;
   if (charge == null) return true;
   const atoms = entry.atoms.map((a, i) => ({ ...a, x: entry.xyz[3 * i], y: entry.xyz[3 * i + 1], z: entry.xyz[3 * i + 2] }));
   return speciesOf({ atoms, bonds: [], ...(entry.skeleton ? { skeleton: true } : {}) }, entry)?.charge === charge;
@@ -423,13 +469,16 @@ export function sameCompound(entry: Pick<SetEntry, "atoms" | "xyz" | "charge" | 
  * made, nor its stereo labels: those were of the geometry it came with, not
  * of this one - its configurations are perceived anew from its own. Where
  * its bonds or charge changed, none of them: and it says so, in how it was
- * made.
+ * made. And marked, where its coordinates are new, to be asked whether it
+ * is a copy, and in how many ways it lies on itself (./copies).
  */
-function keptAnew(entry: SetEntry, xyz: readonly number[], charge?: number | null): Pick<SetEntry, "keep"> {
+function keptAnew(entry: SetEntry, xyz: readonly number[], charge?: number | null): Pick<SetEntry, "keep" | "mayHoldCopies" | "symmetryNumber"> {
   const k = entry.keep;
-  if (!k?.drawnFrom && !k?.drawnAs) return {};
-  if (!sameCompound(entry, xyz, charge)) return { keep: { made: { how: [{ label: "Drawing", text: UNLINKED_WHY }] } } };
-  return { keep: { drawnFrom: k.drawnFrom, drawnAs: k.drawnAs, ...(k.centres?.length ? { centres: k.centres } : {}) } };
+  // (its coordinates new: whether it has come to be another's copy is to be asked)
+  const copies = xyz.length === entry.xyz.length && xyz.every((v, i) => v === entry.xyz[i]) ? {} : NEW_GEOMETRY;
+  if (!k?.drawnFrom && !k?.drawnAs) return copies;
+  if (!sameCompound(entry, xyz, charge)) return { ...copies, keep: { made: { how: [{ label: "Drawing", text: UNLINKED_WHY }] } } };
+  return { ...copies, keep: { drawnFrom: k.drawnFrom, drawnAs: k.drawnAs, ...(k.centres?.length ? { centres: k.centres } : {}) } };
 }
 
 /**
@@ -716,7 +765,7 @@ export function passesAsLone(kind: StepKind, noLoneAtom: boolean | undefined, en
  * conformer through *Conformers*; and said so on it, as how it was made.
  */
 export function passedAsLone(kind: StepKind, entry: SetEntry): Worked {
-  const { partOf: _part, ...from } = entry;
+  const { partOf: _part, mayHoldCopies: _copies, ...from } = entry;
   const kept = keptAnew(entry, entry.xyz).keep;
   return {
     ...anewWithoutEnergy(kind === "conformers" ? from : entry),
@@ -876,23 +925,30 @@ export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: re
   // (what Meno's checks set aside, said in how each one kept was made)
   const aside = kept.how?.filter((r) => r.label === "Set aside") ?? [];
   // (a search of its own: all the conformers it found, whole - whatever the entry it began from was a part of)
-  const { partOf: _part, ...from } = entry;
+  // (nor how many forms that one stood for, or its mirror image's atoms: what the search made is counted anew)
+  const { partOf: _part, mayHoldCopies: _copies, degeneracy: _forms, countsFrom: _count, mirror: _mirror, ...from } = entry;
+  // (and every one it made: whether it made one conformer twice is asked - workflow/copies)
+  const copies = frames.length > 1 ? NEW_GEOMETRY : { ...NEW_GEOMETRY, mayHoldCopies: undefined };
   return frames.map((f, k) => {
     // (each still linked to the structure drawn the entry was made from, where it is still that compound)
     const anew = keptAnew(entry, f, calc?.charge);
     return {
       ...anewWithoutEnergy(from),
       ...anew,
+      ...copies,
       ...(aside.length ? { keep: { ...anew.keep, made: { ...anew.keep?.made, how: [...(anew.keep?.made?.how ?? []), ...aside] } } } : {}),
       number: k + 1,
       xyz: [...f],
       ...(energies ? { energy: energies[k] } : {}),
       ...(shares ? { share: shares[k] } : {}),
-      ...(degeneracies ? { degeneracy: degeneracies[k] } : {}),
+      ...(degeneracies ? { degeneracy: degeneracies[k], countsFrom: "search" as const } : {}),
       calc: k === 0 ? calc : { ...calc, results: undefined },
     };
   });
 }
+
+/** What a program step takes: its entries, those refused before anything is sent, how two inputs were paired where that is said, and what hydrogens were added (hydrogensAsked `hydrogensGiven`); and, of one that asks, how many wait and what was asked. */
+type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string; aside?: true }[]; paired?: string; added?: string; waits?: number; left?: LeftAsked };
 
 /**
  * What a program step takes as its entries now, from the flow `d`: what
@@ -900,10 +956,18 @@ export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: re
  * whose program works on pairs (Path search), each start paired with an end
  * as its options say (workflow/pairs), those that cannot be worked out
  * refused, with why; or why nothing can be taken. None where nothing comes in.
+ * Of a step that asks which of several is meant, with the answers it has
+ * (`answers`): how many wait, in none of its entries, and what was asked -
+ * how each without its hydrogens is protonated too (workflow/hydrogensAsked),
+ * unless a run that asked nothing is taken again as it was (`hydrogens`).
+ * One that can take its hydrogens in one way only has them, inside a Repeat
+ * too, and that is said (`added`) - unless a run that added none is taken
+ * again (`oneWay`).
  */
-export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues): { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string }[]; paired?: string } | { why: string } | null {
+export function programEntries(d: Flow, step: number, kind: StepKind, options: OptionValues, answers?: WorkflowStep["answers"], hydrogens = true, oneWay = hydrogens): ProgramEntries | { why: string } | null {
   const ports = inputsOf(kind);
-  if (kind === "saddle-point") return guessesWithSides(d, step, options);
+  const matching = matchAsks(asks(kind, options, SEVERAL) ? { answers } : undefined);
+  if (kind === "saddle-point") return guessesWithSides(d, step, options, matching);
   if (kind === "path-search") {
     const [start, end] = ports.map((p) => inputOf(d, step, p.id));
     if (!start || start.holds === "structures") return null;
@@ -916,6 +980,7 @@ export function programEntries(d: Flow, step: number, kind: StepKind, options: O
       String(options.property ?? ""),
       PATH_PAIR,
       mostOf(options),
+      matching,
     );
     // (two conformer sets paired in order: by place alone - said on the step's line, so that it is never taken for a match)
     const byPlace = (options.pairs ?? "order") === "order" && (start.holds === "conformers" || end.holds === "conformers");
@@ -923,7 +988,11 @@ export function programEntries(d: Flow, step: number, kind: StepKind, options: O
   }
   const input = inputOf(d, step);
   if (!input || input.holds === "structures") return null;
-  return { entries: jobEntries(kind, setEntries(input.molecules, input.holds), input.holds), holds: input.holds, refused: [] };
+  const came = jobEntries(kind, setEntries(input.molecules, input.holds), input.holds);
+  const { entries, added } = oneWay && asksHydrogens(kind) ? hydrogensGiven(came, input.molecules) : { entries: came };
+  // (inside a Repeat nothing is asked: refused, as every skeleton was)
+  const asking = hydrogens && asksHydrogens(kind) && repeatHolding(d, step) == null;
+  return { ...(asking ? hydrogensAsked(entries, input.molecules, { answers }) : { entries, refused: [] }), holds: input.holds, ...(added ? { added } : {}) };
 }
 
 /**
@@ -934,7 +1003,7 @@ export function programEntries(d: Flow, step: number, kind: StepKind, options: O
  * or with a side of other atoms, another numbering, charge or spin, kept
  * and refused with why. One side wired without the other: none of it runs.
  */
-function guessesWithSides(d: Flow, step: number, options: OptionValues): { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string }[] } | { why: string } | null {
+function guessesWithSides(d: Flow, step: number, options: OptionValues, matching?: MatchAsks): ProgramEntries | { why: string } | null {
   const [guesses, reactant, product] = ["guesses", "reactant", "product"].map((port) => inputOf(d, step, port));
   if (!guesses || guesses.holds === "structures") return null;
   const taken = setEntries(guesses.molecules, guesses.holds);
@@ -946,17 +1015,27 @@ function guessesWithSides(d: Flow, step: number, options: OptionValues): { entri
   const as = (second: string, other: string): PairAs => ({ first: "Guesses", second, one: "guess", other, unlike: sideUnlike(other) });
   const [reactants, products] = [reactant, product].map((x) => setEntries(x.molecules, x.holds as "molecules" | "conformers"));
   // (its sides paired each with each as many as they make: At most is Path search's alone)
-  const r = matchesOf(taken, reactants, pairing, property, as("Reactant side", "reactant side"), Infinity);
+  const r = matchesOf(taken, reactants, pairing, property, as("Reactant side", "reactant side"), Infinity, matching);
   if (!("ends" in r)) return r;
-  const p = matchesOf(taken, products, pairing, property, as("Product side", "product side"), Infinity);
+  const p = matchesOf(taken, products, pairing, property, as("Product side", "product side"), Infinity, matching);
   if (!("ends" in p)) return p;
   // (each guess with each reactant side and each product side it is paired with - one of each, but each with each)
   const entries: SetEntry[] = [];
-  const refused: { entry: number; why: string }[] = [];
+  const refused: { entry: number; why: string; aside?: true }[] = [];
+  // (asked about, those alone that wait for no more than an answer: one with no side to pair with on the other hand is refused, whatever is answered)
+  const waiting = new Set<string>();
+  let waits = 0;
   taken.forEach((guess, k) => {
+    const asked = [r.waits?.[k], p.waits?.[k]].filter((key) => key != null);
+    if (asked.length && !r.why[k] && !p.why[k]) {
+      waits++;
+      asked.forEach((key) => waiting.add(key));
+      return;
+    }
     const none = r.why[k] ?? p.why[k] ?? (!r.ends[k].length ? "it is paired with no reactant side" : !p.ends[k].length ? "it is paired with no product side" : undefined);
     if (none) {
-      refused.push({ entry: entries.length, why: none });
+      const aside = r.why[k] ? r.aside?.[k] : p.why[k] ? p.aside?.[k] : false;
+      refused.push({ entry: entries.length, why: none, ...(aside ? { aside: true as const } : {}) });
       entries.push({ ...guess });
       return;
     }
@@ -964,10 +1043,17 @@ function guessesWithSides(d: Flow, step: number, options: OptionValues): { entri
       for (const j of p.ends[k]) {
         const why = sideUnlike("reactant side")(guess, reactants[i]) ?? sideUnlike("product side")(guess, products[j]);
         if (why) refused.push({ entry: entries.length, why });
-        entries.push({ ...guess, sides: { reactant: reactants[i], product: products[j] } });
+        entries.push({ ...sidesChosen(guess, [reactants[i], r.chosen?.[k]], [products[j], p.chosen?.[k]]), sides: { reactant: reactants[i], product: products[j] } });
       }
   });
-  return { entries, holds: "molecules", refused };
+  const left = r.left && p.left ? { asked: [...r.left.asked, ...p.left.asked].filter((q) => waiting.has(q.key)), answered: [...r.left.answered, ...p.left.answered], met: new Set([...r.left.met, ...p.left.met]) } : undefined;
+  return { entries, holds: "molecules", refused, ...(left ? { waits, left } : {}) };
+}
+
+/** A guess with which of its sides were chosen for it written on it, both in one text where both were. */
+function sidesChosen(guess: SetEntry, ...sides: [side: SetEntry, chosen: string | undefined][]): SetEntry {
+  const said = sides.flatMap(([side, chosen]) => (chosen ? [matchChosen(guess, side, chosen).properties![MATCH_CHOSEN].value] : []));
+  return said.length ? { ...guess, properties: { ...guess.properties, [MATCH_CHOSEN]: { value: said.join("; "), unit: "none", status: "computed" } } } : guess;
 }
 
 /** The entries a step's jobs are prepared for: each that came in - but a conformer search on a conformer set searches each compound once, from its first conformer. */
@@ -986,37 +1072,97 @@ export function jobEntries(kind: StepKind, entries: readonly SetEntry[], holds: 
  */
 export type DrawnAnswer =
   | { as: "drawn"; properties?: Record<string, DrawnValue> }
-  | { made: string[]; smiles?: string[]; configurations?: (IsomerConfiguration | undefined)[]; properties?: Record<string, DrawnValue> }
+  | DrawnMade
   | { aside: string; kind: string };
-/** A value a step worked out of a structure drawn, as its plugin says it: a number, a text or true/false, its unit from Meno's units table or "none", and how it was worked out. */
+/** Structures made of one drawn (`DrawnAnswer`). `chosen`: the one of so many the person chose, its place among them from 0 (workflow/asked). */
+export type DrawnMade = { made: string[]; smiles?: string[]; configurations?: (IsomerConfiguration | undefined)[]; properties?: Record<string, DrawnValue>; chosen?: { at: number; of: number; by?: "conversation" } };
+/** What one of Meno's own steps that asks says of one: what is open in it, and all that could be made of it, for the answer to choose from (workflow/asked). A plugin never answers so. */
+export type DrawnAsked = { ask: Open; made: DrawnMade };
+
+/** An asking step's row as it was answered - by the person, or by a conversation (`by`), kept by them: all that could be made of it, the one chosen, or itself set aside; none, where the answer is not one of its own. */
+export function asAnswered(a: DrawnAsked, choice: string, by?: "conversation"): DrawnAnswer | null {
+  const { made } = a;
+  if (choice === EVERY) return made;
+  if (choice === ASIDE) return a.ask.kind === "half" ? { aside: `${a.ask.said}, set aside when asked`, kind: "one of the two" } : { aside: `stereo left open: ${made.made.length} stereoisomers, set aside when asked`, kind: "stereo open" };
+  const k = made.smiles?.indexOf(choice) ?? -1;
+  if (k < 0) return null;
+  return { ...made, made: [made.made[k]], smiles: [choice], ...(made.configurations ? { configurations: [made.configurations[k]] } : {}), chosen: { at: k, of: made.made.length, ...(by ? { by } : {}) } };
+}
+/** A value a step worked out of a structure drawn, or of an entry in 3D, as its plugin says it: a number, a text or true/false, its unit from Meno's units table or "none", and how it was worked out. */
 export type DrawnValue = { value: number | string | boolean; unit: Unit | "none"; method?: string };
+
+/** A value a step's plugin worked out, as a property of the entry or the record it is of: `computed` by that plugin, its version, the program it runs and how it was worked out. */
+export function workedOut(p: DrawnValue, by: { id: string; version: string; uses?: readonly { name: string; version: string }[] }): Property {
+  const program = by.uses?.[0] ? `${by.uses[0].name} ${by.uses[0].version}` : undefined;
+  return { value: p.value, unit: p.unit, status: "computed", by: { plugin: by.id, version: by.version, ...(program ? { program } : {}), ...(p.method ? { method: p.method } : {}) } };
+}
 
 /** The most structures a step on structures drawn makes of one. */
 export const MADE_OF_ONE = 64;
 
+/**
+ * The values a step's plugin says it worked out of one entry or structure,
+ * each its value, a unit Meno knows and how it was worked out; none, where
+ * it gave none; null where any of them is not one Meno can take - nothing
+ * taken in part.
+ */
+function valuesIn(given: unknown): Record<string, DrawnValue> | undefined | null {
+  if (given == null) return undefined;
+  if (typeof given !== "object" || Array.isArray(given)) return null;
+  const properties: Record<string, DrawnValue> = {};
+  for (const [name, p] of Object.entries(given as Record<string, { value?: unknown; unit?: unknown; method?: unknown }>)) {
+    const v = p?.value;
+    const value = typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" || typeof v === "boolean" ? v : null;
+    const unit = p?.unit === "none" || (typeof p?.unit === "string" && isUnit(p.unit)) ? (p.unit as Unit | "none") : null;
+    if (value == null || unit == null || !name.trim()) return null;
+    properties[name] = { value, unit, ...(typeof p.method === "string" && p.method.trim() ? { method: p.method.trim().slice(0, 200) } : {}) };
+  }
+  return properties;
+}
+
+/**
+ * What a plugin's step that works values out of each entry in 3D said of
+ * each of `count`, in their order (`KindInfo.givesValues`, docs/PLUGINS.md,
+ * *Values worked out of each entry*): the values it worked out of it, or
+ * that it set it aside, why in a few plain words and a short kind to count
+ * it by. Why not, where it said nothing Meno can take - nothing taken in
+ * part; `older`, where it gave no answer for each at all, as a plugin does
+ * that was made before this was asked of one (./doers `olderSaid`).
+ */
+export function readValues(raw: unknown, count: number, older: string | null = null): ValuesAnswer[] | string {
+  const list = (raw as { entries?: unknown } | null)?.entries;
+  if (!Array.isArray(list) || list.length !== count) return older ?? NOTHING_TAKEN;
+  const out: ValuesAnswer[] = [];
+  for (const a of list as { properties?: unknown; aside?: unknown; kind?: unknown }[]) {
+    if (typeof a?.aside === "string" && a.aside.trim()) {
+      out.push({ aside: a.aside.trim().slice(0, ASIDE_MOST), kind: typeof a.kind === "string" && a.kind.trim() ? a.kind.trim().slice(0, KIND_MOST) : "other" });
+      continue;
+    }
+    const properties = valuesIn(a?.properties);
+    if (!properties || !Object.keys(properties).length) return NOTHING_TAKEN;
+    out.push({ properties });
+  }
+  return out;
+}
+
+/** What a plugin's step that works values out of each entry said of one: the values, or that it was set aside, why and a kind to count it by. */
+export type ValuesAnswer = { properties: Record<string, DrawnValue> } | { aside: string; kind: string };
+
+/** What a step says where its plugin answered something Meno cannot take, nothing taken in part. */
+const NOTHING_TAKEN = "It said nothing Meno can take";
+/** The most characters of why a plugin's step set an entry or a structure aside, and of the kind it counts those by. */
+const ASIDE_MOST = 200;
+const KIND_MOST = 40;
+
 /** What a plugin's step on structures drawn said of each of `count`, in their order; why not, where it said nothing Meno can take - nothing taken in part. */
 export function readDrawnAnswers(raw: unknown, count: number): DrawnAnswer[] | string {
   const list = (raw as { structures?: unknown } | null)?.structures;
-  if (!Array.isArray(list) || list.length !== count) return "It said nothing Meno can take";
+  if (!Array.isArray(list) || list.length !== count) return NOTHING_TAKEN;
   const out: DrawnAnswer[] = [];
-  // (the values a structure was given, each its value, a unit Meno knows and how; none, where none was given; null where any is not one)
-  const valuesIn = (given: unknown): Record<string, DrawnValue> | undefined | null => {
-    if (given == null) return undefined;
-    if (typeof given !== "object" || Array.isArray(given)) return null;
-    const properties: Record<string, DrawnValue> = {};
-    for (const [name, p] of Object.entries(given as Record<string, { value?: unknown; unit?: unknown; method?: unknown }>)) {
-      const v = p?.value;
-      const value = typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" || typeof v === "boolean" ? v : null;
-      const unit = p?.unit === "none" || (typeof p?.unit === "string" && isUnit(p.unit)) ? (p.unit as Unit | "none") : null;
-      if (value == null || unit == null || !name.trim()) return null;
-      properties[name] = { value, unit, ...(typeof p.method === "string" && p.method.trim() ? { method: p.method.trim().slice(0, 200) } : {}) };
-    }
-    return properties;
-  };
   for (const a of list as { as?: unknown; made?: unknown; aside?: unknown; kind?: unknown; properties?: unknown }[]) {
     if (a?.as === "drawn") {
       const properties = valuesIn(a.properties);
-      if (properties === null) return "It said nothing Meno can take";
+      if (properties === null) return NOTHING_TAKEN;
       out.push(properties ? { as: "drawn", properties } : { as: "drawn" });
     }
     else if (Array.isArray(a?.made) && a.made.length && a.made.length <= MADE_OF_ONE && a.made.every((b) => typeof b === "string" && b.length)) {
@@ -1024,13 +1170,26 @@ export function readDrawnAnswers(raw: unknown, count: number): DrawnAnswer[] | s
       const smiles = (a as { smiles?: unknown }).smiles;
       const named = Array.isArray(smiles) && smiles.length === a.made.length && smiles.every((x) => typeof x === "string" && x.length && x.length <= 2000);
       const properties = valuesIn(a.properties);
-      if (properties === null) return "It said nothing Meno can take";
+      if (properties === null) return NOTHING_TAKEN;
       out.push({ made: a.made as string[], ...(named ? { smiles: smiles as string[] } : {}), ...(properties ? { properties } : {}) });
     }
-    else if (typeof a?.aside === "string" && a.aside.trim()) out.push({ aside: a.aside.trim().slice(0, 200), kind: typeof a.kind === "string" && a.kind.trim() ? a.kind.trim().slice(0, 40) : "other" });
-    else return "It said nothing Meno can take";
+    else if (typeof a?.aside === "string" && a.aside.trim()) out.push({ aside: a.aside.trim().slice(0, ASIDE_MOST), kind: typeof a.kind === "string" && a.kind.trim() ? a.kind.trim().slice(0, KIND_MOST) : "other" });
+    else return NOTHING_TAKEN;
   }
   return out;
+}
+
+/**
+ * What a step that works values out of each entry says it did: how many it
+ * was given values for of how many came in, and how many were set aside, by
+ * kind, the most first - those its plugin set aside and those Meno did not
+ * send it: *6 of 7 with values - 1 set aside (1: its bond orders are not
+ * known)*.
+ */
+export function valuesSaid(kinds: Iterable<readonly [why: string, count: number]>, kept: number, all: number): string {
+  const counted = [...kinds].sort((a, b) => b[1] - a[1]);
+  const aside = counted.reduce((n, [, k]) => n + k, 0);
+  return `${kept} of ${all} with values${aside ? ` \u00b7 ${aside} set aside ${whyCounted(counted)}` : ""}`;
 }
 
 /**
@@ -1038,9 +1197,11 @@ export function readDrawnAnswers(raw: unknown, count: number): DrawnAnswer[] | s
  * many, or - where it made any anew - how many came in and went out, and
  * how many it made of how many; and how many it set aside, by kind,
  * the most first: *40 in · 52 out · 14 made from 2 · 3 set aside (2:
- * stereo open; 1: too many)*.
+ * stereo open; 1: too many)*. While some wait for an answer (`waiting`,
+ * workflow/asked), how many it kept and how many are to answer: *4 kept ·
+ * 3 to answer*.
  */
-export function drawnSaid(answers: readonly DrawnAnswer[]): string {
+export function drawnSaid(answers: readonly DrawnAnswer[], waiting = 0): string {
   const n = answers.length;
   const made = answers.filter((a): a is { made: string[] } => "made" in a);
   const madeCount = made.reduce((k, a) => k + a.made.length, 0);
@@ -1048,7 +1209,7 @@ export function drawnSaid(answers: readonly DrawnAnswer[]): string {
   const kinds = new Map<string, number>();
   for (const a of answers) if ("aside" in a) kinds.set(a.kind, (kinds.get(a.kind) ?? 0) + 1);
   const aside = n - answers.filter((a) => !("aside" in a)).length;
-  const head = made.length ? `${n} in \u00b7 ${kept} out \u00b7 ${madeCount} made from ${made.length}` : `${kept} of ${n} kept`;
+  const head = waiting ? `${kept} kept \u00b7 ${waiting} to answer` : made.length ? `${n} in \u00b7 ${kept} out \u00b7 ${madeCount} made from ${made.length}` : `${kept} of ${n} kept`;
   return aside ? `${head} \u00b7 ${aside} set aside ${whyCounted([...kinds].sort((a, b) => b[1] - a[1]))}` : head;
 }
 

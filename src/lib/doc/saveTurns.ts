@@ -7,7 +7,11 @@
  */
 
 /** Runs `run` in its turn: at once where nothing is under way, else after what is; asked again for the same `kind` before it begins, it is the one run - the latest asked - and every asker gets its result. */
-export type Turns = <T>(kind: string, run: () => Promise<T>) => Promise<T>;
+export type Turns = {
+  <T>(kind: string, run: () => Promise<T>): Promise<T>;
+  /** Whether a run of `kind` waits its turn, not begun: it writes the workspace as it is then. */
+  waits: (kind: string) => boolean;
+};
 
 /** Turns of their own: nothing of one waits for another's. */
 export function oneAtATime(): Turns {
@@ -15,7 +19,7 @@ export function oneAtATime(): Turns {
   let last: Promise<unknown> = Promise.resolve();
   // (what waits its turn and has not begun, by kind)
   const waiting = new Map<string, { run: () => Promise<unknown>; done: Promise<unknown> }>();
-  return <T,>(kind: string, run: () => Promise<T>): Promise<T> => {
+  const turns = <T,>(kind: string, run: () => Promise<T>): Promise<T> => {
     const queued = waiting.get(kind);
     if (queued) {
       queued.run = run;
@@ -31,6 +35,7 @@ export function oneAtATime(): Turns {
     last = turn.done.catch(() => undefined);
     return turn.done as Promise<T>;
   };
+  return Object.assign(turns, { waits: (kind: string) => waiting.has(kind) });
 }
 
 const owned = new WeakMap<object, Turns>();

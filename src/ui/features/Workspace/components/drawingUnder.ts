@@ -7,9 +7,17 @@
  * member's.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { ATOM_PICK_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO } from "../constants";
 
 type Pt = { x: number; y: number };
+
+/**
+ * How wide a bond takes a press, in page units: all alike, but a quadruple bond, whose outermost lines lie a step and a half of the
+ * style's from its middle (lib/chem/layout2d `multipleLines`: 0.27 of a bond's length as the ACS draws them), wide enough for them.
+ */
+export const pressWidth = (b: { order?: number; quadruple?: boolean }): number =>
+  (isQuadruple(b) ? 0.6 : BOND_PICK_THICKNESS_RATIO) * NOMINAL_BOND_LENGTH;
 
 /** How far `p` is from the segment `a`-`b`. */
 function toSegment(p: Pt, a: Pt, b: Pt): number {
@@ -25,7 +33,7 @@ function toSegment(p: Pt, a: Pt, b: Pt): number {
  * reach, `handle` - or on an atom of `atoms` (where they are drawn) or a
  * bond of `bonds` between them.
  */
-export function drawingUnder(atoms: readonly (Pt & { id: number })[], bonds: readonly { a: number; b: number }[], handle: (Pt & { reach: number }) | null, p: Pt): boolean {
+export function drawingUnder(atoms: readonly (Pt & { id: number })[], bonds: readonly { a: number; b: number; order?: number; quadruple?: boolean }[], handle: (Pt & { reach: number }) | null, p: Pt): boolean {
   if (handle && Math.hypot(p.x - handle.x, p.y - handle.y) <= handle.reach) return true;
   const atomReach = ATOM_PICK_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
   const at = new Map<number, Pt>();
@@ -33,11 +41,10 @@ export function drawingUnder(atoms: readonly (Pt & { id: number })[], bonds: rea
     if (Math.abs(p.x - a.x) <= atomReach && Math.abs(p.y - a.y) <= atomReach && Math.hypot(p.x - a.x, p.y - a.y) <= atomReach) return true;
     at.set(a.id, a);
   }
-  const bondReach = (BOND_PICK_THICKNESS_RATIO * NOMINAL_BOND_LENGTH) / 2;
   for (const b of bonds) {
     const a = at.get(b.a);
     const c = at.get(b.b);
-    if (a && c && toSegment(p, a, c) <= bondReach) return true;
+    if (a && c && toSegment(p, a, c) <= pressWidth(b) / 2) return true;
   }
   return false;
 }

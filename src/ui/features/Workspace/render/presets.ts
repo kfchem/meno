@@ -9,6 +9,7 @@
  */
 import { shownOptions, type Option, type OptionValues } from "../../../../lib/options";
 import { ALL_PLUGINS, stoppedOf, type Offered, type Plugin } from "../../../../lib/calc/catalog";
+import { compareVersions, type InterfaceDecl } from "../../../../lib/plugins/depends";
 import { PLAIN_STUDIO, type PresetLook, type PresetMotion, type PresetStudio } from "../../../../lib/plugins/manifest";
 
 /** What a plugin's presets' options are remembered under (lib/settings/appSettings `options`), by its id. */
@@ -44,6 +45,18 @@ export function presetOffer(offered: readonly Offered[], looksTaken: Iterable<st
   return out;
 }
 
+/** The version of its interface from which a renderer takes a film of several motions (docs/PLUGINS.md, *Presets*, `steps`): one of an earlier version would leave them unread. */
+const SEVERAL_FROM = "1.1.0";
+
+/** What the plugins added bring the renderer, as it can take it, by the versions of its `interfaces`: to one that takes no film of several motions, each motion a whole film's alone. */
+export function asTaken(offered: readonly Offered[], interfaces: readonly InterfaceDecl[] = []): Offered[] {
+  return offered.map((o) => {
+    const has = interfaces.find((i) => i.id === o.presets.interface);
+    if (has && compareVersions(has.version, SEVERAL_FROM) >= 0) return o;
+    return { ...o, presets: { ...o.presets, motions: o.presets.motions.map((m) => ({ ...m, starts: undefined, ends: undefined })) } };
+  });
+}
+
 /** The Studio choice, where any plugin brings one: the scene as the render is asked (`asked`), then each studio brought. */
 export function studioOption(studios: readonly PresetStudio[]): Option[] {
   if (!studios.length) return [];
@@ -60,7 +73,15 @@ export function studioOption(studios: readonly PresetStudio[]): Option[] {
 }
 
 /** What is chosen of the presets kinds - the look, the studio, a film's motion - by id; none, where nothing of that kind is. */
-export type Chosen = Partial<Record<PresetKind, string>>;
+export type Chosen = Partial<Record<PresetKind, string>> & {
+  /** Of a film of several motions, those in it (./filmSteps), in the place of its one motion. */
+  motions?: readonly string[];
+};
+
+/** The plugins a film of several motions takes its motions from, by id. */
+function severalFrom(offer: PresetOffer, chosen: Chosen): Set<string> {
+  return new Set(offer.motions.filter((m) => chosen.motions?.includes(m.id)).map((m) => m.from));
+}
 
 /** The plugin each choice of `chosen` is of, where it is one of the presets offered: by kind. */
 export function chosenFrom(offer: PresetOffer, chosen: Chosen): Partial<Record<PresetKind, FromPreset<PresetLook | PresetStudio | PresetMotion>>> {
@@ -74,11 +95,17 @@ export function chosenFrom(offer: PresetOffer, chosen: Chosen): Partial<Record<P
 
 /**
  * The options of the plugins whose presets are chosen, each plugin's shown only while one of its looks, studios or motions
- * is - and each `when` it says, of its own options' values (`values`, by plugin) and the card's choices (`context`).
+ * is - and each `when` it says, of its own options' values (`values`, by plugin) and the card's choices (`context`): in a film
+ * of several motions, of any of them.
  */
 export function presetOptionsShown(offered: readonly Offered[], offer: PresetOffer, chosen: Chosen, values: Readonly<Record<string, OptionValues>>, context: OptionValues): { from: Plugin; options: Option[] }[] {
-  const of = new Set(Object.values(chosenFrom(offer, chosen)).map((x) => x.from));
-  return offered.filter((o) => of.has(o.from.id) && o.presets.options.length).map((o) => ({ from: o.from, options: shownOptions(o.presets.options, values[o.from.id] ?? {}, context) }));
+  const of = new Set([...Object.values(chosenFrom(offer, chosen)).map((x) => x.from), ...severalFrom(offer, chosen)]);
+  const contexts = chosen.motions?.length ? chosen.motions.map((motion) => ({ ...context, motion })) : [context];
+  const shown = (o: Offered) => {
+    const any = new Set(contexts.flatMap((c) => shownOptions(o.presets.options, values[o.from.id] ?? {}, c)));
+    return o.presets.options.filter((x) => any.has(x));
+  };
+  return offered.filter((o) => of.has(o.from.id) && o.presets.options.length).map((o) => ({ from: o.from, options: shown(o) }));
 }
 
 /** What a render's entry hands the renderer of one plugin's presets: its interface and id, each of its presets chosen with its file, and its options' values. */
@@ -94,13 +121,15 @@ export type PresetHandOff = {
 /**
  * What a render hands the renderer of the presets chosen (`chosen`; a picture's motion none): for each plugin they are of, in
  * Meno's order, its presets with their files and its options' values (`values`, by plugin) - only those its options declare,
- * any other left out. None chosen, none.
+ * any other left out. Of a film of several motions, the plugins they are of, each motion with its file said by the film's steps
+ * (./filmSteps). None chosen, none.
  */
 export function handOff(offered: readonly Offered[], offer: PresetOffer, chosen: Chosen, values: Readonly<Record<string, OptionValues>>): PresetHandOff[] {
   const from = chosenFrom(offer, chosen);
+  const several = severalFrom(offer, chosen);
   return offered.flatMap((o) => {
     const mine = (["look", "studio", "motion"] as const).filter((k) => from[k]?.from === o.from.id);
-    if (!mine.length) return [];
+    if (!mine.length && !several.has(o.from.id)) return [];
     const ids = new Set(o.presets.options.map((x) => x.id));
     const own = Object.fromEntries(Object.entries(values[o.from.id] ?? {}).filter(([k]) => ids.has(k)));
     return [{ interface: o.presets.interface, from: o.from.id, ...Object.fromEntries(mine.map((k) => [k, { id: from[k]!.id, file: from[k]!.file }])), values: own }];

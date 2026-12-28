@@ -13,24 +13,26 @@
  *    nothing. So 1,1,4-trimethylcyclohexane's C4 is idle once its CMe2 is found to be.
  * 3. The centres a ring system ties to each other (./ties: a cage's bridgeheads, a small fused bicycle's junctions) are one place: any
  *    of them read, all are stated by it; none read, it is asked once, its own centres not held (norbornane's, adamantane's and cubane's
- *    are idle, camphor's open).
+ *    are idle, camphor's open). It is idle too where its two ways - every one of its centres turned over with the others - are one
+ *    compound, though none of its centres has two groups alike (`turnedAlike`): tropane's bridgeheads, and those of
+ *    9-azabicyclo[3.3.1]nonan-3-one, whose two carbons are mirror images of each other and can only stand out,out.
  * 4. A centre with three or four arms of one constitution, each hanging from it alone and each holding at most one open place, that
  *    place a centre, is idle where, whichever way those places are set, two of the arms come out alike: three arms of two ways each
  *    (tris(sec-butyl)methane's middle carbon). Arms whose open places stand at different atoms can all come out different, and leave
  *    it open; so the ways are tried - sixteen at most - each asked of `alikeIn`, not reasoned from the count.
  * End chalcogens of one element on a P, As, Sb, S, Se or Te are alike by `alikeIn` itself (a phosphate diester's P is no place).
  *
- * No stereoisomer is made and no identity is written. The places the structure's own symmetry takes onto each other are asked once for
+ * No stereoisomer is made and no identity is written, but for the two ways of a tied set. The places the structure's own symmetry takes onto each other are asked once for
  * all of them in each round (a ring of a hundred CHOH is one question, not a hundred), and a place none of whose groups share a class of
  * the bare constitution is never asked at all. Nothing is searched until a place is asked.
  */
 import { endsCentre } from "../chalcogenEnds";
 import { factsOf, type Facts } from "../facts";
-import { symmetryClasses, symmetryOrbits, type SymmetryInput } from "../symmetry";
+import { canonicalWritten, symmetryClasses, symmetryOrbits, type SymmetryInput } from "../symmetry";
 import { alikeIn, type AlikeTest } from "./alike";
 import { candidates } from "./candidates";
 import { runsThrough } from "./runs";
-import { tiesOf } from "./ties";
+import { tiesOf, volumeOfThree, type Tie } from "./ties";
 import type { Tetrahedral } from "./types";
 
 /** An open place: a centre by its atom; a double bond, an allene's axis or an odd cumulene by its two ends. */
@@ -69,6 +71,8 @@ type Unit = {
   /** Whether it can be idle at all: two of its groups share a class of the bare constitution, or they may be a centre's shared ends. */
   doubtful: boolean;
   key: string;
+  /** What ties a tied set's centres. */
+  ties?: readonly Tie[];
 };
 
 /** The most places asked of a structure of `n` atoms, all rounds together; past it, those not settled are said open. */
@@ -84,10 +88,13 @@ const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
 
 /**
  * The places of `g` (see the file's header): its candidates, and which configurations are read, are `g`'s. Groups are asked alike of
- * `asked`, the same structure atom for atom - the form its groups are compared in (identity's: aromatic rings as one form, end
+ * `form`, the same structure atom for atom - the form its groups are compared in (identity's: aromatic rings as one form, end
  * chalcogens shared), its atoms numbered as `g`'s, any it adds last - `g` itself where none is given.
  */
-export function openIn(g: SymmetryInput, asked: SymmetryInput = g): Places {
+export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
+  // (an atom alike told by its first order: a chain of many small alike pairs - a peptide's Val, Leu, Phe - is else searched every way
+  //  round, and out of steps from some thirty residues on. No order or text is read from here, only which atoms are alike)
+  const asked: SymmetryInput = { ...form, alikeByFirst: true };
   const n = g.atoms.length;
   const near: number[][] = asked.atoms.map(() => []);
   const orders = new Map<string, number>();
@@ -137,7 +144,7 @@ export function openIn(g: SymmetryInput, asked: SymmetryInput = g): Places {
     const sets = [...new Set(setOf.values())];
     for (const all of sets) {
       const atoms = [...all].sort((p, q) => p - q);
-      const u: Unit = { kind: "tied", atoms, read: atoms.some((x) => !!g.atoms[x].tetra), doubtful: true, key: `t:${atoms.join(",")}` };
+      const u: Unit = { kind: "tied", atoms, read: atoms.some((x) => !!g.atoms[x].tetra), doubtful: true, key: `t:${atoms.join(",")}`, ties: ties.filter((t) => all.has(t.a)) };
       add(u);
       for (const x of atoms) inSet.set(x, u);
     }
@@ -203,6 +210,30 @@ export function openIn(g: SymmetryInput, asked: SymmetryInput = g): Places {
         return { ...rest, ...(marked.has(i) ? { el: `${a.el}^\u0001h${i}` } : {}), ...(sense ? { tetra: sense } : {}) };
       }),
     };
+  };
+
+  // (rule 3: whether the two ways of the tied set `u` are one compound, the rest as it is held)
+  let told = true;
+  const turnedAlike = (u: Unit, open: readonly Unit[]): boolean => {
+    const about = (at: number, three: readonly number[]) => [...three, ...near[at].filter((x) => !three.includes(x)), ...((asked.atoms[at].hs ?? 0) ? [-1] : [])];
+    const way = new Map<number, Tetrahedral>();
+    const first = u.ties![0];
+    way.set(first.a, { neighbours: about(first.a, first.ta), volume: 1 });
+    for (let grown = true; grown; ) {
+      grown = false;
+      for (const { a, b, ta, tb } of u.ties!)
+        for (const [p, q, tp, tq] of [[a, b, ta, tb], [b, a, tb, ta]] as const) {
+          const from = way.get(p);
+          if (!from || way.has(q)) continue;
+          way.set(q, { neighbours: about(q, tq), volume: -volumeOfThree(from.neighbours, from.volume, tp) as 1 | -1 });
+          grown = true;
+        }
+    }
+    const held = heldWith(open, u);
+    const [one, other] = ([1, -1] as const).map((turn) => canonicalWritten({ ...held, atoms: held.atoms.map((a, i) => (way.has(i) ? { ...a, tetra: { ...way.get(i)!, volume: (turn * way.get(i)!.volume) as 1 | -1 } } : a)) }));
+    if (one.text === other.text) return true;
+    told &&= one.complete && other.complete;
+    return false;
   };
 
   // (rule 4: three or four arms of `at` of one constitution, each hanging from it alone and holding at most one open place, a centre:
@@ -274,11 +305,22 @@ export function openIn(g: SymmetryInput, asked: SymmetryInput = g): Places {
     return rootOf;
   };
 
+  // (the places left once each centre two of whose groups are alike by themselves - an isopropyl's CH, a dendrimer's branch, a
+  //  cyclohexyl's CH, the outermost first - is taken out: idle, and before the symmetry of the whole is asked for)
+  const glanced = (all: readonly Unit[]): Unit[] => {
+    for (let now = [...all]; ; ) {
+      const t = test(heldWith(now.filter((u) => !u.read)));
+      const left = now.filter((u) => u.read || !u.doubtful || u.kind !== "centre" || !t.atAGlance(u.atoms[0]));
+      if (left.length === now.length) return now;
+      now = left;
+    }
+  };
+
   let open: Unit[] | null = null;
   let openSet: Set<Unit> | null = null;
   const settle = (): Unit[] => {
     if (open) return open;
-    const all = unitsOf();
+    const all = glanced(unitsOf());
     const orbit = orbitsOf(all);
     let now = all.filter((u) => !u.read);
     const most = asksMost(n);
@@ -300,7 +342,7 @@ export function openIn(g: SymmetryInput, asked: SymmetryInput = g): Places {
           gone = centres(u.atoms[0]) || threeArms(u.atoms[0], now);
         } else if (u.kind === "tied") {
           const t = test(heldWith(now, u));
-          gone = u.atoms.some((x) => t(x));
+          gone = u.atoms.some((x) => t(x)) || turnedAlike(u, now);
         } else {
           const [e, f] = u.atoms;
           const t = test(heldWith(now, u));
@@ -377,7 +419,7 @@ export function openIn(g: SymmetryInput, asked: SymmetryInput = g): Places {
     marks,
     get complete() {
       settle();
-      return !cut && tests.every((t) => t.complete());
+      return !cut && told && tests.every((t) => t.complete());
     },
     get asks() {
       settle();

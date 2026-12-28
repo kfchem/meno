@@ -1,6 +1,6 @@
 /**
  * Who writes each kind Export offers (docs/FILE-IO.md, *The contract for
- * files*): Meno's own writers - MOL, SD and RXN files and SVG pictures,
+ * files*): Meno's own writers - MOL, SD and RXN files and pictures,
  * given the page - and those of the plugins added, each given one molecule
  * (one system of molecules in 3D) as Meno's plain data (`WrittenMolecule`),
  * and giving back the file's text. Each says what it is called, the names
@@ -12,6 +12,7 @@
 import { ELEMENTS } from "../chem/elements";
 import type { Radical } from "../chem/molecule";
 import type { Known, Option } from "../options";
+import { AS_DRAWN, TYPED } from "../picture/askedWidth";
 import type { WriteDecl } from "../plugins/manifest";
 
 /** One of a writer's options, and what on the page it is about - the drawing, or the molecules in 3D - where it is about one only: shown only where the page holds that. */
@@ -44,6 +45,36 @@ const VERSION: WriterOption = {
   ],
   default: "auto",
 };
+
+/** How wide a picture is written (lib/picture/askedWidth): as drawn, a journal's single or double column, or a width typed - its words kept as they were read, the last typed still there while another is chosen. */
+const WIDTH = [
+  {
+    id: "width",
+    label: "Width",
+    type: "choice",
+    choices: [
+      { value: AS_DRAWN, label: "As drawn" },
+      { value: "84", label: "84 mm" },
+      { value: "178", label: "178 mm" },
+      { value: TYPED, label: "Other" },
+    ],
+    default: AS_DRAWN,
+  },
+  { id: "typedWidth", label: "Other width", type: "text", default: "" },
+] as const satisfies readonly WriterOption[];
+
+/** How finely a picture of pixels is written, in dots to the inch of the size it is written at. */
+const RESOLUTION = {
+  id: "dpi",
+  label: "Resolution",
+  type: "choice",
+  choices: [
+    { value: "300", label: "300 dpi" },
+    { value: "600", label: "600 dpi" },
+    { value: "1200", label: "1200 dpi" },
+  ],
+  default: "600",
+} as const satisfies WriterOption;
 
 /** Meno's own writers: given the page, run on it (fileActions). */
 export const WRITERS = {
@@ -113,7 +144,9 @@ export const WRITERS = {
       },
     ],
   },
-  svg: { id: "svg", name: "SVG picture", extensions: [".svg"], takes: "page", by: "meno", options: [] },
+  svg: { id: "svg", name: "SVG picture", extensions: [".svg"], takes: "page", by: "meno", options: WIDTH },
+  png: { id: "png", name: "PNG picture", extensions: [".png"], takes: "page", by: "meno", options: [...WIDTH, RESOLUTION] },
+  pdf: { id: "pdf", name: "PDF", extensions: [".pdf"], takes: "page", by: "meno", options: WIDTH },
 } as const satisfies Record<string, Writer>;
 
 /** A kind Meno writes itself. */

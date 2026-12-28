@@ -10,31 +10,41 @@ import { stereoIdentity } from "../../../../lib/entry";
 import { constitutionGroupKey, constitutionOf } from "../../../../lib/nodes/group";
 import { identityAsked, identityKnown } from "../chem/identityOff";
 import type { OptionValues } from "../../../../lib/options";
-import { compoundLetter, drawnAsEntry, entryOfSet, recordOfSet, entryState, FINISHED, freeEnergyOf, imaginaryOf, madeFrom, MARKS_UNREAD, PARTS_ALONE_REFUSED, STATE_FINISHED, numberedRecord, recordNumber, shadowedIn, unlikeMade, type DrawnEntry, type SetEntry } from "./entries";
-import { identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
-import { conditionsIn, filter, type Condition } from "../../../../lib/nodes/filter";
-import { alikeIn, entries as countEntries, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
+import { compoundLetter, drawnAsEntry, entryOfSet, recordOfSet, entryState, FINISHED, freeEnergyOf, imaginaryOf, madeFrom, MARKS_UNREAD, notWeighed, weighedOnce, STATE_FINISHED, numberedRecord, recordNumber, shadowedIn, unlikeMade, type DrawnEntry, type SetEntry } from "./entries";
+import { structureInputOf } from "../chem/identityOf";
+import { identity, type Identity } from "../../../../lib/chem/identity";
+import { LetGo } from "../../../../lib/work/keptWorker";
+import { conditionsIn, filter, namesIn, settled, type Condition } from "../../../../lib/nodes/filter";
+import { alikeIn, entries as countEntries, PROPERTY, symmetryHeld, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
 import { enumerated, type Enumerated } from "./enumerate";
 import type { EnumerateAsked } from "./enumerateOff";
+import { matchAsks, type Asking, type LeftAsked } from "./matchAsked";
 import { combinedSet, comparedSet, displacedSet, measuredSet, fewerSideSet, mergedSet, atomMapSet, rebondedSet, restrainedSet, SET_ASIDE, speciesSet, taggedSet, comparedTorsionsSet, withSaid } from "./structureSteps";
 import type { Table } from "../../../../lib/table";
 import { positionIds, substituted } from "./substituents";
 import { whyCounted } from "../../../../lib/whyCounted";
-import { isNotStatedText, LIGANDS_NOT_STATED } from "../../../../lib/chem/ligandsNotStated";
+import { stateOfText } from "../../../../lib/chem/ligandsNotStated";
 import { rankedSet, valueKeysOf } from "./valueSteps";
 import { joinedSet } from "./joinStep";
 import { barrierSet } from "./barrierStep";
+import { asFirstInTurns, matchedSaid, noneMatched } from "./renumbered";
 import { ensembleSet } from "./ensembleStep";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { DrawnRecord, SeriesCore } from "../store/types";
 import { displaceRead, kindInfo, optionsOf, WINDOW_NEEDED, type Holds3D, type StepKind } from "./kinds";
-import { rmsd } from "./rmsd";
+import { rmsd } from "../../../../lib/chem/rigidFit";
+import { NEW_GEOMETRY } from "./copies";
+import { entryWeights, weighedSaid, withSymmetry } from "./forms";
 import { AlikeWhereTheyStand, cappedSaid, openSaid, SAME_CONFORMER, Sameness } from "./sameConformer";
+import { MirrorImages } from "./mirrorImage";
 import { least } from "../../../../lib/chem/lists";
-import { boltzmann } from "../../../../lib/boltzmann";
+import { inTurns, type Turns } from "../utils/inTurns";
+import { drained } from "../../../../lib/turns";
+import { boltzmann, type Formed } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
 import { imaginaryWords, levelOf, type CalcInfo } from "../../../../lib/calc/output";
 import { numberText } from "../../../../lib/calc/results";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { FAILURE_WORDS } from "./failures";
 import { convergedOf, heldWhy } from "./converged";
 
@@ -45,7 +55,7 @@ const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
 export type Outcome = Outcome3D | DrawnOutcome;
 /** What a step did on molecules in 3D (`Outcome`). */
 export type Outcome3D =
-  | { ok: true; holds: Holds3D; kept: SetEntry[]; aside: SetEntry[]; shares?: number[]; said: string; asideDrawn?: DrawnEntry[]; tables?: Readonly<Record<string, Table>> }
+  | { ok: true; holds: Holds3D; kept: SetEntry[]; aside: SetEntry[]; shares?: number[]; said: string; asideDrawn?: DrawnEntry[]; tables?: Readonly<Record<string, Table>>; /** What it asked, where it asks (workflow/matchAsked). */ left?: LeftAsked }
   | { ok: false; said: string };
 /** What a step did on structures drawn: those it kept and those it set aside, each as drawn (`DrawnEntry`); or why it could not. */
 export type DrawnOutcome = { ok: true; holds: "structures"; kept: DrawnEntry[]; aside: DrawnEntry[]; said: string; core?: SeriesCore } | { ok: false; said: string };
@@ -65,7 +75,7 @@ export function runMeno(kind: StepKind, entries: readonly SetEntry[], holds: Hol
     case "energy-window":
       return options.within === "each value" ? energyWindowByValue(entries, holds, windowOf(options.window), String(options.groupBy ?? "")) : energyWindow(entries, windowOf(options.window), holds);
     case "duplicates":
-      return drain(duplicates(entries, holds, mirrorsOf(options), never, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels));
+      return drained(duplicates(entries, holds, mirrorsOf(options), never, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels));
     case "populations":
       return populations(entries, Number(options.temperature));
     case "choose":
@@ -105,7 +115,7 @@ export function runMeno(kind: StepKind, entries: readonly SetEntry[], holds: Hol
 export const PAIRED: readonly StepKind[] = ["merge", "fewer-side", "rebond", "compare-bonding", "compare-torsions", "join", "atom-map", "barrier"];
 
 /** A Meno step of two inputs, `kind`, on what came into each - its first input's, `a`, and its second's, `b` - with its options (over its kind's defaults). */
-export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; holds: Holds3D }, b: { entries: readonly SetEntry[]; holds: Holds3D }, own?: OptionValues): Outcome3D {
+export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; holds: Holds3D }, b: { entries: readonly SetEntry[]; holds: Holds3D }, own?: OptionValues, asking?: Asking): Outcome3D {
   const o = optionsOf(kindInfo(kind).options ?? [], own);
   // (Merge of two sets, one of them empty: nothing of it to add - the other's entries, its line saying so; both empty, nothing to merge)
   if (kind === "merge" && !a.entries.length !== !b.entries.length) {
@@ -120,7 +130,7 @@ export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; h
     case "merge":
       return mergedSet(a.entries, b.entries, a.holds, o.keep === "one" ? "one" : "all", String(o.property ?? ""));
     case "rebond":
-      return rebondedSet(a.entries, b.entries, a.holds, o.pairs === "property" ? "property" : "each", String(o.property ?? ""));
+      return rebondedSet(a.entries, b.entries, a.holds, o.pairs === "property" ? "property" : "each", String(o.property ?? ""), asking);
     case "compare-bonding":
       return comparedSet(a.entries, b.entries, a.holds, {
         reference: o.reference === "property" ? "property" : "each",
@@ -134,7 +144,7 @@ export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; h
         elements: String(o.elements ?? ""),
         reach: Number(o.reach),
         floor: Number(o.floor),
-      });
+      }, asking);
     case "join":
       return joinedSet(a.entries, b.entries, a.holds, String(o.on ?? ""), String(o.carry ?? ""));
     case "barrier":
@@ -144,11 +154,11 @@ export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; h
         pairs: o.pairs === "each" ? "each" : o.pairs === "property" ? "property" : "order",
         property: String(o.property ?? ""),
         symmetry: o.symmetry === "left-out" ? "left-out" : "as-read",
-      });
+      }, matchAsks(asking));
     case "compare-torsions":
-      return comparedTorsionsSet(a.entries, b.entries, a.holds, o);
+      return comparedTorsionsSet(a.entries, b.entries, a.holds, o, asking);
     case "atom-map":
-      return atomMapSet(a.entries, b.entries, a.holds, o);
+      return atomMapSet(a.entries, b.entries, a.holds, o, undefined, asking);
     default:
       return { ok: false, said: "Meno does not do this itself on two inputs" };
   }
@@ -175,7 +185,7 @@ export function runMenoDrawn(kind: StepKind, entries: readonly DrawnEntry[], own
     }
     case "duplicates": {
       const options = optionsOf(kindInfo(kind).options ?? [], own);
-      return drain(duplicatesDrawn(entries, never, options.within === "each value" ? String(options.groupBy ?? "") : undefined));
+      return drained(duplicatesDrawn(entries, never, options.within === "each value" ? String(options.groupBy ?? "") : undefined));
     }
     default:
       return { ok: false, said: "Meno does not do this itself on structures drawn" };
@@ -211,21 +221,15 @@ export function enumerateOutcome(r: Enumerated, entries: readonly DrawnEntry[], 
 
 
 /**
- * How a step done in turns goes: each turn as long as `slice` by the clock
- * `now` (milliseconds), the turns let go between (`pause`), told how many
- * entries it has been through at most every `tell` (`onDone`), and given
- * up where it is `stopped`.
- */
-export type Turns = { onDone?: (done: number) => void; pause?: () => Promise<void>; slice?: number; tell?: number; now?: () => number; stopped?: () => boolean };
-
-/**
- * `runMeno`, Duplicates done in turns that let the page go on between them
- * - thousands of conformers alike take seconds - saying after each how
+ * `runMeno`, Duplicates and As conformers done in turns that let the page
+ * go on between them - thousands of conformers alike, or hundreds whose
+ * atoms are listed in as many orders, take seconds - saying after each how
  * many entries it has been through, and given up between two where it is
  * stopped: null. The other steps take no time to speak of, and are done
- * at once.
+ * at once. `past`: entries As conformers passes over, asked about.
  */
-export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, how: Turns = {}, levels?: ReadonlyMap<number, CalcLevel>): Promise<Outcome3D | null> {
+export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, how: Turns = {}, levels?: ReadonlyMap<number, CalcLevel>, past?: ReadonlySet<SetEntry>): Promise<Outcome3D | null> {
+  if (kind === "as-conformers" && entries.length) return inTurns((due) => asConformersInTurns(entries, due, past), how);
   if (kind !== "duplicates" || !entries.length) return runMeno(kind, entries, holds, own, energiesBy, levels);
   const options = optionsOf(kindInfo(kind).options ?? [], own);
   return inTurns((due) => duplicates(entries, holds, mirrorsOf(options), due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels), how);
@@ -233,93 +237,71 @@ export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[
 
 /**
  * Duplicates on structures drawn done in turns, as on molecules in 3D
- * (`runMenoInTurns`): a thousand a model sampled take seconds. Given up
- * where it is stopped: null.
+ * (`runMenoInTurns`): a thousand a model sampled take seconds. Each
+ * identity is worked out off the drawing thread (chem/identityOff): a very
+ * large complex's alone takes seconds. Given up where it is stopped: null.
  */
 export async function runDuplicatesDrawnInTurns(entries: readonly DrawnEntry[], own?: OptionValues, how: Turns = {}): Promise<DrawnOutcome | null> {
   if (!entries.length) return { ok: false, said: "Nothing came in" };
   const options = optionsOf(kindInfo("duplicates").options ?? [], own);
-  return inTurns((due) => duplicatesDrawn(entries, due, options.within === "each value" ? String(options.groupBy ?? "") : undefined), how);
+  const asked = await identitiesOfDrawn(entries, how);
+  if (!asked) return null;
+  return inTurns((due) => duplicatesDrawn(entries, due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, asked), how);
 }
 
-/**
- * Work done in turns that let the page go on between them (`make`, told
- * when its turn is up: `due`), saying after each how many entries it has
- * been through, and given up between two where it is stopped: null.
- */
-async function inTurns<T>(make: (due: () => boolean) => Generator<number, T>, how: Turns): Promise<T | null> {
-  const now = how.now ?? (() => performance.now());
-  const least = how.slice ?? TURN_MS;
-  let slice = least;
-  let began = now();
-  let told = began;
-  const turns = make(() => now() - began >= slice);
-  for (;;) {
-    const turn = turns.next();
-    if (turn.done) return turn.value;
-    // (said at most so often: each saying draws the card again)
-    if (now() - told >= (how.tell ?? TELL_MS)) {
-      how.onDone?.(turn.value);
-      told = now();
-    }
-    const left = now();
-    await (how.pause ?? nextTurn)();
-    if (how.stopped?.()) return null;
-    began = now();
-    // (the page's own turn taken into account - a frame drawn, say: each slice at least four times as long as it took, so that the work has four fifths of the time, up to TURN_MOST_MS, the page still answering within a frame or three)
-    slice = Math.min(TURN_MOST_MS, Math.max(least, 4 * (began - left)));
+type Read = Pick<Identity, "text" | "complete"> & { unread: readonly number[] };
+
+/** Each of `entries`' identities, read off its drawing in turns and asked of the worker; null where it is stopped. */
+async function identitiesOfDrawn(entries: readonly DrawnEntry[], how: Turns): Promise<Read[] | null> {
+  const inputs = await inTurns(
+    function* (due): Generator<number, ReturnType<typeof structureInputOf>[]> {
+      const read: ReturnType<typeof structureInputOf>[] = [];
+      for (const e of entries) {
+        if (read.length && due()) yield read.length;
+        read.push(structureInputOf(e.drawn));
+      }
+      return read;
+    },
+    { ...how, onDone: undefined },
+  );
+  if (!inputs) return null;
+  const leave = new AbortController();
+  const watch = setInterval(() => how.stopped?.() && leave.abort(), 100);
+  try {
+    return await Promise.all(inputs.map(async ({ input, unread }) => ({ ...(await identityAsked(input, "identity", leave.signal)), unread })));
+  } catch (why) {
+    if (why instanceof LetGo) return null;
+    throw why;
+  } finally {
+    clearInterval(watch);
   }
 }
 
-/** How long a turn of Duplicates' is before it lets the page go on, at least and at most, and how often at most it says how far it is, in milliseconds. */
-export const TURN_MS = 11;
-export const TURN_MOST_MS = 50;
-export const TELL_MS = 100;
-
-/**
- * The next turn of the page's - what waits to be drawn, or pointed at,
- * done first - by a message posted to itself: a timer of nought, set again
- * and again, is held to four milliseconds at the least, and the turns cost
- * more than the work.
- */
-const nextTurn = () =>
-  new Promise<void>((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => {
-      port1.close();
-      resolve();
-    };
-    port2.postMessage(null);
-  });
-
-/** What work done in turns comes to, done all at once. */
-function drain<T>(turns: Generator<number, T>): T {
-  for (;;) {
-    const turn = turns.next();
-    if (turn.done) return turn.value;
-  }
-}
+const readHere = (e: DrawnEntry): Read => {
+  const { input, unread } = structureInputOf(e.drawn);
+  return { ...identity(input), unread };
+};
 
 /**
  * An entry's compound as *Group* by constitution keys it (lib/nodes/group `constitutionGroupKey`): the same atoms, bonded the
  * same way, however numbered - a ring in either of its Kekule structures one (lib/chem/identity `constitutionKey`) - and of the
  * same charge and spin, as the programs are told them, so that a triplet is never a conformer of its singlet. Its
  * constitution's key as kept (chem/identityOff), asked first where a caller may wait (`compoundKeysAsked`): one not yet known
- * is worked out here where it has at most `most` atoms, else asked of the worker - undefined, until its answer lands.
+ * is worked out here where it is small, else asked of the worker - undefined, until its answer lands, and where none came.
  */
-export function compoundKey(e: SetEntry, most = Infinity): string | undefined {
+export function compoundKey(e: SetEntry): string | undefined {
   const record = recordOfSet(e);
-  const found = identityKnown(constitutionOf(record), "constitution", most);
-  return found && constitutionGroupKey(record, found.text);
+  const found = identityKnown(constitutionOf(record), "constitution");
+  return found && !found.late ? constitutionGroupKey(record, found.text) : undefined;
 }
 
 /**
  * Each entry's constitution's key (`compoundKey`) asked off the drawing thread (chem/identityOff `identityAsked`): a large
- * structure's takes several frames to work out, which the page does not wait on. What cannot be asked is worked out as it is
- * read.
+ * structure's takes several frames to work out, which the page does not wait on. Left where `signal` aborts: a key nobody waits for
+ * is not worked out to its end.
  */
-export function compoundKeysAsked(entries: readonly SetEntry[]): Promise<void> {
-  return Promise.all(entries.map((e) => identityAsked(constitutionOf(recordOfSet(e)), "constitution").catch(() => undefined))).then(() => undefined);
+export function compoundKeysAsked(entries: readonly SetEntry[], signal?: AbortSignal): Promise<void> {
+  return Promise.all(entries.map((e) => identityAsked(constitutionOf(recordOfSet(e)), "constitution", signal).catch(() => undefined))).then(() => undefined);
 }
 
 /**
@@ -347,6 +329,15 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]>
   return groups;
 }
 
+/** Why which stereoisomer an entry is is not known; none, where it is. */
+export function isomerUnknown({ stereo }: Pick<SetEntry, "stereo">): string | null {
+  if (stereoIdentity(stereo) != null) return null;
+  return !stereo ? "it has not been asked" : !stereo.perceived ? stereo.why : "a centre or double bond of it is left unspecified";
+}
+
+/** `asConformersInTurns`, done at once. */
+export const asConformers = (entries: readonly SetEntry[]): Outcome3D => drained(asConformersInTurns(entries, never));
+
 /**
  * A compound set as a conformer set: entries of the same constitution, as
  * *Group* by constitution takes it (`compoundKey`, its key asked before it
@@ -357,22 +348,40 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]>
  * energies in one list, what made them said once. Else not at all, and
  * why: an entry whose stereoisomer is not known - not asked, not
  * perceived, or a centre left unspecified - is no conformer of a known
- * compound; constitution alone would sum diastereomers.
+ * compound; constitution alone would sum diastereomers. A conformer set has
+ * one atom order, its first's: an entry whose atoms are listed in another -
+ * another program's, another drawing's - is renumbered as its compound's
+ * first (lib/chem/atomOrder `orderedAs`, ./renumbered), all it keeps by atom
+ * with it, and counted - of its equal atoms, each the one that lays it
+ * nearest the first, or said that a nearer could be missed (`matchedSaid`);
+ * where which atom is which is not certain, not at all, and why. Those of
+ * `past`, which the chemist is asked about, are passed over, the others
+ * numbered as they came in.
  */
-export function asConformers(entries: readonly SetEntry[]): Outcome3D {
-  const unknown = entries.findIndex((e) => stereoIdentity(e.stereo) == null);
-  if (unknown >= 0) {
-    const st = entries[unknown].stereo;
-    const why = !st ? "it has not been asked" : !st.perceived ? st.why : "a centre or double bond of it is left unspecified";
-    return { ok: false, said: `Which stereoisomer entry ${unknown + 1} is is not known: ${why}` };
-  }
+function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean, past?: ReadonlySet<SetEntry>): Generator<number, Outcome3D> {
+  const unknown = entries.findIndex((e) => !past?.has(e) && isomerUnknown(e) != null);
+  if (unknown >= 0) return { ok: false, said: `Which stereoisomer entry ${unknown + 1} is is not known: ${isomerUnknown(entries[unknown])}` };
+  const keys = entries.map((e) => (past?.has(e) ? "" : compoundKey(e)));
+  const none = keys.findIndex((k) => k == null);
+  if (none >= 0) return { ok: false, said: `Which compound entry ${none + 1} is was not worked out in time` };
   const groups = new Map<string, SetEntry[]>();
-  for (const e of entries) pushTo(groups, `${compoundKey(e)}|${stereoIdentity(e.stereo)}`, e);
-  const unlike = [...groups.values()].map(unlikeMade);
-  const first = unlike.findIndex((why) => why != null);
-  if (first >= 0) return { ok: false, said: `Compound ${compoundLetter(first)}: ${unlike[first]}` };
-  const kept = [...groups.values()].flatMap((g, compound) => g.map((e, i) => ({ ...e, compound, number: i + 1 })));
-  return { ok: true, holds: "conformers", kept, aside: [], said: `${plural(groups.size, "compound")} · ${kept.length}` };
+  entries.forEach((e, i) => past?.has(e) || pushTo(groups, `${keys[i]}|${stereoIdentity(e.stereo)}`, e));
+  const kept: SetEntry[] = [];
+  const matched = noneMatched();
+  for (const [compound, came] of [...groups.values()].entries()) {
+    const through = kept.length;
+    const turns = asFirstInTurns(came, due);
+    let turn = turns.next();
+    for (; !turn.done; turn = turns.next()) yield through + turn.value;
+    const one = turn.value;
+    if ("why" in one) return { ok: false, said: `Compound ${compoundLetter(compound)}: which atom of entry ${entries.indexOf(came[one.at]) + 1} is which of entry ${entries.indexOf(came[0]) + 1} is not certain: ${one.why}` };
+    const unlike = unlikeMade(one.entries);
+    if (unlike) return { ok: false, said: `Compound ${compoundLetter(compound)}: ${unlike}` };
+    for (const key of ["moved", "cut", "kept", "unlike"] as const) matched[key] += one.matched[key];
+    kept.push(...one.entries.map((e, i) => ({ ...e, ...NEW_GEOMETRY, compound, number: i + 1 })));
+  }
+  const said = [plural(groups.size, "compound"), String(kept.length), ...(matched.moved ? [`atoms of ${matched.moved} put in the first's order`] : []), ...matchedSaid(matched)];
+  return { ok: true, holds: "conformers", kept, aside: [], said: said.join(" \u00b7 ") };
 }
 
 /** The entries of each compound, in the order they came. */
@@ -381,6 +390,9 @@ function byCompound(entries: readonly SetEntry[]): SetEntry[][] {
   for (const e of entries) pushTo(out, e.compound, e);
   return [...out.values()];
 }
+
+/** Meno's names on an entry in 3D that say something where none has one - that no run failed, that no frequencies were worked out, that there is no second imaginary one - and so are never refused as no property any has. */
+export const SOMETIMES: readonly string[] = ["name", "failure", "converged", "mirror", "degeneracy", "imaginary", "imaginary.first", "imaginary.second"];
 
 /** The properties a Filter's condition reads: its own, and the one it is compared with where it is another of the entry's. */
 const namesOf = (c: Condition): string[] => ("its" in c ? [c.property, c.its] : [c.property]);
@@ -394,7 +406,11 @@ const namesOf = (c: Condition): string[] => ("its" in c ? [c.property, c.its] : 
  * read as either.
  */
 function filtered(entries: readonly SetEntry[], holds: Holds3D, text: string, match: "all" | "any"): Outcome3D {
-  const read = conditionsIn(text);
+  const typed = conditionsIn(text, match);
+  if ("why" in typed) return { ok: false, said: typed.why };
+  const records = entries.map((e, i) => entryOfSet(e, String(i)));
+  // (each name as the entries have it, whatever its capitals, and a number in its property's unit - one none has refused)
+  const read = settled(typed.conditions, namesIn(records), SOMETIMES);
   if ("why" in read) return { ok: false, said: read.why };
   // (a condition on a name that is Meno's and an entry's own too - "energy" given by a plugin as well: which is meant cannot be told, so it is not guessed)
   for (const name of read.conditions.flatMap(namesOf)) {
@@ -409,10 +425,7 @@ function filtered(entries: readonly SetEntry[], holds: Holds3D, text: string, ma
     const state = entryState(e);
     return state === FINISHED ? null : `${compoundLetter(e.compound)} #${e.number} ${state}`;
   };
-  const out = filter(
-    entries.map((e, i) => entryOfSet(e, String(i))),
-    { conditions: read.conditions, match, ...(onValues ? { unread: notResult } : {}) },
-  );
+  const out = filter(records, { conditions: read.conditions, match, sometimes: SOMETIMES, ...(onValues ? { unread: notResult } : {}) });
   if (!out.ok) return out;
   const back = (es: readonly { id: string }[]) => es.map((e) => entries[Number(e.id)]);
   return { ok: true, holds, kept: back(out.exits.kept), aside: back(out.exits.rest), said: out.said };
@@ -425,7 +438,7 @@ export const DRAWN_AND_3D = "Structures drawn and molecules in 3D together: comp
  * *Duplicates* on structures drawn (docs/WORKFLOWS.md, *Duplicates on
  * structures drawn*): alike is the same structure by Meno's identity -
  * constitution and each configuration as drawn, each label drawn out
- * (chem/identityOf `identityOfDrawn`, `labelsDrawnOut`), the one that
+ * (chem/identityOf `identityOfStructure`), the one that
  * Enumerate's *Same as n* and a record's key go by. The first of each is
  * kept, in the order they came; the rest set aside saying which they are
  * the same as: by the number their records carry, where every one carries
@@ -436,7 +449,7 @@ export const DRAWN_AND_3D = "Structures drawn and molecules in 3D together: comp
  * alike: kept, and counted as not compared. Mirror images: identity keeps
  * a drawn configuration, so enantiomers are two; the option is not shown.
  */
-function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, groupBy?: string): Generator<number, DrawnOutcome> {
+function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, groupBy?: string, asked?: readonly Read[]): Generator<number, DrawnOutcome> {
   const by = groupBy?.trim();
   if (groupBy != null && !by) return { ok: false, said: "Name the property whose values are the groups" };
   const numbered = entries.every((e) => recordNumber(e.record) != null);
@@ -454,8 +467,8 @@ function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, gr
   for (const e of entries) {
     if (done > 0 && due()) yield done;
     done++;
-    const found = identityOfDrawn(labelsDrawnOut(e.drawn));
-    const why = found.unread.length ? "wedges that do not read" : isNotStatedText(found.text) ? LIGANDS_NOT_STATED : !found.complete ? "its identity not worked out in full" : null;
+    const found = asked?.[done - 1] ?? readHere(e);
+    const why = found.unread.length ? "wedges that do not read" : stateOfText(found.text) ?? (!found.complete ? "its identity not worked out in full" : null);
     if (by && valueOf(e) == null) without++;
     // (kept: its record without the status it came in with - an earlier step's "aside" is not what this one says of it)
     const { status: _status, ...rest } = e.record ?? {};
@@ -498,7 +511,11 @@ function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, gr
  * record's `stale`), counted by that on the line.
  */
 function filteredDrawn(entries: readonly DrawnEntry[], text: string, match: "all" | "any"): DrawnOutcome {
-  const read = conditionsIn(text);
+  const typed = conditionsIn(text, match);
+  if ("why" in typed) return { ok: false, said: typed.why };
+  const records = entries.map((e, i) => drawnAsEntry(e, String(i)));
+  // (their values gone with an edit since: each says so of itself, nothing said of names - else as in 3D)
+  const read = entries.every((e) => e.record?.stale) ? typed : settled(typed.conditions, namesIn(records));
   if ("why" in read) return { ok: false, said: read.why };
   // (its state is Meno's on a structure drawn too: one its record carries of its own by that name cannot be told from it)
   if (read.conditions.some((c) => namesOf(c).includes("state"))) {
@@ -514,7 +531,7 @@ function filteredDrawn(entries: readonly DrawnEntry[], text: string, match: "all
     const status = e.record?.status;
     return onValues && typeof status === "object" && "failed" in status ? `structure ${e.place + 1} failed: ${status.failed}` : null;
   };
-  const out = filter(entries.map((e, i) => drawnAsEntry(e, String(i))), { conditions: read.conditions, match, unread });
+  const out = filter(records, { conditions: read.conditions, match, unread, sometimes: read.conditions.flatMap(namesOf) });
   if (!out.ok) return out;
   // (kept: its record without the status it came in with - an earlier step's "aside" is not what this one says of it)
   const kept = out.exits.kept.map((e) => {
@@ -557,7 +574,13 @@ export const hasEnergy = (e: SetEntry): boolean => e.energy != null && Number.is
  * else the energy each carries (`energiesWords`), and, where any had a G,
  * why not it. Said either way: which it was.
  */
-export type Basis = { energy: (e: SetEntry) => number | undefined; free: boolean; words: string };
+export type Basis = {
+  energy: (e: SetEntry) => number | undefined;
+  /** The rotational symmetry number that energy has in it (lib/boltzmann `Formed`): a free energy's, as its program said it. */
+  held: (e: SetEntry) => NonNullable<Formed["held"]>;
+  free: boolean;
+  words: string;
+};
 
 /**
  * What an entry's energy is, in the words Meno says it in elsewhere: where
@@ -582,6 +605,7 @@ export function basisOf(entries: readonly SetEntry[], kelvin?: number, groups: r
   const name = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
   const electronic = (why?: string): Basis => ({
     energy: (e) => (hasEnergy(e) ? e.energy : undefined),
+    held: () => 1,
     free: false,
     words: `${energiesWords(entries)}${why ? ` (not free energies: ${why})` : ""}`,
   });
@@ -607,23 +631,10 @@ export function basisOf(entries: readonly SetEntry[], kelvin?: number, groups: r
   // (G given with nothing said of how - no temperature, program, method...: said so, never read as of known conditions)
   const unsaid = entries.every((e) => workedOutAs(g.get(e)!).every(([, v]) => v === "not stated" || v === "unknown"));
   const words = `free energies (G${kelvin == null && same && at != null ? `, ${at} K` : ""})${unsaid ? ", conditions not stated" : ""}`;
-  return { energy: (e) => g.get(e)!.value as number, free: true, words };
+  // (asked of an entry that is one of these, its symmetry number told since: read of it as it is)
+  const of = (e: SetEntry) => g.get(e) ?? freeEnergyOf(e)!;
+  return { energy: (e) => of(e).value as number, held: (e) => symmetryHeld(PROPERTY.freeEnergy, of(e)), free: true, words };
 }
-
-/**
- * Each compound's zero (docs/WORKFLOWS.md, *One zero*): the lowest energy of
- * its conformers among `given`, those a step was given - of the energy each
- * carries, which its chip counts above. None of a compound none of whose
- * has one.
- */
-export function zerosOf(given: readonly SetEntry[]): Map<number, number> {
-  const zeros = new Map<number, number>();
-  for (const e of given) if (hasEnergy(e) && !e.failed) zeros.set(e.compound, Math.min(zeros.get(e.compound) ?? Infinity, e.energy!));
-  return zeros;
-}
-
-/** An entry a step puts out with its compound's zero (`zerosOf`), where it has one - of a conformer set's alone: a molecule of its own is its own compound. */
-const withZero = (zeros: ReadonlyMap<number, number>, holds: Holds3D) => (e: SetEntry): SetEntry => (holds === "conformers" && zeros.has(e.compound) ? { ...e, zero: zeros.get(e.compound)! } : e);
 
 /** Entries as a part of their compound's conformers (`SetEntry.partOf`). */
 const asPart = (g: readonly SetEntry[]): SetEntry[] => g.map((e) => (e.partOf ? e : { ...e, partOf: true as const }));
@@ -655,9 +666,7 @@ function energyWindow(entries: readonly SetEntry[], kcal: number, holds: Holds3D
     kept.push(...(out.length ? asPart(within) : within));
     aside.push(...asPart(out));
   }
-  // (each with its compound's zero, kept and outside alike: a conformer reads one energy above in both)
-  const zero = withZero(zerosOf(entries), "conformers");
-  return { ok: true, holds: "conformers", kept: kept.map(zero), aside: aside.map(zero), said: `${kept.length} of ${entries.length} kept, on ${basis.words}${onesSaid(entries)}` };
+  return { ok: true, holds: "conformers", kept, aside, said: `${kept.length} of ${entries.length} kept, on ${basis.words}${onesSaid(entries)}` };
 }
 
 const NO_WINDOW: Outcome3D = { ok: false, said: "The window must be 0 kcal/mol or more" };
@@ -728,10 +737,8 @@ function energyWindowByValue(entries: readonly SetEntry[], holds: Holds3D, kcal:
   const outOf = new Set(entries.filter((e) => why.has(e)).map((e) => e.compound));
   const inOf = new Set(kept.map((e) => e.compound));
   const part = (e: SetEntry): SetEntry => (holds === "conformers" && outOf.has(e.compound) && inOf.has(e.compound) ? { ...e, partOf: true as const } : e);
-  // (each with its compound's zero, kept and outside alike, as over compounds)
-  const zero = withZero(zerosOf(entries), holds);
-  const keptOut = entries.filter((e) => !why.has(e)).map((e) => zero(part(e)));
-  const aside = entries.filter((e) => why.has(e)).map((e) => withSaid(zero(part(e)), SET_ASIDE, why.get(e)!));
+  const keptOut = entries.filter((e) => !why.has(e)).map(part);
+  const aside = entries.filter((e) => why.has(e)).map((e) => withSaid(part(e), SET_ASIDE, why.get(e)!));
   const counts = new Map<string, number>();
   for (const w of why.values()) {
     const k = /kcal\/mol above/.test(w) ? "outside the window" : w;
@@ -761,12 +768,21 @@ const mirrorsOf = (options: OptionValues): Mirrors => (options.mirrors === "coun
  *
  * A conformer's mirror image (the maintainer, 2026-10-22) is kept apart -
  * an atom's average over both needs both: enantiotopic atoms swap values
- * between them - unless `mirrors` is `counted`: then it is counted in the
- * one kept, whose degeneracy it adds to (2, as a rule), the atoms the
- * mirror image swaps kept with it (`SetEntry.mirror`) so that an average by
- * atom can still be made. Only of one stereoisomer - a chiral molecule's
- * mirror image is its enantiomer, never counted in - so each entry's must
- * be known, or nothing is done.
+ * between them - unless `mirrors` is `counted`: then the two are one, whose
+ * degeneracy is 2, the atoms the mirror image swaps kept with it
+ * (`SetEntry.mirror`) so that an average by atom can still be made. It is 2
+ * whether or not the mirror image is among those that came - a search comes
+ * upon it or not by chance, and the shares would hang on that - and 1 where
+ * a conformer lies over its own mirror image, by the one definition of the
+ * same conformer: butane's anti form 1, its gauche form 2. Where it did not
+ * come, the atoms it swaps are worked out from the one geometry
+ * (./mirrorImage). Only of one stereoisomer - a chiral molecule's mirror
+ * image is its enantiomer, never counted in - so each entry's must be
+ * known, or nothing is done. A count above one that an entry came with, its
+ * search's own (CREST's), holds its forms alike, mirror images among them,
+ * and stands, those of a mirror image that came apart added to it; one that
+ * an earlier step counted both in stands too, or is halved where the
+ * conformer has come to lie over its mirror image since.
  *
  * In a conformer set, those set aside are a part of their compound's
  * conformers (`partOf`); those kept, the compound as it came, its copies
@@ -818,9 +834,11 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
   //  each value of a property, saddle points are compared with saddle points, as the kinds above are kept apart)
   const notMinimum = energies && !by ? notAllMinima(entries) : null;
   if (notMinimum) return { ok: false, said: notMinimum };
-  const kept = new Map<SetEntry, { degeneracy: number; mirror?: number[] }>();
+  // (each kept: whether it lies over its own mirror image, and what that is of it (./mirrorImage) - and, where that came too, the atoms it swaps and how many forms it stood for)
+  // (and in how many ways it lies on itself, by the ways its compound's conformers are compared by: ./forms)
+  const kept = new Map<SetEntry, { itself?: boolean; image?: number[] | "another" | null; came?: { to: number[]; forms: number } }>();
+  const symmetry = new Map<SetEntry, Pick<SetEntry, "symmetryNumber">>();
   let done = 0;
-  let counted = 0;
   // (compounds with too many ways onto themselves to try, taken atom against atom: a duplicate of one could be missed - said)
   let capped = 0;
   // (entries with more bonds half made than are tried both ways, each bonded as its distances say: a duplicate of one could be missed - said)
@@ -834,7 +852,17 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
     const isSame = (k: SetEntry, e: SetEntry) => (where ? where.same(at.get(k)!, at.get(e)!) : same.same(k.xyz, e.xyz));
     // (the mirror image's atoms by its own numbers: the kept one's atom i plays in it the part of its atom to[i])
     const mirrorTo = (k: SetEntry, e: SetEntry) => (where ? where.mirrorOf(at.get(k)!, at.get(e)!) : (same.mirrorOf(k.xyz, e.xyz)?.to ?? null));
-    if (!where && same.capped && g.length > 1) capped++;
+    // (what a mirror image is asked by an entry's own atoms and bonds: a compound's for all of them, in each value of a property each its own)
+    const images = mirrors === "counted" && !by ? new MirrorImages(g[0], same) : null;
+    // (the stereoisomers whose mirror image is another: so for every conformer of each)
+    const chiral = new Set<string | null>();
+    const imageOf = (e: SetEntry) => {
+      if (chiral.has(stereoIdentity(e.stereo))) return "another" as const;
+      const image = (images ?? new MirrorImages(e, new Sameness(e.atoms, e.bonds, e.xyz))).to(e.xyz);
+      if (image === "another") chiral.add(stereoIdentity(e.stereo));
+      return image;
+    };
+    if (!where && same.capped && (g.length > 1 || mirrors === "counted")) capped++;
     const signatureOf = (e: SetEntry) => (where ? where.signature(at.get(e)!) : same.signature(e.xyz));
     const here: { e: SetEntry; sig: Float64Array }[] = [];
     let order: readonly SetEntry[] = energies ? [...g].sort((p, q) => p.energy! - q.energy!) : g;
@@ -874,33 +902,53 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
         continue;
       }
       if (mirrors === "counted") {
-        const twin = near.find((k) => !kept.get(k.e)!.mirror && stereoIdentity(k.e.stereo) === stereoIdentity(e.stereo) && mirrorTo(k.e, e));
+        // (the mirror image of one kept - or another copy of it: a search comes upon each as often as it does)
+        const twin = near.find((k) => kept.get(k.e)!.image !== "another" && stereoIdentity(k.e.stereo) === stereoIdentity(e.stereo) && mirrorTo(k.e, e));
         if (twin) {
           const k = kept.get(twin.e)!;
-          k.mirror = mirrorTo(twin.e, e)!;
-          k.degeneracy += e.degeneracy ?? 1;
-          counted++;
+          if (!k.itself) k.came ??= { to: mirrorTo(twin.e, e)!, forms: e.degeneracy ?? 1 };
           continue;
         }
-      }
+        // (one kept whose mirror image this is, and another stereoisomer: enantiomers, each)
+        for (const k of near) if (stereoIdentity(k.e.stereo) !== stereoIdentity(e.stereo) && mirrorTo(k.e, e)) for (const one of [k.e, e]) chiral.add(stereoIdentity(one.stereo));
+        const itself = mirrorTo(e, e) != null;
+        kept.set(e, itself ? { itself } : { image: imageOf(e) });
+      } else kept.set(e, {});
+      if (!by && holds === "conformers" && e.symmetryNumber == null && !e.countsFrom) symmetry.set(e, { symmetryNumber: same.ontoItself(e.xyz).length });
       here.push({ e, sig });
-      kept.set(e, { degeneracy: e.degeneracy ?? 1 });
     }
+    for (const { e } of here) if (chiral.has(stereoIdentity(e.stereo))) kept.set(e, { image: "another" });
     if (where && g.length > 1) {
       if (where.capped.size) capped++;
       opened += where.opened.size;
     }
   }
   // (in the order they came; counted in, each kept says how many it stands for - every one, so that Populations counts them)
+  // (and each conformer there once now, so that it may be weighed: workflow/copies - of a compound compared whole, not one whose
+  //  conformers have two values of the property, each compared with those of its own alone)
+  const values = new Map<number, Set<string | undefined>>();
+  if (by) for (const e of entries) values.set(e.compound, (values.get(e.compound) ?? new Set()).add(valueOf.get(e)));
   const keptOnes = entries.filter((e) => kept.has(e)).map((e) => {
-    const k = kept.get(e)!;
-    return mirrors === "counted" ? { ...e, degeneracy: k.degeneracy, ...(k.mirror ? { mirror: k.mirror } : {}) } : e;
+    const { mayHoldCopies: _copies, ...once } = e;
+    const asCameIn: SetEntry = e.mayHoldCopies && (values.get(e.compound)?.size ?? 1) === 1 ? once : e;
+    const one = symmetry.has(e) ? { ...asCameIn, ...symmetry.get(e) } : asCameIn;
+    if (mirrors !== "counted") return one;
+    const { itself, image, came } = kept.get(e)!;
+    const { mirror: was, ...alone } = one;
+    const forms = e.degeneracy ?? 1;
+    // (both counted in by an earlier step: as they were, or one now that the two have come to be one)
+    if (was) return itself ? { ...alone, degeneracy: Math.ceil(forms / 2) } : { ...one, degeneracy: forms };
+    if (came) return { ...one, degeneracy: forms + came.forms, mirror: came.to };
+    // (one form, not over its mirror image: that is another, as low - come upon or not)
+    if (Array.isArray(image) && forms === 1) return { ...one, degeneracy: 2, mirror: image };
+    return { ...one, degeneracy: forms };
   });
+  const counted = mirrors === "counted" ? keptOnes.filter((e) => e.mirror).length : 0;
   // (those alike, the copies taken out - in a conformer set, a part of its compound's conformers; in a compound set, copies of a
   // structure, of no search, as they came)
   const alike = entries.filter((e) => !kept.has(e));
   const twins = counted ? ` · ${counted} mirror image${counted === 1 ? "" : "s"} counted in (degeneracy 2)` : "";
-  const cap = `${capped ? ` \u00b7 ${cappedSaid(capped)}` : ""}${opened ? ` \u00b7 ${openSaid(opened)}` : ""}`;
+  const cap = `${capped ? ` \u00b7 ${cappedSaid(capped)}${mirrors === "counted" ? ", and a mirror image is counted in only where it was found" : ""}` : ""}${opened ? ` \u00b7 ${openSaid(opened)}` : ""}`;
   if (!by) {
     const aside = holds === "conformers" ? asPart(alike) : alike;
     return { ok: true, holds, kept: keptOnes, aside, said: `${keptOnes.length} of ${entries.length} kept${onesSaid(entries)}${twins}${cap}` };
@@ -961,20 +1009,20 @@ function levelsOf(g: readonly SetEntry[], levels?: ReadonlyMap<number, CalcLevel
 const atomsOf = (e: SetEntry) => e.atoms.map((a) => a.el).join(" ");
 /** An entry's atoms by what each is - element and isotope - in no order: what entries numbered each their own way are first grouped by. */
 const formulaOf = (e: SetEntry) => e.atoms.map((a) => `${a.isotope ?? ""}${a.el}`).sort().join(" ");
-const bondsOf = (e: SetEntry) => e.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}:${b.order}`).sort().join(" ");
+const bondsOf = (e: SetEntry) => e.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}:${orderSaid(b)}`).sort().join(" ");
 
 /**
  * Of `order` - entries of the same atoms in the same order - those kept,
  * each unlike every one kept before it: its RMSD after the best fit to
  * each above `most`. Each is laid over only those kept that could be
  * within `most` of it, by two bounds the RMSD is never below (its atoms
- * taken in their own order, rmsd.ts): the difference of their radii of
+ * taken in their own order, lib/chem/rigidFit): the difference of their radii of
  * gyration, and, atom by atom, of their distances from their middles - so
  * none alike is missed. Laid over every one kept, thousands of distinct
  * conformers took minutes. `measure` is the RMSD (counted, in a test).
  */
 export function keptApart(order: readonly SetEntry[], most: number, measure: (p: readonly number[], q: readonly number[]) => number = rmsd): SetEntry[] {
-  return drain(keptApartInTurns(order, most, measure, never));
+  return drained(keptApartInTurns(order, most, measure, never));
 }
 
 /** A turn that is never over: work done at once. */
@@ -1096,20 +1144,25 @@ export function notResults(entries: readonly SetEntry[], name: (k: number) => st
  * Of a part of a search's conformers (`partOf`), shares over those given,
  * and it says so: they are not the compound's populations.
  */
-function populations(entries: readonly SetEntry[], kelvin: number): Outcome3D {
+function populations(given: readonly SetEntry[], kelvin: number): Outcome3D {
+  let entries = given;
   // (at 0 K or below there are no shares to give: all would be 0/0, or the highest energy the most - and none at no number of kelvins, or infinitely many)
   if (!(kelvin > 0 && Number.isFinite(kelvin))) return { ok: false, said: "The temperature must be above 0 K" };
   const basis = basisOf(entries, kelvin);
   if (!basis.free && !entries.every(hasEnergy)) return NO_ENERGY;
-  // (a structure of several parts, each searched alone: one part varied at a time, the rest at their lowest - no compound's)
-  if (entries.some((e) => e.partsAlone)) return { ok: false, said: PARTS_ALONE_REFUSED };
+  // (a structure of several parts, each searched alone: one part varied at a time, the rest at their lowest - no compound's; or a
+  //  search's conformers, its copies among them, each of which would be weighed again)
+  const why = notWeighed(entries);
+  if (why) return { ok: false, said: why };
   // (a saddle point's energy weighed as a minimum's would be a population of nothing: refused, naming it)
   const saddle = notAllMinima(entries);
   if (saddle) return { ok: false, said: saddle };
+  entries = withSymmetry(entries);
   const shares = new Map<SetEntry, number>();
   for (const g of byCompound(entries)) {
-    // (each counted as many times as its conformer search found it alike, where it said: as a search's own populations count it)
-    const w = boltzmann(g.map((e) => basis.energy(e)!), kelvin, g.every((e) => e.degeneracy != null) ? g.map((e) => e.degeneracy!) : undefined);
+    // (each by how much it counts: its forms, its own symmetry, and that its energy has in it already - or as many times as its
+    //  conformer search found it alike, where it said: as a search's own populations count it)
+    const w = boltzmann(g.map((e) => basis.energy(e)!), kelvin, entryWeights(g, basis.held));
     g.forEach((e, i) => shares.set(e, w[i]));
   }
   const groups = byCompound(entries);
@@ -1123,11 +1176,11 @@ function populations(entries: readonly SetEntry[], kelvin: number): Outcome3D {
   return {
     ok: true,
     holds: "conformers",
-    kept: [...entries],
+    kept: weighedOnce(entries),
     aside: [],
     shares: entries.map((e) => shares.get(e)!),
     // (which energy they are of - free energies, or electronic ones and why not free: said, so that the one is never read as the other)
-    said: `${plural(groups.length, "compound")} at ${kelvin} K, from ${basis.words}${onesSaid(entries)}${over}`,
+    said: `${plural(groups.length, "compound")} at ${kelvin} K, from ${basis.words}${onesSaid(entries)}${over}${weighedSaid(entries, basis.held)}`,
   };
 }
 

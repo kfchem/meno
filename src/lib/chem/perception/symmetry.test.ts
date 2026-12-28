@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalRanks, canonicalWritten, symmetryClasses, symmetryOrbits, type SymmetryInput } from "./symmetry";
+import { canonicalRanks, canonicalWritten, classesWritten, symmetryClasses, symmetryOrbits, type SymmetryInput } from "./symmetry";
 import { symmetryOrbits as aromaticOrbits } from "../identity";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { shuffled, tiedCages } from "../../layout/testdata/shuffled";
@@ -36,6 +36,65 @@ const TARTARIC = "OC(=O)[C@H](O)[C@@H](O)C(=O)O";
 const MESO_TARTARIC = "OC(=O)[C@H](O)[C@H](O)C(=O)O";
 const MESO_DIOL = "C[C@H](O)C[C@H](O)C";
 const DIMETHYL = ["C[C@H]1CC[C@@H](C)CC1", "C[C@H]1CC[C@H](C)CC1"];
+
+describe("symmetry: what the refinement tells, written with no search (`classesWritten`)", () => {
+  const said = (g: SymmetryInput) => JSON.stringify(classesWritten(g));
+
+  it("is the same for every order of the atoms", () => {
+    for (const smiles of [TARTARIC, "C[C@H]1CC[C@@H](C)CC1", "F/C=C/C[C@H](O)Br", "C12C3C4C1C5C2C3C45"]) {
+      const g = fromSmiles(smiles);
+      expect([smiles, new Set([g, ...[1, 7919, 104729].map((seed) => shuffled(g, seed))].map(said)).size]).toEqual([smiles, 1]);
+    }
+  });
+
+  it("tells mirror images apart, cis from trans on a double bond and across a ring, a cage from another whose atoms are all alike to it", () => {
+    const pairs = [["F[C@H](Cl)Br", "F[C@@H](Cl)Br"], ["F/C=C/F", "F/C=C\\F"], DIMETHYL, [TARTARIC, MESO_TARTARIC], ["C12C3C4C1C5C2C3C45", "C12C3C1C4C2C5C3C45"]];
+    for (const [one, other] of pairs) expect([one, said(fromSmiles(one)) === said(fromSmiles(other))]).toEqual([one, false]);
+    // (across a ring by the texts with each atom taken for one of its own alone: neither centre's two ways round the ring are told apart else)
+    const [cis, trans] = DIMETHYL.map((s) => classesWritten(fromSmiles(s)));
+    expect(cis.whole).toBe(trans.whole);
+  });
+});
+
+describe("symmetry: an atom alike told by its first order (`alikeByFirst`)", () => {
+  const SEEDS = [1, 7919, 104729, 1299709];
+  const SOME = ["C1=CC=CC=C1", "C12C3C4C1C5C2C3C45", "C12C3C4C3C2C5C4C51", "CC(C)(C)C", TARTARIC, MESO_TARTARIC, "C1CCC2(CC1)CCCCC2", "CC(C)(C)C1=CC=C(C=C1)C(C)(C)C", "P(C1=CC=CC=C1)(C1=CC=CC=C1)C1=CC=CC=C1", "FC(F)(F)C(O)C(F)(F)F"];
+
+  it("finds the order a whole search finds, the text and the orbits with it", () => {
+    for (const smiles of SOME) {
+      for (const g of [fromSmiles(smiles), ...SEEDS.map((seed) => shuffled(fromSmiles(smiles), seed))]) {
+        const quick: SymmetryInput = { ...g, alikeByFirst: true };
+        const [whole, short] = [symmetryOrbits(g), symmetryOrbits(quick)];
+        expect([smiles, whole.complete, short.complete]).toEqual([smiles, true, true]);
+        expect([smiles, canonicalRanks(quick), short.orbit]).toEqual([smiles, canonicalRanks(g), whole.orbit]);
+      }
+    }
+  });
+
+  it("finishes where one by one the search runs out of steps, and writes one text for every order of the atoms", () => {
+    const g = fromSmiles("FC(F)(F)C(C(F)(F)F)(C(F)(F)F)C(F)(F)F");
+    expect(canonicalWritten(g).complete).toBe(false);
+    const texts = [g, ...SEEDS.map((seed) => shuffled(g, seed))].map((x) => canonicalWritten({ ...x, alikeByFirst: true }));
+    expect(texts.map((t) => t.complete)).toEqual(texts.map(() => true));
+    expect(new Set(texts.map((t) => t.text)).size).toBe(1);
+  });
+
+  it("finds in a drawing of several parts what the search part by part finds: two alike beside another, one text for every order of the atoms", () => {
+    const one = "FC(F)(F)C(C(F)(F)F)(C(F)(F)F)C(F)(F)F";
+    const g = fromSmiles([one, "CCO", one].join("."));
+    const drawings = [g, ...SEEDS.map((seed) => shuffled(g, seed))];
+    const texts = [...drawings, ...drawings.map((x): SymmetryInput => ({ ...x, alikeByFirst: true }))].map((x) => canonicalWritten(x));
+    expect(texts.map((t) => t.complete)).toEqual(texts.map(() => true));
+    expect(new Set(texts.map((t) => t.text)).size).toBe(1);
+    // (the two alike are one orbit atom for atom: their middle carbons, and none of ethanol's with them)
+    const { orbit, complete } = symmetryOrbits({ ...g, alikeByFirst: true });
+    expect([complete, orbit]).toEqual([true, symmetryOrbits(g).orbit]);
+    const middle = g.atoms.flatMap((a, i) => (a.el === "C" && g.bonds.filter((b) => b.a === i || b.b === i).length === 4 && g.bonds.every((b) => (b.a !== i && b.b !== i) || g.atoms[b.a === i ? b.b : b.a].el === "C") ? [i] : []));
+    expect(middle).toHaveLength(2);
+    expect(orbit.filter((o) => o === orbit[middle[0]])).toHaveLength(2);
+    expect(orbit[middle[1]]).toBe(orbit[middle[0]]);
+  });
+});
 
 describe("symmetry: orbits as drawn", () => {
   it("benzene, a Kekule structure: one orbit of six; cubane: one of eight", () => {

@@ -35,7 +35,7 @@ export type UpdatePhase =
   /** nothing newer */
   | "current"
   | "failed"
-  /** this Meno does not update itself: a development build, or one started for Office */
+  /** this Meno does not update itself: a development build, one made to be tried (0.1.99), or one started for Office */
   | "unavailable";
 
 export type UpdateState = {

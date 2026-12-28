@@ -7,9 +7,11 @@ How to make a picture of what is on the page, and how to render molecules in 3D 
 Choose what the picture should hold - ⌘A (Ctrl+A on Windows) chooses everything - and then:
 
 - Copy it (⌘C, or Ctrl+C) and paste it into Word, PowerPoint or another program ([Into Word and PowerPoint](drawing#office)).
-- Or right-click it, choose *Export…*, and choose *SVG picture* on the *Export* card and press *Export…*; Meno then asks where to save it ([Writing other formats](files#export)).
+- Or right-click it, choose *Export…*, choose *SVG picture*, *PNG picture* or *PDF* on the *Export* card, set its *Width* if it is for a journal's column, and press *Export…*; Meno then asks where to save it ([Writing other formats](files#export)).
 
-A drawing goes into these as lines. Molecules in 3D go in as a picture made of pixels, as the page shows them, never as lines: Settings, *Files*, *Copied pictures*, *Resolution* sets how sharp - *300 dpi*, *600 dpi* or *1200 dpi*.
+A drawing goes into these as lines. Molecules in 3D go in as a picture made of pixels, as the page shows them, never as lines: Settings, *Files*, *Copied pictures*, *Resolution* sets how sharp in a copy and an SVG - *300 dpi*, *600 dpi* or *1200 dpi*. In a PDF they are at 600 dpi. A PNG is pixels throughout, and has a *Resolution* of its own on the *Export* card.
+
+PDFs, text files, workflows and conversations do not go into a copied picture, nor do pictures on the page copied together with a drawing: Meno says which were left out. A picture copied alone goes as it is.
 
 ## What a render needs {#needs}
 
@@ -49,6 +51,19 @@ For a film, *Motion* holds:
 - *Once or Loop*, for a motion that can come back to where it began: *Once: eases in and comes to rest*, or *Loop: seamless, over and over*.
 - *Length*, in seconds. A film is never shorter than its motion can be followed in: the card says the shortest under it, as *At least 3 s*. A length shorter than that is raised to it, and the card says so, as *Raised to 3 s, the shortest*.
 - *Frames a second*: *24*, *30* or *60*.
+
+### Several motions, one after another {#several}
+
+Where the motions added can follow one another, *Moving* also offers *Several, one after another*: one film in which a molecule comes, is shown, becomes the next, and the last goes. A list opens under it, in the order the film plays.
+
+- Drag a molecule by the handle beside its name to put it elsewhere in the film, or press the up and down arrows on the handle. The cross takes it out of the film.
+- *Opens with*, on the first molecule, and *Closes with*, on the last, are how the film begins and ends. *Shows* is a motion that shows the molecule and leaves it as it was. Each may be *Nothing*.
+- *Every change* is how every molecule becomes the next. To have one differ, choose it beside its own molecule, under *Becomes*; *As every change* takes that back.
+- *Show one again* puts a molecule in once more, at the end of the list. Put it right after itself to show it by two motions.
+
+With *Loop: seamless, over and over*, the last molecule becomes the first again, and the film has no opening and no closing. The shortest length is that of all the motions together, as *At least 10 s for its 3 motions*. While nothing in the list moves, *Render* cannot be pressed.
+
+### Its file, and more motions {#quality}
 
 *A film's quality*, under *Render*, sets how large the file is. The *Film looks and motions* plugin, added in Settings, *Plugins*, brings more looks, motions and a *Studio* to the card while it is added.
 

@@ -7,7 +7,7 @@ import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import type { Atom, Bond, Model } from "../store/types";
 import { structuresOf } from "../workflow/entries";
 import { blocksOf } from "../chem/make3d";
-import { joinedAdded, joinedStructures, joinsSettled, partsOffered, separatedStructures } from "./joinedParts";
+import { freshJoined, joinedAdded, joinedStructures, joinsSettled, partsOffered, separatedStructures } from "./joinedParts";
 import { cleanUp } from "../chem/cleanUp";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { readWorkspace, workspaceText } from "./workspace";
@@ -83,7 +83,7 @@ describe("one structure of several parts", () => {
 
   it("brought in by a paste, joins nothing on the page: its number made fresh", () => {
     const m = joinedStructures(page(), [1, 5]);
-    const pasted = joinedAdded(m.atoms.filter((a) => a.joined != null), m.atoms);
+    const pasted = joinedAdded(m.atoms.filter((a) => a.joined != null), freshJoined(m.atoms));
     const here = m.atoms.find((a) => a.joined != null)!.joined!;
     expect(new Set(pasted.map((a) => a.joined)).size).toBe(1);
     expect(pasted[0].joined).not.toBe(here);
@@ -131,7 +131,7 @@ describe("one structure of several parts, joined again, pasted, offered, cleaned
 
   it("two of them pasted at once stay two: each its own fresh number", () => {
     const two = [...joinedStructures(page(), [1, 5]).atoms.filter((a) => a.id <= 5), ...joinedStructures(page(), [11, 5]).atoms.filter((a) => a.id >= 11).map((a) => ({ ...a, joined: 7 }))];
-    const pasted = joinedAdded(two, page().atoms);
+    const pasted = joinedAdded(two, freshJoined(page().atoms));
     expect(new Set(pasted.filter((a) => a.id <= 5).map((a) => a.joined)).size).toBe(1);
     expect(pasted.find((a) => a.id === 1)!.joined).not.toBe(pasted.find((a) => a.id === 11)!.joined);
   });

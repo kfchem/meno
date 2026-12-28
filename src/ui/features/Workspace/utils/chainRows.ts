@@ -5,7 +5,8 @@
  * the menu of atoms selected in it, of the residues those are of and - where
  * the entry has more than one - of their chains, each named in its row.
  */
-import { chainPartsShown, chainRuns, chainsShown, residuesAmong, type AtomsDrawn, type BioResidue, type ChainsChange, type LayerShown } from "../../../../lib/chem/biopolymer";
+import { chainPartsShown, chainRuns, chainsShown, residuesAmong, type AtomsDrawn, type ChainsChange, type LayerShown } from "../../../../lib/chem/biopolymer";
+import { residueSaid } from "../../../../lib/chem/entryParts";
 import type { ChoiceSet } from "../MenuChoice";
 import type { Molecule3D } from "../store/types";
 import { lookOf, type Look } from "./molecule3d";
@@ -30,8 +31,21 @@ const whichAtoms = (name: string, now: AtomsDrawn | null, bound: boolean, set: (
   options: (bound ? (["near", "shown", "hidden"] as const) : (["shown", "hidden"] as const)).map((which) => ({ name: ATOMS[which], on: now === which, pick: () => set(which) })),
 });
 
-/** A residue as its rows name it: its name and number. */
-const residueName = (r: BioResidue) => `${r.name} ${r.seq}${r.iCode}`;
+/** Chains as a row names them. */
+const chainsSaid = (chains: readonly string[]): string => (chains.length > 1 ? `${chains.length} chains` : chains[0] ? `chain ${chains[0]}` : "its chain");
+
+/**
+ * The chains whose ribbon can be given a colour on the menu of the atoms
+ * `among` an entry: those the atoms are of, where any of their ribbons is
+ * drawn - and the row's name. None, where there is none to colour.
+ */
+export function ribbonToColour(m: Pick<Molecule3D, "atoms" | "biopolymer" | "chainsDrawn" | "look">, ribbons: (look: Look) => boolean, among: readonly number[]): { name: string; chains: string[] } | null {
+  const bp = m.biopolymer;
+  if (!bp) return null;
+  const { residues, chains } = residuesAmong(bp, m.atoms, among);
+  if (!chains.length || chainPartsShown(bp, m.atoms, ribbons(lookOf(m)), m.chainsDrawn?.[lookOf(m)], chains, residues).ribbon === "hidden") return null;
+  return { name: `Ribbon colour of ${chainsSaid(chains)}…`, chains };
+}
 
 /**
  * The rows for a molecule in 3D: of all of it, or of the atoms `among` it.
@@ -62,8 +76,8 @@ export function chainRows(
   if (!residues.length) return [];
   const now = chainPartsShown(bp, m.atoms, ribbons(look), said, chains, residues);
   const several = new Set(runs.map((r) => bp.residues[r.residues[0]].chain)).size > 1;
-  const ofResidues = residues.length === 1 ? residueName(bp.residues[residues[0]]) : `${residues.length} residues`;
-  const ofChains = chains.length > 1 ? `${chains.length} chains` : chains[0] ? `chain ${chains[0]}` : "its chain";
+  const ofResidues = residues.length === 1 ? residueSaid(bp.residues[residues[0]]) : `${residues.length} residues`;
+  const ofChains = chainsSaid(chains);
   return [
     shownOrNot(`Atoms of ${ofResidues}`, now.residues, (on) => set({ residues, atoms: on })),
     ...(several

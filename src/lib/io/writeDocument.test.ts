@@ -3,9 +3,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const sent = vi.hoisted(() => [] as { cmd: string; body: unknown; headers: Record<string, string> }[]);
+const during = vi.hoisted(() => ({ look: () => {} }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (cmd: string, body: unknown, options?: { headers?: Record<string, string> }) => {
     sent.push({ cmd, body, headers: options?.headers ?? {} });
+    during.look();
     // (where the file there was kept, as the app gives it back: only where asked)
     // (and the file as it now is, in its place)
     if (cmd !== "write_document") return null;
@@ -14,6 +16,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 const { writeAppFile, writeDocument, writeDocumentNow } = await import("./writeDocument");
+const { namesBeingWritten } = await import("../doc/beingWritten");
 
 describe("a document written where the chemist chose", () => {
   it("goes to Meno's writer as its bytes, text as UTF-8, the path named apart", async () => {
@@ -34,6 +37,16 @@ describe("a document written where the chemist chose", () => {
     expect(await writeDocument("/w/a.meno", new Uint8Array([0x50, 0x4b]))).toBeNull();
     expect(await writeDocument("/w/a.meno", new Uint8Array([0x50, 0x4b]), true)).toBe("/w/a.meno.bak");
     expect(sent.map((s) => s.headers["keep-old"])).toEqual([undefined, "1"]);
+  });
+
+  it("is known to be written while it is, by its name - a file of Meno's own is not", async () => {
+    const seen: (readonly string[])[] = [];
+    during.look = () => void seen.push(namesBeingWritten());
+    await writeDocument("C:\\w\\figure.png", new Uint8Array([1]));
+    await writeAppFile("settings.json", "{}");
+    during.look = () => {};
+    expect(seen).toEqual([["figure.png"], []]);
+    expect(namesBeingWritten()).toEqual([]);
   });
 
   it("says the file as Meno found it in its place, once written", async () => {

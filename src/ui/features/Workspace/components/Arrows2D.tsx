@@ -4,13 +4,19 @@ import { pageLength, reachAt } from "../utils/pageScale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { arrowEnds, arrowPoints, reshapedArrow } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, reshapedArrow } from "../../../../lib/chem/reactionScheme";
+import { armTaken, arrowLines, headBetween, headBy, headGrown, headsOf, headTaken, laid, leaveTaken, lineTaken, tailTaken, wordsHead, type ArrowPlace } from "../../../../lib/chem/arrowBranches";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { arrowPath, cornerAt, halvesOf, levelCorner, type ArrowCorner, type ArrowHalves } from "../../../../lib/chem/reactionArrow";
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
+import type { ArrowHeld } from "../document";
+import { selectedAmong } from "../store/slices/selectionSlice";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
+import { pressOnEmpty, type EmptyPress } from "../utils/clickCount";
+import { placeOver } from "../utils/stepPutIn";
+import { headAimed } from "../utils/wordsTyped";
 import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { strokeTriangles } from "../../../../lib/chem/shapes";
@@ -19,12 +25,17 @@ import { holdOrMove, watchHold } from "../utils/holdPress";
 import { pressMovedUnder } from "./viewGoal";
 import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
+import ArrowsLeaving2D from "./ArrowsLeaving2D";
 import ReactionArrow2D from "./ReactionArrow2D";
+import { useWayWith } from "./wayWith";
 import { useConversationLit } from "./conversationLit";
-import { useDrawnArrows, wordsKeptBy } from "./drawnArrows";
+import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
 import { TAU, follow } from "../../../theme/motion";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
+import { drawnBack } from "../utils/arrowsClear";
 import { glidden, poseOf, type Pose } from "../utils/arrowGlide";
+import { ThingGroup } from "../presenting/AwayGroup";
 
 /** An end handle's radius on the page, in page pixels; and how far round it a press takes it, as a share of that radius on the screen at the page's own scale. */
 const HANDLE_PX = 6;
@@ -37,6 +48,8 @@ const LEVEL_NEAR = 0.3;
 const MIN_LENGTH = 0.5;
 /** How near the line between its neighbours a corner let go is taken away, in bonds: the line straight again. */
 const STRAIGHT = 0.08;
+/** From how much of its full look a handle counts as seen. */
+const SEEN = 0.8;
 /** A handle in the middle of a stretch, to turn the line there: as large as an end's, by this share. */
 const MID_SHARE = 0.7;
 /** The light round an arrow selected: how far it reaches either side of its line on the page, in page pixels, and how strong it is - as a shape's (Shapes2D). */
@@ -51,22 +64,29 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
  * right-click's menu is for. That one shows a handle at either end:
  * dragged, the end goes where the pointer goes, the other staying put - its
  * direction in steps of 15 degrees, as a bond's, until the pointer pauses,
- * and then freely. It shows a handle at each corner its line turns at, and
+ * and then freely; of one that turns, only the arm that ends there goes,
+ * its corners where they are. It shows a handle at each corner its line turns at, and
  * a smaller one in the middle of each stretch: one dragged moves its
  * corner, or makes one there - level or plumb with the corners or ends
  * beside it, an L, until the pointer pauses, and then freely; a corner
  * let go in line with the corners or ends beside it is taken away, the line straight there again. While an
  * end or a corner is dragged, the arrow is drawn going over to each place
  * it snaps to, as a bond moved is, rather than jumping there. Each is
- * drawn as long as the words over it and under it need, if they need more
- * than it was made (drawnArrows), growing and shrinking to that about its
- * middle as they are written. An equilibrium given a longer line has the
+ * drawn as long as its words as far as there is room: words too long for it even so go into lines
+ * (utils/arrowWords). An equilibrium given a longer line has the
  * other drawn in to its length, and out again.
+ *
+ * An arrow with several heads, by branches of its line (lib/chem/
+ * arrowBranches), shows a handle at each head, at each branch's corners and
+ * at where each branch leaves the line, slid along it: one head dragged, or
+ * the tail, the others stay where they are. A head given it grows out of its
+ * line, and one taken away is drawn back into it.
  */
 export default function Arrows2D() {
-  const arrows = useDrawnArrows();
   // (the words' sizes, as they are drawn: whether they are still within an arrow's reach where it is put)
   const { opts } = useDrawnLayout();
+  const wayWith = useWayWith();
+  const arrows = useArrowsAsLaid(opts);
   const madeArrows = useEditor((s) => s.arrows);
   const hoveredArrow = useEditor((s) => s.hoveredArrow);
   const selArrows = useEditor((s) => s.selArrows);
@@ -74,6 +94,7 @@ export default function Arrows2D() {
   const litArrows = useConversationLit().arrows;
   // (one being drawn from Quick Add, as it will be made)
   const draft = useEditor((s) => s.arrowDraft);
+  const leaving = useEditor((s) => s.leaving);
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const canvas = gl.domElement as HTMLCanvasElement;
@@ -101,6 +122,9 @@ export default function Arrows2D() {
   const glides = useRef(new Map<number, Pose>());
   // how long each equilibrium's two lines are drawn, going over to what its form says
   const shownHalves = useRef(new Map<number, ArrowHalves>());
+  // how an arrow with several heads was last drawn, and what it goes over to while a head of it comes or goes (its branch still there, drawn in)
+  const lastDrawn = useRef(new Map<number, { made: (typeof madeArrows)[number]; drawn: (typeof madeArrows)[number] }>());
+  const goesTo = useRef(new Map<number, Pose>());
   const lastMade = useRef(new Map<number, (typeof madeArrows)[number]>());
   const [, setFrame] = useState(0);
   // (a length to go over to: frames, for it to go there)
@@ -132,15 +156,23 @@ export default function Arrows2D() {
     for (const a of arrows) {
       const was = glides.current.get(a.id);
       if (!was) continue;
-      const next = glidden(was, a, d);
+      const goes = goesTo.current.get(a.id);
+      // (a head coming or going, a frame's share at a time however long the first took: it is seen to grow from the line, or to go back into it)
+      const next = glidden(was, goes ?? a, goes ? Math.min(d, 1 / 60) : d);
       if (next) {
         glides.current.set(a.id, next);
+        moving = true;
+      } else if (goesTo.current.delete(a.id)) {
+        // (the head come, or gone: the arrow as it is)
+        glides.current.delete(a.id);
         moving = true;
       } else if (reshaping !== a.id) glides.current.delete(a.id);
       else glides.current.set(a.id, poseOf(a));
     }
     for (const a of arrows) {
-      const to = hoveredArrow === a.id || reshaping === a.id ? 1 : 0;
+      // (none while a head comes or goes: they grow in once it is there)
+      // (nor of one selected among others: a press on it is the selection's)
+      const to = (reshaping === a.id || (hoveredArrow === a.id && !selectedAmong(store.getState(), "arrow", a.id))) && !goesTo.current.has(a.id) ? 1 : 0;
       const was = handleLevel.current.get(a.id) ?? 0;
       if (was === to) continue;
       const n = follow(was, to, d, TAU.quick);
@@ -170,12 +202,36 @@ export default function Arrows2D() {
     }
   });
 
+  /** Arrow `id` selected by a click at `ev`: which of its heads its line was clicked by, for words typed for it with the pointer elsewhere (utils/wordsTyped `headAimed`). */
+  const headClicked = (id: number, ev: Pointerish) => {
+    const a = arrows.find((x) => x.id === id);
+    store.setState({ clickedHead: a ? { arrow: id, head: headBy(a, toWorld(ev.clientX, ev.clientY)) } : null });
+  };
+  // (the last click on an arrow, where and when: a second there soon after it opens Quick Add, as two on empty space do)
+  const clicked = useRef<(EmptyPress & { id: number; count: number }) | null>(null);
+  /** A click on arrow `id`, pressed at `ev` when it was `t`: the second of two, Quick Add opened there, words typed in it the arrow's (docs/EDITOR-2D.md, *Words typed in the field*). */
+  const clickedOn = (id: number, ev: Pointerish, t: number) => {
+    const press = { t, x: ev.clientX, y: ev.clientY };
+    const count = pressOnEmpty(clicked.current?.id === id ? clicked.current : null, press, DOUBLE_CLICK_MS);
+    clicked.current = { ...press, id, count };
+    if (count !== 2 || pressMovedUnder(camera)) return;
+    const st = store.getState();
+    const r = canvas.getBoundingClientRect();
+    const at = toWorld(ev.clientX, ev.clientY);
+    st.setQuickAdd({ at, x: ev.clientX - r.left, y: ev.clientY - r.top, within: { width: r.width, height: r.height }, arrow: id, head: headAimed(st, id, at), ...(placeOver(st, at)?.arrow.id === id ? { over: at } : {}) });
+  };
+
   /**
    * A press on the arrow: dragged, it follows the pointer, as one step - or,
    * carried by a selection with more, all of that goes; a click selects it
-   * alone; Ctrl, or ⌘, and a click adds it to the selection or takes it out.
+   * alone, and a second click there soon after it opens Quick Add
+   * (`clickedOn`); Ctrl, or ⌘, and a click adds it to the selection or takes it out.
+   *
+   * On one of its handles (`grip`) the drag is the handle's, from the move
+   * that made the press one: all else of the press - a click, one with Ctrl,
+   * a long press - is the arrow's there too, as anywhere on its line.
    */
-  const startMove = (id: number, e: { stopPropagation: () => void }) => {
+  const startMove = (id: number, e: { stopPropagation: () => void }, grip?: (first: PointerEvent) => void) => {
     const ev = native(e);
     // a right press is the menu's, or the view's to move
     if ((ev.button ?? 0) !== 0) return;
@@ -188,20 +244,24 @@ export default function Arrows2D() {
     //  or of a copy with the copy key: utils/pressKeys, utils/dragCopy. Shift needs none of it: its own drag keeps one axis)
     if (waitsToSee(ev, IS_MAC, false)) {
       pressWithKeys(store, toWorld, ev, { kind: "arrow", id }, {
+        grip,
         click: (kind) => {
           const sk = store.getState();
           if (kind === "toggle") sk.toggleArrowSel(id);
           else if (!carriedWithMore(store, "arrow", id)) {
             sk.clearSel();
             sk.selectArrows([id]);
+            headClicked(id, ev);
           }
           sk.suppressDoubleClick(DOUBLE_CLICK_MS);
         },
       });
       return;
     }
-    const a = st.arrows.find((x) => x.id === id);
+    // (from where it is drawn: gone from its words, it is as long as they had it - utils/wordsStand)
+    const a = arrows.find((x) => x.id === id);
     if (!a) return;
+    const pressed = performance.now();
     st.beginPanHold(ev.pointerId ?? null);
     const from = { x: ev.clientX, y: ev.clientY };
     if (carriedWithMore(store, "arrow", id)) {
@@ -212,15 +272,15 @@ export default function Arrows2D() {
       };
       // (dragged, the selection goes; held still, the arrow with its words taken - or the selection kept, all of that in it:
       //  utils/holdPress)
-      holdOrMove(store, toWorld, ev, { kind: "arrow", id }, { moved: (m) => dragSelection(store, toWorld, from, ended, { first: m }), click: ended }, { still: () => !pressMovedUnder(camera) });
+      holdOrMove(store, toWorld, ev, { kind: "arrow", id }, { moved: (m) => (grip ? grip(m) : dragSelection(store, toWorld, from, ended, { first: m })), click: (u) => (ended(u), clickedOn(id, ev, pressed)) }, { still: () => !pressMovedUnder(camera) });
       return;
     }
     const p = toWorld(ev.clientX, ev.clientY);
     const off = { x: a.x - p.x, y: a.y - p.y };
     const gesture = `move-${performance.now()}`;
     let moved = false;
-    // (it goes alone, its words left where they stand: let go of it as it moves - so that it is not drawn out to them -
-    // and over it again where it is put within their reach. Both go when both are selected: dragSelection, above)
+    // (it goes alone, as long as it is, its words left as they stand: let go of it as it moves, and over it again where it is put
+    // within their reach. Both go when both are selected: dragSelection, above)
     const words = st.captions.filter((c) => c.arrow === id).map((c) => c.id);
     const letGo = new Map(words.map((w) => [w, null]));
     // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*; its own box is what moves, so a click still selects it alone)
@@ -233,6 +293,11 @@ export default function Arrows2D() {
     let last: PointerEvent | null = null;
     const onMove = (m: PointerEvent) => {
       if (!moved && Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) < MOV_PX) return;
+      if (grip) {
+        quit();
+        guide.end();
+        return grip(m);
+      }
       moved = true;
       stopHold();
       last = m;
@@ -278,7 +343,9 @@ export default function Arrows2D() {
       if (!moved) {
         s.clearSel();
         s.selectArrows([id]);
+        headClicked(id, ev);
         s.suppressDoubleClick(DOUBLE_CLICK_MS);
+        clickedOn(id, ev, pressed);
       }
     };
     // (held still, it with its words taken, and dragged from there with them - utils/holdPress: none with a key held)
@@ -301,59 +368,72 @@ export default function Arrows2D() {
     window.addEventListener("keyup", onKey, true);
   };
 
-  /**
-   * A press on one of an arrow's handles held still: the arrow with its words
-   * taken, as a long press on the arrow itself takes them, and dragged from
-   * there with them (utils/holdPress) - the handle's own gesture let go
-   * (`quit`) and what it did under the press taken back, as if never made.
-   * Moved past a click's wobble first, the handle's own: no hold. None with a
-   * key held. Returns the end of the watching.
-   */
-  const heldOnHandle = (id: number, ev: Pointerish, gesture: string, quit: () => void): (() => void) => {
-    const onFar = (m: PointerEvent) => {
-      if (Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) < MOV_PX) return;
-      end();
-    };
-    const stop = watchHold(
-      store,
-      toWorld,
-      ev,
-      { kind: "arrow", id },
-      () => {
-        end();
-        quit();
-        store.getState().dropGesture(`arrow:${id}:${gesture}`);
-        return true;
-      },
-      { still: () => !pressMovedUnder(camera) },
-    );
-    const end = () => {
-      stop();
-      window.removeEventListener("pointermove", onFar);
-    };
-    window.addEventListener("pointermove", onFar);
-    return end;
+  /** Which of its heads each of an arrow's words goes by as it is taken hold of, by id (null, the shaft's), as it lies: kept to while it is dragged, whatever its lines pass over. None for an arrow with one head. */
+  const wordsByHead = (a: (typeof madeArrows)[number]) =>
+    headsOf(a) > 1 ? new Map(store.getState().captions.filter((c) => c.arrow === a.id).map((c) => [c.id, wordsHead(a, c)])) : undefined;
+
+  /** An arrow as it is taken hold of, and its words as they are kept: from where they go as it is dragged (document `updateArrow`). */
+  const heldAs = (id: number): ArrowHeld | undefined => {
+    const st = store.getState();
+    const arrow = st.arrows.find((x) => x.id === id);
+    return arrow && { arrow, words: st.captions.filter((c) => c.arrow === id) };
   };
 
-  /** A press on an end's handle: that end follows the pointer, the other stays. */
-  const startReshape = (id: number, end: "head" | "tail", e: { stopPropagation: () => void }) => {
-    const ev = native(e);
-    if ((ev.button ?? 0) !== 0) return;
-    e.stopPropagation();
+  /** A handle of an arrow with several heads, or an end of one that turns, dragged, from the move that made the press one (`first`): what `taken` gives for the pointer follows it, as one step, until a pause by the snaps, and then freely - all else of the arrow staying where it is. */
+  const startTaking = (id: number, first: PointerEvent, taken: (a: (typeof madeArrows)[number], p: { x: number; y: number }, free: boolean) => Omit<ArrowPlace, "branches"> & Partial<ArrowPlace>) => {
+    // (the arrow as it is drawn when it is taken hold of: each place of the pointer gives it from there)
+    const a = arrows.find((x) => x.id === id);
+    if (!a) return;
+    const words = wordsByHead(a);
+    const held = heldAs(id);
+    const gesture = `reshape-${performance.now()}`;
+    let free = false;
+    let pause: number | null = null;
+    let last = toWorld(first.clientX, first.clientY);
+    goesTo.current.delete(id);
+    glides.current.set(id, poseOf(a));
+    setReshaping(id);
+    store.getState().beginPanHold(first.pointerId ?? null);
+    const apply = () => store.getState().updateArrow(id, taken(a, last, free), gesture, words, held);
+    const onMove = (m: PointerEvent) => {
+      last = toWorld(m.clientX, m.clientY);
+      apply();
+      // (a pause lets go of the snaps, as an arrow's end does)
+      if (pause != null) window.clearTimeout(pause);
+      pause = window.setTimeout(() => {
+        free = true;
+        apply();
+      }, FREE_MS);
+    };
+    const onUp = (u: PointerEvent) => {
+      if (pause != null) window.clearTimeout(pause);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp, true);
+      setReshaping(null);
+      store.getState().endPanHold(u.pointerId);
+    };
+    onMove(first);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp, true);
+  };
+  const how = (free: boolean) => ({ near: LEVEL_NEAR * NOMINAL_BOND_LENGTH, shortest: MIN_LENGTH * NOMINAL_BOND_LENGTH, free });
+
+  /** An end's handle dragged, from the move `first`: that end follows the pointer, the other stays. */
+  const startReshape = (id: number, end: "head" | "tail", first: PointerEvent) => {
     const made = store.getState().arrows.find((x) => x.id === id);
     const a = arrows.find((x) => x.id === id);
     if (!made || !a) return;
     const { from, to } = arrowEnds(a);
     const fixed = end === "head" ? from : to;
-    // (no shorter than its words need: the end held stays where it is)
+    // (no shorter than its words draw it out to: the end held stays where it is)
     const least = Math.max(MIN_LENGTH * NOMINAL_BOND_LENGTH, a.length > made.length ? a.length : 0);
     const gesture = `reshape-${performance.now()}`;
     let free = false;
     let pause: number | null = null;
-    let last = toWorld(ev.clientX, ev.clientY);
+    let last = toWorld(first.clientX, first.clientY);
     glides.current.set(id, poseOf(a));
     setReshaping(id);
-    store.getState().beginPanHold(ev.pointerId ?? null);
+    store.getState().beginPanHold(first.pointerId ?? null);
     const apply = () => {
       const shape = reshapedArrow(end, fixed, last, {
         step: free ? undefined : (SNAP_STEP * Math.PI) / 180,
@@ -371,30 +451,45 @@ export default function Arrows2D() {
         apply();
       }, FREE_MS);
     };
-    const quit = () => {
-      stopHold();
+    const onUp = (u: PointerEvent) => {
       if (pause != null) window.clearTimeout(pause);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
       setReshaping(null);
-    };
-    const onUp = (u: PointerEvent) => {
-      quit();
       store.getState().endPanHold(u.pointerId);
     };
-    // (held still on it, the arrow with its words taken, as on the arrow itself - what a tremor did to its end taken back)
-    const stopHold = heldOnHandle(id, ev, gesture, quit);
+    onMove(first);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
   };
 
-  /** A press on a corner's handle, or on a stretch's middle (`insert`): that corner follows the pointer, as one step - taken away, let go in line with its neighbours. */
-  const startCorner = (id: number, index: number, insert: boolean, e: { stopPropagation: () => void }) => {
-    const ev = native(e);
-    if ((ev.button ?? 0) !== 0) return;
-    e.stopPropagation();
+  /** `startReshape` - or, of an arrow that turns, the arm that end is of alone: its corners stay where they are. */
+  const startEnd = (id: number, end: "head" | "tail", first: PointerEvent) =>
+    arrows.find((x) => x.id === id)?.corners?.length
+      ? startTaking(id, first, (a, p, free) => {
+          const { branches: _none, ...place } = armTaken(a, end, p, how(free));
+          return place;
+        })
+      : startReshape(id, end, first);
+
+  /** `startCorner`, on an arrow with several heads: a corner of its line (`head` 0) or of the branch to `head`. */
+  const startCornerOf = (id: number, head: number, index: number, insert: boolean, first: PointerEvent) =>
+    startTaking(id, first, (a, p, free) => {
+      const { line, branches } = arrowLines(a);
+      const pts = head === 0 ? line : branches[head - 1];
+      const [before, after] = [pts[index], pts[insert ? index + 1 : index + 2]];
+      const at = free ? p : levelCorner(before, after, p, LEVEL_NEAR * NOMINAL_BOND_LENGTH);
+      const len = Math.hypot(after.x - before.x, after.y - before.y);
+      const off = len > 0 ? Math.abs((at.x - before.x) * (after.y - before.y) - (at.y - before.y) * (after.x - before.x)) / len : 0;
+      // (in line with what is either side of it: no corner)
+      return lineTaken(a, head, [...pts.slice(0, index + 1), ...(off < STRAIGHT * NOMINAL_BOND_LENGTH ? [] : [at]), ...pts.slice(insert ? index + 1 : index + 2)]);
+    });
+
+  /** A corner's handle dragged, or a stretch's middle (`insert`), from the move `first`: that corner follows the pointer, as one step - taken away, let go in line with its neighbours. */
+  const startCorner = (id: number, index: number, insert: boolean, first: PointerEvent) => {
     const a = arrows.find((x) => x.id === id);
     if (!a) return;
+    const held = heldAs(id);
     // (the arrow as it is drawn: its corners are shares of how far its point is from its tail)
     const { from, to } = arrowEnds(a);
     let corners: ArrowCorner[] = [...(a.corners ?? [])];
@@ -403,17 +498,16 @@ export default function Arrows2D() {
     // (where the corner goes for the pointer: level or plumb with what is either side of it where near, until a pause lets it go)
     let free = false;
     let pause: number | null = null;
-    let last = toWorld(ev.clientX, ev.clientY);
+    let last = toWorld(first.clientX, first.clientY);
     const apply = () => {
       const pts = arrowPath(from, to, corners);
       const at = free ? last : levelCorner(pts[index], pts[index + 2], last, LEVEL_NEAR * NOMINAL_BOND_LENGTH);
       corners = corners.map((c, i) => (i === index ? cornerAt(from, to, at) : c));
-      store.getState().updateArrow(id, { corners }, gesture);
+      store.getState().updateArrow(id, { corners }, gesture, undefined, held);
     };
     if (insert) corners.splice(index, 0, cornerAt(from, to, last));
-    apply();
     setReshaping(id);
-    store.getState().beginPanHold(ev.pointerId ?? null);
+    store.getState().beginPanHold(first.pointerId ?? null);
     const onMove = (m: PointerEvent) => {
       last = toWorld(m.clientX, m.clientY);
       apply();
@@ -424,7 +518,6 @@ export default function Arrows2D() {
       }, FREE_MS);
     };
     const onUp = (u: PointerEvent) => {
-      stopHold();
       if (pause != null) window.clearTimeout(pause);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
@@ -437,17 +530,10 @@ export default function Arrows2D() {
       const off = len > 0 ? Math.abs((c.x - p.x) * (q.y - p.y) - (c.y - p.y) * (q.x - p.x)) / len : Math.hypot(c.x - p.x, c.y - p.y);
       if (off < STRAIGHT * NOMINAL_BOND_LENGTH) {
         corners = corners.filter((_, i) => i !== index);
-        store.getState().updateArrow(id, { corners: corners.length ? corners : undefined }, gesture);
+        store.getState().updateArrow(id, { corners: corners.length ? corners : undefined }, gesture, undefined, held);
       }
     };
-    // (held still on it, the arrow with its words taken, as on the arrow itself - the corner the press put in taken back)
-    const stopHold = heldOnHandle(id, ev, gesture, () => {
-      stopHold();
-      if (pause != null) window.clearTimeout(pause);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp, true);
-      setReshaping(null);
-    });
+    onMove(first);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
   };
@@ -460,6 +546,8 @@ export default function Arrows2D() {
   for (const id of [...shownLength.current.keys()]) if (!seen.has(id)) shownLength.current.delete(id);
   for (const id of [...lastMade.current.keys()]) if (!seen.has(id)) lastMade.current.delete(id);
   for (const id of [...glides.current.keys()]) if (!seen.has(id)) glides.current.delete(id);
+  for (const id of [...lastDrawn.current.keys()]) if (!seen.has(id) && !leaving.some((l) => l.arrows?.some((a) => a.id === id))) lastDrawn.current.delete(id);
+  for (const id of [...goesTo.current.keys()]) if (!seen.has(id)) goesTo.current.delete(id);
   // (one that comes to be an equilibrium, or is first seen, as its form says at once)
   const equilibria = new Set(arrows.filter((a) => a.kind === "equilibrium").map((a) => a.id));
   for (const id of [...shownHalves.current.keys()]) if (!equilibria.has(id)) shownHalves.current.delete(id);
@@ -467,29 +555,57 @@ export default function Arrows2D() {
   for (const made of madeArrows) {
     const was = lastMade.current.get(made.id);
     const moved = !was || was.x !== made.x || was.y !== made.y || was.angle !== made.angle || was.length !== made.length;
+    // (made another length, by an end dragged or an undo: as long as that at once; taken elsewhere, away from its words or a neighbour, it eases as they go or come)
+    const remade = !was || was.angle !== made.angle || was.length !== made.length;
     lastMade.current.set(made.id, made);
     const drawn = arrows.find((a) => a.id === made.id);
-    if (drawn && (moved || !shownLength.current.has(made.id))) shownLength.current.set(made.id, drawn.length);
+    // (with several heads: one come or gone grows out of its line or is drawn back into it, and what its words need is gone over to, the arrow itself staying where it is)
+    const before = lastDrawn.current.get(made.id);
+    if (drawn && before && before.drawn !== drawn && (headsOf(made) > 1 || headsOf(before.made) > 1) && reshaping !== made.id) {
+      const from = glides.current.get(made.id) ?? before.drawn;
+      const change = before.made === made ? null : headBetween(before.made, made);
+      if (change) {
+        const grown = headGrown(change.more ? drawn : before.drawn, change.head);
+        glides.current.set(made.id, change.more ? grown.without : grown.whole);
+        goesTo.current.set(made.id, change.more ? grown.whole : grown.without);
+        handleLevel.current.delete(made.id);
+      } else if (!moved && !goesTo.current.has(made.id) && !glides.current.has(made.id) && JSON.stringify(arrowLines(before.drawn)) !== JSON.stringify(arrowLines(drawn))) glides.current.set(made.id, poseOf(from));
+    }
+    // (drawn back off a structure a Clean up laid out, or that undone: gone over to, as the structure goes)
+    if (drawn && before && was && was !== made && drawnBack(was, made)) glides.current.set(made.id, poseOf(glides.current.get(made.id) ?? before.drawn));
+    if (drawn) lastDrawn.current.set(made.id, { made, drawn });
+    if (drawn && (remade || !shownLength.current.has(made.id))) shownLength.current.set(made.id, drawn.length);
   }
   return (
     <group>
+      <ArrowsLeaving2D last={(a) => lastDrawn.current.get(a.id)?.drawn ?? a} />
       {draft && <ReactionArrow2D x1={draft.from.x} y1={draft.from.y} x2={draft.to.x} y2={draft.to.y} z={0.02} />}
       {arrows.map((made) => {
-        const a = { ...made, length: shownLength.current.get(made.id) ?? made.length, ...glides.current.get(made.id) };
+        const glide = glides.current.get(made.id);
+        const several = headsOf(made) > 1 || (glide?.branches?.length ?? 0) > 0;
+        // (with several heads, as its lines are drawn: its length alone is not how it grows)
+        const a = several ? (glide ? laid(made, { corners: undefined, branches: undefined, ...glide }) : made) : { ...made, length: shownLength.current.get(made.id) ?? made.length, ...glide };
         const { from, to } = arrowEnds(a);
-        const pts = arrowPoints(a);
+        const { line: pts, branches } = arrowLines(a);
+        const lines = [pts, ...branches];
+        // (one put down with a structure, coming into view as that does)
+        const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
         const level = handleLevel.current.get(a.id) ?? 0;
         const shown = level > 0;
-        const handle = (key: string, at: { x: number; y: number }, press: (e: { stopPropagation: () => void }) => void, share = 1) => (
+        const handle = (key: string, at: { x: number; y: number }, drag: (first: PointerEvent) => void, share = 1) => (
           <group
             key={key}
             ref={(g) => {
               if (g) handles.current.push(g);
             }}
             userData={{ level: level * share }}
-            // (over the stretches' wider hit areas: a press on a handle is the handle's)
+            // (over the stretches' wider hit areas: a drag of a handle is the handle's)
             position={[at.x, at.y, 0.03]}
-            onPointerDown={press}
+            // (its drag alone is the handle's, all else of the press the arrow's: `startMove` - and a stretch's middle's only once it is
+            //  seen: until then the drag is the arrow's too)
+            onPointerDown={(e) => {
+              if (!key.startsWith("mid-") || (handleLevel.current.get(a.id) ?? 0) >= SEEN) startMove(a.id, e, drag);
+            }}
           >
             {/* (what a press takes, wider than what is seen: the hand's reach on the screen) */}
             <mesh userData={{ hit: true }}>
@@ -507,38 +623,66 @@ export default function Arrows2D() {
           </group>
         );
         return (
+          <ThingGroup key={a.id} thing={`arrow:${a.id}`}>
           <group
-            key={a.id}
-            position={[0, 0, 0.02]}
-            // (the arrow under the pointer is the one a right-click's menu is for)
-            onPointerOver={() => store.getState().setHoveredArrow(a.id)}
+            position={[way?.at.x ?? 0, way?.at.y ?? 0, 0.02]}
+            scale={way ? [way.size, way.size, 1] : 1}
+            userData={atLevel(a.level)}
+            // (the arrow under the pointer is the one a right-click's menu is for - and, of several heads, the one whose own line it is)
+            onPointerOver={(e) => store.getState().setHoveredArrow(a.id, several ? headBy(made, toWorld(e.nativeEvent.clientX, e.nativeEvent.clientY)) : null)}
+            onPointerMove={several ? (e) => store.getState().setHoveredArrow(a.id, headBy(made, toWorld(e.nativeEvent.clientX, e.nativeEvent.clientY))) : undefined}
             onPointerOut={() => store.getState().setHoveredArrow(null)}
             onPointerDown={(e) => startMove(a.id, e)}
           >
-            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} halves={shownHalves.current.get(a.id)} />
-            <ArrowLight points={pts} shown={selArrows.has(a.id) || litArrows.has(a.id)} />
-            {/* invisible thicker hit area to ease dragging: a stretch at a time, where it turns */}
-            {pts.slice(1).map((q, i) => {
-              const p = pts[i];
+            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} halves={shownHalves.current.get(a.id)} strength={way?.strength} />
+            {lines.map((points, k) => (
+              <ArrowLight key={k} points={points} shown={selArrows.has(a.id) || litArrows.has(a.id)} />
+            ))}
+            {/* invisible thicker hit area to ease dragging: a stretch at a time, where it turns - and each branch's */}
+            {lines.flatMap((points, k) => points.slice(1).map((q, i) => ({ key: `${k}-${i}`, p: points[i], q }))).map(({ key, p, q }) => {
               const len = Math.hypot(q.x - p.x, q.y - p.y);
               return (
-                <mesh key={i} position={[(p.x + q.x) / 2, (p.y + q.y) / 2, 0.015]} rotation={[0, 0, Math.atan2(q.y - p.y, q.x - p.x)]}>
+                <mesh key={key} position={[(p.x + q.x) / 2, (p.y + q.y) / 2, 0.015]} rotation={[0, 0, Math.atan2(q.y - p.y, q.x - p.x)]}>
                   <boxGeometry args={[len + 0.8, 0.8, 0.001]} />
                   <meshBasicMaterial transparent opacity={0} depthTest={false} depthWrite={false} />
                 </mesh>
               );
             })}
-            {shown && [
-              handle("tail", from, (e) => startReshape(a.id, "tail", e)),
-              handle("head", to, (e) => startReshape(a.id, "head", e)),
-              ...pts.slice(1, -1).map((c, i) => handle(`corner-${i}`, c, (e) => startCorner(a.id, i, false, e))),
-              ...pts.slice(1).map((q, i) => handle(`mid-${i}`, { x: (pts[i].x + q.x) / 2, y: (pts[i].y + q.y) / 2 }, (e) => startCorner(a.id, i, true, e), MID_SHARE)),
+            {shown && several && !goesTo.current.has(a.id) && [
+              handle("tail", from, (m) => startTaking(a.id, m, (at, p, free) => tailTaken(at, p, how(free)))),
+              ...lines.flatMap((points, k) => [
+                handle(`head-${k}`, points[points.length - 1], (m) => startTaking(a.id, m, (at, p, free) => headTaken(at, k, p, how(free)))),
+                ...points.slice(1, -1).map((c, i) => handle(`corner-${k}-${i}`, c, (m) => startCornerOf(a.id, k, i, false, m))),
+                ...points.slice(1).map((q, i) => handle(`mid-${k}-${i}`, middleClear(points[i], q, k === 0 ? branches.map((b) => b[0]) : []), (m) => startCornerOf(a.id, k, i, true, m), MID_SHARE)),
+                ...(k > 0 ? [handle(`leaves-${k}`, points[0], (m) => startTaking(a.id, m, (at, p, free) => leaveTaken(at, k, p, how(free))), MID_SHARE)] : []),
+              ]),
+            ]}
+            {shown && !several && [
+              handle("tail", from, (m) => startEnd(a.id, "tail", m)),
+              handle("head", to, (m) => startEnd(a.id, "head", m)),
+              ...pts.slice(1, -1).map((c, i) => handle(`corner-${i}`, c, (m) => startCorner(a.id, i, false, m))),
+              ...pts.slice(1).map((q, i) => handle(`mid-${i}`, { x: (pts[i].x + q.x) / 2, y: (pts[i].y + q.y) / 2 }, (m) => startCorner(a.id, i, true, m), MID_SHARE)),
             ]}
           </group>
+          </ThingGroup>
         );
       })}
     </group>
   );
+}
+
+/** The middle of the stretch from `p` to `q` - of the longest part of it, where branches leave it (`leaves`): clear of the handles there. */
+function middleClear(p: { x: number; y: number }, q: { x: number; y: number }, leaves: readonly { x: number; y: number }[]): { x: number; y: number } {
+  const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+  const u = { x: (q.x - p.x) / len, y: (q.y - p.y) / len };
+  const on = leaves
+    .map((l) => ({ s: (l.x - p.x) * u.x + (l.y - p.y) * u.y, off: Math.abs((l.x - p.x) * u.y - (l.y - p.y) * u.x) }))
+    .filter(({ s, off }) => off < 1e-6 * len && s > 0 && s < len);
+  const cuts = [0, ...on.map(({ s }) => s).sort((a, b) => a - b), len];
+  let best = 1;
+  for (let i = 2; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > cuts[best] - cuts[best - 1]) best = i;
+  const s = (cuts[best] + cuts[best - 1]) / 2;
+  return { x: p.x + u.x * s, y: p.y + u.y * s };
 }
 
 /** The light round an arrow selected, along its line and its corners, as wide on the page at every zoom: coming and going, eased. */
@@ -551,7 +695,7 @@ function ArrowLight({ points, shown }: { points: readonly { x: number; y: number
 /** The light itself, there only while it shows or goes: `gone` told once it has gone. */
 function ArrowLightDrawn({ points, shown, gone }: { points: readonly { x: number; y: number }[]; shown: boolean; gone: () => void }) {
   const invalidate = useThree((st) => st.invalidate);
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ ...UNDER_INK, color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => invalidate(), [shown, invalidate]);
   useFrame((_, dt) => {
@@ -574,6 +718,6 @@ function ArrowLightDrawn({ points, shown, gone }: { points: readonly { x: number
   }, [key]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <mesh geometry={geometry} material={material} position={[0, 0, -0.005]} frustumCulled={false} raycast={() => {}} />
+    <mesh geometry={geometry} material={material} userData={OVER_ALL} position={[0, 0, -0.005]} frustumCulled={false} raycast={() => {}} />
   );
 }

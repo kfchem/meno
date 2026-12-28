@@ -1,17 +1,26 @@
 import type { Drawn, EditorState, Model } from "../store/types";
 import { centredAt } from "./copyPaste";
-import { styleOf } from "../../../../lib/chem/style";
+import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
+import { abbreviationOf } from "../../../../lib/chem/abbreviations";
+import { aloneInput, labelRead } from "../../../../lib/chem/abbreviationPlace";
+import type { Layout2D } from "../../../../lib/layout/engine";
 import { cycleThings, snapToCycles } from "./cycles";
 import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
-import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
+import type { EditorStore } from "../store";
+import { onceFree } from "../store/gesture";
+import { stepDropped } from "./stepPutIn";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
-import { grownBy, putGrown, RING_STEP } from "./grow";
-import { drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
-import type { GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
-import type { Reading } from "../chem/resolve";
+import { grownBy, inRingAlready, putGrown, RING_STEP } from "./grow";
+import { asKeptLaid, asKeyLays, complexPlaced, drawnAfresh, drawnModel, inStyle, PLACED } from "../chem/cleanUp";
+import { compoundKept, lettersTakeMore } from "../chem/complexesKept";
+import { layOut } from "../chem/layOut";
+import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
+import { readLabel } from "./labelTyping";
+import { orbitalEnds } from "./orbitals";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { FieldAim } from "./fieldAim";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { templateDrawing, templateFormula, templateNamed } from "./templates";
@@ -24,19 +33,49 @@ import { templateDrawing, templateFormula, templateNamed } from "./templates";
  * and a quick second Enter drew it twice, one on the other. Put down
  * near a catalytic cycle's line, it is put on the line, as one let go there
  * is (lib/chem/cycle). Never over what is there: where something is, in
- * the free room nearest, clear of every frame too (./freePlace
- * `freeRoomFor`) - and, put further off, brought into view where it is not
- * seen whole. One step to undo, named `step` where it is not a paste.
+ * the free room nearest; in a conversation's frame only where the pointer
+ * was in it too, or the words it is drawn of lie in it (`askedBy`; ./freePlace `freeRoomFor`) - and, put further off, brought into view where it is not
+ * seen whole. One step to undo, named `step`.
  * Whether it was put down.
  */
-export function putDownSmiles(store: { getState(): EditorState }, asked: EditorState["quickAdd"], drawn: Model, step?: string): boolean {
+export function putDownSmiles(store: { getState(): EditorState }, asked: EditorState["quickAdd"], drawn: Model, step = "add structure"): boolean {
   const st = store.getState();
   if (!asked || st.quickAdd !== asked) return false;
   st.setQuickAdd(null);
-  const shown = placedAt(st, asked.at, drawn, step);
+  if (inScheme(store, asked, drawn)) return true;
+  const shown = placedAt(st, asked.at, drawn, step, askedBy(asked));
   // (put further off, it is brought into view where it is not seen whole, as a conversation's frame is)
   if (shown) st.requestShow(shown);
   return true;
+}
+
+/**
+ * `drawn` put into the scheme as a step (./stepPutIn), where Quick Add was opened over a reaction arrow's line - Space pressed twice with
+ * the pointer over it (`over`), its field wherever it stands. Whether it was: false of anything but one structure, or by no arrow.
+ */
+function inScheme(store: { getState(): EditorState }, asked: NonNullable<EditorState["quickAdd"]>, drawn: Drawn): boolean {
+  const at = asked.over ?? asked.at;
+  return "setState" in store && stepDropped(store as EditorStore, centredAt(drawn, at), at);
+}
+
+/**
+ * What is read for the Quick Add `asked` (`make`) while it is open: with it gone - Escape, a press elsewhere, another opened - nobody
+ * waits for it any more, and it is dropped (null; lib/work/keptWorker `LetGo`), not worked at to its end. So is what is let go of with
+ * `gone`: by Stop in its field.
+ */
+export async function whileOpen<T>(store: Pick<FoundStore, "getState" | "subscribe">, asked: EditorState["quickAdd"], make: (signal: AbortSignal) => Promise<T>, gone = new AbortController()): Promise<T | null> {
+  const off = store.subscribe((st) => {
+    if (st.quickAdd !== asked) gone.abort();
+  });
+  try {
+    const made = await make(gone.signal);
+    return gone.signal.aborted ? null : made;
+  } catch (e) {
+    if (gone.signal.aborted) return null;
+    throw e;
+  } finally {
+    off();
+  }
 }
 
 /**
@@ -57,18 +96,8 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
 export function putDownFound(store: FoundStore, asked: EditorState["quickAdd"], drawn: Model, step: string, dropped: () => boolean): boolean {
   if (!asked || dropped()) return false;
   if (store.getState().quickAdd === asked) return putDownSmiles(store, asked, drawn, step);
-  const busy = (st: EditorState) => gestureUnderWay(st) || wordsUnderWay(st);
-  const put = () => {
+  onceFree(store, () => {
     if (!dropped()) arrivedAt(store, asked.at, drawn, step);
-  };
-  if (!busy(store.getState())) {
-    put();
-    return true;
-  }
-  const off = store.subscribe((st) => {
-    if (busy(st)) return;
-    off();
-    put();
   });
   return true;
 }
@@ -90,25 +119,42 @@ function arrivedAt(store: FoundStore, at: { x: number; y: number }, drawn: Model
 /**
  * `drawn` put down centred at `at`, as one step to undo: on a catalytic
  * cycle's line, where by it; over nothing - where something is there
- * already, in the free room nearest, never inside a frame (./freePlace).
+ * already, in the free room nearest, in a conversation's frame only where
+ * the points the chemist asked for it by lie in it too (`by`; ./freePlace).
  * The box it went to, where that is not `at`, for the view to show it.
  */
-function placedAt(st: EditorState, at: { x: number; y: number }, drawn: Model, step?: string) {
-  const { placed, shown } = placeFor(st, at, drawn);
+function placedAt(st: EditorState, at: { x: number; y: number }, drawn: Model, step?: string, by: AskedBy = null) {
+  const { placed, shown } = placeFor(st, at, drawn, by);
   st.pasteModel(placed, step);
   return shown;
 }
 
+type Pt = { x: number; y: number };
+
+/** By what of the chemist's own a structure is asked for, which puts it in a conversation's frame that holds it: the pointer - and the place asked, too - or the words on the page it is drawn of, wherever beside them it would lie. */
+type AskedBy = { pointer: Pt } | { words: Pt } | null;
+
+/**
+ * Where on the page the chemist had the pointer as `asked` was opened: where it was double-clicked; by Space pressed twice, the point
+ * aimed at. Opened with a text's words, the middle of those (*Draw as structure*). None, where the pointer was not over the page, or
+ * over what it is aimed at.
+ */
+function askedBy(asked: NonNullable<EditorState["quickAdd"]>): AskedBy {
+  if (asked.given !== undefined) return asked.wordsAt ? { words: asked.wordsAt } : null;
+  if (!asked.typed) return { pointer: asked.at };
+  return asked.aim && "at" in asked.aim ? { pointer: asked.aim.at } : null;
+}
+
 /** Where `drawn` goes, put down centred at `at` (`placedAt`), and the box it goes to where that is not `at` - nothing put down. */
-function placeFor<D extends Drawn>(st: EditorState, at: { x: number; y: number }, drawn: D): { placed: D; shown: { x0: number; y0: number; x1: number; y1: number } | null } {
+function placeFor<D extends Drawn>(st: EditorState, at: { x: number; y: number }, drawn: D, by: AskedBy): { placed: D; shown: { x0: number; y0: number; x1: number; y1: number } | null } {
   const style = styleOf(st.docStyle);
   let placed = centredAt(drawn, at);
   const [thing] = st.cycles.length ? cycleThings(placed, [], style) : [];
-  const by = thing ? snapToCycles(st.cycles, thing.box) : null;
-  const target = by ? { x: at.x + by.x, y: at.y + by.y } : at;
-  if (by) placed = centredAt(drawn, target);
+  const line = thing ? snapToCycles(st.cycles, thing.box) : null;
+  const target = line ? { x: at.x + line.x, y: at.y + line.y } : at;
+  if (line) placed = centredAt(drawn, target);
   const foot = drawnFoot(placed, target, style);
-  const free = freeRoomFor(st, foot, target, style);
+  const free = freeRoomFor(st, foot, target, style, !by ? [] : "words" in by ? [by.words] : [target, by.pointer]);
   const moved = free.x !== target.x || free.y !== target.y;
   if (moved) placed = centredAt(drawn, free);
   return { placed, shown: moved ? { x0: free.x + foot.x0, y0: free.y + foot.y0, x1: free.x + foot.x1, y1: free.y + foot.y1 } : null };
@@ -157,6 +203,9 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
   return laying;
 }
 
+/** Why a bond's orbital typed is not put on the atom the field is aimed at. */
+const ON_A_BOND = "goes on a bond: point at one, or select it";
+
 /** What Quick Add's field is aimed at (./fieldAim): as Space pressed twice found it, else the point Quick Add was opened at. */
 function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
   return asked.aim ?? { at: asked.at };
@@ -168,8 +217,9 @@ function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
  * (`ONLY_RINGS_FUSE`); on an atom, or a ring on a bond, an atom drawn already that a new bond of it goes to with no room for it
  * (./ringBySize `joinRefused`). Nothing is refused at a point: it is drawn on its own.
  */
-export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: Reading): string | null {
+export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: GroupReading): string | null {
   const aim = aimOf(asked);
+  if (r.as === "orbital") return orbitalEnds(st, aim, r.form).length || "at" in aim ? null : ON_A_BOND;
   if ("at" in aim) return null;
   const grown = grownBy(st.model, aim, r);
   return grown && !grown.ok ? grown.why : null;
@@ -184,16 +234,28 @@ export function groupRefused(st: EditorState, asked: NonNullable<EditorState["qu
  * off, as a SMILES read is. Unless that Quick Add has gone, as a SMILES read is (`putDownSmiles`), or it is refused: then nothing is
  * drawn, and the field stays, its chip saying why (`groupRefused`). Whether it was drawn, or will be.
  */
-export function putDownGroup(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: Reading): boolean {
+export function putDownGroup(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: GroupReading): boolean {
   const st = store.getState();
   if (!asked || st.quickAdd !== asked || r.as === "element") return false;
   const aim = aimOf(asked);
+  if (r.as === "orbital") {
+    const on = orbitalEnds(st, aim, r.form);
+    if (!on.length && !("at" in aim)) return false;
+    st.setQuickAdd(null);
+    // (at a point, with nothing selected to go on: there, free on the page - selected, as any other thing put down)
+    if (on.length || !("at" in aim)) st.addOrbitals(r.form, on);
+    else {
+      const id = st.putOrbital(r.form, { at: aim.at });
+      if (id != null) st.selectAlone("push", id);
+    }
+    return true;
+  }
   if ("at" in aim) {
     st.setQuickAdd(null);
     // (put down as a SMILES read is: at the point aimed at, else where Quick Add puts what it draws, never over what is there)
     const put = (drawn: Model) => {
       const now = store.getState();
-      const { placed, shown } = placeFor(now, aim.at, drawn);
+      const { placed, shown } = placeFor(now, aim.at, drawn, askedBy(asked));
       now.pasteModel(placed, r.as === "ring" ? RING_STEP : GROUP_STEP);
       if (shown) now.requestShow(shown);
     };
@@ -226,6 +288,7 @@ export function groupTyped(store: { getState(): EditorState }, asked: NonNullabl
   return {
     on: "atom" in aim ? "atom" : "bond" in aim ? "bond" : "point",
     draw: (r) => void putDownGroup(store, asked, r),
+    inRing: () => inRingAlready(store.getState().model, aim),
     refused: (r) => groupRefused(store.getState(), asked, r),
   };
 }
@@ -235,8 +298,8 @@ export const TEMPLATE_STEP = "draw template";
 
 /**
  * The template `r` typed by its name in Quick Add's field put down exactly as it was laid (./templates `templateDrawing`), selected, as
- * one step to undo: whole, on its own, whatever the field is aimed at - at the point aimed at, else where Quick Add puts what it
- * draws - never over what is there, and brought into view where it went further off, as a SMILES read is. Unless that Quick Add has
+ * one step to undo: whole, on its own, whatever the field is aimed at - as a step of a scheme, by Space pressed twice with the pointer
+ * over its arrow (`inScheme`); at the point aimed at, else where Quick Add puts what it draws - never over what is there, and brought into view where it went further off, as a SMILES read is. Unless that Quick Add has
  * gone (`putDownSmiles`), or the template has. Whether it was put down.
  */
 export function putDownTemplate(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: TemplateReading): boolean {
@@ -247,7 +310,8 @@ export function putDownTemplate(store: { getState(): EditorState }, asked: Edito
   if (!drawing) return false;
   const aim = aimOf(asked);
   st.setQuickAdd(null);
-  const { placed, shown } = placeFor(st, "at" in aim ? aim.at : asked.at, drawing);
+  if (asked.over && inScheme(store, asked, drawing)) return true;
+  const { placed, shown } = placeFor(st, "at" in aim ? aim.at : asked.at, drawing, askedBy(asked));
   // (converted to this page's style where it was saved in another, as a paste is)
   st.pasteModel(placed, TEMPLATE_STEP);
   if (shown) st.requestShow(shown);
@@ -274,9 +338,35 @@ export function templateTyped(store: { getState(): EditorState }, asked: NonNull
  * labelled, drawn out where it is (`expandAbbreviation`), one function for
  * both. Given its `group`, that structure drawn out so: a group typed put
  * down on its own, whole (`putDownGroup`). No plugin is asked: the
- * dictionary has its structure.
+ * dictionary has its structure. `laid`: its layout, where that was made
+ * already (`namedArriving`).
  */
-export function namedDrawn(label: string, group?: GroupStructure): Model {
+export function namedDrawn(label: string, group?: GroupStructure, laid?: Layout2D): Model {
+  // (an element with its charge - Fe3+, O2- - is that atom, as it is typed on the page)
+  const ion = group || abbreviationOf(label) ? null : readLabel(label, isElementSymbol);
+  if (ion?.kind === "element" && ion.charge) return { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: ion.el, charge: ion.charge }], bonds: [] };
   const doc = { ...emptyWorkspaceDocument(), model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: label }], bonds: [] }, nextId: 2 };
-  return expandAbbreviation(doc, 1, group).model;
+  return expandAbbreviation(doc, 1, group, undefined, laid).model;
+}
+
+/**
+ * What the dictionary has by the name `label`, as it is put down by Quick
+ * Add, in `style`: a complex's finished drawing, where that is kept
+ * (chem/complexesKept); else as `namedDrawn` draws it, laid out off the
+ * thread the page is drawn on, and a complex whose groups lie on something
+ * so as one typed as a SMILES is (chem/cleanUp `complexPlaced`). One
+ * compound of several metals whose formula does not say which ligands hold
+ * them together - Fe3(CO)12 - is put down as its words, with its formula
+ * known, never as so many compounds. Let go of with `signal`.
+ */
+export async function namedArriving(label: string, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
+  const s = labelRead(label, []);
+  // (one compound of several metals whose formula does not say what holds them is its words: lib/chem/ligands `untold`)
+  if (!s || s.untold) return namedDrawn(label);
+  // (as it was made, in every style whose letters have the room there; else laid out once more, its names as they are)
+  const kept = await compoundKept(s);
+  if (kept) return lettersTakeMore(style) ? inStyle(kept, style, signal) : kept;
+  const laid = await asKeyLays(await complexPlaced(namedDrawn(label, undefined, await layOut(aloneInput(s), signal)), style, signal), style, signal);
+  // (another name, whose atoms are told in another order, may be one kept all the same)
+  return asKeptLaid(laid, style, signal);
 }

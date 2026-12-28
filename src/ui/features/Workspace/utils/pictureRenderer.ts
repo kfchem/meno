@@ -22,6 +22,9 @@ type Renderer = THREE.WebGLRenderer;
 export const PICTURE_CONTEXT = { alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: true } as const;
 
 class PictureRenderer extends SharedRenderer {
+  /** How many hold the canvas as large as it has been (`picturesHeldOpen`). */
+  open = 0;
+
   ready(view: ViewOf, r: Renderer): boolean {
     const { width, height } = view.deviceSize;
     if (width < 1 || height < 1) return false;
@@ -31,6 +34,13 @@ class PictureRenderer extends SharedRenderer {
       if (size.x < width || size.y < height) r.setDrawingBufferSize(Math.max(size.x, width), Math.max(size.y, height), 1);
       r.setViewport(0, 0, width, height);
       r.setScissor(0, 0, width, height);
+      r.setScissorTest(true);
+    } else if (this.open) {
+      // (in its upper left corner, from where a picture is read)
+      if (size.x < width || size.y < height) r.setDrawingBufferSize(Math.max(size.x, width), Math.max(size.y, height), 1);
+      const below = Math.max(size.y, height) - height;
+      r.setViewport(0, below, width, height);
+      r.setScissor(0, below, width, height);
       r.setScissorTest(true);
     } else if (size.x !== view.width || size.y !== view.height || r.getPixelRatio() !== view.ratio) {
       r.setDrawingBufferSize(view.width, view.height, view.ratio);
@@ -44,7 +54,7 @@ class PictureRenderer extends SharedRenderer {
 
   /** The canvas no larger than nothing: a large picture's memory let go of, once none is being drawn. */
   rest(): void {
-    this.now?.setDrawingBufferSize(1, 1, 1);
+    if (!this.open) this.now?.setDrawingBufferSize(1, 1, 1);
   }
 }
 
@@ -89,6 +99,29 @@ export function pictureGl(): PictureGl {
 
 let last: Promise<unknown> = Promise.resolve();
 let waiting = 0;
+
+/**
+ * The pictures' canvas made `px` by `px` pixels now, and no smaller after each picture until what this gives is called: for pictures
+ * made one after another while something moves on the page - a talk's (../presenting/presenterPictures). A canvas made another size
+ * stops the page for several frames, its memory let go of or asked for; a picture drawn in a part of one that is there does not.
+ */
+export function picturesHeldOpen(px: number): () => void {
+  pictures.open++;
+  try {
+    const r = pictures.sound();
+    const size = r.getSize(new THREE.Vector2());
+    if (size.x < px || size.y < px) r.setDrawingBufferSize(Math.max(size.x, px), Math.max(size.y, px), 1);
+  } catch {
+    // (no WebGL: no picture is drawn either)
+  }
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    pictures.open--;
+    if (waiting === 0) pictures.rest();
+  };
+}
 
 /** `draw`, a picture's drawing, once those asked for before it are drawn: one at a time, each as large as it is. */
 export function inPictureTurn<T>(draw: () => Promise<T>): Promise<T> {

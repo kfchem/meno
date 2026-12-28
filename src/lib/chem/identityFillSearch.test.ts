@@ -87,3 +87,31 @@ describe("a place whose two senses' searches ran out of steps", () => {
     expect(found.text).toBe(real.canonicalWritten(fromSmiles("OC1CCCCC1")).text);
   });
 });
+
+describe("a search that ran out", () => {
+  it("is said so, with a text that tells the structure in any order of its atoms - one with a centre in an AND or OR group too", () => {
+    vi.mocked(canonical.canonicalWritten).mockImplementation((g) => ({ ...real.canonicalWritten(g), complete: false }));
+    for (const kind of ["and", "or"] as const) expect(identity({ ...fromSmiles("C[C@H](O)CC"), groups: [{ kind, atoms: [1] }] }).complete).toBe(false);
+    // (cis from trans across a ring, whose two ways round each centre are alike)
+    const [cis, trans] = ["C[C@H]1CC[C@@H](C)CC1", "C[C@H]1CC[C@H](C)CC1"].map((s) => identity(fromSmiles(s)).cut);
+    expect(cis).toMatch(/^cut:/);
+    expect(cis).not.toBe(trans);
+    // (its text in any order: a racemate's the same whichever hand is drawn, and not that of one or the other)
+    const cut = (smiles: string, kind: "and" | "or") => identity({ ...fromSmiles(smiles), groups: [{ kind, atoms: [1] }] }).cut;
+    expect(cut("C[C@H](O)CC", "and")).toMatch(/^stereoisomers .*cut:/);
+    expect(cut("C[C@@H](O)CC", "and")).toBe(cut("C[C@H](O)CC", "and"));
+    expect(cut("C[C@H](O)CC", "or")).not.toBe(cut("C[C@H](O)CC", "and"));
+  });
+});
+
+describe("every search identity asks for", () => {
+  it("is told an alike atom by its first order: the whole structure's, a place's, and a group's written by itself", () => {
+    vi.mocked(canonical.canonicalWritten).mockClear();
+    vi.mocked(canonical.canonicalSearched).mockClear();
+    // (a centre with two alike groups, each written alone; cyclohexanol's, searched; bicyclo[2.2.2]octan-1-ol's bridges, each written alone)
+    for (const smiles of ["CCCC(O)(CC)CCC", "OC1CCCCC1", "OC12CCC(CC1)CC2"]) identity(fromSmiles(smiles));
+    const asked = [...vi.mocked(canonical.canonicalWritten).mock.calls, ...vi.mocked(canonical.canonicalSearched).mock.calls];
+    expect(asked.length).toBeGreaterThan(5);
+    expect(asked.filter(([g]) => !g.alikeByFirst)).toEqual([]);
+  });
+});

@@ -55,7 +55,8 @@ const tableOf = (molblock: string) => molblock.replace(/-?\d+\.\d+/g, "#").split
  * one is searched whole, as before).
  */
 export function partsAlone(model: Model, block: Block): PartAlone[] | null {
-  if (block.centres?.length) return null;
+  // (its repeat units written out: more of each part than the drawing holds, so searched whole)
+  if (block.centres?.length || block.copies) return null;
   // (largest first - a salt's ion of one atom after the rest - parts of one size as the drawing has them)
   const pieces = fragmentsHolding(model, block.atoms, false).sort((p, q) => q.size - p.size);
   if (pieces.length < 2) return null;

@@ -10,7 +10,9 @@ import type { SmilesAtom, SmilesBond } from "./smiles";
 import { SmilesError, character, type Place } from "./smilesError";
 import type { BondSymbol, TextMark, WrittenMark } from "./smilesText";
 
-const BOND_ORDER: Record<BondSymbol, number> = { "-": 1, "=": 2, "#": 3, ":": 4, "/": 1, "\\": 1, "->": 1, "<-": 1 };
+const BOND_ORDER: Record<BondSymbol, number> = { "-": 1, "=": 2, "#": 3, $: 3, ":": 4, "/": 1, "\\": 1, "->": 1, "<-": 1 };
+/** What a written symbol makes of a bond: its order, and a `$`'s that it is a quadruple bond (./perception/graph `isQuadruple`). */
+const bondAs = (symbol: BondSymbol): Pick<SmilesBond, "order" | "quadruple"> => ({ order: BOND_ORDER[symbol], ...(symbol === "$" ? { quadruple: true as const } : {}) });
 /** A lent bond's two symbols: `->` lent by the atom before it to the atom after, `<-` by the atom after it to the atom before. */
 const LENT: Partial<Record<BondSymbol, "on" | "back">> = { "->": "on", "<-": "back" };
 
@@ -89,7 +91,7 @@ export function smilesGraph(text: string, marks: readonly TextMark[], fault: Smi
           const lent = pending && LENT[pending.symbol];
           if (!pending && both) g.unwritten.add(g.bonds.length);
           if (lent) g.bonds.push(lent === "on" ? { a1: prev, a2: a, order: 1, coordination: true } : { a1: a, a2: prev, order: 1, coordination: true });
-          else g.bonds.push({ a1: prev, a2: a, order: pending ? BOND_ORDER[pending.symbol] : both ? 4 : 1 });
+          else g.bonds.push({ a1: prev, a2: a, ...(pending ? bondAs(pending.symbol) : { order: both ? 4 : 1 }) });
           g.bondPlaces.push(pending ? { at: pending.at, length: pending.length } : { at: m.at, length: 0 });
           joined.set(key(prev, a), null);
           g.around[prev].push(a);
@@ -151,7 +153,7 @@ export function smilesGraph(text: string, marks: readonly TextMark[], fault: Smi
         if (lent) {
           const [from, to] = lent.way === "on" ? [lent.from, lent.to] : [lent.to, lent.from];
           g.bonds.push({ a1: from, a2: to, order: 1, coordination: true });
-        } else g.bonds.push({ a1: open.atom, a2: prev, order: sym ? BOND_ORDER[sym.symbol] : both ? 4 : 1 });
+        } else g.bonds.push({ a1: open.atom, a2: prev, ...(sym ? bondAs(sym.symbol) : { order: both ? 4 : 1 }) });
         g.bondPlaces.push(place);
         joined.set(key(open.atom, prev), String(m.number));
         g.around[open.atom][open.slot] = prev;

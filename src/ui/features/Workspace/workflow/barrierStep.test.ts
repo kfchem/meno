@@ -157,9 +157,9 @@ describe("a Barrier step", () => {
     const start = sum(minimum(), -56.52, 0.025, true);
     const o = run([ts], [start], { free: "G" });
     expect(barrier(o).value as number).toBeCloseTo((-56.5 + 0.02 - (-56.52 + 0.025)) * 627.5094740630558, 9);
-    expect(kept(o).said).toBe("ΔG‡ 9.41 kcal/mol (G = energy at B3LYP/def2-TZVP + thermo.g-correction at TB2 + standard state, 298.15 K)");
+    expect(kept(o).said).toBe("ΔG‡ 9.41 kcal/mol (G = energy at B3LYP/def2-TZVP + thermal correction to G at TB2 + standard state, 298.15 K)");
     expect(why(run([ts], [sum(minimum(), -56.52, 0.025, false)], { free: "G" }))).toBe(
-      "a #1: G of the saddle point is energy + thermo.g-correction + standard state, of its start a #1 energy + thermo.g-correction: not summed of the same parts",
+      "a #1: G of the saddle point is energy + thermal correction to G + standard state, of its start a #1 energy + thermal correction to G: not summed of the same parts",
     );
     const otherLevel = { ...start, properties: { G: { ...start.properties!.G, parts: start.properties!.G.parts!.map((p, i) => (i === 0 ? { ...p, by: { ...p.by, basis: "def2-SVP" } } : p)) } } };
     expect(why(run([ts], [otherLevel], { free: "G" }))).toBe("a #1: their energy in G were not worked out alike - basis: def2-TZVP and def2-SVP");
@@ -168,7 +168,7 @@ describe("a Barrier step", () => {
     expect(barrier(run([ts], [otherCase], { free: "G" })).value as number).toBeCloseTo((-56.5 + 0.02 - (-56.52 + 0.025)) * 627.5094740630558, 9);
     const noSigma = { ...start, properties: { G: { ...start.properties!.G, parts: start.properties!.G.parts!.map((p, i) => (i === 1 ? { ...p, by: { ...p.by, symmetryNumber: undefined } } : p)) } } };
     expect(why(run([ts], [noSigma], { free: "G" }))).toBe(
-      "a #1: the rotational symmetry number thermo.g-correction in G was worked out with was not read of its start a #1: its rotational entropy cannot be told",
+      "a #1: the rotational symmetry number thermal correction to G in G was worked out with was not read of its start a #1: its rotational entropy cannot be told",
     );
     // (a G summed of parts none of which is thermochemistry - an energy and a standard state - has no sigma to read: refused, as
     //  read and left out alike, never a barrier of no number)

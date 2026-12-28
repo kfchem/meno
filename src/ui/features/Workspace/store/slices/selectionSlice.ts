@@ -1,4 +1,4 @@
-import { hiddenInStacks } from "../../utils/stacks";
+import { hiddenInStacks, stacksKeptWhole } from "../../utils/stacks";
 import { EditorState, type Sel, type SelFlow } from "../types";
 import { StoreApi } from "zustand";
 import { fragmentOf } from "../../chem/cleanUp";
@@ -6,6 +6,8 @@ import { atomsTaken, pathBetween } from "../../utils/selection";
 import { selectable } from "../../conversation/selected";
 import { smartSelection, type HeldThing } from "../../utils/smartSelect";
 import { selectionHeld } from "../oneSelection";
+import { freeSelected } from "../../utils/orbitals";
+import { selects } from "../../utils/pdfSelection";
 
 type SetState = StoreApi<EditorState>["setState"];
 
@@ -47,6 +49,13 @@ export function selectedOf(st: Pick<EditorState, "sel" | "sel3d" | "selFlow" | "
   };
 }
 
+/**
+ * Whether the page's one selection holds anything at all (docs/WORKSPACE.md, *Selecting*): what `selectedOf` says, the atoms and bonds
+ * selected in a molecule in 3D, and the words selected, or a box drawn, in a PDF. What a copy, a cut and a Delete ask before they take
+ * what is under the pointer.
+ */
+export const anySelected = (st: Parameters<typeof selectedOf>[0] & Partial<Pick<EditorState, "chosen3d" | "pdfSel" | "pdfBox">>): boolean => selectedOf(st).any || st.chosen3d != null || selects(st.pdfSel ?? null) || st.pdfBox != null;
+
 /** Whether the selection is the atom `id` alone: no other atom, no bond, nothing else selected. */
 export function selectionIsAtom(st: Parameters<typeof selectedOf>[0], id: number): boolean {
   if (st.sel.atoms.size !== 1 || !st.sel.atoms.has(id) || st.sel.bonds.size > 0) return false;
@@ -65,7 +74,7 @@ export function selectionIsBond(st: Parameters<typeof selectedOf>[0], id: number
  * picture, a shape, words, a molecule in 3D. (Until 2026-10-13 only other atoms counted: an atom
  * selected with a picture was dragged off alone.)
  */
-export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: Pick<EditorState["model"], "bonds"> }, id: number): boolean {
+export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: Pick<EditorState["model"], "atoms" | "bonds"> }, id: number): boolean {
   // (an end of a bond selected is taken by its move, though not selected itself: utils/selection `atomsTaken`)
   const taken = atomsTaken(st.model, st.sel);
   if (!taken.has(id)) return false;
@@ -75,11 +84,23 @@ export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: P
 const noFlow = (): SelFlow => ({ sets: new Set(), steps: new Set(), wires: new Set() });
 
 /**
- * Whether the selection holds anything with a place of its own - what the arrow keys or a drag move: all but the arrows on the atoms
- * and the wires, which follow what they join (docs/EDITOR-2D.md, *Selecting*).
+ * Whether the selection holds anything with a place of its own - what the arrow keys or a drag move: all but the arrows and the
+ * orbitals on the atoms, a repeat unit's brackets and the wires, which follow what they join (docs/EDITOR-2D.md, *Selecting*). An
+ * orbital free on the page has one.
  */
-export function selectionMoves(st: Parameters<typeof selectedOf>[0]): boolean {
-  return selectedOf({ ...st, selPushes: undefined, selFlow: { sets: st.selFlow.sets, steps: st.selFlow.steps } }).any;
+export function selectionMoves(st: Parameters<typeof selectedOf>[0] & Partial<Pick<EditorState, "relations">>): boolean {
+  const { relations, selPushes } = st;
+  const selMarks = st.selMarks && new Set([...st.selMarks].filter((key) => !key.startsWith("unit:")));
+  return selectedOf({ ...st, selMarks, selPushes: relations && selPushes ? new Set(freeSelected({ relations: relations, selPushes }).map((r) => r.id)) : undefined, selFlow: { sets: st.selFlow.sets, steps: st.selFlow.steps } }).any;
+}
+
+/**
+ * Whether the arrow `id` - a reaction's, or one on the atoms (`push`) - is selected among others: with anything else that has a place of its
+ * own (`selectionMoves`). A press on it anywhere is then the selection's, and it shows no handles.
+ */
+export function selectedAmong(st: Parameters<typeof selectionMoves>[0] & Pick<EditorState, "selArrows" | "selPushes">, kind: "arrow" | "push", id: number): boolean {
+  const key = kind === "arrow" ? "selArrows" : "selPushes";
+  return st[key].has(id) && selectionMoves({ ...st, [key]: new Set([...st[key]].filter((x) => x !== id)) });
 }
 
 /** Nothing selected, of every kind the page selects (but `sel` and its anchor, set by who uses it). */
@@ -206,12 +227,13 @@ export function createSelectionSlice(set: SetState) {
      */
     selectAll: (marks: Iterable<string> = []) =>
       set((prev: EditorState) => {
-        // (of a stack, the one it shows: utils/stacks)
+        // (a stack whole, by the one it shows: utils/stacks)
         const outOfSight = hiddenInStacks(prev.molecules3d, prev.stacksShown);
+        const seen = new Set(prev.molecules3d.filter((m) => !outOfSight.has(m.id)).map((m) => m.id));
         return {
           ...prev,
           sel: { atoms: new Set(prev.model.atoms.map((a) => a.id)), bonds: new Set(prev.model.bonds.map((b) => b.id)) },
-          sel3d: new Set(prev.molecules3d.filter((m) => !outOfSight.has(m.id)).map((m) => m.id)),
+          ...stacksKeptWhole(prev, seen, seen),
           selPictures: new Set(prev.pictures.map((p) => p.id)),
           selTexts: new Set(prev.texts.filter((t) => t.at).map((t) => t.id)),
           selPdfs: new Set(prev.pdfs.map((p) => p.id)),

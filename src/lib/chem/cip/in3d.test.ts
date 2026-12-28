@@ -15,6 +15,18 @@ function chfclbr(order: string[]) {
   return { atoms, bonds, xyz };
 }
 
+// (`m` with its hydrogens taken out: counted on the atoms they were on, or not counted)
+const without = <M extends { atoms: { el: string }[]; bonds: { a1: number; a2: number; order: number }[]; xyz: number[] }>(m: M, counted = true) => {
+  const heavy = m.atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
+  const at = new Map(heavy.map((i, k) => [i, k]));
+  const hs = (i: number) => m.bonds.filter((b) => (b.a1 === i && !at.has(b.a2)) || (b.a2 === i && !at.has(b.a1))).length;
+  return {
+    atoms: heavy.map((i) => ({ ...m.atoms[i], ...(counted ? { hs: hs(i) } : {}) })),
+    bonds: m.bonds.flatMap((b) => (at.has(b.a1) && at.has(b.a2) ? [{ ...b, a1: at.get(b.a1)!, a2: at.get(b.a2)! }] : [])),
+    xyz: heavy.flatMap((i) => m.xyz.slice(3 * i, 3 * i + 3)),
+  };
+};
+
 describe("R and S, E and Z of a molecule in 3D, read from its places", () => {
   it("reads a centre from where its four groups are - two swapped, the other one", () => {
     const one = cipIn3d(chfclbr(["H", "F", "Cl", "Br"])).atoms["0"];
@@ -43,8 +55,11 @@ describe("R and S, E and Z of a molecule in 3D, read from its places", () => {
         xyz: [-0.7, 1.2, 0, 0, 0, 0, 1.33, 0, 0, 2.03, 1.2 * Math.cos(t), 1.2 * Math.sin(t), -0.5, -0.9, 0, 1.83, -0.9 * Math.cos(t), -0.9 * Math.sin(t)],
       };
     };
-    const r = cipIn3d(twisted(90));
-    expect([r.bonds, r.said]).toEqual([{}, { atoms: {}, bonds: { "1": "flat" } }]);
+    // (to within thirty degrees: another shape of the same molecule, turned a little further, would else be given the other letter)
+    for (const deg of [65, 85, 90, 95, 115]) {
+      const r = cipIn3d(twisted(deg));
+      expect([r.bonds, r.said], `${deg}`).toEqual([{}, { atoms: {}, bonds: { "1": "flat" } }]);
+    }
     expect(cipIn3d(twisted(30)).bonds).toEqual({ "1": "Z" });
     expect(cipIn3d(twisted(150)).bonds).toEqual({ "1": "E" });
   });
@@ -55,8 +70,74 @@ describe("R and S, E and Z of a molecule in 3D, read from its places", () => {
     const r = cipIn3d(flat(["H", "F", "Cl", "Br"]));
     expect([r.atoms, r.said]).toEqual([{}, { atoms: { "0": "flat" }, bonds: {} }]);
     expect(cipIn3d(flat(["H", "H", "Cl", "Cl"])).said).toBeUndefined();
+    // (and where they lean a tenth of an angstrom to either side of the plane: neither letter, not one for each side)
+    for (const z of [0.1, -0.1]) {
+      const leaning = { ...chfclbr(["H", "F", "Cl", "Br"]), xyz: [0, 0, 0, 1.1, 0, z, 0, 1.1, -z, -1.1, 0, z, 0, -1.1, -z] };
+      expect(cipIn3d(leaning), `${z}`).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "flat" }, bonds: {} } });
+    }
     // (a CHFClBr as it is: R or S, nothing said)
     expect(cipIn3d(chfclbr(["H", "F", "Cl", "Br"])).said).toBeUndefined();
+  });
+
+  it("gives a centre whose three groups other than its hydrogen lie in its plane none, and says so, though the hydrogen is off it: where a program has put one says no more than they do", () => {
+    const over = (order: string[]) => ({ ...chfclbr(order), xyz: [0, 0, 0, 0, 0, 1.1, 1.5, 0, 0, -0.75, 1.3, 0, -0.75, -1.3, 0] });
+    expect(cipIn3d(over(["H", "F", "Cl", "Br"]))).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "flat" }, bonds: {} } });
+    expect(Object.keys(cipIn3d(over(["F", "H", "Cl", "Br"])).atoms)).toEqual(["0"]);
+  });
+
+  it("two centres a small ring ties together, 1-fluorobicyclo[2.1.0]pentane's: labelled where three of each one's four threes show it; both said where neither shows one", () => {
+    const ring = [[0, 0.765, 0], [1.53, 0.78, 0], [1.53, -0.78, 0], [0, -0.765, 0], [-0.507, 0, 1.197]];
+    /** The F on the first carbon out along `way`, the H on the fourth along the mirror image of `other`; the whole turned over by `hand` -1. */
+    const housane = (way: number[], other = way, hand = 1) => {
+      const out = (c: number[], s: number, l: number, v: number[]) => c.map((x, k) => x + (l * (k === 1 ? s : 1) * v[k]) / Math.hypot(...v));
+      const hs = [[2.1, 1.2, 0.8], [2.1, 1.2, -0.8], [2.1, -1.2, 0.8], [2.1, -1.2, -0.8], [-1.55, 0, 1.0], [-0.1, 0, 2.2]];
+      return cipIn3d({
+        atoms: [...ring.map(() => ({ el: "C" })), { el: "F" }, { el: "H" }, ...hs.map(() => ({ el: "H" }))],
+        bonds: [[0, 5], [0, 1], [0, 3], [0, 4], [3, 6], [3, 2], [3, 4], [1, 2], [1, 7], [1, 8], [2, 9], [2, 10], [4, 11], [4, 12]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
+        xyz: [...ring, out(ring[0], 1, 1.36, way), out(ring[3], -1, 1.09, other), ...hs].flatMap(([x, y, z]) => [x, y, hand * z]),
+      });
+    };
+    const away = [-0.365, 0.823, -0.436];
+    const plain = housane(away);
+    expect([Object.keys(plain.atoms), plain.said]).toEqual([["0", "3"], undefined]);
+    // (each group in the plane of the ring of four: three of the four show the centre as before)
+    expect(housane([-1, 1, 0])).toEqual(plain);
+    // (straight on from the bond the two rings share: two of the four flat)
+    expect(housane([0, 1, 0])).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "flat", "3": "flat" }, bonds: {} } });
+    // (one of the two alone, in either mirror image: it is a centre in one of its two ways round beside the other, and is said)
+    for (const hand of [1, -1]) {
+      const r = housane(away, [0, 1, 0], hand);
+      expect([Object.keys(r.atoms).filter((k) => k === "3"), r.said?.atoms["3"]], `${hand}`).toEqual([[], "flat"]);
+    }
+  });
+
+  it("reads a carbon's R or S beside a metal bonded to it alone, as an alkyllithium's or a stannane's", () => {
+    for (const el of ["Li", "Mg", "Sn"]) {
+      const [r, turned] = [["H", "F", "Cl", el], ["F", "H", "Cl", el]].map((order) => cipIn3d(chfclbr(order)));
+      expect([r.said, turned.said], el).toEqual([undefined, undefined]);
+      expect([r.atoms["0"], turned.atoms["0"]].sort(), el).toEqual(["R", "S"]);
+    }
+  });
+
+  it("takes no carbon of a ring that lies flat on a metal for a centre, whatever the metal", () => {
+    // (two rings of five carbons with their hydrogens, over and under the metal; a chlorine and a bromine beside each other on one)
+    const sandwich = (el: string, up: number, groups: string[]) => {
+      const atoms = [{ el }], xyz = [0, 0, 0], bonds: { a1: number; a2: number; order: number }[] = [];
+      for (const side of [1, -1]) for (let k = 0; k < 5; k++) {
+        const [x, y] = [Math.cos((2 * Math.PI * k) / 5), Math.sin((2 * Math.PI * k) / 5)];
+        const c = side > 0 ? 1 + 2 * k : 11 + 2 * k;
+        const on = (side > 0 && groups[k]) || "H";
+        atoms.push({ el: "C" }, { el: on });
+        xyz.push(1.21 * x, 1.21 * y, side * up, (on === "H" ? 2.29 : 2.95) * x, (on === "H" ? 2.29 : 2.95) * y, side * up);
+        bonds.push({ a1: 0, a2: c, order: 1 }, { a1: c, a2: c + 1, order: 1 }, { a1: c, a2: (k === 4 ? c - 8 : c + 2), order: 1 });
+      }
+      return { atoms, bonds, xyz };
+    };
+    for (const [el, up] of [["Fe", 1.65], ["Mg", 2.0], ["Ca", 2.35]] as const) for (const groups of [[], ["Cl", "Br"]]) {
+      const m = sandwich(el, up, groups);
+      // (nor where its hydrogens are counted on its carbons)
+      expect([cipIn3d(m), cipIn3d(without(m))], `${el} ${groups}`).toEqual([{ atoms: {}, bonds: {} }, { atoms: {}, bonds: {} }]);
+    }
   });
 
   it("reads a double bond's E or Z from its dihedral - not one in a ring of seven atoms or fewer", () => {
@@ -257,7 +338,7 @@ describe("an allene's axis and an odd cumulene's cis or trans in 3D, read from i
     });
     expect(Object.values(cipIn3d(butatriene([4.5, 1.1, 0], [4.5, -1.1, 0])).bonds)).toEqual(["Z"]);
     expect(Object.values(cipIn3d(butatriene([4.5, -1.1, 0], [4.5, 1.1, 0])).bonds)).toEqual(["E"]);
-    expect(cipIn3d(butatriene([4.5, 0, 1.1], [4.5, 0, -1.1])).bonds).toEqual({});
+    expect(cipIn3d(butatriene([4.5, 0, 1.1], [4.5, 0, -1.1]))).toEqual({ atoms: {}, bonds: {}, said: { atoms: {}, bonds: { "0": "flat" } } });
   });
 });
 
@@ -300,6 +381,17 @@ describe("an allene's axis in 3D: when there is none, and why", () => {
       expect(cipIn3d(allene(90, { el })).bonds, el).toEqual({});
       expect(runsIn3dOf(allene(90, { el })).axes, el).toEqual([]);
     }
+  });
+
+  it("says of a phosphine whose P lies flat among its three groups that its places give it none; a pyramid's is read", () => {
+    // (ethyl(methyl)phosphine's P, its heavy atoms and its H: C, C and H round it in the plane z = 0, or it a pyramid's height above them)
+    const phosphine = (z: number) => ({
+      atoms: [{ el: "P" }, { el: "C" }, { el: "C" }, { el: "H" }, { el: "C" }],
+      bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }, { a1: 0, a2: 3, order: 1 }, { a1: 2, a2: 4, order: 1 }],
+      xyz: [0, 0, z, 1.8, 0, 0, -0.9, 1.55, 0, -0.7, -1.2, 0, -2.4, 1.5, 0],
+    });
+    expect(cipIn3d(phosphine(0))).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "flat" }, bonds: {} } });
+    expect(Object.keys(cipIn3d(phosphine(0.9)).atoms)).toEqual(["0"]);
   });
 
   it("reads no E or Z across an ylide's C=S in 3D, nor says why: its S is no trigonal-planar end, as identity has it", () => {
@@ -384,5 +476,90 @@ describe("the units of a molecule in 3D are its drawing's", () => {
     expect(nh).toMatch(/^[RS]$/);
     expect(nh).toBe(n);
     expect(cipIn3d(mirrored(cage(true))).atoms["0"]).not.toBe(nh);
+  });
+
+  // (butan-2-ol: C2 at the middle of a tetrahedron, its H first; the H of its other groups left out, or, in `whole`, on them)
+  const butanol = () => {
+    const at = (k: number, d: number) => tetrahedron[k].map((v) => (v * d) / Math.sqrt(3));
+    return single([{ el: "C" }, { el: "H" }, { el: "O" }, { el: "C" }, { el: "C" }, { el: "C" }], [[0, 1], [0, 2], [0, 3], [0, 4], [4, 5]], [0, 0, 0, ...at(0, 1.09), ...at(1, 1.43), ...at(2, 1.53), ...at(3, 1.53), ...at(3, 1.53).map((v, k) => v + [0.9, 0.9, 0.9][k])]);
+  };
+
+  it("reads a centre whose hydrogen is not there, where it is counted on it: butan-2-ol's two hands, as with the hydrogen", () => {
+    const [one, other] = [cipIn3d(butanol()).atoms["0"], cipIn3d(mirrored(butanol())).atoms["0"]];
+    expect(new Set([one, other])).toEqual(new Set(["R", "S"]));
+    expect([without(butanol()), without(mirrored(butanol()))].map((m) => cipIn3d(m).atoms)).toEqual([{ "0": one }, { "0": other }]);
+    // (not counted, a carbon of three groups is no centre; two counted, a CH2 is none)
+    expect(cipIn3d(without(butanol(), false)).atoms).toEqual({});
+    const ch2 = chfclbr(["H", "H", "Cl", "Br"]);
+    expect(cipIn3d(without(ch2))).toEqual({ atoms: {}, bonds: {} });
+  });
+
+  it("says of a centre whose hydrogen is counted that its places give it none, its three other groups in a plane with it", () => {
+    const m = without(chfclbr(["H", "F", "Cl", "Br"]));
+    expect(cipIn3d({ ...m, xyz: [0, 0, 0, 1.3, 0, 0, -0.65, 1.13, 0, -0.65, -1.13, 0.02] })).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "flat" }, bonds: {} } });
+  });
+
+  it("says of a protonated amine's N that its hydrogen comes and goes where that is counted on it, as with the hydrogen there", () => {
+    // (N-ethyl-N-methylpropan-1-aminium's N, at the middle of its tetrahedron: its H first, then methyl, ethyl's CH2, propyl's CH2)
+    const at = (k: number, d: number) => tetrahedron[k].map((v) => v * d);
+    const m = single([{ el: "N", charge: 1 } as { el: string }, { el: "H" }, ...Array.from({ length: 6 }, () => ({ el: "C" }))], [[0, 1], [0, 2], [0, 3], [0, 4], [3, 5], [4, 6], [6, 7]], [0, 0, 0, ...at(0, 0.6), ...at(1, 0.85), ...at(2, 0.85), ...at(3, 0.85), ...at(2, 1.7), ...at(3, 1.7), ...at(3, 2.55)]);
+    expect([cipIn3d(m), cipIn3d(without(m))]).toEqual([1, 2].map(() => ({ atoms: {}, bonds: {}, said: { atoms: { "0": "exchanges" }, bonds: {} } })));
+  });
+
+  it("reads an allene's hand and a double bond's side where an end's hydrogen is counted on it", () => {
+    const allene = {
+      atoms: ["F", "C", "C", "C", "Cl", "H", "H"].map((el) => ({ el })),
+      bonds: [[0, 1, 1], [1, 2, 2], [2, 3, 2], [3, 4, 1], [1, 5, 1], [3, 6, 1]].map(([a1, a2, order]) => ({ a1, a2, order })),
+      xyz: [-0.8, 1.2, 0, 0, 0, 0, 1.3, 0, 0, 2.6, 0, 0, 3.4, 0, 1.2, -0.6, -0.9, 0, 3.2, 0, -0.9],
+    };
+    const labels = [allene, mirrored(allene)].map((m) => cipIn3d(m).bonds);
+    expect(new Set(labels.map((x) => x["1"]))).toEqual(new Set(["Ra", "Sa"]));
+    expect([allene, mirrored(allene)].map((m) => cipIn3d(without(m)).bonds)).toEqual(labels);
+    const ethene = {
+      atoms: ["Cl", "C", "C", "F", "H", "H"].map((el) => ({ el })),
+      bonds: [[0, 1, 1], [1, 2, 2], [2, 3, 1], [1, 4, 1], [2, 5, 1]].map(([a1, a2, order]) => ({ a1, a2, order })),
+      xyz: [-0.7, 1.2, 0, 0, 0, 0, 1.33, 0, 0, 2.03, 1.2, 0, -0.5, -0.9, 0, 1.83, -0.9, 0],
+    };
+    expect([cipIn3d(ethene).bonds, cipIn3d(without(ethene)).bonds]).toEqual([{ "1": "Z" }, { "1": "Z" }]);
+  });
+
+  // (ferrocene's iron 0 between two rings of five, 1.65 A over and under it, carbons 1 to 5 and 6 to 10, each with its H but where `on`
+  //  puts a group: one atom, or a CH(CH3)OH's, its carbon's places given)
+  const ferrocene = (on: Record<number, string>) => {
+    const atoms = [{ el: "Fe" }, ...Array.from({ length: 10 }, () => ({ el: "C" }))];
+    const xyz = [0, 0, 0];
+    const bonds: { a1: number; a2: number; order: number }[] = [];
+    const round = (k: number, r: number) => [r * Math.cos((2 * Math.PI * k) / 5), r * Math.sin((2 * Math.PI * k) / 5)];
+    for (const [ring, z] of [1.65, -1.65].entries()) for (let k = 0; k < 5; k++) {
+      xyz.push(...round(k, 1.21), z);
+      const c = 1 + 5 * ring + k;
+      bonds.push({ a1: 0, a2: c, order: 1 }, { a1: c, a2: 1 + 5 * ring + ((k + 1) % 5), order: k === 0 || k === 2 ? 2 : 1 });
+    }
+    for (const [ring, z] of [1.65, -1.65].entries()) for (let k = 0; k < 5; k++) {
+      const [c, el] = [1 + 5 * ring + k, on[1 + 5 * ring + k] ?? "H"];
+      bonds.push({ a1: c, a2: atoms.length, order: 1 });
+      xyz.push(...round(k, el === "H" ? 2.29 : 2.95), z);
+      atoms.push({ el });
+    }
+    return { atoms, bonds, xyz };
+  };
+
+  it("takes no carbon of a ferrocene's rings for a centre: its bond to the iron is the ring's, not one of the carbon's four", () => {
+    for (const on of [{ 1: "Cl" }, { 1: "Cl", 2: "Br" }] as Record<number, string>[]) expect(cipIn3d(ferrocene(on))).toEqual({ atoms: {}, bonds: {} });
+    // (nor where its hydrogens are not there, counted or not)
+    for (const counted of [true, false]) expect(cipIn3d(without(ferrocene({ 1: "Cl" }), counted))).toEqual({ atoms: {}, bonds: {} });
+  });
+
+  it("gives a centre beside a ferrocene's ring its bonds' own numbers, and says of a flat one that its places give it none", () => {
+    // (1-ferrocenylethanol: the carbon on ring carbon 1, its O, CH3 and H last, in a plane with it)
+    const m = ferrocene({ 1: "C" });
+    const c = 11;
+    const [x, y, z] = m.xyz.slice(3 * c, 3 * c + 3);
+    const add = (el: string, to: number, at: number[]) => { m.bonds.push({ a1: to, a2: m.atoms.length, order: 1 }); m.atoms.push({ el }); m.xyz.push(...at); };
+    add("O", c, [x + 0.45, y + 1.35, z]); add("C", c, [x + 0.5, y - 1.45, z]); add("H", c, [x + 1.09, y, z + 0.01]);
+    add("H", m.atoms.length - 3, [x + 1.4, y + 1.4, z]);
+    const methyl = m.atoms.length - 3;
+    for (const [dx, dy, dz] of [[1.03, -0.36, 0], [-0.5, -0.36, 0.9], [-0.5, -0.36, -0.9]]) add("H", methyl, [x + 0.5 + dx, y - 1.45 + dy, z + dz]);
+    expect(cipIn3d(m).said).toEqual({ atoms: { [c]: "flat" }, bonds: {} });
   });
 });

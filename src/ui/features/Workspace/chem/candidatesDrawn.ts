@@ -79,13 +79,13 @@ export function candidatesDrawn(part: Model): { atom: (id: number) => boolean; b
   const alike = () => (alikeOf ??= groupsAlike(input));
   // (a cage's atom - its configuration tied to the cage's other bridgehead's, so turned alone it makes no structure - is offered
   //  where the CIP labels it as drawn: R, S, r or s; the CIP alone decides there, not identity's turning, the chemistry check's
-  //  ruling. Worked out off the drawing thread with the identities; not yet answered, offered by its shape)
+  //  ruling. Worked out off the drawing thread with the identities; not answered yet, or not in time, offered by its shape)
   let cagedOf: Set<number> | null = null;
   const inCage = (at: number) => (cagedOf ??= cageAtoms(input)).has(at);
   const labelledInCage = (at: number): boolean => {
     if (!input.atoms[at].tetra) return false;
     const said = identityKnown(input, "cage labels");
-    return !said || said.text.split(",").includes(String(at));
+    return !said || !!said.late || said.text.split(",").includes(String(at));
   };
   const unit = (place: Place | undefined): boolean => {
     if (!place) return false;

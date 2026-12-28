@@ -21,7 +21,7 @@ import { partsBounds } from "../workflow/parts";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { scriptedBackend } from "./scriptedBackend";
-import { joinSession, outsideIdle, registerOutside, setOutsideBackend } from "./outside";
+import { joinSession, outsideIdle, registerOutside, setOutsideBackend, WAITS } from "./outside";
 
 /** The refusal, word for word: the person reads it whole on the card, as the model is given it. */
 const OUTSIDE = "Something outside the frame is tied to this or drawn with it: nothing was changed. Ask the person to do it, or to bring that into the frame first.";
@@ -54,7 +54,7 @@ const ARROW = { arrows: [{ id: 1, x: -10.3, y: 10.45, angle: Math.PI / 2, length
 const PLUS = { pluses: [{ id: 1, x: -10.3, y: 10.2 }], nextPlusId: 2 };
 
 /** The refusal where a change would take what it moves, turns or makes past the frame, word for word. */
-const PAST = "That would take something outside the frame: nothing was changed. Ask the person to make the frame larger, or choose a place inside it.";
+const PAST = "That would take something outside the frame: nothing was changed. Ask the person to make the frame larger, or choose a place further inside it.";
 /** Where what a conversation moves may go: the frame, its card's room aside - x from -10 to 73.35, y from -10 to 40. */
 const ROOM = placingFrameOf(FRAME);
 /** For ethanol just inside the frame's left edge: a reaction arrow whose middle lies inside the frame, lying across its edge - carried, and so in reach. */
@@ -96,8 +96,9 @@ function page(model: Model, more: Partial<WorkspaceDocument> = {}, wholePage = f
       p.b.call(p.pair, "reach", id, ++p.n, tool, args);
       await outsideIdle();
       const got = answers()[answers().length - 1];
-      // (given to the session as the page keeps it; a refusal leaving no step in the history)
-      expect(p.b.answers().pop()).toEqual({ pair: p.pair, n: p.n, ok: got.ok, text: typeof got.answer === "string" ? got.answer : JSON.stringify(got.answer) });
+      // (given to the session as the page keeps it, a change made with the word that it waits; a refusal leaving no step in the history)
+      const kept = typeof got.answer === "string" ? got.answer : JSON.stringify(got.answer);
+      expect(p.b.answers().pop()).toEqual({ pair: p.pair, n: p.n, ok: got.ok, text: got.ok ? `${kept}\n\n${WAITS}` : kept });
       if (!got.ok) expect(doc.history().undoDepth).toBe(depth);
       return got;
     }
@@ -221,6 +222,20 @@ describe("a conversation in a frame still makes", () => {
     expect(outside()).toBe(was);
   });
 
+  it("a structure of a slide's step changed, that keeps its step while any of it is there, and the step gone with it", async () => {
+    const step = { id: 1, motion: "in" as const, things: [{ structure: 1 }], start: "click" as const, seconds: 0.5 };
+    const p = page(ethanolAt(10, 10), { slides: [{ id: 1, x: 12, y: 10, w: 32, h: 18, steps: [step] }], nextSlideId: 2 });
+    const named = () => p.doc.getState().slides![0].steps?.map((s) => s.things);
+    expect((await p.change({ command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" })).ok).toBe(true);
+    expect(named()).toEqual([[{ structure: 1 }]]);
+    // (the atom that named it gone: named by one of those left)
+    expect((await p.change({ command: "delete", ids: ["atom:1"] })).ok).toBe(true);
+    const [[now]] = named() as [[{ structure: number }]];
+    expect(p.doc.getState().model.atoms.some((a) => a.id === now.structure)).toBe(true);
+    expect((await p.change({ command: "delete", ids: p.doc.getState().model.atoms.map((a) => `atom:${a.id}`) })).ok).toBe(true);
+    expect(p.doc.getState().slides).toEqual([{ id: 1, x: 12, y: 10, w: 32, h: 18 }]);
+  });
+
   it("a bond's order set where its structure's words lie outside the frame: they do not move", async () => {
     const p = page(ethanolAt(10, 10), wordsOutside(3));
     expect((await p.change({ command: "set", id: "bond:4", order: "double" })).ok).toBe(true);
@@ -323,6 +338,19 @@ describe("reachedPast", () => {
     expect(reachedPast(d, { ...d, captions: [{ ...d.captions![0], x: 13 }] }, FRAMED)).toBe(true);
     expect(reachedPast(d, { ...d, relations: [] }, FRAMED)).toBe(true);
     expect(reachedPast(d, { ...d, slides: [] }, FRAMED)).toBe(true);
+    // (an orbital on no atom: outside the frame, moved or gone; in it, neither)
+    const lying = (x: number) => ({ ...d, relations: [{ id: 5, kind: "orbital" as const, ends: [], at: { x, y: 10 }, shape: { form: "p" as const, way: 90 } }] });
+    for (const [was, now] of [[lying(200), lying(201)], [lying(200), { ...d, relations: [] }]]) expect(reachedPast(was, now, FRAMED)).toBe(true);
+    for (const [was, now] of [[lying(20), lying(21)], [lying(20), { ...d, relations: [] }]]) expect(reachedPast(was, now, FRAMED)).toBe(false);
+  });
+
+  it("is not past it for the steps of a slide that go with a thing in the frame taken away; past it, for the slide itself", () => {
+    const step = { id: 1, motion: "in" as const, things: [{ structure: 1 }], start: "click" as const, seconds: 0.5 };
+    const slide = { id: 1, x: 10, y: 10, w: 32, h: 18 };
+    const d = { ...base(), slides: [{ ...slide, steps: [step] }] };
+    expect(reachedPast(d, { ...d, slides: [slide] }, FRAMED)).toBe(false);
+    expect(reachedPast(d, { ...d, slides: [{ ...slide, w: 24, steps: [step] }] }, FRAMED)).toBe(true);
+    expect(reachedPast(d, { ...d, slides: [] }, FRAMED)).toBe(true);
   });
 
   it("is never past the whole page", () => {
@@ -332,8 +360,20 @@ describe("reachedPast", () => {
 });
 
 describe("leftRoom", () => {
+  it("lets a set's frame that lay past the room already be fitted, where no side of it goes further out - never one put or grown past it", () => {
+    // (the room from -10 along x; a set's frame from -10.5, only its margin past it)
+    const set = { id: 1, name: "Set 1", x0: -10.5, y0: 5, x1: 10, y1: 15, members: [] };
+    const d = { ...createWorkspaceDocument().getState(), sets: [set] };
+    const fitted = (to: Partial<typeof set>) => leftRoom(d, { ...d, sets: [{ ...set, ...to }] }, FRAMED);
+    expect([fitted({ x1: 12 }), fitted({ x0: -10.2 }), fitted({ x0: -5, y1: 14 })]).toEqual([false, false, false]);
+    expect([fitted({ x0: -10.6 }), fitted({ x1: ROOM.x1 + 0.1 }), fitted({ y1: 40.1 })]).toEqual([true, true, true]);
+    expect(leftRoom({ ...d, sets: [] }, d, FRAMED)).toBe(true);
+  });
+
   const FRAMED = { frame: FRAME };
   const base = (): WorkspaceDocument => ({ ...createWorkspaceDocument().getState(), model: ethanolAt(10, 10) });
+  /** A p orbital on no atom, lying rightward. */
+  const orbital = (d: WorkspaceDocument, x: number, color?: string) => ({ ...d, relations: [{ id: 5, kind: "orbital" as const, ends: [], at: { x, y: 20 }, ...(color ? { color } : {}), shape: { form: "p" as const, way: 0 } }] });
   const putAtom = (d: WorkspaceDocument, x: number, y: number) => ({ ...d, model: { ...d.model, atoms: [...d.model.atoms, { id: 9, el: "C", x, y, r: 0.3 }] } });
 
   it("is not past the frame for what is moved or put inside it, or set where it is", () => {
@@ -342,11 +382,16 @@ describe("leftRoom", () => {
     expect(leftRoom(d, { ...putAtom(d, 20, 20), pluses: [{ id: 1, x: 20, y: 25 }], arrows: [{ id: 1, x: 30, y: 20, angle: 0, length: 5 }] }, FRAMED)).toBe(false);
     const out = putAtom(d, 80, 10);
     expect(leftRoom(out, { ...out, model: { ...out.model, atoms: out.model.atoms.map((a) => (a.id === 9 ? { ...a, el: "N" } : a)) } }, FRAMED)).toBe(false);
+    expect(leftRoom(orbital(d, 20), orbital(d, 21), FRAMED)).toBe(false);
+    expect(leftRoom(orbital(d, 200), orbital(d, 200, "#317689"), FRAMED)).toBe(false);
   });
 
   it("is past it for an atom, a bond, a \"+\", an arrow, words, a text's sheet or a set put even partly outside it, or under its card", () => {
     const d = base();
     expect(leftRoom(d, putAtom(d, ROOM.x1 + 1, 10), FRAMED)).toBe(true);
+    // (an orbital on no atom, put or moved with a lobe past the edge)
+    expect(leftRoom(d, orbital(d, ROOM.x1 - 0.2), FRAMED)).toBe(true);
+    expect(leftRoom(orbital(d, 20), orbital(d, ROOM.x1 - 0.2), FRAMED)).toBe(true);
     const out = putAtom(d, 80, 10);
     expect(leftRoom(out, { ...out, model: { ...out.model, bonds: [...out.model.bonds, { id: 10, a: 3, b: 9, order: 1 }] } }, FRAMED)).toBe(true);
     expect(leftRoom(d, { ...d, pluses: [{ id: 1, x: -11, y: 20 }] }, FRAMED)).toBe(true);

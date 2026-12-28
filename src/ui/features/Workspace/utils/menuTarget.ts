@@ -94,6 +94,8 @@ export function menuTargetGone(target: MenuTarget, s: Parts): boolean {
       return !has(s.slides, id);
     case "shape":
       return !has(s.shapes, id);
+    case "unit":
+      return !s.model.atoms.some((a) => a.sgroups?.some((g) => g.id === id));
     case "ink":
       return !has(s.inks, id);
     case "cycle":
@@ -120,8 +122,8 @@ export function menuTargetGone(target: MenuTarget, s: Parts): boolean {
 
 /**
  * Whether anything a colour card is for has gone - an atom, a bond, a ring
- * (its atoms, or its closing bond), an arrow, words, a shape, writing - so
- * that the card closes, as a menu over a part gone does: an undo with the
+ * (its atoms, or its closing bond), an arrow, words, a shape, writing, a PDB
+ * entry - so that the card closes, as a menu over a part gone does: an undo with the
  * card open left its swatches acting on what was no longer drawn.
  */
 export function colourTargetGone(target: ColourTarget, s: Parts): boolean {
@@ -134,6 +136,7 @@ export function colourTargetGone(target: ColourTarget, s: Parts): boolean {
     all(target.arrows, s.arrows) &&
     all(target.captions, s.captions) &&
     all(target.shapes, s.shapes) &&
-    all(target.inks, s.inks)
+    all(target.inks, s.inks) &&
+    (target.ribbons === undefined || has(s.molecules3d, target.ribbons.molecule))
   );
 }

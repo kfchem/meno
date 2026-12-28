@@ -4,7 +4,8 @@ import { setCursor } from "../../../theme/cursors";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
-import { copyTakesOver, dragCopy, withKeys } from "../utils/dragCopy";
+import { dragCopy } from "../utils/dragCopy";
+import { dragSelection, selectionCarried } from "../utils/dragSelection";
 import { bondRadiusOf, STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import KeyLight3D from "./KeyLight3D";
 import ScreenShade3D from "./ScreenShade3D";
@@ -13,11 +14,12 @@ import { MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { selectionHeld, type SelectionHeld } from "../store/oneSelection";
-import { frameOf, lookOf, nearestAtom, onMolecule, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
+import { ballsDrawn, frameOf, lookOf, nearestAtom, onMolecule, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { movingFor, placesOf, valueOf } from "../utils/edit3d";
 import { kindOf, type MeasureKind } from "../utils/measure3d";
 import { frontOf } from "./frontPart";
 import { pointerOver } from "../utils/pageEvents";
+import { swallowRelease } from "../utils/press";
 import { movedUnderPointer, pressMovedUnder, setViewGoal } from "./viewGoal";
 import { hiddenInStacks, placeInStack, STACK_SWAP_MS } from "../utils/stacks";
 import { stepTurnsOnce, stopTurnsOnce, turningOnce } from "../utils/turnOnce";
@@ -27,19 +29,19 @@ import ValueChips3D from "./ValueChips3D";
 import { valuesBoardOf, type ValueDrawn } from "./valuesBoard";
 import { linkOf } from "../chem/make3d";
 import { useProtonationMark } from "../chem/protonate";
+import { offeredWords, useOffered } from "../chem/ordersOffered";
 import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
 import { coastFrom, type Coast } from "../utils/coast";
 import { useCoasting } from "./useCoasting";
-import { guideMove } from "../utils/guiding";
-import { selectionScheme, wordsLeft } from "../utils/selectionScheme";
-import { atomsTaken } from "../utils/selection";
-import { setMembers } from "../workflow/entries";
 import CalcList3D from "./CalcList3D";
 import { isAsk, readGrid, resultKey, resultsOn, type Ask, type ListResult } from "../../../../lib/calc/results";
 import { askFor, askKey, findOutput, givenValue, useAsks, type AskError } from "../../../../lib/calc/asks";
 import { titled } from "../../../../lib/calc/sources";
 import { gridAbout, isoOf, type GridPlace } from "../../../../lib/calc/grids";
 import type { CalcInfo } from "../../../../lib/calc/output";
+import { levelOf } from "../../../../lib/doc/level";
+import { solidAt } from "../pageGl/levels";
+import { topLevelAt } from "../utils/onTop";
 import Molecule3DView, { type Split3D } from "./Molecule3DView";
 import { useConversationLit } from "./conversationLit";
 import { stereoShownOf } from "../document";
@@ -51,7 +53,14 @@ import { showsOneAtATime } from "../workflow/heldView";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { editorLayoutOptions } from "../layoutOptions";
 import { MARK_SCALE } from "../chem/marks";
+import { ballsUnder, superpositionsIn } from "../utils/superposition3d";
+import { SuperposedGlide } from "../utils/superposedGlide";
+import { memberStyle } from "../utils/memberLook";
+import SuperposedChip3D from "./SuperposedChip3D";
+import { buttonHeld, movedByKeys } from "./buttonHeld";
 import { fontStack, labelSetOf } from "../../../../lib/chem/layout2d";
+import { ThingGroup } from "../presenting/AwayGroup";
+import { talkAwayOf } from "../presenting/talkAway";
 
 /** How far back the moves go that say how fast a molecule was turning when let go, in ms. */
 const RECENT_MS = 64;
@@ -97,39 +106,21 @@ type Gesture =
       y: number;
       t: number;
       axis: THREE.Vector3;
+      /** How it was turned as the press came down: how Escape leaves it. */
+      was: Turn3D | undefined;
       /** The latest moves: when, how far each turned, and in how long. */
       recent: { t: number; angle: number; dt: number }[];
-    })
-  | (Press & {
-      kind: "move";
-      from: { x: number; y: number };
-      /** Where each molecule moved stood when the drag began. */
-      ats: { id: number; at: { x: number; y: number } }[];
-      /** The drawing selected with it, and the arrows and pluses among it: where they were. */
-      drawn: {
-        atoms: { id: number; x: number; y: number }[];
-        arrows: { id: number; x: number; y: number }[];
-        pluses: { id: number; x: number; y: number }[];
-        captions: { id: number; x: number; y: number }[];
-        /** The words over those arrows not selected with them, each with its arrow: left where they stand (document `MarkPlaces`). */
-        left: { id: number; arrow: number }[];
-        /** A workflow's sets and steps selected with it: where their frames and cards were. */
-        sets: { id: number; x0: number; y0: number; x1: number; y1: number }[];
-        steps: { id: number; x: number; y: number }[];
-      };
-      key: string;
-      /** What it lines up with as it goes (docs/PRESENTING.md, *Guides*). */
-      guide: ReturnType<typeof guideMove>;
     });
 
-/** A press that has travelled: turning a molecule, or moving what is selected. */
+/** A press that has travelled: turning a molecule - one selected moves with the selection (utils/dragSelection). */
 type Going = Exclude<Gesture, { kind: "press" }>;
 
 /**
  * The molecules in 3D standing on the page: drawn, lit, and worked with the
  * pointer.
  * - Hovered, a molecule's outline lights up, faintly. A drag on it turns it
- *   about its centre, and let go it turns on a little.
+ *   about its centre, and let go it turns on a little; Escape in the drag
+ *   turns it back to how it was.
  * - Held still (longPressMs()), a press selects it, the selection's outline
  *   spreading out from the atom pressed on as it is held; a drag on a
  *   molecule selected moves it - and all that is selected with it - on the
@@ -165,6 +156,12 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     }
     return feet;
   }, [sets]);
+  // structures superposed: each superposition's, the first first; and where each is drawn, on its way there and as they turn, as one body
+  const laid = useMemo(() => [...superpositionsIn(molecules).values()], [molecules]);
+  const glide = useMemo(() => new SuperposedGlide(), []);
+  // (told apart by paleness, all but the first are drawn paler)
+  const paler = useMemo(() => new Set(laid.flatMap((of) => (of[0].superposed!.pale ? of.slice(1).map((m) => m.id) : []))), [laid]);
+  useEffect(() => glide.keep(new Set(molecules.map((m) => m.id))), [glide, molecules]);
   const turns = useEditor((s) => s.turns3d);
   const rising = useEditor((s) => s.rising3d);
   // (the 3D structures whose search goes on: their chips say so)
@@ -202,6 +199,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const [heldTurning, setHeldTurning] = useState(false);
   const heldAny = useEditor((s) => s.sets.some(showsOneAtATime));
   const frames = useEditor((s) => s.frames3d);
+  // (of balls that lie on each other the first's alone is drawn)
+  const under = new Map(laid.flatMap((of) => [...ballsUnder(of, frames, (m) => ballsDrawn(m, style))]));
   const hovered = useEditor((s) => s.hovered3d);
   const sel3d = useEditor((s) => s.sel3d);
   // (made or changed by a conversation, its changes waiting: lit under it, at full strength, till kept or discarded)
@@ -209,8 +208,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const chosen = useEditor((s) => s.chosen3d);
   const hoveredMeasure = useEditor((s) => s.hoveredMeasure3d);
   const store = useEditorStore();
+  useOffered();
   // (how each is turned now, as each frame is drawn: a turn set this frame - a molecule let go turning on - drawn in it)
   const turnOf = useCallback((id: number) => store.getState().turns3d[id], [store]);
+  // (and how it is on its way to being another in a talk: presenting/talkAway)
+  const onTheirWay = useCallback((id: number) => talkAwayOf(store).onTheirWay?.(`molecule:${id}`) ?? null, [store]);
   const { camera, gl, invalidate } = useThree();
   const dom = gl.domElement as HTMLCanvasElement;
   // the measurements' values of every molecule, told where each is put
@@ -364,12 +366,16 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
       const shown = st.molecules3d.filter((m) => !hidden.has(m.id));
       ray.setFromCamera(at.set(...pointerOver(e.clientX, e.clientY, dom.getBoundingClientRect())), camera);
-      const front = frontOf(shown, style, (m) => ({ turn: st.turns3d[m.id], frame: st.frames3d[m.id] }), ray);
-      if (front) return { id: front.molecule.id, atom: front.part.atom, bond: front.part.bond };
+      // (those on the highest level of the page first, and none where something lies over it - utils/pageOrder)
+      const levels = [...new Set(shown.map(levelOf))].sort((a, b) => b - a);
       const p = pageOf(e);
-      for (let i = shown.length - 1; i >= 0; i--) {
-        const m = shown[i];
-        if (onMolecule(m, poseNow(m), eyeOf(camera), p.x, p.y, camera.zoom, bondRadiusOf(style[lookOf(m)]))) return { id: m.id, atom: null, bond: null };
+      for (const level of levels) {
+        const on = shown.filter((m) => levelOf(m) === level);
+        const front = frontOf(on, style, (m) => ({ turn: st.turns3d[m.id], frame: st.frames3d[m.id] }), ray);
+        const met = front
+          ? { id: front.molecule.id, atom: front.part.atom, bond: front.part.bond }
+          : [...on].reverse().find((m) => onMolecule(m, poseNow(m), eyeOf(camera), p.x, p.y, camera.zoom, bondRadiusOf(style[lookOf(m)])));
+        if (met) return topLevelAt(store, p) > level ? null : { atom: null, bond: null, ...("atom" in met ? met : { id: met.id }) };
       }
       return null;
     };
@@ -409,8 +415,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       return null;
     };
 
-    // (the move's latest pointer: where a key pressed or let go during it moves it to)
-    let last: PointerEvent | null = null;
     const onMove = (e: PointerEvent) => {
       const s = scrub.current;
       if (s) {
@@ -447,13 +451,13 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       if (g.kind === "press") {
         if (g.timer != null) window.clearTimeout(g.timer);
         setHold(null);
+        const r = dom.getBoundingClientRect();
+        const toPage = (cx: number, cy: number) => {
+          const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
+          return { x: q.x, y: q.y };
+        };
         // (the copy key held at the press: it stays, and a copy of it - or of the selection it is in - follows the pointer)
         if (g.copy) {
-          const r = dom.getBoundingClientRect();
-          const toPage = (cx: number, cy: number) => {
-            const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
-            return { x: q.x, y: q.y };
-          };
           gesture.current = null;
           const copied = dragCopy(store, toPage, { x: g.sx, y: g.sy }, { kind: "molecule3d", id: g.id }, (u) => {
             store.getState().endPanHold(u.pointerId);
@@ -463,11 +467,26 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           if (copied) return;
           gesture.current = g;
         }
-        // selected - by the press itself, held, or before - it moves; else it turns
-        const next = store.getState().sel3d.has(g.id) ? moveFrom(g, e) : turnFrom(g, e);
-        gesture.current = next;
-        last = e;
-        setActive({ kind: next.kind, group: next.group });
+        // selected - by the press itself, held, or before - it moves, and all that is selected with it, of every kind, as from anything
+        // else selected (utils/dragSelection); else it turns
+        if (store.getState().sel3d.has(g.id)) {
+          gesture.current = null;
+          const group = [...selectionCarried(store.getState()).molecules3d];
+          for (const id of group) spins.current.delete(id);
+          setActive({ kind: "move", group });
+          dragSelection(store, toPage, { x: g.sx, y: g.sy }, (u) => {
+            store.getState().endPanHold(u.pointerId);
+            setActive(null);
+            swallowClick();
+            hoverAt(u);
+            // (which atom is under the pointer is found once it is let go)
+            movedUnderPointer(camera);
+            invalidate();
+          }, { first: e });
+          return;
+        }
+        gesture.current = turnFrom(g, e);
+        setActive({ kind: "turn", group: [g.id] });
         return;
       }
       if (g.kind === "turn") {
@@ -483,33 +502,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           (r) => e.timeStamp - r.t <= RECENT_MS,
         );
         gesture.current = { ...g, x: e.clientX, y: e.clientY, t: e.timeStamp, axis, recent };
-      } else {
-        last = e;
-        moveBy(g, e);
-      }
-      invalidate();
-    };
-    // (what is selected moved as far as the pointer `e` has gone, with the keys it holds)
-    const moveBy = (g: Extract<Going, { kind: "move" }>, e: PointerEvent) => {
-      {
-        const p = pageOf(e);
-        const d = g.guide.step(p.x - g.from.x, p.y - g.from.y, e);
-        const dx = d.x;
-        const dy = d.y;
-        const by = <T extends { id: number; x: number; y: number }>(t: T) => ({ id: t.id, x: t.x + dx, y: t.y + dy });
-        const solids = g.ats.map(({ id, at }) => ({ id, at: { x: at.x + dx, y: at.y + dy } }));
-        // (the drawing selected with it goes with it, and a workflow's sets and steps, in the same step)
-        if (g.drawn.atoms.length || g.drawn.sets.length || g.drawn.steps.length) {
-          store.getState().moveAtoms(g.drawn.atoms.map(by), g.key, {
-            arrows: g.drawn.arrows.map(by),
-            pluses: g.drawn.pluses.map(by),
-            captions: g.drawn.captions.map(by),
-            wordsLeft: g.drawn.left,
-            molecules3d: solids,
-            sets: g.drawn.sets.map((b) => ({ id: b.id, x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy })),
-            steps: g.drawn.steps.map(by),
-          });
-        } else store.getState().moveMolecules3d(solids, g.key);
       }
       invalidate();
     };
@@ -517,48 +509,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     // a press that travels: on a molecule not selected, it turns it
     const turnFrom = (g: Press, e: PointerEvent): Going => {
       spins.current.delete(g.id);
-      return { ...g, group: [g.id], kind: "turn", x: g.sx, y: g.sy, t: e.timeStamp, axis: new THREE.Vector3(0, 1, 0), recent: [] };
+      return { ...g, group: [g.id], kind: "turn", x: g.sx, y: g.sy, t: e.timeStamp, axis: new THREE.Vector3(0, 1, 0), was: store.getState().turns3d[g.id], recent: [] };
     };
-    // ...and on one selected, it moves it and all that is selected with it -
-    // the drawing selected, and the arrows and pluses among it, too
-    const moveFrom = (g: Press, e: PointerEvent): Going => {
-      const st = store.getState();
-      // (a set selected takes what it holds along, selected or not)
-      const sets = st.sets.filter((b) => st.selFlow.sets.has(b.id));
-      const held = sets.map((b) => setMembers(st, b));
-      const takenSolids = new Set([...st.sel3d, ...held.flatMap((h) => h.molecules)]);
-      const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat())]);
-      const group = st.molecules3d.filter((x) => takenSolids.has(x.id)).map((x) => x.id);
-      const withDrawing = takenAtoms.size > 0;
-      // (the arrows, "+" signs and words among the atoms taken, and those selected for themselves)
-      const among = selectionScheme(st, takenAtoms);
-      for (const id of group) spins.current.delete(id);
-      const r = dom.getBoundingClientRect();
-      const from = pageAt(((g.sx - r.left) / r.width) * 2 - 1, -(((g.sy - r.top) / r.height) * 2 - 1), camera);
-      return {
-        ...g,
-        group,
-        kind: "move",
-        from: { x: from.x, y: from.y },
-        ats: st.molecules3d.filter((x) => group.includes(x.id)).map((x) => ({ id: x.id, at: { ...x.at } })),
-        drawn: {
-          atoms: withDrawing ? st.model.atoms.filter((a) => takenAtoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y })) : [],
-          arrows: among.arrows.map((a) => ({ id: a.id, x: a.x, y: a.y })),
-          pluses: among.pluses.map((x) => ({ id: x.id, x: x.x, y: x.y })),
-          captions: among.captions.map((x) => ({ id: x.id, x: x.x, y: x.y })),
-          // (the words over an arrow it carries that are not in it themselves: left where they stand)
-          left: wordsLeft(st.captions, among.arrows, among.captions),
-          sets: sets.map((b) => ({ id: b.id, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 })),
-          steps: st.steps.filter((s) => st.selFlow.steps.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y })),
-        },
-        key: `move-3d-${g.id}-${e.timeStamp}`,
-        guide: guideMove(store, (cx, cy) => {
-          const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
-          return { x: q.x, y: q.y };
-        }, { x: g.sx, y: g.sy }),
-      };
-    };
-
     const onDown = (e: PointerEvent) => {
       if (gesture.current) return;
       // what the press is on, as it is now: a molecule can have come to stand
@@ -652,11 +604,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       } catch {}
       gesture.current = null;
       store.getState().endPanHold(e.pointerId);
-      if (g.kind === "move") {
-        g.guide.end();
-        // (a mark between two bonds the move has left apart taken away, in its own step - of the drawing it carried, if any - chem/crossings)
-        if (g.drawn.atoms.length) store.getState().settleMove(g.key, g.drawn.atoms.map((a) => a.id));
-      }
       setActive(null);
       setHold(null);
       const st = store.getState();
@@ -713,38 +660,23 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       store.getState().setHoveredMeasure3d(null);
     };
 
-    // (the keys during a move, the pointer still or not: Shift and the guides held off from the moment they are pressed or let go;
-    //  the copy key, a copy of what is selected dragged on instead, what it is of gliding back - a selection drag from here on: utils/dragCopy)
     const onKey = (k: KeyboardEvent) => {
       const g = gesture.current;
-      if (!g || g.kind !== "move" || !last || k.key === "Escape") return;
-      if (copiesOnDrag(k, IS_MAC)) {
-        const r = dom.getBoundingClientRect();
-        const toPage = (cx: number, cy: number) => {
-          const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
-          return { x: q.x, y: q.y };
-        };
-        const p = pageOf(last);
-        const at = g.guide.step(p.x - g.from.x, p.y - g.from.y, last);
-        const own = g.drawn.atoms.length || g.drawn.sets.length || g.drawn.steps.length;
-        const took = copyTakesOver(store, toPage, { x: g.sx, y: g.sy }, { kind: "molecule3d", id: g.id }, at, withKeys(last, k), () => (own ? store.getState().dropMoveAtoms(g.key) : store.getState().dropGesture(g.key)), (u) => {
-          store.getState().endPanHold(u.pointerId);
-          swallowClick();
-          invalidate();
-        });
-        if (took) {
-          gesture.current = null;
-          g.guide.end();
-          setActive(null);
-          setHold(null);
-        }
-        return;
+      // (Escape - or undo, which sends it - turns one being turned back to how it was: no step of the document's, so none to take back)
+      if (g?.kind === "turn" && k.key === "Escape") {
+        k.preventDefault();
+        k.stopPropagation();
+        gesture.current = null;
+        setActive(null);
+        // (one never turned: as it stood - no turn is no turn at all)
+        store.getState().setTurn3d(g.id, g.was ?? [0, 0, 0, 1]);
+        store.getState().endPanHold(g.pointerId);
+        swallowRelease();
+        movedUnderPointer(camera);
+        invalidate();
       }
-      last = withKeys(last, k);
-      moveBy(g, last);
     };
     window.addEventListener("keydown", onKey, true);
-    window.addEventListener("keyup", onKey, true);
     dom.addEventListener("pointermove", onMove);
     dom.addEventListener("pointerdown", onDown);
     dom.addEventListener("pointerup", onUp);
@@ -757,7 +689,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       if (held != null) store.getState().endPanHold(held);
       dom.removeEventListener("dblclick", onDouble);
       window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keyup", onKey, true);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointerup", onUp);
@@ -838,6 +769,14 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     () => movedUnderPointer(camera),
   );
 
+  // superposed structures brought on their way (utils/superposedGlide): after what turns them this frame, before any is drawn
+  const inHand = useRef<ReadonlySet<number>>(new Set());
+  inHand.current = new Set(active?.kind === "move" ? active.group : []);
+  useFrame((_, dt) => {
+    const atOnce = (ids: readonly number[]) => buttonHeld() || movedByKeys() || ids.some((id) => inHand.current.has(id));
+    if (glide.step(store.getState(), atOnce, Math.min(dt, 1 / 30))) invalidate();
+  }, FRAME_ORDER.turning + 0.1);
+
   // a list opened under a molecule with no room for it below: the view
   // glides - zooming out, where it must - until the molecule and the list,
   // at its full height, are both seen (`bottom`, where the list's card
@@ -857,6 +796,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
 
   // (with no molecule in 3D on the page as well: its lights, and the shaders made ready under them - WarmShaders3D -
   //  so that the first one made is drawn as the page already stands, never waiting a frame on a shader)
+  // (which of its superposition's own chips each structure's is, from the top: those always shown first)
+  const chipRows = useMemo(
+    () => new Map(laid.flatMap((of) => [...of.filter(hasFrames), ...of.filter((m) => !hasFrames(m))].map((m, i): [number, number] => [m.id, i]))),
+    [laid],
+  );
   const litOf = (id: number): number => {
     if (active) return active.group.includes(id) ? (active.kind === "move" ? 2 : 1) : 0;
     return hovered?.id === id || freshCopy === id ? 1 : 0;
@@ -898,14 +842,20 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         const asking = [motion, surface, colourBy].find((h) => h?.state && h.state !== "given")?.state;
         const on = moleculeHandlers(handlersKept.current, m.id, store);
         return (
+          <ThingGroup key={m.id} thing={`molecule:${m.id}`}>
+          <group userData={solidAt(m.level)}>
           <Molecule3DView
-            key={m.id}
             m={m}
-            style={style}
+            style={memberStyle(style, m)}
             look={lookOf(m)}
             frame={frames[m.id] ?? 0}
             turn={turns[m.id]}
             turnOf={turnOf}
+            onTheirWay={onTheirWay}
+            glide={glide}
+            pale={paler.has(m.id)}
+            under={under.get(m.id)}
+            chipRow={chipRows.get(m.id)}
             lit={litOf(m.id)}
             selected={sel3d.has(m.id)}
             waiting={waiting.has(m.id)}
@@ -934,6 +884,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             onHoverAtom={on.onHoverAtom}
             drawingChanged={!!remake && changedSince.has(m.id)}
             onMenu={on.onMenu}
+            offered={offeredWords(m)}
+            onOrders={on.onOrders}
             motion={motion?.value ?? null}
             surface={surface?.value ?? null}
             surfaceIso={open?.iso}
@@ -974,6 +926,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
               ) : undefined
             }
           />
+          </group>
+          </ThingGroup>
         );
       })}
       {/* each stack's chip, below the one it shows: the stack's, kept as its molecules go over one to the next */}
@@ -995,11 +949,16 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           />
         );
       })}
+      {/* each superposition's chip, below the lowest of its structures: their own chips under it */}
+      {laid.map((of) => (
+        <SuperposedChip3D key={`superposed-${of[0].superposed!.id}`} laid={of} frames={frames} glide={glide} open={of.some((m) => hovered?.id === m.id || sel3d.has(m.id))} />
+      ))}
       {receding.map(({ m, turn, frame, start }) => (
+        <group key={`receding-${m.id}-${start}`} userData={solidAt(m.level)}>
         <Molecule3DView
-          key={`receding-${m.id}-${start}`}
           m={m}
-          style={style}
+          style={memberStyle(style, m)}
+          pale={isPaler(m)}
           look={lookOf(m)}
           frame={frame}
           turn={turn}
@@ -1017,12 +976,14 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           swap={{ dir: "out", start }}
           onSwapped={() => setReceding((r) => r.filter((x) => x.start !== start || x.m !== m))}
         />
+        </group>
       ))}
       {leaving.map(({ m, turn, frame, split }) => (
+        <group key={`leaving-${m.id}`} userData={solidAt(m.level)}>
         <Molecule3DView
-          key={`leaving-${m.id}`}
           m={m}
-          style={style}
+          style={memberStyle(style, m)}
+          pale={isPaler(m)}
           look={lookOf(m)}
           frame={frame}
           turn={turn}
@@ -1040,6 +1001,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           stereoShown={null}
           stereoFont={stereoFont}
         />
+        </group>
       ))}
       <ValueChips3D board={board} drawn={valuesDrawn} />
     </group>
@@ -1047,6 +1009,10 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
 }
 
 const NONE: number[] = [];
+/** Whether a molecule on its way off the page was drawn paler: one laid on another, told apart so. */
+const isPaler = ({ superposed: s }: Molecule3D) => !!s?.pale && !!(s.fit || s.move);
+/** Whether a molecule has frames to go through: its chip is always seen, not only as it is pointed at. */
+const hasFrames = (m: Molecule3D) => !!m.frames?.length || !!m.conformerSet;
 
 /** How a molecule's stereo marks are written, as the drawing writes its own (StereoInk3D). */
 export function useStereoFont() {

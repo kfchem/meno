@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "an object with a \"title\" and \"entries\"",
+  "description": "The manifest of `npm run build-document`, version 1: a workspace of texts, structures and molecules in 3D, written as a .meno file (scripts/document/README.md). Every path is from the manifest's folder. An optional field given as null is read as one left out.",
+  "type": "object",
+  "required": ["title", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string", "description": "This schema's path or address, for an editor that checks a file by it. Meno reads nothing from it." },
+    "version": { "const": 1, "description": "The manifest's version. Left out, it is 1." },
+    "title": { "type": "string", "pattern": "\\S", "title": "the words over everything" },
+    "out": { "type": "string", "pattern": "\\.[Mm][Ee][Nn][Oo]$", "title": "the path of a .meno file", "description": "The workspace written; left out, the manifest's name with .meno, beside it." },
+    "style": { "enum": ["meno", "acs1996", "rsc", "wiley", "nature"], "description": "The workspace's drawing style, by its name in this list; left out, \"meno\"." },
+    "width": { "type": "number", "exclusiveMinimum": 0, "title": "a number of bond lengths over 0", "description": "How wide a row grows; left out, 100." },
+    "entries": { "type": "array", "minItems": 1, "title": "a list of at least one entry", "description": "In reading order.", "items": { "$ref": "#/definitions/entry" } }
+  },
+  "definitions": {
+    "entry": {
+      "title": "an object with one of \"text\", \"structure\", \"molecule3d\" and \"break\"",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "A Markdown text, put on the page as its sheet.",
+          "required": ["text"],
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string", "pattern": "\\.([Mm][Dd]|[Mm][Aa][Rr][Kk][Dd][Oo][Ww][Nn])$", "title": "the path of a Markdown file (.md)" },
+            "name": { "type": "string", "description": "Its name on the page; left out, the file's." }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A structure, drawn.",
+          "required": ["structure"],
+          "additionalProperties": false,
+          "properties": {
+            "structure": { "type": "string", "pattern": "\\.([Mm][Oo][Ll]|[Ss][Dd][Ff]|[Rr][Xx][Nn])$", "title": "the path of a .mol, .sdf or .rxn file" },
+            "id": { "type": "string", "description": "Its name, under it." },
+            "record": { "type": "integer", "minimum": 1, "description": "Which record of an .sdf file, from 1; left out, the first. For no other file." },
+            "keepLayout": { "type": "boolean", "description": "true keeps the file's own coordinates, scaled to the style's bond length; left out, Meno lays the structure out. An .rxn file is always drawn as it is." }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A molecule in 3D.",
+          "required": ["molecule3d"],
+          "additionalProperties": false,
+          "properties": {
+            "molecule3d": { "type": "string", "pattern": "\\.[Xx][Yy][Zz]$", "title": "the path of an .xyz file" },
+            "name": { "type": "string", "description": "What its chip says; left out, the file's name." },
+            "conformers": { "type": "boolean", "description": "true marks the file's frames a conformer set." }
+          }
+        },
+        {
+          "type": "object",
+          "description": "The row ends here.",
+          "required": ["break"],
+          "additionalProperties": false,
+          "properties": { "break": { "const": true } }
+        }
+      ]
+    }
+  }
+}

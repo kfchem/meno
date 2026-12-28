@@ -7,7 +7,7 @@
  * draws; its depth where it is drawn in perspective.
  */
 import { identityText } from "../chem/identity";
-import { readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
+import { readStereo, sameConfiguration, type DrawnAtom, type DrawnBond, type DrawnStereo } from "./drawn";
 import type { Layout2D } from "./engine";
 import { perceive, type LayoutInput } from "./perceive";
 import { FLAT_VOLUME_DRAWN, volumeSign } from "../chem/perception/stereo/geometry";
@@ -17,7 +17,10 @@ import * as ownMath from "../ownMath";
 /**
  * The double bonds a drawing shows the other way round: one the molecule
  * gives cis or trans, its two given neighbours drawn on the other sides of
- * it; one in a ring of `SMALL_RING` atoms or fewer (the core's: seven),
+ * it, or both groups of an end on one side of it, so that it reads as
+ * neither, or as the other (the reader's own word, perception/stereo/from2d
+ * `readStereo`: one group about on the bond's line leaves the other to say);
+ * one in a ring of `SMALL_RING` atoms or fewer (the core's: seven),
  * cis as such a ring must be, its neighbours round the ring drawn on
  * opposite sides (it would read trans). By where the atoms are on the page, as any reader sees them.
  * The smallest rings (`perceive`, a minimum cycle basis) hold, for every
@@ -32,12 +35,31 @@ export function turnedDoubleBonds(input: LayoutInput, out: { x: readonly number[
     const [sp, sq] = [side(a, b, p), side(a, b, q)];
     return sp === 0 || sq === 0 ? null : sp === sq;
   };
-  const { rings } = perceive(input);
-  return input.bonds.flatMap(({ a, b, order, stereo }) => {
+  const { rings, neighbours, hs } = perceive(input);
+  /** Whether both groups of the bond's end `v` lie on the side of its line that the given one, `p`, is on. */
+  const onOneSide = (v: number, other: number, p: number) => neighbours[v].some((n) => n !== other && n !== p && side(v, other, n) !== 0 && side(v, other, n) === side(v, other, p));
+  // (worked out once, and only where two groups are on one side: a double bond is read by where its atoms are on the page alone)
+  let all: DrawnStereo["cisTrans"] | null = null;
+  const readAt = (i: number) => {
+    all ??= readStereo(
+      input.atoms.map((x, k) => ({ x: out.x[k], y: out.y[k], el: x.el, hs: hs[k], ...(x.charge ? { charge: x.charge } : {}) })),
+      input.bonds.map((e) => ({ a: e.a, b: e.b, order: e.order })),
+    ).cisTrans;
+    return all.get(i);
+  };
+  return input.bonds.flatMap(({ a, b, order, stereo }, i) => {
     if (order !== 2) return [];
     if (stereo) {
       const [p, q] = input.bonds.some((e) => (e.a === a && e.b === stereo.refs[0]) || (e.b === a && e.a === stereo.refs[0])) ? stereo.refs : [stereo.refs[1], stereo.refs[0]];
       const cis = drawnCis(a, b, p, q);
+      const crowded = cis === stereo.cis ? [a, b].filter((v) => onOneSide(v, v === a ? b : a, v === a ? p : q)) : [];
+      if (crowded.length) {
+        // (read by an end's other group, the given one is on the other side)
+        const read = readAt(i);
+        const byGiven = read && (read.refs[0] === p) === (read.refs[1] === q);
+        if (read && (byGiven ? read.cis : !read.cis) === stereo.cis) return [];
+        return [`${input.atoms[a].el}${a}=${input.atoms[b].el}${b}: drawn with both groups of ${crowded.map((v) => `${input.atoms[v].el}${v}`).join(" and of ")} on one side of it, given ${stereo.cis ? "cis" : "trans"}`];
+      }
       return cis === stereo.cis ? [] : [`${input.atoms[a].el}${a}=${input.atoms[b].el}${b}: drawn ${cis == null ? "with a neighbour on its line" : cis ? "cis" : "trans"}, given ${stereo.cis ? "cis" : "trans"}`];
     }
     const ring = rings.find((r) => r.length <= SMALL_RING && r.includes(a) && r.includes(b));

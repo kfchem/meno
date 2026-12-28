@@ -57,7 +57,8 @@ describe("a copy's record", () => {
 });
 
 describe("the Drawing style card's changes (docs/WORKSPACE.md, Drawing style)", () => {
-  const BOX = { kind: "rect" as const, x0: 0, y0: 0, x1: 20, y1: 10 };
+  // (its places are the page's, in bonds, and stay; its corners' radius is held in pt, and goes by the ratio)
+  const BOX = { kind: "rect" as const, x0: 0, y0: 0, x1: 20, y1: 10, radius: 4 };
   const bond = (v: number): StyleChoice => ({ preset: "rsc", changes: { bondLengthPt: v } });
   function editor() {
     const doc = createWorkspaceDocument(undefined, RSC);
@@ -71,10 +72,10 @@ describe("the Drawing style card's changes (docs/WORKSPACE.md, Drawing style)", 
     state().addShape(BOX);
     state().setDocumentStyle(ACS);
     expect(state().docStyle).toBe(ACS);
-    expect(state().shapes[0].x1).toBeCloseTo((20 * 12.2) / 14.4, 9);
+    expect(state().shapes[0]).toMatchObject({ ...BOX, radius: expect.closeTo((4 * 14.4) / 12.2, 9) });
     expect(doc.history().undoDepth).toBe(2);
     doc.undo();
-    expect(state().shapes[0].x1).toBe(20);
+    expect(state().shapes[0]).toMatchObject(BOX);
   });
 
   it("convert a slider's every tick from the page as its drag began, never tick upon tick, and are one step", () => {
@@ -82,7 +83,7 @@ describe("the Drawing style card's changes (docs/WORKSPACE.md, Drawing style)", 
     state().addShape(BOX);
     for (const v of [13, 9.1, 17.3]) {
       state().setDocumentStyle(bond(v), "style:bondLengthPt");
-      expect(state().shapes[0].x1).toBe(20 * (12.2 / v));
+      expect(state().shapes[0].radius).toBe(4 / (12.2 / v));
     }
     // (back where it began: the page as it was, to the last digit)
     state().setDocumentStyle(bond(12.2), "style:bondLengthPt");
@@ -91,7 +92,7 @@ describe("the Drawing style card's changes (docs/WORKSPACE.md, Drawing style)", 
     state().setDocumentStyle(bond(6.1), "style:bondLengthPt");
     doc.undo();
     expect(state().docStyle).toBe(RSC);
-    expect(state().shapes[0].x1).toBe(20);
+    expect(state().shapes[0]).toMatchObject(BOX);
   });
 
   it("begin a drag again from the page as it is after another edit, or another slider - nothing done between them lost", () => {
@@ -101,40 +102,45 @@ describe("the Drawing style card's changes (docs/WORKSPACE.md, Drawing style)", 
     state().addShape(BOX);
     state().setDocumentStyle(bond(6.1), "style:bondLengthPt");
     expect(state().shapes).toHaveLength(2);
-    expect(state().shapes[1].x1).toBe(20 * (9.1 / 6.1));
-    expect(state().shapes[0].x1).toBeCloseTo(20 * (12.2 / 6.1), 9);
+    expect(state().shapes[1].radius).toBe(4 / (9.1 / 6.1));
+    expect(state().shapes[0].radius).toBeCloseTo(4 / (12.2 / 6.1), 9);
     state().setDocumentStyle({ ...bond(6.1), changes: { bondLengthPt: 6.1, lineThickness: { value: 1, unit: "pt" } } }, "style:lineThickness");
-    expect(state().shapes[1].x1).toBe(20 * (9.1 / 6.1));
+    expect(state().shapes[1].radius).toBe(4 / (9.1 / 6.1));
   });
 });
 
 describe("a paste from a workspace in another style", () => {
-  it("is converted by the bond it was copied at over this one's, about its middle: its structures keep their size in units, the rest its printed size", () => {
+  it("goes by the ratio of the bonds, all of it: its places and sizes in units kept, its words' sizes and corners' radius changed", () => {
     const part = {
       atoms: [
         { id: 1, x: 0, y: 0, r: 0.9, el: "C" },
         { id: 2, x: 1.8, y: 0, r: 0.9, el: "C" },
       ],
       bonds: [{ id: 3, a: 1, b: 2, order: 1 as const }],
-      shapes: [{ id: 1, kind: "rect" as const, x0: 10, y0: -5, x1: 30, y1: 5 }],
+      shapes: [{ id: 1, kind: "rect" as const, x0: 10, y0: -5, x1: 30, y1: 5, radius: 4 }],
+      captions: [{ id: 1, x: 20, y: 0, text: "heat" }, { id: 2, x: 20, y: 9, text: "Title", size: 14 }],
     };
     const pasted = (bondPt?: number) => {
       const doc = createWorkspaceDocument(undefined, RSC);
       const store = createEditorStore(doc);
       connectStoreToDocument(store, doc);
-      store.getState().pasteModel(readRecord(recordText(bondPt ? { ...part, bondPt } : part))!);
+      store.getState().pasteModel(readRecord(recordText(bondPt ? { ...part, bondPt, labelPt: 10 } : part))!);
       return store.getState();
     };
     const from = pasted(14.4);
     const [a, b] = from.model.atoms;
     expect(b.x - a.x).toBeCloseTo(1.8, 9);
     const box = from.shapes[0];
-    expect(box.x1 - box.x0).toBeCloseTo((20 * 14.4) / 12.2, 9);
+    expect(box.x1 - box.x0).toBeCloseTo(20, 9);
+    expect(box.x0 - a.x).toBeCloseTo(10, 9);
+    expect(box.radius).toBeCloseTo((4 * 12.2) / 14.4, 9);
+    // (those given no size, from the labels' 10 pt they were copied at)
+    expect(from.captions.map((c) => c.size)).toEqual([expect.closeTo((10 * 12.2) / 14.4, 9), expect.closeTo((14 * 12.2) / 14.4, 9)]);
     // (one copied in this style, or one that says no style: as it is)
-    for (const same of [pasted(12.2), pasted()]) expect(same.shapes[0].x1 - same.shapes[0].x0).toBe(20);
+    for (const same of [pasted(12.2), pasted()]) expect(same.shapes[0].radius).toBe(4);
   });
 
-  it("keeps its words as large in print: those given no size at the labels' size it was copied in", () => {
+  it("from one whose bonds print as long keeps its words as large in print: those given no size at the labels' size it was copied in", () => {
     const part = { atoms: [], bonds: [], captions: [{ id: 1, x: 0, y: 0, text: "heat" }, { id: 2, x: 0, y: 5, text: "Title", size: 14 }] };
     const pasted = (labelPt?: number) => {
       const doc = createWorkspaceDocument(undefined, RSC);

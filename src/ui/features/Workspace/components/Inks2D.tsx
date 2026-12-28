@@ -33,6 +33,8 @@ import { type Held } from "./held";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { bondLinePtOf } from "../../../../lib/chem/shapes";
 import { boxRaycast, NO_RAYCAST, PartFramesProvider, pixelNow, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
+import { useThingRef } from "../presenting/talkAway";
+import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 
 /** Where writing lies: a pen's over the drawing, words and shapes (under the slides' frames, 0.6); a marker's over the shapes and under the drawing's fills (-0.05). */
 const Z_PEN = 0.3;
@@ -122,6 +124,7 @@ function TalkStroke({ k, z, pointPx, ink }: { k: { look: InkLook; stroke: InkStr
 // (drawn again only as it changes: a pointer coming onto one piece leaves the other thousands as they were)
 const InkItem = memo(function InkItem({ k, z, pointPx, ink, selected, hovered, toWorld }: { k: Ink; z: number; pointPx: number; ink: string; selected: boolean; hovered: boolean; toWorld: (cx: number, cy: number) => Pt }) {
   const store = useEditorStore();
+  const there = useThingRef(`ink:${k.id}`);
   // (the canvas's state taken a part at a time: the whole of it would draw every piece again as any of it changed)
   const camera = useThree((st) => st.camera);
   const invalidate = useThree((st) => st.invalidate);
@@ -222,14 +225,14 @@ const InkItem = memo(function InkItem({ k, z, pointPx, ink, selected, hovered, t
     window.addEventListener("pointerup", onUp, true);
   };
   return (
-    <group position={[0, 0, z]}>
+    <group ref={there} position={[0, 0, z]} userData={atLevel(k.level)}>
       {glowing && (
         <group position={[0, 0, -Z_STEP / 4]}>
-          <LightRound k={k} pointPx={pointPx} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />
+          <LightRound k={k} pointPx={pointPx} chosen={selected} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />
         </group>
       )}
       <StrokesLook look={k} strokes={k.strokes} pointPx={pointPx} ink={ink} />
-      <mesh args={[SQUARE, UNSEEN]} position={[0, 0, Z_STEP / 2]} raycast={raycast} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
+      <mesh args={[SQUARE, UNSEEN]} position={[0, 0, Z_STEP / 2]} raycast={raycast} userData={{ takes: hit }} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
       {held && <InkHeld held={held} b={b} gone={() => setHeld(null)} />}
     </group>
   );
@@ -249,11 +252,12 @@ function InkHeld({ held, b, gone }: { held: Held & Pt; b: { x0: number; y0: numb
 /**
  * The light round a piece's strokes: coming as it is lit (`to`) and going
  * as it is not - `gone` told once gone - as far round them on the screen at
- * any zoom, made again as the view zooms while it is there.
+ * any zoom, made again as the view zooms while it is there. A piece
+ * `chosen` is lit over all that covers it.
  */
-function LightRound({ k, pointPx, to, gone }: { k: Ink; pointPx: number; to: number; gone: () => void }) {
+function LightRound({ k, pointPx, chosen, to, gone }: { k: Ink; pointPx: number; chosen: boolean; to: number; gone: () => void }) {
   const invalidate = useThree((st) => st.invalidate);
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, ...UNDER_INK }), []);
   useEffect(() => () => material.dispose(), [material]);
   // (the view's zoom as the drawing takes it up: drawn again as it changes - drawnLayoutContext `useDrawnZoom`)
   const px = 1 / useDrawnZoom();
@@ -270,5 +274,5 @@ function LightRound({ k, pointPx, to, gone }: { k: Ink; pointPx: number; to: num
     material.opacity = follow(material.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
     invalidate();
   });
-  return <mesh geometry={geometry} material={material} frustumCulled={false} raycast={NO_RAYCAST} />;
+  return <mesh geometry={geometry} material={material} frustumCulled={false} userData={chosen ? OVER_ALL : AS_ITS_OWN} raycast={NO_RAYCAST} />;
 }

@@ -125,9 +125,11 @@ Numbers that change in place are tabular (`tabular-nums`).
   structure lifted from a PDF, a picture or words in flight)
   `filter: drop-shadow(var(--meno-lift))`; nothing else.
 - **Over the page**: a card's ground is `bg-white/95`, so the drawing
-  shows faintly beneath. A card's foot that stays while its rows scroll
-  (its buttons) is on solid `bg-white`, parted from them by `border-t
-  border-gh-line`, so that nothing shows through it.
+  shows faintly beneath. Over other words - Export's, opened by the
+  button of a table - it is solid `bg-white`. A card's foot that stays
+  while its rows scroll (its buttons) is on solid `bg-white`, parted
+  from them by `border-t border-gh-line`, so that nothing shows through
+  it.
 
 ## Highlights
 
@@ -160,10 +162,17 @@ source of its measures):
   as wide as its band at each of its atoms, so that it ends in a half
   circle and two such bonds meet round (the maintainer, 2026-12-11).
 - **A whole structure pointed at** (a PDF's, or one a conversation asks
-  the person about, `AskCard2D`): the selection's discs and bands at half
-  its strength; picked and pointed at, 1.3 times.
-- **Text**: `highlight` at 0.3 behind the letters; found, `found` at 0.3
-  (0.6 for the one shown).
+  the person about, `AskCard2D`; a compound whose number in words is
+  pointed at or chosen, `NumbersLit2D`): the selection's discs and bands at
+  half its strength; picked and pointed at, 1.3 times.
+- **What a step's question is about** (`askedLit`, in the drawing on its card,
+  `QuestionCard2D`): the atoms' ground in `SELECTION_SHADE`, as a selected
+  atom's, so that the letters over it are read: the drawing's ink stands out
+  from it 15.5 to 1, and letters of a colour of their own that would not by
+  4.5 to 1 (WCAG 2, 1.4.3) are in ink there.
+- **Text**: `highlight` at 0.3 behind the letters - a compound's numbers in
+  words, while the compound is chosen, too; found, `found` at 0.3 (0.6 for
+  the one shown).
 - **3D**: an outline blended from white towards `highlight`
   (`Molecule3DView`).
 - **What a conversation changed in place**, its changes waiting to be kept:
@@ -189,18 +198,30 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   grows from its middle over `move` on an eased-out curve
   (`utils/appear`), as a molecule in 3D grows from its centre; every way
   of putting one down does the same (docs/WORKSPACE.md, *Putting things
-  down*). A whole structure taken off the page leaves the same way in
-  reverse: it shrinks to its own middle over `move`, eased in, bonds,
-  letters and the selection's shade together, at one size and one strength
+  down*), and so does what a workflow's step makes, a set opened on the
+  page and a PDF's compounds. A whole structure taken off the page leaves
+  the same way in reverse: it shrinks to its own middle over `move`,
+  eased in, bonds, letters and the selection's shade together, at one size
+  and one strength
   (`utils/appear` `leaveLevel`, `strengthAt`: the square root of its size,
   coming in and going out alike). Both are counted by the
   frames drawn of them, from the first: that frame shows it where it
-  starts, each frame after a step on, and every layer of it at one size.
+  starts, each frame after a step on, and every layer of it at one size
+  and one strength: its rings' circles and colours, what lights it, and
+  what stands by it, its turn handle, its 3D button and its port, with
+  its bonds and letters; the brackets round it, with the charge or the
+  word at their corner; and the number under one that a step numbered
+  is as strong as it. Nothing of a structure, or by it, has a time of
+  its own.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.
 - **Curves**: `EASE` for what comes in or moves; `EASE_LEAVE` for what
   goes out of view; `EASE_SLIDE` for a panel sliding beside the canvas.
+- **A drawing style chosen** goes over in `move` as one movement: the
+  bonds, the labels and the words, and with them every gap and arrow, by
+  one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
+  *Drawing style*).
 - In CSS: `duration-150 ease-meno` for a control's colours (the base
   layer does this for every button), `meno-fade-in` and `meno-fade-out`
   for what comes and goes.
@@ -218,7 +239,8 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   its bonds and its labels' letters, not only its atoms' centres - keeps
   at least half a bond (24 px at 48 px a bond) from the frame's line, and
   at least half a bond from the next structure's ink. A frame's name row
-  is 36 px.
+  is 36 px. A mark beside the ink - the sign of a structure read from a
+  figure - keeps a quarter of a bond from the line, clear of a port on it.
 - **Text in a control** keeps its padding; a label never touches a
   control's edge.
 - Agreed with the workspace's placement (#595): the values live in
@@ -266,7 +288,16 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   step it). It holds whatever is typed until Enter or leaving it, so a
   digit can be taken out and another typed; a number it does not take
   goes back to the last good one, fading in, the border a moment
-  `accel-accent`.
+  `accel-accent`. As long as a number's field has that border, here or
+  where another is typed (a size, a first number, corners), what it takes
+  stands under it in one short line - *A whole number from 1 to 100* - and
+  goes with it (`ui/controls/Takes`); no word of why. So too the fields of
+  their own (`ui/controls/refused`): a number of a drawing style and a
+  colour's hex (*A colour as #1e90ff*), red, green and blue, which the page
+  follows as they are typed and which go back to what they were before; the page to go to and a
+  measurement's value, which stay open. A style's name says so under its
+  field for as long as it cannot be kept: *A style needs a name.*, *Another
+  style has this name.*
 
 Each is reachable by keyboard and shows focus with an `accel-base` border.
 

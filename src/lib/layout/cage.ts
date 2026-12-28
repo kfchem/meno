@@ -323,6 +323,23 @@ export function everyCageView(mol: Molecule, given: RingSystem): { ranked: (Cage
   return { ranked, tied: best && best.cost < 8 ? tied : [] };
 }
 
+/**
+ * A cage's textbook views from each of its two sides, best first - `picked` ranks one side's only -, of its solid as it is drawn alone
+ * and of the solid found in its system's own order (`embed`'s `own`), the same whatever hangs from the cage: a group on it may settle
+ * the first as another shape than its family's. None for a cage not drawn by the template.
+ */
+export function cageSides(mol: Molecule, given: RingSystem): Omit<CageView, "other">[][] {
+  const sys = inStructureOrder(mol, given);
+  const index = new Map(sys.atoms.map((a, i) => [a, i]));
+  const bonds = bondsWithin(mol, index);
+  if (idealPolyhedron(mol, sys)) return [];
+  return [false, true].flatMap((own) => {
+    const X = embed(mol, sys.atoms, own);
+    const hands = twinChairs(mol, sys, X, index, bonds) ? null : textbookHands(mol, sys, X, index, bonds);
+    return (hands ?? []).map((side) => side.filter((f) => f.cost < 8).map((f) => viewOf(sys.atoms, f)));
+  });
+}
+
 /** A polyhedron's ideal solid (`idealPolyhedron`): each atom's place, every bond one long; and its faces, each its atoms in order round it. */
 export type IdealSolid = { solid: Map<number, Vec3>; faces: number[][] };
 
@@ -1088,19 +1105,22 @@ function textbookHands(mol: Molecule, sys: RingSystem, X: Vec3[], index: Map<num
   return [...best.values()].map(looks).sort((p, q) => p[0].cost - q[0].cost);
 }
 
+/** A view the textbook's search found, by the cage's atoms. */
+function viewOf(atoms: readonly number[], f: Found): Omit<CageView, "other"> {
+  const pos = new Map<number, Point>();
+  const depth = new Map<number, number>();
+  atoms.forEach((a, i) => {
+    pos.set(a, f.pts[i]);
+    depth.set(a, f.depth[i]);
+  });
+  return { pos, depth, hints: f.hints, cost: f.cost };
+}
+
 /** The view of rank `rank` of the textbook's search (`textbookHands`), with the other hand's best for its other side; and into `tied`, every view as good as the best. */
 function picked(atoms: number[], hands: Found[][], rank: number, tied?: CageView[]): CageView | null {
   if (!hands.length || rank >= hands[0].length) return null;
   const found = [hands[0][rank], ...(hands[1] ? [hands[1][0]] : [])];
-  const view = (f: Found): Omit<CageView, "other"> => {
-    const pos = new Map<number, Point>();
-    const depth = new Map<number, number>();
-    atoms.forEach((a, i) => {
-      pos.set(a, f.pts[i]);
-      depth.set(a, f.depth[i]);
-    });
-    return { pos, depth, hints: f.hints, cost: f.cost };
-  };
+  const view = (f: Found) => viewOf(atoms, f);
   // (and every view of either hand as good as the best, each with the
   // other hand's best for its other side: two hands alike - an achiral
   // cage, adamantane - and which came first went by the order of the atoms)

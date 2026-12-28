@@ -1,32 +1,41 @@
 import * as THREE from "three";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { bendThrough, endBase, linkOutlines, pointAt, pushMeasures, pushOutlines, type PushShape } from "../../../../lib/chem/pushArrow";
+import { bendThrough, endBase, pointAt, pushMeasures, pushOutlines, type PushShape } from "../../../../lib/chem/pushArrow";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
-import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO, DOUBLE_CLICK_MS } from "../constants";
 import { useEditor, useEditorStore, type Relation } from "../store";
-import { linkHeads } from "../../../../lib/chem/relation";
+import { selectedAmong } from "../store/slices/selectionSlice";
+import { magnifiedOptions } from "../../../../lib/chem/layoutStructures";
+import { arrowsOf } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { handleTakes } from "../utils/pushHandle";
-import { carriedShapes, endPlaces, laidKey, pushShapes, pushTargetAt } from "../utils/pushes";
+import { carriedShapes, carriedTo, endPlaces, laidKey, pushShapes, pushTargetAt } from "../utils/pushes";
 import { drawnHydrogenEnds, linkMiddle, linkShapes, linkTargetAt, linkWords, type LinkLaidOut } from "../utils/links";
 import { useHydrogensSaid } from "../chem/useHydrogensSaid";
 import PageTip from "./PageTip";
 import { useConversationLit } from "./conversationLit";
 import { useDrawingStyle } from "../useDrawingStyle";
-import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
-import { polyTriangles } from "./polyTriangles";
+import { bySize, relationLevels, useRelationsGoing, type RelationLevel } from "./besideDrawing";
+import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { arrowsGeometry } from "./arrowsInk";
+import { shapesGeometry } from "./pushInk";
 import { pressSelects } from "../utils/pressSelects";
 import { showPushes } from "../utils/pushesShown";
+import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
+import { RelationGroup } from "../presenting/AwayGroup";
+import { talkMoves } from "../presenting/talk";
 import { SHADE } from "./selectionShade";
+import { atLevel, litOverAll, UNDER_INK } from "../pageGl/levels";
+import { atomLevels, relationLevel } from "../utils/pageOrder";
 
 type P = { x: number; y: number };
+const NONE_LAID: readonly Laid[] = [];
 /** An arrow as it is laid: an electron-pushing arrow, or an arrow between atoms. */
 type Laid = ReturnType<typeof pushShapes>[number] | LinkLaidOut;
 /** An arrow's handles: at its tail, its middle and its head. */
@@ -41,20 +50,6 @@ const LIT = 0.18;
 /** How strongly the shade behind a selected arrow shows: as all else selected is shaded (components/selectionShade). */
 const CHOSEN = ALPHA.highlight * SHADE;
 
-/** Outlines and dots as one geometry of triangles. */
-function shapesGeometry(polys: readonly P[][], dots: readonly { c: P; r: number }[] = []): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const add = (pts: readonly P[]) => {
-    if (pts.length < 3) return;
-    for (const i of polyTriangles(pts as P[])) positions.push(pts[i].x, pts[i].y, 0);
-  };
-  polys.forEach(add);
-  for (const d of dots) add(Array.from({ length: 20 }, (_, k) => ({ x: d.c.x + d.r * Math.cos((k * Math.PI) / 10), y: d.c.y + d.r * Math.sin((k * Math.PI) / 10) })));
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  return g;
-}
-
 /**
  * The electron-pushing arrows (docs/EDITOR-2D.md, *Electron-pushing
  * arrows*), each drawn from its ends where their atoms are drawn - so that
@@ -66,8 +61,8 @@ function shapesGeometry(polys: readonly P[][], dots: readonly { c: P; r: number 
  * clicks on it bend it as Meno does again. Where its middle or an end lies
  * near an atom, the two share the place: the nearer centre takes the pointer
  * (utils/pushHandle) - each handle is taken hold of there lit or not, but an
- * end beside the atom it is on leaves that atom its whole disc until the
- * arrow is lit.
+ * end leaves the atom it is on its whole disc, and a bond under it that bond's
+ * line, until the arrow is lit or selected and its handles are seen.
  *
  * A click on one selects it, as a click selects anything (docs/EDITOR-2D.md, *Selecting*); Ctrl (⌘) with it adds it to the
  * selection or takes it out; held still, it is taken hold of. Selected, it is shaded as all that is selected is, and shows its
@@ -75,30 +70,15 @@ function shapesGeometry(polys: readonly P[][], dots: readonly { c: P; r: number 
  *
  * The arrows between atoms (docs/EDITOR-2D.md, *Arrows between atoms*) are drawn and held here too, as these are: lit under the
  * pointer, a menu of their own, their ends dragged onto another atom; their middle dragged sets the side their arc stands on, and two
- * clicks on one lay it as Meno does again. An arc laid again otherwise than it was - its ends moved past where another way round is
- * better, its side changed - eases there from where it was, carried with its ends: it never jumps.
+ * clicks on one lay it as Meno does again. An arrow of either kind laid again otherwise than it was - its ends moved past where another
+ * way round is better by a Clean-up, an undo or a turn, its side changed, its bend let go - eases there from where it was, carried with its
+ * ends: it never jumps.
  */
 /** `value` as it was when `key` was last other than it is: the same object while what it is said to be stays the same. */
 function useKept<T>(value: T, key: string): T {
   const kept = useRef({ key, value });
   if (kept.current.key !== key) kept.current = { key, value };
   return kept.current.value;
-}
-
-/**
- * A curve laid for ends at `was` carried to ends at `now` - turned, scaled and moved as the line between them was - so that one settling
- * keeps to its ends as they move.
- */
-function carriedTo(shape: PushShape, was: readonly [P, P], now: readonly [P, P]): PushShape {
-  const a = { x: was[1].x - was[0].x, y: was[1].y - was[0].y };
-  const b = { x: now[1].x - now[0].x, y: now[1].y - now[0].y };
-  const l2 = a.x * a.x + a.y * a.y;
-  if (l2 < 1e-18) return shape;
-  // (the turn and scale that takes a to b, as a complex number b / a)
-  const c = (b.x * a.x + b.y * a.y) / l2;
-  const sn = (b.y * a.x - b.x * a.y) / l2;
-  const pt = (p: P): P => ({ x: (p.x - was[0].x) * c - (p.y - was[0].y) * sn + now[0].x, y: (p.x - was[0].x) * sn + (p.y - was[0].y) * c + now[0].y });
-  return { start: pt(shape.start), c1: pt(shape.c1), c2: pt(shape.c2), end: pt(shape.end), dots: shape.dots.map((d) => ({ ...d, c: pt(d.c) })) };
 }
 
 /** How far apart two curves' control points come, at most. */
@@ -113,52 +93,74 @@ function settledShape(a: PushShape, b: PushShape, u: number): PushShape {
 }
 
 export default function PushArrows2D() {
-  // (the page's arrows: its electron-pushing arrows and its arrows between atoms - its relations, the same list while they are the same)
-  const pushes = useEditor((s) => s.relations);
+  // (the page's arrows: its electron-pushing arrows and its arrows between atoms, of its relations: the same list while those are the same)
+  const pushes = arrowsOf(useEditor((s) => s.relations));
   const hoveredPush = useEditor((s) => s.hoveredPush);
   const model = useEditor((s) => s.model);
   const bonds = model.bonds;
   const store = useEditorStore();
-  const { atoms, layout, opts } = useDrawnLayout();
+  const drawnNow = useDrawnLayout();
+  const { atoms, layout, opts, growing, held: unlettered, faded } = drawnNow;
+  // (those on a structure coming into view as large and as strong as it, and those of one leaving the page with it: ./besideDrawing)
+  const going = useRelationsGoing(bonds);
   const style = useDrawingStyle();
   const { camera, gl, invalidate } = useThree();
   const m = useMemo(() => pushMeasures(style, NOMINAL_BOND_LENGTH), [style]);
   const lm = useMemo(() => linkMeasures(style, NOMINAL_BOND_LENGTH), [style]);
+  const levelOf = useMemo(() => relationLevels(going.bonds.length ? going.bonds : bonds, { growing, held: unlettered, faded }), [going, bonds, growing, unlettered, faded]);
+  const sized = (k: number) => (k === 1 ? { m, lm, opts } : { m: pushMeasures(style, NOMINAL_BOND_LENGTH * k), lm: linkMeasures(style, NOMINAL_BOND_LENGTH * k), opts: magnifiedOptions(opts, k) });
   // an end being drawn out: where the pointer is
   const [moving, setMoving] = useState<{ of: number; end: "from" | "to"; at: P } | null>(null);
   // (laid out again only as what they are laid by changes - not as the drawing is laid out again the same, at each frame of a zoom)
   // (a press held - a selection moved or turned: arrows carried with what they are drawn on, laid out again once it is let go)
   const held = useEditor((s) => s.panHold.active);
   const laidAt = useRef<{ shapes: Laid[]; at: Map<number, P> } | null>(null);
-  const laidOn = useKept(layout, pushes.length ? laidKey(layout) : "");
+  const laidOn = useKept(layout, pushes.length || going.relations.length ? laidKey(layout) : "");
   // (let go: from the curves carried to those laid now - `settle`)
   const settle = useRef<{ t0: number; from: Map<number, { shape: PushShape; ends: readonly [P, P] }> } | null>(null);
+  // (a frame at a time, by the clock the drawing goes by - drawnLayoutContext `DrawnClock`: each curve from where it was carried to
+  //  where it is laid now, eased - or, where it has not as many dots, the one fading out as the other comes in)
+  const [settleTick, setSettleTick] = useState(0);
+  const [settling, setSettling] = useState(false);
+  const settleStep = useCallback(() => setSettleTick((t) => t + 1), []);
+  const clock = useDrawnClock(settling, settleStep);
   const shownLast = useRef<readonly Laid[]>([]);
   const wasHeld = useRef(held);
+  const layAll = (these: readonly Relation[], on: Parameters<typeof pushShapes>[2]): Laid[] =>
+    bySize(these, levelOf).flatMap(({ k, of }): Laid[] => {
+      const at = sized(k);
+      return [...pushShapes(of, atoms, on, laidOn, at.opts, at.opts.fontPx, at.m, moving ?? undefined), ...linkShapes(of, atoms, on, laidOn, at.opts, at.opts.fontPx, at.lm, moving ?? undefined)];
+    });
+  const goingShapes = useMemo(
+    () => (going.relations.length ? layAll(arrowsOf(going.relations), going.bonds) : NONE_LAID),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- layAll: by those named
+    [going, atoms, laidOn, opts, levelOf],
+  );
   const shapes = useMemo(() => {
     const last = laidAt.current;
     const carried = held && !moving && last && last.shapes.length === pushes.length && last.shapes.every((x, i) => x.push === pushes[i]) ? carriedShapes(last.shapes, last.at, atoms, bonds) : null;
     const letGo = wasHeld.current && !held;
     wasHeld.current = held;
     if (carried) return carried;
-    const laid: Laid[] = [...pushShapes(pushes, atoms, bonds, laidOn, opts, opts.fontPx, m, moving ?? undefined), ...linkShapes(pushes, atoms, bonds, laidOn, opts, opts.fontPx, lm, moving ?? undefined)];
+    const laid = layAll(pushes, bonds);
     const byId = new Map(laid.map((x) => [x.push.id, x]));
     const out = pushes.flatMap((r) => (byId.has(r.id) ? [byId.get(r.id)!] : []));
     const was = laidAt.current;
     laidAt.current = { shapes: out, at: endPlaces(pushes, atoms, bonds) };
-    const now = performance.now();
+    const now = clock.now();
     const endsOf = (x: Laid): [P, P] => [endBase(x.from), endBase(x.to)];
     if (letGo && shownLast.current.length) {
       settle.current = { t0: now, from: new Map(shownLast.current.map((x) => [x.push.id, { shape: x.shape, ends: endsOf(x) }])) };
       return out;
     }
-    // (an arrow between atoms laid again otherwise than it was, beyond where its ends took it - its side, or the way round it
-    // is laid: from where it was shown, carried with its ends, eased to where it is now laid; those settling already, from
-    // where they are shown now)
+    // (an arrow laid again otherwise than it was, beyond where its ends took it - its side, its bend, or the way round it is laid,
+    // by a Clean-up, an undo, a turn: from where it was shown, carried with its ends, eased to where it is now laid; those
+    // settling already, from where they are shown now. An electron-pushing arrow under a press held - it bent, an end's atom
+    // dragged - follows the pointer as it is, eased once that is let go)
     const before = new Map((was?.shapes ?? []).map((x) => [x.push.id, x]));
     const jumped = out.filter((x) => {
       const b = before.get(x.push.id);
-      return x.push.kind === "link" && !moving && b && curvesApart(carriedTo(b.shape, endsOf(b), endsOf(x)), x.shape) > 0.2 * NOMINAL_BOND_LENGTH;
+      return (x.push.kind === "link" || !held) && !moving && b && curvesApart(carriedTo(b.shape, endsOf(b), endsOf(x)), x.shape) > 0.2 * NOMINAL_BOND_LENGTH;
     });
     if (jumped.length) {
       const shown = new Map(shownLast.current.map((x) => [x.push.id, x]));
@@ -170,20 +172,13 @@ export default function PushArrows2D() {
       settle.current = { t0: now, from };
     }
     return out;
-  }, [pushes, atoms, bonds, laidOn, opts, m, lm, moving, held]);
-  // (settling, a frame at a time: each curve from where it was carried to where it is laid now, eased - or, where it
-  // has not as many dots, the one fading out as the other comes in)
-  const [settleTick, setSettleTick] = useState(0);
-  useFrame(() => {
-    const st = settle.current;
-    if (!st) return;
-    if (performance.now() - st.t0 >= DURATION.move * 1000) settle.current = null;
-    setSettleTick((t) => t + 1);
-    invalidate();
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- layAll, sized: by those named
+  }, [pushes, atoms, bonds, laidOn, opts, m, lm, levelOf, moving, held, clock]);
+  if (settle.current && clock.now() - settle.current.t0 >= DURATION.move * 1000) settle.current = null;
+  if (settling !== (settle.current != null)) setSettling(settle.current != null);
   const shown = useMemo(() => {
     const st = settle.current;
-    const u = st ? eased(EASE, Math.min(1, (performance.now() - st.t0) / (DURATION.move * 1000))) : 1;
+    const u = st ? eased(EASE, Math.min(1, (clock.now() - st.t0) / (DURATION.move * 1000))) : 1;
     const going: { push: Relation; shape: PushShape }[] = [];
     const coming = new Set<number>();
     const now = shapes.map((x) => {
@@ -199,7 +194,7 @@ export default function PushArrows2D() {
     });
     return { now, going, coming, u };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- settleTick: a frame of the way
-  }, [shapes, settleTick]);
+  }, [shapes, settleTick, settling]);
   shownLast.current = shown.now;
   // (as they are drawn, for a box or a lasso to take: utils/pushesShown)
   useEffect(() => showPushes(store, shown.now.map((x) => ({ id: x.push.id, shape: x.shape }))), [store, shown]);
@@ -208,29 +203,41 @@ export default function PushArrows2D() {
   // it has come)
   const ink = opts.bondColor ?? "black";
   const linkInk = style.linkArrowColor ?? ink;
+  // (in a talk whose things come and go, one for each arrow: one of them may be there and another not)
+  const apart = useEditor((s) => s.presenting != null && talkMoves(s.slides));
+  // (and one for each level of the page they lie on: utils/pageOrder)
+  const pageLevels = atomLevels(model);
+  const levelNow = (r: Relation) => relationLevel(r, pageLevels, model);
+  const lying = [...shown.now, ...shown.going, ...goingShapes].map((x) => levelNow(x.push)).join();
   const drawn = useMemo(() => {
     const colourOf = (r: Relation) => r.color ?? (r.kind === "link" ? linkInk : ink);
     const meshes = (these: readonly { push: Relation; shape: PushShape }[], opacity: number, kind: string) => {
-      const byColour = new Map<string, (typeof these)[number][]>();
-      for (const one of these) byColour.set(colourOf(one.push), [...(byColour.get(colourOf(one.push)) ?? []), one]);
-      return [...byColour].map(([color, them]) => ({
-        key: `${kind}:${color}`,
-        color,
-        opacity,
-        geometry: shapesGeometry(
-          them.flatMap(({ push, shape }) =>
-            push.kind === "link" ? linkOutlines(shape, linkHeads(push), push.shape?.head === "filled" ? "full" : "open", !!push.shape?.dash, lm) : pushOutlines(shape, !!push.shape?.half, m),
-          ),
-          them.flatMap(({ shape }) => shape.dots),
-        ),
+      // (each by itself where a talk's steps bring and take them, one by one; and those on a structure on its way into view, or out of it, apart: each structure at its own size and strength)
+      const alike = new Map<string, { of: (typeof these)[number][]; level: RelationLevel; on: number }>();
+      for (const one of these) {
+        const level = levelOf(one.push);
+        const on = levelNow(one.push);
+        const key = `${colourOf(one.push)}:${on}${!apart && level.k === 1 && level.strength === 1 ? "" : `:${one.push.id}`}`;
+        alike.set(key, { of: [...(alike.get(key)?.of ?? []), one], level, on });
+      }
+      return [...alike].map(([key, { of: them, level, on }]) => ({
+        key: `${kind}:${key}`,
+        of: apart ? them[0].push : null,
+        color: colourOf(them[0].push),
+        on,
+        opacity: opacity * level.strength,
+        geometry: arrowsGeometry(them, sized(level.k)),
       }));
     };
     return [
       ...meshes(shown.now.filter((x) => !shown.coming.has(x.push.id)), 1, "laid"),
       ...meshes(shown.now.filter((x) => shown.coming.has(x.push.id)), shown.u, "coming"),
       ...meshes(shown.going, 1 - shown.u, "going"),
+      ...meshes(goingShapes, 1, "left"),
     ];
-  }, [shown, m, lm, ink, linkInk]);
+    // (`levelNow` by what it gives: the levels, not the model, which every drag makes anew)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sized: by m, lm
+  }, [shown, goingShapes, m, lm, levelOf, ink, linkInk, apart, lying]);
   useEffect(() => () => drawn.forEach((d) => d.geometry.dispose()), [drawn]);
 
   const toWorld = (cx: number, cy: number): P => {
@@ -247,7 +254,8 @@ export default function PushArrows2D() {
    * A press on an arrow's line, or on its middle where the middle takes it
    * (`handleTakes`, `held`): a click selects it, held still it is taken hold
    * of (utils/pressSelects); dragged, it bends through the pointer as it
-   * goes, one step.
+   * goes, one step - or, on its line, selected with what has a place of its
+   * own, the selection goes.
    */
   const startBend = (id: number, e: { nativeEvent: PointerEvent; stopPropagation: () => void }, held = false) => {
     const ev = e.nativeEvent;
@@ -307,29 +315,37 @@ export default function PushArrows2D() {
       toggle: () => store.getState().togglePushSel(id),
       drag: bend,
       holdsView: true,
-      movesSelected: false,
+      // (selected among others, its handles are the selection's as its line is)
+      handle: held && !selectedAmong(store.getState(), "push", id),
       held: { kind: "push", id },
     });
   };
   const lastPress = useRef<{ id: number; t: number } | null>(null);
 
   /**
-   * A press on an end's handle: that end follows the pointer, and goes where it is let go - onto an atom, a bond or a gap - one step.
-   * Let go where it was pressed, a click: the arrow selected, as a click on its line selects it.
+   * A press on an end's handle: dragged, that end follows the pointer, and goes where it is let go - onto an atom, a bond or a gap - one
+   * step. All else of the press is the arrow's, as on its line: a click selects it, held still it is taken hold of (utils/pressSelects).
    */
   const startEnd = (id: number, end: "from" | "to", e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => {
     const ev = e.nativeEvent;
     if (ev.button !== 0) return;
     e.stopPropagation();
-    const s = store.getState();
-    s.beginPanHold(ev.pointerId);
-    setMoving({ of: id, end, at: toWorld(ev.clientX, ev.clientY) });
-    let went = false;
-    const onMove = (mv: PointerEvent) => {
-      went ||= Math.hypot(mv.clientX - ev.clientX, mv.clientY - ev.clientY) >= MOV_PX;
-      setMoving({ of: id, end, at: toWorld(mv.clientX, mv.clientY) });
-    };
-    // Escape lets the end go back where it was: nothing is changed, and the release after it does nothing
+    pressSelects(store, toWorld, ev, toWorld(ev.clientX, ev.clientY), {
+      selected: () => store.getState().selPushes.has(id),
+      alone: () => store.getState().selectAlone("push", id),
+      toggle: () => store.getState().togglePushSel(id),
+      drag: (first) => drawEnd(id, end, first),
+      holdsView: true,
+      handle: true,
+      held: { kind: "push", id },
+    });
+  };
+
+  /** An end drawn out, from the move `first` that made the press on its handle a drag. */
+  const drawEnd = (id: number, end: "from" | "to", first: PointerEvent) => {
+    const onMove = (mv: PointerEvent) => setMoving({ of: id, end, at: toWorld(mv.clientX, mv.clientY) });
+    onMove(first);
+    // Escape lets the end go back where it was: nothing is changed, and the release after it does nothing (the view, held still from the press, is let go by the press: utils/pressSelects)
     let letGo = false;
     const onKey = (k: KeyboardEvent) => {
       if (k.key !== "Escape") return;
@@ -345,15 +361,7 @@ export default function PushArrows2D() {
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("keydown", onKey, true);
       const st = store.getState();
-      st.endPanHold(up.pointerId);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
       if (letGo) return;
-      if (!went) {
-        setMoving(null);
-        if (addsToSelection(ev)) st.togglePushSel(id);
-        else st.selectAlone("push", id);
-        return;
-      }
       const at = toWorld(up.clientX, up.clientY);
       if (st.relations.find((r) => r.id === id)?.kind === "link") {
         const target = linkTargetAt(at, st.hovered, atoms, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH);
@@ -421,6 +429,15 @@ export default function PushArrows2D() {
   const reach = ATOM_PICK_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
   const ringR = ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
   const atomOf = (e: Ref) => ("atom" in e ? atoms.filter((a) => a.id === e.atom) : []);
+  // (and every bond it lies over, what is nearer that bond's line, as wide as it is taken hold of: components/BondsPick2D)
+  const bondHalf = (BOND_PICK_THICKNESS_RATIO / 2) * NOMINAL_BOND_LENGTH;
+  const bondLines = () => {
+    const at = new Map(atoms.map((a) => [a.id, a]));
+    return model.bonds.flatMap((b) => {
+      const [p, q] = [at.get(b.a), at.get(b.b)];
+      return p && q ? [[p, q] as const] : [];
+    });
+  };
   // (an arrow between atoms under the pointer says what it ties - a drawn H, which of the two on its atom it is, once that is worked
   //  out for the drawing as it is: until then its tip waits, never changing its words as they come)
   const zoom = useDrawnZoom((z) => (hoveredPush != null ? z : 1));
@@ -431,10 +448,12 @@ export default function PushArrows2D() {
   return (
     <group>
       <PageTip at={tip} zoom={zoom} />
-      {drawn.map(({ key, color, opacity, geometry }) => (
-        <mesh key={key} geometry={geometry} renderOrder={21} frustumCulled={false} raycast={() => {}}>
+      {drawn.map(({ key, of, color, on, opacity, geometry }) => (
+        <RelationGroup key={key} r={of} model={model}>
+        <mesh name="arrows-drawn" geometry={geometry} renderOrder={21} frustumCulled={false} userData={atLevel(on)} raycast={() => {}}>
           <meshBasicMaterial color={color} opacity={opacity} toneMapped={false} depthTest={false} depthWrite={false} transparent side={THREE.DoubleSide} />
         </mesh>
+        </RelationGroup>
       ))}
       {/* (an arrow between atoms lit: its two ends ringed, as an atom under the pointer is) */}
       {shapes.flatMap(({ push, from, to }) => {
@@ -451,11 +470,13 @@ export default function PushArrows2D() {
         <PushHold
           key={push.id}
           id={push.id}
+          on={levelNow(push)}
           shape={shape}
           level={level.current.get(push.id) ?? 0}
           shade={litBy.current.get(push.id) ?? 0}
           chosen={chosenBy.current.get(push.id) ?? 0}
           handle={k}
+          grips={!chosen.has(push.id) || !selectedAmong(store.getState(), "push", push.id)}
           moving={moving?.of === push.id ? moving.end : undefined}
           onEnter={() => store.getState().setHoveredPush(push.id)}
           onLeave={() => {
@@ -464,8 +485,10 @@ export default function PushArrows2D() {
           onBend={(e) => startBend(push.id, e)}
           takes={(p, at, key) => {
             const s = store.getState();
-            const litNow = s.hoveredPush === push.id || moving?.of === push.id;
-            return handleTakes(p, at, atoms, reach, key === "middle" || litNow ? [] : atomOf(push.ends[key === "from" ? 0 : 1]));
+            // (its handles seen: lit, or selected)
+            const seen = s.hoveredPush === push.id || moving?.of === push.id || s.selPushes.has(push.id);
+            if (seen) return handleTakes(p, at, atoms, reach);
+            return handleTakes(p, at, atoms, reach, key === "middle" ? [] : atomOf(push.ends[key === "from" ? 0 : 1]), bondLines(), bondHalf);
           }}
           onTake={(key) => {
             const s = store.getState();
@@ -476,9 +499,10 @@ export default function PushArrows2D() {
             if (store.getState().hoveredPush === push.id) store.getState().setHoveredPush(null);
           }}
           onHold={(key, e) => {
-            // (a Mac's Ctrl-press on the tail where it leaves an atom is the right press's: it draws from the atom - utils/rightDrag)
-            if (rightDragPush(store.getState(), e.nativeEvent) != null) return;
-            if (key === "middle") startBend(push.id, e, true);
+            // (a Mac's Ctrl-press on the tail where it leaves an atom, or over an atom or a bond, is the right press's: it draws from
+            //  there - utils/rightDrag)
+            if (rightDragPush(store.getState(), e.nativeEvent, undefined, () => partUnder(store, e.point)) != null) return;
+            if (key === "middle" || selectedAmong(store.getState(), "push", push.id)) startBend(push.id, e, true);
             else startEnd(push.id, key, e);
           }}
         />
@@ -490,11 +514,13 @@ export default function PushArrows2D() {
 /** Where an arrow is taken hold of: round its line, lit while the pointer is on it - and its handles, at its middle and its ends. */
 function PushHold({
   id,
+  on,
   shape,
   level,
   shade,
   chosen,
   handle,
+  grips,
   moving,
   onEnter,
   onLeave,
@@ -505,6 +531,8 @@ function PushHold({
   onHold,
 }: {
   id: number;
+  /** The level of the page it lies on (utils/pageOrder): its handles are over everything. */
+  on: number;
   shape: PushShape;
   level: number;
   /** How far its light alone is in view: a conversation's change to it waiting to be kept or discarded. */
@@ -512,6 +540,8 @@ function PushHold({
   /** How far it is shaded as selected. */
   chosen: number;
   handle: number;
+  /** Whether its handles are drawn as it is lit: not while it is selected among others, whose drag is the selection's. */
+  grips: boolean;
   /** The end being drawn out, if one is: its grab under the pointer, which goes on to what it is let go on. */
   moving?: "from" | "to";
   onEnter: () => void;
@@ -524,7 +554,7 @@ function PushHold({
   /** The pointer on a handle where an atom takes it: the arrow not lit by it. */
   onGive: () => void;
   /** A press on a handle where the handle takes it: its middle bends the arrow, an end is taken where it is let go. */
-  onHold: (key: Grip, e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => void;
+  onHold: (key: Grip, e: { nativeEvent: PointerEvent; point: P; stopPropagation: () => void }) => void;
 }) {
   const band = useMemo(() => {
     const L = NOMINAL_BOND_LENGTH;
@@ -574,8 +604,8 @@ function PushHold({
         onPointerOut={onLeave}
       >
         {/* (taking the pointer always, drawn only while lit: unlit, it is nothing to see, and drawing it cost every frame) */}
-        <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} onPointerDown={onBend}>
-          <meshBasicMaterial color={COLORS.highlight} transparent opacity={Math.max(LIT * Math.max(level, shade), CHOSEN * chosen)} visible={level > 0 || shade > 0 || chosen > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+        <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} userData={chosen > 0 ? litOverAll(on) : atLevel(on)} onPointerDown={onBend}>
+          <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={Math.max(LIT * Math.max(level, shade), CHOSEN * chosen)} visible={level > 0 || shade > 0 || chosen > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
         {/* (the handles' grabs, taking the pointer lit or not, as large as a lit handle's - never drawn) */}
         {handles.map(([key, at]) => (
@@ -590,6 +620,7 @@ function PushHold({
           />
         ))}
         {level > 0 &&
+          grips &&
           handles.map(([key, at]) => (
             <group key={key} position={[at.x, at.y, 0.03]} scale={handle * (0.6 + 0.4 * level)}>
               <mesh renderOrder={41} raycast={() => {}}>

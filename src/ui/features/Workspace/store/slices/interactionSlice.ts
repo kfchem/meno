@@ -10,6 +10,7 @@ import {
   type Stroke,
 } from "../../utils/stroke";
 import { bondLengthFrom } from "../../utils/magnified";
+import { carriedWith } from "../../projections/extend";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -173,6 +174,8 @@ export function createInteractionSlice(set: SetState, get: GetState) {
             pointer: pointer ?? null,
             mode: "snap",
             preview: pointer ?? null,
+            // (a longer group of a chair or a Haworth ring goes whole)
+            carried: carriedWith(prev.model, atomId),
           },
           hovered,
         };
@@ -203,10 +206,12 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         };
       }),
 
-    setBondDragKeys: (shift: boolean, free: boolean) =>
+    setMoveKeys: (shift: boolean, free: boolean) =>
       set((prev: EditorState) => {
-        const bond = prev.moveDrag.active ? prev.moveDrag.bond : null;
-        if (!bond || (bond.shift === shift && bond.free === free)) return prev;
+        if (!prev.moveDrag.active) return prev;
+        const bond = prev.moveDrag.bond;
+        if (!bond) return !!prev.moveDrag.keyFree === free ? prev : { ...prev, moveDrag: { ...prev.moveDrag, keyFree: free } };
+        if (bond.shift === shift && bond.free === free) return prev;
         return { ...prev, moveDrag: { ...prev.moveDrag, bond: { ...bond, shift, free } } };
       }),
 
@@ -271,6 +276,8 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         ...prev,
         extend: prev.extend.active ? ended : prev.extend,
         shapeDraft: null,
+        orbitalDraft: null,
+        tableDraft: null,
         arrowDraft: null,
         inkDraft: null,
         // (the electron-pushing mode itself stays: only the arrow begun goes)
@@ -291,14 +298,19 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         figureLit: null,
         hoveredMeasure3d: null,
         hoveredArrow: null,
+        hoveredHead: null,
         hoveredPlus: null,
         hoveredCaption: null,
+        hoveredNumber: null,
         hoveredMark: null,
         hoveredPdf: null,
         hoveredPicture: null,
         hoveredSlide: null,
         hoveredShape: null,
         shapeDraft: null,
+        orbitalDraft: null,
+        tableDraft: null,
+        morphFrom: null,
         hoveredInk: null,
         inkDraft: null,
         arrowDraft: null,
@@ -319,13 +331,14 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         labelEdit: { active: false, atomId: null, value: "" },
         captionEdit: null,
         captionLeft: null,
-        pushDraw: null,
         wordsWriting: null,
+        pushDraw: null,
         quickAdd: null,
         workflowMenu: null,
         pdfWords: null,
         pdfPicture: null,
         menuAsk: null,
+        exportAsk: null,
         textToWrite: null,
         // (and no talk being given: one that failed ends)
         presenting: null,

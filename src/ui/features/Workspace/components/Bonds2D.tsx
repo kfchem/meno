@@ -3,13 +3,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import OnEachLevel from "./OnEachLevel";
 import { colorInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
+import { awayStrengths, useInkAway } from "./inkAway";
 import { inkOnceWhileFaint, partStrengths, strengthInstances } from "./structureStrength";
 import { lineWidening } from "../utils/largeZoom";
 import { drawnInk, inkOnce } from "./drawnInk";
 
 /** The drawing's lines, from the shared layout: bonds, hashes, waves. */
-export function Bonds2D() {
+function LevelBonds() {
   const { layout, opts, atoms, growing, held } = useDrawnLayout();
   // (any of the drawing fainter than whole: a structure coming into view or leaving - its ink painted once, components/structureStrength)
   const faint = useRef(false);
@@ -89,6 +91,12 @@ export function Bonds2D() {
     invalidate();
   }, [layout, countCap, tmpM, tmpQ, opts.bondColor, invalidate, atoms, growing, held]);
 
+  // (none of a structure not there in a talk)
+  useInkAway((ink) => {
+    const m = inst.current;
+    if (m) strengthInstances(m, awayStrengths(partStrengths(layout, "lines", layout.lines.length, atoms, growing, held), ink?.owners.lines ?? [], ink));
+  });
+
   return (
     <instancedMesh
       ref={inst}
@@ -105,4 +113,8 @@ export function Bonds2D() {
       <instancedBufferAttribute attach="instanceColor" args={[white, 3]} />
     </instancedMesh>
   );
+}
+
+export function Bonds2D() {
+  return <OnEachLevel part={LevelBonds} />;
 }

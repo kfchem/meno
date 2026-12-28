@@ -14,7 +14,8 @@ import type { AtomNumberRow } from "../utils/atomNumbers";
 export type CardGroups = {
   source?: string;
   group: string;
-  rows: { label: string; text: string; marked?: boolean }[];
+  /** Each its name and value; `dot`, a colour it is told by on the page, drawn before its name (pageGl/liveChip). */
+  rows: { label: string; text: string; marked?: boolean; dot?: string }[];
   folded?: true;
 }[];
 

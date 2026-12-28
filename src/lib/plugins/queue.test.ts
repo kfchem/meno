@@ -59,6 +59,46 @@ describe("a worker's queue on the host", () => {
     expect(queue.held()).toEqual([2]);
   });
 
+  it("makes a question's line as it is handed over, where it gives how: once, whatever was so when it was asked", async () => {
+    const w = workers();
+    const queue = new WorkerQueue(w.start);
+    let now = "asked";
+    const line = vi.fn(() => `b, ${now}`);
+    queue.ask(asked(1).q);
+    queue.ask(asked(2, { line }).q);
+    await w.ready();
+    expect(line).not.toHaveBeenCalled();
+    now = "handed over";
+    queue.settled(1);
+    expect(w.made[0].sent).toEqual(["q1", "b, handed over"]);
+    expect(line).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails a question whose line is not to be made any more, and hands the next over: nothing of it reached the worker", async () => {
+    const w = workers();
+    const watch = { sent: vi.fn(), settled: vi.fn(), overdue: vi.fn() };
+    const queue = new WorkerQueue(w.start, watch);
+    const gone = asked(1, { line: () => { throw new Error("There is no such conversation"); } });
+    const next = asked(2);
+    queue.ask(gone.q);
+    queue.ask(next.q);
+    await w.ready();
+    expect(gone.told).toEqual(["failed: There is no such conversation"]);
+    expect(watch.settled).toHaveBeenCalledWith(1);
+    expect(w.made[0]).toMatchObject({ sent: ["q2"], stopped: false });
+    expect(queue.held()).toEqual([2]);
+  });
+
+  it("does not hand over a question let go of as its line was made", async () => {
+    const w = workers();
+    const queue = new WorkerQueue(w.start);
+    queue.ask(asked(1, { line: () => (queue.cancel(1), "never") }).q);
+    queue.ask(asked(2).q);
+    await w.ready();
+    await w.ready();
+    expect(w.made.flatMap((m) => m.sent)).toEqual(["q2"]);
+  });
+
   it("stops the worker on a question past its time, and hands what waits to one started in its place", async () => {
     const w = workers();
     const downs: number[] = [];

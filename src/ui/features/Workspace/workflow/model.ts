@@ -7,16 +7,17 @@ import type { ChartValue } from "../../../../lib/chart";
 import type { DiagramValue } from "../../../../lib/energyDiagram";
 import type { NumberValue, Table } from "../../../../lib/table";
 import type { WorkspaceDocument } from "../document";
-import type { DrawnModel, DrawnRecord, Member, StepRunKept, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, Member, Model, RanOn, StepRan, StepRunKept, Turn3D, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
-import { inside, lyingIn, membersOf, placesOf, readingOrder, setMembers, memberRecord, recordOn, structureMember, type Frame } from "./entries";
+import { inside, lyingTogether, membersOf, middleOfAtoms, placesOf, readingOrder, setMembers, memberRecord, recordOn, structureMember, type Frame } from "./entries";
 import { CHART_PX, NAME_DOWN, PX, SET_PAD, SET_TOP, TABLE_PX, tableBodyPx } from "./look";
-import { canWire, resultOf, sameEnd, wireRefusal, wiresInto } from "./flow";
+import { canWire, inputKey, ranOn, resultOf, sameEnd, wireRefusal, wiresInto } from "./flow";
 import { cardHighOf, exitsOf, inputsOf, ONE_INPUT, type StepKind } from "./kinds";
 import { byOf, inputsFor } from "./doers";
 import { CARD_H, CARD_W, GAP, BETWEEN, PORT_DOWN, portDown } from "./look";
 import { frameAt, placeBelow, placeCard, placeNearest, selfOfWire } from "./place";
+import { structuresTogether } from "../chem/saltsDrawn";
 import { unseenSets } from "./onPage";
 
 const idOf = (doc: WorkspaceDocument) => doc.nextWorkflowId ?? 1;
@@ -54,7 +55,13 @@ export function addTableSet(doc: WorkspaceDocument, at: { x: number; y: number }
 
 /** A set's members, as given: a step's result set holding what the step made, in its order - on the page, so no collection of its own; and how many of them did not read, where some did not (`WorkflowSet.unread`). */
 export function holdMembers(doc: WorkspaceDocument, id: number, members: Member[], unread?: number): WorkspaceDocument {
-  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, heldIds: _h, ...b }) => ({ ...b, members, ...(unread ? { unread } : {}) }));
+  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, heldIds: _h, turned: _t, ...b }) => ({ ...b, members, ...(unread ? { unread } : {}) }));
+}
+
+/** `doc` with set `id` keeping how the molecules in 3D it was laid out for were turned then (`WorkflowSet.turned`): `turns` by the place of each in `ids`, none where none is said. */
+export function holdTurned(doc: WorkspaceDocument, id: number, ids: readonly number[], turns: readonly (Turn3D | undefined)[] | undefined): WorkspaceDocument {
+  const turned = Object.fromEntries(ids.flatMap((m, i) => (turns?.[i] ? [[m, turns[i]]] : []))) as Record<number, Turn3D>;
+  return withSet(doc, id, ({ turned: _t, ...b }) => (Object.keys(turned).length ? { ...b, turned } : b));
 }
 
 /**
@@ -78,7 +85,7 @@ export function holdCollection(
   held: { collection: NonNullable<WorkflowSet["collection"]> } | { drawnCollection: NonNullable<WorkflowSet["drawnCollection"]> },
   unread?: number,
 ): WorkspaceDocument {
-  return withSet(doc, id, ({ unread: _u, collection: _c, drawnCollection: _d, heldIds: _h, ...b }) => ({ ...b, members: [], ...held, ...(unread ? { unread } : {}) }));
+  return withSet(doc, id, ({ unread: _u, collection: _c, drawnCollection: _d, heldIds: _h, turned: _t, ...b }) => ({ ...b, members: [], ...held, ...(unread ? { unread } : {}) }));
 }
 
 /** How large a set holding a chart is made, on the page: its axes, labels and points. */
@@ -94,7 +101,7 @@ export function holdNumber(doc: WorkspaceDocument, id: number, number: NumberVal
 
 /** A step's result set holding nothing: no members, and no chart, table, number or molecules held in it - as a step that had nothing to work on leaves it (run `ranEmpty`). */
 export function holdNothing(doc: WorkspaceDocument, id: number): WorkspaceDocument {
-  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, chart: _h, table: _t, number: _n, ...b }) => ({ ...b, members: [] }));
+  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, chart: _h, table: _t, number: _n, turned: _w, ...b }) => ({ ...b, members: [] }));
 }
 
 /** A step's result set holding a chart it made (`WorkflowSet.chart`): nothing on the page among its members, and no molecules of its own. */
@@ -179,16 +186,21 @@ export function fitSet(doc: WorkspaceDocument, id: number, frame: Frame, sized: 
   });
 }
 
-/** A set moved by (dx, dy), with all it holds: the structures drawn, the molecules in 3D and the pictures inside it. */
-export function moveSet(doc: WorkspaceDocument, id: number, dx: number, dy: number): WorkspaceDocument {
-  const set = doc.sets?.find((b) => b.id === id);
-  if (!set || (dx === 0 && dy === 0)) return doc;
-  const { structures, molecules, pictures } = setMembers(doc, set);
-  const atoms = new Set(structures.flat());
-  const moved = new Set(molecules);
-  const shown = new Set(pictures);
+/**
+ * A set moved by (dx, dy), with all it holds: the structures drawn, the molecules in 3D and the pictures inside it - or several sets at
+ * once, what two of them hold moved once.
+ */
+export function moveSet(doc: WorkspaceDocument, id: number | readonly number[], dx: number, dy: number): WorkspaceDocument {
+  const ids = new Set(typeof id === "number" ? [id] : id);
+  const sets = (doc.sets ?? []).filter((b) => ids.has(b.id));
+  if (!sets.length || (dx === 0 && dy === 0)) return doc;
+  const held = sets.map((b) => setMembers(doc, b));
+  const atoms = new Set(held.flatMap((h) => h.structures.flat()));
+  const moved = new Set(held.flatMap((h) => h.molecules));
+  const shown = new Set(held.flatMap((h) => h.pictures));
   return {
-    ...withSet(doc, id, (b) => ({ ...b, x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy })),
+    ...doc,
+    sets: doc.sets!.map((b) => (ids.has(b.id) ? { ...b, x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy } : b)),
     model: atoms.size ? { ...doc.model, atoms: doc.model.atoms.map((a) => (atoms.has(a.id) ? { ...a, x: a.x + dx, y: a.y + dy } : a)) } : doc.model,
     molecules3d: moved.size ? (doc.molecules3d ?? []).map((m) => (moved.has(m.id) ? { ...m, at: { ...m.at, x: m.at.x + dx, y: m.at.y + dy } } : m)) : doc.molecules3d,
     pictures: shown.size ? (doc.pictures ?? []).map((p) => (shown.has(p.id) ? { ...p, x: p.x + dx, y: p.y + dy } : p)) : doc.pictures,
@@ -202,13 +214,13 @@ export function removeSet(doc: WorkspaceDocument, id: number): WorkspaceDocument
   return { ...doc, sets, wires: (doc.wires ?? []).filter((w) => !("set" in w.from && w.from.set === id)) };
 }
 
-/** `doc` with a step of `kind`, done by `by` - Meno, or a plugin - whose card's top left is at (x, y); it is numbered `nextWorkflowId`. */
-export function addStep(doc: WorkspaceDocument, kind: StepKind, x: number, y: number, options?: OptionValues, by?: string): WorkspaceDocument {
+/** `doc` with a step of `kind`, done by `by` - Meno, or a plugin - whose card's top left is at (x, y); it is numbered `nextWorkflowId`. `outside`: its exits' sets out of every conversation's frame (`withExits`). */
+export function addStep(doc: WorkspaceDocument, kind: StepKind, x: number, y: number, options?: OptionValues, by?: string, outside = false): WorkspaceDocument {
   const id = idOf(doc);
   // (a Repeat put down alone: an empty frame of room for a few steps, its card at its top left - steps dragged in join it)
   const frame = kind === "repeat" ? { frame: { w: REPEAT_EMPTY.w, h: REPEAT_EMPTY.h } } : {};
   const step: WorkflowStep = { id, kind, x, y, ...(by ? { by } : {}), ...(options && Object.keys(options).length ? { options } : {}), ...frame };
-  return withExits({ ...doc, nextWorkflowId: id + 1, steps: [...(doc.steps ?? []), step] }, id);
+  return withExits({ ...doc, nextWorkflowId: id + 1, steps: [...(doc.steps ?? []), step] }, id, outside);
 }
 
 /**
@@ -221,15 +233,15 @@ export function addStep(doc: WorkspaceDocument, kind: StepKind, x: number, y: nu
  * from a step's exit or a set the chemist made alike. Where none of its
  * inputs takes it, unwired, where it was let go (place `placeCard`).
  */
-export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEnd, x: number, y: number, options?: OptionValues, by?: string): WorkspaceDocument {
+export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEnd, x: number, y: number, options?: OptionValues, by?: string, outside = false): WorkspaceDocument {
   const id = idOf(doc);
   // (the input it would be wired into, by the step alone - its exits are placed by where it goes)
   const bare: WorkspaceDocument = { ...doc, nextWorkflowId: id + 1, steps: [...(doc.steps ?? []), { id, kind, x, y, ...(by ? { by } : {}) }] };
   const port = connect(bare, from, id).wires?.find((w) => w.to.step === id)?.to.port;
   // (the wire ends where it was let go: the card as far down as its input is below the first)
   const down = port ? portDown(Math.max(0, inputsOf(kind).findIndex((p) => p.id === port))) - PORT_DOWN : 0;
-  const at = port ? placeNearest(doc, x, y + down, selfOfWire(doc, from)) : placeCard(doc, x, y);
-  const added = addStep(doc, kind, at.x, at.y, options, by);
+  const at = port ? placeNearest(doc, x, y + down, selfOfWire(doc, from)) : placeCard(doc, x, y, { x, y });
+  const added = addStep(doc, kind, at.x, at.y, options, by, outside);
   return port ? connect(added, from, id, port) : added;
 }
 
@@ -241,9 +253,12 @@ export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEn
  * the right of the card, the first level with its top and a second under
  * it, half as high - or lower, where something is there already: clear of
  * the page's sets, cards, structures, molecules and wires (place
- * `placeBelow`).
+ * `placeBelow`). Of a card in a conversation's frame they stand in it with
+ * the card - or, `outside`, the person having put the card there, out of
+ * every such frame: what a step gives goes into one by the person's
+ * own drag alone (docs/CONVERSATIONS.md, *The frame is its scope*).
  */
-export function withExits(doc: WorkspaceDocument, stepId: number): WorkspaceDocument {
+export function withExits(doc: WorkspaceDocument, stepId: number, outside = false): WorkspaceDocument {
   const step = doc.steps?.find((s) => s.id === stepId);
   if (!step) return doc;
   let next = doc;
@@ -256,7 +271,7 @@ export function withExits(doc: WorkspaceDocument, stepId: number): WorkspaceDocu
     if (!was) {
       const setId = next.nextWorkflowId ?? 1;
       next = holdMembers(addSet(next, frameAt(step.x + CARD_W + GAP, top, CARD_W, high), { step: step.id, exit: exit.id }), setId, []);
-      const frame = placeBelow(next, step.x + CARD_W + GAP, top, CARD_W, high, { step: step.id, set: setId });
+      const frame = placeBelow(next, step.x + CARD_W + GAP, top, CARD_W, high, { step: step.id, set: setId, outside, within: { x: step.x + CARD_W / 2, y: step.y - cardHighOf(step.kind) / 2 } });
       next = resizeSet(next, setId, frame);
       top = frame.y0 - BETWEEN;
     } else top = was.y0 - BETWEEN;
@@ -301,7 +316,23 @@ export function updateStep(doc: WorkspaceDocument, id: number, patch: { options?
 
 /** What a step did when it ran, kept with it. */
 export function setRan(doc: WorkspaceDocument, id: number, ran: NonNullable<WorkflowStep["ran"]>): WorkspaceDocument {
-  return withStep(doc, id, (s) => ({ ...s, ran }));
+  return withStep(doc, id, (s) => ({ ...s, ran: withDrawn(doc, s, ran) }));
+}
+
+/**
+ * A run with what its structures drawn were (`StepRan.on`): as it says - an earlier run shown again - else as they come in now, where that
+ * is what it ran on. One redrawn while it ran is known as the run began (`withRanOn`). None with a run that failed: how a structure is
+ * drawn may be why.
+ */
+function withDrawn(doc: WorkspaceDocument, step: WorkflowStep, { on: own, ...ran }: StepRan): StepRan {
+  const by = byOf(step);
+  const on = !ran.ok ? undefined : (own ?? (inputKey(doc, step, by) === ran.input ? ranOn(doc, step, by) : undefined));
+  return on ? { ...ran, on } : ran;
+}
+
+/** What a step's structures drawn were as a run of it began, on what `key` says, not before `at`: put with that run, their identities known since. */
+export function withRanOn(doc: WorkspaceDocument, id: number, key: string, at: number, on: RanOn): WorkspaceDocument {
+  return withStep(doc, id, (s) => (s.ran?.ok && s.ran.input === key && s.ran.at >= at && JSON.stringify(s.ran.on) !== JSON.stringify(on) ? { ...s, ran: { ...s.ran, on } } : s));
 }
 
 /** A step's earlier runs, newest first - none, where it keeps none. */
@@ -383,7 +414,7 @@ export function removeWire(doc: WorkspaceDocument, id: number): WorkspaceDocumen
 }
 
 /** A Repeat's frame put down alone: room for three cards across and two down, beside its own. */
-const REPEAT_EMPTY = { w: 4 * CARD_W + 5 * GAP, h: 3 * CARD_H + 4 * GAP };
+export const REPEAT_EMPTY = { w: 4 * CARD_W + 5 * GAP, h: 3 * CARD_H + 4 * GAP };
 
 /**
  * `doc` with a Repeat made round steps `ids` (*Repeat these steps*): its card above them, its frame round them all, and each wire
@@ -496,6 +527,9 @@ export function repeatsSettled(doc: WorkspaceDocument): WorkspaceDocument {
  *   holds is its step's.
  * - What stays inside or outside keeps its place, or its absence: moved
  *   within the frame, a member keeps its place in the order.
+ * - An ion the edit put beside its counter-ion in a chemist's set - drawn
+ *   there, brought in, or moved within it - is one member with it
+ *   (chem/saltsDrawn); two an older set holds as two stay two until then.
  * A set with no members yet (one read from a file saved before sets kept
  * them) holds what lies inside its frame, once.
  */
@@ -519,7 +553,9 @@ export function membersSettled(doc: WorkspaceDocument, before: WorkspaceDocument
     const prior = before.sets?.find((b) => b.id === set.id);
     if (samePage && prior && prior.x0 === set.x0 && prior.x1 === set.x1 && prior.y0 === set.y0 && prior.y1 === set.y1 && prior.members === set.members) return set;
     // (each member as the page has it now: a structure as the structures that hold its atoms, in its place)
-    const held = setMembers(doc, set);
+    const salted = prior && !set.made && !set.collection && !set.table && !set.number ? ionsMet(doc, before, prior, set, now.structures) : null;
+    const held = setMembers(doc, salted ? { ...set, members: salted.members } : set);
+    const byId = new Map(doc.model.atoms.map((a) => [a.id, a]));
     // (`stays`: still in the frame - a structure while any of its atoms is, so only one dragged wholly out leaves, its frame growing round
     //  one left half in (backlog 232); a molecule or a picture while its middle is)
     type Placed = { member: Member; at: { x: number; y: number }; wasIn: boolean; stays?: boolean };
@@ -527,7 +563,8 @@ export function membersSettled(doc: WorkspaceDocument, before: WorkspaceDocument
     const nowAt = new Map(now.structures.map((s) => [s.ids[0], s]));
     const list: Placed[] = [
       ...held.structures.map((ids, i) => {
-        const at = nowAt.get(ids[0])!.at;
+        const own = nowAt.get(ids[0])!;
+        const at = own.ids.length === ids.length ? own.at : middleOfAtoms(byId, ids);
         // (with its record: a step's, which a structure keeps however it moves - and its lasting id, given where it has none)
         const stays = ids.some((id) => atomAt.has(id) && inside(set, atomAt.get(id)!));
         // (in before the edit by the same test: any of its atoms in the frame - so a drag that takes its middle out first, an atom still
@@ -571,7 +608,7 @@ export function membersSettled(doc: WorkspaceDocument, before: WorkspaceDocument
         const entry = { member, at, wasIn: false };
         kept = k < 0 ? [...kept, entry] : [...kept.slice(0, k), entry, ...kept.slice(k)];
       };
-      for (const s of now.structures) if (!s.ids.some((id) => heldAtoms.has(id))) add(structureMember(s.ids, memberRecord(undefined, doc.model, s.ids, set.id)), s.at, wasMiddle(s.ids));
+      for (const s of salted?.fresh ?? now.structures) if (!s.ids.some((id) => heldAtoms.has(id))) add(structureMember(s.ids, memberRecord(undefined, doc.model, s.ids, set.id)), s.at, wasMiddle(s.ids));
       for (const [id, at] of now.molecules) if (!isMember.has(`m${id}`)) add({ molecule: id }, at, was.molecules.get(id));
       for (const [id, at] of now.pictures) if (!isMember.has(`p${id}`)) add({ picture: id }, at, was.pictures.get(id));
     }
@@ -596,7 +633,14 @@ export function membersFound(doc: WorkspaceDocument): WorkspaceDocument {
  * copy carries none: workflow/parts `partsOf`).
  */
 function membersLying(doc: WorkspaceDocument, { carried, ...set }: WorkflowSet): WorkflowSet {
-  const found = lyingIn(doc, set);
+  const lying = lyingTogether(doc, set);
+  // (the ions of a salt a copy carried as members of their own, as an older set has them: so here too)
+  const apart = (ids: readonly number[]) => {
+    const of = new Set(ids);
+    return carried?.some((x) => x.structure.length < ids.length && x.structure.every((id) => of.has(id)));
+  };
+  const structures = lying.structures.some(apart) ? lying.structures.flatMap((ids) => (apart(ids) ? piecesAmong(doc, ids) : [ids])) : lying.structures;
+  const found = { ...lying, structures };
   const records = found.structures.map((ids) => {
     const of = new Set(ids);
     const c = carried?.find((x) => x.structure.length === ids.length && x.structure.every((id) => of.has(id)));
@@ -605,9 +649,63 @@ function membersLying(doc: WorkspaceDocument, { carried, ...set }: WorkflowSet):
   return { ...set, members: membersOf({ ...found, records }) };
 }
 
-/** What lies inside a frame (`lyingIn`), each structure with a lasting id of its own in set `id` (`memberRecord`). */
-function lyingWithIds(doc: WorkspaceDocument, frame: Frame, id: number): ReturnType<typeof lyingIn> & { records: DrawnRecord[] } {
-  const found = lyingIn(doc, frame);
+/** The structures drawn that `ids` are the atoms of, each by itself (chem/pieces `structuresOf`). */
+function piecesAmong(doc: WorkspaceDocument, ids: readonly number[]): number[][] {
+  const of = new Set(ids);
+  return placesOf(doc).structures.flatMap((s) => (of.has(s.ids[0]) ? [s.ids] : []));
+}
+
+/**
+ * The members of a chemist's set, where an edit put ions of one salt beside one another in its frame - one drawn there, brought in, or
+ * moved within it: the first member that holds one of them given them all, so that they are read as one; and the page's structures, with a
+ * salt whose ions are all new to the set one of them (`fresh`). Null where it put none: ions that stood by one another before the edit
+ * stay as the set has them.
+ */
+function ionsMet(doc: WorkspaceDocument, before: WorkspaceDocument, prior: WorkflowSet, set: WorkflowSet, pieces: ReturnType<typeof placesOf>["structures"]): { members: Member[]; fresh: ReturnType<typeof placesOf>["structures"] } | null {
+  if (doc.model === before.model && prior.x0 === set.x0 && prior.x1 === set.x1 && prior.y0 === set.y0 && prior.y1 === set.y1) return null;
+  const held = setMembers(doc, set).structures;
+  const heldAtoms = new Set(held.flat());
+  const come = pieces.filter((s) => inside(set, s.at) && !s.ids.some((id) => heldAtoms.has(id)));
+  const all = [...held, ...come.map((s) => s.ids)];
+  const was = new Map(before.model.atoms.map((a) => [a.id, a]));
+  const is = new Map(doc.model.atoms.map((a) => [a.id, a]));
+  // (no ion of the set's drawn, moved or changed, and none new to it: nothing looked at further)
+  const changed = (ids: readonly number[]) => ids.some((id) => signed(is.get(id)!)) && ids.some((id) => was.get(id) !== is.get(id));
+  if (!held.some(changed) && !come.some((s) => s.ids.some((id) => signed(is.get(id)!)))) return null;
+  const { one } = structuresTogether(doc, all);
+  if (!one.length) return null;
+  // (those of one salt already as the page was, that the set holds apart)
+  const asked = new Set(all.flat());
+  const earlier = placesOf(before).structures.flatMap((s) => (s.ids.some((id) => asked.has(id)) ? [s.ids] : []));
+  const saltsThen = structuresTogether(before, earlier).one.map((g) => new Set(g.flatMap((k) => earlier[k])));
+  const isHeld = (k: number) => k < held.length;
+  const met = one.filter((g) => !g.some(isHeld) || !saltsThen.some((then) => g.every((k) => all[k].some((id) => then.has(id)))));
+  if (!met.length) return null;
+  let members = set.members!;
+  for (const g of met) {
+    const ids = g.flatMap((k) => all[k]);
+    const of = new Set(ids);
+    const first = members.findIndex((m) => "structure" in m && m.structure.some((id) => of.has(id)));
+    if (first < 0) continue;
+    members = members.map((m, k) => (k === first && "structure" in m ? { ...m, structure: [...m.structure.filter((id) => of.has(id)), ...ids.filter((id) => !m.structure.includes(id)), ...m.structure.filter((id) => !of.has(id))] } : m));
+  }
+  const alone = met.filter((g) => !g.some(isHeld));
+  const inSalt = new Map(alone.flatMap((g) => g.map((k) => [come[k - held.length], g] as const)));
+  const fresh = pieces.flatMap((s) => {
+    const g = inSalt.get(s);
+    if (!g) return [s];
+    const ids = g.flatMap((k) => all[k]);
+    return come[g[0] - held.length] === s ? [{ ...s, ids, at: middleOfAtoms(is, ids) }] : [];
+  });
+  return { members, fresh };
+}
+
+/** Whether an atom, or a label, says a charge. */
+const signed = (a: Pick<Model["atoms"][number], "charge" | "el">) => !!a.charge || /[+-]/.test(a.el);
+
+/** What lies inside a frame as a set made there holds it (`lyingTogether`), each structure with a lasting id of its own in set `id` (`memberRecord`). */
+function lyingWithIds(doc: WorkspaceDocument, frame: Frame, id: number): ReturnType<typeof lyingTogether> & { records: DrawnRecord[] } {
+  const found = lyingTogether(doc, frame);
   return { ...found, records: found.structures.map((ids) => memberRecord(undefined, doc.model, ids, id)) };
 }
 

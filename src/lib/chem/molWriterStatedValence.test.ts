@@ -57,6 +57,19 @@ describe("the valence a MOL file states where a reader would count hydrogens oth
     expect(v3000(drawn("C[Pb](C)(C)C"))).toEqual([{ el: "Pb", val: 4, left: 0 }]);
   });
 
+  it("states the odd carbon of a cyclopentadienyl one multi-centre bond holds: three, one of them its hydrogen; no carbon with a double bond, nor a benzene's", () => {
+    const over = (el: string, orders: readonly (1 | 2)[]): WriterModel => ({
+      atoms: [{ id: 1, el, x: 0, y: 0 }, ...orders.map((_, i) => ({ id: 2 + i, el: "C", x: Math.cos(i), y: 2 + Math.sin(i) })), { id: 20, el: "*", x: 0, y: 2 }],
+      bonds: [
+        ...orders.map((order, i) => ({ a: 2 + i, b: 2 + ((i + 1) % orders.length), order })),
+        { a: 1, b: 20, order: 1 as const, coordination: true, endpoints: orders.map((_, i) => 2 + i), attach: "all" as const },
+      ],
+    });
+    expect(v3000(over("Fe", [2, 1, 2, 1, 1])).filter((x) => x.el === "C")).toEqual([{ el: "C", val: 3, left: 1 }]);
+    expect(v3000(over("Mg", [2, 1, 2, 1, 1])).filter((x) => x.el === "C")).toEqual([{ el: "C", val: 3, left: 1 }]);
+    expect(v3000(over("Cr", [2, 1, 2, 1, 2, 1])).filter((x) => x.el === "C")).toEqual([]);
+  });
+
   it("states a metal's, a lone one's none: an ether's Mg, its Br and the pair the ether lends; cisplatin's Pt; a lone Na", () => {
     expect(v3000(drawn("CCO(CC)[Mg]Br", [[3, 6]]))).toEqual([{ el: "Mg", val: 2, left: 0 }]);
     expect(v3000(drawn("N[Pt](N)(Cl)Cl", [[1, 2], [3, 2]]))).toEqual([{ el: "Pt", val: 4, left: 0 }]);

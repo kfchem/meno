@@ -20,6 +20,7 @@
  */
 import { geometryKey, type Restraint } from "../../../../lib/entry";
 import { REFINED_SAID } from "../../../../lib/calc/paths";
+import { numberText } from "../../../../lib/calc/results";
 import { restraintSaid } from "../../../../lib/steps/restraints";
 
 /** How a run ended converged, as the property says it: the last is a path search's words for its point refined (lib/calc/paths `REFINED_SAID`). */
@@ -54,8 +55,17 @@ export const convergedAt = (how: ConvergedHow, xyz: readonly number[], held?: re
 /** Whether a run converged holding anything - atoms where they stood (`held`), or a distance or dihedral exactly (`rows`): no stationary point, its energy and frequencies of none. */
 export const heldAt = (c: Converged | undefined): boolean => !!c?.held?.length || !!c?.rows?.length;
 
+/** A restraint with its value, as a table's cell says it: "distance 1-2 at 1.5 Å", "torsion 1-2-3-4 at −60°"; atoms fixed, "atoms fixed 1, 4". */
+export const rowAtSaid = (r: Restraint): string => (r.value == null ? restraintSaid(r) : `${restraintSaid(r)} at ${numberText(r.value)}${r.kind === "distance" ? " \u00c5" : "\u00b0"}`);
+
 /** A row held exactly, as said where it is refused: "distance 1-2 held at 1.5 Å", "torsion 1-2-3-4 held at -60°". */
 const rowHeldSaid = (r: Restraint) => `${restraintSaid(r)} held at ${r.value}${r.kind === "distance" ? " \u00c5" : "\u00b0"}`;
+
+/** What a run held as it converged, for a table's cell: "distance 1-2 at 1.5 Å; atoms 1, 4" - its rows held exactly, and the atoms it held where they stood, from 1; none where it held nothing. */
+export function heldList(c: Converged | undefined): string | null {
+  const atoms = c?.held?.length ? [`${c.held.length === 1 ? "atom" : "atoms"} ${c.held.map((a) => a + 1).join(", ")}`] : [];
+  return [...(c?.rows ?? []).map(rowAtSaid), ...atoms].join("; ") || null;
+}
 
 /** Why a step that takes a stationary point refuses an entry optimised holding anything (`heldAt`): what, atoms from 1, and what to do; none where it was not. */
 export function heldWhy(c: Converged | undefined): string | null {

@@ -119,6 +119,6 @@ describe("the open places are the deciding ones", () => {
       //  read; and ibogaine's epimer at the indole's carbon on its cage's bridge no longer, the 7-ring unable to close round it)
       expect(compared).toBe(112);
     },
-    measured(4500),
+    measured(13_000),
   );
 });

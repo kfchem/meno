@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALIKE_WAYS, numbered, SAME_CONFORMER, Sameness, WAY_STEPS, work } from "./sameConformer";
 import { runMeno, runMenoInTurns } from "./meno";
-import { rmsd } from "./rmsd";
+import { rmsd } from "../../../../lib/chem/rigidFit";
 import { entryOfSet, setEntries, type SetEntry } from "./entries";
 
 /** A geometry turned about z by `deg` and moved by `by`. */

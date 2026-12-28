@@ -23,9 +23,10 @@ export type EntryAtom = { el: string; isotope?: number; charge?: number; radical
  * A bond between two atoms by their number, from 0, with its order - and,
  * where it is a coordination bond (a ligand's donor to a metal, as drawn or
  * as a reader knows it), so: a restraint keeps such a bond as one, not as a
- * covalent bond of its order.
+ * covalent bond of its order. A quadruple bond is of order 3, and said so
+ * (lib/chem/perception/graph `isQuadruple`).
  */
-export type EntryBond = { a1: number; a2: number; order: 1 | 2 | 3; coordination?: true };
+export type EntryBond = { a1: number; a2: number; order: 1 | 2 | 3; coordination?: true; quadruple?: true };
 
 /**
  * Where an entry's atoms are: none (a graph, as a generator may give), its
@@ -172,10 +173,17 @@ export type Property = {
    * each member's value.
    */
   ensemble?: { of: number };
+  /** That its structure is read otherwise now than as it was worked out, by an earlier version of Meno: the value stands, and is to be worked out again. */
+  anew?: ReadAnew;
 };
 
-/** One part of a sum or an ensemble (`Property.parts`): the property it was, as it was - with its own parts, where it was a sum itself, one level down. */
-export type PropertyPart = { property: string; value: number; unit: Unit | "none"; at?: At; by?: By; parts?: PropertyPart[] };
+/** How a structure is read now, and how an earlier version of Meno read it, where that is known: "as C10H10Fe" now, "C10H12Fe" then. */
+export type ReadAnew = { now: string; then?: string };
+/** That, in words to follow "read": "as C10H10Fe now, C10H12Fe then". */
+export const anewSaid = ({ now, then }: ReadAnew): string => `${now} now${then ? `, ${then} then` : ""}`;
+
+/** One part of a sum or an ensemble (`Property.parts`): the property it was, as it was - with its own parts, where it was a sum itself, one level down; and over how many members, where it was an ensemble's (`Property.ensemble`). */
+export type PropertyPart = { property: string; value: number; unit: Unit | "none"; at?: At; by?: By; parts?: PropertyPart[]; ensemble?: { of: number } };
 
 /**
  * An element of an entry that could be stereogenic: a centre (its atom), a
@@ -394,7 +402,7 @@ function restraintsIn(v: unknown): { restraints: Restraint[]; start?: number[] }
  * it was opened again.)
  */
 export function propertyIn(v: unknown): Property | undefined {
-  const p = v as { value?: unknown; unit?: unknown; at?: unknown; of?: unknown; label?: unknown; by?: unknown; status?: unknown; parts?: unknown; ensemble?: unknown } | null;
+  const p = v as { value?: unknown; unit?: unknown; at?: unknown; of?: unknown; label?: unknown; by?: unknown; status?: unknown; parts?: unknown; ensemble?: unknown; anew?: unknown } | null;
   if (!p || typeof p !== "object") return undefined;
   const value: PropertyValue | undefined =
     (typeof p.value === "number" && Number.isFinite(p.value)) || typeof p.value === "string" || typeof p.value === "boolean"
@@ -416,12 +424,9 @@ export function propertyIn(v: unknown): Property | undefined {
   // (a sum's parts, or an ensemble's: each as it was, or none of them - one whose parts do not all read is not read without them)
   const parts = p.parts != null ? partsIn(p.parts, 1) : undefined;
   if (parts === null) return undefined;
-  let ensemble: { of: number } | undefined;
-  if (p.ensemble != null) {
-    const of = (p.ensemble as { of?: unknown }).of;
-    if (typeof of !== "number" || !Number.isInteger(of) || of < 1) return undefined;
-    ensemble = { of };
-  }
+  const ensemble = ensembleIn(p.ensemble);
+  if (ensemble === null) return undefined;
+  const anew = readAnewIn(p.anew);
   // (in the order the file gives its fields: as it was written, so that what keys a step on it - workflow/flow `inputKey` - is
   //  the key it was run on)
   return inGivenOrder(
@@ -435,9 +440,16 @@ export function propertyIn(v: unknown): Property | undefined {
       status,
       ...(parts ? { parts } : {}),
       ...(ensemble ? { ensemble } : {}),
+      ...(anew ? { anew } : {}),
     },
     p,
   );
+}
+
+/** How a structure is read otherwise, as a file gives it, read back: none where it does not read. */
+export function readAnewIn(v: unknown): ReadAnew | undefined {
+  const { now, then } = (typeof v === "object" && v !== null ? v : {}) as { now?: unknown; then?: unknown };
+  return typeof now === "string" && now ? { now, ...(typeof then === "string" && then ? { then } : {}) } : undefined;
 }
 
 /**
@@ -454,20 +466,28 @@ function inGivenOrder<T>(read: T, given: unknown): T {
   return Object.fromEntries(keys.map((k) => [k, inGivenOrder(r[k], g[k])])) as T;
 }
 
+/** Over how many members an ensemble's value is, as a file gives it, read back; none where none is given; null where it does not read. */
+function ensembleIn(v: unknown): { of: number } | undefined | null {
+  if (v == null) return undefined;
+  const { of } = v as { of?: unknown };
+  return typeof of === "number" && Number.isInteger(of) && of >= 1 ? { of } : null;
+}
+
 /** A sum's or an ensemble's parts as a file gives them, read back: each as it was, with its own parts `deeper` levels down at most; null where any does not read, or there are none. */
 function partsIn(v: unknown, deeper: number): PropertyPart[] | null {
   if (!Array.isArray(v) || !v.length) return null;
   const parts: PropertyPart[] = [];
   for (const raw of v as unknown[]) {
-    const q = raw as { property?: unknown; value?: unknown; unit?: unknown; at?: unknown; by?: unknown; parts?: unknown } | null;
+    const q = raw as { property?: unknown; value?: unknown; unit?: unknown; at?: unknown; by?: unknown; parts?: unknown; ensemble?: unknown } | null;
     if (!q || typeof q.property !== "string" || !q.property || typeof q.value !== "number" || !Number.isFinite(q.value)) return null;
     if (!(q.unit === "none" || (typeof q.unit === "string" && isUnit(q.unit)))) return null;
     const qBy = byIn(q.by);
     const qAt = atIn(q.at);
     if (qBy === null || qAt === null) return null;
     const inner = q.parts != null ? (deeper > 0 ? partsIn(q.parts, deeper - 1) : null) : undefined;
-    if (inner === null) return null;
-    parts.push({ property: q.property, value: q.value, unit: q.unit as Unit | "none", ...(qAt ? { at: qAt } : {}), ...(qBy ? { by: qBy } : {}), ...(inner ? { parts: inner } : {}) });
+    const over = ensembleIn(q.ensemble);
+    if (inner === null || over === null) return null;
+    parts.push({ property: q.property, value: q.value, unit: q.unit as Unit | "none", ...(qAt ? { at: qAt } : {}), ...(qBy ? { by: qBy } : {}), ...(inner ? { parts: inner } : {}), ...(over ? { ensemble: over } : {}) });
   }
   return parts;
 }

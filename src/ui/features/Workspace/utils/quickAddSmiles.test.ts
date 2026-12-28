@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { EditorState, Model, Molecule3D } from "../store/types";
-import { namedDrawn, putDownSmiles } from "./quickAddSmiles";
+import { namedDrawn, putDownFound, putDownGroup, putDownSmiles, whileOpen } from "./quickAddSmiles";
+import { groupRead } from "./grow";
+import { cardRect } from "../pageGl/conversationCard";
 import { drawnFoot, freeRoomFor, pageBoxes } from "./freePlace";
 import { centredAt } from "./copyPaste";
 import { cycleThings, snapToCycles } from "./cycles";
@@ -10,6 +12,8 @@ import { inScope } from "../conversation/scope";
 import { styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { aloneInput, labelRead } from "../../../../lib/chem/abbreviationPlace";
+import { layout2D } from "../../../../lib/layout/engine";
 
 function editor() {
   const doc = createWorkspaceDocument();
@@ -39,11 +43,36 @@ const opened = (st: () => EditorState): NonNullable<EditorState["quickAdd"]> => 
 
 describe("a SMILES typed in Quick Add", () => {
   it("is drawn where Quick Add was opened, once read, and Quick Add closes", () => {
-    const { store, st } = editor();
+    const { doc, store, st } = editor();
     const asked = opened(st);
     expect(putDownSmiles(store, asked, ethanol())).toBe(true);
     expect(st().model.atoms).toHaveLength(3);
     expect(st().quickAdd).toBeNull();
+    // (undone by what was done, not as a paste)
+    expect(doc.history().undoLabel).toBe("add structure");
+  });
+
+  it("is dropped with its Quick Add, the work on it let go of - and what goes wrong while it is open is told", async () => {
+    const { store, st } = editor();
+    const asked = opened(st);
+    let left = 0;
+    const forever = (signal: AbortSignal) => new Promise<Model>((_, fail) => signal.addEventListener("abort", () => (left++, fail(new Error("let go of")))));
+    const reading = whileOpen(store, asked, forever);
+    expect(left).toBe(0);
+    opened(st);
+    expect(await reading).toBeNull();
+    expect(left).toBe(1);
+    const again = st().quickAdd;
+    expect(await whileOpen(store, again, async () => ethanol())).toEqual(ethanol());
+    await expect(whileOpen(store, again, async () => Promise.reject(new Error("not read")))).rejects.toThrow("not read");
+    // (stopped in its field, Quick Add left open: let go of too - and nothing of it put down, though it came just then)
+    const stop = new AbortController();
+    const stopped = whileOpen(store, again, forever, stop);
+    stop.abort();
+    expect(await stopped).toBeNull();
+    expect(left).toBe(2);
+    expect(await whileOpen(store, again, async () => ethanol(), stop)).toBeNull();
+    expect(st().quickAdd).toBe(again);
   });
 
   it("is not drawn should Quick Add go while it is read - Escape, a press elsewhere, another opened", () => {
@@ -153,14 +182,108 @@ describe("a SMILES typed in Quick Add where a conversation's frame is", () => {
     return st().quickAdd!;
   };
 
-  it("never enters the frame by itself: asked for inside it - the middle of the view in it - it goes to the nearest free room outside, and the conversation holds nothing more", () => {
+  type Room = { x0: number; y0: number; x1: number; y1: number };
+  const within = (b: Room, f: Room) => b.x0 >= f.x0 - 1e-9 && b.y0 >= f.y0 - 1e-9 && b.x1 <= f.x1 + 1e-9 && b.y1 <= f.y1 + 1e-9;
+  /** The atoms of what was put down last: ethanol's three. */
+  const last = (st: () => EditorState) => boxOfAtoms(st().model.atoms.slice(-3));
+  /** As Space pressed twice opens it: its field at `at`, the middle of the view, the pointer at `pointer` - or nowhere on the page. */
+  const spaced = (st: () => EditorState, at: { x: number; y: number }, pointer?: { x: number; y: number }) => {
+    st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, ...(pointer ? { aim: { at: pointer } } : {}) });
+    return st().quickAdd!;
+  };
+
+  it("goes in where the chemist double-clicked inside it, exactly there: the conversation sees it, and one undo takes it out", () => {
     const { doc, store, st, frame } = framed();
-    const scope = { frame };
-    const before = inScope(doc.getState(), scope);
-    putDownSmiles(store, ask(st, { x: (frame.x0 + frame.x1) / 2, y: (frame.y0 + frame.y1) / 2 }), ethanol());
+    const at = { x: frame.x0 + 12, y: frame.y1 - 8 };
+    putDownSmiles(store, ask(st, at), ethanol());
+    near(middle(last(st)), at);
+    expect(inScope(doc.getState(), { frame }).structure).toHaveLength(1);
+    doc.undo();
+    expect(inScope(doc.getState(), { frame }).structure).toEqual([]);
+  });
+
+  it("where something is there, or it would lie half outside, or under the card: in the frame, off the card and what is there", () => {
+    const { doc, store, st, frame } = framed();
+    const card = cardRect(frame)!;
+    const at = { x: frame.x0 + 12, y: frame.y1 - 8 };
+    putDownSmiles(store, ask(st, at), ethanol());
+    for (const p of [at, { x: frame.x0 + 0.2, y: frame.y0 + 0.2 }, { x: card.x0 - 0.2, y: at.y }]) {
+      const before = st().model.atoms.map((a) => ({ ...a }));
+      putDownSmiles(store, ask(st, p), ethanol());
+      expect(within(last(st), frame)).toBe(true);
+      expect(last(st).x1).toBeLessThanOrEqual(card.x0 + 1e-9);
+      for (let k = 0; k < before.length; k += 3) expect(overlap(last(st), boxOfAtoms(before.slice(k, k + 3)))).toBe(false);
+    }
+    expect(inScope(doc.getState(), { frame }).structure).toHaveLength(4);
+  });
+
+  it("where there is no room left in it: outside, whole, beside it", () => {
+    const { doc, store, st, frame } = framed();
+    doc.edit("full", (d) => ({ ...d, pictures: [{ id: 1, name: "a.png", mime: "image/png", data: "", x: (frame.x0 + frame.x1) / 2, y: (frame.y0 + frame.y1) / 2, w: frame.x1 - frame.x0 - 1, h: frame.y1 - frame.y0 - 1 }] }) as never);
+    putDownSmiles(store, ask(st, middle(frame)), ethanol());
     expect(st().model.atoms).toHaveLength(3);
-    expect(overlap(boxOfAtoms(st().model.atoms), frame)).toBe(false);
-    expect(inScope(doc.getState(), scope)).toEqual(before);
+    expect(overlap(last(st), frame)).toBe(false);
+    expect(within(last(st), { x0: frame.x0 - 10, y0: frame.y0 - 10, x1: frame.x1 + 10, y1: frame.y1 + 10 })).toBe(true);
+  });
+
+  /** As *Draw as structure* opens it on words whose middle is `words`: beside them, at `at`. */
+  const besideWords = (st: () => EditorState, words: { x: number; y: number }, at: { x: number; y: number }) => {
+    st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, given: "CCO", wordsAt: words, aim: { at } });
+    return st().quickAdd!;
+  };
+
+  it("drawn of words that lie in the frame, goes in beside them, by the frame's side too; of words outside it, stays out; with no room, outside", () => {
+    const { doc, store, st, frame } = framed();
+    const words = { x: frame.x0 + 6, y: frame.y1 - 8 };
+    putDownSmiles(store, besideWords(st, words, { x: words.x + 6, y: words.y }), ethanol());
+    near(middle(last(st)), { x: words.x + 6, y: words.y });
+    expect(inScope(doc.getState(), { frame }).structure).toHaveLength(1);
+    doc.undo();
+    expect(inScope(doc.getState(), { frame }).structure).toEqual([]);
+    // (beside the words lies the card, or the frame's side: in the frame still, whole)
+    putDownSmiles(store, besideWords(st, { x: cardRect(frame)!.x0 - 2, y: words.y }, { x: frame.x1 + 1, y: words.y }), ethanol());
+    expect([within(last(st), frame), last(st).x1 <= cardRect(frame)!.x0 + 1e-9]).toEqual([true, true]);
+    // (the words outside, the place beside them in the frame)
+    putDownSmiles(store, besideWords(st, { x: frame.x0 - 2, y: words.y }, { x: frame.x0 + 4, y: words.y - 6 }), ethanol());
+    expect(overlap(last(st), frame)).toBe(false);
+    doc.edit("full", (d) => ({ ...d, pictures: [{ id: 1, name: "a.png", mime: "image/png", data: "", x: (frame.x0 + frame.x1) / 2, y: (frame.y0 + frame.y1) / 2, w: frame.x1 - frame.x0 - 1, h: frame.y1 - frame.y0 - 1 }] }) as never);
+    putDownSmiles(store, besideWords(st, words, { x: words.x + 6, y: words.y }), ethanol());
+    expect(overlap(last(st), frame)).toBe(false);
+  });
+
+  it("stays out where the pointer was not in the frame: the middle of the view in it alone - the conversation holds nothing more", () => {
+    const { doc, store, st, frame } = framed();
+    const before = inScope(doc.getState(), { frame });
+    for (const asked of [() => spaced(st, middle(frame)), () => spaced(st, middle(frame), { x: frame.x0 - 5, y: 0 })]) {
+      putDownSmiles(store, asked(), ethanol());
+      expect(overlap(last(st), frame)).toBe(false);
+      expect(inScope(doc.getState(), { frame })).toEqual(before);
+    }
+    // (the pointer in it, the field outside it: there, where the field stood)
+    putDownSmiles(store, spaced(st, { x: frame.x0 - 12, y: -40 }, middle(frame)), ethanol());
+    near(middle(last(st)), { x: frame.x0 - 12, y: -40 });
+    // (the pointer in it as well: it goes in, where the field stood)
+    putDownSmiles(store, spaced(st, { x: frame.x0 + 12, y: frame.y1 - 8 }, { x: frame.x0 + 3, y: frame.y0 + 3 }), ethanol());
+    near(middle(last(st)), { x: frame.x0 + 12, y: frame.y1 - 8 });
+  });
+
+  it("asked for beside another conversation's frame laid over this one: in this one, clear of the other", () => {
+    const { doc, store, st, frame } = framed();
+    const other = { x0: frame.x0 - 30, y0: frame.y0 - 1, x1: frame.x0 + 10, y1: frame.y1 + 1 };
+    doc.edit("another", (d) => ({ ...d, conversations: [...d.conversations!, { ...d.conversations![0], id: 9, ...other }] }));
+    putDownSmiles(store, ask(st, { x: other.x1 + 0.3, y: frame.y1 - 5 }), ethanol());
+    expect([within(last(st), frame), overlap(last(st), other)]).toEqual([true, false]);
+  });
+
+  it("a ring typed at the pointer goes in there; a compound found once its Quick Add has gone stays out", () => {
+    const { doc, store, st, frame } = framed();
+    const at = { x: frame.x0 + 12, y: frame.y1 - 8 };
+    putDownGroup(store, spaced(st, { x: 500, y: 500 }, at), groupRead("Ph", "point", false, () => false) as never);
+    expect(inScope(doc.getState(), { frame }).structure).toHaveLength(1);
+    const asked = ask(st, { x: at.x, y: at.y - 10 });
+    st().setQuickAdd(null);
+    putDownFound(store as never, asked, ethanol(), "add ethanol", () => false);
+    expect(overlap(last(st), frame)).toBe(false);
   });
 
   it("is put clear of the frame, never half inside it, where it was asked for just outside it", () => {
@@ -267,6 +390,14 @@ describe("a SMILES typed in Quick Add at a point the chemist chose", () => {
 });
 
 describe("a molecule the dictionary has, typed in Quick Add", () => {
+  it("is drawn from a layout made already where it is given one, not laid out again", () => {
+    const laid = layout2D(aloneInput(labelRead("DMF", [])!));
+    const as = (m: Model) => m.atoms.map((a) => [a.x, a.y].map((v) => Math.round(v * 1e6) / 1e6 + 0));
+    const over = { ...laid, y: laid.y.map((y) => -y) };
+    expect(as(namedDrawn("DMF", undefined, laid))).toEqual(as(namedDrawn("DMF")));
+    expect(as(namedDrawn("DMF", undefined, over))).toEqual(as(namedDrawn("DMF")).map(([x, y]) => [x, -y + 0]));
+  });
+
   it("is drawn out as the canvas draws its label out: its atoms, each an element, none left a label", () => {
     for (const [label, atoms, bonds] of [["DMF", 5, 4], ["Et3N", 7, 6], ["THF", 5, 5], ["PdCl2", 3, 2]] as const) {
       const m = namedDrawn(label);

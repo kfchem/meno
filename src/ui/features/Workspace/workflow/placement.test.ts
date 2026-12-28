@@ -5,9 +5,9 @@ import type { DrawnModel } from "../store/types";
 import { inside, type Frame } from "./entries";
 import { resultOf } from "./flow";
 import { exitPlace, inputsOf } from "./kinds";
-import { BETWEEN, WIRE_ROOM, byTurn, CARD_H, CARD_W, framesHash, pointsFor, wirePath, wireRoute, type WireWay, GAP, inputLead, nearWire, PORT_DOWN, PORT_STEP, PX, setGives, setTakes, stepGives, stepTakes, WIRE_TURNS, wireCurve, wireToward, shapeMoved, FrameBudget, wireKey, doublesBack, WireEasing, wireLanes } from "./look";
+import { BETWEEN, WIRE_ROOM, byTurn, CARD_H, CARD_TALL, CARD_W, framesHash, pointsFor, wirePath, wireRoute, type WireWay, GAP, inputLead, nearWire, PORT_DOWN, PORT_STEP, PX, setGives, setTakes, stepGives, stepTakes, WIRE_TURNS, wireCurve, wireToward, shapeMoved, FrameBudget, wireKey, doublesBack, WireEasing, wireLanes } from "./look";
 import { addStep, connect } from "./model";
-import { clearOf } from "./place";
+import { askedFrame, clearOf, placeCard } from "./place";
 import { setsOnPage } from "./onPage";
 import { boxOf } from "../chem/make3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -311,10 +311,10 @@ describe("a wire's shape", () => {
     const card = cardOf(at);
     for (const [k, name] of ["Levels", "Connects"].entries()) {
       const q = stepTakes(at, k);
-      // (the name: 10 px letters, their middle half a port's step above the input, from 8 px out from the card to its lead's start)
-      const label: Frame = { x0: q.x - inputLead(name), x1: q.x - 8 * PX, y0: q.y + (PORT_STEP / 2) - 5 * PX, y1: q.y + (PORT_STEP / 2) + 5 * PX };
+      // (the name, and past it the count of three wires: 10 px letters, their middle half a port's step above the input, from 8 px out from the card to its lead's start)
+      const label: Frame = { x0: q.x - inputLead(name, 3), x1: q.x - 8 * PX, y0: q.y + (PORT_STEP / 2) - 5 * PX, y1: q.y + (PORT_STEP / 2) + 5 * PX };
       for (const from of [{ x0: 0, x1: 10, y0: 20, y1: 40 }, { x0: 0, x1: 10, y0: -40, y1: -20 }, { x0: 0, x1: 10, y0: -2, y1: 4 }] as Frame[]) {
-        const pts = wireCurve(setGives(from), q, 96, { from, to: card, lead: inputLead(name) });
+        const pts = wireCurve(setGives(from), q, 96, { from, to: card, lead: inputLead(name, 3) });
         expect([pts[0], pts[96]]).toEqual([setGives(from), q]);
         expect(pts.some(strictly(label))).toBe(false);
       }
@@ -781,5 +781,68 @@ describe.runIf(process.env.MENO_PERF === "1")("a page's wires, worked out again,
     }
     // (16 ms a frame at 60 frames a second; this Mac takes about 7 - room left for a slower one)
     expect(performance.now() - t).toBeLessThan(48);
+  });
+});
+
+describe("a result set near a step set to ask", () => {
+  const several = (of: string) => ({ pairs: "property", property: "compound", several: of });
+  /** *Remove duplicates*, and up to the right of it a *Re-bond* set as given, not run: what stands under its card is free. */
+  const page = (of: string) => {
+    const one = addStep(emptyWorkspaceDocument(), "duplicates", 0, 0);
+    const rebond = one.nextWorkflowId!;
+    const both = addStep(one, "rebond", CARD_W + GAP + CARD_W / 4, 1.1 * CARD_TALL + BETWEEN, several(of));
+    return { doc: { ...both, sets: both.sets!.filter((b) => b.made?.step !== rebond) }, duplicates: one.steps![0].id, rebond };
+  };
+  const asking = (doc: WorkspaceDocument, id: number, n: number) => ({
+    ...doc,
+    steps: doc.steps!.map((s) => (s.id === id ? { ...s, ran: { at: 1, ok: true, said: "", asked: Array.from({ length: n }, (_, i) => ({ key: `q${i}`, kind: "match" as const, row: `r${i}`, said: "", atoms: [], bonds: [], choices: ["a", "b"], every: 2 })) } } : s)) as WorkspaceDocument["steps"],
+  });
+
+  it("goes below where its questions will stand, so that they come over none of it; near one that does not ask, beside its card", () => {
+    const { doc, duplicates, rebond } = page("ask");
+    const step = doc.steps!.find((s) => s.id === duplicates)!;
+    const put = placeResults(doc, step, drawn(4), W);
+    const sets = setsOnPage(put, put.sets!.filter((b) => b.made?.step === duplicates));
+    expect(sets.length).toBeGreaterThan(0);
+    for (const n of [1, 2, 3, 40]) {
+      const [card] = askedFrame(asking(put, rebond, n).steps!.find((s) => s.id === rebond)!);
+      for (const b of sets) expect(overlap(b, card)).toBe(false);
+    }
+    // (the same page, that step set to set aside: no card of questions will stand there, and the set is as high as it was)
+    const aside = page("aside");
+    const near = placeResults(aside.doc, step, drawn(4), W);
+    const top = (d: WorkspaceDocument) => Math.max(...setsOnPage(d, d.sets!.filter((b) => b.made?.step === duplicates)).map((b) => b.y1));
+    expect(top(near)).toBeGreaterThan(top(put));
+  });
+
+  it("stands beside its own step's questions, waiting or answered: run again after an answer, where it was - and clear of them where it would lie over", () => {
+    const one = addStep(emptyWorkspaceDocument(), "stereoisomers", 0, 0, { open: "ask" });
+    const id = one.steps![0].id;
+    const step = one.steps![0];
+    const first = placeResults(asking(one, id, 2), step, drawn(12), W);
+    const own = (d: WorkspaceDocument) => resultOf(d, id, "out")!;
+    const top = (b: Frame) => [b.x0, b.y1];
+    const [questions] = askedFrame(first.steps!.find((s) => s.id === id)!);
+    // (tall enough to reach down past the top of the questions, beside its step all the same)
+    expect(own(first).y0).toBeLessThan(questions.y1);
+    expect(top(own(first))).toEqual([CARD_W + GAP, 0]);
+    // (one answered, and what the answer gave with the rest: larger; then all of them)
+    const more = placeResults(asking(first, id, 1), step, drawn(16), W);
+    expect(top(own(more))).toEqual(top(own(first)));
+    expect(top(own(placeResults(more, step, drawn(20), W)))).toEqual(top(own(first)));
+    expect(overlap(own(more), questions)).toBe(false);
+    // (dragged over them, and run again: clear of them, lower)
+    const over = { ...more, sets: more.sets!.map((b) => (b.id === own(more).id ? { ...b, x0: b.x0 - 2 * GAP, x1: b.x1 - 2 * GAP } : b)) };
+    const again = own(placeResults(over, step, drawn(16), W));
+    expect(overlap(again, askedFrame(over.steps!.find((s) => s.id === id)!)[0])).toBe(false);
+  });
+
+  it("keeps a card the person puts there where it was put: nothing is seen there yet", () => {
+    const { doc, rebond } = page("ask");
+    const s = doc.steps!.find((x) => x.id === rebond)!;
+    const bare = { ...doc, sets: [], steps: [s] } as WorkspaceDocument;
+    const at = { x: s.x, y: s.y - CARD_TALL - 2 * BETWEEN };
+    expect(placeCard(bare, at.x, at.y)).toEqual(at);
+    expect(placeCard(asking(bare, rebond, 2), at.x, at.y).y).toBeLessThan(at.y);
   });
 });

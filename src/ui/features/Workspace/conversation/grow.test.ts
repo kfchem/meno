@@ -14,7 +14,7 @@ import { identityOfDrawn } from "../chem/identityOf";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { grow, putGrown } from "../utils/grow";
 import { setConnectionMaker } from "./connections";
-import { OUTSIDE_TOO, PAST_THE_FRAME } from "./reach";
+import { PAST_THE_FRAME } from "./reach";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { NO_SUCH } from "./tools";
@@ -126,6 +126,14 @@ describe("a conversation grows a group or a ring at one place, as the Space-twic
     for (const id of [100, 101, 102, 103]) expect(side(p.model().atoms.find((x) => x.id === id)!)).toBe(-side(o));
   });
 
+  it("a five with ethanol's CH2 in it, as \"spiro 5\": 1-methylcyclopentan-1-ol - four new carbons, both ends on the one atom, as the field draws it", async () => {
+    const p = page();
+    await p.turn({ id: "atom:2", group: "spiro 5" });
+    expect(p.answers()[0]).toMatchObject({ ok: true, answer: { id: "structure:1", added: ["atom:100", "atom:101", "atom:102", "atom:103"] } });
+    expect(isCompound(p.model(), 1, "CC1(O)CCCC1")).toBe(true);
+    expect(p.model()).toEqual(fieldsOwn({ atom: 2 }, "spiro 5"));
+  });
+
   it("two in one turn, one change set: Discard gives the page back; Keep, then the person's undo, too", async () => {
     const p = page();
     const was = pageOf(p.doc.getState());
@@ -150,6 +158,7 @@ describe("grow refused: nothing changed, said why", () => {
     [{ id: "atom:1", group: "xyz" }, '"xyz" is not a group, an element or a SMILES with "*"', null],
     [{ id: "atom:1", group: "21" }, "A ring's size is a whole number from 3 to 20, not 21", null],
     [{ id: "atom:1", group: "**C" }, 'Mark where it is attached with one "*"', null],
+    [{ id: "atom:3", group: "spiro 5" }, "O has no room for two more bonds: nothing was changed", null],
     [{ id: "atom:1/h", group: "C" }, "A group grows on an atom, a ring on an atom or a bond", null],
     [{ id: "atom:11", group: "C" }, NO_SUCH, NO_SUCH],
     [{ id: "bond:14", group: "6" }, NO_SUCH, NO_SUCH],
@@ -180,8 +189,8 @@ describe("grow refused: nothing changed, said why", () => {
     }
   });
 
-  it("a ring that would close on an atom of a structure reaching past the frame: refused - it is not the conversation's - nothing changed", async () => {
-    // (where the six fused on ethanol's C-C puts a corner, an atom of a chain that runs out of the frame: the ring would close on it)
+  it("a ring by an atom of another structure, one that runs out of the frame: never joined to it - refused on the bond, turned clear on the atom", async () => {
+    // (where a six fused on ethanol's C-C puts a corner, on the bond's one side with room - the O is on the other - an atom of a chain)
     const grown = grow(drawing(), { bond: 4 }, "6");
     if (!grown.ok || !("ring" in grown.edit)) throw new Error("not grown");
     const corner = grown.edit.ring.atoms[1];
@@ -189,11 +198,15 @@ describe("grow refused: nothing changed, said why", () => {
       atoms: [...drawing().atoms, { id: 21, el: "C", x: corner.x, y: corner.y, r: 0.3 }, { id: 22, el: "C", x: corner.x, y: 80, r: 0.3 }],
       bonds: [...drawing().bonds, { id: 23, a: 21, b: 22, order: 1 }],
     };
-    expect(grow(reaching, { bond: 4 }, "6")).toMatchObject({ ok: true, edit: { ring: { bonds: expect.arrayContaining([expect.objectContaining({ b: { id: 21 } })]) } } });
     const p = page(reaching);
     await p.turn({ id: "bond:4", group: "6" });
-    expect(p.answers()).toEqual([{ ok: false, answer: OUTSIDE_TOO }]);
+    expect(p.answers()).toEqual([{ ok: false, answer: "there is no free place for it here: nothing was changed" }]);
     expect(p.model()).toEqual(reaching);
+    const q = page(reaching);
+    await q.turn({ id: "atom:1", group: "6" });
+    expect(q.answers()[0].ok).toBe(true);
+    expect(isCompound(q.model(), 1, "OCCC1CCCCC1")).toBe(true);
+    expect(structureOf(q.model(), 21).atoms.map((a) => a.id)).toEqual([21, 22]);
   });
 
   it("what would grow past the frame: refused, and nothing changed", async () => {

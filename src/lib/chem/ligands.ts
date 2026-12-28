@@ -1,12 +1,14 @@
 import type { Axial } from "../layout/stereo";
 import { axesWith, shownAs, splitDescriptor, withConfiguration, type Enantiomers } from "./enantiomers";
-import { anionOf, longestGroup, partsOf } from "./formula";
+import { anionOf, chargedBrackets, longestGroup, partsOf } from "./formula";
 import { kekuleOrders } from "./kekulize";
-import { hydrogenCounts } from "./perception/hydrogens";
-import { readSmiles, type SmilesAtom, type SmilesBond } from "./smiles";
+import { chargeLeftOut, roomForHalides, usualStates } from "./metalStates";
+import { chargeText } from "./molecule";
+import { hydrogenCounts, implicitHydrogens } from "./perception/hydrogens";
+import { readSmiles, type MarkedArrangement, type SmilesAtom, type SmilesBond } from "./smiles";
 import { ELEMENTS } from "./elements";
-import { coordinatedByDonors, drawnRoundMetal, labelNotElement, mainGroupMetal } from "./perception/elements";
-import { movedBond } from "./structureBonds";
+import { bindsRingNamed, coordinatedByDonors, drawnRoundMetal, labelNotElement, mainGroupMetal } from "./perception/elements";
+import { movedAtom, movedBond } from "./structureBonds";
 
 /**
  * The ligands of transition-metal chemistry, and the complexes written with
@@ -53,6 +55,9 @@ export const OCTAHEDRON_EDGES: readonly (readonly [number, number])[] = [
  * (`attach`: an atom, or the star at the centre of a pi system bound through
  * all its atoms - `haptic` says which), and its stars' pi systems. A group
  * is attached by one atom; a chelating ligand by several; a complex by none.
+ * A stereocentre's neighbours (`tetra`) are these atoms' indices, -1 its H -
+ * and, at the atom a group is attached by, `OUTSIDE` (./structureBonds) for
+ * the atom outside, which only what the group is put on knows.
  */
 export type GroupStructure = {
   atoms: SmilesAtom[];
@@ -63,7 +68,30 @@ export type GroupStructure = {
   lends?: boolean[];
   /** Its axes of chirality, with the configuration it has (BINAP's, a descriptor before it said). */
   axes?: Axial[];
+  /** A piece of a chain between two atoms (./labelBetween), OCH2O: its atoms from the one end to the other. */
+  chain?: number[];
+  /** Which of a metal's donors lie across from each other, where the name of one known compound says so (./reagents `across`): PEPPSI-IPr's two Cl. */
+  arrangements?: MarkedArrangement[];
+  /** Its formula is one compound's of several metals and does not say which ligands hold them together: here in pieces, one round each metal, to be counted by, never drawn so (`metalsUntold`). */
+  untold?: true;
 };
+
+/** Whether two groups are one: every atom the same, its H and its charge too, and what is round it, out to all of the group. */
+export function sameStructure(a: GroupStructure, b: GroupStructure): boolean {
+  // (what is round an atom, as one number for one text, the two groups' alike)
+  const seen = new Map<string, number>();
+  const one = (text: string) => seen.get(text) ?? (seen.set(text, seen.size), seen.size - 1);
+  const atomsOf = ({ atoms, bonds, attach }: GroupStructure): string => {
+    const near = atoms.map((_, i) => bonds.flatMap((x) => (x.a1 === i ? [{ to: x.a2, order: x.order }] : x.a2 === i ? [{ to: x.a1, order: x.order }] : [])));
+    let is = atoms.map(({ el, isotope = "", charge = 0, hs }, i) => {
+      const bound = near[i].reduce((sum, x) => sum + x.order, attach.includes(i) ? 1 : 0);
+      return one([el, isotope, charge, hs ?? implicitHydrogens(el, bound, charge), attach.includes(i)].join());
+    });
+    for (let round = 0; round < atoms.length; round++) is = is.map((own, i) => one(`${own}:${near[i].map((x) => `${x.order}-${is[x.to]}`).sort()}`));
+    return is.sort((x, y) => x - y).join();
+  };
+  return atomsOf(a) === atomsOf(b);
+}
 
 export type Ligand = {
   label: string;
@@ -253,7 +281,7 @@ const PI: Ligand[] = [
   { label: "dba", smiles: `O=C(C=C${PH})[CH:1]=[CH:1]${PH}`, name: "dibenzylideneacetone" },
   { label: "p-cymene", smiles: "C[c:1]1[cH:1][cH:1][c:1](C(C)C)[cH:1][cH:1]1", name: "4-isopropyltoluene" },
   { label: "Cp*", also: ["C5Me5"], smiles: "C[C-:1]1[C:1](C)=[C:1](C)[C:1](C)=[C:1]1C", name: "pentamethylcyclopentadienyl" },
-  { label: "Cp", smiles: "[CH-:1]1[CH:1]=[CH:1][CH:1]=[CH:1]1", name: "cyclopentadienyl", inComplex: true },
+  { label: "Cp", also: ["C5H5"], smiles: "[CH-:1]1[CH:1]=[CH:1][CH:1]=[CH:1]1", name: "cyclopentadienyl", inComplex: true },
   // (allyl alone is the group, bound by one bond; in a complex, through all three atoms)
   { label: "allyl", also: ["C3H5"], smiles: "[CH2:1]=[CH:1][CH2:1]", name: "allyl", inComplex: true },
   {
@@ -314,6 +342,34 @@ export function namedLigand(label: string, inComplex = false): { ligand: Ligand;
   const named = d && ligandOf(d.rest, inComplex);
   if (!d || !named || !withConfiguration([], named.enantiomers, d.descriptor)) return undefined;
   return { ligand: named, descriptor: d.descriptor };
+}
+
+/**
+ * Whether a label on a `metal` that names a ligand only in a complex names it there: on a transition metal any; on a metal of groups 1 and 2
+ * cyclopentadienyl alone (perception/elements `bindsRingNamed`), as Cp* is bound on any metal - an allyl on magnesium is the group.
+ */
+export const boundByName = (label: string, metal: string): boolean => drawnRoundMetal.has(metal) || (bindsRingNamed.has(metal) && namedLigand(label.trim(), true)?.ligand.label === "Cp");
+
+/**
+ * The ligand `label` names, as it is bound on a `metal` by its ring, its chain or its C=C (`boundByName`): Cp, allyl, cod. Neutral, as a label
+ * on a metal is drawn: whoever counts electrons counts the ring's charge. Null for any other label, and where the name does not say it is bound
+ * so - Cp on tin, an allyl on magnesium -: there it is the group, by one bond. The one rule for every reader of a label on its bond
+ * (./labelOnBonds `readOnBonds`), so that a label drawn out, written in a file, counted or compared is one compound.
+ */
+export function ligandByFace(label: string, metal: string): GroupStructure | null {
+  const named = boundByName(label, metal) ? namedLigand(label.trim(), true) : undefined;
+  const s = named && ligandAsBound(named);
+  return s?.haptic?.length && s.haptic.some((h) => h.star === s.attach[0]) ? s : null;
+}
+
+/** A ligand named as it is bound in a complex, neutral where its binding atoms' charge is its anion's (Cp's), each neutral donor lending its pair. */
+export function ligandAsBound({ ligand, descriptor }: { ligand: Ligand; descriptor: string | null }): GroupStructure {
+  const { anionic, double, ...s } = ligandStructure(ligand, descriptor);
+  const net = s.atoms.reduce((q, x) => q + (x.charge ?? 0), 0);
+  const atoms = net ? s.atoms.map(({ charge: _charge, ...atom }) => atom) : s.atoms;
+  const pi = new Set((s.haptic ?? []).map((h) => h.star));
+  const lends = s.attach.map((at, k) => !anionic[k] && !double[k] && !pi.has(at));
+  return { ...s, atoms, ...(lends.some(Boolean) ? { lends } : {}) };
 }
 
 /** The ligands' labels that are names, not formulas: each read as one unit of a label (dppf, not d, p, p, f). */
@@ -402,7 +458,7 @@ export function structureFormula(s: GroupStructure): string {
   // (the core's one count: perception/hydrogens `hydrogenCounts`)
   const hs = hydrogenCounts(
     s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.hs != null ? { hs: a.hs } : {}) })),
-    s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.coordination ? { coordination: true } : {}) })),
+    s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.coordination ? { coordination: true } : {}), ...(b.quadruple ? { quadruple: true } : {}) })),
   );
   const count = new Map<string, number>();
   const add = (el: string, n: number) => n && count.set(el, (count.get(el) ?? 0) + n);
@@ -450,17 +506,17 @@ function hasMetal(text: string, metals: ReadonlySet<string>): boolean {
  */
 const LONGEST_PART = 32;
 
+const BARF = {
+  smiles: "[B-](c1cc(C(F)(F)F)cc(C(F)(F)F)c1)(c1cc(C(F)(F)F)cc(C(F)(F)F)c1)(c1cc(C(F)(F)F)cc(C(F)(F)F)c1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1",
+  name: "tetrakis[3,5-bis(trifluoromethyl)phenyl]borate",
+};
 /**
  * A complex's counter-anions, written after its brackets, that no rule
- * reads: BArF names its aryl groups by no formula. BF4, PF6, SbF6, ClO4
+ * reads: BArF names its aryl groups by no formula, nor does BArF24, by its
+ * fluorines, or BArF4, by its aryls. BF4, PF6, SbF6, ClO4
  * and their like are read by rule (`counterIon`).
  */
-export const COUNTER_IONS: Record<string, { smiles: string; name: string }> = {
-  BArF: {
-    smiles: "[B-](c1cc(C(F)(F)F)cc(C(F)(F)F)c1)(c1cc(C(F)(F)F)cc(C(F)(F)F)c1)(c1cc(C(F)(F)F)cc(C(F)(F)F)c1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1",
-    name: "tetrakis[3,5-bis(trifluoromethyl)phenyl]borate",
-  },
-};
+export const COUNTER_IONS: Record<string, { smiles: string; name: string }> = { BArF: BARF, BArF24: BARF, BArF4: BARF };
 
 /** One of COUNTER_IONS as the structure it is, its rings Kekulé; null for any other label. */
 export function counterIonStructure(label: string): GroupStructure | null {
@@ -474,14 +530,37 @@ export function counterIonStructure(label: string): GroupStructure | null {
 /**
  * A counter-anion written after a complex's brackets, of one charge: one
  * of COUNTER_IONS, or one ./formula reads - BF4, PF6, SbF6, AsF6, BPh4,
- * ClO4 - named as it is written. Null for any other text.
+ * ClO4, NO3 - named as it is written. Null for any other text.
  */
 function counterIon(t: string, groupOf: (label: string) => GroupStructure | null): { ion: GroupStructure; name: string } | null {
   const listed = counterIonStructure(t);
   if (listed) return { ion: listed, name: COUNTER_IONS[t].name };
-  const parts = partsOf(t, longestGroup(groupOf), groupOf);
-  const ion = parts && anionOf(parts, 1);
-  return ion ? { ion, name: `${t}⁻` } : null;
+  // (its elements first: NO3 is a nitrate, no three nitroso)
+  for (const group of [() => undefined, longestGroup(groupOf)]) {
+    const parts = partsOf(t, group, groupOf);
+    const ion = parts && anionOf(parts, 1);
+    if (ion) return { ion, name: `${t}⁻` };
+  }
+  return null;
+}
+
+/** Where a text may name an anion that is never bound to a metal: only a label with one is read for a salt with no brackets about its ion. */
+const APART = /BF4|PF6|AsF6|SbF6|BPh4|BArF/;
+
+/** The anion of one charge that `text` names and that stands apart from any metal (`standsApart`): BF4, PF6, SbF6, BPh4, BArF. Null of any other text. */
+export function apartAnion(text: string, groupOf: (label: string) => GroupStructure | null): GroupStructure | null {
+  const ion = APART.test(text) ? counterIon(text, groupOf)?.ion : null;
+  return ion && standsApart(ion) ? ion : null;
+}
+
+/** A group bound by an O or an N whose other bonds are all to sulfonyls, as the anion it is beside an ion in brackets - OTf, OTs, NTf2 -, or null of any other. */
+function sulfonylAnion(s: GroupStructure): GroupStructure | null {
+  const near = (i: number) => s.bonds.flatMap((b) => (b.a1 === i ? [b.a2] : b.a2 === i ? [b.a1] : []));
+  const oxo = (i: number) => s.bonds.filter((b) => b.order === 2 && (b.a1 === i || b.a2 === i) && s.atoms[b.a1 === i ? b.a2 : b.a1].el === "O").length;
+  const [at] = s.attach;
+  if (s.attach.length !== 1 || !["O", "N"].includes(s.atoms[at].el) || s.atoms[at].hs || near(at).length !== (s.atoms[at].el === "O" ? 1 : 2)) return null;
+  if (!near(at).every((i) => s.atoms[i].el === "S" && oxo(i) === 2)) return null;
+  return { ...s, atoms: s.atoms.map((a, i) => (i === at ? { ...a, charge: -1 } : a)), attach: [] };
 }
 
 type Item =
@@ -514,6 +593,8 @@ type Names = {
   local: Readonly<Record<string, Ligand>>;
   counters: boolean;
   seen: Readings | null;
+  /** Inside a transition metal's square brackets, where all that is written is on the metal: a hydroxide is, `(OH)`. So is it in a metal's hydroxide (`METAL_HYDROXIDE`). */
+  sphere?: boolean;
   /** The symbols read as a metal (`TEXT_METAL`, or `DONOR_TEXT_METAL`). */
   metals: ReadonlySet<string>;
 };
@@ -521,6 +602,17 @@ type Names = {
 type GroupOf = (label: string) => GroupStructure | null;
 /** The halides a complex's formula may have as counter-anions after its brackets: [Ru(bpy)3]Cl2, [Co(NH3)6]Br3. */
 const HALIDE_IONS = new Set(["F", "Cl", "Br", "I"]);
+
+/** A metal's hydroxide, nothing else in it: Cu(OH)2, Al(OH)3. */
+const METAL_HYDROXIDE = /^([A-Z][a-z]?)\(OH\)([1-6])$/;
+
+/** Dimethyl sulfoxide on a metal by its sulfur, as it is on platinum(II); on another it may be by its oxygen, which the formula does not say. */
+const SULFOXIDE: Ligand = { label: "DMSO", smiles: "C[S:1](C)=O", name: "dimethyl sulfoxide", formula: true };
+
+/** A hydroxide on a metal, as a part of a complex: by no name of the dictionary's, whose OH is the element with its hydrogen. */
+const HYDROXIDE = "OH";
+/** What is on a metal by one bond and is no group of the dictionary's: a halide, a hydride, an oxo, a hydroxide. */
+const OF_ONE_ATOM = new Set(["F", "Cl", "Br", "I", "H", "O", HYDROXIDE]);
 
 /** A halide's ion, as a counter-anion. */
 function halideIon(el: string): GroupStructure {
@@ -565,50 +657,97 @@ function kept(seen: Map<string, Item | null> | undefined, t: string, read: () =>
  */
 function itemsOf(text: string, names: Names): Item[] | null {
   const out: Item[] = [];
+  // (O2SPh, O3SMe, O2PPh2 in no brackets; MoO2NO3 is refused by ./abbreviations `refusedForOO`)
+  let countedO = false;
   let i = 0;
   while (i < text.length) {
     let item: Item | null = null;
+    const at = i;
     if (text[i] === "[" || text[i] === "(") {
       const j = closing(text, i);
       if (j < 0) return null;
       const inner = text.slice(i + 1, j);
       // (square brackets around a ligand with its descriptor: RuCl[(S,S)-TsDPEN](p-cymene))
       const named = text[i] === "[" ? token(inner, names) : null;
-      if (named && named.kind === "ligand") item = named;
+      // (or around a counter-anion: [Cu(MeCN)4][PF6])
+      if (named && (named.kind === "ligand" || (named.kind === "counter" && !hasMetal(inner, names.metals)))) item = named;
       else if (text[i] === "[") {
-        const items = itemsOf(inner, names);
+        const items = itemsOf(inner, { ...names, sphere: names.metals === TEXT_METAL });
         if (!items) return null;
         item = { kind: "unit", items, n: 1 };
-      } else item = token(inner, names);
+        // (a hydroxide in the brackets is on the metal, [OsO2(OH)4]2-; with none about it and more in the formula, the formula does not say)
+      } else item = names.sphere && inner === "OH" ? { kind: "x", label: HYDROXIDE, n: 1 } : token(inner, names);
       i = j + 1;
     } else {
       // the longest token from here, up to the next bracket - but an O counted, or before a halide, a bracket or the end, is an oxo
       // (MoO2Cl2, WOCl4, VO(acac)2), as an inorganic formula writes each element with its count: never a group read across it, O2Cl
+      // (F3C first is CF3 as drawn on a bond's left, no three F and a C of what follows)
+      const turned = i === 0 ? /^(F|Cl|Br|I)3C(?![a-z])/.exec(text) : null;
+      if (turned) {
+        item = token(`C${turned[1]}3`, names);
+        if (!item) return null;
+        i = turned[0].length;
+      }
       const stop = text.slice(i).search(/[[(]/);
       const rest = stop < 0 ? text.slice(i) : text.slice(i, i + stop);
-      if (OXO.test(text.slice(i))) {
+      if (!item && OXO.test(text.slice(i))) {
         item = token("O", names);
         if (item) i += 1;
       }
       for (let len = Math.min(rest.length, LONGEST_PART); len > 0 && !item; len--) {
+        // (never a Cbz's name across Zn or Zr: ClZn is Cl and Zn, no ClZ - a protecting group - and an n)
+        if ((len > 1 && /^Z[nr]/.test(rest.slice(len - 1, len + 1))) || takesTert(rest.slice(0, len), rest.slice(len))) continue;
         const t = token(rest.slice(0, len), names);
         if (t) {
+          countedO ||= /^O\d(?:Se?|P)(?![a-z])/.test(rest.slice(0, len));
           item = t;
           i += len;
         }
       }
     }
     if (!item) return null;
+    // (a group, an O and a metal after it is the metal's alkoxide or carboxylate as drawn on a bond's left - AcOHg, MeOZn -: no oxo. Not a
+    //  cyanate's or its like's, whose other end is the O's so)
+    if (item.kind === "x" && !/^(?:NC|CN|OCN|SCN|SeCN)/.test(item.label) && text[i] === "O" && names.groupOf(`O${item.label}`) && metalAt(text, i + 1, names)) {
+      item = { ...item, label: `O${item.label}` };
+      i += 1;
+    }
     const count = /^\d+/.exec(text.slice(i));
+    // (CO2 in no brackets is a carboxylate's or carbon dioxide, never two carbon monoxides; nor is the CO right before a metal one, first
+    //  or behind a group - MeCOCu, an acyl -, nor one with an H at the end, a formyl's: none is read)
+    if (item.kind === "ligand" && item.ligand.label === "CO" && text[i - 1] === "O" && (count?.[0] === "2" || text.slice(i) === "H" || (!count && (!out.length || out[out.length - 1]?.kind === "x") && metalAt(text, i, names)))) return null;
+    // (a listed counter-anion's name with a number behind it is another's - BArF20 -, no count of it: that wants its parentheses)
+    if (count && item.kind === "counter" && counterIonStructure(text.slice(at, i))) return null;
+    // (the count of a phosphate's or a sulfate's last O - OPO3Na2, no metal with three O-P=O: a group on its atom, read by its own rule)
+    if (count && item.kind === "x" && /^O[SP]O$/.test(text.slice(at, i))) return null;
     if (count) {
       // (a copy counted: what a text was read as is kept as it was read)
       item = { ...item, n: Number(count[0]) };
       i += count[0].length;
     }
+    const last = out[out.length - 1] as Item | undefined;
+    if (item.kind === "x" && /^(?:Se?|P)(?![a-z])/.test(item.label) && last?.kind === "x" && last.label === "O" && last.n > 1 && text[at] !== "(") countedO = true;
     out.push(item);
   }
+  // (MoO2SPh, ReO3SPh, MoO2PPh2: a dioxido's thiolate or the sulfinate's O2S, and nothing says which)
+  if (countedO && out.some((it) => it.kind === "metal" && TAKES_OXO.has(it.el))) return null;
   return out;
 }
+
+/** The metals whose MO2 and MO3 are parts of their own, each O by a double bond: the O2 written after one is as well its two oxo as the O2 of a sulfinate. */
+const TAKES_OXO = new Set(["Ti", "V", "Nb", "Ta", "Cr", "Mo", "W", "Mn", "Tc", "Re", "Fe", "Ru", "Os", "Ir", "U", "Np", "Pu"]);
+
+/** Whether a name would take the t of a tBu written after it: Bt of BtBu2, Clt of BCltBu - a tert-butyl on a boron, and beside a chlorine. */
+export const takesTert = (name: string, after: string): boolean => /^(?:B|Cl)t$/.test(name) && after.startsWith("Bu");
+
+/** Whether a metal's symbol stands at `i` in a formula. */
+const metalAt = (text: string, i: number, names: Names): boolean => [1, 2].some((k) => names.metals.has(text.slice(i, i + k)) && !/[a-z]/.test(text[i + k] ?? ""));
+
+/** The metals no oxo is on beside a group or a halide: O-Hg-CF3 is no Hg=O. */
+const NO_OXO = new Set(["Mg", "Ni", "Pd", "Pt", "Cu", "Ag", "Au", "Zn", "Cd", "Hg"]);
+
+/** The metals no carbon monoxide is on. */
+const NO_CARBONYL = new Set(["Mg", "Zn", "Cd", "Hg"]);
 
 /**
  * An oxo where a formula's text has an O with its count - MoO2Cl2, UO2Cl2, MeReO3, ReO3Me - but for the O2C of a carboxylate, an O2N or
@@ -643,10 +782,169 @@ function plainToken(t: string, names: Names): Item | null {
   if (own) return { kind: "ligand", ligand: { ...own, enantiomers: own.enantiomers ?? { as: [], mirror: [], plain: true } }, descriptor: null, n: 1 };
   const ligand = namedLigand(t, true);
   if (ligand) return { kind: "ligand", ...ligand, n: 1 };
-  if (["F", "Cl", "Br", "I", "H"].includes(t) || names.groupOf(t)) return { kind: "x", label: t, n: 1 };
+  // (TFA on a metal is its trifluoroacetate, not the acid: Pd(TFA)2 - but a main-group metal's, which would be ions or bonds, is not read)
+  if (t === "TFA" && names.metals === TEXT_METAL) return { kind: "x", label: "OCOCF3", n: 1 };
+  // (and its sulfoxide is no solvent beside it)
+  if (t === "DMSO" && names.metals === TEXT_METAL) return { kind: "ligand", ligand: SULFOXIDE, descriptor: null, n: 1 };
+  // (O2CCF3, O2CMe: a carboxylate by its formula, OCOCF3 as it is bound)
+  if (/^O2C[A-Z]/.test(t) && names.metals === TEXT_METAL && !names.groupOf(t) && names.groupOf(`OCO${t.slice(3)}`)) return { kind: "x", label: `OCO${t.slice(3)}`, n: 1 };
+  // (no PO alone on a metal: the phosphorus and the oxygen of what stands before it, Ph2POHg)
+  if (["F", "Cl", "Br", "I", "H"].includes(t) || (t !== "PO" && names.groupOf(t))) return { kind: "x", label: t, n: 1 };
   // (an O alone: an oxo, by a double bond to its metal - or, marked μ, a single bond to each it bridges)
   if (t === "O") return { kind: "x", label: "O", n: 1 };
   return null;
+}
+
+/** Metals two of which four carboxylates hold together, by the bond between the two: quadruple, single, or none, as between copper(II)s. */
+const LANTERNS: Readonly<Record<string, Pick<StructureBond, "order" | "quadruple"> | null>> = { Cr: { order: 3, quadruple: true }, Mo: { order: 3, quadruple: true }, Rh: { order: 1 }, Cu: null };
+
+/** Halides M2X6 that are two MX4 sharing an edge: two of the halides bridge. */
+const EDGE_SHARED: Readonly<Record<string, readonly string[]>> = { Al: ["Cl", "Br", "I"], Ga: ["Cl", "Br", "I"], Fe: ["Cl"], Au: ["Cl"] };
+
+/** Carbonyls M2(CO)10 that are two M(CO)5 joined by a bond, no CO bridging. */
+const JOINED_PENTACARBONYLS: ReadonlySet<string> = new Set(["Mn", "Tc", "Re"]);
+
+/** A carboxylate's other O, that of its C=O, where a group is one bound by its O (OAc, OBz, OPiv): -1 of any other. */
+function carbonylO(s: GroupStructure): number {
+  const near = (i: number) => s.bonds.flatMap((b) => (b.a1 === i ? [{ i: b.a2, order: b.order }] : b.a2 === i ? [{ i: b.a1, order: b.order }] : []));
+  const o = s.attach[0];
+  const c = s.attach.length === 1 && s.atoms[o].el === "O" ? near(o).filter((x) => s.atoms[x.i]?.el === "C") : [];
+  const oxygens = c.length === 1 ? near(c[0].i).filter((x) => s.atoms[x.i]?.el === "O") : [];
+  // (no carbonate's nor carbamate's: a carbon or an H besides)
+  if (oxygens.length !== 2 || near(c[0].i).some((x) => !["C", "O"].includes(s.atoms[x.i]?.el))) return -1;
+  return oxygens.find((x) => x.i !== o && x.order === 2)?.i ?? -1;
+}
+
+/** How a formula's part of two metals of one element is held together, where that is known of the compound; null of any other part. */
+function heldPair(unit: readonly Item[], groupOf: GroupOf): "lantern" | "edge" | "bond" | null {
+  const metals = unit.filter((it) => it.kind === "metal");
+  const el = metals[0]?.kind === "metal" ? metals[0].el : "";
+  if (metals.length !== 1 || metals[0].n !== 2) return null;
+  const rest = unit.filter((it) => it.kind !== "metal");
+  if (rest.some((it) => (it.kind !== "x" && it.kind !== "ligand") || it.bridging)) return null;
+  const xs = rest.filter((it) => it.kind === "x");
+  const ligands = rest.filter((it) => it.kind === "ligand");
+  const count = (its: readonly Item[]) => its.reduce((n, it) => n + it.n, 0);
+  if (el in LANTERNS && count(xs) === 4 && xs.every((it) => !OF_ONE_ATOM.has(it.label) && carbonylO(groupOf(it.label)!) >= 0)) {
+    // (at the ends, one neutral donor to each metal at most)
+    const single = ligands.every(({ ligand }) => {
+      const s = ligandStructure(ligand);
+      return s.attach.length === 1 && !s.anionic[0] && !s.double[0] && !s.haptic?.length;
+    });
+    return single && count(ligands) <= 2 ? "lantern" : null;
+  }
+  if (!ligands.length && xs.length === 1 && xs[0].n === 6 && EDGE_SHARED[el]?.includes(xs[0].label)) return "edge";
+  if (!xs.length && ligands.length === 1 && ligands[0].ligand.label === "CO" && ligands[0].n === 10 && JOINED_PENTACARBONYLS.has(el)) return "bond";
+  return null;
+}
+
+/** Whether an anion is one that stands apart from a metal: a centre with fluorines alone round it (BF4, PF6, SbF6) or aryls alone (BPh4, BArF). */
+function standsApart(ion: GroupStructure): boolean {
+  const near = (i: number) => ion.bonds.flatMap((b) => (b.a1 === i ? [b.a2] : b.a2 === i ? [b.a1] : []));
+  const centre = ion.atoms.findIndex((a) => a.charge === -1);
+  const round = centre < 0 || ion.atoms[centre].hs ? [] : near(centre);
+  return round.length > 3 && (round.every((i) => ion.atoms[i].el === "F") || round.every((i) => ion.atoms[i].el === "C" && near(i).length > 2));
+}
+
+/**
+ * Which donors of a complex's one metal lie across from each other, where the word before its formula says all of it: trans, two of a
+ * kind with two chelates that are alike, each the same from either end - trans-[Co(en)2Cl2]+; and cis or trans of four donors, each a
+ * ligand of its own, two of them alike - cis-PtCl2(NH3)2, trans-IrCl(CO)(PPh3)2: the word is of the two alike (`ofFour`). Null of any
+ * other: a cis one of six places is two mirror images, and fac and mer do not say of a chelate which end is where.
+ */
+function acrossAsSaid(s: GroupStructure, word: string): [number, number][] | null {
+  if (!["cis", "trans"].includes(word) || s.haptic?.length || s.untold) return null;
+  const near = (i: number) => s.bonds.flatMap((b) => (b.a1 === i ? [b.a2] : b.a2 === i ? [b.a1] : [])).filter((j) => j !== 0);
+  const donors = near(0);
+  /** The ligand that `d` is a donor of, attached there: its atoms, and where they were. */
+  const ligand = (d: number): { s: GroupStructure; atoms: number[] } => {
+    const atoms = [d];
+    for (const i of atoms) atoms.push(...near(i).filter((j) => !atoms.includes(j)));
+    const at = new Map(atoms.map((i, k) => [i, k]));
+    const bonds = s.bonds.flatMap((b) => (at.has(b.a1) && at.has(b.a2) ? [{ ...b, a1: at.get(b.a1)!, a2: at.get(b.a2)! }] : []));
+    return { s: { atoms: atoms.map((i) => s.atoms[i]), bonds, attach: [0] }, atoms };
+  };
+  const held = donors.map((d) => ({ d, ...ligand(d) }));
+  const others = (x: (typeof held)[number]) => held.filter((y) => y.d !== x.d && x.atoms.includes(y.d));
+  const single = held.filter((x) => !others(x).length);
+  const chelate = held.filter((x) => others(x).length === 1);
+  if (single.length === 4 && held.length === 4) return ofFour(single, word === "trans");
+  if (word !== "trans" || single.length !== 2 || chelate.length !== 4 || !sameStructure(single[0].s, single[1].s) || !chelate.every((x) => sameStructure(x.s, chelate[0].s))) return null;
+  const [first, ...rest] = chelate;
+  const mate = others(first)[0];
+  const [p, q] = rest.filter((x) => x.d !== mate.d);
+  return [[single[0].d, single[1].d], [first.d, p.d], [mate.d, q.d]];
+}
+
+/**
+ * The donors across of four, each of a ligand of its own, by the two that are alike: across from each other where `trans`, else each from
+ * one of the other two. Null where no two are alike, or three, or four: the word does not say which it is of.
+ */
+function ofFour(donors: readonly { d: number; s: GroupStructure }[], trans: boolean): [number, number][] | null {
+  const two = donors.filter((x) => donors.filter((y) => sameStructure(x.s, y.s)).length === 2);
+  if (!two.length) return null;
+  const [a, b] = [two[0], two.find((x) => x !== two[0] && sameStructure(x.s, two[0].s))!];
+  const [c, e] = donors.filter((x) => x !== a && x !== b);
+  return trans ? [[a.d, b.d], [c.d, e.d]] : [[a.d, c.d], [b.d, e.d]];
+}
+
+/** Whether all of `metals` are in one piece by `bonds`. */
+function inOnePiece(metals: readonly number[], bonds: readonly StructureBond[]): boolean {
+  const seen = new Set([metals[0]]);
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const b of bonds) {
+      const ends = [b.a1, b.a2, ...(b.endpoints ?? [])];
+      if (!ends.some((e) => seen.has(e)) || ends.every((e) => seen.has(e))) continue;
+      for (const e of ends) seen.add(e);
+      grown = true;
+    }
+  }
+  return metals.every((m) => seen.has(m));
+}
+
+/** How many donors a complex's part has on its one metal; 0 where it has several, or none. */
+function donorsIn(items: readonly Item[]): number {
+  if (items.reduce((n, it) => n + (it.kind === "metal" ? it.n : 0), 0) !== 1) return 0;
+  return items.reduce((n, it) => n + (it.kind === "ligand" ? it.n * ligandStructure(it.ligand).attach.length : it.kind === "x" ? it.n : 0), 0);
+}
+
+/** Whether a complex's part has as many groups by one bond as only an ion has whose charge is not written (`chargeLeftOut`); `brackets`, the part is one in square brackets, by itself. An oxo's metal is judged by its own (./abbreviations `oxoPastHighest`), a nitrosyl is counted with none. */
+function ionOfItems(items: readonly Item[], brackets: boolean, groupOf: (label: string) => GroupStructure | null): boolean {
+  const metals = items.filter((it) => it.kind === "metal");
+  const on = items.filter((it): it is Extract<Item, { kind: "x" }> => it.kind === "x" && it.label !== "NO");
+  // (an acid, its hydrogens written first, says its charge: H2PtCl6)
+  if (on[0]?.label === "H" && items[0] === on[0]) return false;
+  if (metals.length !== 1 || metals[0].n !== 1 || !on.length || on.some((it) => it.label === "O" || it.bridging)) return false;
+  const el = metals[0].kind === "metal" ? metals[0].el : "";
+  // (nothing else on it, and what these are by: heavier halides, cyanides and thiocyanates, or those and groups bound by a carbon)
+  const alone = items.length === on.length + 1;
+  const carbon = (label: string) => {
+    const s = OF_ONE_ATOM.has(label) ? null : groupOf(label);
+    return !!s && s.atoms[s.attach[0] ?? 0].el === "C";
+  };
+  const only = !alone ? null : on.every((it) => ION_MAKERS.has(it.label)) ? "halides" : on.every((it) => ION_MAKERS.has(it.label) || carbon(it.label)) ? "carbons" : null;
+  return chargeLeftOut(el, on.reduce((n, it) => n + it.n, 0), brackets && alone, only);
+}
+
+/** The halides, cyanide and thiocyanate a metal's complex ion is of ([PdCl4]2-, [Au(CN)2]-): of each as many as are no compound's (./metalStates `chargeLeftOut`). */
+const ION_MAKERS: ReadonlySet<string> = new Set(["Cl", "Br", "I", "CN", "SCN", "NCS"]);
+
+/**
+ * How `halides` written behind the brackets of a complex are, where its one metal, flat square in that state, has room for them beside its
+ * neutral donors (./metalStates `roomForHalides`): `on` of them on the metal - one of the two of [Pt(NH3)3]Cl2, the other its anion -, and
+ * `told` where only one arrangement is - one ligand holding all the other donors ([Rh(cod)]Cl, [Pd(dppe)]Cl2), or three alike
+ * ([Rh(PPh3)3]Cl). Null where they are all its anions.
+ */
+function halidesBehind(items: readonly Item[], halides: Extract<Item, { kind: "x" }>): { on: number; told: boolean } | null {
+  const metal = items.find((it) => it.kind === "metal");
+  const donors = donorsIn(items);
+  if (metal?.kind !== "metal" || !HALIDE_IONS.has(halides.label)) return null;
+  const room = roomForHalides(metal.el, donors, halides.n);
+  if (!room) return null;
+  const on = items.filter((it): it is Extract<Item, { kind: "ligand" }> => it.kind === "ligand");
+  if (on.length + 1 !== items.length || on.some((it) => ligandStructure(it.ligand).anionic.some(Boolean) || ligandStructure(it.ligand).haptic?.some((h) => h.atoms.length > 2))) return null;
+  return { on: room, told: on.length === 1 && donors > 1 && (on[0].n === 1 || on[0].n === 3) };
 }
 
 /**
@@ -659,15 +957,36 @@ function plainToken(t: string, names: Names): Item | null {
  * from it, an anionic one, a halide or a group by a covalent bond, a pi
  * system by a haptic bond to its centre. Where there are several metals in
  * one part, the ligands are shared among them in turn: which ligands bridge
- * them, the formula does not say - unless it marks one with μ: a bridging
+ * them, the formula does not say (`untold`: counted by, never drawn so) -
+ * unless it is known of the compound (`heldPair`: Mo2(OAc)4, Al2Cl6,
+ * Mn2(CO)10), or it marks one with μ: a bridging
  * ligand's donors are bound to the metals in turn, and a bridging halide or
  * group to each of them. A part in brackets is made as many times as its
  * count; what follows the brackets is its counter-anions, each leaving a
  * positive charge on the part's metal. A part of one metal and a halide or
  * group made twice, with no counter-anion - [Ir(cod)Cl]2, [RuCl2(p-cymene)]2,
  * [Pd(allyl)Cl]2 - is the dimer bridged by them: each copy's first halide
- * (or group) bound to the other's metal as well. `local` names ligands of
+ * (or group) bound to the other's metal as well, a carboxylate by its other
+ * O - [Pd(OAc)(ppy)]2: each on both metals, as in Mo2(OAc)4. `local` names ligands of
  * the formula's own (a reagent's).
+ *
+ * A part in brackets with its charge behind them - [Ru(bpy)3]2+, [PtCl4]2- (./formula `chargedBrackets`) - is that ion, its charge on
+ * the metal, where a counter-ion leaves it. Of several metals the formula does not say which has it (`untold`); an oxoanion, [MnO4]-,
+ * which has it on an O, is read by ./ions.
+ *
+ * A counter-anion may be written in the brackets with the rest: [Cu(MeCN)4(PF6)] is [Cu(MeCN)4]PF6, where the anion is one that stands
+ * apart from a metal (`standsApart`). Any other - a nitrate, a borohydride - may be bound to it, which the formula does not say (`untold`).
+ * Such an anion makes what stands before it an ion with no brackets written too: Cu(MeCN)4PF6, Rh(cod)2BF4. Behind the brackets, a triflate
+ * or a triflimide is a counter-anion as a halide is ([Cu(MeCN)4]OTf); with none written it is bonded (Cu(MeCN)4OTf), as it may be. Behind a
+ * metal of one donor each is on the metal, [Au(PPh3)]Cl being AuCl(PPh3); and so are halides behind a flat square's metal with room for
+ * them, [Rh(cod)]Cl being RhCl(cod) - or, where how they lie beside its donors is not told, [Pt(NH3)2]Cl2, the formula stays its words.
+ *
+ * More groups than the metal has in any compound are a complex ion's, its charge left out - ZnCl4, [Al(OMe)4], PdCl4, [CuCl2] (./metalStates
+ * `chargeLeftOut`): the formula stays its words (`untold`). So does a sulfoxide on any metal but platinum, by S or by O, and an ion of a
+ * metal and nitrates alone, [Ce(NO3)6]2-, each by one O or by two.
+ *
+ * How the ligands lie, written first, is kept where it says all of it (`acrossAsSaid`: trans-[Co(en)2Cl2]+), else the formula stays its
+ * words (`untold`: cis-[Co(en)2Cl2]+).
  */
 export function complexStructure(
   label: string,
@@ -679,13 +998,24 @@ export function complexStructure(
   // a long chain written out - was read at every length of every part of it,
   // for seconds, before it was found to be none)
   if (!hasMetal(label, metals)) return null;
+  const lie = /^(trans|cis|fac|mer)-(.+)$/.exec(label);
+  if (lie) {
+    const made = complexStructure(lie[2], groupOf, local, metals);
+    const pairs = made && acrossAsSaid(made, lie[1]);
+    return made && { ...made, ...(pairs ? { arrangements: [{ metal: 0, pairs }] } : { untold: true as const }), name: `${lie[1]}-${made.name}` };
+  }
+  const ion = chargedBrackets(label);
+  const text = ion?.body ?? label;
   // (no part in brackets, no counter-anion it may have: read first with none
   // tried - most of the cost of reading what is no complex - and, where it
   // reads so, again as it always was, a counter-anion making it none)
   // (what each text was read as is kept for the formulas of `TEXT_METAL` alone: Mg is no metal there)
-  const names: Names = { groupOf, local, counters: label.includes("["), seen: Object.keys(local).length || metals !== TEXT_METAL ? null : readingsOf(groupOf), metals };
-  let items = itemsOf(label, names);
-  if (items && !names.counters) items = itemsOf(label, { ...names, counters: true });
+  const names: Names = { groupOf, local, counters: text.includes("[") || APART.test(text), seen: Object.keys(local).length || metals !== TEXT_METAL ? null : readingsOf(groupOf), metals };
+  // (a metal's hydroxide, as many as the metal takes)
+  const hydroxide = METAL_HYDROXIDE.exec(text);
+  if (hydroxide && usualStates(hydroxide[1]).includes(Number(hydroxide[2]))) names.sphere = true;
+  let items = itemsOf(text, names);
+  if (items && !names.counters) items = itemsOf(text, { ...names, counters: true });
   if (!items) return null;
   const atoms: SmilesAtom[] = [];
   const bonds: StructureBond[] = [];
@@ -693,16 +1023,13 @@ export function complexStructure(
   const axes: Axial[] = [];
   const parts: string[] = [];
 
-  /** Adds `s`'s atoms and bonds; the index its first atom has now. */
-  const add = (s: GroupStructure): number => {
+  /** Adds `s`'s atoms and bonds, attached to the atom `outside` where it is a group; the index its first atom has now. */
+  const add = (s: GroupStructure, outside?: number): number => {
     const at = atoms.length;
     // (a centre's neighbours by index, moved with it)
-    atoms.push(
-      ...s.atoms.map((a) =>
-        a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((n) => (n < 0 ? n : n + at)) } } : { ...a },
-      ),
-    );
-    for (const b of s.bonds) bonds.push(movedBond(b, (i) => i + at));
+    atoms.push(...s.atoms.map((a) => movedAtom(a, (i) => i + at, outside)));
+    // (a double bond's cis or trans to the metal with it: an alkenyl's)
+    for (const b of s.bonds) bonds.push(movedBond(b, (i) => i + at, outside));
     for (const h of s.haptic ?? []) haptic.push({ star: h.star + at, atoms: h.atoms.map((e) => e + at) });
     for (const ax of s.axes ?? []) {
       axes.push({ atoms: [ax.atoms[0] + at, ax.atoms[1] + at], refs: [ax.refs[0] + at, ax.refs[1] + at], sense: ax.sense });
@@ -718,8 +1045,10 @@ export function complexStructure(
     else bonds.push({ a1: at, a2: metal, order: 1, coordination: true });
   };
 
-  // each part's first halide or group bound by one bond, by its first metal
+  // each part's first halide or group bound by one bond, by its first metal: the atom of it that a second metal is bound to (a
+  // carboxylate's other O)
   const firstX = new Map<number, number>();
+  let untold = false;
   /** One part, its metals first: the index of its first metal, or -1. Its words go to `parts` once. */
   const build = (unit: Item[], named: boolean): number => {
     const named0 = parts.length;
@@ -736,10 +1065,26 @@ export function complexStructure(
     // (an oxo not marked μ in a part of several metals: which metal holds it and which O bridge, the formula does not say - Re2O7 is
     //  O3Re-O-ReO3 - and shared in turn they would give a metal more double bonds than it has: not read)
     if (metals.length > 1 && unit.some((it) => it.kind === "x" && it.label === "O" && !it.bridging)) return -1;
+    // (nor a carbon monoxide on one with none known: TsZnCO is an acyl's)
+    if (unit.some((it) => it.kind === "metal" && NO_CARBONYL.has(it.el)) && unit.some((it) => it.kind === "ligand" && it.ligand.label === "CO")) return -1;
+    if (unit.some((it) => it.kind === "metal" && NO_OXO.has(it.el)) && unit.some((it) => it.kind === "x" && it.label === "O" && !it.bridging) && unit.some((it) => it.kind === "x" && it.label !== "O")) return -1;
+    // (two metals held as is known of the compound: four carboxylates each on both, two halides on both, or a bond)
+    const held = heldPair(unit, groupOf);
+    const between = held === "lantern" ? LANTERNS[atoms[metals[0]].el] : held === "bond" ? { order: 1 } : null;
+    if (between) bonds.push({ a1: metals[0], a2: metals[1], ...between });
+    let carboxylates = 0;
     let turn = 0;
     for (const it of unit) {
       if (it.kind === "ligand" || it.kind === "x") {
         for (let k = 0; k < it.n; k++) {
+          if (held === "lantern" && it.kind === "x") {
+            const s = groupOf(it.label)!;
+            const [mine, other] = carboxylates++ % 2 ? [metals[1], metals[0]] : metals;
+            const at = add(s, mine);
+            bind(mine, s.attach[0] + at, true);
+            bind(other, carbonylO(s) + at, false);
+            continue;
+          }
           const first = turn++;
           const metal = metals[first % metals.length];
           if (it.kind === "ligand") {
@@ -753,20 +1098,23 @@ export function complexStructure(
             const charge = s.atoms.reduce((q, a) => q + (a.charge ?? 0), 0);
             if (charge && !it.ligand.inner) atoms[metal].charge = (atoms[metal].charge ?? 0) - charge;
           } else {
-            const s: GroupStructure = ["F", "Cl", "Br", "I", "H", "O"].includes(it.label)
-              ? { atoms: [{ el: it.label, hs: 0 }], bonds: [], attach: [0] }
+            const s: GroupStructure = OF_ONE_ATOM.has(it.label)
+              ? { atoms: [it.label === HYDROXIDE ? { el: "O", hs: 1 } : { el: it.label, hs: 0 }], bonds: [], attach: [0] }
               : groupOf(it.label)!;
-            const at = add(s);
+            // (a bridging one is on several metals: a centre on them all states nothing)
+            const at = add(s, it.bridging ? undefined : metal);
             const oxo = it.label === "O";
             // (an oxo: M=O - uranyl's O=U=O - or a μ-oxo, M-O-M: bound singly to each)
             bind(metal, s.attach[0] + at, true, oxo && !it.bridging);
-            if (!oxo && !firstX.has(metals[0])) firstX.set(metals[0], s.attach[0] + at);
+            const lends = carbonylO(s);
+            if (!oxo && !firstX.has(metals[0])) firstX.set(metals[0], (lends >= 0 ? lends : s.attach[0]) + at);
             // bridging: to each of the others too, as a donor - a μ-oxo by a bond of its own
+            if (held === "edge" && k < 2) bind(metals[1 - k], s.attach[0] + at, false);
             if (it.bridging) for (const other of metals) if (other !== metal) bind(other, s.attach[0] + at, oxo);
           }
         }
-        const word = it.kind === "ligand" ? `${it.descriptor ? `${it.descriptor}-` : ""}${it.ligand.name}` : it.label === "O" ? "oxo" : it.label;
-        parts.push(`${it.n > 1 ? `${it.n} ` : ""}${it.bridging ? "μ-" : ""}${word}`);
+        const word = it.kind === "ligand" ? `${it.descriptor ? `${it.descriptor}-` : ""}${it.ligand.name}` : it.label === "O" ? "oxo" : it.label === HYDROXIDE ? "hydroxo" : it.label;
+        parts.push(`${it.n > 1 ? `${it.n} ` : ""}${it.bridging || (held === "lantern" && it.kind === "x") ? "μ-" : ""}${word}`);
       }
     }
     // (mercury(I): two Hg and two groups each bound by one bond, one on each - Hg2Cl2, Hg2(OAc)2 - is X-Hg-Hg-X, the Hg2 2+ pair bonded,
@@ -780,23 +1128,59 @@ export function complexStructure(
       xs.every((it) => it.kind === "x" && it.label !== "O" && !it.bridging)
     )
       bonds.push({ a1: metals[0], a2: metals[1], order: 1 });
+    if (metals.length > 1 && !inOnePiece(metals, bonds)) untold = true;
     if (!named) parts.length = named0;
     return metals[0];
   };
 
-  const units = items.filter((it): it is Extract<Item, { kind: "unit" }> => it.kind === "unit");
   // (after its brackets, a halide is a counter-anion, the halide's ion: [Ru(bpy)3]Cl2 - not one bound to a metal, read as it is inside them)
-  if (units.length) items = items.map((it) => (it.kind === "x" && HALIDE_IONS.has(it.label) ? { kind: "counter", ion: halideIon(it.label), name: `${it.label}\u207b`, n: it.n } : it));
+  // (and so is a triflate, a sulfonate like it, or a triflimide: [Cu(MeCN)4]OTf - but any of them behind a metal with a single donor, which
+  //  holds two: [Au(PPh3)]NTf2 is Au(PPh3)NTf2, bonded, and [Au(PPh3)]Cl, its donor a ligand, AuCl(PPh3))
+  const [first, behind] = items;
+  if (items.length === 2 && first.kind === "unit" && first.n === 1 && behind.kind === "x" && behind.n === 1 && donorsIn(first.items) === 1 && (!HALIDE_IONS.has(behind.label) || first.items.some((it) => it.kind === "ligand")))
+    items = [{ ...first, items: [...first.items, behind] }];
+  // (and a halide behind a flat square's metal with room for it: [Rh(cod)]Cl is RhCl(cod), [Rh(cod)2]Cl a salt, and [Pt(NH3)3]Cl2 is [PtCl(NH3)3]Cl)
+  const room = items.length === 2 && first.kind === "unit" && first.n === 1 && behind.kind === "x" ? halidesBehind(first.items, behind) : null;
+  if (room && first.kind === "unit") {
+    items = [{ ...first, items: [...first.items, { ...behind, n: room.on }] }, ...(room.on < behind.n ? [{ ...behind, n: behind.n - room.on }] : [])];
+    if (!room.told) untold = true;
+  }
+  const units = items.filter((it): it is Extract<Item, { kind: "unit" }> => it.kind === "unit");
+  if (units.length)
+    items = items.map((it) => {
+      if (it.kind !== "x") return it;
+      const anion = HALIDE_IONS.has(it.label) ? halideIon(it.label) : OF_ONE_ATOM.has(it.label) ? null : sulfonylAnion(groupOf(it.label)!);
+      return anion ? { kind: "counter", ion: anion, name: `${it.label}\u207b`, n: it.n } : it;
+    });
   const loose = items.filter((it) => it.kind !== "unit" && it.kind !== "counter");
   const counters = items.filter((it): it is Extract<Item, { kind: "counter" }> => it.kind === "counter");
   // in brackets: the part, and after them its counter-anions only
   if (units.length && loose.length) return null;
-  if (counters.length && !units.length) return null;
+  // (or a complex ion written with no brackets about it, a ligand on its one metal, beside no more anions than the metal's charge may be, of a
+  //  kind no metal binds: Cu(MeCN)4PF6, Pd(MeCN)4(BF4)2)
+  if (counters.length && !units.length) {
+    const metal = loose.find((it) => it.kind === "metal");
+    if (ion || metal?.kind !== "metal" || !donorsIn(loose) || !loose.some((it) => it.kind === "ligand") || !counters.every((c) => standsApart(c.ion))) return null;
+    if (counters.reduce((n, c) => n + c.n, 0) > Math.max(...usualStates(metal.el))) return null;
+  }
   // a metal on its own, or metals only, is no complex
   const holds = (its: Item[]): boolean => its.some((it) => it.kind === "ligand" || it.kind === "x" || (it.kind === "unit" && holds(it.items)));
-  if (!holds(items)) return null;
+  // (or an ion of a metal and nitrates alone, its charge written: [Ce(NO3)6]2-)
+  const anionsAlone = !!ion && units.length === 1 && units[0].items.every((it) => it.kind === "metal" || it.kind === "counter") && units[0].items.some((it) => it.kind === "counter") && units[0].items.some((it) => it.kind === "metal");
+  if (!holds(items) && !anionsAlone) return null;
+  if (anionsAlone) untold = true;
+  if (!ion && !counters.length) for (const part of units.length ? units.map((u) => u.items) : [loose]) if (ionOfItems(part, units.length === 1 && units[0].n === 1, groupOf)) untold = true;
+  const sulfoxides = [...loose, ...units.flatMap((u) => u.items)];
+  if (sulfoxides.some((it) => it.kind === "ligand" && it.ligand === SULFOXIDE) && sulfoxides.some((it) => it.kind === "metal" && it.el !== "Pt")) untold = true;
+  // (a counter-anion in the brackets, beside the ion as one behind them is)
+  const inside = units.flatMap((u) => u.items.flatMap((it) => (it.kind === "counter" ? [{ ...it, n: it.n * u.n }] : [])));
+  if (inside.length && (units.length > 1 || units[0].n > 1 || !inside.every((c) => standsApart(c.ion)))) untold = true;
+  counters.push(...inside);
   const firsts: number[] = [];
-  for (const u of units.length ? units : [{ kind: "unit" as const, items: loose, n: 1 }]) {
+  for (const written of units.length ? units : [{ kind: "unit" as const, items: loose, n: 1 }]) {
+    // ([Rh(OAc)2]2 is Rh2(OAc)4: a part made twice, written as one of two metals where it is known how those are held)
+    const twice = written.n === 2 && !counters.length ? written.items.map((it) => ({ ...it, n: it.n * 2 })) : null;
+    const u = twice && heldPair(twice, groupOf) ? { ...written, items: twice, n: 1 } : written;
     const at = parts.length;
     const made: number[] = [];
     for (let k = 0; k < u.n; k++) {
@@ -826,12 +1210,22 @@ export function complexStructure(
       for (const [p, q] of OCTAHEDRON_EDGES) bonds.push({ a1: made[p], a2: made[q], order: 1 });
       made.forEach((m, k) => bind(made[(k + 2) % 6], firstX.get(m)!, false));
     }
+    // (copies with a counter-ion beside them are as many ions, as they are written)
+    if (u.n > 1 && units.length === 1 && !counters.length && !inOnePiece(made, bonds)) untold = true;
     // a part made twice: 2 × (its words), and what bridges them
     if (u.n > 1) {
       const x = u.items.find((it): it is Extract<Item, { kind: "x" }> => it.kind === "x" && it.label !== "O");
       const how = cluster ? ", an octahedron bridged by H" : bridged && x ? ` bridged by ${x.label}` : "";
       parts.splice(at, parts.length - at, `${u.n} × (${parts.slice(at).join(", ")})${how}`);
     }
+  }
+  if (ion) {
+    // (one metal, or none is said to have the charge; an oxoanion's is on its O)
+    const held = units[0].items;
+    if (ion.charge < 0 && held.every((it) => it.kind === "metal" || (it.kind === "x" && it.label === "O"))) return null;
+    if (held.reduce((n, it) => n + (it.kind === "metal" ? it.n : 0), 0) > 1) untold = true;
+    atoms[firsts[0]].charge = (atoms[firsts[0]].charge ?? 0) + ion.charge;
+    parts.push(chargeText(ion.charge));
   }
   let turn = 0;
   for (const c of counters) {
@@ -842,5 +1236,5 @@ export function complexStructure(
     }
     parts.push(`${c.n > 1 ? `${c.n} ` : ""}${c.name}`);
   }
-  return { atoms, bonds, attach: [], ...(haptic.length ? { haptic } : {}), ...(axes.length ? { axes } : {}), name: parts.join(", ") };
+  return { atoms, bonds, attach: [], ...(haptic.length ? { haptic } : {}), ...(axes.length ? { axes } : {}), ...(untold ? { untold } : {}), name: parts.join(", ") };
 }

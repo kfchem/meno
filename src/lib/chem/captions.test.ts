@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, faceOf, keptWords, LIST_INDENT, listItem, marksAll, marksOf, MIDDLE_SHARE, oneFace, onArrowMiddle, restyled, stylesOf, withWordsNeed, wordsNeed, wordSpace } from "./captions";
+import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, faceOf, keptWords, LIST_INDENT, listItem, marksAll, marksOf, MIDDLE_SHARE, oneFace, onArrowMiddle, restyled, stylesOf, withWordsNeed, wordsNeed, wordSpace, wordsSet } from "./captions";
+import { setCustomAbbreviations } from "./abbreviations";
 import { ACS_LABEL_SET, labelBox, placeLabel, runsPlaces, runsWidth } from "./layout2d";
 import { advanceIn } from "./labelFonts";
+import { wordBreaks } from "./arrowWordLines";
+import { tableLaid } from "./tableWords";
 import { ARIAL } from "./arial";
 import { IBM_PLEX_SANS } from "./fonts/ibmPlexSans";
 
@@ -18,6 +21,19 @@ describe("a caption's words", () => {
     expect(shown("Pd(PPh3)4")).toBe("Pd(PPh|_3|)|_4");
   });
 
+  it("tell each line, and each word of a spread one, the whole they are a part of and where they begin in it - words that may have letters of another typeface, set as several texts", () => {
+    const among = (...a: Parameters<typeof captionSet>) => captionSet(...a).items.map((t) => [t.text, t.among]);
+    const text = "反应 温度\n回流";
+    expect(among(text, 0, 0, 10)).toEqual([["反应 温度", { text, at: 0 }], ["回流", { text, at: 6 }]]);
+    const long = "加热 回流 两小时";
+    const spread = captionSet(long, 0, 0, 10, ACS_LABEL_SET, 60, "justify").items;
+    expect(spread.length).toBeGreaterThan(2);
+    for (const t of spread) expect(long.slice(t.among!.at).startsWith(t.text), t.text).toBe(true);
+    // (one line, and Latin words: nothing to be told)
+    expect(among("反应 温度", 0, 0, 10)).toEqual([["反应 温度", undefined]]);
+    expect(among("heat\n12 h", 0, 0, 10)).toEqual([["heat", undefined], ["12 h", undefined]]);
+  });
+
   it("set a prefix in italics only at a word's start, and a sign at a formula's end as its charge", () => {
     expect(shown("t-BuOK, THF")).toBe("/t/|-BuOK, THF");
     expect(shown("m-CPBA, CH2Cl2")).toBe("/m/|-CPBA, CH|_2|Cl|_2");
@@ -25,6 +41,65 @@ describe("a caption's words", () => {
     expect(shown("co-solvent")).toBe("co-solvent");
     expect(shown("NH4+")).toBe("NH|_4|^+");
     expect(shown("BF4-")).toBe("BF|_4|^−");
+  });
+
+  it("set tin and silicon with a group upright, whatever stands behind and in whatever brackets: Sn-Bu3, Si-Pr", () => {
+    for (const word of ["Sn-Bu", "Si-Pr", "Sn-Ph", "(Sn-Bu)", "[Sn-Bu]", "(Sn-Bu+)", "(Si-Pr+)"]) expect(shown(word)).toBe(word);
+    expect(shown("Sn-Bu3, Si-Pr3")).toBe("Sn-Bu|_3|, Si-Pr|_3");
+    expect(shown("Sn-Bu2Cl2, Sn-Bu3Cl, Si-Pr3Cl")).toBe("Sn-Bu|_2|Cl|_2|, Sn-Bu|_3|Cl, Si-Pr|_3|Cl");
+    expect(shown("Sn-Bu2(OMe)2")).toBe("Sn-Bu|_2|(OMe)|_2");
+    expect(shown("[Sn-Bu2Cl2], (Sn-Bu2)Cl2")).toBe("[Sn-Bu|_2|Cl|_2|], (Sn-Bu|_2|)Cl|_2");
+    expect(shown("(Sn-Bu)2O, ((Sn-Bu)2O)2")).toBe("(Sn-Bu)|_2|O, ((Sn-Bu)|_2|O)|_2");
+    expect(shown("Sn-Bu+, (Sn-Bu)+")).toBe("Sn-Bu|^+|, (Sn-Bu)|^+");
+    // (behind another atom too: a stannane's or a silane's, no thiol's)
+    expect(shown("HSn-Bu3, HSi-Pr3, LiSi-Pr, KSi-Pr")).toBe("HSn-Bu|_3|, HSi-Pr|_3|, LiSi-Pr, KSi-Pr");
+    // (butyl on sulfur, isopropyl on oxygen, with a hyphen of their own; and a prefix behind tin or silicon)
+    expect(shown("S-n-Bu, S-i-Pr, O-i-Pr")).toBe("S-|/n/|-Bu, S-|/i/|-Pr, O-|/i/|-Pr");
+    expect(shown("Sn-n-Bu, Si-iPr3")).toBe("Sn-|/n/|-Bu, Si-iPr|_3");
+  });
+
+  it("set O, N, P and B with a prefixed group by the group: Os-Bu, Ni-Pr2, Np-Tol2, Bi-Pr2, Pt-Bu3", () => {
+    expect(shown("R = OMe, Ot-Bu, Os-Bu, Oi-Pr")).toBe("R = OMe, O|/t/|-Bu, O|/s/|-Bu, O|/i/|-Pr");
+    expect(shown("Ni-Pr2, Np-Tol2, Bi-Pr2, Pt-Bu2")).toBe("N|/i/|-Pr|_2|, N|/p/|-Tol|_2|, B|/i/|-Pr|_2|, P|/t/|-Bu|_2");
+    expect(shown("CONi-Pr2, COOs-Bu, CH2Os-Bu")).toBe("CON|/i/|-Pr|_2|, COO|/s/|-Bu, CH|_2|O|/s/|-Bu");
+    // (a molecule read whole: a phosphine, an amine, an alkoxide)
+    expect(shown("Pt-Bu3, HNi-Pr2, KOs-Bu")).toBe("P|/t/|-Bu|_3|, HN|/i/|-Pr|_2|, KO|/s/|-Bu");
+    // (in brackets, and in brackets within them)
+    expect(shown("Pd(Pt-Bu3)2, (Pt-Bu2)Cl")).toBe("Pd(P|/t/|-Bu|_3|)|_2|, (P|/t/|-Bu|_2|)Cl");
+    expect(shown("[Pd(Pt-Bu3)Br]2")).toBe("[Pd(P|/t/|-Bu|_3|)Br]|_2");
+    expect(shown("(Pd(Os-Bu)2)2")).toBe("(Pd(O|/s/|-Bu)|_2|)|_2");
+    // (what ends a sentence, or a bracket begun words before, is no part of the word)
+    expect(shown("(R = Os-Bu)")).toBe("(R = O|/s/|-Bu)");
+    expect(shown("R=Os-Bu, (X=Ni-Pr2)")).toBe("R=O|/s/|-Bu, (X=N|/i/|-Pr|_2|)");
+    expect(shown("with Ni-Pr2.")).toBe("with N|/i/|-Pr|_2|.");
+    // (a platinum or a nickel meant so: an en dash, or no hyphen)
+    expect(shown("Pt\u2013Bu, PtBu2, Ni\u2013Pr, NiPr2")).toBe("Pt\u2013Bu, PtBu|_2|, Ni\u2013Pr, NiPr|_2");
+    // (an element no prefix is read in, as ever; a group's own prefix; a prefix's letter that ends a word is none)
+    for (const word of ["Zn-Bu", "Mn-Bu", "In-Bu", "Co-Bu", "Cs-Bu", "Pd-Me", "N-Boc", "cis-Bu", "Trans-Bu"]) expect(shown(word)).toBe(word);
+    expect(shown("cis-PtCl2, Trans-PtCl2")).toBe("cis-PtCl|_2|, Trans-PtCl|_2");
+    expect(shown("As-Bu3, Bi-Pr3")).toBe("As-Bu|_3|, Bi-Pr|_3");
+    expect(shown("n-Bu, i-Pr, s-Bu, t-Bu")).toBe("/n/|-Bu, |/i/|-Pr, |/s/|-Bu, |/t/|-Bu");
+  });
+
+  it("set tin with a group of the user's own upright, known only with its prefix", () => {
+    setCustomAbbreviations([{ label: "n-Xyl", smiles: "*CCCCCCCCCCC", name: "undecyl" }]);
+    try {
+      expect(["Sn-Xyl", "n-Xyl"].map(shown)).toEqual(["Sn-Xyl", "/n/|-Xyl"]);
+    } finally {
+      setCustomAbbreviations([]);
+    }
+  });
+
+  it("are read anew as the user's own groups change, and as before once there are none", () => {
+    const words = () => ["Qz2O", "H2O"].map(shown);
+    expect(words()).toEqual(["Qz2O", "H|_2|O"]);
+    setCustomAbbreviations([{ label: "Qz", smiles: "*CCCCCCCCCCC", name: "undecyl" }]);
+    try {
+      expect(words()).toEqual(["Qz|_2|O", "H|_2|O"]);
+    } finally {
+      setCustomAbbreviations([]);
+    }
+    expect(words()).toEqual(["Qz2O", "H|_2|O"]);
   });
 
   it("keep a name's digits as typed: only a word of element symbols and groups Meno knows is a formula", () => {
@@ -60,6 +135,16 @@ describe("a caption's words", () => {
     expect(shown("C6D6")).toBe("C|_6|D|_6");
     expect(shown("D2O")).toBe("D|_2|O");
     expect(shown("CDCl3")).toBe("CDCl|_3");
+  });
+
+  it("set a group's name that is a formula as one, alone and in a word: C6H5 as C6H4", () => {
+    expect(shown("C6H5")).toBe("C|_6|H|_5");
+    expect(shown("4-MeOC6H4, C6F5, C5Me5")).toBe("4-MeOC|_6|H|_4|, C|_6|F|_5|, C|_5|Me|_5");
+    expect(shown("C6H5OH, C6H5CHO.")).toBe("C|_6|H|_5|OH, C|_6|H|_5|CHO.");
+    expect(shown("(C6H5)3P, R = C6H5, B(C6F5)3")).toBe("(C|_6|H|_5|)|_3|P, R = C|_6|H|_5|, B(C|_6|F|_5|)|_3");
+    // (what stays as typed: a compound's number, a column, a coupling reagent, a base, a precatalyst, a sample, a theory, a cell line)
+    for (const w of ["4a", "12b", "C18", "T3P", "P4-tBu", "XPhos Pd G3", "TS1", "MP2", "A549", "AB1_CD002", "2-thienyl", "entry 3"]) expect(shown(w)).toBe(w);
+    expect(shown("CDCl3, C6D6")).toBe("CDCl|_3|, C|_6|D|_6");
   });
 
   it("set the names of mechanisms as typed", () => {
@@ -214,10 +299,22 @@ describe("a caption made as wide as something", () => {
     expect(captionLines("• Pneumonoultramicroscopic", 1, undefined, 4)[0].startsWith("• P")).toBe(true);
   });
 
+  it("begins no line with the comma after a closing bracket, at any width it fits in: (5 mol%),", () => {
+    let broken = 0;
+    for (const text of ["Pd2(dba)3 (5 mol%), XPhos (10 mol%), toluene", "NaOAc (2 equiv.), Pd(dba), 80 \u00b0C", "(R)-3-(4-hydroxyphenyl), dioxane"])
+      for (let width = 1.5; width < 9; width += 0.05) {
+        const lines = captionLines(text, 1, undefined, width);
+        expect(lines.filter((l) => l.startsWith(",")), `${text} at ${width.toFixed(2)}`).toEqual([]);
+        expect(lines.join("").replace(/ /g, "")).toBe(text.replace(/ /g, ""));
+        broken += lines.length > 4 ? 1 : 0;
+      }
+    expect(broken).toBeGreaterThan(100);
+  });
+
   it("breaks a word of thousands of letters - formulas among its pieces - as it breaks a short one", () => {
     const piece = "CH3,C12H22O11,NH4+;Cl−/(S)-BINAP-";
     const long = piece.repeat(120);
-    for (const width of [1.5, 4, 9]) {
+    for (const width of [2.2, 4, 9]) {
       const lines = captionLines(long, 1, undefined, width);
       expect(lines.join("")).toBe(long);
       for (const t of captionSet(long, 0, 0, 1, undefined, width).items) expect(runsWidth(t.runs!, 1)).toBeLessThanOrEqual(width + 1e-9);
@@ -225,6 +322,47 @@ describe("a caption made as wide as something", () => {
       const alone = captionLines(piece.repeat(3), 1, undefined, width);
       expect(lines.slice(0, alone.length - 1)).toEqual(alone.slice(0, -1));
     }
+  });
+
+  it("breaks a formula at a bracket or between its groups, each part set as in the whole: a count low, and never parted from what it counts", () => {
+    /** The lines as they are set, a count's or a charge's letters marked. */
+    const set = (text: string, width: number) => captionSet(text, 0, 0, 1, undefined, width).items.map((i) => i.runs!.map((r) => (r.sub ? "_" : r.sup ? "^" : "") + r.text).join(""));
+    expect(set("Pd(OAc)2", 4)).toEqual(["Pd", "(OAc)_2"]);
+    expect(set("Pd2(dba)3 (2 mol%)", 4)).toEqual(["Pd_2", "(dba)_3 (2", "mol%)"]);
+    expect(set("K2CO3", 2.2)).toEqual(["K_2", "CO_3"]);
+    expect(set("NaBH4", 2.2)).toEqual(["Na", "BH_4"]);
+    expect(set("NaHCO3", 3)).toEqual(["Na", "HCO_3"]);
+    expect(set("NH4Cl", 2.2)).toEqual(["NH_4", "Cl"]);
+    expect(set("CH3OH", 2.2)).toEqual(["CH_3", "OH"]);
+    expect(set("TBSOTf", 3)).toEqual(["TBS", "OTf"]);
+    expect(set("CF3CO2H", 3)).toEqual(["CF_3", "CO_2H"]);
+    expect(set("PdCl2(dppf)", 4)).toEqual(["PdCl_2", "(dppf)"]);
+    expect(set("CuSO4·5H2O", 4)).toEqual(["CuSO_4·", "5H_2O"]);
+    expect(set("CuSO4·5H2O", 1.5)).toEqual(["Cu", "S", "O_4", "·", "5H_2", "O"]);
+    expect(set("KMnO4", 3)).toEqual(["K", "MnO_4"]);
+    expect(set("LiAlCl4", 2.6)).toEqual(["Li", "AlCl_4"]);
+    expect(set("BF3·OEt2", 3)).toEqual(["BF_3·", "OEt_2"]);
+    // (the outermost bracket first - in a group only where it alone does not fit, at a bracket in it rather than an atom)
+    expect(set("[Ir(dF(CF3)ppy)2(dtbbpy)]PF6", 6)).toEqual(["[Ir", "(dF", "(CF_3)ppy)_2", "(dtbbpy)]PF_6"]);
+    expect(set("Pd(OAc)2", 2.2)).toEqual(["Pd", "(O", "Ac)_2"]);
+    // (a comma or a slash beside it before any place in it; no comma alone on a line where it can be broken in itself)
+    expect(set("Pd(OAc)2,PPh3,K2CO3", 6)).toEqual(["Pd(OAc)_2,", "PPh_3,K_2CO_3"]);
+    expect(set("CH2Cl2/MeOH", 6)).toEqual(["CH_2Cl_2/", "MeOH"]);
+    expect(set("K2CO3,", runsWidth(captionRuns("K2CO3"), 1) + 0.01)).toEqual(["K_2", "CO_3,"]);
+    // (narrower than a count and what it counts: those two whole, past the edge; a charge with its count)
+    expect(set("SO42-", 0.6)).toEqual(["S", "O_4^2−"]);
+    expect(set("Pd2(dba)3", 0.6)).toEqual(["Pd_2", "(d", "b", "a)_3"]);
+    for (const width of [0.6, 1.5, 2.2, 3, 4, 5, 6])
+      for (const t of ["Pd(OAc)2", "Pd2(dba)3", "(NH4)2CO3", "[Ir(dF(CF3)ppy)2(dtbbpy)]PF6", "C12H22O11", "4-MeOC6H4-phenyl"]) {
+        expect(captionLines(t, 1, undefined, width).join("")).toBe(t);
+        for (const l of set(t, width)) expect(l).not.toMatch(/^[_^)\]]/);
+      }
+    // (given a width over an arrow or beside one, all the same)
+    expect(wordsSet({ text: "Pd(OAc)2", x: 0, y: 0, width: 4 }, { fontPx: 1 }).items.map((i) => i.text)).toEqual(["Pd", "(OAc)2"]);
+    // (the caret between the letters as they lie)
+    const at = captionPlaces("Pd(OAc)2", 0, 0, 1, undefined, 4).at;
+    expect(at.map((p) => p.line)).toEqual([0, 0, 1, 1, 1, 1, 1, 1, 1]);
+    expect(at[8].x - at[7].x).toBeLessThan(0.8 * runsWidth([{ text: "2" }], 1));
   });
 
   it("sets the ends of a word it broke as typed - a hyphen at a break no charge, a locant no count", () => {
@@ -734,5 +872,23 @@ describe("letters set in a typeface of their own (docs/EDITOR-2D.md, Text)", () 
     expect(oneFace("ab", stylesOf(2, [{ from: 0, to: 1, font: "Arial" }, { from: 1, to: 2, font: "Helvetica" }]))).toBeNull();
     expect(oneFace("ab", [undefined, undefined])).toBeNull();
     expect(oneFace("", [])).toBeNull();
+  });
+});
+
+describe("a line's first sign", () => {
+  it("is never a comma, a stop, a colon or a closing bracket, however narrow the words are set - in a caption and in a table's cell - and no line is wider for it than its one letter", () => {
+    const words = ["Pd(OAc)2 (5 mol%), 80 °C", "K2CO3, DMF", "(S)-BINAP (10 mol%); toluene.", "methylbenzene, 1.5 equiv", "yield: 92%.", "[Ir(cod)Cl]2 (2 mol%): rt", "1-(4-methoxyphenyl)ethan-1-one."];
+    for (const text of words) for (let width = 0.6; width < 14; width += 0.17) {
+      const lines = captionLines(text, 1, ACS_LABEL_SET, width);
+      expect(lines.filter((l) => /^[,;:.)\]}]/.test(l)), `${text} in ${width.toFixed(2)}`).toEqual([]);
+      expect(lines.join("").replace(/ /g, "")).toBe(text.replace(/ /g, ""));
+      const cell = tableLaid({ text, grid: { widths: [width] } }, 1).items.map((i) => (i.runs ?? [{ text: i.text }]).map((r) => r.text).join(""));
+      expect(cell.filter((l) => /^[,;:.)\]}]/.test(l)), `${text} in a cell of ${width.toFixed(2)}`).toEqual([]);
+    }
+    // (nor of the lines over an arrow, which are parted at spaces and after commas alone)
+    for (const text of words) for (let room = 2; room < 14; room += 1) expect(wordBreaks(text, room, (from, to) => 0.55 * (to - from)).filter((at) => /[,;:.)\]}]/.test(text[at]))).toEqual([]);
+    // (the comma goes on with the letter before it, and a row of dots is parted where it is full)
+    expect(captionLines("methylbenzene,", 1, ACS_LABEL_SET, captionSet("methylbenzene", 0, 0, 1).halfW * 2 + 0.01)).toEqual(["methylbenzen", "e,"]);
+    expect(captionLines("........................", 1, ACS_LABEL_SET, 2).length).toBeGreaterThan(2);
   });
 });

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { canvasAlerts } from "./alerts";
 
 const none = () => {};
@@ -26,6 +28,19 @@ describe("the canvas's alerts", () => {
     shown[1].dismiss();
     expect(gone).toEqual(["files"]);
     expect(shown.map((a) => a.key)).toEqual(["import", "files", "chem"]);
+  });
+
+  it("says which only tells what was done, and is no warning: the chemistry's, where it is said so", () => {
+    const of = (tells: boolean) => canvasAlerts({ import: { text: "a", dismiss: none }, files: { text: "b", dismiss: none }, chem: { text: "c", tells, dismiss: none } }).map((a) => a.tells);
+    expect([of(true), of(false)]).toEqual([[undefined, undefined, true], [undefined, undefined, undefined]]);
+  });
+
+  it("draws one that only tells with the corner's mark of information, and any other with the warning sign", () => {
+    // (the page's line and the corner's card, read from the source: each pressed only in the app)
+    const read = (f: string) => readFileSync(join(process.cwd(), "src/ui", f), "utf8");
+    const mark = '<InformationCircleIcon className="h-4 w-4 shrink-0 text-accel-base" />';
+    expect(read("network/NetworkToasts.tsx")).toContain(mark);
+    expect(read("features/Workspace/Workspace.tsx")).toContain(`{a.tells ? ${mark} : <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />}`);
   });
 
   it("says nothing where there is nothing to say", () => {

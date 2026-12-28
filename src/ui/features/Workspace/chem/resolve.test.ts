@@ -26,15 +26,21 @@ const TABLE: [string, Where, string[]][] = [
   ["CC(=O)O", "molecule", ["smiles CC(=O)O C2H4O2"]],
   ["c1ccccc1", "molecule", ["smiles c1ccccc1 C6H6"]],
   ["c1ccncc1", "molecule", ["smiles c1ccncc1 C5H5N"]],
-  ["CO", "molecule", ["smiles CO CH4O"]],
-  ["DMF", "molecule", ["label DMF C3H7NO"]],
+  // (a compound chemists write so, then what the letters are as a SMILES: carbon monoxide, and methanol)
+  ["CO", "molecule", ["label CO CO", "smiles CO CH4O"]],
+  ["NO", "molecule", ["label NO NO", "smiles NO H3NO"]],
+  // (and after it the peptide its one-letter symbols write)
+  ["DMF", "molecule", ["label DMF C3H7NO", "peptide H-Asp-Met-Phe-OH C18H25N3O6S"]],
   ["dmf", "molecule", ["label DMF C3H7NO"]],
   ["Et3N", "molecule", ["label Et3N C6H15N"]],
   ["PdCl2", "molecule", ["label PdCl2 Cl2Pd"]],
-  ["THF", "molecule", ["label THF C4H8O"]],
-  // (both: the SMILES first, the dictionary's after it)
-  ["NBS", "molecule", ["smiles NBS BH4NS", "label NBS C4H4BrNO2"]],
-  ["BrCN", "molecule", ["smiles BrCN CH4BrN", "label BrCN CBrN"]],
+  ["THF", "molecule", ["label THF C4H8O", "peptide H-Thr-His-Phe-OH C19H25N5O5"]],
+  ["NBS", "molecule", ["label NBS C4H4BrNO2", "smiles NBS BH4NS"]],
+  ["PCC", "molecule", ["label PCC C5H6ClCrNO3", "smiles PCC C2H7P"]],
+  ["BrCN", "molecule", ["label BrCN CBrN", "smiles BrCN CH4BrN"]],
+  ["ICl", "molecule", ["label ICl ClI", "smiles ICl ClI"]],
+  // (a formula read by rule alone, which nobody writes so: the SMILES first)
+  ["ClOI", "molecule", ["smiles ClOI ClIO", "label ClOI ClIO"]],
   // (an aromatic atom in no ring is no SMILES: BnBr is benzyl bromide)
   ["BnBr", "molecule", ["label BnBr C7H7Br"]],
   // (a group is no molecule; nor is what reads as neither)
@@ -69,8 +75,9 @@ describe("a typed string read where it is typed", () => {
   it("typed as written or in small letters, as a label is on the canvas - a formula in capitals is not the dictionary's", () => {
     const labels = (typed: string) => resolve(typed, "molecule").readings.map((r) => (r.as === "element" ? r.el : r.label));
     expect([labels("dmf"), labels("Thf"), labels("et3n"), labels("pdcl2")]).toEqual([["DMF"], ["THF"], ["Et3N"], ["PdCl2"]]);
-    // (its elements' case is what a formula says: ET3N, PDCL2 and NAH are left to the plugin that reads SMILES)
-    expect([labels("ET3N"), labels("PDCL2"), labels("NAH")]).toEqual([[], [], []]);
+    // (its elements' case is what a formula says: ET3N and PDCL2 are left to the plugin that reads SMILES; NAH is
+    //  no sodium hydride, but a peptide in one-letter symbols)
+    expect([labels("ET3N"), labels("PDCL2"), labels("NAH")]).toEqual([[], [], ["H-Asn-Ala-His-OH"]]);
   });
 
   it("a molecule is attached by none of its atoms, a ligand's donors given up", () => {

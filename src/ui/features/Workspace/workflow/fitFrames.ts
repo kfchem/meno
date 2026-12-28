@@ -24,9 +24,11 @@
  * inside the room (`setSized`); one dragged back to it is the room's again.
  */
 import { moveMolecules3d, type WorkspaceDocument } from "../document";
-import type { Atom, Bond, Model, Molecule3D, PictureItem, SetSized, WorkflowSet } from "../store/types";
+import type { Atom, Bond, Model, Molecule3D, PictureItem, SetSized, Turn3D, WorkflowSet } from "../store/types";
 import type { Side } from "../pageGl/hits";
 import { drawnBox } from "../../../../utils/importers";
+import { noteRoom } from "../utils/figureNotes";
+import { movedBy } from "../utils/renumbered";
 import { cornersOf } from "../utils/selection";
 import { cardRect } from "../pageGl/conversationCard";
 import { drawnIn, inside, recordNumber, structuresOf, setMembers, type Frame } from "./entries";
@@ -117,9 +119,9 @@ export function structureBox(model: Model, byId: ReadonlyMap<number, Atom>, ids:
   return box;
 }
 
-/** A molecule's room on the page where it is: its reach, and its frames chip below it. */
-function moleculeBox(m: Molecule3D, extentOf: Reach): Frame {
-  const r = roomOf(m, extentOf(m));
+/** A molecule's room on the page where it is: its reach, turned as `turn` says - as its coordinates have it, where it says nothing - and its frames chip below it. */
+function moleculeBox(m: Molecule3D, extentOf: Reach, turn?: Turn3D): Frame {
+  const r = roomOf(m, extentOf(m, turn));
   return { x0: m.at.x + r.x0, x1: m.at.x + r.x1, y0: m.at.y + r.y0 - r.chip, y1: m.at.y + r.y1 };
 }
 
@@ -132,30 +134,37 @@ function pictureBox(p: Pick<PictureItem, "x" | "y" | "w" | "h" | "turn">): Frame
 }
 
 /** What a page holds, each as a box: by atom id (the first of its structure's), molecule id, picture id. */
-type Boxes = { structure: (ids: readonly number[]) => Frame; molecule: (m: Molecule3D) => Frame; picture: (p: PictureItem) => Frame };
+type Boxes = { structure: (ids: readonly number[]) => Frame; note: (ids: readonly number[]) => { note?: number }; molecule: (m: Molecule3D, turn?: Turn3D) => Frame; picture: (p: PictureItem) => Frame };
 
 function boxesOn(doc: WorkspaceDocument, extentOf: Reach): Boxes {
   let byId: Map<number, Atom> | undefined;
+  const atomOf = () => (byId ??= new Map(doc.model.atoms.map((a) => [a.id, a])));
   return {
-    structure: (ids) => structureBox(doc.model, (byId ??= new Map(doc.model.atoms.map((a) => [a.id, a]))), ids),
-    molecule: (m) => moleculeBox(m, extentOf),
+    structure: (ids) => structureBox(doc.model, atomOf(), ids),
+    note: (ids) => noteRoom(ids.map((id) => atomOf().get(id)!)),
+    molecule: (m, turn) => moleculeBox(m, extentOf, turn),
     picture: pictureBox,
   };
 }
 
+/** A member's box; and, where a mark stands beside its top right corner, how far past the box and the frame's padding the frame stands off for it (utils/figureNotes `noteRoom`). */
+export type Boxed = Frame & { note?: number };
+
 /** The boxes of a set's members as the page has them - none where it has none, or a molecule's room cannot be worked out (`extentOf` not given). */
-export function memberBoxes(doc: WorkspaceDocument, set: WorkflowSet, extentOf: Reach | undefined, on: Boxes = boxesOn(doc, extentOf ?? (() => ({ x0: 0, x1: 0, y0: 0, y1: 0 })))): Frame[] | null {
+export function memberBoxes(doc: WorkspaceDocument, set: WorkflowSet, extentOf: Reach | undefined, on: Boxes = boxesOn(doc, extentOf ?? (() => ({ x0: 0, x1: 0, y0: 0, y1: 0 })))): Boxed[] | null {
   const held = setMembers(doc, set);
   if (held.molecules.length && !extentOf) return null;
   const molecules = new Map((doc.molecules3d ?? []).map((m) => [m.id, m]));
   const pictures = new Map((doc.pictures ?? []).map((p) => [p.id, p]));
-  const boxes: Frame[] = [
+  const boxes: Boxed[] = [
     // (a structure numbered by its record - Enumerate's #n, drawn under it - its number's room below it, as the run gave it: run `NUMBER_ROOM`)
     ...held.structures.map((ids, i) => {
-      const b = on.structure(ids);
+      // (one read from a figure, in a chemist's set - a PDF's compounds, rows chosen of them - with its mark's room beside it; a step's results are as its run framed them)
+      const b: Boxed = set.made ? on.structure(ids) : { ...on.structure(ids), ...on.note(ids) };
       return recordNumber(held.records[i]) != null ? { ...b, y0: b.y0 - NUMBER_ROOM } : b;
     }),
-    ...held.molecules.flatMap((id) => (molecules.has(id) ? [on.molecule(molecules.get(id)!)] : [])),
+    // (a step's results turned as the set was laid out for them, so that no edit moves its frame off what it was made round: `WorkflowSet.turned`)
+    ...held.molecules.flatMap((id) => (molecules.has(id) ? [on.molecule(molecules.get(id)!, set.turned?.[id])] : [])),
     ...held.pictures.flatMap((id) => (pictures.has(id) ? [on.picture(pictures.get(id)!)] : [])),
   ];
   return boxes.length ? boxes : null;
@@ -164,9 +173,11 @@ export function memberBoxes(doc: WorkspaceDocument, set: WorkflowSet, extentOf: 
 /**
  * The frame round boxes: their padding about them (`SET_PAD`) and, above,
  * room for the name (`SET_TOP`) - its inside never narrower than a name
- * reads whole (`LEAST_W`), the boxes in the middle of it.
+ * reads whole (`LEAST_W`), the boxes in the middle of it. Where a mark
+ * beside a box (`Boxed.note`) would come too near its right side, that side
+ * alone stands further out.
  */
-export function frameAround(boxes: readonly Frame[]): Frame {
+export function frameAround(boxes: readonly Boxed[]): Frame {
   let x0 = Math.min(...boxes.map((b) => b.x0)) - SET_PAD;
   let x1 = Math.max(...boxes.map((b) => b.x1)) + SET_PAD;
   const y0 = Math.min(...boxes.map((b) => b.y0)) - SET_PAD;
@@ -176,7 +187,7 @@ export function frameAround(boxes: readonly Frame[]): Frame {
     x0 -= short / 2;
     x1 += short / 2;
   }
-  return { x0, y0, x1, y1 };
+  return { x0, y0, x1: Math.max(x1, ...boxes.map((b) => b.x1 + SET_PAD + (b.note ?? 0))), y1 };
 }
 
 const sameFrame = (a: Frame, b: Frame) => Math.abs(a.x0 - b.x0) <= EPS && Math.abs(a.x1 - b.x1) <= EPS && Math.abs(a.y0 - b.y0) <= EPS && Math.abs(a.y1 - b.y1) <= EPS;
@@ -473,19 +484,8 @@ export function easedOut(box: Frame, frame: Frame, others: readonly Frame[] = []
   return clear ?? moves[0];
 }
 
-/** A structure's atoms moved by (dx, dy), with the marks put by hand that go with them. */
-function structureMoved(doc: WorkspaceDocument, ids: readonly number[], dx: number, dy: number): WorkspaceDocument {
-  const own = new Set(ids);
-  const at = <P extends { x: number; y: number } | undefined>(p: P): P => (p ? { ...p, x: p.x + dx, y: p.y + dy } : p);
-  return {
-    ...doc,
-    model: {
-      ...doc.model,
-      atoms: doc.model.atoms.map((a) => (own.has(a.id) ? { ...a, x: a.x + dx, y: a.y + dy, ...(a.chargeAt ? { chargeAt: at(a.chargeAt) } : {}), ...(a.stereoAt ? { stereoAt: at(a.stereoAt) } : {}) } : a)),
-      bonds: doc.model.bonds.map((b) => (b.stereoAt && own.has(b.a) && own.has(b.b) ? { ...b, stereoAt: at(b.stereoAt) } : b)),
-    },
-  };
-}
+/** A structure's atoms moved by (dx, dy). */
+const structureMoved = (doc: WorkspaceDocument, ids: readonly number[], dx: number, dy: number): WorkspaceDocument => ({ ...doc, model: movedBy(doc.model, dx, dy, new Set(ids)) });
 
 /** What a set holds, whichever: not a thing for no set - atoms (of structures), molecules and pictures, by id. */
 function heldBySets(doc: WorkspaceDocument) {

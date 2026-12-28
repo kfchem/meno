@@ -5,8 +5,9 @@
  * not there with it.
  */
 import type { JobState } from "../../../../lib/jobs";
-import type { DrawnModel, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
-import { readCarried3D, readDrawn } from "../utils/copyPaste";
+import { readAnewIn } from "../../../../lib/entry";
+import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RanAnew, RanOn, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Turn3D, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
+import { readCarried3D, readDrawn, readPicture } from "../utils/copyPaste";
 import { numberIn, tableIn } from "../../../../lib/table";
 import { chartIn } from "../../../../lib/chart";
 import { diagramIn } from "../../../../lib/energyDiagram";
@@ -14,6 +15,7 @@ import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import type { KeptRole } from "../../../../lib/jobs";
 import { KINDS, type SetHolds, type SetKind, type StepKind } from "./kinds";
+import { readAnswered, readAnswers, readAsked, readProposed } from "./asked";
 import { SET_KINDS } from "../../../../lib/plugins/steps";
 import { readDrawnRecord, structureMember } from "./entries";
 import { NAMED_KEPT, readRefused } from "./programs";
@@ -67,6 +69,7 @@ function readSet(v: unknown): WorkflowSet | null {
       : undefined;
   // (one that says it was made by a step, but not by which as it reads: a set like any other - and said)
   if (made !== undefined && !madeRead) leftOut("made");
+  const proposed = readProposed(b.proposed);
   return {
     id: b.id,
     x0: Math.min(b.x0, b.x1),
@@ -77,6 +80,9 @@ function readSet(v: unknown): WorkflowSet | null {
     ...(madeRead ? { made: madeRead } : {}),
     // (the name the chemist gave it, where they gave one)
     ...(typeof b.name === "string" && b.name.trim() ? { name: b.name } : {}),
+    // (whom its rows' questions are handed to, and what that one proposes)
+    ...(isId(b.handed) ? { handed: b.handed } : {}),
+    ...(proposed ? { proposed } : {}),
     // (its sides sized out by hand, each by how far inside the frame's side it lies: those that read, none below 0)
     ...(() => {
       const given = b.sized as Partial<Record<keyof SetSized, unknown>> | null | undefined;
@@ -86,6 +92,12 @@ function readSet(v: unknown): WorkflowSet | null {
     ...(() => {
       const members = membersIn(b.members);
       return members ? { members } : {};
+    })(),
+    // (how its molecules in 3D were turned as it was laid out for them, by their places: those that read - of one that does not, none, as of a set saved before sets kept them)
+    ...(() => {
+      const given = Object.entries(b.turned && typeof b.turned === "object" ? (b.turned as Record<string, unknown>) : {});
+      const turned = given.filter(([at, t]) => /^\d+$/.test(at) && Array.isArray(t) && t.length === 4 && t.every(isNum));
+      return turned.length ? { turned: Object.fromEntries(turned) as Record<number, Turn3D> } : {};
     })(),
     // (the core its series shares, by its atoms' places: a result set's alone)
     ...(() => {
@@ -122,10 +134,14 @@ function readSet(v: unknown): WorkflowSet | null {
     ...(() => {
       const table = b.table != null ? tableIn(b.table, leftOut) : undefined;
       const number = b.number != null ? numberIn(b.number, leftOut) : undefined;
-      const chart = b.chart == null ? undefined : (b.chart as { kind?: unknown }).kind === "diagram" ? diagramIn(b.chart) : chartIn(b.chart);
-      // (a chart is read whole or not at all - a point or a level unread would leave it drawn short of one: counted)
-      if (b.chart != null && !chart) leftOut("chart");
+      const chart = chartOrDiagramIn(b.chart);
       return { ...(table ? { table } : {}), ...(number ? { number } : {}), ...(chart ? { chart } : {}) };
+    })(),
+    // (a set of PDFs' compounds: the PDFs it is filled from, and the places its rows were put from - each that is no text left out)
+    ...(() => {
+      const c = b.compounds as { pdfs?: unknown; put?: unknown } | null | undefined;
+      const texts = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x) : []);
+      return c && typeof c === "object" ? { compounds: { pdfs: texts(c.pdfs), put: texts(c.put) } } : {};
     })(),
     // (a result set kept out of its file, and what it held when it was saved)
     ...(b.keep === false && made ? { keep: false as const } : {}),
@@ -146,8 +162,8 @@ function readSet(v: unknown): WorkflowSet | null {
 const JOB_STATES: readonly JobState[] = ["waiting", "running", "done", "failed", "stopped", "gone"];
 /** A job's id, as jobs are named (lib/jobs): what a file may name one by. */
 export const JOB = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{8}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-/** A file's name in a job's folder: inside it. */
-const IN_FOLDER = /^(?!\/)(?![A-Za-z]:)(?!.*(?:^|[\\/])\.\.?(?:[\\/]|$)).{1,200}$/;
+/** A file's name in a job's folder: inside it, whatever else it is, and as long as a path may be (src-tauri jobs.rs `as_text`). */
+const IN_FOLDER = /^(?!\/)(?![A-Za-z]:)(?!(?:[^]*[\\/])?\.\.?(?:[\\/]|$))[^]{1,4096}$/;
 
 function optionsIn(v: unknown): OptionValues {
   const options: OptionValues = {};
@@ -155,6 +171,30 @@ function optionsIn(v: unknown): OptionValues {
     for (const [k, o] of Object.entries(v)) if (typeof o === "string" || typeof o === "boolean" || isNum(o)) options[k] = o;
   }
   return options;
+}
+
+/** What a run's structures drawn were, as a file keeps it (store/types `RanOn`): whole, or none - the run's key alone then says whether they changed. */
+function readRanOn(v: unknown): RanOn | undefined {
+  const on = v as { rest?: unknown; structures?: unknown; mapped?: unknown; maps?: unknown } | null | undefined;
+  const maps = typeof on?.maps === "string" && /^[0-9a-z]+$/.test(on.maps) ? on.maps : undefined;
+  if (typeof on?.rest !== "string" || !Array.isArray(on.structures) || (!on.structures.length && maps == null) || !on.structures.every((s) => typeof s === "string" && /^[0-9a-z]+(:[0-9a-z]+)?$/.test(s))) return undefined;
+  return { rest: on.rest, structures: on.structures as string[], ...(on.mapped === true ? { mapped: true as const } : {}), ...(maps != null ? { maps } : {}) };
+}
+
+/** The structures a run ran on that an earlier version read otherwise, as a file keeps them (store/types `StepRan.anew`): each that does not read left out. */
+const readRanAnew = (v: unknown): RanAnew[] =>
+  (Array.isArray(v) ? (v as unknown[]) : []).flatMap((x) => {
+    const [anew, at] = [readAnewIn(x), (x as { structure?: unknown } | null)?.structure];
+    return anew && Number.isInteger(at) && (at as number) >= 1 ? [{ structure: at as number, ...anew }] : [];
+  });
+
+/**
+ * Whether a run a file keeps brought nothing in. A file of before runs said so: one stopped, but for a Repeat, which keeps what its passes
+ * gave, and one whose jobs' output Meno could not account for - not where it was kept with what stood in its step's sets as it ended,
+ * which is nowhere else.
+ */
+function broughtNothing(r: { nothing?: unknown; stopped?: unknown; kind?: unknown; unaccounted?: unknown; results?: unknown }): boolean {
+  return r.nothing === true || (!r.results && ((r.stopped === true && r.kind !== "repeat") || (Array.isArray(r.unaccounted) && r.unaccounted.length > 0)));
 }
 
 function readRan(v: unknown): StepRan | undefined {
@@ -171,24 +211,38 @@ function readRan(v: unknown): StepRan | undefined {
   // (how each of several jobs ended, one for each: or none)
   const told = (r as { states?: unknown }).states;
   const states = jobs.length > 1 && Array.isArray(told) && told.length === jobs.length && told.every((x) => JOB_STATES.includes(x as JobState)) ? (told as JobState[]) : undefined;
+  const on = readRanOn((r as { on?: unknown }).on);
   return {
     at: r.at,
     ok: r.ok,
     said: r.said,
     input: r.input,
+    ...(on ? { on } : {}),
     ...(r.stopped === true ? { stopped: true as const } : {}),
+    ...(broughtNothing(r) ? { nothing: true as const } : {}),
     ...(isNum(r.took) && r.took >= 0 ? { took: r.took } : {}),
     ...(jobs.length ? { jobs } : {}),
     ...(keys ? { keys } : {}),
     ...(gave ? { gave } : {}),
     ...(states ? { states } : {}),
+    ...(["all", "some"].includes((r as { aside?: string }).aside ?? "") ? { aside: (r as { aside: "all" | "some" }).aside } : {}),
     ...readAccounting(r),
     ...(KINDS.some((k) => k.kind === r.kind) ? { kind: r.kind as StepKind } : {}),
     ...(Object.keys(options).length ? { options } : {}),
     // (a run the chemist keeps: never dropped while kept)
     ...(r.keep === true ? { keep: true as const } : {}),
+    // (the questions it left waiting, and those it met answered: each whole, or left out)
+    ...(() => {
+      const [asked, answered] = [readAsked((r as { asked?: unknown }).asked), readAnswered((r as { answered?: unknown }).answered)];
+      return { ...(asked.length ? { asked } : {}), ...(answered.length ? { answered } : {}) };
+    })(),
     // (every seed its line counts but does not name, and each SMILES it could not read)
     ...(typeof (r as { named?: unknown }).named === "string" && (r as { named: string }).named ? { named: (r as { named: string }).named.slice(0, NAMED_KEPT) } : {}),
+    // (which of its structures an earlier version read otherwise: each that reads)
+    ...(() => {
+      const anew = readRanAnew((r as { anew?: unknown }).anew);
+      return anew.length ? { anew } : {};
+    })(),
     ...(() => {
       const kept = readKeptJobs(r.kept, new Set(jobs));
       return kept.length ? { kept } : {};
@@ -198,6 +252,7 @@ function readRan(v: unknown): StepRan | undefined {
 
 const SHA = /^[0-9a-f]{64}$/;
 const ROLES: readonly KeptRole[] = ["input", "read", "log", "raw"];
+const WHY_LEFT: readonly unknown[] = ["raw", "not had", "no room"] satisfies LeftJobEntry["why"][];
 const sizeOk = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
 
 /** What a file kept of a run's jobs - each one of its own (`jobs`) - each file read as written, or left out of the list where it does not read. */
@@ -211,7 +266,7 @@ function readKeptJobs(v: unknown, jobs: ReadonlySet<string>): KeptJob[] {
         : [],
     );
     const left = (Array.isArray(k.left) ? k.left : []).flatMap((f: Partial<Record<keyof LeftJobEntry, unknown>> | null): LeftJobEntry[] =>
-      typeof f?.name === "string" && keptName(f.name) && sizeOk(f.size) && (f.why === "raw" || f.why === "not had") ? [{ name: f.name, size: f.size, why: f.why }] : [],
+      typeof f?.name === "string" && notedName(f.name) && sizeOk(f.size) && WHY_LEFT.includes(f.why) ? [{ name: f.name, size: f.size, why: f.why as LeftJobEntry["why"], ...(f.gone === true ? { gone: true as const, ...(keptName(f.name) && typeof f.sha256 === "string" && SHA.test(f.sha256) && ROLES.includes(f.role as KeptRole) ? { sha256: f.sha256, role: f.role as KeptRole } : {}) } : {}) }] : [],
     );
     return [{ job: k.job, files, ...(left.length ? { left } : {}) }];
   });
@@ -219,6 +274,13 @@ function readKeptJobs(v: unknown, jobs: ReadonlySet<string>): KeptJob[] {
 
 /** Whether `name` is one a job's kept file may have (src-tauri keptjobs.rs `kept_name`): in its work folder, or one of its logs. */
 export const keptName = (name: string) => name === "log.txt" || name === "after.txt" || (name.startsWith("work/") && IN_FOLDER.test(name.slice(5)));
+
+/**
+ * Whether `name` is one a note of what was not kept of a job may have (./keptJobs; src-tauri keptjobs.rs `UnreadJobFile`): a
+ * kept file's, its work folder itself - not looked through, or with more in it than Meno looks at - or the nearest text to a
+ * name no kept file can have (jobs.rs `Told.unnamed`). Nothing is looked for, or written, by such a name.
+ */
+const notedName = (name: string) => keptName(name) || name === "work" || (name.startsWith("work/") && name.length > "work/".length);
 
 /** A molecule in 3D a set or a run keeps, read as the page's are; none where it does not read. */
 function carriedMolecule(m: unknown): Omit<Molecule3D, "id" | "at">[] {
@@ -235,52 +297,100 @@ function drawnModelIn(m: unknown): DrawnModel[] {
   return got?.atoms.length ? [{ atoms: got.atoms, bonds: got.bonds, ...(record ? { record } : {}) }] : [];
 }
 
-/** An earlier run a step keeps, as a file keeps it: what it did, its kind and options then, and what it gave - each molecule read as the page's are, each structure drawn as the page's drawing is. */
+/** Each of a list a file keeps read by `read` - those that do not read counted, with those its file already said had not (`was`): never left out unsaid. */
+function readCounted<T>(list: unknown, was: unknown, read: (v: unknown) => T[]): { all: T[]; unread: number } {
+  const given: unknown[] = Array.isArray(list) ? list : [];
+  const all = given.flatMap(read);
+  return { all, unread: given.length - all.length + (Number.isInteger(was) && (was as number) > 0 ? (was as number) : 0) };
+}
+const unreadSaid = (unread: number) => (unread ? { unread } : {});
+
+/** A picture a run gave, as a file keeps it: read as the page's are; none where it does not read. */
+function pictureIn(v: unknown): PictureKept[] {
+  const p = readPicture({ ...(v as object), id: 1, x: 0, y: 0 });
+  return p ? [(({ id: _id, x: _x, y: _y, ...kept }) => kept)(p)] : [];
+}
+
+/** Molecules in 3D an exit held, as a file keeps them. */
+const exit3D = (holds: Exclude<SetKind, "structures">) => (k: ExitIn): ExitKept => {
+  const { all, unread } = readCounted(k.molecules, k.unread, carriedMolecule);
+  return { holds, molecules: all, ...unreadSaid(unread) };
+};
+type ExitIn = { holds?: unknown; molecules?: unknown; drawn?: unknown; core?: unknown; unread?: unknown; table?: unknown; number?: unknown; chart?: unknown; pictures?: unknown };
+/** How each kind of thing a run's exit held is read from a file: as a set's of its kind is - what does not read left out, and counted. */
+const EXIT_IN: Record<SetHolds, (k: ExitIn) => ExitKept> = {
+  molecules: exit3D("molecules"),
+  conformers: exit3D("conformers"),
+  structures: (k) => {
+    const { all, unread } = readCounted(k.drawn, k.unread, drawnModelIn);
+    const core = coreIn(k.core);
+    return { holds: "structures", drawn: all, ...(core ? { core } : {}), ...unreadSaid(unread) };
+  },
+  table: (k) => {
+    const table = k.table == null ? undefined : tableIn(k.table, leftOut);
+    return { holds: "table", ...(table ? { table } : {}) };
+  },
+  number: (k) => {
+    const number = k.number == null ? undefined : numberIn(k.number, leftOut);
+    return { holds: "number", ...(number ? { number } : {}) };
+  },
+  chart: (k) => {
+    const chart = chartOrDiagramIn(k.chart);
+    return { holds: "chart", ...(chart ? { chart } : {}) };
+  },
+  pictures: (k) => {
+    const { all, unread } = readCounted(k.pictures, k.unread, pictureIn);
+    return { holds: "pictures", pictures: all, ...unreadSaid(unread) };
+  },
+};
+
+/** A chart or an energy diagram as a file keeps it: read whole or not at all - a point or a level unread would leave it drawn short of one - and counted, where there is one that does not read. */
+function chartOrDiagramIn(v: unknown): WorkflowSet["chart"] {
+  if (v == null) return undefined;
+  const chart = (v as { kind?: unknown }).kind === "diagram" ? diagramIn(v) : chartIn(v);
+  if (!chart) leftOut("chart");
+  return chart;
+}
+
+/** An earlier run a step keeps, as a file keeps it: what it did, its kind and options then, and what each of its exits gave (runGave) - each molecule read as the page's are, each structure drawn as the page's drawing is. */
 function readKept(v: unknown): StepRunKept | null {
   const ran = readRan(v);
-  const r = v as { kind?: unknown; options?: unknown; results?: { molecules?: unknown; rest?: unknown; holds?: unknown; unread?: unknown; restUnread?: unknown; drawn?: { made?: unknown; rest?: unknown } } } | null;
+  const r = v as { kind?: unknown; options?: unknown; results?: { molecules?: unknown; rest?: unknown; holds?: unknown; unread?: unknown; restUnread?: unknown; drawn?: { made?: unknown; rest?: unknown; core?: unknown }; more?: unknown } } | null;
   if (!ran || !KINDS.some((k) => k.kind === r?.kind)) return null;
+  const kind = r!.kind as StepKind;
   const options = optionsIn(r?.options);
-  const res = r?.results;
-  // (each exit's molecules read as the page's are - those that do not read counted, with those its file already said had not: never left out unsaid)
-  const read = (list: unknown, was: unknown) => {
-    const given: unknown[] = Array.isArray(list) ? list : [];
-    const molecules = given.flatMap(carriedMolecule);
-    return { molecules, unread: given.length - molecules.length + (Number.isInteger(was) && (was as number) > 0 ? (was as number) : 0) };
-  };
-  const { molecules, unread } = read(res?.molecules, res?.unread);
-  const rest = read(res?.rest, res?.restUnread);
+  const results = resultsIn(r?.results);
+  return { ...ran, kind, ...(Object.keys(options).length ? { options } : {}), ...(results ? { results } : {}) };
+}
+
+/** What a run kept gave, as a file keeps it (store/types `RunKeptResults`): none, where nothing it says reads. */
+function resultsIn(res: { molecules?: unknown; rest?: unknown; holds?: unknown; unread?: unknown; restUnread?: unknown; drawn?: { made?: unknown; rest?: unknown; core?: unknown }; more?: unknown } | null | undefined): RunKeptResults | undefined {
+  const more = Object.fromEntries(
+    Object.entries(res?.more && typeof res.more === "object" ? (res.more as Record<string, unknown>) : {}).flatMap(([exit, k]) => {
+      const holds = (k as ExitIn | null)?.holds;
+      if (isName(exit) && typeof holds === "string" && Object.prototype.hasOwnProperty.call(EXIT_IN, holds)) return [[exit, EXIT_IN[holds as SetHolds](k as ExitIn)]];
+      leftOut("result");
+      return [];
+    }),
+  );
+  const besides = Object.keys(more).length ? { more } : {};
   const holds = SETS.includes(res?.holds as SetKind) ? (res!.holds as SetKind) : undefined;
   if (holds === "structures") {
-    // (each structure read as the page's drawing is - those that do not read counted, as molecules are)
-    const drawn = (list: unknown, was: unknown) => {
-      const given: unknown[] = Array.isArray(list) ? list : [];
-      const models = given.flatMap(drawnModelIn);
-      return { models, unread: given.length - models.length + (Number.isInteger(was) && (was as number) > 0 ? (was as number) : 0) };
-    };
-    const made = drawn(res?.drawn?.made, res?.unread);
-    const core = coreIn((res?.drawn as { core?: unknown } | undefined)?.core);
-    const aside = drawn(res?.drawn?.rest, res?.restUnread);
-    return {
-      ...ran,
-      kind: r!.kind as StepKind,
-      ...(Object.keys(options).length ? { options } : {}),
-      ...(made.models.length || made.unread || aside.models.length || aside.unread
-        ? { results: { molecules: [], rest: [], holds, drawn: { made: made.models, rest: aside.models, ...(core ? { core } : {}) }, ...(made.unread ? { unread: made.unread } : {}), ...(aside.unread ? { restUnread: aside.unread } : {}) } }
-        : {}),
-    };
+    const made = readCounted(res?.drawn?.made, res?.unread, drawnModelIn);
+    const rest = readCounted(res?.drawn?.rest, res?.restUnread, drawnModelIn);
+    const core = coreIn(res?.drawn?.core);
+    if (made.all.length || made.unread || rest.all.length || rest.unread)
+      return { molecules: [], rest: [], holds, drawn: { made: made.all, rest: rest.all, ...(core ? { core } : {}) }, ...unreadSaid(made.unread), ...(rest.unread ? { restUnread: rest.unread } : {}), ...besides };
+  } else if (holds) {
+    const made = readCounted(res?.molecules, res?.unread, carriedMolecule);
+    const rest = readCounted(res?.rest, res?.restUnread, carriedMolecule);
+    // (structures drawn it could not make in 3D, set aside as they came - Conformers' - read as the page's drawing is)
+    const drawn = readCounted(res?.drawn?.rest, 0, drawnModelIn);
+    const restUnread = rest.unread + drawn.unread;
+    if (made.all.length || made.unread || rest.all.length || restUnread || drawn.all.length)
+      return { molecules: made.all, rest: rest.all, holds, ...(drawn.all.length ? { drawn: { made: [], rest: drawn.all } } : {}), ...unreadSaid(made.unread), ...(restUnread ? { restUnread } : {}), ...besides };
   }
-  // (structures drawn it could not make in 3D, set aside as they came - Conformers' - read as the page's drawing is)
-  const drawnRest = Array.isArray(res?.drawn?.rest) ? (res!.drawn!.rest as unknown[]).flatMap(drawnModelIn) : [];
-  const restUnread = rest.unread + (Array.isArray(res?.drawn?.rest) ? (res!.drawn!.rest as unknown[]).length - drawnRest.length : 0);
-  return {
-    ...ran,
-    kind: r!.kind as StepKind,
-    ...(Object.keys(options).length ? { options } : {}),
-    ...(holds && (molecules.length || unread || rest.molecules.length || restUnread || drawnRest.length)
-      ? { results: { molecules, rest: rest.molecules, holds, ...(drawnRest.length ? { drawn: { made: [], rest: drawnRest } } : {}), ...(unread ? { unread } : {}), ...(restUnread ? { restUnread } : {}) } }
-      : {}),
-  };
+  return Object.keys(more).length ? { molecules: [], rest: [], ...(holds ? { holds } : {}), ...besides } : undefined;
 }
 
 /** Jobs adopted, by id, with when: ids as Meno gives them, times as numbers. */
@@ -324,12 +434,19 @@ function readRunning(v: unknown): StepRunning | undefined {
   const over = (r as { over?: unknown }).over;
   const note = (r as { note?: unknown }).note;
   const paired = (r as { paired?: unknown }).paired;
+  const added = (r as { added?: unknown }).added;
   const adopted = adoptedIn((r as { adopted?: unknown }).adopted);
   // (those its plugin refused as it prepared the others' jobs: kept to be said failed when it ends)
-  const refused = readRefused({ refused: (r as { refused?: unknown }).refused }, Number.MAX_SAFE_INTEGER);
+  // (and those the chemist's answers set aside, to be said so)
+  const told = (r as { refused?: unknown }).refused;
+  const aside = new Set(Array.isArray(told) ? told.filter((x) => (x as { aside?: unknown } | null)?.aside === true).map((x) => (x as { entry?: unknown }).entry) : []);
+  const refused = readRefused({ refused: told }, Number.MAX_SAFE_INTEGER).map((x) => (aside.has(x.entry) ? { ...x, aside: true as const } : x));
   // (the lone atoms it passed through as they came: kept to be brought in when it ends)
   const passedIn = (r as { passed?: unknown }).passed;
   const passed = Array.isArray(passedIn) ? [...new Set(passedIn.filter((i): i is number => Number.isInteger(i) && i >= 0))] : [];
+  const a = (r as { asks?: { asked?: unknown; waits?: unknown; answered?: unknown; met?: unknown; answers?: unknown } | null }).asks;
+  const answers = readAnswers(a?.answers);
+  const asks: StepRunning["asks"] = a && Array.isArray(a.met) ? { asked: readAsked(a.asked), waits: isNum(a.waits) ? a.waits : 0, answered: readAnswered(a.answered), met: a.met.filter((k): k is string => typeof k === "string"), ...(answers ? { answers } : {}) } : undefined;
   return jobs.length
     ? {
         at: r.at,
@@ -340,8 +457,10 @@ function readRunning(v: unknown): StepRunning | undefined {
         ...(typeof over === "string" && over ? { over: over.slice(0, 300) } : {}),
         ...(typeof note === "string" && note ? { note: note.slice(0, 300) } : {}),
         ...(typeof paired === "string" && paired ? { paired: paired.slice(0, 300) } : {}),
+        ...(typeof added === "string" && added ? { added: added.slice(0, 300) } : {}),
         ...(refused.length ? { refused } : {}),
         ...(passed.length ? { passed } : {}),
+        ...(asks ? { asks } : {}),
         ...(adopted ? { adopted } : {}),
       }
     : undefined;
@@ -363,9 +482,12 @@ function readStep(v: unknown): WorkflowStep | null {
   // (a Repeat's frame and the steps it holds: settled again by where the cards stand - workflow/model `repeatsSettled`)
   const frame = s.kind === "repeat" && s.frame && typeof s.frame === "object" && isNum((s.frame as { w?: unknown }).w) && isNum((s.frame as { h?: unknown }).h) && (s.frame as { w: number }).w > 0 && (s.frame as { h: number }).h > 0 ? { w: (s.frame as { w: number }).w, h: (s.frame as { h: number }).h } : undefined;
   const holds = s.kind === "repeat" && Array.isArray(s.holds) ? [...new Set(s.holds.filter(isId))] : [];
+  const names = s.names as { atoms?: unknown; as?: unknown } | null | undefined;
   const ran = readRan(s.ran);
   const running = readRunning(s.running);
   const runs = readEach(s.runs, readKept, "run");
+  const answers = readAnswers(s.answers);
+  const proposed = readProposed(s.proposed);
   return {
     id: s.id,
     kind: s.kind as StepKind,
@@ -377,9 +499,14 @@ function readStep(v: unknown): WorkflowStep | null {
     ...(ran ? { ran } : {}),
     ...(runs.length ? { runs } : {}),
     ...(running ? { running } : {}),
+    ...(answers ? { answers } : {}),
+    ...(isId(s.handed) ? { handed: s.handed } : {}),
+    ...(proposed ? { proposed } : {}),
     ...(s.keepRaw === false ? { keepRaw: false as const } : {}),
     ...(frame ? { frame } : {}),
     ...(holds.length ? { holds } : {}),
+    // (a step copied: the structures its options name atoms of, to be known again as it is put down)
+    ...(names && Array.isArray(names.atoms) && names.atoms.length && names.atoms.every((id) => isId(id)) && typeof names.as === "string" ? { names: { atoms: names.atoms as number[], as: names.as } } : {}),
   };
 }
 

@@ -121,7 +121,8 @@ and in particular:
     (utils/press). A label is also written by typing over the atom, or
     from its menu (*Labels typed in place*, below).
   - A pause in a drag (FREE_MS) lets a bond or a moved atom go exactly
-    where the pointer is, off the grid.
+    where the pointer is, off the grid. So does ⌘ held during a move (Alt
+    on Windows and Linux), as long as it is held (*Guides*).
   - A bond led within reach of an atom closes onto it, and so does one led
     onto an atom however far away - a long bond closes a ring too; the
     preview shows it closed before the button comes up.
@@ -148,6 +149,15 @@ and in particular:
     out of the rings (utils/ringsByHand `roomOutsideRings`, from
     utils/geometry `newBondFrom`). Out of an atom in no ring, or one whose
     every room is a ring's, the bond goes where it went before.
+  - **Straight on from an end atom drawn straight through**: once the new
+    bond is there - a triple bond's end, an allene's middle (a double bond
+    out of a double bond's end, the 2 key), an azide's N+, gold - it goes on
+    along the atom's one bond, as Clean-up draws it, and at 120 degrees from
+    any other's: C=C with a single bond, S=O with another double one, whose S
+    keeps a lone pair. One rule (utils/ringBySize `throughEnd`), which a
+    double-click, a click with Option held, a group typed, a conversation's
+    rewrite and a group put on a chosen position (`straightOn`) all go by.
+    With an atom standing there already, the bond steers clear of it.
   - **A ligand bound through a ring or chain of its atoms** (eta: Cp,
     benzene, allyl; the maintainer, 2026-10-17) is one bond: a line from
     the metal to the centre of the ring. A bond drawn from a metal that
@@ -164,7 +174,26 @@ and in particular:
     reaches the centre itself, where the CTfile's star stands, as the bond
     is to the system as a whole (IUPAC GR-1.7); it is not stopped short at
     the ring's edge or its circle. A label on a metal - Cp, allyl - stays a
-    label, and written out it is this bond.
+    label, through Clean-up too, and written out it is this bond: on a
+    transition metal every name of a ligand bound so, Cp* on any metal, and
+    Cp on the metals of groups 1 and 2 too (CpLi, CpNa, Cp2Mg, Cp2Ca), a
+    ligand of two C=C (cod, nbd) by one such bond to each. The one rule is
+    `ligandByFace` (lib/chem/ligands), asked where a label is read on its
+    bond (`readOnBonds`), so that *Expand abbreviation*, Clean-up with its
+    labels drawn out, the page's identity, Copy as SMILES, the formula, a
+    file and the 3D are one compound. The metal may be in a label itself,
+    its first atom: Mn(CO)3, PdCl. An
+    allyl on magnesium is the group, bound by one carbon; so is Cp on
+    beryllium and on a metal of groups 13 to 15, which binds it either way
+    (Cp2Sn by its rings, CpSnMe3 by one carbon): the name alone does not
+    say, and the ring drawn bound by its middle does. On an atom that is
+    no metal Cp* is the group too, bound by one carbon, the sp3 one, which
+    bears its methyl: Cp*-SiMe3, Cp*-CH3 and Cp*-H are each one structure,
+    as Cp-SiMe3 is, drawn with a bond or typed whole (Cp*SiMe3, Cp*H), and
+    so is Cp* on an R or a star. On a sign for a metal (M, PdL2, Ln) it is
+    bound by its ring, one structure with the metal's place a star in its
+    SMILES. A formula of Cp* and tin or lead is not read. A page of version 0.1.37, which read them as two pieces,
+    opens with such a label marked to be checked.
   - **An η3-allyl** (the maintainer, 2026-10-18; IUPAC 2008 GR-1.7.2 and
     GR-6) is drawn as its three carbons - a bent chain of two single
     bonds, its middle carbon away from the metal - with its delocalisation
@@ -187,7 +216,24 @@ and in particular:
     end carbons across the metal's, and as far out as gives the metal's line
     0.7 of the allyl's bond seen between the metal's label and the curve,
     measured as the style draws it, however the label is set (Pd's "d"
-    reaches further right than its "P" left). Only the drawing: the file keeps the multi-centre bond
+    reaches further right than its "P" left). A group on an end carbon stays
+    on the side it was drawn on, syn or anti (lib/chem/perception/allylEnds,
+    `chem/allylEnds` `allylEndsKept`): turned about the end carbon where the
+    layout put it on the other, an anti group of more than one atom 30 degrees
+    off the end's bond, clear of the metal. A group drawn on the line of that
+    bond, or on a wavy bond wherever it is, has no side given, as a double
+    bond's has none. Clean-up, a typed SMILES that states none and a file with
+    no coordinates draw it at 120 degrees, where a syn one goes, on a wavy bond
+    from the end carbon (`allylEndsWavy`; Brecher 2006, ST-4.4) - the one bond
+    of an end with one group, its hydrogen drawn or not; both of an end with
+    two unlike groups. A wavy bond says as much of the atom at its other end:
+    where that is a stereocentre given, or an end of a double bond given, the
+    group is drawn straight on instead. A wavy bond the chemist drew stays as
+    it is. The notice of a typed SMILES counts the end: *1 allyl end not
+    specified* - never as a double bond too, whichever of the allyl's two
+    bonds is drawn double. A drawing made from 3D has the side its places
+    show. *Copy as SMILES* has no mark for it, and says the end's atom is left
+    out. Only the drawing: the file keeps the multi-centre bond
     (ENDPTS, ATTACH=ALL) as it is; a ring - Cp, an arene, a cyclopropenyl -
     keeps its line to its centre; nothing changes in 3D.
   - **An alkene bound through both its carbons** (eta2; 2026-10-17) may be
@@ -217,8 +263,8 @@ and in particular:
     where it was last seen held, as soon as its button is found up: the
     pointer back with no button down, or pressed again, its capture lost
     with no release, or the window left (`watchReleases`, store/gesture,
-    heard on the window before all but whose a touch is: releasesFirst). A box
-    selects what it held then; a drag of the view, or of what is selected,
+    heard on the window before all but whose a touch is and which button a
+    press is: releasesFirst). A box selects what it held then; a drag of the view, or of what is selected,
     stays where it was taken, and the view never moves from where the
     pointer went out - it jumped there as the pointer came back, and
     followed it with no button down (the maintainer, 2026-12-10). The
@@ -227,10 +273,10 @@ and in particular:
     selected before kept, as Escape in the middle of it lets it go - the
     button's release after it selecting nothing, letting nothing go and
     moving no view (a box once had no Escape: Escape, then the release,
-    still selected what it held, and so did the window left). A "+" and
-    words dragged by themselves are let go the same way, by Escape or an undo
-    made in the drag: back where they were - words over their arrow again -
-    and no step left. Three
+    still selected what it held, and so did the window left). Whatever is
+    dragged by itself is let go the same way, by Escape or an undo made in
+    the drag: back where it was - words over their arrow again - and no step
+    left (*What a press does*, below). Three
     clicks on an atom are not a chain gesture, nor are they anywhere: a
     third click is a click like the first (the maintainer, 2026-10-16: it
     misfired - double-clicking OH again and again, or a click then a
@@ -472,9 +518,51 @@ done to a bond in space is done to its two atoms: dragged, turned, turned
 over, copied, dragged as a copy or cleaned up, a bond selected takes them
 with it and a drag from one of them moves the selection; a letter typed
 does not go to them (*Labels typed in place*); a bond not selected, dragged, moves
-by itself, its two atoms with it (*A bond dragged*). Delete, the menu's Delete and Cut
-take the bond alone - a carbon end left with no bond goes with it, as a
-carbon on its own is nothing drawn (`deleteParts`) - Cut copying the bond
+by itself, its two atoms with it (*A bond dragged*). Every H
+drawn at a stereocentre goes where the centre goes, selected or not: with
+it dragged, turned, turned over, copied - *Copy as* SMILES or a file too -
+dragged as a copy, cut or deleted, by a person or by a conversation; and it
+is not selected by it (`withTheirHydrogens`, utils/selection). It is so
+whatever its bond - a wedge, hashes, a wavy, a bold, a hashed or a plain
+one - and on whichever side of the other bonds: the centre is read by all
+of them, and without a plain H opposite a wedge it would state the other
+configuration. A deuterium, a tritium, an H with a map number and a charged
+one are such a centre's too. A stereocentre is an atom that states a
+configuration on the page as it stands - its kept one, else as it is read -
+one a wavy bond leaves unknown, and one whose marks are drawn but cannot be
+read (configuration/centres). At any other atom a plain H on a wedge, on
+hashes, on a wavy bond or on a bold or hashed line goes along, so that the
+two of a CH2 drawn so are not left loose; an H on a plain bond, a
+deuterium, a charged H and one with a map number there are atoms of their
+own, and stay as they were picked, as does an H on a metal that is no
+stereocentre and an H of H2. An H with two bonds, between two atoms, never
+goes along (a hydrogen bond is not counted), and an H picked alone is taken
+alone. One atom dragged by itself moves in its structure, its H left where
+it is, as its other neighbours are - but at a double bond (below). What the part taken states where a
+bond of a centre is cut is read from what is left of it: a centre of four
+groups copied without one of them has three, and may state a configuration
+of its own with an H in that group's place. Known answers:
+hydrogensTaken.test.ts. Every H drawn at an end of a double bond drawn cis
+or trans goes along the same way, an imine's N-H among them, and where an
+end of the double bond is dragged - alone, as a bond, among what is
+selected, by the arrow keys or in a conversation - its H's are laid out
+from where the double bond and the end's other group now are
+(`withDoubleHydrogens`, configuration/doubleHydrogens): in the wide angle
+the two leave, as far across it as the H was, so that a person who gives a
+carbon a new place has E stay E, and a carbon led across its other group's
+line reads as it would with no H drawn. So is a plain H at an end of an
+allene whose axis a wedge says, wherever that end or the atom beside it is
+dragged: across from the end's other group. At an end with H's alone the H is
+what says it, and it keeps to the side that keeps E or Z. All of it is the
+drag's one undo step, and the H is shown there while the drag lasts. An H
+dragged itself goes where it is put, and one at a double bond that says
+neither (in a small ring, ending in CH2, drawn either) is as at any other
+atom. Known answers: doubleHydrogens.test.ts. Delete, the menu's Delete and Cut
+take the bond alone - a bare carbon end left with no bond goes with it, as
+a carbon on its own is nothing drawn (`deleteParts`); one that says
+anything of its own, a charge, a mass number, its H's written out, stays,
+but not for a colour, a highlight, a number shown or a map number, which a
+whole structure is given at once (deletedCarbons.test.ts) - Cut copying the bond
 with its two atoms, as a bond is nothing without them. A colour goes to
 the bond alone (`atomsTaken`, utils/selection). A double-click on a bond
 makes it double, its second line on the side Meno chooses for it
@@ -513,10 +601,54 @@ molecule, for a measurement; a click elsewhere on the molecule leaves the
 selection as it is (a long press selects it whole). A right-click, or a press with two fingers,
 opens the menu for what is under the pointer; it waits for the button to
 come up, so a right drag is a move, not a menu - and so does a Ctrl-click
-on a Mac on an atom, its charge, the tail of an arrow leaving it, a
-bond, words or their edge, a "+", the turn handle or empty space, where the
-press is the right press's (`asksForMenu`): it chooses nothing, moves nothing
-and begins no box, as a press of the right button does.
+on a Mac, wherever on the page it lands: it is a right press there (*What a
+press does*, below).
+
+**What a press does**, on every kind of thing alike. A Mac's Ctrl-press is
+its right-click, on everything on the page and on the page itself: it
+chooses what the right button chooses, opens the same menu as the button
+comes up, and dragged moves the view, or draws an electron-pushing arrow, as
+a right drag does. The web view gives it as a press of the main button with
+Ctrl held, and at its end a click, which a right press never has. So it is
+told as the right button's before anything on the page hears it, by one
+listener on the window (`utils/ctrlPress`, put on by `ctrlPressFirst.ts`,
+the module main.tsx imports second): each event of the press says the right
+button and no Ctrl, from its going down to its coming up, though Ctrl is let
+go of first, and its click is heard by nothing - as a click on nothing it
+would let go of what the menu had just chosen. No kind of thing needs a rule
+of its own for it. A press in the menu, in a field typed into or in the
+column is let be. On Windows and Linux Ctrl and a press is the main
+button's, and adds to the selection. A drag is one undo step, however
+long the hand rests in it. Escape in it, or an undo, puts the page back as
+it was as the button went down, leaves no step, and the pointer moves
+nothing more until it is pressed again. And a press that changed nothing - a
+click, a drag brought back to where it began - leaves no step. One rule
+keeps this for all, whatever a kind does in its drag: it notes the page as a
+press comes down on it, and looks again as Escape is pressed and as the
+button comes up (`store/pressStep`, whose tests are a table of the kinds); a
+step not the drag's - a calculation's result come in meanwhile - it leaves.
+An edit of a drag's that puts a thing where it lies already, to the last
+digit but the rounding of working its place out anew (an atom snapped back
+into its regular ring), is no edit at all (`utils/samePage`): nothing is
+unsaved, and what there was to redo is still there.
+What turns or is led without a step - a molecule in 3D turned, a slide's
+number carried - goes back by its own Escape. In a talk Escape is the
+talk's. What a drag is stays each kind's own:
+
+| Pressed on | A drag | Held still first, then dragged |
+|---|---|---|
+| An atom | draws a bond from it | moves its structure |
+| A bond | moves it, its two atoms with it | moves its structure |
+| An arrow, a "+", words, a PDF's icon | moves it | moves it |
+| An arrow's head or tail, its middle; a corner of a shape or slide; a cycle's handle | gives it that shape or size | the same |
+| A picture, a PDF, a text, a slide's edge, a shape, writing, a cycle | moves the view; selected, moves it | moves it |
+| A molecule in 3D | turns it; selected, moves it | moves it |
+| A set's tab, a step's card, a conversation's head | moves it, a set's members with it | the same |
+| A side of a set or a conversation | sizes it | the same |
+
+Of several selected, a drag on one moves them all; with the copy key it moves
+a copy, and a press held still with that key down is no long press, so that
+it is one drag and not two.
 
 **Menus on the page** (the maintainer). Quick Add, and the menu a right-click
 opens - a part's, a step's card's, a frames chip's - stand where they were
@@ -526,22 +658,47 @@ any of it would lie past the canvas - the column's width counted - the view
 eases along by just what it lies past and 16 px more, never zooming: a menu is
 a screen's size, not the page's. A panel opened in Quick Add, or a row in a
 menu, that makes it larger asks again. A menu taller than the canvas has its
-top brought in and scrolls inside. Once it has shut - by Escape, a click
+top brought in and scrolls inside, by a thin rail at its right
+(`controls/ScrollRail`) that takes no width from its rows. Once it has shut - by Escape, a click
 outside or a row chosen - the view eases back to where it was before it
 moved, so what the chemist was working on is where they had put it. A row
 that opens a panel, a card or another menu where the menu was holds the view
-on, and it goes back once the last of them has shut; a menu opened elsewhere
+on, and it goes back once the last of them has shut - where a row has opened a
+panel beside the canvas or the column, to where it was as that is in the room
+they leave (docs/PDF.md, step 2); a menu opened elsewhere
 while one is open asks for its own room, and the view still goes back to
 where it was before the first. Where the chemist has moved the view
 themselves meanwhile - a pan, a zoom, a fit - or a row has moved it on
 purpose, the view is theirs and stays; a press alone - a click outside, a
 right-click elsewhere - moves nothing, and the view still goes back. The pan needed is one pure rule
 (`panFor`, `menuAt.ts`), and what is given back another (`menuRoom.ts`; the
-hook that anchors a menu and asks for it, `useMenuAt.ts`).
+hook that anchors a menu and asks for it, `useMenuAt.ts`). The menu of
+words and labels being written (TextEditor/TextMenuHost) stands on the page
+by the same hook; that of a text in the column, which is no part of the page,
+stands in the window, as far up and to the left as all of it takes, a row
+opened in it too.
 
 **Bond keys** (users' wish, relayed by the maintainer on 2026-11-02; pressed
 again they go on round, 2026-11-04). With the pointer on a bond, 1, 2
 and 3 set its kind, and a key pressed again goes on round:
+- **Label weight.** A label can be bold, for emphasis: *Label weight*, one
+  row of the menu of an atom with a label, of several, of a ring with a
+  label, of a part and of whole structures, eases open to *Regular* and
+  *Bold* - *Mixed* where the labels chosen differ. An atom drawn without a
+  label has no such row. One undo step; saved with the atom (`Atom.weight`,
+  `"bold"`; regular is none, so that a file without any opens as it did),
+  and anything else found there is left out as a file is opened or a
+  drawing pasted. It is kept through moves, turning, copy and paste, a
+  label typed over it, a label drawn out as its group or a group written as
+  one, and Clean-up, which draws the structure where it would without it.
+  - **Bold whole**: the element or the name, its H's, their count, the
+    isotope's number, its charge, and what is typed over it as it is typed.
+    The letters stay where they were, and the bonds stop short of them by
+    as much more as the bold letters stand out (lib/chem/layout2d
+    `BOLD_GROWS`). What is copied and exported is as the page shows it, a
+    copied label text still.
+  - **A look, never chemistry**: no molfile, SMILES or name has it, and no
+    reading of a structure looks at it.
 - **1** makes a double or triple bond single; on a single bond it goes round
   - wedge, hashed wedge, plain with the other end narrow (`singleRoundPatch`;
   a click again on a bond selected alone goes this round too).
@@ -549,7 +706,8 @@ and 3 set its kind, and a key pressed again goes on round:
   moves the second line to the next side as a double-click does - its own
   side, the middle, the other side, and its own again, three presses round,
   each one undo step (`doubleClickPatch`, shared with the double-click).
-- **3** makes it triple.
+- **3** makes it triple - a quadruple bond too, as 1 and 2 make it single and
+  double. No key makes a bond quadruple: its menu does.
 
 A key changes the one bond under the pointer and no other, selected or not,
 whatever is selected (the maintainer, 2026-11-14): the bond keys follow the
@@ -602,39 +760,47 @@ which looks like no other part of Meno and was not shown in every view).
 
 | Right-clicked | Icons | Listed |
 |---|---|---|
-| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
-| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
-| Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), use as input, save as abbreviation, save as template |
-| Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
+| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), label weight - regular or bold (one row; a label), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre), brackets around this (an atom that is a structure by itself), and last, greyed, how the donors of a centre of five or six stand as drawn (*How the donors of a centre of five or six stand*, below) |
+| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: quadruple, wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
+| Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, label weight (each one row; the weight where there is a label), R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), add a step (one row; on a slide), print frame around this (these), box around this (these), brackets around this (these), use as input, save as abbreviation, save as template |
+| Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification, brackets around these, label weight (each one row; the weight where there is a label); draw as chair, flip chair, draw flat - on the rings they hold whole |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
 | An arrow between atoms | colour; Delete | heads - at both ends, at the first end, at the second end or none; head - open or filled (each one row); dashed; lay as Meno does (where it was bent by hand) |
-| The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation, save as template - each where it applies |
-| The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around these, print frame around these, box around these, combine into one PDF, use as input, save as abbreviation, save as template - each where it applies |
-| Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
+| An orbital (*Orbital lobes*, below) - with others selected with it, all of them | swap phases (one with two), colour; Delete | orbital - s, p, sp, sp² or sp³; on a bond, σ or π; size - small, regular or large (each one row); lay as Meno does (on an atom, where it was turned by hand) |
+| The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), add a step (one row; on a slide), print frame around this (these), box around this (these), brackets around this (these), combine into one PDF, use as input, save as abbreviation, save as template - each where it applies |
+| The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around these, add a step (one row; on a slide), print frame around these, box around these, brackets around these, combine into one PDF, use as input, save as abbreviation, save as template - each where it applies |
+| Inside a ring, whatever is selected elsewhere | colour | label weight (one row; a ring with a label); draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
-| A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: its ribbon and its atoms shown or hidden (a PDB entry with chains; one row each); R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens, complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input |
-| An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected; then, where they are of a PDB entry's chains, the atoms of their residues shown or hidden, and the atoms and the ribbon of their chain (one row each; docs/WORKSPACE.md, *Ribbons*); where they are of one ligand of it, that ligand's bond orders and hydrogens (docs/WORKSPACE.md, *Hydrogens and bond orders*) - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
-| Words on the page, and a compound number | edit, bold, italic, bullets, colour, cut, copy; Delete | size, line spacing, typeface, align - left, centre, right or justify (each one row); line up (several; one row), free from its structure (text that belongs to one), as wide as its words, show in the PDF |
-| A PDF | read, previous page, next page (its pages stacked), an icon or full size, cut, copy (selected); Delete | in groups, each where it applies: what is picked on it - copy words (words selected; the key that copies them beside it), copy structures and put structures on the page (structures picked), copy picture and put picture on the page (a box drawn); what is read of it - read as structure (a box), 3D structures, compounds as a set; its pages - spread or gather pages, put pages in rows (spread, some in places of their own), page numbers, pages, write on it; it as a file - save as PDF, print (greyed where its author does not allow printing) |
-| A text's sheet | read, an icon or full size, cut, copy; Delete | 3D structures (coordinates in it), put on the page as a table (a table in it) |
-| A picture or a film | cut, copy - for Meno, and as itself for other programs; Delete | save picture or save film, read as structure (not a film), show in the PDF (one cut out of a PDF), play or pause (a film) |
-| A shape | colour, cut, copy; Delete | line - as bonds, 1 pt or 2 pt (one row), dashed line, corners (a rectangle), line up (several; one row), bring to front, send to back |
-| Writing by hand | colour, cut, copy; Delete | |
-| A slide's edge or number | present from here, earlier, later, show the page around it, cut, copy; Delete | shape - 16:9 or 4:3 (one row), select what is on it, export |
-| A print frame's edge or paper name - "This print frame" | print, cut, copy; Delete | paper - A4 or Letter, portrait or landscape (one row), select what is on it (docs/PRESENTING.md, *Print frames*) |
+| A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: its ribbon and its atoms shown or hidden (a PDB entry with chains; one row each); R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens (a PDB entry's, to its chains), complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input, add a step (one row; on a slide) |
+| An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | cut, copy; Delete - of atoms of a PDB entry (docs/WORKSPACE.md, *Selecting in an entry*); of any other molecule's, none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected; then, where they are a PDB entry's, their residue, their ligand, what is near it or their chain selected (one row); where they are of its chains, the atoms of their residues shown or hidden, the atoms and the ribbon of their chain (one row each; docs/WORKSPACE.md, *Ribbons*) and that ribbon's colour; where they are of one ligand of it, that ligand's bond orders and hydrogens, and where they are of its chains, the chains' hydrogens (docs/WORKSPACE.md, *Hydrogens and bond orders*) - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
+| Words on the page, and a compound number | edit, bold, italic, bullets, colour, cut, copy; Delete | size, line spacing, typeface, align - left, centre, right or justify (each one row); line up (several; one row), free from its structure (text that belongs to one), as wide as its words, show in the PDF, add a step (one row; on a slide) |
+| A PDF | read, previous page, next page (its pages stacked), an icon or full size, cut, copy (selected); Delete | in groups, each where it applies: what is picked on it - copy words (words selected; the key that copies them beside it), copy structures and put structures on the page (structures picked), copy picture and put picture on the page (a box drawn); what is read of it - read as structure (a box), 3D structures, compounds as a set; its pages - spread or gather pages, put pages in rows (spread, some in places of their own), page numbers, pages, write on it; it as a file - save as PDF, print (greyed where its author does not allow printing), add a step (one row; on a slide) |
+| A text's sheet | read, an icon or full size, cut, copy; Delete | 3D structures (coordinates in it), put on the page as a table (a table in it), add a step (one row; on a slide) |
+| A picture or a film | cut, copy - for Meno, and as itself for other programs; Delete | save picture or save film, read as structure (not a film), show in the PDF (one cut out of a PDF), play or pause (a film), add a step (one row; on a slide) |
+| A shape | colour, cut, copy; Delete | line - as bonds, 1 pt or 2 pt (one row), dashed line, corners (a rectangle), form - square or round, and at the corner - the charge inside, a double dagger, nothing or a word written (brackets; each one row), line up (several; one row), bring to front, send to back (below) |
+| A repeat unit's brackets - "These brackets" | Delete brackets (the atoms stay) | write count, form - square or round (one row), select what is in them, add a step (one row; on a slide) |
+| Writing by hand | colour, cut, copy; Delete | add a step (one row; on a slide) |
+| A slide's edge or number | present from here, earlier, later, show the page around it, cut, copy; Delete | shape - 16:9 or 4:3 (one row), select what is on it, steps (docs/PRESENTING.md, *Steps*), export |
+| A print frame's edge or paper name - "This print frame" | print, cut, copy; Delete | paper - A4 or Letter, portrait or landscape (one row) - or a journal's column, 84 mm, 178 mm or a width typed (one row), select what is on it (docs/PRESENTING.md, *Print frames*) |
 | A conversation's tab or frame line - "This conversation" | read (in the column, as a double-click on its tab or its card does); Delete (not while it talks) | |
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style |
-| A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
+| An arrow | colour, cut, copy; Delete | remove this head (one with several, pointed at on the line to one of them); add a head (a reaction arrow with its head at the end); kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row; an arrow with several heads: neither row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style, add a step (one row; on a slide) |
+| A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), the atom map of the arrow between two structures on it (docs/ATOM-MAPPING.md, *On a catalytic cycle*), number compounds (the structures on it, from the number typed in the field it opens), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is), add a step (one row; on a slide) |
 | A measurement | Delete | set its distance, angle or torsion angle |
-| A "+" | cut, copy; Delete | line up (several; one row) |
-| A set, a wire | Delete | save as procedure (a set) |
+| A "+" | cut, copy; Delete | line up (several; one row), add a step (one row; on a slide) |
+| A set, a wire | Delete | of a set: clean up its structures, open as a table (each where it holds any), export (where anything it holds lies on the page), save as procedure |
+
+*Bring to front* and *Send to back* are listed after *Line up*, or where it
+would be, for a shape always and for whole structures, arrows of every kind,
+"+" signs, words, writing, cycles, pictures, PDFs, texts' sheets, molecules
+in 3D and a selection of any of these where they overlap something else
+(*Front and back*, below).
 
 Where one of several is chosen - an arrow's kind, heads and line, words'
 size, line spacing, typeface and alignment, a shape's line, a cycle's
-gap, a crossing, a magnification, a label's side, a number's kind, a
-slide's shape, how things are lined up - it is one row: its name, and the one it has now beside it. Pressed, the row
+gap, a crossing, a magnification, a label's side or weight, a number's
+kind, a slide's shape, how things are lined up - it is one row: its name, and the one it has now beside it. Pressed, the row
 eases open in place, the menu growing under it, to show the others, the
 one it has in the accent colour, never ticked; a pick sets it as one step
 and the row eases shut, the menu kept open with the row saying the new
@@ -726,13 +892,34 @@ is dragged is under the pointer, all of the way from the press made up. A
 structure selected by a long press and let go is moved by a plain drag from any
 of its atoms or bonds, as anything selected is.
 
+What is selected goes together, whatever its kinds are and whichever of it is
+pressed: one move of the selection (`utils/dragSelection`), one undo step, all
+of it selected still. So from an atom, a bond, an arrow, a "+", words, a table,
+a shape, brackets, a picture, a PDF, a slide, a set, a step, writing, a cycle, a
+molecule in 3D, a conversation's card or tab, a mark, an orbital, an
+electron-pushing arrow's line and a wire. A handle's drag is its own, selected
+or not: a corner, an arrow's end or middle, a table's column edge
+(`components/selectionDraggedByEach.test`).
+
+**A grip that lies on its thing takes a drag only.** A click there, a click
+with Ctrl or ⌘, a right-click and a long press are the thing's, as anywhere
+else on it, and nothing of the thing changes until the pointer has gone as far
+as a drag does (`MOV_PX`): every handle of a reaction arrow - so a click on its
+very middle chooses it -, an electron-pushing arrow's ends and middle, an
+orbital's tip, the edges of words, and the edge of a table's column, whose
+second click lets the column fit. The press is the thing's own, handed the
+grip's drag (`startMove`'s `grip` in `components/Arrows2D`, `onDown`'s in
+`components/Captions2D`, `handle` in `utils/pressSelects`), so the two cannot
+come apart (`components/gripPresses.test`). The corners of a shape, a picture
+or a slide and a cycle's handles show only where it is selected already.
+
 **Words being written** do not hold the page: Ctrl+drag (⌘ on a Mac) on empty
 space draws a box beside them, as it does with none written; a drag with no key
 held moves the view.
 
 **Electron-pushing arrows, marks and wires are selected** as anything on
 the page is: an electron-pushing arrow or an arrow between atoms (on its
-line, its middle or an end's handle), a charge, an R or S, an E or Z (on
+line, its middle or an end's handle), an orbital (on a lobe), a charge, an R or S, an E or Z (on
 its own ink), and a workflow's wire (docs/WORKFLOWS.md, *Wires*).
 - A click selects one alone; a click on one of a larger selection selects
   it alone; Ctrl/⌘ and a click adds it or takes it out. Two clicks keep
@@ -742,9 +929,13 @@ its own ink), and a workflow's wire (docs/WORKFLOWS.md, *Wires*).
   - and takes hold of it, a ring opening where it is pressed as it is
   held; a drag from there moves the selection where it holds anything with
   a place of its own (`selectionMoves`). Not with Ctrl/⌘, Shift or Alt.
-- Dragged, an arrow still bends and a wire's drag still moves the view,
-  selected or not: neither has a place of its own, each following what it
-  joins - and so the arrow keys move neither, selected alone. A mark
+- Dragged, not selected or selected alone, an arrow bends and a wire's drag
+  moves the view: neither has a place of its own, each following what it
+  joins - and so the arrow keys move neither, selected alone; nor an
+  orbital on an atom or a bond, nor a repeat unit's brackets. Selected with
+  anything that has a place, a drag of one moves the selection as a drag
+  from the rest of it does. An orbital by itself on the page is dragged and
+  moved by the arrow keys as a shape is (*Orbital lobes*, below). A mark
   selected is moved with the selection, by a drag of it or the arrow keys,
   and kept where it then stands; one whose atom moves with it goes along
   as it is.
@@ -757,7 +948,8 @@ its own ink), and a workflow's wire (docs/WORKFLOWS.md, *Wires*).
   selected back where the drawing puts it - nothing of the mark is
   deleted - as one undo step with the rest. Copy takes an arrow selected
   with the atoms it is drawn on; Cut takes the arrow alone, its atoms
-  left.
+  left, and with them their compound's number and any reaction arrow or "+"
+  that lies among them.
 - Selected, an arrow is shaded as all that is selected is and shows its
   handles; a mark is shaded behind its ink; a wire is in the colour of
   what is picked. A right-click selects the arrow or the wire alone, or
@@ -784,7 +976,13 @@ and a structure, a "+", an arrow or a PDF moved lines up with the steps' cards a
 sets' and conversations' frames near it - not with a frame it lies inside as the move
 begins, nor with a set drawn nowhere. The arrow keys move by their step, lined up with
 nothing (*Moving by the arrow keys*). An atom dragged alone
-snaps as before, to the drawing's lengths and angles, Shift held or not.
+snaps as before, to the drawing's lengths and angles, Shift held or not; the
+key that holds the guides off lets it go of them too, as it does a bond, a mark
+or an orbital moved alone: held, it goes where the pointer is, unless that is on
+an atom, and is back at its snap as the key is let go, eased each way, the
+pointer still or not (`moveDrag.keyFree`). One key for every move, whatever is
+moved. What is turned, drawn out or given another shape - an arrow's ends, a
+bond drawn, the turn handle - is let go of its steps by a pause (`FREE_MS`).
 An atom of a three-, four- or five-membered ring snaps only to the places one
 bond from both its neighbours in that ring - for a four- or five-membered ring
 the one outside the ring, never the one that dents it - so the ring comes back
@@ -794,6 +992,13 @@ too (an atom of two such rings goes where both are regular), never stretched;
 the preview springs to the place it is dropped at, and a pause still frees it
 (`utils/moveSnap`, `computeMoveSnap`). Other atoms, those of six-membered and
 larger rings among them, snap as before.
+An atom with one bond, to a metal, goes round the metal at the length that bond
+is drawn - as Clean-up lays a ligand, 1.4 bond lengths off, no farther, and one
+bond length at least (`reachAbout`) - never drawn in onto the metal's letters.
+The steps it goes round in leave out those inside a chelate's ring, between
+its two donors, where it would read as held by the chelate (`snapAngleAbout`):
+a Cl of [Co(en)2Cl2]+ goes on to the next place outside. Where rings are all
+round the metal, as in a porphyrin, it goes inside as before.
 
 **A bond dragged** (`utils/dragBond`; `bondMoveSnap` in `utils/moveSnap`). A
 bond not selected, dragged past a click's wobble (`MOV_PX`), moves by
@@ -858,8 +1063,8 @@ move whatever is selected on the page as a drag of it by that step would:
 one mover, `selectionMover` in `utils/dragSelection`, carries the same things
 for both - atoms and the atoms of a bond selected alone, arrows, pluses and
 words with what they belong to, pictures, text sheets, PDFs, slides, shapes,
-ink, molecules in 3D, workflow steps and sets, catalytic cycles, and
-conversations by their cards - so a frame and what it holds move as a drag
+ink, orbitals on no atom or bond, molecules in 3D, workflow steps and sets,
+catalytic cycles, and conversations by their cards - so a frame and what it holds move as a drag
 moves them. A conversation moves as a drag of its tab moves it: its frame
 with its card, what lies inside left where it is (docs/CONVERSATIONS.md,
 *Selected and moved with the rest*). As the move ends (the last arrow let
@@ -924,6 +1129,81 @@ first.
   "+" signs, words, shapes or cycles, on their own menu. Not where part of
   a structure is selected: lining up changes no drawing.
 
+**Front and back** (`utils/pageOrder`, `utils/frontBack`; drawn by
+`pageGl/levels`). Everything on the page lies over or under everything
+else in one order, whatever kind it is: words on a filled box, a structure
+on a highlight, one arrow over another.
+
+- *The order.* Each thing lies on a level, a whole number (`level` in the
+  document; none is 0), and on a level by its kind, from the back: PDFs,
+  texts' sheets, pictures, shapes, orbitals, a marker's writing, structures,
+  electron arrows and arrows between atoms, catalytic cycles, reaction arrows,
+  "+" signs, words, a pen's writing, molecules in 3D - and within its kind as
+  the document lists them. A page on which nothing was ever moved has
+  everything on level 0, and so has every file from before: it looks as it
+  did.
+- *Bring to front* puts what is chosen over everything else on the page,
+  *Send to back* under everything, several in the order they were in among
+  themselves; one undo step. The levels are then closed up: two that show
+  the same order as one are made one, so that a page keeps as few as it
+  needs, and shapes among themselves stay an order of their list.
+- *What goes together.* A structure lies on one level, all of it, and takes
+  along what is drawn on it: its labels, charges, highlights and fills, R, S,
+  E and Z, and its electron arrows and arrows between atoms, unless one of
+  those was moved itself. A repeat unit's or a group's brackets and what is
+  written at them lie with it too, and structures that one group stands
+  round lie as one, as molecules in 3D superposed do. Brackets put down as
+  a shape are a thing by themselves, the charge at their corner with them.
+  An orbital on an atom or a bond goes with its structure as well, under
+  it: brought to the front by itself it lies over it, as the near lobes
+  of a ring's orbitals do while the far ones lie under it. One free on the page
+  is a thing by itself; put on an atom or a bond it lies as that does. A
+  reaction arrow and its words are two things,
+  each moved by itself. A cut structure's parts stay where it was; two
+  joined are on the higher one's level. A copy pasted keeps the order among
+  what was copied.
+- *What is put down new* - drawn, typed, pasted, dropped, from Quick Add -
+  lies on the highest level of what it is put down on (`utils/newOnTop`), so
+  that nothing is put down out of sight.
+- *Where it is.* On the right-click menu, after *Line up*: a shape's always;
+  another kind's where it overlaps something, or is not where its kind lies
+  (`canReorder`), so that no menu has the two for nothing. On a selection's
+  menu they act on all that is selected, of every kind. Not on an atom's, a
+  bond's or a ring's, parts of one structure (*crossing* says which of two
+  bonds is in front); nor on a set's, a step's, a frame's, a slide's or a
+  conversation's: those are drawn round or beside the page's things, and
+  lie over them always.
+- *What is marked is never hidden.* What is selected or lit, handles, carets,
+  previews, guides, frames, cards and chips are drawn last, over every
+  level; the shade of what is selected looks as pale over what covers it as
+  it does under the ink. The light round a molecule in 3D is not yet: it
+  lies where the molecule does, its handles over every level.
+- *The pointer takes what is seen on top*: of what lies under it, what is on
+  the highest level, and there as ever. What that covers takes nothing; a
+  shape with no fill covers only where its line is.
+- *A structure something covers* says so in its one mark at its top right
+  (docs/WORKSPACE.md, *A thing's notice*; `utils/covered`), the grey ring:
+  "Part of this structure is covered", or "This structure is covered" where
+  nothing of it is left in sight - what is seen of it could be read as
+  another molecule. It is asked of what is drawn - lines, wedges, letters -
+  and not of the box round it. A filled shape covers what is within its
+  edge, a picture its whole frame, a PDF and a text their sheets; a shape
+  with no fill, a line, a film on a transparent background, and an orbital,
+  which is brought over bonds to be seen before them, cover nothing. The mark
+  goes as soon as nothing covers the structure any more. It is on the screen
+  only, in no picture and no print, and none is shown in a talk, where a part
+  may be kept back on purpose.
+- *A talk* draws the page in the same order, a step's coming and going
+  included; what turns into another thing goes over on the higher of the two
+  levels (docs/PRESENTING.md, *Steps*).
+- *Pictures, copies and prints* keep the order (docs/PRESENTING.md, *Shapes*):
+  SVG, PNG, PDF and EMF are written a level at a time from the back.
+- *How it is drawn.* With everything on one level, in one go, as before
+  there were levels. Else a level at a time, the depth cleared between
+  (`renderPage`): what is drawn for many structures at once - bonds, joins,
+  wedges, labels - is drawn once for each level that has any
+  (`components/OnEachLevel`).
+
 A press on a thing with Ctrl or ⌘, Shift, or the copy key held is a click or
 a drag as the pointer says: let go before it has gone a click's wobble
 (`MOV_PX`), it is the click it always was - Ctrl (⌘) adds or takes out, Shift
@@ -931,7 +1211,10 @@ on an atom or a bond selects the path, Option (Alt) on an atom draws a bond -
 and moved further, a drag: a copy with the copy key, else a move
 (`utils/pressKeys`, `utils/dragCopy`). The copy key counts all through the
 drag, as Shift does (the maintainer, 2026-12-14; until then it was read at
-the press alone). Pressed during a move that has gone the click's wobble, it
+the press alone). Pressed with the button down and nothing moved yet - at
+once, or on a thing held still - it is the press's: the drag is a copy's from
+its first move, for an atom, a bond, a "+" and words as for the rest
+(`copiesOnDrag`, read at the first move). Pressed during a move that has gone the click's wobble, it
 turns it into a copy at once: a copy of what a copy dragged from the press
 would take - what Copy takes of the selection the move carries - is put down
 under the pointer, selected, at the same offset, and what it is of glides
@@ -952,8 +1235,8 @@ still or not (`utils/dragSelection`). This holds for every drag that moves
 the selection: structures and parts of them, arrows, "+" signs and words
 with them, pictures, PDFs, text sheets, slides, shapes, ink, molecules in 3D
 selected with a drawing, steps and sets, catalytic cycles. A drag with a way
-of its own - an arrow or words alone, a molecule in 3D moved with what is
-selected - counts the keys the same: Shift and ⌘ (Alt) from the moment they
+of its own - an arrow or words alone, a projection's group selected whole -
+counts the keys the same: ⌘ (Alt), and Shift where it keeps a way, from the moment they
 are pressed or let go, and the copy key hands it over to a selection drag
 from as far as it had gone (`utils/dragCopy` `copyTakesOver`) - its own move
 taken back, what was pressed selected as a copy from the press would have
@@ -1042,7 +1325,8 @@ of the pointer starting over (Workspace/utils/spaceTwice) - opens Quick
 Add's own field for a SMILES or a name alone, without the row of icons,
 in the middle of the view (of what the column leaves seen), easing in as
 Quick Add does, its highlight whole round it as in Quick Add's own; what is
-typed is put down there - a group typed, a ring's size among them, on the
+typed is put down there, or into a scheme where the pointer is over one
+of its arrows (*A step put in*, below) - a group typed, a ring's size among them, on the
 atom or the bond selected or at the pointer (*A group typed in the field*,
 below). Only with the page having
 the keys: never with the caret in a field, words typed on the page, a
@@ -1055,13 +1339,23 @@ conversations' frames), however near. Only where it touches something
 does it go to the nearest free room, a bond's length clear, by the finder
 a conversation's frame and a file opened use (utils/freePlace
 `freeRoomFor`), and the view goes to it where it is not seen whole
-(`requestShow`). A conversation's frame is taken whole, the point asked
-inside it or not: never inside one, nor half - what lies inside it is what
-it may send, and goes in only by the chemist's own drag; so are a set's
+(`requestShow`). In a conversation's frame it goes only where the
+chemist's own pointer was in it: where Quick Add was double-clicked open
+there, or, from Space's field, where the pointer and the place it goes to
+both lie in it, or where the words it is drawn of lie in it (*Draw as
+structure*) - what lies inside may be sent to the conversation's model
+(CONVERSATIONS.md, *The frame is its scope*, which says what else goes in
+so, and where in the frame). Any other time the frame is taken whole, the
+point asked inside it or not: never inside one, nor half. So are a set's
 frame, steps' cards and renders under way. A slide is not a thing, nor a
 shape (a rectangle or an ellipse drawn round things or under them): only
 what stands on or in them is taken, and a structure asked for there is put
-there. Near a catalytic cycle's line it is put on the line first, as before.
+there. So with a catalytic cycle's circle; near its line it is put on the
+line first, as before. What comes by itself keeps clear of the whole circle
+(`cycleRooms`), as of anything else: a file opened, a set, a step's results
+and its card. Not of one the person put it in, or one that what it is made
+of stands on: files dropped there, a molecule in 3D made of a structure on
+the line, molecules taken apart there.
 
 **A ring by its size** (the maintainer). A group is typed by its
 abbreviation; a ring's size has none, so it is typed as a number. In
@@ -1085,18 +1379,76 @@ atom labelled 8 is no ring.
   bay, on round the rings there. Where they crowd both sides alike - a bond
   of a zigzag chain, a bond alone - the side whose corners come least near
   what is drawn; where that is alike too, the side the pointer is on, else
-  the upper one. A corner that comes within 0.3 of a bond of a drawn atom is
-  that atom, and a bond drawn already is not drawn again: a third ring fused
-  in a bay closes on the second (phenalene's thirteen carbons).
+  the upper one. The middle bond of a bay is crowded alike by the rings
+  there on both its sides, one of them the inside of the ring it is in: the
+  ring goes outside, into the bay, unless there is clearly more room inside,
+  as in a macrocycle. The ring goes on that bond's own structure and on no
+  other. A side is free where no corner comes within 0.3 of a bond of an
+  atom of that structure, and a free side is taken before one that is not.
+  Where neither is free, the ring closes on the atoms that stand at its
+  corners, and a bond drawn already is not drawn again: a third ring fused
+  in a bay closes on the second (phenalene's thirteen carbons), a ring on
+  the bond of phenanthrene's bay brings two atoms (4,5-dihydropyrene), and
+  the last of kekulene's twelve rings closes on both its neighbours. The
+  side inside a ring the bond is in is never the one gone over to.
+- **It never closes on another molecule**, which would make one compound of
+  two. Where an atom of another stands at a corner, that side is not taken:
+  the ring goes to the other where that would do as well, and where it would
+  not, nothing is drawn and the field says *there is no free place for it
+  here*. So what the ring makes of a structure does not depend on what
+  stands beside it. (An atom led onto another by hand is bonded to it, as
+  before: that is asked for.)
 - **With an atom selected, Space twice, the number, Enter: the ring is
   joined to that atom** - a cyclo-n-yl - by a new bond, a bond long, where
   a bond out of the atom goes where there is room: out of a
   ring's atom, on the bisector of the widest room its rings leave
   (utils/ringsByHand `roomOutsideRings`, as a double-click draws one); out
-  of any other, on the bisector of the widest gap between its bonds -
-  straight on from a lone bond, up at 30 degrees from an atom alone. The
+  of an end atom, at 120 degrees from its one bond, as a bond drawn on from
+  it goes, on the side with room - a chain goes on in its zigzag; where both
+  sides are alike, the higher (`endWays`); out of any other, on the bisector
+  of the widest gap between its bonds, up at 30 degrees from an atom alone.
+  Never straight on from an end atom, nor within 15 degrees of it, however
+  crowded the place: the atom between the two bonds would not be seen, and
+  PhCH2CH2CF3 would read as PhCH2CF3. Straight on only where the atom is
+  drawn straight through: the end of a triple bond (an alkyne, a nitrile's
+  N+), and a metal ligands are drawn round (gold, mercury, palladium), as
+  Clean-up draws them - an allene's end is no such atom. The
   ring, regular, every side a bond long, hangs from the new bond's end,
-  straight on along it.
+  straight on along it. It is joined there and nowhere else: it closes on no
+  atom drawn, of another molecule or of the same one bent round to it. Where
+  it would come nearer than half a bond to what is drawn, or cross it, the
+  new bond is turned, 5 degrees at a time, no further than clears it
+  (`waysOut`; an end atom's goes to its other side before it is turned) -
+  first in that gap, to within 45 degrees of the bonds beside
+  it, then in the atom's others. Where nothing clears it, it goes where it is
+  freest; where it would lie on an atom drawn whichever way it went, it is
+  not drawn: *there is no free place for it here*.
+- **The same number offers a second ring there, with the atom itself in
+  it**, under the first, taken with the down arrow or a click (the
+  maintainer; Enter alone draws the first, as ever). It is named by what it
+  makes: *Spiro ring of 5* where the atom is in a ring already, *Ring of 5
+  with this atom* where it is in none, as on a chain (utils/grow
+  `inRingAlready`). The atom gets two new bonds and is one of the ring's corners, so a five adds four
+  carbons: on cyclohexane, spiro[4.5]decane; on a chain's CH2, a ring that
+  carbon is then in. It can be typed too, *spiro 5*, wherever the atom is,
+  and is then the one thing offered, under the same name. The ring is
+  regular, every side a bond long, its middle on
+  the middle of the room a bond out of the atom goes into, so its two bonds
+  leave even angles on either side (utils/ringBySize `ringThroughAtom`).
+  Where it would come within half a bond of what is drawn, it is turned
+  about the atom, by steps of 5 degrees and no further than clears it; then
+  it is tried in the atom's other rooms, and else goes where it is freest.
+  It never closes on an atom drawn already, as a ring fused does: that
+  would be another compound. Where it would lie on what is drawn wherever
+  it went, it says *there is no free place for it here*.
+- **It needs room for two bonds**, by the hydrogens the atom has: a CH2, a
+  CH3, an NH2, an N+ or a P+ of two bonds, an SiH2 have it; a ring's carbon
+  with a substituent, a piperidine's N, an ether's O have not. A neutral N
+  is not made a cation for it: put the charge on first. Where the atom has
+  room for one bond alone, the first ring is offered by itself and drawn
+  with Enter as ever, and under it stands why the second is not: *Spiro
+  ring of 5 · C has no room for two more bonds* (`fieldReadings`'
+  `beside`).
 - **An atom with no room for the bond is refused**: a carbon of four
   bonds, an O of two, a label for a group already bonded (`joinRefused`,
   by the hydrogens its bonds leave it - none left, no bond more). The ring
@@ -1125,8 +1477,9 @@ atom labelled 8 is no ring.
   bond, *cyclooctyl · C8H15* with an atom, the ring then a group joined by a
   bond of its own - IUPAC's names, cyclopropane to cycloicosane (undec- for
   eleven, icos- for twenty). Fused on a bond, it still says the ring's own
-  name and formula, not what the drawing becomes. Nothing is shown on the
-  page before Enter, as nothing is for a SMILES or a label (the
+  name and formula, not what the drawing becomes; a ring with the atom in it
+  is said by its size alone, as that atom is the drawing's. Nothing is shown
+  on the page before Enter, as nothing is for a SMILES or a label (the
   maintainer): the ring comes with Enter.
 - Any other text is read as before: a number out of range, a SMILES that
   begins with a digit (*8C*), a name. Digits of either width are read alike,
@@ -1135,6 +1488,12 @@ atom labelled 8 is no ring.
   double-click was: named the same, nothing shown before Enter, and drawn
   by the same code (utils/quickAddSmiles `groupTyped`), however Quick Add
   was opened.
+
+**A part of a PDB entry typed in the field.** With a PDB entry on the page
+the same field takes a residue, a chain or a ligand of it by its name or its
+number - HIS 57, chain B, HEM - and Enter selects it: docs/WORKSPACE.md,
+*Selecting in an entry*, which also says when such a name comes before a
+structure's.
 
 **A group typed in the field** (the maintainer's rule). What a ring's size
 does, any group does: typed in Quick Add's field, it goes on what is
@@ -1162,7 +1521,16 @@ It is drawn out, its atoms and bonds, never left as a label (document
 - **With an atom selected, the group is joined to that atom** by a new
   single bond from the atom the group is attached by - the "*"'s neighbour,
   a label's first atom - the bond going where a ring's would
-  (utils/ringBySize `bondOutOf`), the group laid out from it, straight on.
+  (utils/ringBySize `bondOutOf`: 120 degrees from an end atom's one bond),
+  the group laid out on from it. On the end of a chain the group's own chain
+  goes on in the zigzag, at the right end as at the left, up or down
+  (utils/zigzag `onInZigzag`): an OMe's methyl, a CO2Me's O with its methyl
+  rather than its =O, an acetyl's methyl; where it was laid out the other
+  way it is turned over about the new bond, its configuration as it was. A
+  CF3, an NMe2 or a ring has no one chain and is as it is laid out.
+  Where an atom of the group would then lie on one drawn, and so read as
+  bonded to it, the bond is turned as a ring's is, the least that lays none
+  so.
   It is named by its name and its formula, the attachment not counted as a
   hydrogen: *phenyl · C6H5*, *methoxy · CH3O*, *SMILES · C2H3O*. A text
   that reads as a molecule too - CN, cyano and the SMILES of methylamine;
@@ -1174,7 +1542,10 @@ It is drawn out, its atoms and bonds, never left as a label (document
 - **With nothing selected, the group is put down at the pointer** as the
   molecule it makes with a hydrogen where it would be attached: Ph is
   benzene, *Ph · C6H6*; OMe methanol; *\*C(=O)C* acetaldehyde - laid out,
-  never over what is on the page, and selected, as a SMILES drawn is. A
+  never over what is on the page, and selected, as a SMILES drawn is. One
+  whose short name alone means another compound is that one, by its name:
+  TMS is tetramethylsilane, the reference of an NMR spectrum
+  (*tetramethylsilane · C4H12Si*); TES, TBS and TIPS are the silanes. A
   text that reads as a molecule too - a SMILES, CN; a name, DMF - is that
   molecule there, and an element's symbol alone is read as a SMILES, as
   before.
@@ -1187,12 +1558,119 @@ It is drawn out, its atoms and bonds, never left as a label (document
   nothing to press, says what was read and why it cannot go - an atom with
   no room, *methoxy · C has no room for another bond*; a group that is no
   ring on a bond; a SMILES with a "*" that cannot be read,
-  *SMILES · The SMILES cannot be read: ...*. Enter then draws nothing, no
+  *SMILES · The SMILES cannot be read: ...* - not a complex's formula with
+  Cp* in it, which is the compound, or says what of it is not read
+  (*Quick Add*). Enter then draws nothing, no
   name is looked up for it, and the field stays to be typed again.
 - Nothing is said after it is drawn: the group drawn is what it did.
 - A group drawn out by the field is the same atoms and bonds as one drawn
   by hand: a Clean-up afterwards may write a protecting group among them
   (Boc, TBS) by its label, as it does one drawn by hand.
+
+**Symbols of residues** (the maintainer's rule; lib/chem/residueTable, the
+one table of them). The symbol of an amino acid, a nucleoside, a nucleotide
+or a sugar is read as the compound it names, in the field and on an atom: the
+twenty amino acids, Sec, Pyl and those met beside them (Aib, Orn, Hyp, MeAla),
+Ado to Urd and dA to dT, AMP to dTTP, Glc to Neu5Ac. The symbols are those of
+the recommendations - amino acids and peptides (IUPAC-IUB, 1983; Pure Appl.
+Chem. 1984, 56, 595-624), nucleic acids (IUPAC-IUB, 1970; Pure Appl. Chem.
+1974, 40, 277-290), carbohydrates (IUPAC-IUBMB, 1996; Pure Appl. Chem. 1996,
+68, 1919-2008) -, the structures Meno's own, each held to its formula and to
+R or S at every centre.
+
+- *The symbol comes first.* In its very letters, or all in small ones, it is
+  read before what its letters put together would be: Cys and cys are
+  cysteine, CyS stays SCy; Pro is proline, PrO OPr. The field offers the other
+  reading after it. Two in small letters are the group first, typed so as meo
+  and eto are: pro is OPr and ado OAd, the residue offered after it, and read
+  on an empty place. The chemist's own abbreviation of the same letters comes
+  before both, and so does what is no label put together: C is a methyl or
+  methane first, cytidine after it; AG is silver.
+- *Alone it is the free compound*, neutral. An amino acid is L, a sugar D but
+  Fuc, Rha, Ara and IdoA, and D- or L- before it says the other hand; none is
+  read before one with no centre (D-Gly). A sugar is drawn in its ring of six,
+  as its name says, its anomeric centre not stated.
+- *A hyphen is its bond.* -Cys is bonded by its N, Cys- by its C=O; -dA by its
+  5'-O, dA- by its 3'-O; Glc- by its C-1. On an atom the field offers both
+  sides of a bare symbol, by its N first, each joined there on Enter. A label
+  typed on an atom, a list of R groups and a conversation offer nothing to
+  choose from, so there Cys is not taken for either: Meno says it may be -Cys
+  or Cys- (*Labels typed in place*, rule 3). Typed over an atom, "-" is the
+  charge key; with such a symbol typed straight after it on the same atom, it
+  was the symbol's hyphen - "-", C, y, s is -Cys, with no charge, and one undo
+  takes back both; so too where another hyphen follows the symbol, whether
+  the whole is read or stays as words (-Phe-OMe, -Phe-Ala). One bonded one way only is that
+  group: Glc, MePro. Two are not: Xyl, also written for xylyl, is the sugar's
+  group only as Xyl-; and Rib, Ara and Fru, whose ring where they are bonded
+  is not said, are read as compounds alone.
+- *An amino acid's other end* may be written after it where it is bonded by its
+  N: -Phe-OMe is its methyl ester, -Ala-NH2 its amide, -D-Phe-OBn the other
+  hand's benzyl ester; any group Meno reads that is bonded by an O, an N or an
+  S, and OH (`residueParts`, `residueEnded`). -Phe-Me and -Phe-NO2 are not
+  read. Its figures are set as that group's own are.
+- *One of two is not chosen*: Asx is said to be Asp or Asn, Glx Glu or Gln,
+  Nal 1-Nal or 2-Nal. Xaa is nothing.
+- Drawn as a label it is one word, its figures no counts and its hyphen no
+  charge, and it is never turned round.
+- A line of them is a peptide, in the field (*A line of residues*, below). On
+  an atom's label it is words.
+
+**A line of residues** (the maintainer's rule; lib/chem/peptideLine, read
+through chem/resolve as every text typed is). A peptide typed in the field is
+put down as its structure: H-Ala-Gly-OH, Boc-Ser(tBu)-D-Phe-OMe,
+cyclo(Ala-Gly). It is one of the field's rows, by the line with both its ends
+and its formula (a long one as *Peptide of 30 residues*), and on Enter is put
+down from its SMILES through the door a SMILES typed goes through: laid out as
+Clean-up lays it, so that Clean-up after it moves nothing; one step to undo.
+
+- *From the N end to the C end.* An end not written is H at the N and OH at the
+  C=O. At the N end may stand any group Meno reads that is not bonded by an O or
+  an amine's N (Boc, Fmoc, Z, Ac), at the C end one bonded by an O, an N or an S
+  (OMe, NH2, OPfp). NH2-Ala-OH is refused: the free N is H-.
+- *A residue* is a symbol of the table, L but where D- is written, with Me
+  before it for a methyl on its N. In brackets after it stands a group on its
+  side chain: in place of an H on Ser, Thr, Tyr, Hyp, Hse, Cys, Hcy, Pen, Sec,
+  Lys, Orn, Dab, Dap, Asn, Gln, Arg (its NH2), His (its N-tau) and Trp (the
+  ring's N), and in place of the OH on Asp and Glu, so written with its O:
+  Asp(OtBu). The places are the table's (`Residue.smiles`).
+- *A line in the brackets* is bonded by its N on Asp and Glu and by its C=O on
+  the others: glutathione is H-Glu(Cys-Gly-OH)-OH.
+- *cyclo( )* joins the last C=O to the first N; it has no ends, and two residues
+  or more. cyclo(-Ala-Gly-), with the hyphens of that bond, is the same.
+- *Never a guess.* A symbol that is not known refuses the whole line and is
+  named under the field; so is D- on glycine or Aib, and Asx, Glx and Xaa, which
+  say no one compound. Enter then draws nothing. The text may still be looked up
+  as a name where a plugin does that: Glu-urea-Lys is one. A word with small
+  letters that spell a residue (pro-drug) is no line.
+- *In one-letter symbols* (the twenty of the genetic code, two capitals or
+  more) a line comes after whatever else the text is - a SMILES, a group, a
+  reagent, a nucleotide - and first only where it is nothing else: CCCC is
+  butane, then four cysteines; GGGG is tetraglycine; HEM is haem b
+  first, FAD, FMN, NAD, PLP and SAM each the cofactor, as ATP is
+  (lib/chem/reagents; TPP, which three compounds are called, is none); TIPS is the silyl group
+  first. Where a plugin looks names up, that row is the one chosen at first
+  beside such a line alone: EDTA, DTT and TNT are names to nearly all who type
+  them, and the line is a click or an arrow key away (`fieldRows` `first`).
+  Beside a SMILES it is offered from four letters on, so that no row
+  comes and goes at the CC every SMILES begins with.
+- *Copied out of a PDF*, a line's hyphens are often others: the hyphen U+2010,
+  the one no line breaks at, the figure dash, the en dash and the minus are
+  each read as "-" (`hyphened`), in a line and in a residue's group
+  (-Phe-OMe).
+- *With its acid* (lib/chem/peptideSalt), before the line or after it with a dot
+  between them, or after it with a space - HCl.H-Phe-OMe, H-Phe-OMe·HCl,
+  H-Lys-OMe·2HCl, H-Phe-OMe TFA (salt) -, it is their salt: an ammonium, an
+  imidazolium or a guanidinium, and the anions beside it. The acids are HCl,
+  HBr, TFA, AcOH, TsOH and MsOH. Written with fewer of the acid than it has N
+  that take one up (H-Lys-OH·HCl), which N does is not said, and the acid
+  stands beside it whole; with more, or with no such N (Boc-Ala-OH·HCl), it is
+  refused, and why is said.
+- *Pasted alone* a line is words, one in one-letter symbols too (RGD, GGGG)
+  where it is nothing else; *Draw as structure* on their menu draws it. One with a
+  single letter in it that is no atom's (CCQ) is a SMILES with a slip in it.
+- A hyphen after the last residue, while the line is typed, is passed over. A
+  line is put down on its own, never joined to the atom the field is aimed at.
+  An S-S bond is drawn between the two S after it is put down.
 
 **A template's name typed in the field** (quickAddSmiles `fieldReadings`,
 utils/quickAddSmiles `templateTyped`, `putDownTemplate`; what a template is:
@@ -1207,6 +1685,9 @@ or beside what is there, selected, as one undo step.
   template named "ph" never stands before phenyl: Ph is a group by its
   capitals. Nothing else read, it is offered in any capitals. A letter of
   the other width, from an input method, is the same letter.
+- Before a common compound of that name (docs/CTFILE.md, *Common compounds*)
+  it comes in any capitals: "cholesterol" is the chemist's Cholesterol, then
+  Meno's.
 - With an atom or a bond selected, or under the pointer, it is put down on
   its own too, as a molecule's name typed there is, and nothing is refused:
   a template says nowhere which of its atoms would be joined.
@@ -1238,8 +1719,10 @@ small mark at its corner, each opening a row of its own below the first,
 with no heading (the maintainer, 2026-10-29, layout A): *Scheme* - a "+",
 an electron-pushing arrow (from the first atom or bond pressed,
 *Electron-pushing arrows* below), an arrow between atoms (from the first
-atom pressed, *Arrows between atoms* below), a catalytic cycle, a slide of what
-is seen (docs/PRESENTING.md) and a print frame, A4 standing (docs/PRESENTING.md, *Print frames*) - *Projections* - the chair (below) - and *Marks on the page* - a rectangle, an
+atom pressed, *Arrows between atoms* below), a table (*A table* below), a
+catalytic cycle, an orbital
+(its icon opens a row of the kinds, *Orbital lobes* below), a slide of what
+is seen (docs/PRESENTING.md) and a print frame, A4 standing, or a journal's column (docs/PRESENTING.md, *Print frames*) - *Projections* - the chair (below) - and *Marks on the page* - a rectangle, an
 ellipse and a line, each drawn from where the double-click was by a drag
 from its icon, or traced with the button up until a click
 (docs/PRESENTING.md, *Shapes*), and *Pen*, its card opened, to write by
@@ -1283,7 +1766,25 @@ a SMILES"), an atom with more bonds than it can take (which, with its
 charge: "its 1st atom, O-, has 3 bonds, more than it can take"), an
 aromatic atom in no ring, an aromatic ring that cannot alternate, a mark
 on an atom that keeps no configuration ("an N of three neighbours keeps no
-configuration of its own"). Where Meno's engine cannot lay out a SMILES
+configuration of its own"). A text that is a name with a slip in it more
+than a SMILES with one ("benzaldehide", "4-nitrobenzaldehide":
+`utils/readsAsName`) is said to be no name Meno has - "Meno has no compound
+by the name “benzaldehide”." - and nothing in it is selected. Nor is a
+complex's formula a SMILES with a slip in it: its parts are read in any
+order - [Cp*RhCl2]2, [RhCp*Cl2]2, [RhCl2Cp*]2 -, the star of Cp* being no
+place to join a group at, and of one that is not read the field says which
+part is not ("Meno does not read “Xq” in this formula."), or, where each part is, that it has no compound of them together
+(`lib/chem/formulaNotRead`). A formula is told by a metal with more than
+itself round it, written with counts or in brackets, no bond of a SMILES nor
+an atom in brackets of its own in it. Each is said the same when
+pasted on the page, after "Paste failed:" (`chem/fromClipboard`), but a name
+the dictionary has, which is drawn, or set as words (*Copy, cut and paste*),
+and one that is a word of a scheme's conditions - reflux, overnight, then,
+workup, work-up -, which is set as words (`lib/chem/conditionWords`, the one
+list of them): more than
+half of its letters are in words, in which some letter is no atom's, and it
+has nothing that only a SMILES is written with, as "=" or an atom in
+brackets. CCQ is a SMILES with a slip. Where Meno's engine cannot lay out a SMILES
 its reader reads, it is drawn as the plugin that reads SMILES draws it,
 said "Drawn as it came", only where that plugin is at hand already; with
 none, "It could not be laid out." is said under the field. Where a plugin,
@@ -1308,14 +1809,37 @@ reader's words. A molecule the dictionary has - a
 reagent, a formula read by rule, a ligand bound only by pairs it lends:
 DMF, Et3N, PdCl2, THF, typed as written or in small letters (dmf,
 et3n), as a label is given its case on the canvas; a formula in capitals
-(ET3N) is not, its elements' case being what it says - is drawn from the
+(ET3N) is not, its elements' case being what it says; or a compound by its
+name, in any case (`lib/chem/compoundNames`: water, ether, Acetic acid,
+tetrahydrofuran, which is THF; the plain alkanes, methane to icosane; and
+the common compounds of docs/CTFILE.md, oleic acid, menthol, caffeine); or a small molecule whose formula is a
+group, or nothing, on an atom - CO2, SO2, SO3, CO, NO, NO2, N2O, N2, O2,
+CS2, N2H4, NH2OH, and NH2NH2, H2NNH2, H2NOH (`lib/chem/labelOnBonds` `moleculeAlone`), in small letters too where a digit
+says that it is a formula - is drawn from the
 dictionary, as the canvas draws its label out, with no plugin asked; its
 name - or, for a formula, its label - and formula are said under the
-field as it is typed (a label that is the formula itself, PdCl2, once). Where the text is that and a SMILES too - NBS,
-BrCN - both are offered there, the SMILES first (the field is for
-SMILES), and Enter draws the one chosen, by a
+field as it is typed (a label that is the formula itself, PdCl2, once). Where the text is that and a SMILES too, both are offered there, the compound
+first where chemists write it so (`lib/chem/compoundNames`
+`writtenForCompound`): CO and NO, the gases, before methanol and
+hydroxylamine; NBS, NCS, NIS, PCC, BOP, BOP-Cl and CBS, which the dictionary
+has; a cyanogen halide and two halogens (BrCN, ICl). NOCl, NOBr and NOF are
+the nitrosyl halides alone, the SMILES of their letters not offered
+(`lib/chem/labelOnBonds` `formulaAlone`). Any other formula
+read by rule comes after the SMILES (ClOI). Enter draws the one chosen, by a
 click or the up and down arrows; never one of them without the other
-shown. A SMILES alone is drawn as before, nothing said under it. An
+shown. A SMILES alone is drawn as before, nothing said under it. A word -
+letters alone, small but for the first - is never read as elements and
+groups in a row: nearly every word can be cut so, water into W, At and Er.
+It is a formula only where chemists write that one in small letters
+(`wordNoFormula`: nacl, naoh, meoh, tbscl; NACL and MEOH too), or it is a name
+or a label the dictionary or the chemist has; nor is it a group put down on
+its own (no, bath), though on an atom "no" is NO as a label typed there is
+(*Labels read as they are meant*, rule 8, says which words are none there).
+Letters typed as a formula is written are that formula. Of a text that is
+plainly no SMILES - rt, 10%, 80 - typed for an atom or a bond, no fault of
+a SMILES is said, but that no compound is named so
+(`utils/looksLikeSmiles` `plainlyNoSmiles`); at a point or over an arrow it
+is set as words (*Words typed in the field*, below). An
 aromatic SMILES that cannot be given single and double bonds as written
 is refused wherever it is typed, never read by adding an H nobody wrote:
 c1cccc1 (cyclopentadiene's ring written aromatic), c1ccnc1 (pyrrole
@@ -1347,6 +1871,81 @@ urea. Between two of one element - an amidine's two N - Meno draws one
 form, the same however it is written, with no claim of which is the
 more stable.
 
+**Words typed in the field** (`utils/wordsTyped`) are set on the page from
+it, as text there or as an arrow's, in one step to undo, and selected: the
+field, and what it reads a text as, are the same.
+
+- *Over an arrow* - the one selected alone, or, with nothing selected and
+  no atom or bond under the pointer, the one the pointer is on, read as the
+  field opens (`arrowAimed`, `quickAdd.arrow`), or the one double-clicked,
+  where Quick Add opens as it does on empty space (`clickedOn`,
+  components/Arrows2D) - any text is that arrow's
+  words, offered as *Text over the arrow*: "(5 mol%), 80 C", which nothing
+  else is, alone; and before what else a text is, K2CO3, THF, DMF or
+  toluene, whose structure is the row under it, taken with the down arrow
+  or a click, for over an arrow a reagent's words are words. After it stand
+  only the words of a text that is a SMILES and nothing else, which is a
+  step put in there (*A step put in*, below), and of a template's, an
+  orbital's or a chain's name.
+- They go over the arrow, or its longest stretch, beyond the words there,
+  on the side up the page, an upright arrow's left (`justOver`,
+  `captionPlace`), and are that arrow's from then on as words put down by
+  it are: one drag, cut or delete of them alone takes them alone.
+- *Of several heads* they go by the line of one (`headAimed`): the head on
+  whose own line the pointer is; with the pointer elsewhere, the head
+  whose line was clicked last (`clickedHead`); and by the shaft, where that
+  was pointed at or clicked, or no line of the arrow has been since its
+  heads were added to or one taken away. The lines are those seen, drawn
+  out for the words there (*An arrow is drawn as long as its words*). It is
+  one rule for all that puts words by an arrow: Space twice, the arrow
+  double-clicked, *Add text*, words pasted with the pointer on it
+  (`pastedOver`), and words dropped by it, dragged on the page or out of a
+  PDF (`placeBy`), which go by the line they are let go nearest, over it or
+  under it.
+- *At a point* only a text that is plainly no structure is offered so, as
+  *Text*: a condition's word (`lib/chem/conditionWords`), an amount - 10%,
+  80 C, 5 mol% -, or several of these, and reagents the dictionary has
+  among them, set apart by spaces or commas (`plainlyWords`); and a group's
+  ion, with its counterion or without - NMe3+, N2+, NMe3+ Cl- (`ionOfGroup`) -,
+  whose atom at the bond would have an electron unpaired nobody wrote. Another
+  group typed there is drawn whole, an H where its bond was: Ph benzene, TES
+  triethylsilane - but TMS tetramethylsilane, which it means alone, there
+  and as an atom's own label with no bond (`utils/grow` `groupRead`,
+  lib/chem/labelOnBonds `nameAlone`). TIS is triisopropylsilane first and
+  the peptide of those letters after it; TiS, a metal's formula as it is
+  written, is no name in other letters. A name with a
+  slip in it, and a SMILES with one, are said to be so, as ever.
+- Written as words typed on the page are (Settings, *Write words on the
+  page as they are meant*): 60dc is 60 °C.
+- *Add text*, on the arrow's own menu under *Add a head* and *Add a
+  reaction step*, opens the caret over it.
+- **Typed with the arrow chosen** (the maintainer, 2026-12-27; `begunOver`),
+  as a letter typed with an atom chosen is its label: with one reaction
+  arrow chosen and nothing else, a letter, a digit or a sign opens the words
+  *Add text* opens, what was typed in them already, and they are written on,
+  kept and let go as those are. New words, then, beyond any the arrow has on
+  that side, never on them nor on in them (`captionPlace`); of several
+  heads, by the rule above, the pointer's place read as the key is pressed.
+  Begun past the canvas's edge, the view eases to their caret, as for a
+  label. The key is heard where a label's is (`LabelTyping2D`), and read as
+  a label's is with an input method on, by the key pressed (`wordsKey`): R
+  is r, a capital with Shift, and a digit or a sign that has a key of its
+  own is that; one typed with Shift is what the input method gives, and
+  where it says nothing, nothing. A sign typed with Option on a Mac, or
+  with AltGr, begins them as any other: by what the key gives, an input
+  method on or not. A label takes its first key by the same rule
+  (`mayWrite`), a letter alone.
+  Keys with a meaning of their own keep it: Space, twice for the field;
+  Delete, Enter, Escape and the arrow keys; every key with Ctrl, ⌘ or, but
+  on a Mac, Alt;
+  with the pointer on an atom, a letter, which is that atom's label, and
+  + and -, its charge; with it on an atom or a bond, 1, 2 and 3 (*Bond
+  keys*). A key held down begins words once. Nothing is begun with
+  more than the arrow chosen, nor over a dipole arrow, which is drawn by a
+  molecule, an electron-pushing arrow or one between atoms; nor with a
+  field or Quick Add open, the pen in hand, a gesture under way, or in a
+  talk, whose keys are its own. A menu open shuts, as for a label.
+
 **The hydrogens an atom carries that are not drawn** are counted by the
 lowest valence its element takes at or above its bonds to non-metals, as
 connection tables and SMILES count them: P 3 or 5; S and Se 2, 4 or 6;
@@ -1362,6 +1961,73 @@ the file - a plugin asked for the structure's SMILES, a program it is
 opened in - lifts it by a rule of its own (lib/chem/molWriter
 `metalBoundValences`). In 3D, where its hydrogens are all atoms, its
 valence is its bonds.
+**A ring, a chain or an alkene bound to a metal face-on** has the
+hydrogens of the ligand it is, however it is drawn
+(lib/chem/perception/faceOn): ferrocene is C10H10Fe drawn with a line
+from the iron to each of the ten carbons, solid or dashed, its rings with
+their double bonds, with single bonds alone or as the ions, and drawn with
+one line to each ring's centre. The metal is bound to the ligand's
+electrons, not to each atom: a line to an atom with a double bond, a
+charge or an unpaired electron of its own takes nothing of that atom's
+valence, and an atom with none - the fifth carbon of a cyclopentadienyl,
+an allyl's end - shares one electron with the metal, once, however many
+metals the ring is on. A boron has none to share, all three of its
+electrons in its bonds: a borole's B-H on an iron keeps its hydrogen. The
+N, P, As or Sb of a five-membered ring bound by all five of its atoms - a
+pyrrolyl, a phospholyl, an arsolyl, an imidazolyl, the ring of an indolyl
+or a carbazolyl - has no hydrogen however the bond is drawn, its third
+bond the metal's: azaferrocene is C9H9FeN by lines, dashes, arrows or a
+bond to the ring's centre. A pyrrole keeps its N-H where the drawing says
+so: its H drawn, NH typed, or bound by its four carbons alone. One with
+three bonds already, N-methylpyrrole's, gives its pair and has no bond too
+many. In a ring of another size (1H-azepine) the drawing does not say
+which: a plain line to the N is its third bond, a bond to the centre or a
+lent line leaves it its hydrogen, kept where Clean-up makes one of the
+other (chem/eta `valencesKept`), and *Check structures* says that it is
+open. The metal is any metal: magnesocene and cyclopentadienylthallium are
+read as ferrocene is. Read so:
+- three or more atoms joined to one another, each with a single line to
+  the same metal. An aryl, an alkyl and a cyclopropyl have one line and a
+  metallacycle's two ends are not joined: these keep the hydrogens their
+  bonds leave them;
+- the two carbons of a C#C, and those of a C=C on a transition metal where
+  the drawing says that it is an alkene. By its valences a C=C with two
+  plain lines is the complex of an alkyne, a cyclohexyne or a benzyne, and
+  stays as it is drawn on every metal: (Ph3P)2Pt(PhCCPh) has no hydrogen
+  on the two carbons. It is an alkene where its lines are dative or dashed;
+  where a hydrogen drawn, typed (CH) or stated on a carbon of it is one
+  more than an alkyne's complex leaves it; where its two groups lie on
+  opposite sides of it (trans-stilbene, dimethyl fumarate) or a wedge or a
+  hash starts at one of its carbons; where a carbon of it has two groups,
+  or neither has any (ethylene, Zeise's anion); or where its ligand is
+  bound to that metal face-on elsewhere too, by a second C=C
+  (cycloocta-1,5-diene, norbornadiene) or by three atoms or more. Clean-up
+  keeps the hydrogens it had, its carbons stating their valence where the
+  groups are put on other sides (chem/eta `alkenesKept`). One line to the
+  middle of the C=C is the alkene's as well. On two metals, with both
+  carbons on both, it is an alkyne across them, each carbon with one bond
+  to the two together (Co2(CO)6(HCCH) has its two hydrogens); with one
+  carbon on the other metal as well, a vinyl (mu-CH=CH2). *Check structures* says that a
+  C=C was read as an alkyne complex where it may have been meant for an
+  alkene, and how that is drawn. Two carbons joined by a single bond are a
+  metallacyclopropane's, their hydrogens as drawn.
+So a ring's carbon with its line to the metal has room for one group more
+(a ring joined to it, *Chain from here*), and one with its group is not
+ringed for a bond too many. A valence a file or a SMILES states counts the
+bonds as they are drawn, such a line one: a [CH] of five bonds keeps its
+one hydrogen, and an iron's valence of ten its ten lines; a pair a carbon
+lends a metal, by a dative or a dashed line, counts none there.
+A MOL file Meno writes says these hydrogens to a reader that knows nothing
+of the rule and takes each line for a bond (lib/chem/molWriter
+`statedValences`): where that reader's own count would give another
+number, the atom states its valence - three on a carbene's carbon with a
+plain line to a silver and four on the phosphorus of Me3P-BH3, each read
+with a hydrogen otherwise (*A pair lent by a plain line*, below); five on a
+ferrocene's carbon with its double bond, its line and its hydrogen, which
+reads as a carbon with no hydrogen otherwise (C10H2Fe), and three on the
+fifth carbon of a ring bound by one line to its centre, which reads as a CH2
+(C10H12Fe). A charge, an unpaired electron and a valence already stated are
+written as they are.
 A dative bond, drawn as an arrow from the atom that lends its pair,
 takes none of the donor's valence, and two of the valence of the atom it
 points into - unless that atom has an empty place for the pair: B, Al,
@@ -1370,6 +2036,66 @@ Ga, In, or a metal donors coordinate (lib/chem/perception/hydrogens
 as Me3N⁺–O⁻ has none, and Me3P→S with an S; H3N→BH3 keeps all six
 hydrogens, and a Pt keeps its ammines' three each. A carbon at either end
 - a carbene's, CO's, an ylide's Ph3P→CH2 - takes two, as before.
+**A pair lent by a plain line** counts as the arrow would, where the
+drawing says that the line is one (lib/chem/perception/plainPair, the one
+rule that the hydrogens, the labels, the files and the mark for too many
+bonds ask):
+- a ring's carbene carbon on a metal: a carbon in a ring between two
+  nitrogens, or between a nitrogen and an oxygen or a sulfur, with one
+  line to a transition metal and no other bond, has no hydrogen. (IMe)AgCl
+  drawn with a plain line from the silver to the ring is C5H8AgClN2. Read
+  as drawn, with its hydrogen: such a carbon on lithium, magnesium or any
+  other main-group metal, a carbon between two sulfurs
+  (2-lithio-1,3-dithiane) and one between a nitrogen and a carbon (an
+  alpha-amino alkyl on copper). A 2-metallated thiazole, pyridine or
+  imidazole drawn with its C=N has four bonds at that carbon already;
+- an adduct of boron, aluminium, gallium or indium: uncharged, with one
+  bond more than its three, it holds one of them by its donor's pair, and
+  the donor has the hydrogens it has alone. Me3P-BH3 is C3H12BP, Me2S-BH3
+  C2H9BS, H3N-BF3 BF3H3N. The donor is the atom whose other bonds are
+  already all it takes (the ether's oxygen, the tertiary amine's nitrogen
+  among three amides), else a ring's carbene carbon, else the nitrogen or
+  phosphorus, and then the oxygen or sulfur, with the fewest other bonds:
+  B(OMe)3 on an amine holds the amine's pair. Where two are alike in that,
+  as in B(OH)4 drawn with no charge, each keeps the hydrogens its bonds
+  leave it. A boron's own hydrogens count among its bonds where they are
+  drawn or its valence is stated, as a SMILES's [BH3] states it; a B alone
+  at the end of a line is a BH2, and no adduct.
+  Written as two labels, PMe3 and BH3 on the two ends of a bond, typed in
+  either order, it is the same compound: each label is read on the bond as
+  it is drawn, BH3 with its three hydrogens on a plain bond, and the bond
+  then lends the donor's pair, so the valence the boron states counts one
+  bond fewer (lib/chem/perception/hydrogens `takenByLine`). The page, *Expand
+  abbreviation*, a MOL file and the count of atoms *Clean up* keeps by all
+  do so. Written with its charges, as in a SMILES, the bond counts at both
+  its atoms again (chem/identityOf `lentFormDrawn`).
+**How a bond is drawn says nothing of whose its electrons are.** A wedge, a
+hashed wedge, bold, bold dashes, a wave, dashes and plain width again are
+given to a bond that lends a pair as to any other, by its menu, by the key 1
+or a click, to several bonds at once, by a conversation's `set`, and it lends
+its pair on: [Co(en)3]3+ with two wedges and two hashed wedges has its six
+NH2, and is the compound it was in SMILES, in a MOL file and by its identity
+(lib/chem/perception/lentBond `pairKept`, document `updateBond`). Only two
+kinds a person chooses say whose the electrons are:
+- *Dative bond* makes a bond an arrow. A line that lends already becomes the
+  arrow from its donor, whichever end it was drawn from; any other bond, one
+  from the atom it was drawn from.
+- *Single bond* makes an arrow a bond of its own, and so does the key 1:
+  Pt-NH2 of Pt<-NH3. On a line that lends, a wedge among them, it takes the
+  look away and nothing more: a chemist who wants the wedge gone has the
+  NH3 they had. To make such a line a bond of its own, choose *Dative bond*
+  and then *Single bond*.
+An arrow made a wedge, or given another of these looks, which no arrow is
+drawn with, is the line that lends the same pair. One to an atom with no empty
+place for the pair (Me3N→O, Me2S→O) has no such line, its O would have
+hydrogens: it is the bond with its charges, Me3N⁺–O⁻, as Meno writes it. A
+bond made double or triple lends nothing. On the page a wedge that lends is
+told from one that does not as a plain line is, by the hydrogens at its donor
+(NH3, NH2), and by nothing else: a bond to one atom is drawn as a plain
+single bond whichever it is (IUPAC 2008, GR-1.7.1).
+A file written before this rule is read by it as well: its drawing is the
+same, and its hydrogens are counted as it is opened. An atom of it that
+states its valence keeps the hydrogens that states.
 The elements that carry hydrogens they are not drawn with: B, C, Si, Ge,
 N, P, As, Sb, O, S, Se, Te and the halogens to I, by their standard
 bonding numbers (IUPAC 2013, P-14.1.2) - "As" alone is AsH3, "Te" H2Te,
@@ -1398,10 +2124,21 @@ at` the services that take it, by their plugins' names, "PubChem" or
 "PubChem and …" - and first only where nothing else reads the text. Every
 plugin that takes it is asked, at once, and every answer waited for: none
 is chosen over another, and a plugin that takes nothing of it is asked
-nothing. The
-rows stand on one line, always: where they do not fit, the typed text in
-the lookup's quotes is shortened first, with an ellipsis, the words about it
-whole, and a reading only after that. Nothing
+nothing. A dictionary on this computer (a plugin that fills *A structure
+found by its name, in a dictionary on this computer*) is asked before any
+service: a compound it has by that name is drawn, or several offered, and
+no service is asked - nothing goes out, and no question is put; where it
+has none, the services are asked as they are without it. The row says so:
+`Look up "aspirin" in` the dictionary, `then at` the services. That it had
+none is said only where nothing was found anywhere; a failure of its own
+is said, and the services asked all the same - as they are where it is
+taken away while the field is open. The
+rows stand on one line, always, and the card is made as wide as their words,
+eased, as far as the canvas goes (utils/readingsWide): each is read whole. Of
+a long text typed, a part alone is kept in the lookup's quotes, with an
+ellipsis, the words about it whole; a reading is shortened only where the
+canvas ends. (The residues of one number, which may be many, are moved along
+in the card's own width.) Nothing
 goes out while typing: the name is sent only when that row is chosen, by
 Enter or a click, so that a name not yet published stays on the computer,
 and the requests come at a person's pace. The first time, the person is
@@ -1410,7 +2147,7 @@ look up goes there. Nothing else does."), for each service in turn,
 remembered as any purpose and withdrawn in Settings, *Network*; a no sends
 nothing there, and says so. What looks it up is started as the name is
 typed, where only a look-up reads the text and the person has allowed it
-before (`readyToLookUp`): nothing is sent by that, and sending the name
+before, or it is a dictionary on this computer (`readyToLookUp`): nothing is sent by that, and sending the name
 then waits for the service alone. While it is looked up the row says
 *Looking up…* beside a small turning mark, from two seconds on for how
 long, and *Stop* comes beside it after a moment. *Stop*, or another text
@@ -1450,11 +2187,14 @@ is, one step to undo named by its title and id ("Add aspirin (CID 2244)");
 several are offered, none chosen for the chemist, in the plugins' order and
 each service's own - under each service's name where more than one found
 any - each by its title, formula and id, and in words what is not plain
-about it (*1 of 3 stereocentres not defined*, *2 parts*, a charge), with
+about it (*Entries differ on the configuration*, where the plugin says that
+the name's entries of that compound contradict each other and nothing tells
+which is meant - never drawn at once, though it is the only one given; *1 of
+3 stereocentres not defined*, *2 parts*, a charge), with
 how many more each service has; the arrows go through them all. The
 services with none are said together ("PubChem and … have no compound by
 this name"), and each error in its plugin's words, after its name where
-several were asked. A service that gives a compound's structure alone, its
+several were asked and it does not begin with it. A service that gives a compound's structure alone, its
 SMILES or MOL block, gives nothing else of it: its formula, charge, parts
 and stereo are Meno's own reading of the structure (PLUGINS.md, *The
 contract*), worked out where several are offered and their rows say it -
@@ -1469,11 +2209,14 @@ formula is read as a database writes one, its charge at the end ("Fe+2");
 written as some write an ion ("Fe2+"), it reads as two irons and +1, and
 unlike the record's charge it is not drawn. Stereocentres or double bonds the service leaves
 undefined are drawn open, and said, never given a configuration. Offline,
-the row is dimmed and says the services need the network; where those
+the row is dimmed and says the services need the network - but with a
+dictionary on this computer that takes the text it is offered as ever,
+naming the dictionary alone, and a name it does not have is answered by
+that and by what each service needs; where those
 that take the text are all taken away, it is dimmed and says to add them.
 Where no plugin here takes the text as a name and nothing reads it, a
 quiet *Look it up as a name…* under what went wrong offers the plugins
-online that look names up; once one is added, what was typed is looked up
+online that look names up, a dictionary for this computer among them; once one is added, what was typed is looked up
 only on the chemist's Enter. Where a plugin says that some entries under
 the name could not be looked up now (PLUGINS.md, *The contract*, `unasked`),
 what was found is not the whole list: it is offered in rows, one compound
@@ -1490,10 +2233,7 @@ read as a structure by one reader wherever it is typed (`chem/resolve`):
 here as a whole molecule, in Enumerate's lists and Substituents' groups
 as a group (docs/WORKFLOWS-FOUNDATION.md, *Enumerate*); a label typed on
 an atom by the same label reader, kept a label. A quadruple bond ("$")
-is refused where Meno reads the SMILES itself - a group typed with its
-"*" - in words: "a quadruple bond, which Meno does not draw"
-(lib/chem/smiles); Meno has no bond of that order, and never reads it
-as another. Drawn once however fast Enter is pressed
+is drawn, whichever two atoms it joins (*A quadruple bond*, below). Drawn once however fast Enter is pressed
 again, and not at all should Quick Add be closed while it is read -
 Escape, a press elsewhere, another opened (`putDownSmiles`) - but a
 compound found by a name looked up, which comes all the same, unless by
@@ -1521,15 +2261,22 @@ on a page), and the **Newman projection** (`newman`).
   A **double-click** on a ring atom of a chair or a Haworth ring (or a click with Option or Alt held) adds one group at the atom's first free
   position - a chair's equatorial, then its axial; a Haworth ring's up, then its down - at the length the drawing gives it, a new atom always,
   never joined to one already near; with both positions held it adds nothing (`projectionBond`, the store's `bondOut`).
-  A group's atom (one bond, to a ring atom) **dragged** round its ring atom rests at one of that atom's two positions, eased, and nowhere
-  between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`): then, as any atom, it goes exactly where
+  A group's first atom **dragged** round its ring atom rests at one of that atom's two positions, eased, and nowhere
+  between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`) or the key that holds the guides off is held: then, as any atom, it goes exactly where
   the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
   as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
-  groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
+  groups change places, each carried whole and turned with its bond as *Flip chair* turns it - the one not dragged too -, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
   held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position is reached however near the
   drawing's own atoms and positions lie to it - a fused pair's short ones, 0.29 to 0.36 bonds from an atom or from the next one's end, an
   eclipsed Newman pair's spokes, 0.21 apart - and only an atom standing on it (within `PLACE_CLEAR`, 0.15 bonds) keeps the group where it was;
-  the preview shows the group at the position it goes to - its own, where it stays - never on an atom beside it. Known answers (`chairExchange.test.ts`): at every atom
+  the preview shows the group at the position it goes to - its own, where it stays - never on an atom beside it. A group longer than an atom - an
+  ethyl, a phenyl, CH2OH drawn out - goes whole, held or paused, turned with its bond as *Flip chair* turns it, and is drawn so all the while (`carriedWith`,
+  `carriedTo`, `moveDrag.carried`); with another chair or Haworth ring in it, it is moved and not turned, since that ring reads as drawn only as it stands. An
+  atom between two such rings, or one whose group comes back to its ring, goes as any atom, alone. A longer group of a Newman pair lying off every
+  spoke goes whole too, to the nearest free one (one on a spoke is turned with its atom's others: *The Newman projection*). A group **selected whole**, and nothing else with it,
+  is dragged as by its first atom, whichever of it is pressed, an atom or a bond: its first atom goes from where it is by as much as the pointer does, and all above holds
+  (`wholeGroup`, utils/dragAtom `dragSelectedGroup`); the copy key pressed during it makes it a copy's drag, as of any selection, from the pointer on no position. Selected with anything more, it goes as any
+  selection, by as much as the pointer. Known answers (`groupDragged.test.ts`, `groupDrag.test.tsx`, `dragSelectedGroup.test.ts`; and `chairExchange.test.ts`): at every atom
   with two positions of the 4 chairs and the 72 fused pairs the tool draws, both ways, with every other position open or held.
   At a ring-fusion atom of a pair of chairs the tool fused (*Fusing*), which has one position, the place the other ring's bond holds there is
   one to let the group go on too (the maintainer, 2026-12-02: a chemist does this on paper to see the compound with the other junction). Let go
@@ -1600,7 +2347,7 @@ on a page), and the **Newman projection** (`newman`).
 - **Axial and equatorial at a cage's atoms.** The first bond led out of any atom of a cage or a bridged system in perspective (every ring atom of
   it with its depth) has the pointer's tip too, wherever one of the two words is right; the bond itself goes as it would without one. The words
   belong to a chair (Pure Appl. Chem. 1996, 68, 2193), so two things are asked (`lib/chem/perception/projection/cageWords`). Of the cage's
-  solid: every six-membered ring through the atom is a chair in it, the drawing shows it as that same chair, and all of them give the place
+  solid: every six-membered ring through the atom is a chair in it, and all of them give the place
   one word - axial within 40 degrees of the ring's axis, equatorial within 40 degrees of its middle plane. Of the picture: one of those rings at
   least is drawn as a chair a chemist knows at sight, for a word is said of a ring that is seen to be a chair.
   How a ring of six is drawn is told by its corners alone (`projection/recognise` `sixRingDrawn`, the one definition, which the layout names its
@@ -1615,9 +2362,11 @@ on a page), and the **Newman projection** (`newman`).
   and flagpole at two of them, and have no name at the other four), a twist-boat's (twistane), or those in no six-membered ring (cubane,
   the two-carbon bridge of a tropane); at an atom of a double bond; or where a wedge at the atom states its configuration. The place meant is
   the one the drawing is read by, the nearest seen to the way the bond is led - beside a group already there, the two of them the way that fits
-  both - and about half way between two (12 degrees either side) nothing is said. The solid is the core's own (`projection/cageFit`), the one
-  the layout's reader fits, kept so by a test. It is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
-  of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
+  both - and about half way between two (12 degrees either side) nothing is said. The solid is the one the drawing shows, the very one the
+  drawing is read by (`projection/drawnSolid`; *Drawn in perspective*, below); each structure of a drawing has its own found from it alone,
+  so that a cage reads the same whatever is drawn beside it. So it is with a cage drawn without depth, its near edge bold: the views it is
+  compared with are found from its own structure alone (`lib/layout/recognised`). The solid is found in a worker (`projections/cageTip`,
+  `cageTipWorker`), for reading a cage of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
   when asked for.
 - **Fusing** (a ring bond of a chair that stands alone right-clicked; `projections/fuse`): three ways, never two - *Fuse a chair, trans*,
   *Fuse a chair, cis on the upper face*, *Fuse a chair, cis on the lower face* - a second chair fused on the bond (`fused` of the solids), drawn on
@@ -1674,7 +2423,7 @@ on a page), and the **Newman projection** (`newman`).
   same. Where a link cannot be set nearer and its two rings would lie nearer than a bond, nothing is flipped and Meno says so: "Flipped,
   these chairs would lie on top of each other at their link, so nothing was moved."
   *Draw flat* on rings of a structure none of whose other projections stays is Clean-up's *Draw flat* on that structure, whole, as
-  before. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
+  before - its labels judged and drawn out as there, beside a structure that keeps a chair too. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
   group drawn out (no label written - where one would be, nothing is moved and Meno says so: "These rings could not be laid flat while
   the rest stays as drawn, so nothing was moved."); each piece of it reached from the rings without passing an atom that keeps its depth
   is taken from that drawing, scaled to the page's bond length, and set in place, turned about its one bond to the side held most so that
@@ -1705,7 +2454,13 @@ on a page), and the **Newman projection** (`newman`).
   atoms; the group whose first atom ranks lowest in the canonical order equatorial. So cis-4-tert-butylcyclohexanol, its tosylate, its
   TBS ether and its benzoate have the tert-butyl equatorial; cis-4-methylcyclohexyl chloride its methyl equatorial; 1-tert-butyl-
   2,5-difluorocyclohexane the tert-butyl equatorial though the two F go axial. A group typed as a label (tBu, iPr, Ph, OMe) is read as
-  the atoms it holds, so it goes where the same group drawn out goes. It lies as near to the flat drawing as it can, a tie to form 1. A pyranose's ring - its ring O beside a carbon carrying an O
+  the atoms it holds, so it goes where the same group drawn out goes. Of the twelve ways round the chair can be seen, it lies the way the
+  fewest of its groups' bonds cross a bond of the ring (`ringCrossed`: an axial group on one of the two inner corners runs across the bond
+  behind or before it); then with two groups that stand 1,4 at the chair's two ends, not at two corners between (`atTheEnds`; of a ring
+  with several such pairs, one of them) - trans-4-ethylcyclohexanol, 1,4-dimethylpiperazine, menthol by its methyl and isopropyl - as
+  such chairs are usually drawn; then as near to the flat drawing as it can, a tie to form 1. A structure with a second ring this tool
+  draws, or a projection already, lies as near to the flat drawing as it can alone: how the two rings lie at their link, drawn and flipped,
+  hangs on it. A chair already drawn is never turned by this. A pyranose's ring - its ring O beside a carbon carrying an O
   outside the ring on a single bond - lies with that O behind and that carbon at the right-hand end, in either chair (McNaught 1996, 2-Carb-7,
   Chart III): so a pyranose in its 1C4 chair is drawn with its up end at the right, not as form 1, as the chart draws it. Where both carbons
   beside the ring O carry one (a 2,6-dialkoxyoxane), the ring lies as any other. A sugar's ring (docs/LAYOUT-2D.md, *Sugars and nucleosides*)
@@ -1806,7 +2561,16 @@ on a page), and the **Newman projection** (`newman`).
   says are the same, and none is left open, before and after two groups are exchanged or one is moved (`chairMiddleAtoms.test.ts`).
 - **What a chair states.** A projection always states a configuration (Brecher 2008, ST-3.2: every centre without a wavy bond): a group led out
   "wherever it fits" has drawn one, meant or not, and its R and S, shown where asked for (*Show R/S*), are the check. To leave a centre open, make its bond wavy. An atom dragged by
-  hand keeps its depth: what is read may change, and only its R and S, where asked for, say so.
+  hand keeps its depth: what is read may change, and only its R and S, where asked for, say so. But a group led, held still, to where it is near
+  no one of its atom's places states nothing: its centre is open and has the page's mark, never given the configuration of the place that
+  happens to be the nearer. On a ring alone - a chair, a Haworth ring - that is within 12 degrees of half way between the two places, or of straight
+  across from there, in the ring, and, with another group at the atom, wherever the two stand as far from the one way round as from
+  the other to within 12 degrees each: led onto that group or past it (`volumeInSpace`; read again as soon as it is back). On a cage it is within
+  12 degrees of half way, and, at an atom whose places have no word, wherever the drawing would be read otherwise than before the drag: a bond
+  drawn there by hand says nothing either (`centresMovedShown`, as the drag ends; `Atom.stereoCentre` false). Led about its own place it says
+  what it said. The angles are conventions; no text gives a number. Known answers (`groupLedOff.test.ts`), each group led all the way round in
+  steps of 4 degrees: 2-methylcyclohexanol's axial methyl is read as before from -24 to 128 degrees, as the other compound from 156 to -52, and
+  not at all between; exo-norborneol, borneol, isoborneol and a bicyclo[2.2.2]octenol are never read as their epimers.
 - **The Haworth ring** (Quick Add, *Projections*: one icon - a ring of six, a pyranose's; the icon chosen again from Quick Add opened on the ring it put
   down, while that ring is as it was with nothing done since, makes it a ring of five, a furanose's, in its place as one step, and again back
   (opened anywhere else, another ring is put down there) - `putHaworth`, the icon's tip saying
@@ -1928,7 +2692,7 @@ WORKFLOWS.md, *An input*): level with the handle, over the port - and,
 where a structure shown magnified would bring its mark onto the button as
 the page is zoomed out, just clear above the mark (`make3dButtonAt`,
 `make3dButtonHigh`). A structure read from a figure has its notice's mark
-(WORKSPACE.md, *A thing's notice*) beside its top right corner, hanging
+(WORKSPACE.md, *A thing's notice*) at the top right of its ink, hanging
 from the top edge's level and scaled with the page as the button is: the
 button, three quarters of a bond over the top, stands half a bond clear
 of it at every zoom. Where the structure is also shown magnified, the
@@ -1986,7 +2750,8 @@ interface does under the press, its wider shadow drawn in to half.
   step - an atom selected alone with a picture, a shape, words or a
   molecule in 3D too (until 2026-10-13 it went off alone:
   `dragsSelection`); an atom that is not selected, or is selected alone,
-  moves on its own as before.
+  moves on its own as before. The one group of a chair, a Haworth ring or a
+  Newman pair selected whole goes to one of its places (*Projections*).
 - Dragging the handle turns it about its middle, in steps of 15 degrees, or
   freely after a pause - one undo step. The steps are the drawing's own:
   those of the direction of its first bond, so that a drawing laid out on
@@ -1997,7 +2762,8 @@ interface does under the press, its wider shadow drawn in to half.
   indane - within a few degrees of the pointer (`TURN_UPRIGHT_WINDOW`, 5
   degrees; such a stop is taken over a step that near, so that the two
   never stand a few degrees apart): `turnStops`. On the 30 degree grid
-  every such stop is a step already. The shown angle does not jump from step to
+  every such stop is a step already. No number is written for the angle: what
+  is shown is the drawing itself, turned. It does not jump from step to
   step: it springs to the one it snaps to, as a bond's angle and a moved
   atom's do - one spring for all three (`utils/angleSpring`) - and a pause
   of `FREE_MS` since the last move, the bond's own rule, lets it go of the
@@ -2072,7 +2838,7 @@ interface does under the press, its wider shadow drawn in to half.
     after the thing's own icons, and under a line its listed items, each where
     it applies: *Copy as SMILES*, *Export…* (what is selected written),
     *Render…*, *Line up*, *Turn over left to right*, *Turn over top to bottom*, *Slide
-    around these*, *Box around these*, *Use as input*, *Save as
+    around these*, *Box around these*, *Use as input*, *Open as a table*, *Save as
     abbreviation…*.
   - On empty space beside a selection of several kinds, the page's menu, the selection kept: its first line counts it, and the selection's own are
     added - *Cut*, *Copy*, *Clean up these structures*, *3D structures*,
@@ -2101,7 +2867,8 @@ interface does under the press, its wider shadow drawn in to half.
     them as one step, its first line counting them ("3 atoms", "2 bonds";
     "2 numbers" where all the words are compound numbers), its rows under
     their plain names (*Charge one up*, *Delete*). Arrows, "+" signs,
-    words, shapes and cycles have *Line up* there too (*Lining up*).
+    words, shapes and cycles have *Line up* there too (*Lining up*), and
+    *Box around these* last, a rectangle round them all.
   - Atoms and bonds selected, and nothing else - part of a structure, not
     the whole of it - and one of them right-clicked: one menu combining
     theirs, acting on all of them as one step, its first line counting them
@@ -2115,7 +2882,9 @@ interface does under the press, its wider shadow drawn in to half.
     box, a lasso or Select all; their own words with them - and an atom or
     a bond of them right-clicked, or a ring of them, or the page beside
     them: the structures' menu, its first line "This structure" or "3
-    structures" (`structuresSelected`). What is about one structure - add
+    structures" (`structuresSelected`) - counted as Meno takes a structure:
+    a metal with the rings bound to it at their middles is one, and so are
+    the parts of a salt made one structure. What is about one structure - add
     text, Fischer, a chair, separate, the figure, a stack - is there only
     for one; *Make one structure*, for several.
   - The page right-clicked beside a selection of one kind: that
@@ -2171,7 +2940,12 @@ interface does under the press, its wider shadow drawn in to half.
   whichever keeps its configuration - even a wedge none of whose atoms
   moved. Where neither can (the places it is left in state nothing
   readable), and for a double bond or an axis turned in part, the move is
-  as it is and the note says what changed. Turn over with
+  as it is and the note says what changed. Nothing is turned over where a
+  group held under its label could then not say it in any place (*A group
+  held under its label*, below), and a notice says so: "Not turned over",
+  the labels of that structure's groups, and that *Expand abbreviation*
+  draws them out, after which the part turns over as drawn atoms do. A
+  conversation is answered "It could not be turned". Turn over with
   one atom, or one bond - alone, or with its two atoms - selected (the
   menu of the page beside it) turns over the whole structure it is in,
   about that structure's middle, the selection kept as it was: an atom
@@ -2211,6 +2985,15 @@ interface does under the press, its wider shadow drawn in to half.
   - deleted, by the key or from a menu, or cut: the words stay where they
     stand, words of their own (`withoutArrowsOf` in `document.ts`);
   - copied: the copy holds the arrow and not the words;
+  - whatever is done to the one changes the place of that one and nothing
+    else (`utils/wordsStand`): the arrow goes, is copied and pasted as long
+    as it was drawn for its words, and the words stand in the lines, over
+    and under where it was, that they lay in by it - and as much where they
+    are dragged off, moved, or copied without it. They keep that until they
+    are put over an arrow anew, given a width, or - over theirs still - it
+    is made longer, turned or bent; written on, their lines begin with the
+    words they began with. Stood over by it again just as it would lay them,
+    they are laid by it as before. A file keeps it (`captions[].stands`);
   - moved, turned or turned over with the selection, or dragged as a copy:
     the words stand where they stood, over it again where it is put within
     their reach, as when it is dragged by itself (below, *Text*) - weighed
@@ -2220,9 +3003,9 @@ interface does under the press, its wider shadow drawn in to half.
   - the box round the selection, its handles and the guides it lines up
     with leave the words out of the selection: they are among what is
     beside it.
-  An arrow's words stay tied to it for their place and its length only:
-  it is drawn out for them, and they go with it as it is drawn out by an
-  end or given corners. A catalytic cycle's arrows' words are the
+  An arrow's words stay tied to it for their place only: they are laid in
+  the room there is by it (below, *Text*), and go with it as it is drawn out
+  by an end or given corners. A catalytic cycle's arrows' words are the
   cycle's, as before.
 - What the pointer rests on is let go when an undo or a redo takes it away
   or moves it from under the pointer (2026-10-13: an atom dragged, undone
@@ -2238,17 +3021,93 @@ interface does under the press, its wider shadow drawn in to half.
   and what an edit deletes leaves it - an undo too: a paste undone leaves
   nothing selected (before 2026-10-10 its atoms stayed selected, unseen,
   and a right-click on empty space opened the selection's menu).
+- A structure selected whole is selected whole still, whatever an edit, an
+  undo or a redo draws on it - the person's, a conversation's or one from
+  another window: the H's Clean-up draws at its stereocentres, a label
+  drawn out, an atom or a bond added, an atom an undo puts back
+  (utils/selection `selectionFollowed`; known answers:
+  store/wholeStaysWhole.test.ts). Copy, Cut, Delete, a move and a letter
+  typed go on meaning all of it: the H's among them carry the only wedge
+  of their centres, and a copy without them states no configuration there.
+  - What is new goes with it where it is joined to structures selected
+    whole and to nothing else. Joined to one that is not selected, the two
+    are one structure of which a part is selected, and nothing is added.
+  - A part picked stays that part, and one atom that atom, whatever is
+    drawn on it - also where the rest of its structure was deleted and an
+    undo brings it back.
+  - It is a rule on what is on the page, not a selection kept from before:
+    a paste done again comes back not selected, and what was selected
+    between an undo and a redo counts.
 
 **Copy, cut and paste** (PR #68; pictures, PR #69). Ctrl/⌘ with C, X and
 V, as everywhere, and the same from the menus.
 
-- What is copied is the selection - its atoms and every bond among them -
-  or, with nothing selected, the structure under the pointer. With nothing
+- What is copied is the selection - its atoms, the H's that go along with
+  them (*Selecting*) and every bond among them -
+  or, with nothing at all selected (`anySelected`), the structure under the
+  pointer: with a molecule in 3D selected, that molecule alone, wherever
+  the pointer is. From a molecule in 3D's own menu, that molecule alone,
+  whatever else is selected. A conversation, a wire and a mark are not
+  copied by themselves, nor are atoms selected in a molecule in 3D (with
+  the pointer over that molecule, it is taken, whole): with nothing else
+  selected, a copy or a cut takes nothing and says why
+  ("Nothing to cut: a conversation cannot be cut.": clipboardActions
+  `nothingTaken`). Words selected in a PDF are copied as words, and cut by
+  nothing. With nothing
   to copy there, or anywhere else in the app with no text selected, a copy
   leaves the clipboard as it was (on a Mac the Edit menu's Copy would
   otherwise have the webview write an empty item over it).
+- What a cut does not take of what is selected with the rest stays, and is
+  said: a conversation, a step that is running, a set that holds its
+  molecules itself, a wire or a mark selected with nothing it belongs to.
+  Where nothing else is selected, the clipboard stays as it was. What goes
+  of a workflow, and what a step takes along: WORKFLOWS.md, *What a cut and
+  a Delete take*. Everything a cut takes is in Meno's own record, with or
+  without a picture beside it - an arrow or a "+" alone too
+  (utils/copyPaste `holdsAnything`). Known answers:
+  cutTakesSelected.test.tsx.
+- A cut takes off the page what the clipboard was given, in one undo step,
+  once it is on the clipboard: the pictures of a large structure take a
+  moment to make, and the page can be worked on meanwhile
+  (`utils/cutLands`).
+  - What it takes is what was selected, or pointed at, when it was asked
+    for. What is selected or pointed at meanwhile changes nothing.
+  - Each thing goes only where the page still holds it as the clipboard was
+    given it: what is not on the clipboard stays, but for a bare carbon left
+    with no bond, which goes along as Delete takes it. One changed since
+    stays on the page whole; the rest goes, and Meno says how many
+    stayed. A thing is what a person counts: a structure with its number and
+    the words tied to it, a molecule in 3D with its words, a set with what it
+    holds, a catalytic cycle with what lies on it, or a caption, an arrow or
+    a picture of its own.
+  - A structure changes with its atoms, its bonds, the arrows on its atoms
+    and its words - edited, or new - with a bond drawn to it, with the
+    colour or the circle of a ring that would go with the cut, whole or
+    broken, and with an atom map made of it, shown or not; a molecule in 3D with a conformer its search has found
+    since; a set with something put into it. One open to be written in
+    stays as well.
+  - Only moved, a thing goes, and one undo brings it back where it was moved
+    to; one the pointer still holds stays. Nor is it a change what another
+    cut took meanwhile, what a search says of itself while it has found
+    nothing new, how a molecule in 3D is turned or drawn and which of its
+    conformers is shown, or the page a PDF is open at.
+  - Words tied to a structure cut in part, whose rest goes with the part -
+    the number of a methanol whose O alone is cut - are not on the clipboard:
+    they stay where they stand, as words of their own (deleted, they go with
+    it). A bond cut alone takes the bare carbons at its ends along, and
+    where that is the whole structure - two carbons and their bond - its
+    number and its other words; where one of them has changed since, the bond
+    stays too.
+  - A copy begun after it and written first takes its place on the
+    clipboard, and what was cut goes. Where that copy is not written, the
+    cut leaves everything on the page. A *Copy as SMILES* that is refused
+    writes nothing and takes no copy's place, and a copy written again
+    without its pictures writes over no later one.
 - A paste goes where the pointer is (where the menu was opened, from the
-  menu; the middle of the view, if the pointer is off the drawing), comes
+  menu; the middle of the view, if the pointer is off the drawing - or,
+  that being in a conversation's frame, just outside it, and a structure
+  over nothing that stands there: at the nearest free place, as one typed
+  is, `unpointedPaste`), comes
   in selected so it can be dragged straight on, and is one undo step.
   Pasted again where the last one was asked for - the pointer not moved,
   the view as it was - it lands a step down and to the right of the last,
@@ -2290,7 +3149,9 @@ V, as everywhere, and the same from the menus.
   clipboard refuses all the same leaves the others on it (`clipboard.rs`
   `put_each`); a copy left with none says "No picture of what was copied is
   on the clipboard: it can be pasted into Meno, but not as a picture into
-  another program."
+  another program." What was copied and is not in the picture made of it - a
+  PDF, a text, a picture beside a drawing - is said (docs/FILE-IO.md, *What
+  is in an SVG, and in a PNG*).
 - PDFs and texts' sheets selected go with the rest (docs/PDF.md, *With the
   rest of the page*): in Meno's record, a PDF by its file's SHA-256, as it
   lies, and a text whole; a text's sheet alone also as its words, for
@@ -2302,8 +3163,117 @@ V, as everywhere, and the same from the menus.
   carries one (an Office object as a Mac hands it back, Office's clip
   format as Word and PowerPoint hand it back, a PNG); an RXN file; a MOL
   file; then plain text that is a MOL file or a SMILES (drawn by the
-  engine, as a SMILES typed in Quick Add is). A picture with none of these
-  - a screenshot - goes on the page as a picture.
+  engine, as a SMILES typed in Quick Add is); text holding coordinates;
+  a table (*A table*, below) - in the
+  HTML beside the text, or else text with tabs - before a picture, as a
+  spreadsheet gives one of its cells too -; a picture with none of these - a
+  screenshot -, a picture on the page; and other text, words on the page -
+  with the pointer on a reaction arrow, that arrow's, over it, as words
+  typed there are (*Words typed in the field*), unless a line of them is
+  wider than a page has room for.
+  What goes on as a table or as words has its middle where the paste goes, is
+  selected, and is one step (utils/textOnPage). Words with a line wider than
+  a page has room for go into lines (utils/pastedLines): they are given a
+  width, their own as one their edge is dragged to (*Text*), the lines they
+  were copied with kept, and their letters stay one text. It is that of the
+  slide or the print frame the paste goes in, a slide's margin in from its
+  sides (`SLIDE_MARGIN`) - of a journal's column, its whole width -, the
+  narrowest of several; elsewhere a journal's single column, 84 mm, or what
+  is seen of the page, that margin in, where that is narrower. In a slide or
+  a print frame they lie between its sides, and between its top and its
+  bottom, or from the top down where they are higher than it. Words whose
+  every line fits have no width, and stay where they were put, as do a
+  table, words typed, and the coordinates' text kept as words. A list of
+  SMILES is asked about first (*A list of SMILES pasted*, below). One line
+  that is a SMILES before a name, with a tab or a comma between them, or a
+  column headed SMILES with one row under it, goes on as neither a table nor
+  words, and the paste says that it holds none it reads; a number after the
+  SMILES, and it is a table: `NBS<tab>45`. A text of one word in the letters a
+  SMILES is written in is read as a SMILES, and what is wrong with it said -
+  but one that Quick Add's field takes for a compound before a SMILES (CO, NO,
+  NBS: `chem/resolve` `compoundBeforeSmiles`) is words, as CO2 is, and so are
+  lines that are each one. Methanol's SMILES is typed in that field; given as a SMILES
+  on the clipboard by the program it comes from, it is drawn.
+  One line that is no SMILES and is a molecule of the dictionary's by its name
+  in full is drawn from the dictionary, as Quick Add's field draws it, both by
+  one reader (`chem/resolve` `wholeByName`): toluene, water, acetic acid. A
+  common compound's name that is a template's of the chemist's own is that
+  template, put down as it was laid. What
+  else is written for a reagent - THF, dmf, K2CO3 -, a number with its unit or
+  none, a short word such as rt, and a peptide's line (Boc-Ala-OH; Ac-Phe-OMe
+  too, whose letters are a name's) are words on the page.
+  One SMILES broken over two lines, as mail or a PDF breaks it, is read as
+  one, pasted here or in Quick Add's SMILES field: each line one word,
+  neither a SMILES of its own, the two joined one. Two SMILES on two lines
+  are a list, and asked about as any list is.
+  *Copy as SMILES* of several structures selected together writes each as it is
+  written alone, in the order of their first atoms, a dot between them: each is
+  worked out by itself, and those alike once (`chem/drawnSmiles` `eachAlone`), so
+  that sixteen complexes take about as long as the few unlike among them.
+  What *Copy as SMILES* writes is read back whatever it holds, a pair lent to
+  a metal (`->`, `<-`) with the rest, methanol's `CO` too: beside one that is a
+  reagent's formula as well, Meno's own kind on the clipboard says that it is a
+  SMILES (`utils/copyPaste` `markedSmiles`), until anything else is copied, in Meno
+  or elsewhere. A word with an arrow or a `<` in it is a
+  SMILES where it reads as one, or holds a metal in brackets - a complex
+  mistyped, and what is wrong with it said -; else, and where it is names in
+  letters with an arrow between them (`I->II`), it is words, as a line of code
+  is (utils/looksLikeSmiles).
+- **A list of SMILES pasted** on the page, one to a line, is shown on a card
+  before anything is put down, as coordinates are (docs/FILE-IO.md,
+  *Coordinates in a text*; `SmilesListCard`, its parts and the coordinates'
+  card's one, `FoundCard`). Each line is a row: its name, which can be
+  changed - a line without one says *Name* in its empty field -, its formula,
+  its counts low, and its SMILES; one that does not read is there too,
+  unticked, with why, and its SMILES is a field: put right there it is read as
+  it is typed, and ticked once it reads (`listedAgain`). *Place*, which has the focus, puts those ticked on the
+  page; *Paste as text* puts the whole text there as other text goes, words or
+  a table; *Cancel*, or Escape, neither. Enter is *Place* on both cards
+  wherever in the card the focus is - a name being changed, a tick, which
+  Space turns, or the card itself after a press in it -, but on another button,
+  whose own it is, and while an input method composes
+  (`ui/controls/keys` `enterGoesOn`).
+  - *Placed*, they are one set, *Pasted structures*, in the list's order: each
+    laid out as one SMILES pasted is, a line of several parts - a salt, a
+    hydrate - one structure (as *Make one structure* makes it), with its name
+    as the value `name` of its record (docs/WORKFLOWS.md, *A structure drawn's
+    record*). The set is laid out as a step's results are, its middle
+    where the paste goes or in the free space nearest, never in a
+    conversation's frame; it is selected, the view eases to it, and it is one
+    step to undo. While they are laid out the page says so, with *Stop*
+    ("Laying out 12 structures…"), and an undo meanwhile takes the paste back,
+    as it does one structure's. One that cannot be laid out is left out, and
+    said; the stereo they leave open is counted together, and said with the
+    structures that leave it - each by its name, one without by its place in
+    the set, the first three of more: "ibuprofen: 1 stereocentre not
+    specified". As many lines are
+    taken as there are, as every record of a file is; of a long list, the card
+    draws the rows in view.
+  - *What is a list* (`utils/smilesList`, pure): at least two lines read as a
+    SMILES, and every line does but a heading before them - at one place on
+    each: its first word, its last word, or one column of a table with tabs,
+    semicolons or commas. At least one of them is plainly a SMILES, not what
+    a word looks like as well: of two atoms or more, no compound or group
+    chemists write so (CO, NBS, OCN), and with a double bond, a ring's digit, a
+    branch or a bracket in it - or of letters alone, at least half of them
+    carbon. So CCO and CCN are a list, and so is CO beside CCO; CO and NO,
+    ICON and BOSS, C, N and O, C-C and C-N are words, as are lists of names or
+    formulas, and a paragraph.
+  - A SMILES with a slip in it may stand among them where more lines read than
+    do not, and two are plainly SMILES. A compound's name or formula there, and
+    the text is no list. Under a heading that says SMILES, two that read are
+    enough, whatever the other lines hold, and so are two lines given as SMILES
+    on the clipboard by another program.
+  - The name is the rest of a line of words; of a table, the column headed as
+    one ("name", "compound", "ID"), else the column after the SMILES, or before
+    it, that is not numbers alone. Of several columns of SMILES, the one headed
+    so is taken, else the one more of whose cells are plainly SMILES, counted
+    to five, else the first. The other columns are left, and the card says so,
+    by their headings where they have them; a heading line that says nothing of
+    a SMILES it names as left out too.
+  - Pasted anywhere else - in Quick Add's SMILES field, words being typed, a
+    table's cell, a conversation's box - it goes in as text does there; and a
+    file of them opens in the column of texts.
 - On empty space with nothing selected, a right-click opens *Paste* and
   *Select all*, with the canvas's own items under them (the table of
   menus above); the selection's menu has *Cut*, *Copy* and *Copy as
@@ -2403,12 +3373,60 @@ Both go together, because both touch every layer.
   the canvas does.
 - **A bold bond's free end** is square, its corners rounded as a line's end
   is when ends are round - not a half circle (the maintainer, 2026-10-24).
+- **A label in the front edge of a ring in perspective** - an
+  azaferrocene's N, a Haworth ring's O put there. The thick edge stops at
+  the label's room, where a plain bond would, cut straight across, and
+  nothing is drawn between the letters' strokes: the corner filled between
+  two such edges is a bare atom's alone. A tapered edge whose broad end the
+  label takes keeps its breadth where at least four times that breadth is
+  seen of it, as in every Haworth ring; it narrows from there down, and
+  under three times it is the plain line it stands for, as in a ring bound
+  to a metal, where what is left would read as a wedge of its own
+  (lib/chem/layout2d `TAPER_LEAST`; by eye). One whose narrow end is at the
+  label - the N at the ring's side - keeps its taper, which runs on into the
+  thick edge. The page, copies and exports draw it alike.
 - **More bond types.** Besides single, double, triple, wedge, hashed wedge and
-  wavy: a plain bold bond, a bold dashed bond, a thin dashed bond, and a
-  dative (coordinate) bond. A wedge, hashes or a wavy line belong to a
+  wavy: a quadruple bond, a plain bold bond, a bold dashed bond, a thin dashed
+  bond, and a dative (coordinate) bond. A wedge, hashes or a wavy line belong to a
   single bond alone: a bond made double or triple loses its, and one is
   not given to a double or triple bond (2026-10-13; a double bond's
   either-configuration is its own).
+- **A quadruple bond**, as octachlorodirhenate(III) and the tetraacetates of
+  dimolybdenum and dichromium have between their metals. Held as a triple bond
+  that is said to be quadruple (`quadruple` on a bond of order 3;
+  `lib/chem/perception/graph` `isQuadruple`, `bondingPairs`), so that whatever
+  asks whether a bond is multiple has its answer unchanged, and never as order
+  4, which is an aromatic bond wherever orders are read from a file.
+  - Drawn as four parallel lines, as far apart as a triple bond's three, two on
+    either side of the line between the atoms: none lies on it, so none is
+    joined to another bond's end (`lib/chem/layout2d` `multipleLines`). It
+    takes the pointer as wide as they lie (`components/drawingUnder`
+    `pressWidth`).
+  - Its menu gives one between two metals of the d block only, groups 3 to 12
+    (`utils/bondKinds` `quadrupleNot`, `perception/elements` `dBlockMetal`).
+    Between any others its icon is grey, and says "Quadruple bond: only between
+    two d-block metals"; so it is where the menu acts on several bonds and one
+    of them is no such bond. A conversation's `set` asks the same.
+  - A SMILES holds it as `$`, read and written between any two atoms. It counts
+    four of an atom's valence: `C$C` has no hydrogens, and a metal takes none, as
+    ever. A quadruple and a triple bond are two compounds to Meno's identity,
+    and to whatever compares a structure with what it was - a step's record, the
+    link to a molecule in 3D, an atom map (`perception/graph` `orderSaid`); a
+    search for a structure that holds one of them does not find the other.
+  - A MOL, SD or RXN file has no such bond: it is written as a triple bond, with
+    a data Sgroup over its two atoms, its field `MENO_BOND` and its data
+    `quadruple`, which Meno reads back into the bond it was where both atoms
+    are metals (`lib/chem/quadrupleSgroup`); another program keeps a triple bond
+    with data on its two atoms. A notice says so as the file is written, and as
+    a copy is made, whose MOL file is the same (`chem/quadrupleWritten`).
+  - That word is of the bond as the file has it. On a bond that is no triple
+    bond, or joins an atom that is no metal, it is data and nothing else; and it
+    goes once that bond is given another order or kind, or is deleted, in Meno
+    (`chem/bondWord`), so that a bond made triple is written as a triple bond.
+  - A molecule in 3D holds it too: made from the drawing, and in its MOL file, a
+    step's entry and an atom map, it is said of the bond, and the molecule drawn
+    as a formula has it again where it joins two metals (`chem/make3d`). What
+    makes the 3D structure is given a triple bond, and in 3D it is drawn as one.
 - **Where a wedge is read.** A wedge or hashes narrow at an atom state a
   configuration only where Meno's candidates put a centre (four groups, or
   three and a lone pair it keeps: docs/WORKFLOWS-FOUNDATION.md;
@@ -2465,7 +3483,9 @@ Both go together, because both touch every layer.
   of a ring read in perspective it is read as that edge, and nothing is
   said of it; at a centre of a ring drawn flat it states neither end ("a
   bold bond along a ring bond states neither end"), a centre left open for
-  it not marked on the canvas, as it is no line out of the centre. A ring
+  it not marked on the canvas, as it is no line out of the centre. In a
+  flat ring of five or six it is only bold, no second line at its atoms:
+  a bold line from one of them to a group is read as any other. A ring
   of three is the one ring read (the maintainer, 2026-12-03): where its
   two bonds to one atom - its hetero atom (an epoxide's O, an aziridine's
   N, a thiirane's S), or in a ring of three carbons the carbon the two
@@ -2607,7 +3627,8 @@ Both go together, because both touch every layer.
     it again where nobody said it. While a move goes on it is kept: the
     bonds dragged apart are drawn whole, and dragged back across, the gap
     is there again. A move that ENDS with the two no longer crossing takes
-    it away, in the move's own step (undone, both come back), and so does
+    it away, in the move's own step (undone, both come back) - a turn made
+    together with molecules in 3D as well (`store/moveSettled`) -, and so does
     any other edit that takes them from crossing to not crossing - an atom
     moved by Clean-up or a command, an end given another atom - in its own
     step. Deleting
@@ -2656,7 +3677,9 @@ Both go together, because both touch every layer.
   the space between two letters' tops stops nothing (IUPAC GR-2.1.5: a
   bond comes close to its label without touching its letters). Where the
   labels at a bond's two ends would leave less than a third of it seen,
-  that rule stands over the clearance (`BOND_SEEN_LEAST`, docs/LAYOUT-2D.md).
+  that rule stands over the clearance (`BOND_SEEN_LEAST`, docs/LAYOUT-2D.md),
+  save for the lines of a multiple bond between two metals, which always end
+  at the letters.
   The page, a copied picture and a saved picture draw the same ends.
 - **Units.** Every length can be given in points or as a fraction of the bond
   length, whichever the user prefers.
@@ -2670,7 +3693,8 @@ Both go together, because both touch every layer.
   `styleFields.ts`, and the preview is drawn by the same layout as the
   canvas. The application's style is kept in `settings.json` in the app's
   data folder; a document's stays with its tab, as MOL and SD files hold the
-  structure only. (PR #46) Per-atom and per-bond overrides are to come.
+  structure only. (PR #46) A part's own colour, a label's side and
+  its weight (*Label weight*, above) are set from its menu.
 - **Reaction arrows.** The style also sets how a reaction arrow is drawn:
   its line's thickness (a bond's, unless set), its head's length and width,
   and how far the back of the head is drawn in towards its point - none
@@ -2732,7 +3756,7 @@ All hover-based, as above.
 
 - Delete an atom or a bond; delete a selection. (PR #54: the atom or bond
   under the pointer, by Delete or Backspace or from the menu a right-click
-  opens there, one undo step each; a carbon left with no bonds goes too.
+  opens there, one undo step each; a bare carbon left with no bonds goes too.
   PR #66: the selection, by the same keys or its menu, in one step.)
 - Selection: Ctrl/⌘ and a click on an atom or a bond adds it or takes it
   out, Shift and a click everything along the bonds to it, a long press a
@@ -2746,8 +3770,12 @@ All hover-based, as above.
   SMILES, kept and written back; the H an atom carries follow its charge.
   Drawn as the maintainer has it: a charge of one in its circle (⊕, ⊖),
   larger ones plainly (2+), after the label and above the line or, where a
-  bond runs there, beside it; a charged carbon a bare vertex with its
-  charge beside it; a radical a dot; a mass number before the symbol.
+  bond runs there - one of the atom's own, or another beside it, as the
+  near edge of the ring a phosphonium's P hangs from - beside it, where it
+  covers no bond's line, of the atom's own or of another (a minus crossed by one
+  reads as a plus: octachlorodirhenate), and at a metal bonded to another
+  with a charge of the same sign on its own side of the two, so that each
+  has its own by its own ligands; a charged carbon a bare vertex with its charge beside it; a radical a dot; a mass number before the symbol.
   Two electrons of an atom's own (Brecher 2008, GR-5.3): a triplet's two
   unpaired electrons on two opposite sides of the symbol, well apart -
   above and below, or left and right where a bond or its H is in the way;
@@ -2759,28 +3787,90 @@ All hover-based, as above.
   Circled or plain, and a charged carbon's C, are the style's. Set by
   typing - N+, NH3+, O-, Fe2+, 13C, or a charge alone - by + and - over
   an atom, or from its menu, which also gives or takes an unpaired
-  electron.)
+  electron. A number before a symbol is a mass number where the element has
+  that isotope (`lib/chem/isotopes` `isotopeMass`), else words: 80C, 24h.)
+- **One drawing writes a charge one way** (the maintainer, 2026-12-26). A
+  charge of one written in a label - BF4-, NMe3+, CO2-, [Cu(MeCN)4]+,
+  the two of CH(NH3+)CO2- - is a sign in a circle where the style circles
+  an atom's, of the same circle, size and height, and plain where it does
+  not (lib/chem/abbreviations `chargeCircled`, asked by lib/chem/layout2d
+  `buildTextLabels`): NMe3+ typed is drawn as NMe3 with its charge set at
+  it, beside the label where a bond runs through its place, and where a
+  hand put it, in a circle or plain. Beside the label it stands as near its
+  atom, the way its bonds leave most room, as it is clear of the letters
+  there and of the bonds (`outOfLetters`): over the N of NH3+, of NMe3+ and
+  of NMe3+ Cl- alike, whatever else the label says. Nor does it stand on
+  another atom's charge or letters: two atoms near each other may each send
+  theirs to one place - the two N+'s of Selectfluor, a cage drawn in space,
+  one before the other - and one of the two then goes where it is clear
+  (`chargesApart`), the first of them from the left, whatever the atoms are
+  numbered; one put by hand stays, and the others go round it. One of more is plain in a label too:
+  SO42-, SO4 2-, PO3(2-), [SiF6]2- - and it, as the sign of an ion beside
+  the group, is of the label's letters: a bond stops short of it, and it
+  is not taken hold of. Of ions side by side - NMe3+ Cl- - each single charge
+  has its circle; a sign after another on its line with nothing between
+  (NMe3+Cl-) is plain. The runs a label is read in
+  (`labelRuns`) hold the sign as a letter; the drawing alone circles it, so
+  the page, a thumbnail, a slide and its change into the next, print, SVG,
+  PNG, PDF and a copy into Office have the one drawing, and Quick Add's
+  rows and the list of abbreviations set a label the same (`FormulaText`,
+  `circled`). Words over an arrow, text on the page, tables, names and
+  formulas are text: their signs are plain. While a label is typed its sign
+  is a letter too, an atom's as a label's, and goes into its circle as the
+  label is kept.
+- **An ion is typed as it is written** (lib/chem/chargeWritten, the one rule
+  for an atom, a label, Quick Add's field and rows, and words on the page):
+  its charge straight behind it (Fe3+, SO42-, Cr2O72-), behind a space
+  (SO4 2-, Cu(NH3)4 2+), in parentheses (Fe(3+), PO3(2-)), or its sign as
+  often as it counts (Fe+++). The figure that is the charge is raised with
+  its sign, the counts stay low. Which figure that is, where none of these
+  says it: of two digits or more before the sign the last, where it is 2 to
+  9 (SO42-, Hg22+, but C60-, a cage); a single one is a metal's or an
+  element's charge where the element has that ion (Fe3+, O2-, N3-), else a
+  count (NO3-, I3-, H2+). On an atom O2- and S2- are oxide and sulfide, and
+  N3- is nitride; typed in the field, N3- is azide (nitride is N 3- there); in
+  words they are set as superoxide and disulfide (*Text*, below).
+  An ion alone on the page is read (`ionsTyped`): the one the same letters
+  in square brackets would be, or one of a short list (`OF_FEW`: Hg22+,
+  I3-, Br3-, CN-, N3-, OH-, SH-); several with a space between, each counted, are
+  read together (Na+ Cl-, Ca2+ 2Cl-) - but an O-, an S- or an N- by itself is
+  no ion, an electron short nobody wrote. On a bond the first or the last is
+  the group there and the others stand beside it, NMe3+ Cl-, CO2- Na+, and
+  one salt is one label however it is typed: Cl- Me3N+ and Cl- NMe3+ are read,
+  kept and drawn as NMe3+ Cl- (lib/chem/labelOnBonds `ionsFromBond`); at a
+  left end the group comes last, at its bond. Alone on the page such a label
+  has an H where the group's bond would be, as a group's label has:
+  trimethylammonium chloride. What is no ion Meno knows stays words, set
+  the same, with the mark words have. A label of a page of an earlier
+  version that was words and is an ion now is marked once as read otherwise
+  (chem/labelsSince).
 - **A carbon whose bonds run straight through it is written** (`cumulatedShown`):
   between two double bonds - an allene's middle, a ketene's, CO2's (O=C=O
   would read as O=O) - and the C of a carbonyl, a cyanide or an isocyanide
   on a metal, M-C≡O, M-C≡N, M-C≡N-R, whose two bonds lie in one line:
-  written, the ligand reads as CO, CN or CNR, its atoms atoms still. An
+  written, the ligand reads as CO, CN or CNR, its atoms atoms still. So is a
+  carbon with a charge at a triple bond's end, its charge with it: carbon
+  monoxide's (C- and O+), an isocyanide's, a cyanide ion's. An
   alkyne's carbons, a nitrile's C, an acylium's (R-C≡O+, on no metal) and a
   bridging carbonyl's (three bonds) stay bare vertices.
 - **Labels typed in place** (the maintainer, 2026-10-10: no HTML box;
   2026-10-18, as it is now). A label is written where it stands, drawn by
-  Meno as words on the page are (*Text*, below; `LabelTyping2D`): set as a
-  label is set, in the drawing's typeface at its size, its first letter on
-  the atom - a two-letter symbol's middle (utils/writtenLetters) - with the
-  caret, what is selected and what an input method composes drawn over it,
-  and nothing under it: no light. The drawing draws no label for the atom
-  meanwhile - the label it had, its charge too, fading out in
-  DURATION.quick - and its bonds stop short of what is written as they
-  would of a label (lib/chem/layout2d `Writing`). Typed through the field
-  words on the page are typed through (`pageField`), laid at the caret so
-  that an input method's candidates show there - an input method's
-  full-width letters are taken as the ordinary ones once it gives them;
-  Cut, Copy, Paste and Select All work on its letters as on words.
+  Meno as words on the page are (*Text*, below; `LabelTyping2D`), but set by
+  the label's own rule (utils/writtenLetters): as the drawing sets it once
+  it is kept, so that no letter changes at Enter but a charge of one, which
+  goes into its circle - an azide's N₃ with its 3
+  low, R¹ with its 1 raised, Sn-Bu, butyl on sulfur on an atom, with its n
+  in italics, where words on the page name tin's bond. In the drawing's
+  typeface at its size, its first letter on the atom - a two-letter symbol's
+  middle - with the caret, what is selected and what an input method
+  composes drawn over it, and nothing under it: no light. The drawing draws
+  no label for the atom meanwhile - the label it had, its charge too, fading
+  out in DURATION.quick - and its bonds stop short of what is written as
+  they would of a label (lib/chem/layout2d `Writing`). Typed through the
+  field words on the page are typed through (`pageField`), laid at the caret
+  so that an input method's candidates show there - an input method's
+  full-width letters are taken as the ordinary ones once it gives them; Cut,
+  Copy, Paste and Select All work on its letters as on words.
   - **A letter typed goes to the atom under the pointer when it is not
     among those selected, and to a whole structure's atom alone; several
     atoms picked take it together** (the maintainer, 2026-12-02; until then
@@ -2797,9 +3887,13 @@ All hover-based, as above.
     every atom and bond of each, more than one atom or bond, the menu's own
     test (`wholeStructures`, utils/menuScope) - the atom under the pointer
     alone takes it, and with the pointer on no atom the letter does
-    nothing, as nobody relabels a whole molecule. One atom selected and the
-    pointer on no atom, its label opens with the letter; with no atom
-    selected the atom under the pointer takes it, as before
+    nothing, as nobody relabels a whole molecule. A structure with all of
+    it selected but the H's that go along with its atoms (*Selecting*) is
+    whole here too (`withTheirHydrogens`, utils/selection); any other H left
+    out leaves atoms picked. One
+    atom selected and the pointer on no atom, its label opens with the
+    letter; with no atom selected the atom under the pointer takes it, as
+    before
     (utils/labelTyping `labelBegunOn`). Kept, by Enter or a press
     elsewhere, it is written on exactly the atoms it was begun on - those
     its letters were shown on while it was typed - whatever is selected
@@ -2807,7 +3901,9 @@ All hover-based, as above.
     moving does nothing to it: Enter keeps it, a press elsewhere keeps it,
     Escape lets it go. *Edit label* on a selected atom's menu writes on
     every atom selected, the field opened on that atom. Atoms alone take
-    it - bonds, words or a picture selected with them have none - and the
+    it - bonds, words or a picture selected with them have none; with a
+    reaction arrow chosen alone and the pointer on no atom, what is typed is
+    words over the arrow (*Words typed in the field*) - and the
     keys that already mean something - Delete, + and -, the bond keys - mean
     it still. A bond selected alone is not its atoms selected (*Selecting*),
     and a letter typed never goes to a bond's two atoms (the maintainer,
@@ -2873,6 +3969,26 @@ All hover-based, as above.
     it waits for the pointer to come to the atom first. A press elsewhere
     keeps it, Escape lets it go; a click in it puts the caret, a drag
     selects.
+  - Begun near the canvas's edge, it can be written to its end: where the
+    caret would come within 16 px of the edge, or under the column, the
+    view eases along by what it lies past, the zoom as it is
+    (`useRoomToWrite`, components/writing; `viewToWriteIn`,
+    utils/writingRoom, by the menus' `panFor`) - as letters go in, as the
+    arrow keys take the caret, and as an input method composes; not for a
+    press among the letters, whose caret is under the pointer. A view
+    that has gone so keeps no label: a pointer that has not moved counts
+    as at the label for as long as it was at it before the view went. Let
+    go of, the view eases back to where it stood, unless the chemist has
+    moved it meanwhile; kept, it stays.
+    The canvas itself never scrolls to what is typed: the box the page is
+    drawn in clips and is no scroller (`PAGE_CANVAS`, coverLayer).
+  - Undo while it is written takes back what was typed: the letters typed
+    one after the other are one step, however long is thought between two
+    (`LabelWords`) - deleting, or typing on from where the caret was put,
+    is another. The letter that began the label is of its first step, so
+    one undo of a label just typed lets it go, as Escape does: the atom
+    as it was, its hydrogens too, and no step on the page. Once kept, the
+    page's undo takes the whole label back in one step.
   - Enter again, straight after the Enter that kept it - no other key,
     press or selection between - draws the label out, as *Expand
     abbreviation* does, one step after the label's own; a label with
@@ -2885,6 +4001,10 @@ All hover-based, as above.
     input method on Windows gives every key, "Process" with the key
     pressed in its code, nothing being composed (pageField `enterKey`) -
     and one that confirms what an input method composes is not.
+  - **A metal with its H.** The H typed on an element that is given none
+    by the drawing - a metal, or tin - are kept with it, a label as CuMe
+    is one: CuH, ZnH, PdH2, SnH3, NaH. On any other they are what the
+    drawing counts for itself: NH2 is N, SiH3 Si.
   - **A carbon written out.** C typed over a carbon - alone, or with its
     hydrogens, CH2, CH3, CH, H2C, H3C, in any case - writes that carbon
     out, labelled with its hydrogens (`AtomChem.shown`). The compound
@@ -2901,7 +4021,8 @@ All hover-based, as above.
     CH2 on a carbon of three bonds, CH on a chain's inner carbon - it is
     drawn with the bonds' count, and Meno says so in words ("CH2 was
     typed on a carbon whose bonds leave it one H: it is drawn CH, as its
-    bonds have it"). A label's H count states what the atom has, so a
+    bonds have it"); the same for any other element typed with its H (NH2
+    or OH in a chain). A label's H count states what the atom has, so a
     label never changes the compound. A carbon written out keeps its
     charge and its mass number, as it keeps an unpaired electron: CH
     typed over the 2-propyl cation's carbon is that cation's CH+, its
@@ -2917,6 +4038,10 @@ All hover-based, as above.
     kept by its atom's key as it goes (`usePresence`, `fadingOut`); before,
     it went in one frame. One back before it has gone - redone, or a label
     let go - fades in again in as long, from as far as it had faded.
+    What is written of a group of atoms - a bracket's n and ht, a group's
+    data - is part of its structure as its labels are (TextItem `by`): as
+    strong and as large as it in every frame, coming in, leaving and brought
+    back, drawn by its group whatever else is on the page.
 - **Labels read as they are meant** (the maintainer, 2026-10-10: nh2 is
   NH2, obz OBz, hnfmoc NHFmoc; `lib/chem/smartLabel.ts`). No list of what
   is typed: of the labels Meno reads (docs/CTFILE.md, *Atoms that are not
@@ -2934,7 +4059,11 @@ All hover-based, as above.
      drawn on a bond's left to a heteroatom first (HO is OH, HS SH, SN NS:
      rule 3 - SB and EU are Sb and Eu, not turned round), nor an element
      after uranium (rule 2: CN, NO and NH as they are). PO is P and O; Po,
-     so typed, is polonium.
+     so typed, is polonium. So CS is C and S, as CO is C and O, and in CD
+     and ND, typed so, the D is deuterium (rule 2): none is caesium,
+     cadmium or neodymium. Letters each in a word as they are typed, small
+     and capital, stay as they are though they read as nothing: SiMe2,
+     CHiPr.
   2. No element after uranium is read from letters typed small: nh is NH,
      cn CN, no NO; ts is tosyl, fm Fm. Nor is deuterium: D is deuterium
      only as typed (CDCl3, CD3), so pdcl2 is PdCl2.
@@ -2947,6 +4076,22 @@ All hover-based, as above.
      OH; AcO, aco and OAc all OAc; NC and nc CN. What reads as something
      as it is written is that, not turned round: hcl is HCl, as HCl typed
      is; and only what is written in words is turned round: MES stays MES.
+     It is turned by its groups, and kept only where it is the same group
+     read from the bond as it was typed (`lib/chem/labelTurned.ts`): PhSO2
+     and TolSO2 are SO2Ph and SO2Tol, sulfones; PhSO SOPh, a sulfoxide;
+     MeSO3 and MeSO2O OSO2Me; O2NO ONO2; MeSS SSMe; TsNH NHTs, CF3SO2
+     SO2CF3. A metal typed last, with one bond to come, is kept with the
+     metal first, at the bond: ClZn is ZnCl, BrMg MgBr, Et2Al AlEt2. Turned
+     letter by letter the first of these would be O2SPh, OSPh, O3SMe - what
+     a page saved earlier may hold: O2SPh, O3SMe and O2NO are read as the
+     sulfone, the sulfonate and the nitrate they were typed for, and OSPh
+     as what it says, S-phenyl with the O on the bond. What
+     turns into no such group is kept as words (PhCO, PhCO2, MeOCO, HSO2,
+     MeSO2C).
+     Where a label is two compounds, each as usual, it is words too, and
+     Meno says both ways of writing it - as for a residue's symbol, Cys,
+     -Cys or Cys- (*Symbols of residues*, above): Ph2PO is OPPh2 or P(O)Ph2,
+     (EtO)2PO OP(OEt)2 or P(O)(OEt)2 (`twoWays`).
      Of letters typed small, a heteroatom with its H or with a group, as
      it is drawn on the left, comes before any other reading of them (the
      maintainer, 2026-10-12): ho is HO, kept OH, not holmium; mes is MeS,
@@ -2970,7 +4115,9 @@ All hover-based, as above.
      of the structure, and Meno says so: "CH2CH2 is not an element or a
      group Meno reads, so it is kept as words, and this atom is no longer
      a carbon. Undo brings the carbon back." Over an atom that was words
-     already, nothing is said.
+     already, nothing is said. A label that is two compounds (rule 3) is
+     said with both: "Ph2PO may be OPPh2 or P(O)Ph2. Type the one you mean;
+     until then the label is words."
   6. A reagent's or a ligand's name comes before a metal's formula (the
      maintainer, 2026-10-13), however many letters it makes capitals. No
      metal's symbol is read from letters typed small across the name of a
@@ -2986,7 +4133,22 @@ All hover-based, as above.
      PdCl2, cocl2 CoCl2, zni2 ZnI2, cp2zrhcl Cp2ZrHCl; and one typed as it
      is written is that - HoCl3, TbMe. A group's name of one letter, Z (Cbz), is read from z
      only as part of a structure - co2z is CO2Z, nhz NHZ - never into a
-     metal's formula: nbz stays nbz.
+     metal's formula: nbz stays nbz. And a metal whose symbol the letters of
+     a structure spell too - Co, Os, Sc, Cs, Po, U - is read from letters
+     typed small only in a formula of its own: alone, or first, or after a
+     Cp or an alkali metal, with a halide, an oxide, an acid's anion or
+     parentheses after it - cocl2, cp2co, cs2co3; phco is PhCO, phso2nco
+     PhSO2NCO.
+  8. A word stays the word (`lib/chem/compoundNames` `wordOnAtom`). Letters
+     alone, three or more, small but for the first, that read as a label
+     only by a row no chemist writes so are kept as typed, by rule 5: an
+     element no group holds (water is not W, At and Er; bath not B, At and
+     H), a metal inside the row, iodine or an O's H with more behind it
+     (snip), a whole molecule that is not among those written in small
+     letters (home, name, know; nacl, meoh, hotf, nih are). What is a group
+     in small letters is that group, whatever word it spells: come is COMe,
+     set SEt, cook COOK, no NO. Typed as it is written - WAtEr, HOMe -, a
+     row of elements is that row.
 
   As it is typed, only its letters' case changes, as they are read so far
   - the same letters in the same places, the caret where it was; rules 3
@@ -2995,12 +4157,99 @@ All hover-based, as above.
   has it back, read as nothing else (*As typed: obz*, *As typed: HO*, one
   step); Settings › General, *Read labels as they are meant*, turned off
   keeps every label exactly as typed.
+- **A label is read on the bonds it is drawn on** (`lib/chem/labelOnBonds.ts`;
+  docs/CTFILE.md, *A label on its bonds*, has the rules). On an atom that
+  has bonds a label is never a whole molecule hung on them: MeOH alone on
+  the page is methanol, and on a carbon nothing; CHOH is the CH(OH) of an
+  alcohol in a chain, and alone on the page words, no formaldehyde.
+  What it does not say there it is not made to say. It is kept as words
+  and Meno says why (`chem/keptAsWords.ts`), as the label is typed and as
+  a bond or a charge is changed under it:
+  - "MeOH is a compound, not a group" - MeOH, THF or K2CO3 on a carbon,
+    and PO2-, an ion's formula that no second charge makes a group;
+  - "CHOH takes two bonds, and this atom has one: it is kept as words
+    until the other is drawn" - also CO, OCH2O, and NMe2 with a +;
+  - "NMe3+ takes one bond, and this atom has none: it is kept as words
+    until that is drawn" - a group's ion on an atom by itself, CO2- and
+    PPh3+ too: a compound only with an electron unpaired nobody wrote;
+  - "C(O)O does not say which of its ends is on which bond" - both its
+    bonds on one side, or upright;
+  - "NMe3 takes this bond only as NMe3+: it is kept as words until its +
+    is set" - PPh3 and SMe2 too, and BF3 with its -; on one bond alone,
+    as NMe3+ is words on two (there: "NMe3 is a compound, not a group");
+  - "PPh3+ does not fit its bonds" - a charge set where it leaves no
+    group.
+  Its charge may be typed in the label as well as set at it: NMe3+, PPh3+,
+  SO3- and CO2- are the ions they say, on the bonds that charge leaves
+  them (`chargeSet`).
+  It is said too where a label becomes words by what is done beside it: a
+  metal or a boron made a carbon under its PPh3, NH3 or THF, a CHOH or a
+  CMe2 whose neighbour is deleted or cut, and a piece put down with one cut
+  from one of its two bonds (`madeWords`, `cutShort`).
+  What is said goes from the corner once it is no longer so
+  (`utils/noticeWhile` `sayWords`): Me3P typed at a bond's end, and BH3
+  then at its other, are read as the compound Me3P-BH3 with no + set, and
+  the notice that asked for one is gone, as it is with the + set, the
+  label written anew, or the edit undone.
+  A group that takes two bonds and has one - NMe, NBoc, CHPh at the end of
+  a chain - is read as it was, marked with the ring an atom with too many
+  bonds has (`shortOfBonds`), and said once, as it is typed, cut or left
+  so: "NMe takes two bonds, and this atom has one: draw the other, or
+  write NHMe" - the second only where the label with its H reads there as
+  the same group: NHiPr for NiPr, none for POMe, as PHOMe is read as
+  HP(=O)Me; and none for POPh, as PHOPh is read by its letters as an O
+  between the P and the phenyl. The mark stops no file, no calculation and no conversation.
+  A piece of a chain - OCH2O, OCH2CH2O, CH2OCH2, C(O)O, CONH - between two
+  atoms is bonded to each by one of its ends (`lib/chem/labelBetween.ts`):
+  on two neighbours of a benzene OCH2O is the methylenedioxy. The end
+  written first is on the bond at the label's left. *Expand abbreviation*
+  draws it on an arc from the one atom to the other. Moved, turned or
+  cleaned up it stays the compound it was: with its two neighbours on
+  each other's side, C(O)O is written OC(O), and laid upright it holds
+  its group (`chem/labelOutward` `linkersKept`).
+  A count is of what stands right before it: the 2 of PNCO2Me is the CO2's,
+  P-N-CO2Me, and two isocyanates are written with their parentheses,
+  P(NCO)2Me (`lib/chem/formula` `countWithin`). As written, the N of
+  PNCO2Me has a bond too few, so it is words; PNHCO2Me and PN(Me)CO2Me are
+  read. PNCO2, with no CO2 that could end so, stays P(NCO)2.
+  A label with too many bonds - OMe, CHO or NHBoc in a chain - keeps its
+  H and is marked as an atom with too many is. NH3, OH2, PH3 or BH3 typed
+  on an atom that has bonds keeps its letters: on a metal, or on boron
+  or a donor, it is the ligand with all its H, elsewhere words. Typed on
+  an atom with no bond it is that element, and becomes the ligand's label
+  when a single bond is drawn from it to a metal (document `ligandsKept`):
+  NH3 stays an ammine, no amide. Only with all its H's typed: HO or H2N is
+  the hydroxide or the amide it says, whichever way round it was typed. An
+  O put there with nothing typed is the hydroxide or the oxide its bond
+  makes it. A label typed for a bond on
+  its right that reads only turned round - NaO2C, D3C - is kept as it
+  reads from the bond, CO2Na, CD3, and drawn as it was typed
+  (`typedOutward`). An acid salt's H, OPO3HNa, and a phosphate or a
+  phosphonate with its ONa written out, OP(O)(ONa)2 and P(O)(ONa)2, are the
+  salts they say, and so are a dithiocarboxylate and a xanthate, CS2Na and
+  OCS2K. Words still, since the letters do not say one structure: CO2Ca (on
+  one carboxylate the calcium would be half an ion), MeOS and PhOS on a
+  bond's left (a sulfoxide turned round, or an O between the group and the
+  S), and CHNOMe on a single bond (an oxime's ether only with its double
+  bond written). *Clean up* leaves a salt's label on a bond as it is
+  written, unless every label is asked drawn out: its Na+ would stand
+  apart, and 3D made of the structure would be without it. A page an
+  earlier version saved opens as it was drawn, and its labels are read by
+  these rules; one that version read as something else - PPh3 on a carbon,
+  CHOH alone, NiPr, NH3 on a metal - is ringed, once, as the page opens
+  (*A group held under its label*, `chem/labelsSince`).
 - **A label is drawn in the units it is read in.** A label Meno reads as
   an atom with its H and the groups on it is turned round at a left end
   unit by unit as it is read, each group spelled as typed: PtBu3 (read as
   tri-tert-butylphosphine) is drawn tBu3P there, NiPr2 iPr2N, NHtBu tBuHN
   as NHBoc is BocHN - the atom always on the bond, never a Pt or an Ni
-  (`readUnits`, `lib/chem/abbreviations`). Typed with the atom last, as a
+  (`readUnits`, `lib/chem/abbreviations`). A longer formula is split by the
+  atoms it is read as (`labelUnits`): each unit is the longest name that
+  stands there, but in a label read as a group never one whose atoms are
+  not the group's - the NHS of NHSO2Me is an N, an H and an S, no
+  N-hydroxysuccinimide, so that at a left end it is MeO2SHN, NHSiMe3 is
+  Me3SiHN and COsBu sBuOC. A name alone, and a name within what Meno
+  does not read, stays whole (NHS). Typed with the atom last, as a
   chemist writes it on a bond's left - Ph3P, tBu3P, Cy3P, (MeO)3P - it is
   drawn as typed at a left end and turned round at a right end, PPh3,
   PtBu3, PCy3, P(OMe)3: the atom on the bond whichever way it was typed,
@@ -3008,7 +4257,19 @@ All hover-based, as above.
   atom: MeCN and CH3CN are drawn as typed at a left end, NCMe and NCCH3
   at a right end, turned unit by unit, an atom with its H and count one
   unit. A prefix stays before its group, never turned: P(o-Tol)3 is
-  (o-Tol)3P at a left end (`turnedLabel`). A metal with its ligands,
+  (o-Tol)3P at a left end (`turnedLabel`). An ion's label is the group it
+  is with its charge, written last or set at it: NMe3+ is Me3N+ at a left
+  end, SO3- O3S-, PO3 with two minus O3P, the charge last and raised as it
+  was typed (`readsFromFirst`). Behind an ion's square brackets the figure
+  is the charge's, no count: [Re2Cl8]2-, typed so or with ^2- or -2, has
+  its 2 and its minus raised together (`chargedBrackets`). Two ions drawn as written though they
+  read as no structure are turned so too, on one bond: BF3K is KF3B at a
+  left end, and PF5- F5P-. An onium beyond the atom at the bond keeps its
+  charge at its own atom: CH2NMe3+ is Me3N+H2C, typed or set at the label
+  (`oniumUnit`). So does a minus on an acid beyond it: CH2SO3- is -O3SH2C
+  at a left end, OSO3- -O3SO, OCH2CO2- -O2CH2CO, its minus first, at the
+  acid (`minusBeyond`). Typed so, with the sign first or after the onium, at
+  a left end - -O2CCH2, Me3N+CH2 -, it is the same label (`turnedWithSign`). A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.
@@ -3058,9 +4319,64 @@ All hover-based, as above.
   - no 3D structure and so no calculation: left out as one atom alone
     is, and said so (*LnPd has no 3D structure: its ligands are not
     stated*; in a step, *no 3D structure: its ligands are not stated*).
+  A label of several metals whose formula does not say which ligands hold
+  them together, Pd2(dba)3 (`lib/chem/ligands` `untold`), has its formula
+  and its mass, and no SMILES (`chem/drawnSmiles` `metalsWhy`): written
+  metal by metal it would be two compounds. *Copy as SMILES* says *the
+  formula Pd2(dba)3 does not say which ligands hold its metals together*
+  and writes nothing, as a table of structures says in its place.
   A MOL or SDF file keeps the label as an atom alias (V2000 `A` line;
   V3000 an abbreviation Sgroup), which is read back as the same label; an
   X or an L on a metal is written as the format's own pseudo-atom symbol.
+- **Brackets round a repeat unit** (`lib/chem/brackets`, `lib/chem/repeatCount`,
+  `chem/repeatUnits`): with a part of a chain selected that two single bonds
+  go out of, *Brackets around these* puts a bracket across each of the two
+  at its middle, and a count at the lower right, n until another is typed.
+  Quick Add's *Brackets* does the same on such a part, selected before it is
+  opened (docs/PRESENTING.md, *Brackets*). Any other selection - more bonds
+  out of it, a double one, or none - gets the page's brackets, round all of
+  it.
+  - **How they stand**: both square to the way the chain runs, from the
+    middle of the one bond to the middle of the other; where the chain
+    leaves the unit at more than 45 degrees to that, each square to its
+    own bond. One bond long, square or round - or both as much longer as it
+    takes for the count by the end of one to stand clear of the labels and
+    the bonds there (`layout2d` `bracketedGroups`): a group written by its
+    name at the unit's end has the count below it by the bracket, not under
+    its letters.
+  - **They belong to the atoms**, and are worked out from their bonds: they
+    move, turn, copy and are laid out with them, and are neither dragged
+    nor sized. An edit that takes the unit's atoms away takes them away.
+    A part of a unit copied has no brackets: two carbons of a unit there
+    three times are not three of the two.
+  - **Labels**: a group of the unit put under its label, and a label in it
+    drawn out, are in the unit all the while, on the page and in a file. A
+    group with a unit in it goes under no label, which would say no count,
+    nor is it saved as an abbreviation; one a file has under a label is
+    drawn out as it is read.
+  - **Their menu** (right-clicked on their line or count): *Delete
+    brackets*, which leaves the atoms; *Write count…*, as a click on the
+    count does; *Form*, square or round; *Select what is in them*. In a
+    MOL or SD file they are the format's repeat unit (docs/CTFILE.md).
+  - **A count that is a whole number** is how many times the unit is there:
+    the formula, the mass, the SMILES, the 3D structure and the identity are
+    those of the compound with the unit so many times, one after another,
+    head to tail - head to head where a file says so - each copy with the
+    configuration of the one drawn. A SMILES is written up to 2000 atoms
+    drawn and a 3D structure up to 200, more being refused and said; a
+    formula has no such end.
+    R or S, E or Z, where asked for, is read of every copy: shown where
+    all have the one, else said to differ between the copies.
+  - **Any other count** - n, a range - is not a number, and the structure is
+    in one state, *repeat count not stated*: no formula, mass, SMILES, 3D
+    structure or identity, *how many times its repeat unit comes is not
+    stated*, as a metal's is whose ligands are not stated (above). One
+    unit's would be another compound's. The same holds for a file's polymer
+    groups given by monomers or parts, and for a unit with a count that
+    cannot be repeated as it is drawn, which says why: joined by a bond
+    that is not single, with ends whose order is not stated, with a wedge
+    on both its bonds out, or closing a ring at a stereocentre or a double
+    bond.
 - Rings fused onto a bond or joined to an atom; chains. (Chains and rings came back on 2026-10-03 as the honeycomb: three
   clicks on an atom, or Quick Add's *Chain* from empty space - two clicks
   there open Quick Add since 2026-10-08 - the honeycomb's ring where a
@@ -3075,8 +4391,9 @@ All hover-based, as above.
 - Abbreviations (Me, Ph, Boc, OTBS …) that read correctly and can be expanded.
 - Clean-up of a structure or a selection. (PR #53: the whole drawing from
   its button, or the structure under the pointer with Ctrl/Cmd+Shift+K, as
-  one undo step; the structures a selection is in, PR #66. Since the layout engine,
-  4a, it is the engine's drawing - turned the way the structure is usually
+  one undo step; the structures a selection is in, PR #66; those of a set
+  selected, docs/WORKFLOWS.md, *The structures of a set cleaned up*. Since
+  the layout engine, 4a, it is the engine's drawing - turned the way the structure is usually
   drawn, not the way it was - each structure where it was. It is drawn at
   the style's bond length, whatever length it was drawn at, so a structure
   put down too large or too small comes right; one shown magnified stays
@@ -3085,9 +4402,28 @@ All hover-based, as above.
   kept, an atom put on another - is left as drawn and named by its formula
   and why, the others laid out all the same, as one undo step. A centre
   whose wedges say no configuration is laid out with none, ringed, the
-  rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An undo, a
-  redo or any other edit made while Clean-up is still working ends it
-  quietly: nothing of it is applied and nothing is said.)
+  rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An edit
+  made while Clean-up is still working leaves it going on - *A Clean-up goes on
+  beside an edit*, below. A drawing
+  Clean-up lays out just as it is - cleaned up already - is left as it
+  is, with no undo step: a structure whose every atom lies within a ten
+  thousandth of a bond of where it is laid out - one cleaned up, its places
+  then written with four decimals, as a molfile has them - is drawn so
+  already, and where one of its atoms lies further off, every one is laid
+  out exactly (document `relayout`). The middle of its atoms is put back
+  where it was after all else the layout moves - a metal's bond to a double
+  bond or an allyl, an end atom set out for its label (Mg-Br, O-D) -
+  chem/engineLayout `relayoutFrom`. What it draws anew
+  on a structure selected whole - an H to carry a wedge, the atoms of a
+  label drawn out - is selected with it, so it is whole still. Of a
+  structure whose bonds are not all selected - its atoms Ctrl/Cmd-clicked
+  one by one, no bond with them - the new atoms are selected and no new
+  bond is: a bond's menu acts on every bond selected, and a wedge chosen
+  for one new C-H would be drawn on all of them. Where a part of a
+  structure is selected, the same atoms are selected after as before,
+  whatever is drawn on them, so that the next key is for those alone:
+  chem/cleanUp `selectionAdded`. Known answers: chem/cleanUpAgain.test.ts;
+  of what is then copied, cut, dragged or deleted, copyAfterCleanUp.test.tsx.)
   - **A part selected is cleaned alone** (the maintainer, 2026-12-02: with a
     part selected, Clean-up cleans the selected part). With two or more
     atoms or bonds of a structure selected, but not all of it,
@@ -3099,11 +4435,19 @@ All hover-based, as above.
     wedges, H's and depth - and the structure reads back the same. A
     centre beside the part keeps its wedges on its own bonds; one on its
     bond to the part is turned to hashes and back where only that keeps
-    its configuration. The right-click menu shows *Clean up this part* as
+    its configuration. The part comes out as the whole structure's Clean-up
+    draws it - a tert-butyl or CF3 a fan, a C(CH3)2 or a silyl ether's Si
+    in a chain at four right angles - and off the rest wherever a way
+    round it is free: a group turned over at its bond, a chain on its other
+    side. On a rest drawn by hand at odd angles it follows the rest's own
+    directions. Two groups or more of one structure, selected at once, are
+    each cleaned, in the one step; a part already clean does not move. The
+    right-click menu shows *Clean up this part* as
     an icon next to *Clean up this structure* (to its right), which still
     cleans the whole; the key is shown only on the entry it runs - with
     part of a structure selected, not on the entries that clean whole
-    structures. Nothing selected, the whole structure, or
+    structures. Nothing selected, the whole structure - also where only
+    the H's drawn at its stereocentres are not selected - or
     one atom or one bond of it (a bond selected alone, or with its two
     ends, is one): the whole
     structure, as before. Of several structures, one wholly selected is
@@ -3112,6 +4456,47 @@ All hover-based, as above.
     why ("This part cannot be cleaned up alone: it is joined to the rest by
     a double bond"). A projection is still kept as drawn; one undo step; no
     notice for what was done.
+  - **Several cleaned up together stay clear of each other.** Each
+    structure is laid out about its own middle and stays there. Laid level,
+    a long one that stood at a slant may so come to reach across its
+    neighbour: where two that did not touch before would (their bonds and
+    labels nearer than a third of a bond), the smaller is moved aside by the
+    least way that leaves it as far from everything as it stood, up to a
+    bond's length, and the rest stay (`chem/keptClear`). It goes onto no
+    other structure, arrow or "+" of the page. The ions of a salt go as one,
+    and so does what stands inside a ring, bonded to nothing of it, with the
+    ring's structure: a metal ion in the middle of a porphyrin, a K+ in a crown
+    ether, a guest in a larger ring. It stays where it stood against that ring
+    - nearer than half a bond to the middle of its N, O and S, in the middle;
+    further off, turned with the ring and as much further out as that is wider
+    (`chem/guestsKept`) -, whether it was asked about or not;
+    what is tied to a structure's atoms - words, numbers, arrows - goes with
+    it; and it is all the one undo step. Two that lay across each other
+    before are let be, and so is a structure left as drawn: the other goes.
+    Two that only stood nearer than a third of a bond - a letter of the one by
+    a line of the other - are not put one over the other for that: they come to
+    lie as near as they stood, no nearer.
+    Where two come nearer than a bond without touching, and nearer than they
+    stood, one goes aside too, the smaller first, until they are a bond apart
+    or as far as they stood - but by a bond at the most, and only where that
+    leaves it clear of all else by as much: on a page with no such room both
+    stay about their middles.
+  - **One cleaned up by itself** - by the key, the menu, any choice of
+    *Clean up with options* or a conversation - stays clear of its
+    neighbours by the same rule, and is itself the one that goes, be it the
+    larger: the neighbours, not asked about, stay where they are. It goes
+    only for one it did not touch before, by the least way, onto nothing
+    else on the page; cleaned up again, it stays. One on a side of a
+    reaction arrow, or written over it, keeps its row: it goes along that
+    arrow only, on its own side of what stands there and past nothing, and
+    stays about its middle where that leaves no room, or where the arrows
+    at it go two ways. The arrow gives way to it as ever (*Beside a
+    structure Clean up lays out*, below), and no structure is moved for an
+    arrow. What stands inside a ring of it, or round it, is let be
+    (`chem/keptClear` `besideThem`, `chem/cleanUp` `rowOf`).
+    Where some of many are left as drawn, one line over the canvas says how
+    many ("Clean-up left 5 of 108 structures as drawn"); clicked, it opens
+    in place and says each by its formula, and why (`components/AlertWords`).
   - **Clean up with options**: one screen, one run, nothing kept.
     Right-click whole structures - one, several, or the
     page beside a selection that holds them - and under the Clean-up icon
@@ -3151,14 +4536,18 @@ All hover-based, as above.
       label already on the page kept, with its words, no other written,
       the rest laid out round them). A label Meno cannot draw out - R, X,
       words it has no group for, NH4+ - stays as it is in every choice.
+      Asked for by name, a group left drawn for an arrow, an orbital, an
+      atom map, or a colour, a number or a mark on part of it, and, where
+      every one was to be drawn out, a label kept for an atom map or for the
+      mark on it, are said in one line: how many, and why.
       Listed for whole structures, and for a label alone on the page that
       Meno can draw out.
     - *Chairs*: *Auto* (the key's: each sugar a chair where it is known
       which, a chair or Haworth ring of the chemist's kept) or *Flat* (every
       sugar ring flat with wedges, and a chair or Haworth ring of the
       chemist's laid flat, as *Draw flat* lays one; a cage drawn in
-      perspective stays so in both). Listed only where the structures hold
-      a sugar unit.
+      perspective stays so in both: *Perspective* says that). Listed only
+      where the structures hold a sugar unit.
     - *Way round* (between *Labels* and *Chairs*): *Standard* (the key's:
       the way round Meno's rules lay the structure, however it lay), *As
       it lies* (that drawing turned as a whole, by a step of the lattice -
@@ -3175,15 +4564,19 @@ All hover-based, as above.
       smaller, the one nearer the standard way round - 4-phenyltoluene's
       methyl stays on the side the standard drawing has it; the bond wins
       over the lattice. The bond's two atoms stay drawn, no label written
-      over them). A turn is of the whole structure about its middle, which
-      stays where *Standard* puts it: never a mirror, never larger or
-      smaller, every bond, wedge and label as after a turn by hand, no R or
-      S shown; the structure eases into place as for any Clean-up. Listed
-      only where a turn can change something: never for a structure that
-      holds a ring system in perspective - a chair, a cage, a ring the
-      chemist drew so - which is never turned. Where the drawing Clean-up
+      over them). A turn is of the whole structure about its middle - of its
+      atoms other than H - which stays where it was, so that the same
+      Clean-up again leaves the structure where it is: never a mirror,
+      never larger or smaller, every bond, wedge and label as after a turn
+      by hand, no R or S shown; the structure eases into place as for any
+      Clean-up. Listed only where a turn can change something: never for a
+      structure that holds a ring system in perspective - a chair, a cage,
+      a ring the chemist drew so - which is never turned (a flat drawing with
+      a bridge across it, morphine's, is none of these). Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
-      *Auto*), nothing of that structure moves and Meno says why; a bond
+      *Auto*), or the turn would have a ring read as drawn in perspective
+      that is not read so where it lies (*Reaction*, below), nothing of
+      that structure moves and Meno says why; a bond
       named that is of no structure cleaned up moves nothing either, said.
       *Standard* and *As it lies* are listed for whole structures; with a
       part selected (*A part selected is cleaned alone*) and the menu
@@ -3194,7 +4587,37 @@ All hover-based, as above.
       part drawn afresh between the rest's atoms, and the whole turned
       again where the part moved the bond, so that it lies so exactly;
       every atom outside the part keeps its distance to every other.
-    - *Hydrogens* (between *Way round* and *Chairs*): how many of their
+    - *Skeleton* (between *Way round* and *Hydrogens*): *Auto* (the key's:
+      laid out as the rules have it, with all the rest) or *As it lies*
+      (the structure's rings, its longest chain and what joins them stay
+      exactly where they are, each bond of them with its look, a chair a
+      chair; only the groups on them are laid out again, round them, as
+      *Clean up this part* lays a part: cholesterol's side chain, bent by
+      hand, stays bent, and its hydroxyl and methyls stand as they should).
+      Groups on a ring drawn in space, such as a chair or camphor's cage,
+      stay as they are drawn.
+      So a skeleton laid as the chemist wants it is kept when one group on
+      it is changed. Beside a ring a chain is skeleton where it has as many
+      atoms as the largest ring or more; a shorter one, an anisole's
+      methoxy or an isobutyl, is a group. A group written as a label, or
+      drawn out of one, is a group too, and *Labels* is done as asked. But
+      a name written hides nothing of the skeleton from this: what is
+      skeleton with every label drawn out stays, so an anilide's C and N
+      between its two rings stand where they were, the N now NHPh - unless
+      that name would lie on something there, where the group is laid out
+      again if it then does not. An
+      atom that says how the skeleton lies stays with it: a metal and what
+      is bound to it, the two sides of a double bond or of an axis of
+      chirality at its edge. *This bond level* and *This bond upright* turn
+      the whole as one; *Standard* and *As it lies* of *Way round* turn
+      nothing. With *Alike across the arrow* the structure before the arrow
+      keeps its skeleton and those after it follow. A *Shape*, *Fewer* or
+      no H's, or a ring in perspective drawn flat, asked for as well, is
+      not done, and Meno says "The skeleton stays as it lies: its shape,
+      its H's and its rings are as they were drawn." Listed for whole
+      structures one of which has a group on its skeleton
+      (`chem/skeletonKept`).
+    - *Hydrogens* (between *Skeleton* and *Chairs*): how many of their
       stereocentres' own H's are drawn. *Auto* (the key's: an H at a ring
       atom whose every bond is in a ring, as a steroid's fusion H's, and
       wherever else it states a centre more surely than a wedge), *Fewer*
@@ -3212,6 +4635,56 @@ All hover-based, as above.
       (docs/LAYOUT-2D.md, *Fewer H's, or none*). Listed only where a
       structure holds a stereocentre carrying an H of its own, for whole
       structures.
+    - *Perspective* (between *Hydrogens* and *Chairs*): *Auto* (the key's:
+      a cage such as camphor's or cocaine's seen in space, a ring system
+      drawn in perspective by hand kept as it lies) or *Flat* (every ring
+      system of two rings or more laid flat with wedges, Meno's own cages
+      and the chemist's alike; a chair or a Haworth ring on its own is
+      *Chairs*' to say). Every centre is stated by its marks alone. A
+      structure that cannot be drawn so is left as it is, in the words of
+      what is wrong: "This structure cannot be drawn flat: bonds of its
+      rings would cross." (adamantane, cubane), "... parts of it would lie
+      on each other." (tetrodotoxin) or "... a stereocentre or a double
+      bond of it would not read as it is." (docs/LAYOUT-2D.md, *Drawn
+      flat because asked*). Listed only where a structure holds a bridged ring system,
+      for whole structures.
+    - *Shape* (between *Chairs* and *Reaction*): *As it comes* (the key's),
+      *Square*, *Wide* (twice as wide as high) or *Tall* (twice as high as
+      wide): the drawing Clean-up makes, folded toward that outline so that
+      a long structure fits the place there is for it on the page, never
+      drawn smaller. Chains bend and rings hang the other way at single
+      bonds, as few as bring it there, and the whole is turned a quarter
+      where that serves: oleic acid *Square* is one U, cholesterol *Tall*
+      its usual drawing read from the top down, a peptide *Square* is read
+      as lines of text, from its N end at the top left. Every bond keeps its
+      length, every ring its shape, every double bond and centre its
+      configuration, and nothing lies on anything it did not
+      (docs/LAYOUT-2D.md, *A drawing folded toward a shape*). With *As it
+      lies*, *This bond level* or *This bond upright* picked besides, the
+      drawing is folded in that way round and not turned out of it. With
+      *Perspective* *Flat*, the flat drawing is folded. With *Reaction*
+      *Alike across the arrow*, each structure is folded and those after the
+      arrow then lie as the one before it: where one loses the shape by
+      that, Meno says "A structure drawn alike across the arrow does not
+      keep the shape asked for." The
+      structure stays about its own middle and eases into place, one undo
+      step; what is tied to its atoms goes with them. Of a salt, the largest
+      ion stays so, and each of the others is set as far from it as it stood,
+      on the side it was on, so that no gap is left where a chain was long
+      (`chem/ionsBeside`; calcium palmitate *Square*). A drawing that has the
+      shape already, or lies that way and comes no nearer (tetracene
+      *Wide*), is drawn as *As it comes* draws it - and where that is not
+      the shape to look at, more than a fifth off a square or short of wide
+      or tall (gramicidin S, a third wider than high, *Square* and *Wide*),
+      Meno says "This structure does not fold to that shape."
+      (`lib/layout/foldToward` `shapeMissed`). Any other that comes no
+      nearer (benzene *Wide*) is left as it is on the page, and Meno says
+      the same. The next plain
+      Clean-up gives the usual drawing again: no shape is kept. A
+      conversation may ask for any width to height, `{"shape": {"w": 3, "h":
+      2}}`. Listed for whole structures one of which can be turned or
+      folded: not for an atom alone, a structure of one bond, or a ring
+      system in perspective with nothing to fold beside it.
     - *Reaction* (last): *Each on its own* (the key's: each structure
       drawn as the other options draw it, whatever stands across an
       arrow from it) or *Alike across the arrow* (every structure of the
@@ -3238,7 +4711,21 @@ All hover-based, as above.
       a half turn round and is turned back; anisole to 4-bromoanisole,
       the product, a lone ring standing upright on its two opposite
       groups on its own, comes out turned over and 60 degrees round, and
-      is laid as the anisole lies all the same. Which atoms are which is
+      is laid as the anisole lies all the same. Where the part both
+      structures share still lies otherwise once turned - a chain bent
+      the other way, a group on the other side of it - that part is held
+      where it lies in the structure before the arrow, and only what the
+      reaction changed is laid out round it: phenylalanine and its
+      Boc-protected amine, the acid, the ring and the nitrogen stand at
+      the same places on both sides, the new group beyond the nitrogen; a
+      centre inverted keeps its carbons where they were, its wedge a hash.
+      The product stays as it was laid out and turned where less than half
+      of it would then lie as the starting material does, or where holding
+      it would be the worse drawing, or bring it onto an arrow, a "+" or
+      words it stands clear of without (docs/LAYOUT-2D.md, *Held across an
+      arrow*): no bond is stretched to reach a place, a ring made, opened
+      or made another size is laid out whole, and every centre and double
+      bond keeps its configuration. Which atoms are which is
       the atom map *Atom map* made for the step and kept on its arrow
       (docs/ATOM-MAPPING.md), where it still stands for the drawing - a
       partial map by the atoms it pairs - so the row is listed only
@@ -3249,7 +4736,18 @@ All hover-based, as above.
       in one line with the one before it, it is cleaned up on its own and
       Meno says "These structures share too little to be drawn alike.";
       one that holds a ring system in perspective is never turned, and
-      that is said too. Listed for whole structures.)
+      that is said too - whether its atoms have a depth or not: a chair
+      or a Haworth ring drawn bond by bond, or read from a file or a
+      figure, has none, and is read by which of its atoms lie lower on
+      the page, so turned it would be another compound
+      (`chem/wayRound` `heldInDepth`). The drawing is asked as it lies
+      and as it would lie once turned: a ring with its near edge bold
+      that Meno reads as no projection where it lies - seen from too
+      high, or slantwise, or laid out flat with that edge bold still - has
+      none of its centres read, and is not turned to where it would be
+      read as one, a compound nobody drew; to where it would not, it is
+      turned. A cage Clean-up lays out flat, with wedges, is turned as any
+      other. Listed for whole structures.)
     The options are one table (lib/chem/cleanUpOptions): its rows on this
     screen, the form a conversation is told them in, and the record the
     one door takes (docs/LAYOUT-2D.md, *One door*) all come from it, so a
@@ -3261,8 +4759,8 @@ All hover-based, as above.
     named, *Way round*'s two choices of a bond.
   - **A four- or six-bond metal keeps its donors opposite each other as
     drawn** (`oppositesKept`), and so does a main-group atom of six bonds
-    (S, Se, Te, P, As, Sb, Si, Ge, a halogen or Xe: lib/chem/arrangement
-    `arrangedCentre`): which pairs stand opposite is its isomer -
+    (S, Se, Te, P, As, Sb, Bi, Si, Ge, Sn, Pb, Al, Ga, In, Tl, a halogen
+    or Xe: lib/chem/perception/elements `arrangedCentre`): which pairs stand opposite is its isomer -
     transplatin and cisplatin are two compounds, as are trans- and
     cis-[CoCl2(NH3)4]+ and trans- and cis-SF4Cl2. A hydrogen bond drawn to
     the metal is none of its donors, as identity reads them: where the
@@ -3287,11 +4785,17 @@ All hover-based, as above.
     out in the three lines; a cis-M(gly)2Cl2 drawn so with N across N or O
     across O, which that picture could not tell apart, is refused. **An
     octahedron drawn with wedges** in one of the text's forms (Brecher 2006,
-    ST-2.11: the first, third and fourth) is read for its pairs and kept as
-    drawn - every donor on its spoke, straightened onto the form's angles,
-    every bond its kind, so its hand is as drawn (`wedgeOctahedron`,
-    `octahedraKept`); a trigonal prism (ST-2.12), and a chelate drawn in a
-    wedge form, are refused. Where no move gives a picture that keeps the
+    ST-2.11: the first, third and fourth) is read for its pairs. In the third
+    and fourth it is kept as drawn - every donor on its spoke, straightened
+    onto the form's angles, every bond its kind, so its hand is as drawn
+    (`wedgeOctahedron`, `octahedraKept`). In the first, the usual one, it is
+    laid out as its SMILES is put down, however it was turned on the page;
+    one with a chelate, a trigonal bipyramid and a square
+    pyramid drawn with wedges are laid out in their usual form too, with the
+    arrangement they state (`chem/shapesLaid.ts`; LAYOUT-2D.md, *A metal
+    with six bonds*), an octahedron drawn down its threefold axis so again;
+    plain bonds are given no wedge. A trigonal prism (ST-2.12) is refused.
+    Where no move gives a picture that keeps the
     drawing - a chelate's two donors drawn opposite - Clean-up lays nothing
     out and says so: never another isomer. Donors so put side by side that
     were not have their groups turned about the donor, its bond to the
@@ -3327,12 +4831,16 @@ All hover-based, as above.
   - **Too many bonds is one rule, Meno's** (lib/chem/perception/
     overBonded): an atom is ringed where the valence its bonds and its
     written hydrogens take is more than its element takes at its charge -
-    N 3, N⁺ 4, O 2, a P's or an S's higher valences as drawn, a halogen's
+    N 3, N⁺ 4, O 2, a P's or an S's higher valences as drawn (to 5 and 6;
+    one fewer for each positive charge, a P⁺ 4 and an S⁺ 5, and one more
+    for each negative one, PF6⁻'s P 6), a halogen's
     only to O or F (an iodine's to C and the halogens too), a charge of
     more than four either way. The ring comes with the drawing, at once,
     with no plugin set up; *Check structures*, *Enumerate*, a MOL file
     written and a figure read ask the same rule, so a structure is never
-    fine in one of them and wrong in another. A nitro group drawn with an
+    fine in one of them and wrong in another. A SMILES is refused by it
+    too, but for a P⁺ of five or six bonds and an S⁺ of six or seven,
+    read and then marked (docs/FILE-IO.md). A nitro group drawn with an
     N of five bonds and no charges is ringed (the maintainer, 2026-12-03):
     it is N⁺ and O⁻; written as the label NO2 it is not.
   - **Said by the element.** What the mark says names the atom's element
@@ -3358,10 +4866,17 @@ All hover-based, as above.
     a single bond and Ph3P=O a double one, as the same atoms drawn out
     are, and drawn out from the label so (lib/chem/perception/elements
     `takesLentPair`).
+  - **A dashed bond is a part of one**, as a transition state's are: an atom
+    that is over its valence only by its dashed bonds is not marked. The
+    carbon of an SN2 transition state, three bonds and two dashed ones, is
+    right; a carbon of five whole bonds is marked, whatever else it has.
+    This is the page's mark alone: a file has no half bond, so *Check
+    structures*, and what a plugin is given, count a dashed bond whole.
   - **An adduct** - BH3 in H3N→BH3 by an arrow, or Me3N-BH3, Et2O-BF3
     drawn with a plain line, its charges not written - is not marked: the
     pair is the donor's, so the bond takes none of the B's valence, nor,
-    drawn plain, of the N's or the O's. An uncharged B of four with no
+    drawn plain, of the N's or the O's (lib/chem/perception/plainPair, above;
+    a ring carbene's on BH3 or BF3 the same). An uncharged B of four with no
     such donor - BF4 or BPh4 with its minus not written - is marked. An
     atom an arrow points into that has no empty place takes the pair as
     two of its valence: Me3N→O is right, Me3N→O-CH3 is marked at its O.
@@ -3373,16 +4888,33 @@ All hover-based, as above.
     to each other is not given." (`arrangementAs`, docs/LAYOUT-2D.md, *A
     metal with four bonds*). Moving its donors round - setting which lie
     next to which - takes the mark away; one the chemist drew carries none.
+    The mark goes with the drawing wherever it goes: turned over, copied
+    and pasted, kept as a template, saved, and written to a MOL, SD or RXN
+    file and read back (docs/CTFILE.md, *Drawing*).
     A metal of six donors from such an input is marked the same where its
     donors could be set round it with other pairs across (cis or trans, fac
-    or mer); one whose SMILES marks its arrangement at the metal (@SP1 to
+    or mer), and so is a main-group atom of six bonds, SF4Cl2's S, in its
+    own words, "Which of its bonded atoms are next to each other is not
+    given."; a hydride counted in the metal's label (PtH) is at no place,
+    and such a metal is marked wherever the others lie. A label drawn out
+    is marked the same where it could be more than one isomer - SF4Cl,
+    PtCl2(NH3)2 - since it does not say which; a group folded under a label
+    and drawn out again has the arrangement, or the mark, it was folded
+    with. So Clean-up writes such a group by its name only where its
+    arrangement is not given: trans-PhSF4Cl, typed or drawn, stays drawn
+    out, whatever is asked of labels. One whose SMILES marks its arrangement at the centre (@SP1 to
     @SP3, @OH1 to @OH30) is drawn as given, unmarked, where the drawing has
     the pairs the mark states - and marked as above where it has others,
     or where the SMILES's marks cannot be read.
+    Two square metals that share two donors side by side, each with its own
+    mark - cis- and trans-[Pt2Cl4(PMe3)2] - are both drawn as their marks
+    say, and read at both, whichever donor the text begins with.
   - **Stereochemistry drawn by luck** (the maintainer, 2026-10-11): a
     stereocentre whose wedge says its configuration only as its bonds
     happen to fall - two of them in a line, or all of them in one half of
-    the page - and a double bond with a group almost in line with it, which
+    the page - and a double bond with a group almost in line with it, or
+    with both groups of an end on one side of its line, a butatriene's end
+    among them, which
     a reader may take either way, are marked as a valence problem is, the
     ring dashed: "This stereocentre can be read either way as drawn", "This
     double bond can be read as cis or trans as drawn". A centre a hashed
@@ -3542,7 +5074,30 @@ All hover-based, as above.
   - "C2: now R" where its marks, unclear before, state it again ("C2:
     stated again" without a descriptor);
   - "Every stereocentre inverted: the mirror image" where every unit of a
-    structure inverted at once - one note, not one for each.
+    structure inverted at once - one note, not one for each;
+  - "This ring is now read as drawn in perspective: 3 stereocentres are
+    given by it." where a turn - by the handle, *Turn over*, a
+    conversation's - has a ring read so that was not ("as a Haworth ring";
+    "These rings are" for several rings of the structure, "1 stereocentre
+    is"): one line for all its centres (`configuration/ringsTurned`). A ring drawn with no depth is
+    read by the way it lies on the page (*A chair recognised where the
+    drawing gives no depth*, below), so one drawn or scanned aslant, and
+    read as nothing there, gives its centres once it is level. That is
+    wanted of a scan put straight and cannot be told from a turn made for
+    another reason: so the ring is read, and the turn says it. It is no
+    fault of the move's: the line names no move, nothing is logged, and
+    the step keeps its own name in Edit's Undo. Undo gives the drawing
+    back unread; a turn back does not, as a ring once read has its depth
+    stored before the next turn (`chem/depthHeld`), so that no turn
+    changes or loses what it says. Were one ever to, the same words say
+    it: "This ring is no longer read as drawn in perspective: 3
+    stereocentres are no longer given." Only a turn is said so - the
+    ring's atoms turned, or turned over, as one, its shape as it was - and
+    only where a centre that can carry a configuration came or went: a
+    ring read before the turn as after it, one read neither time, and one
+    whose groups set nothing (cyclohexanol) have no line. Centres that set
+    something only by each other count, though neither does while the ring
+    is not read (the two of 4-methylcyclohexanol).
   An atom is named by its element and its number in its own molecule,
   never by its place among all the page's atoms (`configuration/names`,
   worked out off the drawing's thread with the CIP): the number the page
@@ -3577,7 +5132,10 @@ All hover-based, as above.
   whose drawn depth states no configuration; nor while
   a gesture is still going (a drag says it once, as it ends), nor for undo
   or redo, which give a drawing back with its configuration, nor for a
-  file opened, a drawing put in anew. Another
+  file opened, a drawing put in anew. Whether a place sets something is
+  asked only where a note would be said of it, and of the structure that
+  holds it alone: a page wiped, or a structure put down, asks no
+  identity. Another
   centre's R or S may follow an inverted one without its own configuration
   changing (its groups' ranks moved): its mark changes, and no note calls
   it changed. The note asks nothing and stops nothing: the drawing wins,
@@ -3613,17 +5171,51 @@ All hover-based, as above.
   again) - so that no reader of what is kept takes it from before the
   change; the notes are said in a moment the page is idle after
   the change (where the page has no such moments, after the next frame),
+  on a page of 150 atoms or more once what the change set moving has come
+  to rest, and worked out in turns that let the page draw between them,
   their descriptors asked of the CIP off the drawing's thread, each step
   said as its own
   (`Workspace/configuration`: `configurationChanges`, `watchConfiguration`;
   `utils/configurationNotes`, `components/FigureNotes2D`).
+  **How the donors of a centre of five or six stand.** Wedges narrow at a
+  metal of five or six donors, or at a main-group atom of five or six bonds,
+  are matched to the forms Brecher 2006 gives
+  (`lib/chem/perception/shapeDrawn.ts`, one table): an octahedron with its
+  upright line plain, two hashed and two solid bonds beside it, down its
+  threefold axis, or with four of its bonds plain in the page (ST-2.11: the
+  first, third and fourth); a trigonal bipyramid with its axis upright, or
+  down its axis (ST-2.9: the first and third); a square pyramid with its
+  apex upright, from its apex, or with two of its base in the page
+  (ST-2.10). The form is turned as it fits best, each bond within 30 degrees
+  of its place; where a form that says otherwise fits nearly as well (within
+  8 degrees), and where wedges are in none of them, nothing is read and the
+  wedges are said to be unread, as at a carbon. A square planar metal's two
+  wedges and two hashes (ST-2.6), read as how its donors stand, are not
+  listed as unread. What is read is the whole
+  arrangement (`lib/chem/perception/polyhedral.ts`): which of its two mirror
+  images an octahedron is, which donors are on the axis, which is at the
+  apex. Plain bonds alone state no mirror image, and five of them no shape.
+  It is compared by identity, kept on the centre (`about`, below), saved,
+  and copied. Meno says nothing of it on the page; the centre's menu - that of
+  the atom right-clicked alone, and of its structure selected whole and
+  right-clicked there - has one greyed line of what is stated: "Octahedron", "Octahedron; mirror image not
+  stated", "Trigonal bipyramid; N and Cl on the axis", "Square pyramid; O at
+  the apex", "No arrangement stated". An edit that turns it into its mirror
+  image, arranges it otherwise or leaves it unstated is said as a centre's
+  is, where it makes another compound. Clean-up keeps an octahedron so drawn
+  and refuses the others, moving nothing.
+
   **The configuration kept.** What a structure states is kept on its own
   atoms and bonds, by id (`Atom.config`, `Bond.config`;
   configuration/kept): each centre's neighbours and sense, each double
   bond's two refs and whether they are on one side, each axis's two refs -
   at each end the other neighbour its sense is taken against - and that
-  sense; "open" where the drawing says it is not known; unread, with why,
-  where its marks say nothing readable. Every atom a unit names is kept by
+  sense; how the donors of a centre of five or six stand, by the corners of
+  its shape (`about`: the shape and its donors' ids); "open" where the
+  drawing says it is not known; unread, with why,
+  where its marks say nothing readable. Each ref is read at the end it is
+  bonded to, so that E and Z, and the SMILES written, are the same from
+  whichever of its two atoms a double bond is listed. Every atom a unit names is kept by
   id, so a renumbering - a paste - takes its meaning along: an axis's sense
   kept alone, against whichever neighbour had the lower id, would name the
   other hand once the ids changed. A unit whose two ends are not bonded to
@@ -3638,9 +5230,12 @@ All hover-based, as above.
   back only where it is whole and of the drawing's own atoms, and goes
   with a drawing pasted, on its new ids. **Identity, and R and S with it,
   take what is kept** (part 15, phase 3; chem/identityOf
-  `identityInputOf`, configuration/kept `keptAsDrawn`): a drawing that
+  `identityInputOf`, configuration/kept `keptAsDrawn`): a structure that
   keeps its configuration is read from it, and one that keeps none - from
-  before this, or new - from its marks. The note's own descriptors are
+  before this, or new - from its marks, **each structure by itself**,
+  whatever the others on the page keep (`atomsKeeping`): of two in a file
+  just opened, one changed, the other still says what it said, copied
+  with it or written with it into one file. The note's own descriptors are
   read from the marks, what is kept set aside (`marksOnly`), for it says
   what the marks turned to against what was kept. The configuration
   corpus (configuration/corpus) checks that the two agree after every one
@@ -3650,6 +5245,11 @@ All hover-based, as above.
   files, the clipboard's MOL and the copied SMILES** (chem/drawing
   `forFlatReaders`): each centre a perspective drawing shows is written as
   a wedge from what is kept, for a reader that knows only wedges.
+  **A label's atom keeps none of its group's**: wherever the group is drawn
+  out to be read or laid out - its identity, the copied SMILES, Clean-up -
+  its atoms keep what their own marks say where the structure they are in
+  keeps any (configuration/kept `groupsKept`), so that it is the same
+  compound on a structure that keeps some.
 - **Nothing is said on a wedge or an atom for what the drawing states**
   (the maintainer's report on 0.1.27: a chip on a wedge nobody
   understood; before, the pointer resting on a wedge, a bond or an atom
@@ -3686,7 +5286,8 @@ All hover-based, as above.
   electrons move; their drawing settled 2026-10-11). A curved arrow from a
   lone pair, a bond or an atom to an atom, a bond, or the gap between two
   atoms where a bond forms - its head full, for a pair of electrons, or
-  half, a fishhook, for one, the barb on the outside of the curve.
+  half, a fishhook, for one, the barb on the outside of the curve and the
+  line's inner edge running on to the point as one smooth edge.
   - Begun by a right drag from the atom or bond it leaves (the
     maintainer, 2026-12-17: drawing several in a row from the menu each
     time was tiresome; Meno holds no mode for it, each drag one arrow) -
@@ -3697,8 +5298,12 @@ All hover-based, as above.
     with it, or from the tail of an electron-pushing arrow leaving an atom
     where its handle takes the pointer (a lone pair's dots there, or the
     charge or the radical's dot it leaves), the atom's, as a mark is its
-    atom's (2026-12-17); from the tail of one leaving a bond, or its line,
-    middle or head, the view moves - and follows the pointer, the button
+    atom's (2026-12-17); from an atom or a bond that an arrow between them
+    or a bracket lies over, the atom's or the bond's too, whatever took the
+    pointer there: an arrow's handles are as large on the screen at every
+    zoom, and lie over the short bonds beside them (`utils/labelHits`
+    `partUnder`); from the rest of such an arrow, the view moves - and
+    follows the pointer, the button
     held; let
     go over an atom, a bond or a gap it is put down there, one step, and on
     nothing it is let go, the view not moved; Escape lets it go too. Its
@@ -3706,11 +5311,10 @@ All hover-based, as above.
     radical's doublet or triplet), full from any other atom or from a bond;
     the arrow's menu changes it after, as any arrow's. No menu opens after
     the drag; a right-click without moving opens the menu as before, as the
-    button comes up - on a Mac a Ctrl-click too, on an atom, its charge,
-    the tail of an arrow leaving it, or a bond. A right drag begun anywhere else - on empty space, a reaction
-    arrow, words, an R or S, an E or Z, a PDF, a picture, a card - or on a
-    molecule in 3D moves
-    the view as it always has, and a middle drag moves it from anywhere; a
+    button comes up - on a Mac a Ctrl-click too. A right drag begun anywhere
+    else - on empty space, a reaction arrow, words, an R or S, an E or Z, a
+    PDF, a picture, a card - or on a molecule in 3D moves the view as it
+    always has, and a middle drag moves it from anywhere; a
     pen's button rubs out as before, and in a talk nothing changes
     (`utils/rightDrag`).
   - Begun too from the menu of the atom or bond it leaves - *Electron-pushing
@@ -3761,6 +5365,30 @@ All hover-based, as above.
       B, a nitro group's N, an amine oxide's N, a metal and a carbon of
       four bonds have none, and an arrow from one of them leaves the atom
       itself, with no dots;
+    - a label's lone pairs are those of the atom that carries its bonds:
+      the label's group is drawn out as the abbreviations have it and that
+      atom asked as any other, its bonds within the label counted with those
+      drawn - two at the O of OEt, OTs or OAc and the S of SPh, one at the N
+      of NMe2, NHBoc or N3 and the P of PPh2, none at NO2, SO2Ph, CN or Ph.
+      One rule, no list of labels (`utils/pushes` `lonePairsOn`,
+      `chem/atomsHeld` `labelsAsAtoms`). The dots stand by that atom's
+      letter, clear of the rest of the label, EtO and Me2N on a bond's left
+      alike. A label of no known group (R, X) and one on a bond that writes no
+      letter of the atom there (THF) have none;
+    - a reagent's label standing alone, bonded to nothing, gives the pair of
+      the atom its name stands for (`givesFrom`): one at the N of NEt3, DMAP
+      or pyridine and the P of PPh3, two at the O of THF, Et2O or MeOH. Of
+      several, the one a chemist draws the arrow from: an N or a P that
+      shares its pair with nothing beside it (DBU's N of the C=N, DMAP's of
+      its ring), then such an O or S, then the O of a C=O or an S=O that is
+      there alone (DMF, DMSO), then an aniline's N, a phenol's O; of two
+      alike, the first of the group (DABCO). None for a salt, a group with a
+      charge in it, or one of several C=O alike (NCS). Its dots stand by the
+      letter the formula writes for it, the left of NEt3 and the right of
+      Et3N, and by the middle of a name that writes none.
+      Nothing of it is kept: a label changed so that
+      the pair is gone leaves its arrow leaving the atom itself, as an O
+      changed to a carbon does;
     - from an atom with a negative charge - O-, N-, a carbanion, a halide,
       HO- - it leaves from the charge's mark, out of its circle and away
       from the label, with no lone pair's dots, wherever the charge is
@@ -3798,6 +5426,15 @@ All hover-based, as above.
       (*Colour…*).
 
     Where a crowded drawing leaves it no good way, it can be bent by hand.
+  - Laid again otherwise than it was - by a Clean-up, an undo or a redo, a
+    turn that brings another way round, its bend let go - it eases there
+    from where it was, carried with its ends, as an arrow between atoms
+    does: in the time a drawing moves in, and only where the new curve is
+    more than a fifth of a bond's length off; nearer, it is there at once.
+    While a press is held it does not ease: its line or an end dragged
+    follows the pointer, a structure dragged or turned carries it along,
+    and it eases to where it is laid as that is let go. A zoom only scales
+    it.
   - Under the pointer it is lit from behind, is the one a right-click's
     menu is for, and shows a handle at its middle and at each end: its line
     or its middle dragged bends it through the pointer; an end dragged onto
@@ -3810,12 +5447,18 @@ All hover-based, as above.
     handle, the arrow lights and a press there bends it at its middle or
     takes hold of the end, lit before or not; nearer the atom, the atom
     does, as anywhere (within a handle, the handle is taken over a bond).
-    Beside the atom it is on, an end shares the place so only once the
-    arrow is lit: unlit, the atom is taken wherever it is pressed.
+    A handle, the middle's or an end's, is taken so over a bond only while it
+    is seen, the arrow lit or selected. Else what is seen under the pointer is what is pressed: the
+    atom the end is on is taken wherever it is pressed, and a bond the end
+    lies over, its own or another, where the pointer is nearer its line than
+    the handle's centre - the head's own tip is the arrow's
+    (`utils/pushHandle`).
   - A click on its line, its middle or an end's handle selects it, and a
     long press takes hold of it (*Electron-pushing arrows, marks and wires
     are selected*); selected, it is shaded as the selection is and shows
-    its handles, and a drag of it still bends it. An arrow between atoms
+    its handles, and a drag of it still bends it. Selected with what has a
+    place of its own it shows no handles, and a drag of it, by its line, its
+    middle or an end, moves the selection. An arrow between atoms
     is selected the same way.
   - Saved with the workspace, carried by a copy that holds both its ends
     (on their new ids where it is pasted), and drawn in an exported SVG and
@@ -3915,6 +5558,104 @@ All hover-based, as above.
     relation of the kind `link` (docs/REFERENCES.md, *Relations*;
     `lib/chem/relationArrow`, `utils/links`, `utils/relations`,
     `PushArrows2D`, `PushDraw2D`).
+- **Orbital lobes.** An orbital drawn on an atom or a bond as a chemist
+  sketches it: a p orbital's two lobes over a double bond, a carbonyl
+  oxygen's lone pairs, the HOMO and the LUMO of a diene. Or by itself
+  anywhere on the page, beside the words of an explanation. It is a drawing,
+  not a calculated surface, and changes nothing of the molecule: its
+  charge, its hydrogens, its SMILES and its formula are as they are
+  without it.
+  - **Put down from Quick Add** (the maintainer, 2026-12-23). *Orbital*, in
+    the *Scheme* row, opens a row of the seven kinds: *s*, *p*, *sp*, *sp2*
+    and *sp3* of an atom, *sigma* and *pi* of a bond, each named under the
+    pointer. The orbital itself comes along under the pointer, pale and its
+    real size, as a shape does (docs/PRESENTING.md, *Shapes*): by a drag
+    from the icon, or with the button up until a click (`orbitalFrom`). One
+    press puts down one, as one step, selected; Escape lets it go.
+  - **It goes anywhere, and to its proper place near a drawing**
+    (`utils/orbitalCatch`). Over the page it is put down where it is, by
+    itself. Near an atom or a bond it can be on - as near as the end of a
+    bond being drawn closes onto an atom, 0.4 of a bond - it goes there,
+    turned as Meno lays it, by the spring a dragged bond has
+    (`utils/orbitalMotion`), never at a jump; carried on, it lets go and is
+    under the pointer again. An atom's orbital goes on the atom, and near a
+    bond's middle on the nearer of its two; a bond's goes on the bond, and
+    over an atom on the nearest of its bonds. The press that puts it down,
+    dragged on, turns it before the button comes up.
+  - **By itself, it is a thing of the page** as a shape is, with its own
+    place, way and size: selected, dragged and moved by the arrow keys,
+    lined up with what is near and by *Line up*, turned, turned over and
+    sized, copied, cut, deleted, taken with a selection, a slide and a print
+    frame. A pi and a sigma by themselves are as long as a bond of the
+    workspace, and turn as the others do.
+  - **Dragged to a drawing it is held by it, and dragged off it is free.**
+    One by itself, let go where it has caught on an atom or a bond, is on it
+    from then on. One on an atom, dragged past the tip of its lobe by more
+    than the same reach, comes off and stays where it is let go; one that
+    points no way of its own, or is on a bond, comes along from the first.
+    ⌘ or Alt, which holds the guides off, holds the catching off too.
+  - **The shapes** (`lib/chem/orbitals`). An s is a circle round its atom;
+    a p, two lobes alike; a hybrid, a large lobe and a small one behind
+    it, the smaller the more s it has - 0.27, 0.42 and 0.50 of the large
+    one for sp, sp2 and sp3, the ratio of the two lobes of the hybrid's
+    angular part along its axis (`backShare`); a sigma, one lobe along its
+    bond; a pi, a lobe along each side of it. How long and wide they are
+    beside a bond is Meno's choice, for a drawing that reads well.
+  - **The phases.** The first is filled, gray, and the other open; the
+    line round both is as the bonds' lines are. *Swap phases* fills the
+    other. An s and a sigma have one phase, filled, and swapped are open.
+  - **The way each points is laid by Meno** until it is turned by hand.
+    The p orbitals of atoms bonded to one another stand side by side,
+    alike: across a double bond, and across the line of a chain rather
+    than each bond of its zigzag. In a ring, on a branched run, or where
+    that would lie along a bond, they stand across the bond that leaves
+    them clearest of the others. Hybrids go where the bonds leave room: an
+    oxygen's two sp2 lone pairs at 120 degrees to its C=O, a nitrile's sp
+    straight on. An H written in the atom's label (OH, NH) takes its room
+    as a bond does, so that an alcohol's lone pairs stand clear of its H.
+    A lobe begins at the edge of its atom's label, never
+    behind its letters.
+  - **They go with what they are on**: through a move, a turn, a turn
+    over and a Clean-up, turned as their atom's bonds are, or laid again
+    where Meno laid them. An atom or a bond deleted takes its orbitals in
+    the same step, as an electron-pushing arrow drawn to it goes, and undo
+    brings both back. A copy that holds the atom holds its orbitals.
+  - **Turned and sized by hand.** A drag of a lobe of one on an atom turns
+    it about its atom; the handle at the tip of its first lobe, shown while
+    the pointer is on it or it is selected, turns it and draws it larger or
+    smaller, 0.3 to 2.5 of the regular size - of one by itself, whose lobes
+    carry it, the handle alone. A turn catches at the ways that matter: the
+    way Meno lays it, along and across each bond of its atom, the ways the
+    orbitals beside it point, level and upright; else it goes in steps of 15
+    degrees. A size catches at the regular one and at those of the orbitals
+    beside it, else it goes in steps of 5 %. After a pause both go freely,
+    as a bond's turn does. Escape lets the drag go. Several selected turn
+    and grow together. An s, and a sigma or a pi on its bond, point no way
+    of their own and are only sized. A press where a lobe lies over an atom
+    or a bond is the atom's or the bond's.
+  - **Its menu**: *Swap phases*, *Colour…* and *Delete orbital*; *Orbital*,
+    which it is, and *Size* - *Small* (0.65), *Regular* and *Large* (1.35)
+    - each one row; and *Lay as Meno does*, where it was turned by hand.
+    With several selected, for all of them, as one step. The HOMO of
+    butadiene: p orbitals on its four atoms, those of C3 and C4 swapped,
+    the middle two small; the LUMO, those of C2 and C3 swapped instead.
+  - **By its name too.** Space twice, "p orbital" (or "p lobe"), Enter, puts
+    one on what is selected, or on the atom or the bond under the pointer:
+    an atom's typed on a bond goes on both of its atoms, and with several
+    atoms selected on each of them, as one step. Aimed at nothing it can go
+    on, the field says so and puts nothing down.
+  - **Its colours** fill its lobes: the card has a row for each phase,
+    *Filled* and *Open*, each exactly the colour chosen, with the pale
+    ones for a fill offered. The line round a lobe stays the bonds', so a
+    pale lobe is still seen whole. Swapped, the colours change places.
+  - Drawn under the drawing, till it is brought to the front (*Front and
+    back*), the same on the canvas, in an SVG, a PDF, a PNG, an EMF and an
+    Office copy, where each lobe is a shape with curves
+    for its edge. Saved with the workspace. A MOL or SD file holds none:
+    the format has no place for one.
+  - The page holds it as a relation of the kind `orbital`, with one end, or
+    by itself with none and its place (docs/REFERENCES.md, *Relations*; `lib/chem/orbitals`,
+    `utils/orbitals`, `Lobes2D`, `orbitalDrag`).
 - **Colour** (the maintainer, 2026-10-11: colour on parts of a structure;
   a highlight's edge sharp, never a glow; rings filled too). *Colour…*, in
   the menu of an atom, a bond, the selection or a ring - a right-click
@@ -3928,7 +5669,8 @@ All hover-based, as above.
   in the colour exactly as it is chosen, never lightened (the maintainer,
   2026-10-11): a pale colour for them is in the set. An electron-pushing
   arrow's menu has it too, of the one row *Colour* - the arrow's line,
-  head and lone pair. Each row has none, the colours of the set in use and
+  head and lone pair - and an orbital's, of a row for each of its phases
+  (*Orbital lobes*, above). Each row has none, the colours of the set in use and
   any other, from the system's chooser; the one given now is ringed.
   - **Colour sets** (the maintainer, 2026-10-11), in Settings, General,
     *Colours*, chosen as the drawing style's presets are; the one chosen is
@@ -3939,7 +5681,8 @@ All hover-based, as above.
     and Okabe and Ito's, told apart by those who see colours otherwise,
     are built in and kept as they are. Okabe and Ito's yellow, #f0e442,
     stands at 1.32 : 1 against white, too pale to read as a line or a
-    letter: it is offered for a highlight and a fill, and shown struck
+    letter: it is offered for a highlight and a fill, an orbital's lobes among
+    them, and shown struck
     through, not given, in a row that colours lines and letters (*Colour*,
     a shape's *Line*) and for the pen - the set itself kept exactly theirs
     (the maintainer's choice; `ColourSet.fillsOnly`). The plus after the sets begins one
@@ -3970,6 +5713,24 @@ All hover-based, as above.
   is taken only if it is one (#rrggbb), as it goes into a picture's
   markup (`Atom.color`, `highlight`; `Bond.color`, `highlight`;
   `ringFills`; layout2d `under`; `ColourCard`, `Fills2D`, `utils/rings`).
+- **Aromatic circles.** A click in the middle of a ring that can have
+  one, the pointer rested there for half a second, draws its circle or
+  takes it off, one ring at a time. A press there that goes further than a
+  click's wobble is a drag: it moves the view, and the circle stays as it
+  was, wherever it is let go. A ring bound to a metal through all its atoms
+  has its circle always, and offers none (`utils/rings` `circlesToGive`).
+  The drawing keeps its double bonds under it: a MOL, SD or RXN file and a
+  SMILES say the same with the circle and without. The circle is saved with
+  the workspace and goes with its ring wherever the ring is copied whole -
+  copy and paste, a copy dragged, another page, a copy's pictures (EMF,
+  PNG) and the structure opened again from a document that holds it; of a
+  ring copied in part, or whose neighbour alone has one, none. A ring atom
+  dropped on another atom leaves the ring its circle, and its fill. On a
+  page that gives every aromatic ring its circle, as a saved workspace can
+  say, each ring copied has its own on any page, one pasted there has it as
+  the others do, and a click in one ring changes that ring alone
+  (`aromaticRings`; `AromaticCircles2D`, `utils/rings` `ringsRenumbered`,
+  document `ringToggled`).
 - Everything a molfile, SDfile or Rxnfile can hold, read after CTfile Formats
   and drawn after IUPAC's recommendations: docs/CTFILE.md, step by step.
 - Abbreviations: Meno's own, those put together by rule (OTBS, 2,6-diMeBz)
@@ -3978,8 +5739,19 @@ All hover-based, as above.
   panel *Save as abbreviation* opens is about the group as it was: it
   closes when the group changes under it - an undo taking an atom of it
   away, a bond among them, a charge (until 2026-10-13, Save then showed
-  the label on what was left: a "tBu" holding an isopropyl). An
-  abbreviation's structure has no stereo: where the group's bonds, or
+  the label on what was left: a "tBu" holding an isopropyl). The SMILES
+  typed for one in Settings keeps the centres it marks (@, @@) and its
+  double bonds' cis and trans, wherever its "*" stands: the atom the label
+  is bonded to is the "*"'s place among a centre's neighbours, an H where
+  it is bonded to nothing, and a centre there states nothing on two bonds
+  (lib/chem/structureBonds `movedAtom`, abbreviationPlace
+  `placedStructure`). Its picture in Settings, and in the panel it is made
+  in, shows them too, laid out by the same functions (`drawnSmiles`).
+  Up to 0.1.37 such a centre could be drawn
+  inverted: a label is read anew by its SMILES, on an old page too, but a
+  group drawn out of one by then keeps the wedges it was given and is to
+  be looked at. One saved from a selection has no stereo: where the
+  group's bonds, or
   its one bond out, show any - a wedge or hash, a wavy bond, a double
   bond drawn crossed, or a double bond's cis or trans as it is drawn
   (read as Meno reads a drawing's stereo: a group off the bond's line at
@@ -3999,8 +5771,9 @@ All hover-based, as above.
   - What it keeps is what a copy takes of the drawing (`partToCopy`): each
     atom's place, the bonds as they are drawn - wedges, hashes, bold and
     wavy - with the configuration, charges, isotopes, labels, colours,
-    highlights and filled rings, how its structures are related, and the
-    arrows, "+" signs and words that stand in it or are selected with it.
+    highlights, filled rings and aromatic circles, how its structures are
+    related, and the arrows, "+" signs and words that stand in it or are
+    selected with it.
     Not what belongs to the page it was on: a compound's number, a
     reaction's atom map, the figure it was read from. Of a stack it is the
     drawing on show. Nothing is laid out or wedged again. What else is
@@ -4011,16 +5784,18 @@ All hover-based, as above.
   - Its name may have spaces, up to 80 characters. What means something
     already is refused, and said, as for an abbreviation's label
     (lib/chem/abbreviations `labelTaken`): an element's symbol, a label of
-    Meno's, of its grammar or of one's own; and a ring's size, and another
-    template's name in any capitals. In turn no abbreviation takes a
-    template's name. A name that reads as a SMILES as well may be given. A
-    name only a database knows is not asked after: nothing is sent out to
-    find it.
+    Meno's, of its grammar or of one's own - but a common compound's name
+    may be given, and one's own goes first; and a ring's size, an orbital's
+    name ("p orbital"), and another template's name in any capitals. In turn
+    no abbreviation takes a template's name. A name that reads as a SMILES
+    as well may be given. A name only a database knows is not asked after:
+    nothing is sent out to find it.
   - The panel shows the drawing as it is, and keeps it as it is when *Save*
     is pressed; it closes when an atom of it goes or a bond changes, as
     *Save as abbreviation* does.
   - Settings › Dictionary lists the templates under the user's own
-    abbreviations, each drawn as it is laid, with *Rename* and *Remove*. They
+    abbreviations, each drawn as it is laid, with *Rename* and *Remove*; its
+    search finds them by name. They
     are kept in Settings' file, and go where it goes (docs/FILE-IO.md, *The
     settings file*).
 - Reaction arrows, "+" and text: create, move, edit, delete. (An arrow or
@@ -4029,7 +5804,8 @@ All hover-based, as above.
   the pointer, or from its menu. The arrow under the pointer shows a handle
   at each end: dragged, that end goes where the pointer goes and the other
   stays, its direction in steps of 15 degrees, as a bond's, or freely after
-  a pause - one undo step. An arrow sets its own line and head, as above.
+  a pause - one undo step. Of an arrow that turns, only the arm that ends
+  there goes (*Corners*, below). An arrow sets its own line and head, as above.
   They come from an RXN file too, and are saved - as an RXN file - copied
   and in an exported picture: docs/CTFILE.md, "Reaction schemes".)
 - **Arrows** (the maintainer, 2026-10-12: one arrow, a reaction's and any
@@ -4058,24 +5834,97 @@ All hover-based, as above.
     reaction with one drawn by a molecule is still one reaction. It says
     nothing of which end is negative: two conventions are in use, pointing
     opposite ways, so that the sense drawn is the chemist's to say.
+  - **Beside a structure Clean up lays out** (`utils/arrowsClear`, in the
+    same edit). Each structure is laid out about its own middle and may come
+    to lie wider than it stood: over the arrow beside it, which then starts
+    under an OH or on an electron arrow's lone pair. An end of an arrow that
+    comes nearer than a third of a bond to a bond, a label or a lone pair of
+    a structure laid out anew, whose middle lies beyond that end, is drawn
+    back along its line until it stands as far off as it did, up to a bond's
+    length (`LEAST_GAP`) - a bond, where it touched before. It goes there
+    eased, its other end still and its words with its middle, and is one
+    step to undo with the Clean up; a second one changes nothing. A bond and
+    a half of its stretch is left at the least, and an arrow a structure
+    comes to lie right across stays as it is: no structure is moved for it.
+    What stands over or under an arrow is none at its ends.
   - **Heads**, a reaction's and a crossed-out one's: at its point, or at
     both ends (a resonance arrow). A plain line with no head is a shape
     (docs/PRESENTING.md, *Shapes*).
+  - **Several heads** (`lib/chem/arrowBranches`): one compound taken two
+    ways or more. *Add a head* in a reaction arrow's menu puts a branch on
+    it, growing out of its line: it leaves the shaft a third of the way
+    along, square to it, turns once and runs level to a head as far on as
+    the arrow's point, four bonds off or as many more as it takes to be
+    clear of what is drawn, on the right-hand side going along the arrow
+    (below one pointing right), or on the other where that is nearer. A
+    structure of no reaction yet may stand past the new head: the head
+    then points at it. Up to twelve heads.
+    - *What it means:* it is read as one arrow to each head, all from its
+      tail. Each head is a reaction of its own, from what is at the tail to
+      what is past that head, with the words by that head's own line; words
+      by the shaft, before the first branch leaves, are every head's. Two
+      products of one reaction are written past one head, with a "+". A
+      SMILES or an RXN file holds one reaction: copied or saved whole, the
+      scheme is refused, saying why, and one product selected with the
+      arrow and what it is made from is written as that reaction. *Number
+      compounds* numbers the starting compound and then each head's, in
+      reading order. For the atom map see docs/ATOM-MAPPING.md, for a set's
+      roles docs/WORKFLOWS.md.
+    - *Dragged:* each head by its end, where the branches leave, every
+      corner and the middle of every stretch. The other heads stay. A head
+      past a corner takes its corner with it, so that the stretch to it
+      stays level, and snaps level with the other heads and as far on as
+      they are; a branch with no corner turns in steps of 15 degrees. A
+      pause frees it, as it does the arrow's end. The tail takes the shaft
+      with it. Where a branch leaves slides along the line.
+    - *Words* put by it go over or under the line nearest them, the shaft's
+      or a head's own, and are laid in the room there is by that line, the
+      arrow's other lines among what stands beside them. A head
+      dragged takes the words by its own line and no others. Putting on a
+      head, or taking one away, moves no words; words by a line that went
+      stand on their own.
+    - *Taken away:* with the pointer on the line to one head, Delete, or
+      *Remove this head* in the menu, takes that branch alone; on the shaft
+      Delete takes the arrow, as *Delete arrow* does anywhere on it. The
+      arrow's own point taken, its line goes on along the branch that
+      leaves it last. With one head left it is an arrow as any other. Each
+      is one undo step.
+    - *Which arrows:* a reaction arrow with its head at the end, whatever
+      its line, dashes, colour, look and corners. An equilibrium, a
+      retrosynthetic arrow, a crossed-out one, a dipole arrow and one with
+      heads at both ends have no *Add a head*, and an arrow with several
+      heads has no *Kind* and no *Heads* row.
   - **Where the line meets a head**, any kind: the line runs on into the
     head as far as the middle of its back - into a half head, halfway along
     it at least - so that nothing shows between them at any zoom or line
-    width. Its end is square across, but where a corner of it would show
+    width. A half head and its line share one straight edge, the inner one,
+    away from the barb: it runs on to the point, which so stands half the
+    line's width off the line's middle, and nothing of the line's own end
+    shows. The line's end is square across, but where a corner of it would show
     beside the head (a line nearly as wide as the head, its back drawn in
     deep), that corner stops on the head's edge. A head reaching back past
     the line's last corner takes the line's end at that corner. On the
     canvas, in a picture and in an Office copy alike.
-  - **Dashed**, any kind; **thin, regular or thick** - six tenths and
+  - **Where a line turns**, any kind, dashed too: it is one width all the
+    way, however sharp the corner, and a double arrow's two lines are as
+    far apart. The corner is joined as the page's bonds are: round in a
+    style with round ends; in one with square ends mitred, and cut off
+    where it is sharper than 29 degrees (a mitre's point more than four
+    half widths out). Round the outside of a corner that sharp a double
+    arrow's outer line goes straight across, as far off as beside the arms.
+  - **Dashed**, any kind - a line with a half head from a dash that runs
+    into the head to a dash at its other end, so that no gap comes beside
+    the head; **thin, regular or thick** - six tenths and
     twice the regular, as a shape's lines are - its heads growing with a
     thick line; and **a colour**, from the colour card its menu opens, as
     an electron-pushing arrow's.
   - **Corners**, any kind (the maintainer, 2026-10-12: corners anywhere,
     not curves): the arrow under the pointer shows a handle at each corner
-    and a smaller one in the middle of each stretch. One dragged moves its
+    and a smaller one in the middle of each stretch, which takes a drag once
+    it is seen (nearly full: `SEEN`) - before, the drag is the arrow's own, and
+    a click always is. An
+    arrow selected among other things shows none: a press on it anywhere moves
+    the selection (`selectedAmong`). One dragged moves its
     corner, or makes one there - snapped to horizontal and vertical on the
     page, an L: its corner level or plumb with the corner or end either
     side of it (each way alone, where the pointer is within 0.3 bond of
@@ -4084,16 +5933,25 @@ All hover-based, as above.
     arrow lies); a corner let go in line
     with what is either side of it is taken away; *Straighten* in its menu takes them
     all away. A corner is kept as a share along the arrow and a distance
-    across it, so that it goes with the arrow as it is moved, drawn out by
-    an end or grown by its words. Words put by it go over its longest
+    across it, so that it goes with the arrow as it is moved. An end
+    dragged takes its own arm alone - the stretch from the corner nearest
+    it - as long as it is pulled, and every corner stays where it is: the
+    arm keeps the way it ran while the pointer is within 7.5 degrees of
+    that, so that a right angle stays one, and else goes in steps of 15
+    degrees, or freely after a pause (`lib/chem/arrowBranches`
+    `armTaken`). Words put by an arrow go over its longest
     stretch. While an end or a corner is dragged, the arrow is drawn going
     over to each place it snaps to - an end's 15-degree steps (0, 90, 180 and 270 among them), a corner's
     level and plumb - as a bond moved is, never jumping there
-    (`utils/arrowGlide`). Words already by it go with the point of its line they are
-    by, as a corner is made, moved or taken away, or an end is drawn
-    out. They keep the same share of the way along the line, and the
+    (`utils/arrowGlide`), and a corner that stays is still. Words over the
+    middle of an arm go with that arm, as clear of it whichever way it
+    turns, and those beyond them as far from them (`utils/arrowArms`
+    `carriedByArms`). Words by no arm's middle, or by an arm a corner now
+    parts, go with the point of the line they are
+    by. They keep the same share of the way along the line, and the
     same distance from that point, measured along and across its
-    tail-to-point line.
+    tail-to-point line. All of it is worked out from the arrow as it was
+    taken hold of (`ArrowHeld`): brought back, all is where it was.
   - **Drawn from point to point**: pressed on Quick Add's arrow and dragged,
     from where Quick Add was opened to where the pointer is let go - in
     steps of 15 degrees, as a bond's, or freely after a pause - as one
@@ -4101,7 +5959,8 @@ All hover-based, as above.
   - **Saved** with all of it in the .meno and in Meno's own copies; an RXN
     file holds no arrow's kind, and writes a plain reaction whatever it is
     - only for an arrow with a structure drawn near its tail or its point:
-    an arrow alone shows no reaction. Pictures - SVG, EMF, those copied -
+    an arrow alone shows no reaction, and one with a product past each of
+    several heads shows more than one. Pictures - SVG, EMF, those copied -
     fill each line or dash, head and cross as a shape of its own, in the
     arrow's colour.
 - **Catalytic cycles** (the maintainer, 2026-10-15): a circle on the
@@ -4128,6 +5987,9 @@ All hover-based, as above.
     opens round what comes on to it and closes after what goes off it,
     eased. The arrows take the drawing style's reaction arrows' look, and
     the cycle's colour, from its menu.
+  - **A file's drawing that takes the page's place** takes away its
+    cycles, as its arrows and words, and the slides' steps on them. What becomes of every kind of thing on the page then is one table
+    (`document.ts` `AS_REPLACED`).
   - **Arrows coming in and going out**, from the menu a right-click on
     its line opens, where it was right-clicked: one coming in curves in
     from outside and joins the circle along the way it goes; one going out
@@ -4201,6 +6063,16 @@ All hover-based, as above.
     It is selected with all, copied or cut alone or with the rest, and
     carried round or turned over with what is selected: turned over, it
     goes the other way and its arrows in and out join it mirrored.
+  - **Atom map**, right-clicked on an arrow between two structures on the
+    circle, maps the one before it onto the one after it, as on a reaction
+    arrow (docs/ATOM-MAPPING.md, *On a catalytic cycle*).
+  - **Number compounds**, where a structure is on it, numbers the
+    structures on it as a scheme's are numbered (*Numbering a scheme's
+    compounds*, below), from the top one on round the way the cycle goes,
+    so that each arrow leads from a number to the next: of two as high at
+    the top, to half a bond, the left one is first. A structure beside the
+    circle, at an arrow coming in or going out, is not numbered with it,
+    nor is a scheme that leads to the cycle or from it.
   - **Saved** in the .meno and in Meno's own copies, pasted and restyled
     as the rest of the drawing; in pictures - SVG, EMF, those copied - its
     arrows are reaction arrows, the curves as corners close along them.
@@ -4213,6 +6085,16 @@ All hover-based, as above.
     or a bond's, or a molecule in 3D's) has *Add text*, which opens new
     words a line's height under the structure, centred across it, the
     caret in them, as text is written anywhere; kept, they belong to it.
+    A number typed so and nothing else - 4, 5a, S3, IV, a capital alone
+    (`utils/numberLook`) - is set bold as it is kept, as *Number compounds*
+    sets one, unless its letters were set by hand; made plain after, it
+    stays plain. One of digits - 4, 5a, 12ab, 7' (`typedAsNumber`) - is its
+    compound's number at once (`Caption.number`, `writtenAsNumber`), where
+    the structure has none yet: *Number compounds* writes it anew with the
+    others. A name - A, S3, IV - and a mass, an ordinal or a yield (5mg,
+    2nd, 85%) are words. A number written over as a name stays its
+    compound's number, never written anew; written over as anything else,
+    it is words, and the next *Number compounds* puts a new one there.
     Where the structure has its text already, the menu offers nothing
     new: the text is edited by a double-click as any. It is words only -
     no mark, chip or tip, at the page's scale. It keeps its place against
@@ -4235,6 +6117,15 @@ All hover-based, as above.
     structure stays where it was; under or above it, its middle across
     too; inside the box, its middle. Its words stay upright, as all words
     do, and it eases with the structure as an undo or redo takes it back.
+    Deleted with it, and brought back with it, it is as strong and as large
+    as the structure in every frame, shrunk to its own middle (`utils/appear`
+    `captionsLeft`, `broughtWith`) - as are the words over an arrow that
+    goes so, from the lines and the place they are drawn in, and the "+" signs (`plusesLeft`) and words that belong to
+    nothing that go in one step with structures, each with the nearest.
+    What is put down in one step with structures - a reaction's
+    arrows, "+" signs and words, pasted or brought back by an undo or a redo
+    - comes into view with the nearest of them; put down by itself, it is
+    there at once, and words fade in as words do.
     It is copied, cut, pasted and deleted with it - in a selection, on a
     slide, in a set - however far from it; dragged by itself it stays
     where it is put and still belongs to it (a long press takes it with its
@@ -4246,12 +6137,174 @@ All hover-based, as above.
     copies only by where it is (within half a bond) or as selected. Of a
     molecule in 3D it is on the page, not in a still picture made of the
     molecule. Nothing is said as it is added, moved or freed.
+  - **A step put in** (`utils/stepPutIn`, `utils/stepGoing`, `lib/chem/schemeRoom`): *Add a
+    reaction step* in a reaction arrow's menu puts a copy of its starting
+    material past its point - of several, of the first along the arrow - and an
+    arrow on from there, and all that lies further along the row goes on
+    by just the room they take. The copy, no further from the row's line
+    than what it is of, comes out from where that stands, everything going
+    together on one clock, and is left selected, to be changed. One step
+    to undo.
+    - *The row* is a band along the arrow as tall as the taller of the
+      drawn boxes of its two sides, its line always in it; *further along*
+      is what has its middle in the band past the arrow's point:
+      structures with their words and the brackets round them, arrows with
+      the words over them, "+" signs, words, shapes, pictures, writing by
+      hand, catalytic cycles, orbitals and molecules in 3D. It goes as one
+      block, every distance in it kept, by the new compound's width along
+      the row, the arrow's length, and the two gaps the arrow has to its
+      sides (where one side is empty, the other's gap twice). What the
+      arrow lies in - a frame round the scheme, a picture behind it - stays,
+      as does what stands on another slide, and a document.
+    - *Whatever row it lies in*, what the arrows ask for goes too, so that
+      each has on its sides what it had (`goneWith`, the sides read by
+      `lib/chem/arrowSides`): the compounds at each arrow that goes, the
+      arrows from and to each compound that goes, one after another, and
+      the whole of a catalytic cycle one of them is on - what stands past
+      the second head of an arrow, a row that goes on down the page and
+      back. With them go the structures written over those arrows, and the
+      words, "+" signs, marks and frames by them and by nothing nearer
+      (within a bond and a half, a "+" two and a half). A row that begins
+      anew under another, going on from its last compound, stays: it is
+      read as before.
+    - What the new step starts from holds its place, and so does what
+      stands past another head of the arrow. Where the arrows come round to
+      it - two that part before the new step and whose compounds meet
+      again past it - not all can go: compounds beside the new step stay,
+      those past it go, an arrow goes with what it starts from, and the
+      compounds one arrow now has on the row and off it are named once, in
+      a notice, with what to do. So is a compound on another slide.
+    - Everything else outside the band stays, but for what the row then
+      runs into.
+    - *What it runs into* (`utils/stepClear`, `lib/chem/schemeClear`):
+      another scheme, or a compound, words or marks of no scheme, that the
+      row comes to lie on gives way, up or down the page to the side of
+      the row's line it is on - of a row that goes down the page, to a side -
+      by the least that clears it and a bond. It goes whole: a scheme with
+      all its rows, what is by it and a frame round it. What it then runs
+      into goes on in turn, the same way. It is part of the step: eased with
+      the rest, as a drag opens the row too, and one undo. A table, a
+      picture, a PDF, a sheet of text, a card and another row of the same
+      scheme stay, and are named once in the step's notice; so is what
+      gave way and is past the edge of its slide or sheet.
+      - It never comes to lie on what stays: it goes on past that, a bond
+        clear of it; a conversation's frame, which nothing goes into by
+        itself, is gone past too.
+      - In a slide, a print frame or a column it leaves that only where
+        nothing in it is free (`waysOut`). Where one would leave it by going
+        straight across, what the row runs into goes to the nearest place
+        there that is a bond clear of all there is and of the whole scheme,
+        and nothing else moves; where that has no such place, it goes
+        straight, and only what it would drive out takes one; and where
+        there is none clear of the whole scheme, one beside a row of it.
+      What the scheme
+      lay over already stays, unsaid, as does what holds the arrow, a frame
+      round some of the scheme, and what is on another slide. Where an arrow
+      would be read otherwise after it, nothing gives way, and what is run
+      into is named.
+    - The arrow there was keeps its words, its map and its place. The new
+      one has its kind, heads, line, look and colour, and no words, no map
+      and no corners. Every side stands as far from its arrow as before,
+      so the steps are read as they were, with the one more.
+    - *Its numbers run on* (the maintainer, 2026-12-26; `utils/stepNumbers`):
+      where every compound of the scheme has a number, or a name of its
+      own (A, S3), they are numbered again from the scheme's first number,
+      the new compound among them, as *Number compounds* does it
+      (`numberedAnew`: families, a compound drawn twice, a name kept), and
+      numbers in words tied to a compound follow: in the same undo, from
+      the first frame on. A copy put in by the menu, to be changed, is a
+      compound of its own there. Where one compound has none, or could be
+      one arrow's or another's, all numbers stay as they are, the new
+      compound with none, until *Number compounds* is asked for.
+    - *A full row* (the maintainer, 2026-12-26; `utils/stepRows`,
+      `lib/chem/schemeRows`). Where the row then passes the side edge of the
+      slide, print frame or column it lies in (of several, the smallest),
+      what does not fit goes on to the next row, each step whole and its
+      arrow first, starting where the row starts. Every row keeps one arrow
+      at least, which the next is read from (`lib/chem/arrowSides`
+      `fromAbove`). A row that goes on from this one already takes it in
+      before its own first arrow, and passes on in turn what it has no room
+      for; else a row is opened under this one, as far from it as the rows
+      of the frame are apart, a bond at least and six at the most, two
+      where there is no other. Where it would lie so over what stays in its place
+      (a table, a picture, a PDF, a sheet of text, a card, a conversation's
+      frame), it is opened at the nearest height in the frame that is a bond
+      clear of that, past it or nearer the row above; so is a row there that
+      goes down or takes a step in. Only where the frame has no such place,
+      or an arrow would be read otherwise from there, does it lie over it,
+      said as above. The scheme's own rows below go down by as
+      much as the rows over them grew; words, a sign or a mark by a compound
+      that goes to another row go with that. All else that lies below stays
+      where it is, and gives way only to what then runs into it, as above:
+      a second scheme lower on the sheet does not move while there is room
+      over it. Only where an arrow would be read otherwise for that does all
+      below go down as far as the rows grew.
+      - Only a row to the right by arrows of one head is broken. One with a
+        branched arrow, an arrow out of the row or round, or a cycle runs on
+        past the edge as it did, and so does one after which any arrow would
+        be read otherwise than before (`readAsBefore`: rows farther apart
+        than the first is long). That is said once, "The row now runs past
+        the edge of the print frame.". A row that goes on from this one and
+        may not be broken itself is not filled: one is opened over it.
+      - A slide or a sheet whose height is full takes the row all the same,
+        said once; a column is as high as what is in it.
+      - Without a frame the row grows, as far as it goes.
+    - The compound put in stands no nearer the arrow there than that is
+      drawn out for its words (*An arrow is drawn as long as its words*),
+      so words on one line stay on it.
+    - *A structure carried over an arrow's line* (`utils/arrowDrop`) -
+      dragged, or a copy of it dragged - lights the arrow, and the row
+      eases open to show the room it takes; let go there, it is put in, on
+      the row's line, with an arrow of its own. Over the tail half it comes
+      before the arrow's words, and the arrow goes over to the far side of
+      the room with them; over the other half, after them. Carried off the
+      line - more than a bond to a side of it, or past an end - the row
+      eases shut, all where it was. One structure alone does so, with its
+      own words; one of the arrow's own compounds is moved as ever. The room
+      is worked out once, on the page as it is when the arrow is come upon,
+      and what is dragged is not held back for it: it is done a piece at a
+      time (`utils/stepRows` `roomWorked`), a few milliseconds of it in a
+      frame, the half of the arrow under the pointer first, so that the
+      arrow is lit at once and the row begins to open some frames after;
+      the other half follows as it opens. What is read of the page whatever
+      the arrow is read as the pointer comes near one, and kept along the
+      drag. Every frame is an edit of the drag's own step: Escape and one
+      undo take back all.
+    - A structure pasted with the pointer over an arrow's line is put in
+      the same way, on the half it is over; and so is one typed - a SMILES,
+      a template's name, or a name's structure, the row under its words
+      (*Words typed in the field*) - after Space pressed twice with the
+      pointer there (`quickAdd.over`), its field in the middle of the view
+      as ever, or in Quick Add opened there. A group, a ring's size or an orbital
+      typed is no compound of its own, and is drawn as ever.
+    - *Undone and done again* it goes as it went: the arrows, words, "+"
+      signs, shapes, writing, pictures and cycles are as far along as the
+      structures in every frame, on their curve and by their one clock
+      (`utils/thingWays`, `components/ThingWays2D`), and the step's own
+      arrow comes out of the one it stands on from. Undone, that arrow goes
+      with the copy: shrunk to its middle as the copy is to its own, as
+      strong, and gone in the same frame - as every reaction arrow does that
+      leaves the page in one step with a structure (`utils/appear`
+      `arrowsLeft`, `components/ArrowsLeaving2D`). On that curve goes whatever of
+      these an undo, a redo or an edit moves whole with no hand on it;
+      dragged, moved by the arrow keys or changed otherwise than moved, it
+      is where it is put, at once.
+    - Of an arrow with several heads, the row is that of the head whose own
+      line was pointed at: what lies past the others stays. The menu has no
+      such row on the line they share, at an arrow with a corner (it is in
+      no one row), at one that is no step of a scheme (no head, two heads,
+      a dipole's), at one with nothing at its tail, or on a catalytic
+      cycle.
   - **Numbering a scheme's compounds** (`utils/compoundNumbers`,
-    `lib/chem/reactionScheme`): a reaction arrow's menu has *Number
+    `lib/chem/arrowSides`): a reaction arrow's menu has *Number
     compounds*, where the scheme it is in has compounds by its arrows.
     Pressed, it opens a field under it, eased in as *Magnification*'s row
     is: *Start at*, holding the number the scheme's numbers start at now
-    and selected, so that a number typed takes its place. Enter numbers
+    and selected, so that a number typed takes its place. What a row of the
+    menu opens is as high as what it holds, a line that comes into it later
+    too, and is no box that scrolls, so that the field's taking the keys
+    moves nothing (`MenuChoice` `ChoicesEasing`, for every such row; a menu
+    taller than the page scrolls to it once it is open). Enter numbers
     the compounds from it; Escape closes the menu and nothing is
     numbered; pressed again, the field folds away. A whole number, 1 or
     more, is given with Enter as a size typed in a text box's menu is;
@@ -4265,34 +6318,162 @@ All hover-based, as above.
     right; each step's reactants before its products; on a
     side, in reading order. A step's compounds are read from where they
     lie, each time it is asked - nothing is kept on an arrow: on each
-    side, the structure nearest that end of the arrow - its tail, its
-    point - within five bonds of it, and those a "+" joins to it (on the
-    line between their middles, within two bonds of each); a salt drawn
-    as its ions is one. Reagents over or under the arrow are not
-    numbered, nor is a structure with only space between it and a side.
+    side, what the arrow's atom map has there (`lib/chem/arrowSides`;
+    docs/ATOM-MAPPING.md, *On a drawn scheme*), read beside the page's other
+    arrows; a salt drawn as its ions is one compound with one number, its ions up
+    to five bonds apart with no "+" between them. Reagents over or under an
+    arrow are not numbered. A compound that could be one arrow's or
+    another's has no number, and is named once the others have theirs.
     A compound drawn twice - the same structure, as *Remove duplicates* finds
     one - has one number under both, where it is first met; a drawing not
     read in full is a compound of its own. A two-headed arrow joining
     resonance forms, and a line with no head, number nothing. Each number
     is text that belongs to its structure, as above: bold, centred a
     line's height under its drawn box - under the structure's own text,
-    where that stands below it - and marked as the compound's number
+    where that stands below it; where a table is there, at the nearest
+    place clear of it and of what else is drawn (of the table its structure
+    stands in, clear of its lines and words) - and marked as the compound's number
     (`Caption.number`). Asked again - a step added, a compound drawn or
     moved - the numbers written before are written anew where they stand,
     set as their first letter was; text typed under a structure is left
     as it is. It is one undo step, and nothing where every number is
-    right already. The numbers are not kept in step as the scheme
+    right already. Numbers with letters are families
+    (`lib/chem/compoundMentions` `familyNumbers`): those that share their
+    digits, one at least with a letter or a prime - 5a and 5b; 4, 4a and
+    4d - take one place, where the first of them is met, and keep their
+    letters, so that a step put in before 5a and 5b makes them 6a and 6b. A
+    compound that carries a name of its own - A, B, S3: typed under it, or
+    written over its number (`ownNumber`) - keeps it, gets no number and takes
+    no place, wherever it stands in the scheme; once the others are numbered a
+    notice names them together ("A, B and C keep their own names and have no
+    number."), on a cycle too, and a conversation is told the same. A number
+    typed under a structure that nothing marked as its number - in an older
+    file - is its number from then on.
+    The numbers are not kept in step as the scheme
     changes: they are moved, deleted, copied, pasted and saved with their
     structures as any text that belongs to one; an arrow deleted alone
     leaves them; freed from its structure, a number is ordinary text, and
     the next *Number compounds* puts a new one under it. What a scheme
     starts at is read off its numbers each time, as its compounds are,
-    and kept nowhere else (`numberedFrom`): the lowest whole number among
-    the numbers under its compounds - 5 after 5, 6, 7, and still 5 with a
+    and kept nowhere else (`numberedFrom`): the lowest among the
+    numbers under its compounds, a letter aside - 5 after 5, 6, 7, and still 5 with a
     compound added before them as yet without one - and 1 where it has
-    none. So it is kept as the numbers are, saved with them, and a
+    none; a cycle that has none, beside compounds of the page that have, is
+    offered the first number after theirs. So it is kept as the numbers are, saved with them, and a
     scheme numbered from 5 is offered 5 when asked again; asked from 1,
     its numbers are written anew where they stand, 1, 2, 3.
+  - **Numbers in words** (`utils/mentions`, `lib/chem/compoundMentions`):
+    a compound's number anywhere in words - a title, a footnote, words
+    over an arrow, a table's cell - can be tied to that compound. Its
+    letters selected while the words are written, their right-click menu
+    has *Number of compound 5a*; where several are read, joined by a
+    hyphen, a comma, "and" or "to", *Numbers of compounds 4a and 4d*, the d
+    of 4a-d tied as a letter alone. Letters that are a number no compound
+    on the page has are offered *Compound number*, a row opening in place
+    to the page's numbers, the one picked written there. On tied letters
+    the row is *Not a compound number*. Nothing selected, it is of all the
+    letters, as the menu's other items are. Tied is a property of letters
+    (`WordsStyle.of`, the atom that names the compound as `Caption.of`
+    does); they look as typed, and no mark says so.
+    What belongs together is seen while one of it is chosen
+    (`utils/numbersLit`, `NumbersLit2D`). A compound selected whole, or its
+    number under it selected or under the pointer, lights its tied numbers
+    in all words on the page. A tied number lights its compound: with the
+    pointer on it, its own letters lit as well; with the caret in it or
+    beside it, or it selected, as its words are written; with its words
+    selected, each compound they name. A compound drawn twice - the same
+    identity, the same number - is lit in both drawings, and either lights
+    its numbers; another structure of the same number, in another scheme,
+    is not. The light is a pointed-at structure's shade and text's light
+    (docs/LOOK.md, *Highlights*), eased in and out; nothing of it stays, and
+    none of it is in a file, a picture or a talk. Only the words it comes to
+    or leaves are drawn again.
+    A tied number reads as its compound's does, in the step that changes
+    it (`mentionsSettled`): numbered again, or typed over, a name too. It
+    keeps the look of the letters it replaces, and the letters round it
+    are never touched. Words stay about their middle as they grow, a table
+    keeps its top left corner. A number written anew is seen to change, the
+    same under a structure as in words (`Captions2D` `useNumbersOver`), an
+    undo of it too: its letters fade out as the new ones fade in, and the
+    words about them go to their new places, eased (`TAU.quick`); a caption
+    or table of more than 400 pieces is there at once. A number the chemist did not tie is never
+    tied nor changed: a yield, an equivalent, a temperature, a locant, a
+    solvent's name, an entry's number. The compound's number deleted, the
+    letters stay, and follow the next one; the compound deleted, they are
+    plain words in that step - said in the scheme's mark, below - unless it is drawn a second time with the
+    same number: then they are that drawing's. Undo ties them again. A
+    letter written into a tied number, or taken from it, lets it go. Copied
+    with their compound, words name the copy. Copied or cut without it and
+    pasted on the same page, they are tied to it still, and read as its
+    number does now (`Drawn.numbersLeft`, `tiedAgain`: the copy says which
+    page it is of, `EditorState.pageKey`); its number gone, or on another
+    page or in another workspace, they are plain words, and nothing is
+    said. No tie goes from one page to another.
+  - **Numbers in words read as compounds'** (`lib/chem/numbersRead`,
+    `utils/numbersFound`): numbers in words that could name a compound of a
+    scheme are found on the page, offered, and never changed by themselves.
+    Under *Start at*, once *Number compounds* is pressed, a line says how
+    many there are that are not tied - "6 numbers in words read as these" -
+    with *Tie them*, one step, after which they read as their compounds'
+    numbers do. While the pointer is on the line they are lit on the page,
+    each with its compound; nothing else on the page says that a number only
+    reads as one.
+    A number is found where it is one in use in that scheme (digits, a letter
+    or two or none), or one's digits with a letter no compound has - 4a, 4b
+    in a table, where 4 is drawn: the letter stays as typed. In doubt it is
+    not, and can be tied by hand. Never found: an amount or a count (3 h, 3
+    equiv, 3 steps, 2 or 3 h), what something else is numbered (Table 3,
+    entry 3, ref. 3, Tables 1, 2 and 3), a locant, a formula, a range of
+    an amount or a ratio (3-bromo, C3, 3-5 h, 3:1, 2,3-), a list's own number (1. ...), a
+    number raised or lowered, a letter that is a unit too (3h, 5g) where no
+    other of its family is in the same words, a name (A), and the same in
+    Japanese, where only a particle or a stop may follow the number. In a
+    table a bare number is one only in a column headed as compounds are
+    (*Compound*, *Product*, *Substrate*, *Ligand*, *Catalyst*; not
+    *Catalyst (mol%)*, whose numbers are amounts). A column that numbers
+    rows holds none at all, be it a table's or words of several lines beside
+    others (`numbersRows`): one headed *Entry*, *Run*, *No.*, *#*,
+    *Example*, *Exp.*, *Trial*, *Case*, *Step* or the like, in any case, with
+    or without a point; and, of words, one whose lines are bare numbers from
+    1 up, one by one, with no head or with one that is no compound's word. A
+    number that two different compounds on the page have names neither.
+    Numbers read together are found too (`numberRuns`): 3a-c, 3a-3c, 3a,b,
+    3a, b and c, a hyphen, a dash or 〜 between; bare ones, compounds 1-4, only
+    after a word for compounds or in a column headed so, since 1-4 alone may
+    be anything. Each end is a compound of the scheme, those between need not
+    be drawn; one that is not, and nothing of it is read. Both ends are tied,
+    in one step, and the words stay together from then on, tied in that way
+    or by hand: numbered again, 4a-d is 5a-d. Where the ends would no longer
+    say the same - 3c is 7 by now, or comes before 3a, or 1-4 would take in a
+    compound put between (`runHolds`), or one of them is deleted - none of it
+    is written: it stays as it is, keeps what it read as, and the scheme's mark
+    says it whole ("2 numbers in words were left as they were: 3a-c"). It is
+    offered again once its ends belong together again. Copied without one of
+    its compounds to another page, it is plain words.
+    From a PDF: a structure put down from one brings the number the PDF has
+    it by as its own (`paperNumbered`; docs/PDF.md, *Structures picked from a
+    PDF*), and keeps it whatever it is numbered here (`Caption.paper`). Words
+    taken from a PDF (`Caption.from`) are read by that PDF's numbers alone,
+    and only for compounds put down from the same PDF: "12a" there is the
+    compound the PDF calls 12a, though it is 3a here, and reads 3a once tied.
+    Typed words, and words from another PDF, are never read by them.
+    A conversation is told of the numbers that read as a scheme's compounds'
+    when it numbers one, and may propose to tie them (docs/CONVERSATIONS.md,
+    `number`): by the same call as *Tie them*, the chemist's to keep or discard.
+    Numbered again with some not tied, those keep what they read as
+    (`WordsStyle.maybe`, the atom; saved, copied and renumbered as a tie is),
+    since their letters may be another compound's number by now: tied later,
+    they read rightly. While they differ from their compound's number, and
+    where a tied number's compound was deleted ("lost"), the scheme has one
+    small mark at its top right (`SchemeNotes2D`; docs/WORKSPACE.md, *A
+    thing's notice*), its words in the tip: "3 numbers in words were left as
+    they were: 3, 4, 4a", "1 number in words has lost its compound: 3".
+    Right-clicked, it gives the arrow's menu, whose line has *These are
+    words* beside *Tie them*: said so, or let go by *Not a compound number*,
+    letters are not read again (`"words"`). A lost number is said at the
+    scheme nearest its words, until it is written over. A file saved before
+    opens with nothing tied and nothing marked. Whatever numbers a scheme
+    goes through one function (`numberedAnew`).
   - Written in place, from Quick Add; written anew once selected, as any
     thing on the page is changed (the maintainer, 2026-12-16;
     `utils/wordsPress`): a click on them selects them alone, at once, with
@@ -4307,11 +6488,29 @@ All hover-based, as above.
     selected letters.) As they are written, a click among them puts the
     caret, two select a word, three a line, a drag selects letters from
     where it pressed - the click that opened them counted among those.
+    Typed over whole, or deleted whole and typed anew, they are set as all
+    their letters were - a bold number stays bold - and plain where the
+    letters differed (`utils/wordsEditor` `setAs`).
     Enter keeps them, Shift+Enter starts another line, Escape lets them go,
     a press elsewhere keeps them; written away, they are gone. As they are
     written, undo is their own; kept, one undo step; opened and kept
-    unchanged, none. Over words selected alone - where a click writes them
+    unchanged, none. Written past the canvas's edge, the view eases along
+    with the caret, and back when they are let go of, as for a label
+    (*Labels typed in place*, above). Over words selected alone - where a click writes them
     - the pointer is the system's text pointer; over the others, the page's.
+  - New words by an arrow stand where they will be kept - over it or under
+    it, clear of its line, beyond the words it has - from the first: the
+    caret, before any is typed; and while an input method composes them.
+    Nothing moves at Enter. The same by an arrow that slants, stands
+    upright or turns, by one with several heads, and for words written
+    anew. (Until 2026-12-27 new ones stood on the line itself, where they
+    were asked for, until they were kept or went into two lines.) As they
+    go into other lines there - a line started, words too long for the
+    arrow, below - each word goes over from where it is drawn, eased, and
+    the caret and the light round them with them
+    (`components/wordsOnWay`); written on within their lines, they are
+    there at once. No word goes through the arrow's line: one that comes to
+    stand on its other side fades where it was as it comes there.
   - Written where they stand, drawn by Meno as they will be kept - set as
     below, broken into lines as wide as they are made - lit round while
     they are written, with the caret, what is selected and what an input
@@ -4376,20 +6575,37 @@ All hover-based, as above.
     did (`textSets`). And none is shown before it is drawn whole: a batch
     of letters was packed only as it was first shown, after that
     frame, and words shown in place of others were a blank for two or
-    three frames (`textBatch`, the maintainer's rule against jumps).
+    three frames (`textBatch`, the maintainer's rule against jumps). And
+    the first letter a page's typeface has not, a degree sign or a Japanese
+    one, has IBM Plex Sans JP read for it and the page laid out anew: what is
+    on the page is set again each in its place, drawn as it was until then,
+    never let go of first (`Labels2D`).
   - Set as a label is set, word by word: a formula's counts low (K₂CO₃,
-    Pd₂(dba)₃, Pd(PPh₃)₄), a prefix's t- in italics at a word's start
+    Pd₂(dba)₃, Pd(PPh₃)₄), each of them, those within a group's name that
+    is a formula itself with them (C₆H₅, C₆F₅, C₅Me₅: `apartAtCounts` in
+    lib/chem/abbreviations, a label's and a word's one rule) or that a
+    ligand's name holds (Me₄tBuXPhos, SPhos-SO₃Na, dF(CF₃)ppy; T3P, a name
+    that is no formula, as typed), a prefix's t- in italics at a word's start
     (*t*-BuOK, not the o of co-solvent), a sign at a formula's end its
     charge (NH₄⁺); what has no letter in it - 60 °C, 12 h, (1:1), + - as
-    typed. A word is a formula only where it reads as one
-    (`lib/chem/captions` `formulaUnits`):
+    typed.
+  - A prefix's letter can be read as an element's: Os-Bu, Ni-Pr₂, Pt-Bu₃.
+    Such a word is set as Meno reads it (`captionUnits`): O, N, P and B
+    with *s*-Bu, *i*-Pr, *p*-Tol, *t*-Bu, in Pd(Pt-Bu₃)₂ and KOs-Bu too.
+    Tin and silicon stand for themselves, Sn-Bu₃ and Si-Pr₃ upright:
+    S-*n*-Bu and S-*i*-Pr have a hyphen of their own. A platinum or a
+    nickel meant so is written Pt–Bu, with an en dash, or PtBu₂. A word
+    Meno does not read whole ([HPt-Bu₃]BF₄) is set by its letters, upright.
+  - A word is a formula only where it reads as one (`lib/chem/captions`
+    `formulaUnits`):
     - each of its parts that has a count after it, or begins with a
       capital, is an element's symbol (D too), R or X, or a group, ligand
       or reagent Meno knows - the chemist's own abbreviations with them;
       what a bracket holds is read the same way; nothing stands between
       them but brackets, a dot (CuSO₄·5H₂O), a hyphen, a bond or a prime;
       and a deuterated solvent's d and count after a hyphen is a count
-      (DMSO-d₆, its d upright).
+      (DMSO-d₆, its d upright). A group's name that is a formula itself -
+      C₆H₅, C₆F₅, C₅Me₅ - is set as one, alone or in a word (C₆H₅OH).
     - L, M and Ln are a ligand, a metal and a lanthanide (L₂Pd, ML₂,
       M(CO)₆, Ln(OTf)₃) where one of them is counted or holds a bracket,
       beside a metal or with no other capital in the word; else they are
@@ -4411,7 +6627,24 @@ All hover-based, as above.
       keeps its count), and the last of two digits or more where it is 2
       to 9, a charge never being written 0 or 1 (SO₄²⁻, Cr₂O₇²⁻, Hg₂²⁺;
       C₆₀⁻); one digit on a formula of several parts or a nonmetal stays
-      its count (PF₆⁻, MnO₄⁻, N₃⁻).
+      its count (PF₆⁻, MnO₄⁻, N₃⁻). A charge behind a space, in
+      parentheses, or of several signs is raised so too, but only behind
+      what has that charge - an element's own ion, M or Ln, a square
+      bracket, a formula read as that ion, a metal with ligands not stated
+      (SO₄ ²⁻, Fe(³⁺), PdL₂ ²⁺) - and stays on its formula's line; C++ and
+      a step's 2+ are words.
+    - A SMILES is no formula: a word that reads as one by Meno's own reader,
+      two atoms or more, is set as it is typed, its numbers a ring's and no
+      counts (`lib/chem/smilesWords`, the one place that tells it, for words,
+      a table's cells, a compound's words and their copy; its slashes are
+      its own, and part no words) - CN1C=NC2=C1C(=O)N(C(=O)N2C)C, C1CC1,
+      [NH4+].[Cl-]. The reader itself refuses what reads like a formula
+      (C6H12O6, C6F6, CF2=CF2, C6F5C6F5). A word that is both is the formula
+      where chemists write it so: every number in it, from 2 up, on an
+      oxygen (O₂NNO₂, O₂CCO₂), or in brackets that hold neither a charge nor
+      a hand ([13CH₃]I); and [NH₄+] alone, one atom. A count of one is never
+      written, so that a ring's 1 is always a SMILES's. An atom's own label
+      is a group's, and read by its rules (above).
     - The rule cannot tell some: a locant written as a formula is (C7-H,
       C2-C3, N1-H, 6-H2), set as a formula; a cluster's charge after its
       count (Au25-, set Au₂⁵⁻); names of cells and proteins written as
@@ -4422,15 +6655,16 @@ All hover-based, as above.
       back on the line.
 
     Line under line, each centred, in the labels' typeface and size.
-  - Put down near an arrow - within its length and two and a half ems of
+  - Put down near an arrow - within its length as it is seen, drawn out for
+    the words it has (below), and two and a half ems of
     it - they go over it or under it, on the side they were put, centred on
     its middle and half an em clear of it, beyond any words already there;
     and go where the arrow goes as it is drawn out, until they are dragged
     off it. Put down elsewhere, they stay where they are put.
   - An arrow and its words move apart, each on its own (the maintainer,
     2026-11-09): the arrow dragged by itself goes alone, its words staying
-    where they stand. They are let go of it as it moves, so that it is not
-    drawn out to them, and are over it again where it is put within their
+    as they stand. They are let go of it as it moves, in the
+    lines they lie in, and are over it again where it is put within their
     reach - along it, within its length, and across it, within two and a
     half ems - else they are words of their own. Words dragged go alone, as
     before. Both go when both are selected and either is dragged
@@ -4445,25 +6679,116 @@ All hover-based, as above.
     deleted or cut. They go with it only where they are selected
     themselves (*Arrows and "+" signs are selected for themselves too*,
     above).
-  - An arrow is as long as its words need (the maintainer, 2026-10-11):
-    where the words over it or under it would run past it, it is drawn out
-    about its middle - nothing else moves - to reach three quarters of an
-    em past the longest at either end, and as they get shorter it goes back
-    to the length it was made, never shorter. It follows them as they are
-    written - new words near it as well, which will go over it - going over
-    to each length gently, and is drawn so in a copy's pictures and an
-    exported SVG. What is saved is the length it was made; drawn out by an
-    end, it is no shorter than its words need, the other end staying where
-    it is (`lib/chem/captions` `wordsNeed`, `components/drawnArrows`).
-    - while they stand on its middle part (the maintainer, 2026-12-02:
-      words moved along it, off its middle, no longer draw it out; they
-      stay its words). Its middle part is the middle third of the length
-      it was made: words whose middle stands within a sixth of that
-      either way of the arrow's middle (`lib/chem/captions`
-      `MIDDLE_SHARE`, `onArrowMiddle`). Moved off it - with a selection
-      that does not hold the arrow, or by the arrow moved alone along
-      under them - the arrow goes back to the length it was made, gently;
-      brought back over its middle, it is drawn out for them again.
+  - An arrow is drawn as long as its words (the maintainer, 2026-12-26):
+    the longest line over it or under it and three quarters of an em more at
+    either end (`lib/chem/captions` `ARROW_PAST_WORDS`), about its middle,
+    and nothing beside it moves. It goes as far as its ends keep a bond's
+    length from what stands beside it - the least gap *Line up* leaves
+    (`lib/chem/schemeRoom` `LEAST_GAP`) - and no nearer to anything it was
+    already nearer to as it was made; so it never runs across a compound.
+    With nothing beside it, up to twelve ems (`utils/arrowWords`
+    `ARROW_MOST`): conditions of the usual length on one line, "DMP (1.2
+    equiv), NaHCO3,", half a printed column. An arrow made longer is as long
+    as it was made.
+    - *Drawn, not written.* What is kept is the length it was made; the
+      other is worked out from the page each time, in one place
+      (`utils/arrowWords` `pageAsLaid`), for the canvas, its ends, its
+      press, its box, the guides, a step's box, a picture, a copy, a
+      conversation (CONVERSATIONS.md, `read`) and the figure script
+      (`scripts/figure/draw`). It eases as words are written or taken
+      off, or a neighbour is moved. Dragged away from its words, or they
+      from it, it stays as long as it is drawn, and that is then the length
+      it is made (*An arrow and the words over it are two things*).
+      What stands at its ends - a reaction's sides, its file, its atom map -
+      is the same by either length, as it goes across nothing; and so is
+      where a step put in goes, as it goes out evenly. An end dragged starts
+      from where it is seen, and goes no nearer the other than the words
+      draw it out to.
+    - *Which arrow.* An equilibrium as any; one with several heads, along
+      its shaft (*Several heads*); an upright one, by how high the words
+      beside it are. Of two that would meet, the one made first goes first.
+      One that turns is drawn as it was made, whatever its words: a stretch
+      of it drawn out would take its corners from where they were put.
+  - Words too long for their arrow even so go into lines (the maintainer,
+    2026-12-24), no wider than the arrow is drawn, half an em clear of what
+    stands at their own height, even about their middle, and never held to
+    less than the arrow's length as it was made (`utils/arrowWords`
+    `wordsAsLaid`).
+    - *Over it and under it.* The words nearest over an arrow with none
+      under it have the later half of their lines under it, as far from it
+      as the first half over it; of an odd number the one more is over it.
+      Where the arrow has other words under it - a yield - each stays on its
+      own side, and so do words put under it. They stay over it, too, where
+      they would lie on something under it, or right against its own branch,
+      and over it would not. The words beyond them on their side stand as
+      much further out as they reach.
+    - *Steps.* Words that name them - "1) ...; 2) ...", "a) b)", "i) ii)",
+      "(1) (2)", "a. b." - go on before a step first: "1) KMnO4, NaOH, H2O,
+      reflux;" and under it "2) aq. HCl". Only a step wider than the room by
+      itself is broken within, at a comma, and then has its lines to
+      itself. A sign and what follows it stay together. A step is one whose
+      sign goes on from the one before it (1, 2; a, b; i, ii), or begins
+      the line or follows a comma or a semicolon.
+    - *Where a line ends* (`lib/chem/arrowWordLines`): after a comma, or at
+      a space; as few lines as there can be, then as few ended at a space
+      with no comma as there can be, each as full as it can be from the
+      first. The last word of a step, or of the words, is not left alone on
+      its line where the word before it can come over to it and the wider of
+      the two lines is the narrower for it: "1) KMnO4, NaOH," and "H2O,
+      reflux;", not "reflux;" alone - the arrow then no longer than those.
+      By itself under the arrow, one word may stand. Never within a formula or a name (1,4-dioxane), between a
+      number and what it counts (0 °C, 1.2 equiv, 10 mol %, 2 h), in a range
+      (0 to 25 °C) or between a step's number and its step, and within a
+      bracket only where the bracket is wider than the room. A word wider
+      than the room has a line of its own and stands out evenly on both
+      sides. A line the person typed stays a line.
+    - *What stands beside them:* structures, as large as they are shown,
+      with their labels; "+" signs, other arrows and their words, words of
+      their own, shapes, pictures, PDFs, sheets of text and catalytic
+      cycles; a molecule in 3D as far as it reaches however it is turned.
+    - *Laid, not written.* The words are one text, and keep what was typed:
+      copied, saved, read as a reaction's conditions or by a conversation,
+      they have no line but the typed ones. The arrow made longer, a
+      neighbour gone or come nearer, they set themselves again, each word
+      going over from where it is, with no undo step of its own. They are
+      written as they lie, the caret going on from the lines over the arrow
+      to those under it; a press on either part is theirs, and one on the
+      arrow's line between them the arrow's. Selected, each half is shaded
+      by itself, short of the arrow. The arrow's other words make
+      room as they are written. A copy's pictures, an exported file and a
+      picture of a part of the page have the lines the page has.
+    - *Whose.* Words by an arrow nearer level than upright; by an upright
+      one they are as they were typed. An equilibrium's
+      go by its middle. Words made a width by hand keep it, all on the side
+      they were put; a catalytic cycle sets its own.
+    - *By an arrow with corners* (`utils/arrowArms` `laidByArms`): the
+      arrow is drawn as it was made, never drawn out for them, and its line
+      never runs through them. They stand beside the arm - the straight
+      stretch - whose middle they are over, whichever way it runs, all of
+      them on the side they were put, half an em clear of it: on one line,
+      as long as the arm or past its ends where nothing stands, up to
+      twelve ems - beside an arm nearer upright than level, as they were
+      typed -, and else in as few lines as there is room for between its
+      other arms and what stands near, moved along the arm within its
+      middle third where that takes fewer. Pulled in shorter than their
+      narrowest lines, the arm keeps them over it in those lines, going on
+      past the arrow's own point or tail. Where they have no room there,
+      they go by the next longest arm that has it, on the same side of the
+      line before the other. An arm bent once more leaves them where they
+      are while the line is clear of them by a quarter of an em; then they
+      go by the longer of the two arms. They go over to another arm, or
+      into other lines, eased, and with their arm by the frame; let go,
+      they stand as they stood in the hand. Words a selection moved off the
+      middle of every arm stay there while the line is clear of them.
+    - While they stand on its middle part (the maintainer, 2026-12-02), the
+      middle third of its length: words whose middle stands within a sixth
+      of that either way of the arrow's middle (`lib/chem/captions`
+      `MIDDLE_SHARE`, `onArrowMiddle`). Moved along it - with a selection
+      that does not hold the arrow, or by the arrow moved alone along under
+      them - they stay its words, in the lines they lay in; brought back
+      where they were, they are laid by it again.
+    - A page saved while words drew their arrow out opens with the arrow as
+      long as it lay (docs/FILE-IO.md, *Files saved by earlier builds*).
   - Lit from behind under the pointer. Dragged, they move at once (the
     maintainer, 2026-12-16): not selected, or the whole selection, they go
     alone, the selection left as it is, lined up with all else on the page
@@ -4492,7 +6817,15 @@ All hover-based, as above.
     are wider than the words are made; a word wider than that broken at
     their edge - after a hyphen, a comma or a closing bracket, or before an
     opening one, where one fits, as a chemical name is broken (the
-    maintainer, 2026-10-13); a drag is one undo step. Written anew, they are
+    maintainer, 2026-10-13). No line begins with a comma, a stop, a colon or
+    a closing bracket, in a caption, in a table's cell or at an arrow: it
+    stays with the letter before it, as in "(5 mol%),". A formula is broken only where nothing else
+    fits, a comma or a slash beside it first: at a bracket or between its
+    groups, the outermost first (Pd | (OAc)2, K2 | CO3, BF3· | OEt2), in a
+    group only where that alone does not fit. Each part is set as it is in
+    the word whole, its counts low; a count, or a charge, is never parted
+    from what it counts, and goes past the edge with it where the two are
+    wider than that. A drag is one undo step. Written anew, they are
     written at that width. *As wide as its words*, in their menu, is a line
     for each line typed again. The width is saved, copied and drawn with them.
   - Their spaces are set as typed (2026-10-19): a run of them between
@@ -4522,7 +6855,10 @@ All hover-based, as above.
       written, Ctrl/Cmd+Shift+> and < take them a size up or down (6, 7,
       8 ... 28, 32, 36, 44 ... 96). One undo step; saved, copied and drawn
       so in pictures (SVG, EMF and PNG). Without one, they are the labels'
-      size, as the drawing style says.
+      size, as the drawing style says. The page's drawing style changed,
+      words go by the ratio of the bonds, a size of their own or none, so
+      that they are as long for their arrow as before (docs/WORKSPACE.md,
+      *Drawing style*); such a size may be under 4 points.
     - *Line spacing of their own* (the maintainer, 2026-10-27), in the same
       menu, on its row, *Line spacing*: *1* (single, as words have had: 1.25 ems baseline to
       baseline), *1.15*, *1.5* and *2*, the one they have in the accent
@@ -4590,16 +6926,19 @@ All hover-based, as above.
       and finding words are as they were. A formula's counts are low and
       its prefixes in italics where nothing is marked; letters marked
       *Superscript* or *Subscript* are raised or lowered as marked, a
-      count too. Bold is drawn on the
-      canvas as an outline of the letters' own colour, and as bold type
-      in pictures.
+      count too. Bold and italic letters are the typeface's own, on the
+      canvas as in pictures (docs/ARCHITECTURE.md, *Bold and italic*);
+      where it has none, the canvas thickens its upright letters by an
+      outline of their own colour, or leans them.
     - *Lists*: a line that starts - after a tab for each level it is in,
       up to four - with a bullet (•, ◦, ▪ or –) or a number (1. or 1)) and
       a space is a list's item: its lines after the first hang under its
       words, a level one and a half ems in from the one above it. "- "
       typed at a line's start is "• " (above). While they are written,
       Shift+Enter in an item starts the next one, as deep, its number one
-      on, and on an item with nothing after its bullet ends the list, the
+      on - typed as well, "2) " after the "2) " that is there, it is taken as
+      that one (lib/text/smartWords `numberTwice`; an undo gives back what was
+      typed) - and on an item with nothing after its bullet ends the list, the
       bullet taken away; Tab and Shift+Tab take the items the selection
       touches a level in or out (anywhere else, Tab does nothing: the words
       keep the keys, where it once took them away and kept the words). Their
@@ -4651,10 +6990,132 @@ All hover-based, as above.
     written: draw it to give it its structure*. A grey row of a list is
     named from round it, as a grey icon is: a disabled button is not
     sent the pointer in every engine. Nothing is said as it is done.
+  - **Drawn as a structure** (`utils/drawWords`): a name or a SMILES that
+    stands as text on the page is drawn by *Draw as structure*, under
+    *Make atom label* on its menu. The field Space pressed twice opens is
+    opened beside the words, with them typed in it on one line - a SMILES
+    broken over two lines joined, as one pasted there is - and entered
+    once: there is one reading of what is typed, that field's (*Space
+    twice*), and no other. A SMILES, a name or a group Meno has is drawn
+    at once, with nothing asked of the network, and the field is not seen:
+    it comes only where it has something to say or to choose from, or where
+    drawing takes more than a moment, and then stands just right of the
+    words, over none of them. Words
+    that read more than one way (NBS) stay in the field with their
+    readings, for a choice and Enter; a name only a look-up reads stays
+    there with that row chosen, and goes out on the chemist's Enter alone;
+    what cannot be read is said under the field in its own words, the words
+    in it to be put right. Drawn just right of the words, or in the free
+    room nearest there, over nothing; of words that lie in a conversation's
+    frame, in that frame, and outside it only where it has no room. The
+    words stay as they are, and one undo takes the drawing back.
 - Copy and paste, within Meno and between tabs. (PR #68, as above; and
   between Meno and other programs, through the system clipboard.)
   A copy or a cut with nothing selected and no structure under the
-  pointer says so ("Nothing to copy"), and leaves the clipboard as it was.
+  pointer says so ("Nothing to copy"), and leaves the clipboard as it was;
+  so does one with only a conversation, a wire or a mark selected.
+- **A table** is words with a grid (lib/chem/tableWords): their text has a
+  tab between two cells and a line end between two rows, a line break inside
+  a cell being U+2028, and `grid` says the rest - columns' widths, where they
+  are given one, how cells lie in them, how many rows are its head (one,
+  unless said) and its lines. Each cell is set as any words are, so that
+  formulas, letters' styles, the size, the typeface, moving, copying, slides,
+  undo and pictures are the words'. A column is as wide as its widest cell, a
+  row as tall as its tallest, their first lines level; cells are centred, or
+  lie as the words are aligned.
+  - *Put down from Quick add* (*Table*, in *Scheme*; components/tableFrom): three
+    rows of three cells come along under the pointer, lined up with what is
+    near, by a drag from the icon or with the button up until a click. Put down,
+    it is one step, and is written in at once, the caret in its first cell;
+    Escape lets it go, before it is put down and after, as long as there is no
+    letter in it: nothing on the page, and no step. Left another way - a click
+    elsewhere, or a save - a table with no letter in it stays as it was put down,
+    on the page and in a file, and Escape in it later leaves it there; written
+    in, it keeps the rows it had.
+  - *Rows and columns*: *Table* in its menu, a row that opens in place (*Row
+    above*, *Row below*, *Column left*, *Column right*, *Delete row*, *Delete
+    column*; utils/tableMenu), about the cell right-clicked. Each is one step,
+    and the top left corner stays where it is. Letters keep their styles, a
+    number its compound, a column its width; the head's line stays under what
+    it was under. The only row, or column, is not deleted. *First row as
+    heading* there puts the head's line under the first row, and *No heading*
+    takes it back (`tableHeading`), one step each; offered where that line is
+    drawn (*Lines*, *Three*) and there is a row beneath.
+  - *A column's width* (components/TableEdges2D, utils/tableEdge): the edge at
+    its right, seen only while the pointer is on it, is dragged. Its words
+    break in the width it is given, the columns after it go along, and the
+    table's left edge and its top stay. No narrower than a letter's size; as
+    wide as another column of the table, or something near, where it comes
+    near that width (docs/PRESENTING.md, *Guides*), the mark of it over that
+    column where it is now - but never one narrower than its own longest word,
+    which would break in itself: a first column *Entry* beside one of *Yield*
+    keeps the width it is dragged to. One step a drag.
+    A click on it selects the table. Double-clicked, the column is as wide as its cells again. So too while the table is typed
+    in, the caret staying where it is: the drag is a step of its own, undone
+    once the typing has ended. The width is in
+    the page's units, and goes with the letters as the style changes.
+  - *Its lines*: over it, under its head and at its foot; round every cell;
+    or none - *Lines* in its menu, one row that opens in place (*Three*,
+    *All*, *None*). The first row of a table pasted is
+    its head, unless a cell of it is data of the same kind as those beneath
+    it in that column - a SMILES over SMILES, a number, with its unit or
+    percent too, over numbers, a formula over formulas - with no word over
+    numbers beside it (*Entry* over 1, 2, 3), and the row is not alone set
+    bold (utils/headRow). The default stands in one place (`DEFAULT_TABLE_LINES`).
+    They are as wide as the bonds', in the labels' colour, drawn in WebGL
+    beside the letters (components/TableRules2D), and lines in a picture.
+  - *Typed in* (utils/tableEditor): Tab and Shift+Tab, the next cell and the
+    one before, its words selected; from the last cell, a row put in under
+    it. Enter, the cell below; in the last row the table is kept, as words
+    are. Select all takes what is in the cell the caret is in, by the key, the
+    words' own menu and a Mac's Edit menu alike, so that what is typed next is
+    written over that cell alone. Escape ends the typing too, and lets go only what was typed in the
+    cell the caret is in, which is as it was when the caret came into it (or
+    as the workspace was saved since): the cells written before it are kept,
+    one step to undo and redo, like the rest. Cells emptied by what was typed
+    over them from that cell are back with it. Shift+Enter breaks the line in
+    the cell. Up and down stay in the column. What is deleted or typed across cells empties them and leaves
+    them; Backspace or Delete in an empty row takes the row away. What is
+    pasted in a cell stays in it. Its top left corner stays where it is.
+    Empty rows at its foot go as it is kept; emptied whole, it goes.
+  - *To and from other programs* (utils/tableOnClipboard): beside its text a
+    spreadsheet or a document puts HTML on the clipboard, and a paste takes
+    the table in it - its cells, and which letters are bold, in italics,
+    raised or lowered, whether an element, a style or a stylesheet's rule
+    says so. Nothing else of it is taken; a merged cell fills the first of
+    its places. A count that Meno sets low by itself is not marked. The HTML
+    is data (lib/htmlTable): read letter by letter, once through, with no
+    document made of it, so that nothing in it is run, fetched or followed.
+    It is read only where that table is all it holds, of two cells or more,
+    in no more than 4,000,000 letters; else the text is read, as it is where
+    there is no HTML. *Copy as text*, last under *Table* in its menu, puts
+    out tabbed text - a cell in quotes where a line is broken in it or it
+    begins with one - and an HTML table with letters as they are seen, its
+    head's rows said to be that (`thead`), its cells no other than the rest;
+    pasted back it is an equal table, but for its lines, widths, colours,
+    typefaces and what its numbers are tied to. The head an HTML table says is
+    the head it has here; where it says none, or the text comes alone - tabbed
+    text has no word for one -, the head is told anew (above). *Copy* puts out what it does of words.
+  - *Eased*: cells go over to new places and lines come, go and move (TAU.quick)
+    as an undo or a choice changes them; more than 400 texts to move are where
+    they are to be at once (`MOST_EASED`). Its letters are set about one place
+    on the page as it grows about its corner, not about its middle, so that
+    those seen until the new ones are drawn stay where they are. With an edge in the hand, what is
+    across goes with the pointer at once; a word that goes to another line,
+    and the rows under it, go there eased. The letters of a row or a column
+    taken out fade where they stood, and come so where they are to be as an
+    undo brings them back; turned round on the way, from as strong as they are.
+  - It is over no arrow.
+  - *In a picture for Office* (EMF, by itself and in Office's own form): each
+    cell's words are text of their own, a broken cell's lines one each, and its
+    lines are lines - not a table of Office's.
+  - A paste of more than 2,000 cells, or 20,000 letters of words, puts nothing
+    down and says so. Measured here, the layout alone, of 200 rows by 8
+    columns with words of their own in every row: 46 ms as it is first set,
+    0.6 ms for a letter typed, under 0.1 ms for a step of a move, 0.6 ms for a
+    step of a column's edge - 22 to 31 ms at the one where all two hundred
+    cells of the column break anew, each kept for the next time. 20,000 letters
+    of words, as they were first measured: 57 ms.
 - **One structure of several parts** (the maintainer, 2026-10-30; built
   2026-11-05). Structures not bonded to one another can be one structure:
   a salt, a complex, the reactants on one side of an atom map. With two or
@@ -4670,13 +7131,21 @@ All hover-based, as above.
     - *3D structure*: one molecule in 3D, its parts embedded together and
       set side by side, as a salt's are (`chem/partsApart`);
     - a set's entries: one entry, as Combine makes one, its identity and
-      its charge and spin those of all its parts;
+      its charge and spin those of all its parts (a salt's ions near one
+      another are one entry without it: WORKFLOWS.md, *A salt is one
+      structure*);
     - an atom map's side.
   - **What takes it in pieces:** Clean-up lays out each piece as it is, and
-    the parts keep where they stand.
+    the parts keep where they stand - but where one, laid out, comes to lie
+    on another, and under *Shape*: there each is set as far from the largest
+    as it stood (`chem/ionsBeside`). So are the ions of a salt nobody made
+    one structure: charged pieces of both signs, their charges together
+    none, each within three bonds of another, no plus sign between them.
   - **How the number is kept true.** It is saved with the workspace. A
     number left on one piece only, after a delete or as read from a file, is
     dropped.
+    A label drawn out gives it to all its atoms, and a group written by
+    name to its label: a salt's PF6-, drawn out, stays a part of the salt.
 
 ### 4a. A layout engine of Meno's own
 
@@ -4705,7 +7174,8 @@ lipids each have their own way of being drawn, which it should know.
    A first pass is in, measured on the benchmark.
 3. Clean-up and SMILES import moved onto it: `chem/cleanUp.ts` and
    `chem/engineLayout.ts`, the engine in a worker of its own
-   (`chem/layoutWorker.ts`), as a large structure takes it up to a second.
+   (`chem/layoutWorker.ts`), as a large structure takes it up to a second,
+   and a long chain far more (*Laid out while you draw*, below).
    - What the engine is given is read out of the drawing itself
      (`lib/layout/drawn.ts`): each centre's configuration from its wedges,
      each read at its narrow end, its centre's: the atom at the wide end
@@ -4782,13 +7252,67 @@ lipids each have their own way of being drawn, which it should know.
        two groups without: each group takes the free direction it is drawn
        nearer to (a chair's axial or equatorial, a Haworth ring's up or
        down). Only a bridged system (two rings sharing three atoms or more) or
-       a cage is read against the engine's solid, fitted to the drawing; every
-       other ring system with depth - a chair, chairs fused (a decalin, a
+       a cage is read against a solid, and it is the one the drawing itself
+       shows (`projection/drawnSolid`): the places of the cage's own atoms,
+       depth among them, with the drawing's distortion undone - the one
+       measure of length in which its bonds are all one long and its angles
+       a carbon's. What form each ring has, and where an atom's two free
+       places are, is so what is drawn, and a group added to the cage
+       changes nothing of how the rest of it is read. (The solid worked out
+       from the structure was asked before, and with a methyl more could be
+       a boat where a chair was drawn.) A group on the very middle of its
+       two places, or straight across from it, 2 degrees either side, is not
+       read, so that one led round goes from one configuration to the other
+       through none; nor one led anywhere where the two places are seen less
+       than 12 degrees apart (a methyl on ibogaine's CH2 beside its N: 5),
+       nor any where the drawing shows no solid. Such a centre, one on a ring that looks flat,
+       and many a one with three or four bonds in the cage, says nothing by
+       its place alone: it is read by its wedge or hashes, and left open where
+       these are taken off. A known limit, by compound, each marked by
+       Clean-up: in aconitine the C-OH with three cage bonds, and the
+       carbons of the benzoate, of the methoxy group next to it and of the
+       OH beside that, on a ring that looks flat; in nargenicin A1 and in
+       nodusmicin the CH of the methyl, the CH-O and the CH-OCH3 of the
+       lactone, the carbon of the ether bridge and the ring fusion beside
+       it; in paeoniflorin the carbons of the methyl, of the OH, of the
+       sugar's O and of the benzoate's CH2; gelsemine's spiro carbon;
+       ibogaine's CH beside the indole. None of cocaine, scopolamine or
+       quinine.
+       A bridgehead with three bonds in the cage goes as they are drawn,
+       where the drawing would still say the same with it and its three
+       neighbours each moved by a twentieth of a bond, any way (by
+       convention: no text gives a number; of the sizes tried, on drawings
+       with their atoms moved at random, the one that read the fewest the
+       other way). Drawn flatter than that, all but in one plane, it is read
+       two ways only. The bridgehead of a bicycle whose three bridges have
+       six atoms between them at most, as norbornane's five and
+       bicyclo[2.2.2]octane's six, points away from the other bridgehead:
+       neither can point in. Any other is read where the drawing and that
+       worked-out solid, fitted to it, say the same. Else it is not read.
+       The solid alone never says it: it goes by the whole structure, so
+       that a group changed far off could turn the centre over with nothing
+       said.
+       Every other ring system with depth - a chair, chairs fused (a decalin, a
        steroid's rings), a Haworth ring - is read from its own ring bonds as
        drawn, which asks nothing of which solid was drawn (the engine's solid
        for a decalin is not two chairs, so it read about one group in four
        the other way). A system both bridged and carrying fused chairs is
-       read through the fit: no tool makes one.
+       read as a bridged one: no tool makes one.
+     - A ring closed by hand over such a drawing - two groups bonded, an O
+       bonded to two neighbours for an epoxide - has atoms with no depth. The
+       cage is read without them (`projection/cageFit` `cagesDrawn`), as it
+       was before the ring, so that closing it turns no centre that was
+       there. The two ends of the new ring are each read by their own place,
+       and can so come out as no molecule is. A ring of three is cis on the
+       ring it is closed on, but for a ring of eight atoms or more, which
+       holds a trans one; and a ring of four or five cannot join two bonds
+       that stand more than a quarter turn apart about the bond between them,
+       two axial ones, or two trans ones on norbornane's C2 and C3 (a ring of
+       four with its bonds alike never turns so far about one of them; one of
+       five would need angles well under a carbon's). Two equatorial ones,
+       trans, it can: trans-hydrindane. Where the two ends read so, neither
+       is read, and each is marked - but one with a wedge, which says its own
+       (`stereo/from2d` `endsNoRingJoins`).
      - A Newman projection's atom: the atom behind it, or before it, in the
        same place on the page, with less (or more) depth; its groups
        leave it away from that atom, each at the angle it is drawn at. The
@@ -4804,6 +7328,71 @@ lipids each have their own way of being drawn, which it should know.
        centre, never given the nearer by a hair; the unread centre says why
        (`unreadWhy`: its bond is drawn between its two free positions).
        Applies to a ring alone; a cage's near-hair test is the engine's.
+       On a ring alone a group within `BETWEEN` of straight across from half
+       way is unread too, and so are two groups that stand, together, within
+       twice `BETWEEN` as far from the places one way round as the other.
+     - A stereocentre shown by its place alone, no wedge and no wavy bond at
+       it, and not read has the page's mark for what is drawn unsure, with
+       why: "No R or S:" and "its bond is drawn between its two free
+       positions", "its two free positions are seen in one direction, so a
+       plain bond says neither", "its bonds in the cage are drawn all but in
+       one plane", "its rings are not drawn as a solid seen from one side",
+       "the small ring at it is drawn joined to opposite sides",
+       "a plain bond at it does not show which of its two free positions it
+       takes" or
+       "its bonds as drawn say neither way round" (`unsureStereo`). An atom
+       that is no stereocentre, methylcyclohexane's C1, has none; nor has a
+       carbon of a ring bound to a metal through all its atoms, whatever
+       valence its file states: it has three groups, and what two unlike
+       groups on a ferrocene's ring give a hand is the ring's face
+       (`perception/faceHands`), not the carbon. Meno's own
+       drawings have none: where a place would not say it, there is a wedge.
+     - A bond drawn by hand on such a drawing says of each stereocentre it
+       makes that its place shows it (`projections/shownByPlace`), as
+       Clean-up says of the centres it is given: a methyl put on a CH2 of
+       tropane, or of a chair laid out from its flat structure, is axial or
+       equatorial by where it is drawn, and the bridgeheads that matter once
+       it is there are shown as they stand. A centre that was open before,
+       its two ways two compounds, stays open: the cage was put down without
+       it.
+     - On a cage or a bridged system, at an atom with two bonds in it, a bond
+       by hand says so only where it stands at a place with a word, the
+       "axial" or "equatorial" the pointer had as it was drawn
+       (`cageWords` `groupPlaces`; above, *Axial and equatorial at a cage's
+       atoms*). Anywhere else - on a boat or a ring of five, norbornane's
+       and bicyclo[2.2.2]octane's, on a ring that looks flat, or within 12
+       degrees of half way between the two words - the centre it makes is
+       said to be shown by nothing (`Atom.stereoCentre` false): it is open and
+       has the page's mark, "a plain bond at it does not show which of its
+       two free positions it takes". For Clean-up draws the compound with
+       such a group by a wedge at some of these atoms, or its cage a little
+       otherwise, and a plain bond drawn by hand just where Clean-up has the
+       group was read as the other epimer at 19 places, 9 of 64 in eleven
+       natural products and their mirror images and 10 of 130 in 39 small
+       cages and theirs, none of them at a place with a word; no wider stretch
+       without a reading caught them, for both epimers can have the group in
+       one direction. The price is 119 more, 37 and 82, that were read as
+       meant and are open too.
+       A wedge or hashes at such a centre say it, read flat, as Clean-up's
+       there are. Its group dragged to a place with a word is read there
+       (`centresMovedShown`, as the drag ends). Asked of what a bond by
+       hand makes; a centre Clean-up shows by its place keeps saying so, its
+       group dragged about that place too, and is open once it is led
+       between the two or to where it would be read otherwise with no word
+       for it (*What a chair states*, above). Open, it stays open and marked till one of these
+       says it: Clean-up, *Draw flat* and the drawing back in depth, a flat
+       drawing given back beside it, a label written out, and another group
+       or element on it or beside it all keep the mark (`stereoCentre` false).
+       The mark is all that is added: no wedge, hash or H on the solid.
+     - A group typed with such an atom selected goes out where there is room,
+       not to one of the two places, and a C=O made C-OH by its bond's order
+       has its O where the double bond held it, between the two. Neither
+       says a configuration, near a word or not: the centre is open and has
+       the same mark, until the group is dragged to a place, or a wedge says
+       it. So is a centre made by changing an element or a label on such a
+       drawing (`centresChangedShown`): one of bornane's two methyls at C7
+       made an OH, or tropane's N made a C. Neither place was drawn for the
+       group that is there now.
      - A wedge or hashes out of such a centre are read as before (out,
        behind), and where they contradict the direction drawn, the centre is
        unread (ST-3.3). A wavy bond out of such a centre leaves it open
@@ -4857,6 +7446,13 @@ lipids each have their own way of being drawn, which it should know.
        that edge (1.5 level bonds for a six-ring, 1.34 for a five-ring): a
        regular ring is a flat drawing that happens to lie so, and nothing is
        guessed - or a near edge marked bold, at any height (a mark, ST-3.3).
+       A Haworth ring's groups stand up and down by plain lines: a ring of
+       five or six with a wedge, hashes, or a hashed or bold line out of it,
+       at one of its own atoms is an ordinary flat drawing (the maintainer's
+       ruling), and a bold bond in it - a bond made in a step is often drawn
+       so - is only bold and states no centre. A wedge narrow at an atom
+       beside the ring, a sugar's C-6 with a configuration of its own, is
+       that atom's: the ring is a Haworth ring still.
        Never the shape alone (Brecher 2006, ST-1.9: such a drawing is
        ambiguous). No ring O at the back is needed: each of the
        twelve representations 2-Carb-5.4 names, the ring turned and turned
@@ -4886,7 +7482,10 @@ lipids each have their own way of being drawn, which it should know.
        scale and a shift; not to a view of its solid, since Meno draws a
        cage the way textbooks do, and for the larger cages that is further
        from any true view than some flat drawings are. Its near and far go
-       by a mark only: a bold ring bond is the nearer edge. With no mark it
+       by a mark only: a bold ring bond is the nearer edge, and in a
+       figure a bond drawn broken where another crosses it is the farther
+       of the two there (docs/PDF.md, *A cage drawn in perspective*);
+       marks that say otherwise than one another say nothing. With no mark it
        is unread, and the words ask for the near bonds drawn bold: the
        texts' convention is for ring systems in general, but Meno does not
        apply it to a bridged system yet, since which of its rings is the
@@ -5010,9 +7609,19 @@ lipids each have their own way of being drawn, which it should know.
      deleted, or changed (an atom of them moved or changed, a bond at them
      added or taken away). An undo or a redo that brings them back as
      they were brings the words back with them; its X lets them go for
-     good (`utils/tiedSaying.ts`). So too *Save as abbreviation*'s words
-     on a selection it cannot save; with nothing selected, its words are
-     about nothing in particular and stay until dismissed. A centre whose fourth group is a lone pair
+     good (`utils/tiedSaying.ts`). They go, too, as the Clean-up they are
+     said of is undone, though what it left as drawn is as it was all along,
+     and come back with its redo (`stepWatched`). So too what is said of a formula drawn
+     from 3D (chem/make3d `formulaSaid`), as that O=O does not say oxygen's
+     two unpaired electrons: gone with the drawing as it is undone. A
+     formula refused is said of the molecule in 3D it was asked of, and
+     goes with it, and comes back with it, whatever is done to it
+     meanwhile. So too *Save as abbreviation*'s words
+     on a selection it cannot save, what a 3D structure or an atom map
+     could not be made for, and a Clean-up that failed. Words about nothing
+     on the page, as those of *Save as abbreviation* with nothing selected,
+     go with the next thing pasted, dropped, opened or typed
+     (ARCHITECTURE.md, *What takes a notice away*). A centre whose fourth group is a lone pair
      that keeps its configuration (*Centres by a lone pair*) - a sulfoxide's
      or a sulfonium's S, a phosphine's P, an oxaziridine's N - is read from
      its wedge and laid out like any other, on one wedge. A wedge
@@ -5047,12 +7656,31 @@ lipids each have their own way of being drawn, which it should know.
    - **A configuration the drawing does not state is not drawn in** (the
      maintainer, 2026-10-27). Read by IUPAC's recommendations (Brecher,
      Pure Appl. Chem. 78, 1897, 2006), with "linear" within 10 degrees of
-     a straight line (ST-0.1), a drawing states no configuration at a
+     a straight line (ST-0.1; a corner of 170 degrees itself, as a large
+     ring is often laid out with, is read, whichever side of it a file's
+     four decimals put it), a drawing states no configuration at a
      centre with three bonds and its H left out whose two plain bonds are
      in line, the wedge between them - a T (ST-1.2.12) - or whose two bonds
      are on top of each other, nor at a double bond
      with a group straight on from it (ST-4.4, the linear drawing of a
-     double bond whose configuration is not given). At such a centre
+     double bond whose configuration is not given) or drawn back along the
+     bond itself. Nor at one with both
+     groups of an end on one side of the bond's line and off it: such an end
+     states neither, whichever group was drawn first, and the bond is ringed.
+     Only where one of the two is about on the line - within 20 degrees of it,
+     straight on or back along the bond - and the other further from it, by
+     10 degrees or more, is the other read. So a group led round an end while
+     the other stays off the line comes back to the isomer it left, with
+     neither said between: near the line again, on the other's side, it is
+     the other that is read. The other isomer is drawn by leading the
+     second group across too, and no bond goes straight from one to the
+     other.
+     The text says that an end outside a ring is not to be drawn so, and not
+     how one is read (ST-4.1); the rule is Meno's own (`from2d.ts`
+     `groupRead`). An end in a ring - one of eight atoms or more, or a cage
+     seen in perspective, whose bonds stand as the ring has them - is read by
+     the further of the two, by 10 degrees or more, and states neither where
+     neither is further. At such a centre
      Clean-up would draw one or the other configuration, so it draws
      neither, a wedge on it as a wedge that states none
      (`lib/layout/drawn.ts#IN_LINE`): taken off, the centre ringed.
@@ -5089,7 +7717,9 @@ lipids each have their own way of being drawn, which it should know.
      unspecified configuration - and the rest around it, so the new drawing
      leaves it unsaid as the old one did (the maintainer's ruling;
      `straightEnds`, `LayoutAtom.linear`). An end with two
-     groups is not one of these: its other group states the bond. A
+     groups is not one of these: its other group states the bond - or, both
+     off the line on one side of it, the bond states neither, and a layout,
+     which would state one, is refused, saying so, and nothing is moved. A
      structure that arrives with no drawing of its own - a SMILES, a name
      looked up, a file with no places - is drawn so as well (ST-4.4,
      ST-6.2): a double bond that could have a cis or trans and is given
@@ -5102,7 +7732,8 @@ lipids each have their own way of being drawn, which it should know.
      bent as if it were stated. Which double bonds could have one is,
      until Meno's stereo units are in, the reader's own test: a group on
      each end, not in a ring of seven atoms or fewer, not cumulated, not a
-     C=N whose E/Z is none of its own (an amidine's), and not an end with
+     C=N whose E/Z is none of its own (an amidine's) unless its N bears an
+     H drawn as an atom, which would show a side, and not an end with
      two groups alike (`layout/drawn` `openDoubleBonds`). A double bond
      the text gives E or Z is drawn as given. A double bond drawn straight
      on carries no other mark of being open - not a plugin's either
@@ -5200,7 +7831,35 @@ lipids each have their own way of being drawn, which it should know.
      who means that axis draws both. One wedge there alone is most often
      about the ring or cage the N is in (an N-Cbz azacage wedged from its
      N into the cage), and states no axis; nor do wedges alone, hashes
-     alone, or a wedge and hashes that say opposite turns. A wedge out of an
+     alone, or a wedge and hashes that say opposite turns.
+
+     **An axis beside a ring on a metal.** The wedges and hashes on the own
+     bonds of a ring bound to a metal face-on (a ferrocene's, an
+     arene-Cr(CO)3's) are of that ring's edge, in front or behind: they say
+     which face its metal is on (docs/LAYOUT-2D.md, section 7), and no axis
+     is read from an edge that says it. An edge at the ring's end shows no
+     face, and is read as an axis only where the groups beside the bond out
+     of the ring hold it from turning (`from2d.ts` `heldByGroups`): both its
+     ends in rings, and either a large group beside it on each ring - its
+     first atom no flat one, with two atoms or more on it other than H:
+     PPh2, SiMe3, tert-butyl; not methyl, an ester, phenyl -, or, between
+     two rings of six, groups of any size but F in three of the four places
+     beside it. Round a ring of five a group leans away from the other ring:
+     all in the page, two groups one bond long pass 2.2 A from each other,
+     where two rings of six have them pass at 1.4 (worked out from regular
+     rings), so there small ones pass, however many. So 1,1''-biferrocene
+     and its 2,2''-dimethyl compound have no axis, nor has the bond to an
+     acyl's C=O, and
+     2,2''-bis(diphenylphosphino)-1,1''-biferrocene keeps the one its
+     drawing states. A group written by its label is taken for a large one,
+     what the drawing states standing; drawn out, as identity, a SMILES and
+     the files have it, it is what it is. *Turn over* leaves the edge that
+     states such an axis saying the same turn. A bond between two rings on
+     no metal is not asked this: BINAP's, BINOL's and any biaryl's axis is
+     there where a wedge states it (ST-1.7: how far a bond is hindered is a
+     matter of degree).
+
+     A wedge out of an
      allene's end - narrow there, on either of its groups - states the
      allene's axis (IUPAC 2006 ST-1.6) and nothing else, so it is read as
      no axis's end about the end's bond to an aryl or a carbonyl: that
@@ -5253,7 +7912,11 @@ lipids each have their own way of being drawn, which it should know.
      drawing's atoms, bonds and labels as far as their letters are set -
      turned, or seen in a mirror where it has no stereo of its own, only
      where it is not clear as laid out; nothing else moves
-     (`utils/expandPlace.ts`). It still draws all of it; what is shown by name
+     (`utils/expandPlace.ts`). On the end of a chain, right or left, the
+     group's own chain goes on in the zigzag, as one typed there does
+     (`utils/zigzag` `onInZigzag`): an OMe's methyl, a CO2Me's O with its
+     methyl; a group held as it was drawn lies as it was drawn. It still
+     draws all of it; what is shown by name
      is Clean-up's to decide, by what the group does and how much of the
      molecule it is:
      - a protecting, activating or leaving group (`role` in
@@ -5289,7 +7952,12 @@ lipids each have their own way of being drawn, which it should know.
        (IUPAC, Brecher 2008, GR-2.2, GR-2.3.5, GR-2.3.7). Which it is, is
        decided by Meno's own label reader: the label must split into the
        atom, its H and the groups, and be read back as exactly the atoms
-       it stands for, or it is not written;
+       it stands for, the H on each of them counted, or it is not
+       written. The H's a label takes away are the H's it says, whatever
+       the element: an H drawn on aluminium, gallium, indium or
+       thallium, which no valence gives them, is written as a silicon's
+       is - SiHEt2, AlHiBu for one side of (iBu)2AlH - or its atom
+       stays drawn;
      - a whole ion alone - one centre with four atoms or more of one other
        element on it and nothing else, of charge one - is written as its
        formula with its charge where Meno reads that formula back as the
@@ -5297,8 +7965,8 @@ lipids each have their own way of being drawn, which it should know.
        two, or a centre with anything else on it is drawn. Its charge is
        set as any label's is: the minus sign raised after the formula, its
        count a subscript (PF with the 6 below the line and the minus above
-       it), on the page and in every export, the charge staying text with
-       a raised baseline;
+       it), on the page and in every export: in its circle where the style
+       circles charges, else text with a raised baseline;
      - what the last edit drew out of a label stays drawn out for the
        Clean-up straight after it, and for that one only, so that nothing
        is left drawn out for good;
@@ -5308,6 +7976,27 @@ lipids each have their own way of being drawn, which it should know.
        element's own at the atom's charge (VAL=4 on Si, as a typed
        SMILES's structure has on every Si) says nothing more, and leaves
        TMS and OTBS written by name; any other set valence keeps it drawn.
+       So is what holds a bond that is a query or a reacting centre;
+     - a group whose atoms something on the page is tied to or put on - an
+       arrow, an orbital, an atom map that stands, a colour, a number or a
+       mark on part of it - is drawn, that group alone
+       ([LAYOUT-2D.md](LAYOUT-2D.md), *What a group is left drawn for*);
+     - an H drawn as an atom that has something of its own goes into no
+       label, its atom's neither: a deuterium or a tritium (Boc on N-D is
+       Boc, N and D), an H with a map number, one an arrow points to, one
+       with a colour, a highlight or a number its atom has not. Of a
+       structure all in one colour, an H is as any other;
+     - what says a configuration goes into no label: both atoms of a
+       double bond with an E and a Z, stated or open, the ends of an axis,
+       a centre. So an N-Boc imine is Boc on a drawn N, and azobenzene
+       and an N-aryl amidine keep their N's
+       ([LAYOUT-2D.md](LAYOUT-2D.md), *What no label takes in*);
+     - and whatever was written, the drawing is held to the structure's
+       own atoms: as many of each element and of each isotope as before,
+       H's drawn or not, a label counted as the group it draws out as
+       (`chem/atomsHeld.ts`). One that is not is not made: the structure
+       stays as it was, and Clean-up says so, as where its
+       stereochemistry would not be kept.
 
      *Clean up with options* asks the rules otherwise, one run at a
      time (`labelTrials`): *Written by name* writes every named group and
@@ -5330,9 +8019,306 @@ lipids each have their own way of being drawn, which it should know.
      *Drawn out* writes nothing; *Kept as written* writes nothing and
      keeps every label already there.
 
+     **What a label says of its first atom.** A label is read outward from
+     its bond, and the atom at the bond's end has the H the label writes
+     there: the CH of CHPh, CHCO2Me or CHCN has one, on a double bond, on
+     a single one and between two (`lib/chem/abbreviationPlace.ts`,
+     `drawnAsSaid`, which is handed the orders of the label's bonds). An
+     atom whose bonds and H's do not fill its valence stays one bond
+     short, as it is drawn: CHPh at the end of a single bond. Its
+     H's are never taken away to make room for a bond: CHPh2 on a double
+     bond has one too many, and is marked. A label Clean-up would set on
+     the side where it reads as nothing - MeO left of its bond turned to
+     its right - is written the way round it is read there
+     (`chem/labelOutward.ts`). Left of its bond the group is written the other way
+     round - PhHC, BocN, MeO2C - and is the same group (`labelRead`);
+     right of its bond PhHC is no label Meno knows, and stays the words
+     it is. Every place that reads a label takes it from here: *Copy as
+     SMILES*, the identity, the formula, *Expand abbreviation*, a file and
+     what is made in 3D.
+
+     **What a label does not say.** NBoc written on a C=N by hand, or read
+     from a file, shows no side of that double bond, so nobody has stated
+     its E or Z. Its atoms have to lie somewhere where the group is read
+     or drawn out, and lie on one side only for that. So *Copy as SMILES*
+     and the structure's identity write no side there, and no E or Z is
+     shown (`chem/identityOf.ts`, `labelsDrawnOut`); and where the label
+     is drawn out - *Expand abbreviation*, or a Clean-up that draws it out
+     - the bond is marked open, as every double bond whose E or Z is not
+     stated is (`src/lib/chem/openAtLabel.ts`). A label with a second bond
+     drawn - the NMe of an iminium - does show the side, by that bond, and
+     it is kept. A group that was drawn and
+     then contracted, or that a file gives with its atoms' places, is held
+     by its label as it was drawn, and its bond is not marked - but where
+     the bond to it goes straight on from the double bond, within 10
+     degrees, or back along it, or both groups of an end come to one side
+     of it, and no other atom of the group at that end tells the side:
+     *Copy as SMILES* reads neither E nor Z there, and *Expand
+     abbreviation* and a written file mark that double bond open
+     (`openInLine`, there too), since its places alone, read by another
+     program, would name one. A stereocentre with a bond into the group
+     whose wedges say neither hand, two of its bonds in line, has its
+     wedge written as a wavy bond likewise.
+
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
      rules; a group's or a ligand's own picture is drawn out.
+
+     **A group held under its label.** *Save as abbreviation…* with *Show
+     these atoms as the label here*, and a file that gives a group
+     contracted, put drawn atoms under a label; the label holds them -
+     places, wedges, depth - as they lay (`AbbreviationStructure`), and
+     what the label stands for is the structure it was before. The page
+     shows nothing of where they lie, so nothing on it tells when they
+     are read wrongly. One function says how they lie now (`heldAsItLies`,
+     `src/lib/chem/abbreviationPlace.ts`): turned with the first bond out,
+     as far as that bond has turned since the group was held. Which way
+     that bond goes is read from the page as it stands, every label on it
+     (`standingBeside`, there too): of two labels bonded to each other,
+     the one drawn out first is left by another of its atoms, which may
+     lie elsewhere than the label stood. *Copy as
+     SMILES*, the structure's identity - its number among compounds, its
+     name, the results kept of it - *Expand abbreviation*, a written file
+     and what is made in 3D all read the group through it, and give one
+     answer.
+
+     - Each bond out leaves by its own atom. A group with two ways out or
+       more - a residue's N and its C=O, an ester's CO2, a CHMe in a
+       chain - lists the atoms its bonds leave by in the order of the
+       label's bonds; the order is kept as bonds are taken away, drawn
+       anew or left out of a copied part (`chem/heldGroup.ts`,
+       `heldWaysKept`).
+     - Turned over with the drawing, the group is turned over as every
+       other atom is, its wedges exchanged (`heldTurnedOver`). A label
+       turned over by itself changes nothing: nothing it shows does.
+     - Where a layout, a chair or a flip puts what is round the label
+       anew, the group is held to what it said
+       (`heldSaying`): turned over about its bond out, where the far end
+       of a double bond lies the other way round now; its wedges
+       exchanged, or one put on a bond within it, where the wedge that
+       stated its centre was laid elsewhere. A group with two ways out or
+       more, or one whose label stands at another of its atoms than the
+       bond leaves by, is fixed by all the atoms beside its label: turned
+       with another of its bonds, or as long as they are apart now - less
+       than four times its size and more than an eighth of it, two of them
+       that nearly coincide being no measure of it - and where two of its
+       ends ask for two things, a part of it turned over about one of its
+       bonds. A way that says it but is read poorly - at
+       an end of a double bond another bond in line with it, or two to one
+       side of it; an atom of the group on one beside the label - is taken
+       only where the next few give no better. A label bonded to such a
+       one is asked with it: its bond goes on to an atom of that group,
+       which may lie elsewhere from there. The label is no atom: a centre,
+       an E or Z or an axis read from the label's own bonds, as one
+       atom's, is not asked to stay (`atLabelOfSeveral`), and a wedge a
+       layout puts on a bond whose atom in the group is no centre - a
+       C=O's carbon - is taken off. What none of these gives
+       back is refused as any layout that changes a configuration is
+       (`heldSaysOther`; `chem/engineLayout.ts`, `sameStereo`): Clean-up
+       leaves the structure as it lies, and says so.
+       Only the structures drawn anew are read for it, each by itself,
+       and all the labels of one are tried in one reading, but of two
+       bonded to each other the second once the first is settled: the
+       readings grow neither with the page nor with the labels of a
+       structure (`chem/heldGroupWork.test.ts` counts them).
+     - An atom moved by hand across the double bond a label is on makes
+       the other isomer, as it does where the group is drawn. What the
+       page does not show changes nothing (`heldMoved`): dragging or
+       turning a label with two ways out turns its group with the first,
+       and the other end of it is brought after it, so that each double
+       bond and each centre says what it said. Where the label stands at
+       another atom of the group than the bond leaves by, the page does
+       not show on which side of that bond a thing lies, and what was said
+       holds. That is so while the page shows the bonds at its other end clear
+       of its line: one in line with it as the page draws it, or both to one
+       side of it, leave it neither E nor Z and marked, as at any other
+       label (below), until it is off the line again.
+     - A move is read from the page before it and the page after it, and
+       from nothing else (`sightOf`): what a label says does not hang on
+       what was done in between, on the page being saved and opened again,
+       or on whether a hand or a conversation moves it. How what is said
+       goes with the sides the page shows is the same after each step as
+       before it, and the group is laid at each step so that this can be
+       read off it: whatever way an atom was taken, put back where it was
+       it says what it said. A part of a drawing turned over is such a move
+       (`heldTurnedSaying`): a double bond says what the page shows of it,
+       a centre and an axis what they said, and turned over once more all
+       is as it was. Turned over, a group that says it in none of the ways a
+       drag tries is tried in the turns between them too, by 15 degrees:
+       refused, the part is not turned over at all. A drag's or a turn's
+       frame that a group could say in no place is not drawn: the drawing
+       stays as the frame before left it, and let go there, a notice says so
+       once, in the turn over's words - "Not moved there", "Not turned so
+       far" (`store/keptBack`, the store's `settleMove`; `settleTurn3d` for
+       a drawing turned together with molecules in 3D, which stay as they
+       were with it, and which is settled as it ends by the one rule for
+       both, `store/moveSettled`); an atom dragged alone stays where it was and says the
+       same. A conversation is told in its
+       answer.
+     - Where a move leaves the page showing no side of a double bond at
+       a label's group - a bond in line with it, within 10 degrees, or
+       both groups of an end on one side of it - every reader has it as
+       neither E nor Z, by whatever way it came there, and the page marks
+       it, also exactly in line. The side the group last told clearly is
+       carried on for the next move alone: a drag that only passes the
+       line loses nothing, and off the line the bond is E or Z by the
+       side it has left to. A page that a file itself has in line keeps
+       the file's word until the first move of what is at that bond.
+       A line has no side: turned over whole, a structure with a bond
+       left in line has its group laid again for what is carried on.
+       Under all of it, where the page shows both ends clear of the line,
+       what it shows is what is said after a move of anything there: a
+       group that says other than that, or neither, is laid as the page
+       shows, and where it cannot be, the bond is marked and says neither.
+       The mark (`Bond.unsure`, `utils/layoutMarks.ts` `inLineMark`) goes
+       with a copy and with Meno's own files, and into no other: there
+       the bond is written as cis or trans, not known. It goes when the
+       bond leaves the line, is made another kind of bond or loses its
+       label, and it keeps within it a mark the bond had from a figure
+       (`inLineSettled`). A centre two of whose bonds come in line says
+       neither R nor S, and goes on from there in the same way. An odd
+       run of cumulated double bonds (a butatriene's) with an end under a
+       label says what it said until an atom at it is moved, or a part of
+       it turned over, and neither from then on, wherever its bonds are,
+       marked on the double bond of one end (`lib/chem/openAtLabel.ts`
+       `doublesAcross`). An allene's R or S goes by the side the page has
+       the bond of the label's end on. Marked is every double bond a
+       drawing can be read to say E or Z of: that of an imine with its H
+       drawn too, whose E and Z are no two compounds.
+     - A label with two ways out, or an atom beside it, carried 100
+       degrees or more round the other is read as the page then shows it,
+       which can be the other isomer than the same move gives with the
+       group drawn out: the page does not show where the atoms of the
+       group lie.
+     - Where the group can say it in no place - an atom beside the label
+       put within about half a bond of another, both groups of an end to
+       one side of the double bond however the group lies, or a group of a
+       size it is never made - none of the atoms move, and nothing is
+       turned over. That is so too with an atom put on the label it is
+       bonded to, where the bond between them shows no side and the group
+       could say it only away from its label. Of two labels at one
+       double bond or centre, each is laid for what it answers for
+       itself, one after the other, and what both say is read once both
+       lie. A conversation that
+       moves a step or a set in the same call is told what moved and what
+       did not.
+     - *Expand abbreviation* looks for room by turning the group about its
+       bond, and takes a place only where the group still says what it
+       said. The groups of the labels beside it stay as they lie
+       (`heldBesideKept`).
+     - A label with no group under it that version 0.1.37 or an earlier one
+       read as something else than Meno does now (`chem/labelsSince`: by its
+       name alone, not on its bonds) is ringed as its page, or a copy of
+       it, opens: "Check what this label stands for: an earlier version read
+       it as something else." The mark is kept, goes and is put away as the
+       marks below are.
+     - A file saved before all this - by version 0.1.37 or an earlier
+       one - holds its groups as they lay when they were put under their
+       labels, whatever was done to the page since, and the atoms they
+       are bonded at in an order of the group's own. Both are found from
+       the lengths of the bonds out as the file is opened
+       (`lib/fileForms/groupsBoundAsDrawn`): drawn right, each is as long
+       as the group's own bonds. A group whose bonds out tell it was
+       turned over with the page is turned over
+       (`chem/groupsSince.ts`), and one bonded to another label lies as
+       that one does. A label with one bond out tells nothing: turned
+       over or not, that bond is as long. It is left as the file has it.
+       A group all of whose bonds out leave by one atom tells nothing by
+       their lengths either. No group is read with a bond of its own
+       lying on a bond out, where it may lie another way; and one that may
+       lie several ways lies as those of its structure whose bonds tell it.
+       The file says which way one bond went, most often the label's first.
+       A bond as long as that one is taken for it before any other, and one
+       that goes exactly so first of all: that one never turned, though the
+       label's first was drawn again since, and the group lies as it was
+       put.
+     - A label with two or more bonds out, every one as long from the
+       label itself, was laid out anew as one atom, by Clean-up with
+       labels kept: its lengths tell nothing, even where some reading fits
+       them. Which atom each bond is at is asked, and so is an E or Z or an
+       R or S its group states at an atom a bond leaves by.
+     - Where what the file does not tell is an E or Z, an R or S, or
+       which atom each bond is at, the label is ringed as the file is
+       opened, and the structure's small mark says so: "Check E or Z
+       here: an earlier version may have lost it when this label was
+       turned over." (`utils/labelMarks.ts`). Copy, 3D and files give the
+       group as the page has it until then. A label is ringed only where
+       the two readings are two compounds, by the structure drawn out
+       whole. Of a double bond with an end under such a label, that label
+       alone is ringed, not one beside the other end, which turns about
+       its own bond. One whose bond is neither level nor upright and lies as it
+       did when the label was made was not turned over, and is not
+       ringed. One made with its bond level or upright cannot be told
+       from one turned over, and is. A group that says no way out - a
+       whole reagent under its label, a bond drawn to it since - is left
+       as it was and ringed, for which atom that bond is at, and so is a
+       label whose first bond goes to it. The ring is saved with the drawing
+       and stays through a turn, a turn over, a move and Clean-up, which
+       may put what is across its double bond on either side; what
+       Clean-up says of the label itself is said beside. It goes as the
+       label is drawn out, its bonds are changed, or what is across its
+       double bond is put on the other side; and by *Label checked*, on
+       the label's right-click menu, or *Labels checked* on the
+       structure's, one step to undo.
+
+**Laid out while you draw.** Most structures are laid out in far under a
+second. A chain of ninety residues takes half a minute or more, one of a
+hundred some minutes, so a layout a person asked for has ten
+(`LAYOUT_MOST_MS`), and the page stays free meanwhile.
+
+- *It is said.* From a quarter of a second on: for a structure typed, as a
+  SMILES or by a name the dictionary has, under Quick Add's field - "Laying
+  out the structure…", how long, and *Stop*, one way for both (QuickAdd
+  `drawingBegun`); for
+  a paste and a compound found by its name once Quick Add has closed, on a
+  line at the bottom right of the page, "Laying out 2 structures…", with the
+  same two. A Clean-up and *Draw flat*, whose drawing stands on the page
+  meanwhile, are said there from a second on: "Cleaning up…", "Drawing
+  flat…" (`chem/useCleanUpUnderWay.ts`). As its words change, the line eases
+  to their width, as the other lines there do (`ui/CornerStack` `PillWords`). One line a kind, and nothing twice:
+  what the field or a look-up's own card says is not said again
+  (`layingOut.ts`). A paste has one line however it comes to be read -
+  *toluene* is tried as a SMILES, then laid out by its name - and the line
+  goes on every way it can end: laid out, not read, undone, stopped, the
+  page closed.
+- *Stop lets it go, and says nothing more.* It ends the line itself, at
+  once. The page is as it was; a
+  structure typed stays in the field, to be changed or tried again. Escape
+  and a press elsewhere let a typed one go with the field, as before.
+- *Another text typed lets it go*, as it does a name being looked up: what
+  was asked for is no longer what stands in the field, which stays open with
+  what is typed, for the next Enter (`letGoDrawing`).
+- *The dictionary's larger compounds come at once*, its complexes among them:
+  their finished drawings are made ahead (docs/LAYOUT-2D.md, *A complex put
+  down*). Clean up of one of those complexes takes the same drawing, so it
+  comes at once too, and one just put down stays where it is.
+- *An undo takes the latest thing.* A bond drawn while a paste is being laid
+  out goes first, and the paste still comes; the undo after that, or the
+  first where nothing was done since, takes the paste - of several, the last
+  one. A paste that came counts as something done for those still to come. A
+  step chosen further back in the history than where the paste began drops it
+  and goes there (`lib/doc/begun.ts`).
+- *It comes to whatever page is there.* A drawing deleted or a page wiped
+  meanwhile does not keep it from coming: it was asked for in its own right.
+  It never comes inside a gesture or a word being typed, and is a step to
+  undo of its own. What is selected, a set, a step or a conversation being
+  dragged holds it too: it comes where it was asked for, once that is let
+  go (`store/gesture.ts` `carrying`, `onceFree`).
+- *A Clean-up goes on beside an edit*, and so does *Draw flat*
+  (`chem/meanwhile.ts`): each structure asked about is watched on its own. One
+  changed meanwhile - an atom or a bond of it, one more on it, one gone, moved -
+  is let go of there and then, stays as it was made, and nothing is said of it;
+  the others are laid out just as with nothing done, and put on the page as it
+  is by then, as one step apart from the edit's own. It comes between two
+  steps, never into a drag or a word being typed, and what it draws out of a
+  label takes ids the page has not given out meanwhile. Drawn alike across an
+  arrow, a product follows the starting material as it lies by then. Every
+  structure changed, or an undo that goes back to before it was asked for,
+  ends it quietly, with nothing moved; an undo of what was done since does not.
+  The structures asked about, those in view and those an edit touched are found
+  in one walk through the page (`chem/pieces.ts` `eachOn`), not one for each.
+- Layouts are worked out one after another: what is asked for behind a long
+  one waits for it, and says so in the same way.
 
 Its code is Meno's own: nothing taken from other depiction code, nothing
 traced from reference drawings.
@@ -5368,7 +8354,7 @@ traced from reference drawings.
   Save As… (Ctrl/Cmd+Shift+S) and Open… (Ctrl/Cmd+O), which were on the
   menu on empty space before (the maintainer); Export is on the selection's menu; Clean-up
   and 3D structures of everything are Select all and the selection's menu
-  (or Ctrl/Cmd+Shift+K on nothing); a SMILES is drawn from Quick Add.
+  (or Ctrl/Cmd+Shift+K on nothing, with nothing selected); a SMILES is drawn from Quick Add.
   (Meno's menu, from its logo, held them until 2026-10-10.) Open adds a
   file to the workspace in front, never over what is drawn; a file
   dropped on the drawing is added to it, where it is dropped.

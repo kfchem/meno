@@ -113,6 +113,19 @@ const SPACE = 32;
 const boxOf = (t: PageText, i: number) => [t.boxes[i * 4], t.boxes[i * 4 + 1], t.boxes[i * 4 + 2], t.boxes[i * 4 + 3]] as const;
 const hasBox = (t: PageText, i: number) => t.boxes[i * 4 + 2] > t.boxes[i * 4] || t.boxes[i * 4 + 3] > t.boxes[i * 4 + 1];
 
+/** How tall the letters set within `box` of a page stand, in points: their boxes' middle height, each box as tall as its typeface - of words set up or down the page, their width; none where none lie there. */
+export function lettersTall(t: PageText, [x0, y0, x1, y1]: readonly [number, number, number, number]): number | null {
+  const tall: number[] = [];
+  for (let i = 0; i < t.codes.length; i++) {
+    if (!hasBox(t, i)) continue;
+    const [a, b, c, d] = boxOf(t, i);
+    const x = (a + c) / 2;
+    const y = (b + d) / 2;
+    if (x >= x0 && x <= x1 && y >= y0 && y <= y1) tall.push(Math.max(c - a, d - b));
+  }
+  return tall.length ? tall.sort((m, n) => m - n)[tall.length >> 1] : null;
+}
+
 /** A line of a page: its first letter and the one after its last, and the box round its letters. */
 export type Line = { start: number; end: number; x0: number; y0: number; x1: number; y1: number };
 

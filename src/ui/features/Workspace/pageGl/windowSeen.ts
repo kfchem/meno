@@ -1,6 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
 import { tellWindowSeen } from "./runningTick";
+
+/** What one of the app's windows tells another by, for what goes between them (ui/presenter/link): the shell is reached here (docs/ARCHITECTURE.md, *Meno in a browser page*). */
+export { emitTo, isTauri, listen };
 
 /** The event the back end tells the page by whether Meno's window can be seen, and the command that says it now (src-tauri/src/windowseen.rs). */
 export const WINDOW_SEEN_EVENT = "window:seen";

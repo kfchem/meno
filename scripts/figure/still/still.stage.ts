@@ -13,7 +13,7 @@ import { readManifest } from "./still";
 const path = process.env.STILL_MANIFEST;
 
 it.skipIf(!path)("draws every figure of the manifest", async () => {
-  const { out, figures } = readManifest(path!);
+  const { out, figures } = readManifest(path!, (line) => console.warn(line));
   const browser = foundBrowser();
   if (!browser) throw new Error(NO_BROWSER);
   console.log(`browser: ${browser}`);
@@ -22,6 +22,7 @@ it.skipIf(!path)("draws every figure of the manifest", async () => {
   for (const d of drawn) {
     writeFileSync(resolve(out, `${d.name}.png`), d.png);
     console.log(`${d.name}.png: ${d.width} x ${d.height} pixels at ${d.dpi} dpi`);
+    if (d.numbersLeftOut) console.warn(`figure "${d.name}": ${d.numbersLeftOut} of its "numbers" are not in the picture, too small to read in it or with no room on their atoms; a higher "dpi" may show them.`);
   }
   console.log(`${drawn.length} figures -> ${out}`);
 });

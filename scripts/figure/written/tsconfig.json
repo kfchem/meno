@@ -1,9 +1,0 @@
-{
-  "//": "The comparison of written pictures with the page runs the app's own code in the app's page, so it is typechecked with it, against the app's settings.",
-  "extends": "../../../tsconfig.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "tsBuildInfoFile": "../../../.cache/tsc/scripts-figure-written.tsbuildinfo"
-  },
-  "include": ["*.ts", "../../../src"]
-}

@@ -8,12 +8,14 @@
 import { cageCore, isCage } from "../../../../lib/chem/perception/cages";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { BondLies } from "../../../../lib/chem/cleanUpOptions";
-import type { Relayout } from "../document";
+import { emptyWorkspaceDocument, relayout, type Relayout } from "../document";
 import type { Model } from "../store/types";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { drawingOf, readAs } from "./drawing";
+import { nextFree } from "./engineLayout";
 import * as ownMath from "../../../../lib/ownMath";
 
 type Pt = { x: number; y: number };
@@ -31,7 +33,7 @@ export const NOT_TURNED = "it holds a ring system drawn in perspective, which is
 export const BOND_NOT_DRAWN = "the bond named is not drawn once it is cleaned up, so nothing was moved";
 
 /** The structure's own heavy atoms and bonds as the core reads them, by index, with their ids. */
-function heavyGraph(part: Model) {
+export function heavyGraph(part: Model) {
   const atoms = part.atoms.filter((a) => readAs(a) !== "H");
   const index = new Map(atoms.map((a, i) => [a.id, i]));
   const bonds = part.bonds.filter((b) => ofTheStructure(b) && index.has(b.a) && index.has(b.b) && b.a !== b.b);
@@ -52,13 +54,18 @@ export function principalPart(part: Model): number[] {
   }
   // (the longest chain: the farthest atom from any, then the farthest from that - in the largest piece, a structure of several parts)
   const piece = facts.pieces.reduce((best, p) => (p.length > best.length ? p : best));
-  const far = (from: number) => {
-    const back = new Map<number, number>([[from, -1]]);
-    let last = from;
-    for (const todo = [from]; todo.length; ) {
+  return longestChain(facts.around, piece[0]).map((i) => ids[i]);
+}
+
+/** The longest chain through what `from` is bonded to, in no ring, end to end: `around`, each atom's neighbours; only through those `may` allows. */
+export function longestChain(around: readonly (readonly number[])[], from: number, may: (i: number) => boolean = () => true): number[] {
+  const far = (start: number) => {
+    const back = new Map<number, number>([[start, -1]]);
+    let last = start;
+    for (const todo = [start]; todo.length; ) {
       last = todo.shift()!;
-      for (const n of facts.around[last]) {
-        if (back.has(n)) continue;
+      for (const n of around[last]) {
+        if (back.has(n) || !may(n)) continue;
         back.set(n, last);
         todo.push(n);
       }
@@ -67,29 +74,50 @@ export function principalPart(part: Model): number[] {
     for (let at = last; at !== -1; at = back.get(at)!) path.push(at);
     return path;
   };
-  return far(far(piece[0])[0]).map((i) => ids[i]);
+  return far(far(from)[0]);
 }
 
 /**
  * Whether a structure holds a ring system drawn in perspective, as it is on the page: an atom with a depth (a chair, a cage, a solid,
- * a ring the chemist drew so), a ring read as drawn in perspective with none (lib/chem/perception/projection/depth), or a cage, or a
+ * a ring the chemist drew so; not a flat drawing's bridge, in front or behind: `layersOnly`), a ring read as drawn in perspective with none (lib/chem/perception/projection/depth), or a cage, or a
  * cage inside a ring system, which the layout draws so (lib/chem/perception/cages). What the screen asks before it offers a turn;
  * Clean-up asks again of what it lays out (`heldInDepth`).
  */
 export function inPerspective(part: Model): boolean {
-  if (part.atoms.some((a) => a.z != null)) return true;
-  const drawing = drawingOf(part);
-  if (recognisedSaid(drawing.atoms, drawing.bonds, cageViews).size) return true;
+  if (drawnInDepth(part)) return true;
   const { graph, facts } = heavyGraph(part);
   const rings = { el: graph.atoms.map((a) => a.el), rings: facts.rings.map((r) => [...r]), neighbours: facts.around };
   return facts.ringSystems.some((sys) => isCage(rings, sys) || cageCore(rings, sys) != null);
 }
 
-/** Whether `part`, once `change` is made, holds an atom with a depth: a ring system in perspective, which is never turned. */
+/** Whether a drawing shows a ring system in perspective (`atomsInDepth`). */
+const drawnInDepth = (part: Model): boolean => atomsInDepth(part).size > 0;
+
+/**
+ * Whether the depths of a drawing say only which of two crossing bonds passes in front: a ring system laid flat with a bridge across it, one
+ * bond before the rest or behind (lib/layout/bridge, bridgeInside), no centre shown by them - morphine, and cocaine under *Perspective* *Flat*.
+ */
+const layersOnly = (part: Model): boolean => {
+  const is = (z: number, to: number) => Math.abs(z - to) < 1e-6 * NOMINAL_BOND_LENGTH;
+  return part.atoms.every((a) => !a.stereoCentre && (a.z == null || is(a.z, 0) || is(Math.abs(a.z), NOMINAL_BOND_LENGTH)));
+};
+
+/** The atoms, by id, of what a drawing shows in perspective: each with a depth, other than a flat drawing's (`layersOnly`), and each of a ring read as drawn so with none. */
+export function atomsInDepth(part: Model): Set<number> {
+  const drawing = drawingOf(part);
+  return new Set([...(layersOnly(part) ? [] : part.atoms.filter((a) => a.z != null).map((a) => a.id)), ...[...recognisedSaid(drawing.atoms, drawing.bonds, cageViews).keys()].map((i) => part.atoms[i].id)]);
+}
+
+/**
+ * Whether `part`, once `change` is made, is drawn with a ring system in perspective, which is never turned. A chair or a Haworth ring drawn
+ * bond by bond, or read from a file or a figure, has no depth, and Clean-up, which keeps it as it lies, gives it none (chem/depthHeld): it is
+ * read by which of its atoms lie lower on the page, so turned it would be another compound. The drawing made is asked, not what kind of ring
+ * system it is: a cage laid out flat, with wedges, may be turned. Asked of the drawing before a turn and of the same drawing turned: a ring
+ * with its near edge bold that is read as no projection where it lies - seen from too high or slantwise, or laid out flat, that edge bold
+ * still - has none of its centres read, and may be read as one once turned: a compound nobody drew.
+ */
 export function heldInDepth(part: Model, change: Relayout): boolean {
-  const given = new Map(change.atoms.map((a) => [a.id, a]));
-  const gone = new Set(change.removed ?? []);
-  return part.atoms.some((a) => !gone.has(a.id) && (given.has(a.id) ? given.get(a.id)!.z != null : a.z != null));
+  return drawnInDepth(relayout({ ...emptyWorkspaceDocument(), model: part, nextId: nextFree(part) }, change).model);
 }
 
 /** Where each atom of `part` is once `change` is made: as it was, moved where the change moves it, none taken away. */
@@ -197,11 +225,39 @@ export function relayoutTurned(part: Model, change: Relayout, angle: number): Re
       const g = given.get(id);
       if (g) return turn(g);
       const a = was.get(id)!;
-      return { id, ...turnedPoint(p, about, angle), ...(a.z != null ? { z: a.z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : {}), ...(a.reads ? { reads: a.reads } : {}) };
+      return { id, ...turnedPoint(p, about, angle), ...(a.z != null ? { z: a.z } : {}), ...(a.stereoCentre != null ? { stereoCentre: a.stereoCentre } : {}), ...(a.reads ? { reads: a.reads } : {}) };
     }),
     ...(change.added ? { added: change.added.map(turn) } : {}),
     ...(change.eta ? { eta: change.eta.map(turn) } : {}),
   };
+}
+
+/**
+ * `change`, made to `part` and moving each of its atoms (as a layout and `relayoutTurned` do), with the whole moved along so that its middle lies
+ * where it lay in `part`: the middle of its atoms other than H - or of all, where it has no other. A layout is put down about the atoms
+ * the engine placed and turned about all it drew, an H at a centre among them, so a structure laid out and turned comes to lie a little
+ * beside where it lay, and did so again at each Clean-up asked the same.
+ */
+export function whereItLay(part: Model, change: Relayout): Relayout {
+  const after = placesAfter(part, change);
+  const there = part.atoms.filter((a) => after.has(a.id));
+  const heavy = there.filter((a) => a.el !== "*" && readAs(a) !== "H");
+  const own = heavy.length ? heavy : there;
+  const [was, now] = [middleOf(own), middleOf(own.map((a) => after.get(a.id)!))];
+  const moved = <T extends Pt>(p: T): T => ({ ...p, x: p.x + was.x - now.x, y: p.y + was.y - now.y });
+  return {
+    ...change,
+    atoms: change.atoms.map(moved),
+    ...(change.added ? { added: change.added.map(moved) } : {}),
+    ...(change.eta ? { eta: change.eta.map(moved) } : {}),
+  };
+}
+
+/** `change`, made to `part`, with the whole of `part` moved along by `by`: every atom of it, those the change does not move too, as `relayoutTurned` turns it. */
+export function relayoutMoved(part: Model, change: Relayout, by: Pt): Relayout {
+  const moved = <T extends Pt>(p: T): T => ({ ...p, x: p.x + by.x, y: p.y + by.y });
+  const all = relayoutTurned(part, change, 0);
+  return { ...all, atoms: all.atoms.map(moved), ...(all.added ? { added: all.added.map(moved) } : {}), ...(all.eta ? { eta: all.eta.map(moved) } : {}) };
 }
 
 /**

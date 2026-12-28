@@ -6,6 +6,7 @@ import type { Molecule3D } from "../store/types";
 import { setEntries, setMolecules, type SetEntry } from "./entries";
 import { energiesWords, energyWords, runMeno } from "./meno";
 import { setChipRuns } from "../utils/chipSaid";
+import { lowestElsewhere } from "../utils/lowest";
 import { sharesOf } from "../utils/molecule3d";
 import { resultOf } from "./flow";
 import { howOf, kindInfo, madeName, needsOf, WINDOW_GUIDE } from "./kinds";
@@ -130,7 +131,7 @@ describe("Energy window, of the lowest in each value of a property", () => {
   });
 });
 
-// docs/WORKFLOWS.md, *Which energy* and *One zero*: a step's line names the
+// docs/WORKFLOWS.md, *Which energy* and *One lowest*: a step's line names the
 // energies the entries carry, and a conformer reads one energy above in
 // every frame the step puts out.
 
@@ -153,7 +154,7 @@ function searched(x = 0): Omit<Molecule3D, "id"> {
 /** What a frames chip says of each of a molecule's frames, as its view tells it (components/Molecule3DView). */
 const chips = (m: Molecule3D) =>
   (m.energies ?? []).map((_, k) =>
-    setChipRuns({ count: m.energies!.length, frame: k, energies: m.energies, ...(m.zero != null ? { zero: m.zero } : {}), numbers: m.numbers, populations: sharesOf(m) })
+    setChipRuns({ count: m.energies!.length, frame: k, energies: m.energies, ...(lowestElsewhere(m) ? { zero: lowestElsewhere(m) } : {}), numbers: m.numbers, populations: sharesOf(m) })
       .map((r) => r.text)
       .join(""),
   );
@@ -165,9 +166,9 @@ describe("Energy window on energies from a force field", () => {
     expect(ran(doc)?.said).toBe("6 of 10 kept, on energies from FF-1");
     const [kept] = out(doc);
     const [rest] = out(doc, "rest");
-    // (one zero, the compound's lowest of the ten given: the same in both frames)
-    expect(kept.zero).toBe(above(0));
-    expect(rest.zero).toBe(above(0));
+    // (told from one lowest, #1 of the ten given: the same in both frames)
+    expect(kept.zero).toEqual({ energy: above(0), number: 1, by: "A made-up search \u00b7 FF-1" });
+    expect(rest.zero).toEqual(kept.zero);
     expect(chips(kept)).toEqual([0, 1, 2, 3, 4, 5].map((k) => `${k + 1} / 6 · ${k}.00 kcal/mol`));
     // (outside a window of 5: the first reads above 5, never 0.00)
     expect(chips(rest)).toEqual([6, 7, 8, 9].map((k, i) => `#${k + 1} · ${i + 1} / 4 · ${k}.00 kcal/mol`));

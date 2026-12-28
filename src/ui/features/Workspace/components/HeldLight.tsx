@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { SHADE } from "./selectionShade";
 import { HELD_FADE_MS, heldShows, holdProgress, type Held } from "./held";
-import { usePartFrame } from "./partFrames";
+import { NO_RAYCAST, usePartFrame } from "./partFrames";
 
 // language=GLSL
 const VERTEX = /* glsl */ `
@@ -77,7 +77,8 @@ export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: numb
   material.uniforms.uOpacity.value = ALPHA.highlight * SHADE * fade;
   if (fade <= 0) return null;
   return (
-    <mesh position={[middle.x, middle.y, z]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} material={material}>
+    // (a light, never pressed: what lies under it is - words' edges, still pressed as it fades)
+    <mesh position={[middle.x, middle.y, z]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} material={material} raycast={NO_RAYCAST}>
       <planeGeometry args={[1, 1]} />
     </mesh>
   );

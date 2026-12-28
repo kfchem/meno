@@ -1,14 +1,18 @@
 import ConversationBody from "./conversation/ConversationBody";
 import { COLUMN_TAB } from "./conversation/tabs";
 import type { Conversation } from "./conversation/types";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
-import { ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon, ChatBubbleLeftRightIcon, ChevronDoubleRightIcon, ChevronDownIcon, ChevronUpIcon, CodeBracketIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, StopCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon, ChatBubbleLeftRightIcon, ChevronDoubleRightIcon, CodeBracketIcon, ExclamationTriangleIcon, PresentationChartBarIcon, StopCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { exists } from "@tauri-apps/plugin-fs";
 import { writeDocument } from "../../../lib/io/writeDocument";
 import TextBody from "../TextEditor";
+import Takes from "../../controls/Takes";
+import { takesSaid } from "../../controls/number";
+import { useRefused } from "../../controls/refused";
 import { columnText, markdownReaderOf, setShowsSource, useShowsSource } from "../TextEditor/columnText";
 import MarkdownBody from "../TextEditor/MarkdownBody";
 import { DURATION, EASE_SLIDE, FADE } from "../../theme/motion";
@@ -17,12 +21,14 @@ import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
 import SetTableBody from "./workflow/SetTableBody";
+import { ColumnsNeed } from "./workflow/columnsNeed";
+import ValueTableBody from "./workflow/ValueTableBody";
 import Select from "../../controls/Select";
 import StructuresTableBody from "./workflow/StructuresTableBody";
 import CompoundSetTableBody from "./workflow/CompoundSetTableBody";
 import { fillOf, isFilling, useCompoundFills } from "./utils/compoundFills";
 import { holdsCompounds } from "./utils/compoundSetPage";
-import { readAsTable } from "./workflow/entries";
+import { holdsMolecules, readAsTable } from "./workflow/entries";
 import { setName } from "./workflow/doers";
 import { COLUMN_NARROWEST, COLUMN_WIDEST, columnWidthFor, jobStateSaid, lostSaid, textExportPath } from "./utils/texts";
 import { takenBeside } from "../../../lib/io/beside";
@@ -43,6 +49,9 @@ import { pressOn } from "../../../lib/pdf/press";
 import { fingerScroll } from "./components/fingerScroll";
 import { goToFound, runFind, stepFound } from "./components/pdfFind";
 import { FOUND_COLOR } from "./components/pdfMarks";
+import FindField from "./components/FindField";
+import { foundSaid } from "../../../lib/text/find";
+import TextFind from "./components/TextFind";
 import { placeBefore, selects } from "./utils/pdfSelection";
 import { dragWords, onSelected } from "./components/wordsDrag";
 import { dragBox, inBox } from "./components/boxDrag";
@@ -51,6 +60,7 @@ import { linkAt, linksOf, type PdfLink } from "../../../lib/pdf/reader";
 import { goBack, isBackKey, linkHint, readerOf } from "./components/pdfColumnReader";
 import { DOUBLE_CLICK_MS } from "./constants";
 import { atomAtSpot } from "./utils/figures";
+import StepList from "./presenting/StepList";
 
 
 /** How far a pinch's step zooms the column, by ratio, per px of it, and how far a notch of the wheel with Ctrl or ⌘ does: as on the canvas (PanZoom2D). */
@@ -106,11 +116,13 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
   // (a conversation read here: over all else - conversation/ConversationBody)
   const talkId = useEditor((s) => s.conversationShown);
   const talk = useEditor((s) => (talkId == null ? undefined : s.conversations.find((c) => c.id === talkId)));
-  const table = talk ? undefined : tables.find((b) => b.id === tableId);
-  const pdf = talk || table ? undefined : read.find((p) => p.id === pdfShownId);
-  const shown = talk || pdf || table ? undefined : texts.find((t) => t.id === shownId);
+  // (the steps of the talk's slides, listed here over all else - presenting/StepList)
+  const listed = useEditor((s) => s.stepListShown);
+  const table = talk || listed ? undefined : tables.find((b) => b.id === tableId);
+  const pdf = talk || listed || table ? undefined : read.find((p) => p.id === pdfShownId);
+  const shown = talk || listed || pdf || table ? undefined : texts.find((t) => t.id === shownId);
   // (one that could not be read, shown as what it is: no words, nothing to edit or copy)
-  const lostShown = talk || pdf || table || shown ? undefined : lost.find((t) => t.id === shownId);
+  const lostShown = talk || listed || pdf || table || shown ? undefined : lost.find((t) => t.id === shownId);
   // as wide as it was dragged - a text's, as it first opened; a PDF's, most of the canvas
   const [room, setRoom] = useState(0);
   const [roomEl, setRoomEl] = useState<HTMLDivElement | null>(null);
@@ -122,21 +134,38 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
     return () => seen.disconnect();
   }, [roomEl]);
   const [textWidth, setTextWidth] = useState<number | null>(null);
-  // (a set's table: as wide as it was dragged, its own - else as wide as its columns)
+  // (a set's table: as wide as it was dragged, its own - else as wide as its columns are as it opens, told before it is painted
+  //  (workflow/columnsNeed); then it stays so while it is read, whatever its rows come to hold)
   const [tableWidth, setTableWidth] = useState<number | null>(null);
+  const [tableNeed, setTableNeed] = useState(0);
+  const tableRead = open ? table?.id : undefined;
+  const told = useRef<number | undefined>(undefined);
+  const needs = useCallback(
+    (px: number) => {
+      if (tableRead == null || told.current === tableRead) return;
+      told.current = tableRead;
+      setTableNeed(px);
+    },
+    [tableRead],
+  );
+  useLayoutEffect(() => {
+    if (tableRead == null) told.current = undefined;
+  }, [tableRead]);
+  // (the slides' steps: as wide as a row of them needs, or as it was dragged)
+  const [stepsWidth, setStepsWidth] = useState<number | null>(null);
   const pdfWidth = useEditor((s) => s.pdfColumnWidth);
   const setPdfWidth = useEditor((s) => s.setPdfColumnWidth);
   const canvas = room || window.innerWidth;
   const widest = Math.max(COLUMN_NARROWEST, canvas * COLUMN_WIDEST);
   // (filling the workspace: as wide as the canvas, over all of it, the tabs and its own header kept)
   const filled = useEditor((s) => s.columnFilled);
-  const width = filled ? canvas : columnWidthFor(canvas, table ? "table" : !!pdf, pdf ? pdfWidth : table ? tableWidth : textWidth);
-  const setWidth = pdf ? setPdfWidth : table ? setTableWidth : setTextWidth;
+  const width = filled ? canvas : columnWidthFor(canvas, table ? "table" : listed ? "steps" : !!pdf, pdf ? pdfWidth : table ? tableWidth : listed ? stepsWidth : textWidth, tableNeed);
+  const setWidth = pdf ? setPdfWidth : table ? setTableWidth : listed ? setStepsWidth : setTextWidth;
   const [dragging, setDragging] = useState(false);
   // (how much of the canvas it covers, as it slides and as it is dragged: what is in view is the rest)
   const store = useEditorStore();
   // (the width the canvas lays a PDF out at in it - not changed as it shuts on what it showed)
-  const showing = open && !!(talk || shown || pdf || table || lostShown);
+  const showing = open && !!(talk || listed || shown || pdf || table || lostShown);
   // (going over to filling the workspace, or back: what it shows laid out at its width as it eases there, frame by
   // frame - laid out at once at the width it goes to, a page jumped to its new size first, and the column then eased)
   const easing = useRef(false);
@@ -147,7 +176,8 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
     filledBefore.current = filled;
     if (showing) easing.current = true;
   }, [filled, showing]);
-  useEffect(() => {
+  // (before its first step is told: where the column is going, for what goes with it)
+  useLayoutEffect(() => {
     if (showing && !easing.current) store.getState().setColumnWidth(width);
   }, [showing, width, store]);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
@@ -158,10 +188,12 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
     }
     const seen = new ResizeObserver(() => {
       const now = el.getBoundingClientRect().width;
+      // (the canvas draws the page and its part of the column for it before the screen shows it - coverLayer `FollowCover` - and
+      //  what the column lays out at that width is laid out with it)
       store.getState().setCover(now);
       if (easing.current) {
-        setEased(now);
         store.getState().setColumnWidth(now);
+        flushSync(() => setEased(now));
       }
     });
     seen.observe(el);
@@ -175,7 +207,7 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
       {/* (the canvas's width, measured: what the column's share is of) */}
       <div ref={setRoomEl} aria-hidden className="absolute inset-0 pointer-events-none" />
       <AnimatePresence initial={slideIn}>
-        {open && (talk || shown || pdf || table || lostShown) && (
+        {open && (talk || listed || shown || pdf || table || lostShown) && (
           <motion.div
             key="texts"
             ref={setEl}
@@ -192,7 +224,9 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
             }}
             className={clsx("absolute top-0 right-0 z-20 h-full overflow-hidden", dragging && "select-none")}
           >
-            <Column texts={texts} lost={lost} read={read} shown={shown} lostShown={lostShown} pdf={pdf} tables={tables} table={table} talk={talk} width={eased ?? width} />
+            <ColumnsNeed.Provider value={needs}>
+              <Column texts={texts} lost={lost} read={read} shown={shown} lostShown={lostShown} pdf={pdf} tables={tables} table={table} talk={talk} listed={listed} width={eased ?? width} />
+            </ColumnsNeed.Provider>
             {!filled && <Edge width={width} widest={widest} setWidth={setWidth} setDragging={setDragging} />}
           </motion.div>
         )}
@@ -211,6 +245,7 @@ function Column({
   tables,
   table,
   talk,
+  listed,
   width,
 }: {
   texts: WorkspaceText[];
@@ -222,6 +257,8 @@ function Column({
   tables: WorkflowSet[];
   table?: WorkflowSet;
   talk?: Conversation;
+  /** The steps of the talk's slides are what it shows. */
+  listed: boolean;
   width: number;
 }) {
   const store = useEditorStore();
@@ -301,6 +338,7 @@ function Column({
             <Name key={`pdf-${p.id}`} name={p.name} title={p.name} chosen={p.id === pdf?.id} onShow={() => showPdf(p.id)} onClose={() => stopReadingPdf(p.id)} />
           ))}
           {talk && <Name key={`talk-${talk.id}`} name={COLUMN_TAB.name} title={COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
+          {listed && <Name key="steps" name="Steps" title="The steps of the talk's slides" icon={<PresentationChartBarIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().showStepList(false)} />}
           {tables.map((b) => (
             <Name key={`set-${b.id}`} name={setName(b, steps)} title={setName(b, steps)} chosen={b.id === table?.id} onShow={() => showSetTable(b.id)} onClose={() => stopReadingSetTable(b.id)} />
           ))}
@@ -391,9 +429,12 @@ function Column({
           )}
         </AnimatePresence>
         {talk && <ConversationBody key={`talk-${talk.id}`} conversation={talk} />}
+        {listed && <StepList />}
         {pdf && (locked.has(pdf.sha256) ? <LockedPdf key={`locked-${pdf.id}`} pdf={pdf} /> : <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />)}
         {table &&
-          (table.collection ? (
+          (table.table ? (
+            <ValueTableBody key={`set-${table.id}`} set={table} table={table.table} />
+          ) : holdsMolecules(store.getState(), table) ? (
             <SetTableBody key={`set-${table.id}`} set={table} />
           ) : holdsCompounds(table) || isFilling(documentOf(store), table.id) ? (
             // (a PDF's compounds: their numbers as the PDF prints them, and where each is drawn - docs/PDF.md, *A PDF's compounds as a set*)
@@ -409,6 +450,7 @@ function Column({
         )}
         {/* (over the top of what is read: what is read stays where the canvas draws it) */}
         <AnimatePresence initial={false}>{find && <FindRow key="find" />}</AnimatePresence>
+        <TextFind shown={shown} />
         <AnimatePresence initial={false}>{find?.all && find.q.trim() && <FoundList key="found" />}</AnimatePresence>
       </div>
     </aside>
@@ -447,7 +489,7 @@ function FindRow() {
     if (find.q && !find.found.length && !find.busy) void runFind(store, find.q, find.all);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const said = find.busy ? "…" : find.found.length ? `${find.now + 1} of ${find.found.length}` : q.trim() ? "None" : "";
+  const said = find.busy ? "…" : foundSaid(find.found.length, find.now, q);
   const choice = (all: boolean, name: string) => (
     <button
       onClick={() => void runFind(store, q, all)}
@@ -458,49 +500,23 @@ function FindRow() {
     </button>
   );
   return (
-    <motion.div {...FADE} role="search" className="absolute inset-x-0 top-0 z-20 flex items-center gap-1 pl-2.5 pr-1.5 h-10 border-b border-gh-line bg-white/95 backdrop-blur">
-      <MagnifyingGlassIcon className="h-4 w-4 shrink-0 text-gh-gray" />
-      <input
-        data-pdf-find
-        autoFocus
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        aria-label="Find in PDF"
-        placeholder="Find"
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          look(e.target.value, find.all);
-        }}
-        onFocus={(e) => e.target.select()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            stepFound(store, e.shiftKey ? -1 : 1);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            store.getState().setPdfFind(null);
-          }
-        }}
-        className="flex-1 min-w-0 h-7 bg-transparent outline-none text-xs text-gh-black placeholder:text-gh-gray"
-      />
-      <span className="shrink-0 text-[11px] text-gh-gray tabular-nums">{said}</span>
+    <FindField
+      label="Find in PDF"
+      mark="data-pdf-find"
+      value={q}
+      said={said}
+      onType={(text) => {
+        setQ(text);
+        look(text, find.all);
+      }}
+      onStep={(by) => stepFound(store, by)}
+      onClose={() => store.getState().setPdfFind(null)}
+    >
       <div className="shrink-0 flex items-center rounded-md border border-gh-line p-px">
         {choice(false, "This PDF")}
         {choice(true, "All PDFs")}
       </div>
-      <button aria-label="Previous" title="Previous (Shift+Enter)" onClick={() => stepFound(store, -1)} className="h-7 w-7 shrink-0 rounded-md flex items-center justify-center hover:bg-gh-base">
-        <ChevronUpIcon className="h-4 w-4" />
-      </button>
-      <button aria-label="Next" title="Next (Enter)" onClick={() => stepFound(store, 1)} className="h-7 w-7 shrink-0 rounded-md flex items-center justify-center hover:bg-gh-base">
-        <ChevronDownIcon className="h-4 w-4" />
-      </button>
-      <button aria-label="Close" title="Close (Esc)" onClick={() => store.getState().setPdfFind(null)} className="h-7 w-7 shrink-0 rounded-md flex items-center justify-center hover:bg-gh-base">
-        <XMarkIcon className="h-4 w-4" />
-      </button>
-    </motion.div>
+    </FindField>
   );
 }
 
@@ -1153,7 +1169,7 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
  * for a page to go to; a double-click makes the pages as wide as the
  * column again.
  */
-function PageNumber({ pages, over }: { pages: number; over: boolean }) {
+export function PageNumber({ pages, over }: { pages: number; over: boolean }) {
   const store = useEditorStore();
   const reader = readerOf(store);
   const [page, setPage] = useState(reader.page);
@@ -1176,24 +1192,38 @@ function PageNumber({ pages, over }: { pages: number; over: boolean }) {
   const click = useRef<number | null>(null);
   useEffect(() => () => void (click.current != null && window.clearTimeout(click.current)), []);
   const shown = over || moving || asking != null;
+  const field = useRef<HTMLInputElement>(null);
+  const [refused, refuse] = useRefused(field);
   const go = () => {
     const n = Number.parseInt(asking ?? "", 10);
-    if (Number.isFinite(n)) reader.goTo(Math.min(Math.max(1, n), pages) - 1);
-    setAsking(null);
+    if (n >= 1 && n <= pages) {
+      reader.goTo(n - 1);
+      setAsking(null);
+      return;
+    }
+    // (no page of these: back to the one shown, to be typed over)
+    flushSync(() => setAsking(String(reader.page + 1)));
+    field.current?.select();
+    refuse(true);
   };
   return (
     <div
-      className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-gh-line bg-white/85 backdrop-blur shadow-sm text-[11px] leading-[22px] tabular-nums text-gh-black whitespace-nowrap select-none transition-opacity duration-150 ease-meno"
+      className={clsx("absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border bg-white/85 backdrop-blur shadow-sm text-[11px] leading-[22px] tabular-nums text-gh-black whitespace-nowrap select-none transition-[opacity,border-color] duration-150 ease-meno", refused && asking != null ? "border-accel-accent" : "border-gh-line")}
       style={{ opacity: shown ? 1 : 0, pointerEvents: shown ? undefined : "none" }}
     >
       {asking != null ? (
         <span className="flex items-center px-2.5">
           <input
+            ref={field}
             autoFocus
             aria-label="Go to page"
+            aria-invalid={refused || undefined}
             inputMode="numeric"
             value={asking}
-            onChange={(e) => setAsking(e.target.value.replace(/[^0-9]/g, ""))}
+            onChange={(e) => {
+              refuse(false);
+              setAsking(e.target.value.replace(/[^0-9]/g, ""));
+            }}
             onFocus={(e) => e.target.select()}
             onKeyDown={(e) => {
               if (e.key === "Enter") go();
@@ -1227,6 +1257,7 @@ function PageNumber({ pages, over }: { pages: number; over: boolean }) {
           {page + 1} <span className="text-gh-gray">/ {pages}</span>
         </button>
       )}
+      <Takes field={field} refused={refused && asking != null} said={takesSaid({ min: 1, max: pages, whole: true })} />
     </div>
   );
 }

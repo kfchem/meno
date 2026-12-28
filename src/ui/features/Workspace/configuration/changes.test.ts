@@ -92,5 +92,8 @@ describe("what an edit did to a drawing's configurations (part 15, phase 2)", ()
     // (what is kept on an atom, rewritten in the same step, is no other edit)
     const kept: Model = { ...either, atoms: either.atoms.map((a) => (a.id === 2 ? { ...a, config: "open" as const } : a)) };
     expect(turnedByHand(butene(), kept, unit)).toBe(true);
+    // (nor is a label set bold: a look alone)
+    const bold: Model = { ...either, atoms: either.atoms.map((a) => (a.id === 2 ? { ...a, weight: "bold" as const } : a)) };
+    expect(turnedByHand(butene(), bold, unit)).toBe(true);
   });
 });

@@ -361,6 +361,11 @@ describe("substituted aryl groups", () => {
 describe("a label, written", () => {
   it("reads into units, each with its count", () => {
     expect(labelUnits("CO2Me")).toEqual(["C", "O2", "Me"]);
+    // (any other letter on its own and whole: of two code units, with its accent or its selector, joined of several, a flag)
+    expect(labelUnits("🔥H2O")).toEqual(["🔥", "H2", "O"]);
+    expect(labelUnits("𠮷か\u3099E\u0301x")).toEqual(["𠮷", "か\u3099", "E\u0301", "x"]);
+    expect(labelUnits("⚗\uFE0F👨\u200D👩\u200D👧👍🏽🇯🇵🇰🇷")).toEqual(["⚗\uFE0F", "👨\u200D👩\u200D👧", "👍🏽", "🇯🇵", "🇰🇷"]);
+    expect(reversedLabel("🔥か\u3099")).toBe("か\u3099🔥");
     expect(labelUnits("NHBoc")).toEqual(["N", "H", "Boc"]);
     expect(labelUnits("CH(CH3)2")).toEqual(["C", "H", "(CH3)2"]);
     expect(labelUnits("OTBDPS")).toEqual(["O", "TBDPS"]);
@@ -425,6 +430,10 @@ describe("a label, written", () => {
   it("sets counts as subscripts and an ending charge as a superscript", () => {
     expect(labelRuns("CO2Me")).toEqual([{ text: "CO" }, { text: "2", sub: true }, { text: "Me" }]);
     expect(labelRuns("NMe3+")).toEqual([{ text: "NMe" }, { text: "3", sub: true }, { text: "+", sup: true }]);
+    // (behind an ion's square brackets the figure goes with the sign, however the charge was typed)
+    for (const text of ["[Re2Cl8]2-", "[Re2Cl8]^2-", "[Re2Cl8]-2"])
+      expect(labelRuns(text), text).toEqual([{ text: "[Re" }, { text: "2", sub: true }, { text: "Cl" }, { text: "8", sub: true }, { text: "]" }, { text: "2\u2212", sup: true }]);
+    expect(labelRuns("[Ir(cod)Cl]2").slice(-1)).toEqual([{ text: "2", sub: true }]);
     expect(labelRuns("MeO2C")).toEqual([{ text: "MeO" }, { text: "2", sub: true }, { text: "C" }]);
     expect(labelRuns("CH(CH3)2")).toEqual([
       { text: "CH(CH" },
@@ -466,6 +475,16 @@ describe("an atom with a group on it, its other bonds the drawing's", () => {
     expect(abbreviationOf("NTs")).toBeDefined();
     expect(reversedLabel("BocN")).toBe("NBoc");
     expect(reversedLabel("MOMN")).toBe("NMOM");
+  });
+
+  it("reads an N, a P or a B with one branched group as that, no metal with the straight one: NiPr, PtBu, BiPr; NiMe and PtPh are the metals'", () => {
+    expect(abbreviationOf("NiPr")?.smiles).toBe("*N(C(C)C)");
+    expect(abbreviationOf("PtBu")?.smiles).toBe("*P(C(C)(C)C)");
+    expect(abbreviationOf("Pt-Bu")?.smiles).toBe("*P(C(C)(C)C)");
+    expect(abbreviationOf("BiPr")?.smiles).toBe("*B(C(C)C)");
+    expect(abbreviationOf("NiPr2")?.smiles).toBe("*[N](C(C)C)C(C)C");
+    expect(abbreviationOf("CHiPr")?.smiles).toBe("*[CH](C(C)C)");
+    for (const l of ["NiMe", "PtPh", "PtMe2"]) expect(abbreviationOf(l)?.kind, l).toBe("complex");
   });
 
   it("reads an O or an S with an alkali metal on it as an ion pair, as NaOMe's is: ONa, OK", () => {

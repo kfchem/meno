@@ -2,10 +2,20 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument, setAtomChemistry } from "../document";
 import { acsWorldOptions, NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { wordSpace } from "../../../../lib/chem/captions";
+import { labelSetOf, layoutMolecule, runsPlaces, runsWidth, type Atom as LAtom, type TextRun } from "../../../../lib/chem/layout2d";
 import { clickSpread, DRAW_BACK_MS, SPREAD_MS } from "../components/selectionShade";
-import { WRITE_MS, writeMoving, writingAt, writtenLetters } from "../utils/writtenLetters";
+import { lettersOver, WRITE_MS, writeMoving, writingAt, writtenLetters } from "../utils/writtenLetters";
 import { frameClock } from "../../../theme/motion";
+
+/** Runs set alike side by side as one. */
+const joined = (runs: readonly TextRun[]) =>
+  runs.reduce<TextRun[]>((out, { text, sub, sup, italic, mark }) => {
+    const last = out[out.length - 1];
+    if (last && !!last.sub === !!sub && !!last.sup === !!sup && !!last.italic === !!italic && !last.mark && !mark) last.text += text;
+    else out.push({ text, sub, sup, italic, mark });
+    return out;
+  }, []);
 
 /** Two carbons bonded, as the canvas has them. */
 function editor() {
@@ -96,6 +106,15 @@ describe("a label written over an atom: begun, kept and let go", () => {
 describe("a label's letters as they are written over its atom", () => {
   const o = acsWorldOptions([], [], { units: "world" });
   const set = labelSetOf(o);
+  it("are bold over an atom whose label is, where they are regular over another: as the label is drawn once kept", () => {
+    const { items } = writtenLetters("NH2", o.fontPx, set);
+    const over = lettersOver({ weight: "bold" }, items);
+    expect(over.flatMap((t) => t.runs ?? []).map((r) => r.bold)).toEqual(over.flatMap((t) => t.runs ?? []).map(() => true));
+    expect(over.map((t) => [t.text, t.x, t.y])).toEqual(items.map((t) => [t.text, t.x, t.y]));
+    expect(lettersOver({}, items)).toBe(items);
+    expect(lettersOver(undefined, items)).toBe(items);
+  });
+
   it("sets its first letter on the atom - a two-letter symbol's middle", () => {
     const one = writtenLetters("O", o.fontPx, set);
     expect(one.dx).toBeCloseTo(0, 9);
@@ -115,6 +134,38 @@ describe("a label's letters as they are written over its atom", () => {
     // (one typed between its letters: set as typed, the letters after it on by a space)
     expect(at("Grubbs II")[0].text).toBe("Grubbs II");
     expect(at("Grubbs  II")[0].text).toBe("Grubbs  II");
+  });
+
+  it("sets its letters as the drawing sets them once it is kept, so that none moves or turns at Enter", () => {
+    const shown = (runs: readonly TextRun[]) => runs.map((r) => (r.mark ? `(${r.text})` : r.sub ? `_${r.text}` : r.sup ? `^${r.text}` : r.italic ? `/${r.text}/` : r.text)).join("|");
+    const known: [string, Partial<LAtom>, string, string?][] = [
+      // (butyl on sulfur on an atom, where words on the page name tin's bond)
+      ["Sn-Bu", { el: "Sn-Bu" }, "S|/n/|-Bu"],
+      ["Os-Bu", { el: "Os-Bu" }, "O|/s/|-Bu"],
+      ["N3", { el: "N3" }, "N|_3"],
+      // (a charge of one a sign in the letters while they are written, and in its circle once kept, as NH3+'s is: the letters before it stay)
+      ["PF6-", { el: "PF6-" }, "PF|_6|^\u2212", "PF|_6|(\u2212)"],
+      ["R12", { el: "R#", rgroups: [12] }, "R|^12"],
+    ];
+    for (const [text, atom, as, kept = as] of known) {
+      expect(shown(writtenLetters(text, o.fontPx, set).items[0].runs!), text).toBe(as);
+      const drawn = layoutMolecule([{ id: 0, x: 0, y: 0, el: "C" }, { id: 1, x: NOMINAL_BOND_LENGTH, y: 0, el: "C", ...atom }], [{ a1: 0, a2: 1, order: 1 }], o, 1).texts.filter((t) => t.atom === 1);
+      expect(drawn.map((t) => shown(joined(t.runs!))), text).toEqual([kept]);
+    }
+    // (an element with its charge as ever)
+    expect(shown(writtenLetters("Fe2+", o.fontPx, set).items[0].runs!)).toBe("Fe|^2+");
+    expect(shown(writtenLetters("NH3+", o.fontPx, set).items[0].runs!)).toBe("NH|_3|^+");
+  });
+
+  it("has a caret's place before each letter and at the end, a space's width for each space at its ends", () => {
+    const { places, items } = writtenLetters("N3 ", o.fontPx, set);
+    const along = runsPlaces(items[0].runs!, o.fontPx, set);
+    expect(places.at).toHaveLength(4);
+    // (the N on the atom: its left edge half its width before it)
+    const half = runsWidth([{ text: "N" }], o.fontPx, set) / 2;
+    expect(places.at.map((p) => p.x)).toEqual([0, along[1], along[2], along[2] + wordSpace(o.fontPx, set)].map((x) => expect.closeTo(x - half, 9)));
+    expect(writtenLetters(" O", o.fontPx, set).places.at.map((p) => p.x)[1]).toBeCloseTo(-runsWidth([{ text: "O" }], o.fontPx, set) / 2, 9);
+    expect(writtenLetters("", o.fontPx, set)).toMatchObject({ items: [], dx: 0, places: { at: [{ line: 0, x: 0 }] } });
   });
 
   it("brings the bonds round over WRITE_MS a step at a time, each step from where the one before had come", () => {

@@ -307,14 +307,30 @@ describe("a drawing laid out a structure at a time", () => {
     expect((l.fills ?? []).length).toBeGreaterThan(0);
   });
 
-  it("lays out whole a drawing with a bracket, which may take in several structures", () => {
+  it("lays out together the structures with a bracket, which may take in several, and any other apart from them", () => {
     const m = row([cholesterol, cholesterol], 3);
     const { atoms, bonds } = laidOut(m);
     const n = cholesterol.atoms.length;
     // (one group over an atom of each)
     const sgroup = { id: 1, type: "COM", componentNumber: 1 } as const;
     const marked = atoms.map((a, i) => (i === 2 || i === n + 2 ? { ...a, sgroups: [sgroup] } : a));
-    expect(layoutByStructure(marked, bonds, opts, ZOOM, structureLayouts())).toEqual(layoutMolecule(marked, bonds, opts, ZOOM));
+    const { parts, ...whole } = layoutByStructure(marked, bonds, opts, ZOOM, structureLayouts());
+    expect(whole).toEqual(layoutMolecule(marked, bonds, opts, ZOOM));
+    expect(parts!.map((p) => [p.atom, p.lines])).toEqual([[0, whole.lines.length]]);
+    // (a third beside them, with none: a part of its own, so that it comes and goes at its own strength)
+    const three = laidOut(row([cholesterol, cholesterol, cholesterol], 12));
+    const some = three.atoms.map((x, i) => (i === 2 || i === n + 2 ? { ...x, sgroups: [sgroup] } : x));
+    expect(layoutByStructure(some, three.bonds, opts, ZOOM, structureLayouts()).parts!.map((p) => p.atom)).toEqual([0, 2 * n]);
+  });
+
+  it("lays out a structure set apart by itself, whatever is near it: a part of its own to come and go by its strength, those set apart alike together", () => {
+    const { atoms, bonds } = laidOut(nameBesideAnother);
+    const firsts = (as: LAtom[]) => layoutByStructure(as, bonds, opts, ZOOM, structureLayouts()).parts!.map((p) => p.atom);
+    const set = (...ns: (number | undefined)[]) => atoms.map((x, i) => ({ ...x, apart: ns[i < 2 ? 0 : 1] }));
+    expect(firsts(atoms)).toEqual([0]);
+    expect(firsts(set(undefined, 5))).toEqual([0, 2]);
+    expect(firsts(set(5, 9))).toEqual([0, 2]);
+    expect(firsts(set(5, 5))).toEqual([0]);
   });
 
   it("lays out one structure of a thousand moved in a small share of the work the thousand take", () => {
@@ -392,5 +408,43 @@ describe("a wedge laid out with its structure, narrow where the drawing has it",
     m = { ...m, bonds: m.bonds.map((x, k) => (k === WEDGE ? { ...b, ...bondKindStepPatch("wedge", b, m.atoms, m.bonds) } : x)) };
     expect(m.bonds[WEDGE]).toMatchObject({ stereo: "up", narrow: C2 });
     expect(drawnNarrow(m)).toBe(C2);
+  });
+});
+
+describe("structures on different levels of the page", () => {
+  const laid = (m: M, levels: ReadonlyMap<number, number>) => {
+    const atoms = m.atoms.map((a) => layoutAtomOf(a));
+    const index = new Map(atoms.map((a, i) => [a.id, i]));
+    return layoutByStructure(atoms, layoutBonds(m.bonds, index), editorLayoutOptions(ACS_1996), 1, structureLayouts(), [], false, levels);
+  };
+  // (two of them, side by side, too near to be laid out apart; and the second's atoms)
+  const two = row([cholesterol, cholesterol], 0.2);
+  const half = two.atoms.length / 2;
+  const second = new Map(two.atoms.slice(half).map((a) => [a.id, 2]));
+  const ALL = ["lines", "polys", "texts", "circles", "fills"] as const;
+
+  it("are laid out apart, neither making room for the other, and the layout says what is on each", () => {
+    const l = laid(two, second);
+    expect([...l.byLevel!.keys()].sort()).toEqual([0, 2]);
+    for (const k of ALL) expect(l.byLevel!.get(0)![k].length + l.byLevel!.get(2)![k].length).toBe(l[k].length);
+    // (each as it is alone)
+    const alone = laid({ atoms: two.atoms.slice(0, half), bonds: two.bonds.slice(0, two.bonds.length / 2) }, new Map());
+    expect(l.byLevel!.get(0)!.lines).toEqual(alone.lines);
+    // (its letters by their atoms' places in the whole)
+    expect(l.byLevel!.get(2)!.texts.map((t) => t.atom).filter((i) => i != null).every((i) => i! >= half)).toBe(true);
+    expect(l.byLevel!.get(2)!.texts.length).toBeGreaterThan(0);
+  });
+
+  it("say nothing of levels where there are none, and have level 0 where nothing is left on it", () => {
+    expect(laid(two, new Map()).byLevel).toBeUndefined();
+    const up = laid(two, new Map(two.atoms.map((a) => [a.id, 1])));
+    expect(up.byLevel!.get(0)!.lines).toEqual([]);
+    expect(up.byLevel!.get(1)!.lines).toEqual(up.lines);
+  });
+
+  it("are whole: a bond being drawn out, its new atom not said, is on its structure's", () => {
+    const last = two.atoms[two.atoms.length - 1].id;
+    const l = laid(two, new Map([...second].filter(([id]) => id !== last)));
+    expect(l.byLevel!.get(2)!.lines).toEqual(laid(two, second).byLevel!.get(2)!.lines);
   });
 });

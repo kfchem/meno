@@ -1,5 +1,6 @@
 import { useEditor, useEditorStore } from "../store";
 import { stageOf } from "./stage";
+import HeldNotes from "./HeldNotes";
 
 /**
  * What a talk is given on, over the canvas (docs/PRESENTING.md): while one
@@ -7,8 +8,9 @@ import { stageOf } from "./stage";
  * of the talk (Presenter) says what a press, a drag or the wheel does there
  * - everything about the slide shown is black, as slides software has it,
  * the screen can be made black or white, and the slide's number
- * shows a moment as it comes. Always there, and nothing - letting the
- * pointer through - while no talk is given.
+ * shows a moment as it comes; and, while S is held, its notes lie over it.
+ * Always there, and nothing - letting the pointer through - while no talk
+ * is given.
  */
 export default function PresentLayer() {
   const store = useEditorStore();
@@ -62,6 +64,7 @@ export default function PresentLayer() {
         className="absolute right-4 bottom-3 rounded-md bg-white/85 px-2 py-0.5 font-mono text-xs text-gh-gray pointer-events-none"
         style={{ opacity: 0, transition: "opacity 400ms cubic-bezier(0.2, 0.8, 0.2, 1)" }}
       />
+      <HeldNotes />
     </div>
   );
 }

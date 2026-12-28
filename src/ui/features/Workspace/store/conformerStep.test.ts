@@ -19,7 +19,7 @@ const asked: { molblock: string; count?: number; options: Record<string, unknown
  * holds each structure until stopped, and those it was stopped for; and the structures whose drawing it says leaves
  * stereo open, by what they hold - methanol, or every one.
  */
-const worker = { taken: 0, noneOfMethanol: false, noneWithS: false, holds: false, stopped: [] as string[], open: "" as "" | "methanol" | "allene" | "all", openAs: {} as { atoms?: number[]; bonds?: number[]; isomers?: number; free?: boolean; counted?: number } };
+const worker = { taken: 0, noneOfMethanol: false, noneWithS: false, holds: false, stopped: [] as string[], open: "" as "" | "methanol" | "allene" | "all", gives: null as null | (() => object), openAs: {} as { atoms?: number[]; bonds?: number[]; isomers?: number; free?: boolean; counted?: number } };
 /** Whether a molblock is methanol's, C and O. */
 const methanol = (mol: { atoms: { symbol: string }[] }) => mol.atoms.some((a) => a.symbol === "O") && mol.atoms.some((a) => a.symbol === "C");
 /** Whether a molblock is an allene's, three carbons and nothing else. */
@@ -91,6 +91,7 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
           gone = true;
           throw new Error("Invariant Violation\n\texpected match not found");
         }
+        if (worker.gives) return { isomers: [worker.gives()] };
         if (worker.noneOfMethanol && methanol(mol)) return { isomers: [] };
         if (worker.noneWithS && mol.atoms.some((a) => a.symbol === "S")) return { isomers: [] };
         const xyz = mol.atoms.flatMap((a) => [a.x, a.y, 0.1]);
@@ -113,10 +114,14 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
 }));
 
 import { connectStoreToDocument, createEditorStore } from ".";
-import { createWorkspaceDocument } from "../document";
-import type { Atom, Drawn, DrawnRecord } from "./types";
+import { addMolecule3d, createWorkspaceDocument } from "../document";
+import type { Atom, Drawn, DrawnRecord, Model } from "./types";
 import { structureFileText } from "../fileActions";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
+import { structureFromSmiles, withoutStereoOpen } from "../chem/fromSmiles";
+import { styleOf } from "../../../../lib/chem/style";
+import { answerOf, frameOf, handsIn } from "../chem/testdata/madeIn3d";
+import { josiphos, mirrored, pair } from "../chem/testdata/planarChiral";
 import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
@@ -130,8 +135,9 @@ import { bareLeft, notMade, ONE_ROUND_AS_JOBS, oneRoundAsJobs, partsLeft, stereo
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 
 /** Three structures drawn side by side - water, ethane (which Sketchkit, here, cannot make) and methanol - and a conformer search by Sketchkit on them. */
-async function searched(meanwhile?: (st: () => ReturnType<ReturnType<typeof createEditorStore>["getState"]>, step: number) => Promise<void>, records: (DrawnRecord | undefined)[] = [], third: "methanol" | "allene" = "methanol", bare = false) {
+async function searched(meanwhile?: (st: () => ReturnType<ReturnType<typeof createEditorStore>["getState"]>, step: number) => Promise<void>, records: (DrawnRecord | undefined)[] = [], third: "methanol" | "allene" = "methanol", bare = false, in3d?: string) {
   const doc = createWorkspaceDocument();
+  if (in3d) doc.edit("beside", (d) => addMolecule3d(d, { name: in3d, at: { x: -394, y: 0 }, atoms: [{ el: "C", x: 0, y: 0, z: 0 }, { el: "O", x: 1.2, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 3 }] }));
   const parts: { el: string; at: [number, number] }[][] = [
     [{ el: "O", at: [0, 0] }],
     [
@@ -187,7 +193,7 @@ async function searched(meanwhile?: (st: () => ReturnType<ReturnType<typeof crea
 describe("Sketchkit's conformer search as a step, on structures drawn", () => {
   beforeEach(() => {
     asked.length = 0;
-    Object.assign(worker, { taken: 0, noneOfMethanol: false, noneWithS: false, holds: false, stopped: [], open: "", openAs: {} });
+    Object.assign(worker, { taken: 0, noneOfMethanol: false, noneWithS: false, holds: false, stopped: [], open: "", openAs: {}, gives: null });
     letGo = null;
   });
 
@@ -277,6 +283,11 @@ describe("Sketchkit's conformer search as a step, on structures drawn", () => {
     expect(step.ran?.ok).toBe(true);
     expect(step.ran?.said).toMatch(/2 conformers of 2 compounds · structure 2 of 3 could not be made in 3D$/);
     expect(step.ran?.said).not.toMatch(/Invariant|expected match/);
+  });
+
+  it("names a molecule in 3D that lies in the set with the drawings, which it does not take", async () => {
+    const { step } = await searched(undefined, [], "methanol", false, "carbon monoxide");
+    expect(step.ran?.said).toMatch(/2 conformers of 2 compounds · structure 2 of 3 could not be made in 3D · 1 in 3D not taken beside drawings: carbon monoxide$/);
   });
 
   it("takes all the structures a large result set holds - on the page, then held off it - each held one made in 3D linked to no drawing: their ids are none of the page's", async () => {
@@ -636,5 +647,48 @@ describe("the stereo a structure leaves open, counted once each", () => {
     const { step, st } = await searched(undefined, [], "allene");
     const failed = st().sets.find((b) => b.made?.step === step.id && b.made.exit === "failed")!;
     expect((failed.members ?? []).map((m) => ("structure" in m ? m.record?.status : null))).toContainEqual({ failed: "1 axis not specified: put Stereoisomers before Conformers" });
+  });
+});
+
+describe("a structure drawn with its metal on one face of a ring, in the step", () => {
+  beforeEach(() => {
+    asked.length = 0;
+    Object.assign(worker, { taken: 0, noneOfMethanol: false, noneWithS: false, holds: false, stopped: [], open: "", openAs: {}, gives: null });
+  });
+
+  const drawnWithEdge = async (smiles: string) => withoutStereoOpen(await structureFromSmiles(smiles, styleOf(createWorkspaceDocument().getState().style))) as Model;
+  /** The step run on `m`, the plugin giving conformers with these hands: the hand of each it put in, and what is said. */
+  const run = async (m: Model, hands: (1 | -1)[]) => {
+    worker.gives = () => answerOf(m, hands.map((h, k) => frameOf(m, [h], k)));
+    const doc = createWorkspaceDocument();
+    doc.edit("draw", (d) => ({ ...d, model: m, nextId: 1000 }));
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const xs = m.atoms.map((a) => a.x);
+    const ys = m.atoms.map((a) => a.y);
+    const set = st().addSet({ x0: Math.min(...xs) - 3, y0: Math.min(...ys) - 3, x1: Math.max(...xs) + 3, y1: Math.max(...ys) + 3 });
+    const step = st().addStep("conformers", "sketchkit", 0, -80);
+    st().connect({ set }, step);
+    await st().runStep(step);
+    // (each conformer on the page, its atoms in the drawing's order: a star is no atom)
+    const heavy = m.atoms.flatMap((a, i) => (a.el === "*" ? [] : [i]));
+    const frames = st().molecules3d.flatMap((x) => [x.atoms.flatMap((a) => [a.x, a.y, a.z]), ...(x.frames ?? [])]);
+    const at = (xyz: readonly number[]) => m.atoms.flatMap((_, i) => (heavy.includes(i) ? xyz.slice(3 * heavy.indexOf(i), 3 * heavy.indexOf(i) + 3) : [0, 0, 0]));
+    return { ran: st().steps.find((s) => s.id === step)!.ran!, hands: frames.map((f) => handsIn(m, at(f))[0]) };
+  };
+
+  it("gives conformers with the face drawn alone, for both hands, and says so of one it cannot", async () => {
+    const one = await drawnWithEdge(pair("Fe", "@", "@@"));
+    for (const m of [one, mirrored(one)]) {
+      const { ran, hands } = await run(m, [-1, 1, -1]);
+      expect(ran.ok).toBe(true);
+      expect(hands).toEqual([1, 1, 1]);
+    }
+    const both = await drawnWithEdge(josiphos("@", "@"));
+    expect((await run(both, [-1, 1, -1])).hands).toEqual([1]);
+    const none = await run(both, [-1, -1]);
+    expect(none.hands).toEqual([]);
+    expect(none.ran.said).toMatch(/structure 1 of 1 could not be made in 3D$/);
   });
 });

@@ -19,11 +19,11 @@ export function createHoverSlice(set: SetState) {
       set((prev: EditorState) => {
         if (!id) return hovering(prev, null, null);
         // Suppress hover on the moving atom and bonds directly connected to it
-        // (a bond dragged: both its atoms, and their bonds)
+        // (a bond dragged: both its atoms, and their bonds; a projection's group: all of it)
         const movingId = prev.moveDrag.active ? prev.moveDrag.atomId : null;
         const withId = prev.moveDrag.active ? (prev.moveDrag.bond?.with ?? null) : null;
         if (movingId != null) {
-          const moves = (atom: number) => atom === movingId || atom === withId;
+          const moves = (atom: number) => atom === movingId || atom === withId || !!prev.moveDrag.carried?.ids.includes(atom);
           if (moves(id) && prev.model.atoms.some((a) => a.id === id)) return prev;
           const isMovingBond = prev.model.bonds.some(
             (b) => b.id === id && (moves(b.a) || moves(b.b)),
@@ -37,9 +37,9 @@ export function createHoverSlice(set: SetState) {
 
     clearHovered: () => set((prev: EditorState) => hovering(prev, null, null)),
 
-    setHoveredArrow: (id: number | null) =>
+    setHoveredArrow: (id: number | null, head: number | null = null) =>
       set((prev: EditorState) =>
-        prev.hoveredArrow === id ? prev : { ...prev, hoveredArrow: id },
+        prev.hoveredArrow === id && prev.hoveredHead === head ? prev : { ...prev, hoveredArrow: id, hoveredHead: head },
       ),
 
     setHoveredPlus: (id: number | null) =>

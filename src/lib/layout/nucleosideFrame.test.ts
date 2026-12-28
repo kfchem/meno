@@ -230,5 +230,5 @@ describe("a dinucleotide stacked", () => {
     expect(mol.dinucleotides).toHaveLength(1);
     const drawn = positions(layout2D(g));
     expect(stackedDinucleotides(mol, all(g.atoms.length), () => drawn)).toEqual([]);
-  });
+  }, measured(1_600));
 });

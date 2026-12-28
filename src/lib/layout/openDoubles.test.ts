@@ -40,6 +40,14 @@ describe("the double bonds a structure's text leaves open", () => {
     for (const s of ["C1=CCCCC1", "C=C(C)C", "CC=C(C)C", "CC(=N)N", "CC=C=CC", "C1=CC2=CC3=CC=C(N3)C=C4C=CC(=N4)C=C5C=CC(N5)=CC1=N2"]) expect(open(s), s).toEqual({ straight: [], either: [] });
   });
 
+  it("leaves as it is a sulfilimine's S=N, whose S - two groups and a lone pair - is no end of a cis or trans, with its S given and not, and a sulfonium ylide's S=C; an imine's C=N it opens", () => {
+    // (S-ethyl-S-phenyl-N-phenylsulfilimine)
+    for (const s of ["CC[S@](=Nc1ccccc1)c1ccccc1", "CCS(=Nc1ccccc1)c1ccccc1", "CC=S(C)CC"]) expect(open(s), s).toEqual({ straight: [], either: [] });
+    // (the imine of the same groups, and a sulfine written C=S+-O-, whose S has one group and is an end)
+    expect(open("CCC(=Nc1ccccc1)c1ccccc1").either).toHaveLength(1);
+    expect(open("CCC(=[S+][O-])c1ccccc1").either).toHaveLength(1);
+  });
+
   it("gives citral with no marks a wavy bond on its C2=C3 - C3 has two groups, unlike - and leaves its C6=C7, an end of two methyls, as it is", () => {
     const o = open("CC(C)=CCCC(C)=CC=O");
     expect(o.straight).toEqual([]);

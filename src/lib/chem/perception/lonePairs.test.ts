@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { electronsBonded, lonePairsAt, unpairedOf } from "./lonePairs";
+import { electronsBonded, lonePairsAt, pairedAsDrawn, unpairedOf } from "./lonePairs";
 import type { CountedAtom, CountedBond, Radical } from "./hydrogens";
 
 /**
@@ -109,5 +109,33 @@ describe("the known answers, counted over a structure", () => {
     const ring = (size: number) => Array.from({ length: size }, (_, k): [number, number, number] => [k, (k + 1) % size, 4]);
     expect(pairs(graph(["N", "C", "C", "C", "C", "C"], ring(6)))[0]).toBe(1);
     expect(pairs(graph(["NH1", "C", "C", "C", "C"], ring(5)))[0]).toBe(1);
+  });
+});
+
+describe("whether a carbene's two electrons are paired, by what the drawing says", () => {
+  const paired = (atoms: string[], bonds: [number, number, number][]) => pairedAsDrawn(0, ...graph(atoms, bonds));
+  it("are, beside an N, an O, a sulfide's S or a halogen with a lone pair to give", () => {
+    expect(paired(["CH0", "N", "N", "C", "C"], [[0, 1, 1], [0, 2, 1], [1, 3, 1], [2, 4, 1], [3, 4, 2]])).toBe(true); // an imidazol-2-ylidene
+    expect(paired(["CH0", "O", "C"], [[0, 1, 1], [0, 2, 1]])).toBe(true); // hydroxymethylcarbene
+    expect(paired(["CH0", "O"], [[0, 1, 2]])).toBe(true); // carbon monoxide, written C=O
+    expect(paired(["CH0", "S"], [[0, 1, 2]])).toBe(true); // carbon monosulfide
+    expect(paired(["CH1", "S", "C"], [[0, 1, 1], [1, 2, 1]])).toBe(true); // methylthiocarbene
+    expect(paired(["CH0", "Cl", "Cl"], [[0, 1, 1], [0, 2, 1]])).toBe(true); // dichlorocarbene
+    expect(paired(["CH0", "F", "F"], [[0, 1, 1], [0, 2, 1]])).toBe(true); // difluorocarbene
+  });
+  it("are not said to be, where nothing beside it decides: methylene, dimethylcarbene, an ammonium's N, a sulfone's S, a sulfoxide's", () => {
+    expect(paired(["CH2"], [])).toBe(false);
+    expect(paired(["CH0", "C", "C"], [[0, 1, 1], [0, 2, 1]])).toBe(false);
+    expect(paired(["CH1", "N+", "C", "C", "C"], [[0, 1, 1], [1, 2, 1], [1, 3, 1], [1, 4, 1]])).toBe(false);
+    expect(paired(["CH1", "S", "O", "O", "C"], [[0, 1, 1], [1, 2, 2], [1, 3, 2], [1, 4, 1]])).toBe(false);
+    expect(paired(["CH1", "S", "O", "C"], [[0, 1, 1], [1, 2, 2], [1, 3, 1]])).toBe(false);
+    // (an N further off gives it nothing: aminomethylcarbene's)
+    expect(paired(["CH1", "C", "N"], [[0, 1, 1], [1, 2, 1]])).toBe(false);
+  });
+  it("are, a silylene's and a germylene's whatever they carry; an oxygen atom's and a nitrene's are not", () => {
+    expect(paired(["SiH2"], [])).toBe(true);
+    expect(paired(["GeH0", "Cl", "Cl"], [[0, 1, 1], [0, 2, 1]])).toBe(true);
+    expect(paired(["OH0"], [])).toBe(false);
+    expect(paired(["NH1"], [])).toBe(false);
   });
 });

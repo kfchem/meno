@@ -4,18 +4,22 @@
  * - one frame of an XYZ file, chosen atom pairs measured, its own sticks
  * left out where asked, turned to a view chosen by atoms. The picture itself
  * is Meno's own, drawn in a browser by the app's code (page/entry.ts); none is
- * drawn here. A development script: its input may change.
+ * drawn here. Its input is a promised interface (docs/MANIFESTS.md), held to
+ * manifest-v1.schema.json.
  *
  * Atoms are numbered from 1, in the file's order; frames likewise.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { heldTo, manifestIn, type Path, type Schema } from "../manifest";
+import v1 from "./manifest-v1.schema.json";
 import * as THREE from "three";
 import { workspace3dOf, type Workspace3D } from "../../../src/lib/chem/workspaceStyle3d";
-import { DEFAULT_STYLE_3D_CHOICE } from "../../../src/lib/chem/style3d";
-import { PICTURE_DPIS, DEFAULT_APP_SETTINGS } from "../../../src/lib/settings/appSettings";
+import { DEFAULT_STYLE_3D_CHOICE, hiddenAtoms, look3dPreset, withLookSetting, withRole } from "../../../src/lib/chem/style3d";
+import { DEFAULT_APP_SETTINGS } from "../../../src/lib/settings/appSettings";
 import type { Carried3D, Turn3D } from "../../../src/ui/features/Workspace/store/types";
 import { principalTurn } from "../../../src/ui/features/Workspace/utils/align3d";
+import { numbersWith } from "../../../src/ui/features/Workspace/utils/atomNumbers";
 import { readStructures } from "../../../src/lib/io/structures";
 import { bondsByDistance } from "../../../src/utils/structureParsers";
 
@@ -31,6 +35,10 @@ export type Figure = {
   distances?: [number, number][];
   /** Pairs whose own stick is left out, so that only their dashed line shows (a bond forming or breaking: an XYZ file's bonds are found by distance). */
   noStick?: [number, number][];
+  /** The atoms marked with their number: those given, or (true) all. */
+  numbers?: boolean | number[];
+  /** How it is drawn: one of Meno's styles in 3D, by its id (lib/chem/style3d `LOOK_3D_PRESETS`); ball and stick where not given. */
+  style?: string;
   /** False leaves out the hydrogens on carbon (the picture is then smaller than the molecule); true, the default, shows every atom. */
   hydrogens?: boolean;
   /** The view: three atoms (their plane faces the eye, the first two lying left to right), or two (that pair lies left to right, the rest spread as far as it goes up and down); none, as Meno first shows the file opened (its principal axes). */
@@ -40,6 +48,9 @@ export type Figure = {
   /** Pixels to the inch, as Settings offers them for a copied picture (300, 600 or 1200); Settings' own where not given. */
   dpi?: number;
 };
+
+/** The manifest as it is written: its pictures, the folder they go to, and what holds for every one of them that does not say its own. */
+type Manifest = { version?: number; out: string; notes?: boolean; style?: string; figures: Figure[] };
 
 const fail = (f: { name: string }, what: string): never => {
   throw new Error(`figure "${f.name}": ${what}`);
@@ -106,9 +117,7 @@ export function turnByAtoms(places: ArrayLike<number>, atoms: readonly number[])
   return [q.x, q.y, q.z, q.w];
 }
 
-/** The keys a figure may have; any other is refused by name. */
-const FIGURE_KEYS = new Set(["name", "xyz", "frame", "distances", "noStick", "hydrogens", "view", "notes", "dpi"]);
-/** Keys the picture Meno draws cannot honour, and why. */
+/** Fields the picture Meno draws cannot honour, and why. */
 const REFUSED: Record<string, string> = {
   margin: "the picture is framed as Meno frames a copied picture, with its own small margin; it has no margin of a chosen size",
   box: "the picture is framed as Meno frames a copied picture, round what it draws; it has no frame of a chosen size",
@@ -117,32 +126,39 @@ const REFUSED: Record<string, string> = {
 /** One figure as the page is given it (page/entry.ts): the molecule as Meno carries it, its styles in 3D where they are not a new workspace's, the resolution, and whether its notes are left out. */
 export type StillInput = { name: string; molecule: Carried3D; docStyle3d?: Workspace3D; dpi: number; notes?: false };
 
-const isPairs = (v: unknown) => Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2);
-
-/** A figure as the manifest gives it, its keys and their kinds checked: an unknown key, or one Meno's picture cannot honour, is refused by name. */
-export function checkedFigure(raw: unknown, at: number): Figure {
-  const f = (raw ?? {}) as Record<string, unknown>;
-  const name = typeof f.name === "string" && f.name ? f.name : `number ${at + 1}`;
-  const said = { name };
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return fail(said, "is not an object");
-  if (typeof f.name !== "string" || !/^[^/\\]+$/.test(f.name) || f.name === "." || f.name === "..") return fail(said, "name: give a file name, without a folder");
-  for (const k of Object.keys(f)) {
-    if (k in REFUSED) fail(said, `${k} is not taken: ${REFUSED[k]}`);
-    if (!FIGURE_KEYS.has(k)) fail(said, `unknown key "${k}"`);
-  }
-  if (typeof f.xyz !== "string" || !f.xyz) fail(said, "xyz: give the path of an XYZ file");
-  if (f.frame !== undefined && typeof f.frame !== "number") fail(said, "frame: give a number");
-  if (f.distances !== undefined && !isPairs(f.distances)) fail(said, "distances: give pairs of atom numbers");
-  if (f.noStick !== undefined && !isPairs(f.noStick)) fail(said, "noStick: give pairs of atom numbers");
-  if (f.hydrogens !== undefined && typeof f.hydrogens !== "boolean") fail(said, "hydrogens: give true or false");
-  if (f.notes !== undefined && typeof f.notes !== "boolean") fail(said, "notes: give true or false");
-  if (f.view !== undefined && (!Array.isArray(f.view) || (f.view.length !== 2 && f.view.length !== 3))) fail(said, "view: give two atoms or three");
-  if (f.dpi !== undefined && !(PICTURE_DPIS as readonly unknown[]).includes(f.dpi)) fail(said, `dpi: give ${PICTURE_DPIS.join(", ")} - the resolutions Meno makes a picture at`);
-  return f as Figure;
+/** The part of the manifest a fault is in, as every refusal here names it: the figure, by its name where it has one. */
+function placeIn(manifest: unknown): (path: Path) => { said: string; length: number } {
+  return (path) => {
+    if (path[0] !== "figures" || typeof path[1] !== "number") return { said: "The manifest", length: 0 };
+    const name = (manifest as { figures: (Partial<Figure> | null)[] }).figures[path[1]]?.name;
+    return { said: typeof name === "string" && name ? `figure "${name}"` : `figure ${path[1] + 1}`, length: 2 };
+  };
 }
 
-/** One figure made ready for the page, from its XYZ file's `text`. An atom number out of range, or a frame, is an error that names the figure and the number. */
-export function stillInput(f: Figure, text: string): StillInput {
+/** The manifest held to its schema: a field it does not know, or one Meno's picture cannot honour, is refused by name. */
+export function checked(manifest: unknown): Manifest {
+  const where = placeIn(manifest);
+  const given = heldTo<Manifest>({ 1: v1 as Schema }, manifest, {
+    where,
+    refused: (words) => new Error(words),
+    said: (fault) => {
+      const field = String(fault.path[fault.path.length - 1]);
+      return fault.what === "unknown" && fault.path.length === 3 && field in REFUSED ? `${where(fault.path).said}: "${field}" is not taken: ${REFUSED[field]}.` : null;
+    },
+  });
+  const names = new Set<string>();
+  for (const f of given.figures) {
+    if (names.has(f.name)) fail(f, "the name is used twice");
+    names.add(f.name);
+  }
+  return given;
+}
+
+/**
+ * One figure made ready for the page, from its XYZ file's `text`. An atom number out of range, or a frame, is an error that names the
+ * figure and the number; `said` is told of what the picture will not show though it was asked for.
+ */
+export function stillInput(f: Figure, text: string, said: (line: string) => void = () => {}): StillInput {
   let read: ReturnType<typeof readStructures>;
   try {
     read = readStructures("xyz", `${f.xyz}`, text);
@@ -160,8 +176,8 @@ export function stillInput(f: Figure, text: string): StillInput {
   const pairs = (what: string, list: [number, number][] | undefined) => (list ?? []).map((p) => atomIndexes(f, what, p, n) as [number, number]);
   const shown = pairs("distances", f.distances);
   const lost = pairs("noStick", f.noStick);
-  if (f.view && f.view.length !== 2 && f.view.length !== 3) return fail(f, "view: give two atoms or three");
   const view = f.view ? atomIndexes(f, "view", f.view, n) : undefined;
+  const numbered = Array.isArray(f.numbers) ? atomIndexes(f, "numbers", f.numbers, n) : f.numbers ? null : [];
   const same = (p: number[], q: number[]) => (p[0] === q[0] && p[1] === q[1]) || (p[0] === q[1] && p[1] === q[0]);
   let turn: Turn3D | undefined;
   if (view) {
@@ -174,51 +190,53 @@ export function stillInput(f: Figure, text: string): StillInput {
     // (none asked for: as Meno first shows the file opened - along the principal axes of its atoms as the file first has them)
     turn = principalTurn(frames[0]);
   }
+  // (as an XYZ file's are, by distance - less the pairs asked to have no stick)
+  const bonds = bondsByDistance(atoms).filter((b) => !lost.some((p) => same(p, [b.a1, b.a2])));
+  const atomNumbers = numbersWith({ atoms }, numbered, true);
+  // (a new workspace's styles in 3D, but for the one asked for and its hydrogens on carbon where they are left out)
+  const style = look3dPreset(f.style).id;
+  const styled = withRole(DEFAULT_STYLE_3D_CHOICE, "primary", style);
+  const choice = f.hydrogens === false ? withLookSetting(styled, style, "hydrogens", "carbonHidden") : styled;
+  if (f.hydrogens === false) {
+    const hidden = hiddenAtoms({ atoms, bonds }, { ...look3dPreset(style).look, hydrogens: "carbonHidden" });
+    const lostOf = (list: readonly number[]) => list.filter((i) => hidden[i]).map((i) => i + 1);
+    for (const p of shown) if (lostOf(p).length) said(`figure "${f.name}": the distance of atoms ${p[0] + 1} and ${p[1] + 1} is not in the picture: "hydrogens": false leaves out atom ${lostOf(p).join(" and ")}.`);
+    if (lostOf(numbered ?? []).length) return fail(f, `numbers: "hydrogens": false leaves out atom ${lostOf(numbered!).join(", ")}, so the number has no atom to stand on`);
+  }
   const molecule: Carried3D = {
     atoms,
-    // (as an XYZ file's are, by distance - less the pairs asked to have no stick)
-    bonds: bondsByDistance(atoms).filter((b) => !lost.some((p) => same(p, [b.a1, b.a2]))),
+    bonds,
     bondOrders: "unknown",
     at: { x: 0, y: 0 },
     // (each pair Meno's own measurement of a distance: utils/measure3d)
     measures: shown.map((atoms, i) => ({ id: i + 1, atoms })),
+    ...(atomNumbers ? { atomNumbers } : {}),
     ...(turn ? { turn } : {}),
   };
   return {
     name: f.name,
     molecule,
-    // (a new workspace's styles in 3D, but for its hydrogens on carbon where they are left out)
-    ...(f.hydrogens === false ? { docStyle3d: workspace3dOf({ ...DEFAULT_STYLE_3D_CHOICE, looks: { balls: { hydrogens: "carbonHidden" } } }) } : {}),
+    ...(choice === DEFAULT_STYLE_3D_CHOICE ? {} : { docStyle3d: workspace3dOf(choice) }),
     dpi: f.dpi ?? DEFAULT_APP_SETTINGS.pictures.dpi,
     ...(f.notes === false ? { notes: false as const } : {}),
   };
 }
 
-/** The manifest at `path`, read strictly, each figure made ready for the page. An unknown key, or a file that cannot be read, is an error that names the figure. */
-export function readManifest(path: string): { out: string; figures: StillInput[] } {
+/** The manifest at `path`, read strictly, each figure made ready for the page. A mistake in it, or a file that cannot be read, is an error that names the figure. */
+export function readManifest(path: string, said: (line: string) => void = () => {}): { out: string; figures: StillInput[] } {
   const file = resolve(process.cwd(), path);
-  const manifest = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-  for (const k of Object.keys(manifest)) if (k !== "out" && k !== "figures" && k !== "notes") throw new Error(`the manifest: unknown key "${k}"`);
-  if (typeof manifest.out !== "string" || !manifest.out) throw new Error("the manifest: out: give the folder the pictures are written to");
-  if (!Array.isArray(manifest.figures)) throw new Error("the manifest: figures: give a list of figures");
-  if (manifest.notes !== undefined && typeof manifest.notes !== "boolean") throw new Error("the manifest: notes: give true or false");
+  const manifest = checked(manifestIn(file));
   const base = dirname(file);
-  const figures = manifest.figures.map((raw, i) => {
-    // (the manifest's `notes` is every figure's, unless the figure says its own)
-    const checked = checkedFigure(raw, i);
-    const f = manifest.notes === undefined || checked.notes !== undefined ? checked : { ...checked, notes: manifest.notes as boolean };
+  const figures = manifest.figures.map((own) => {
+    // (the manifest's `notes` and `style` are every figure's, unless the figure says its own)
+    const f = { ...(manifest.notes === undefined ? {} : { notes: manifest.notes }), ...(manifest.style === undefined ? {} : { style: manifest.style }), ...own };
     let text: string;
     try {
       text = readFileSync(resolve(base, f.xyz), "utf8");
     } catch {
-      return fail(f, `cannot read ${f.xyz}`);
+      return fail(f, `the file "${f.xyz}" cannot be read (is it missing?)`);
     }
-    return stillInput(f, text);
+    return stillInput(f, text, said);
   });
-  const names = new Set<string>();
-  for (const f of figures) {
-    if (names.has(f.name)) fail(f, "two figures have this name");
-    names.add(f.name);
-  }
   return { out: resolve(base, manifest.out), figures };
 }

@@ -1,23 +1,27 @@
 import { arrowBox, besidesBoxes, captionBox, type Box } from "./extent";
+import { labelBoxes, labelledPart } from "./labelBoxes";
+import { conversationRooms, cycleRooms, holds, nearestWithin, outOfRooms, touching } from "./conversationRooms";
+import { cardRect } from "../pageGl/conversationCard";
+import { wordsAsLaid } from "./arrowWords";
+export { labelBoxes, labelledPart, conversationRooms, outOfRooms };
 import type { Drawn, EditorState, Model } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
-import { buildTextLabels, labelHulls, labelSetOf } from "../../../../lib/chem/layout2d";
-import { chemistry } from "../../../../lib/chem/molecule";
-import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
+import { editorLayoutOptions } from "../layoutOptions";
 import { CARD_W } from "../workflow/look";
 import { cardHighOf } from "../workflow/kinds";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { ImportedScheme } from "../document";
 import { style3dOf } from "../style3dOf";
 import type { Style3D } from "../../../../lib/chem/style3d";
-import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, poseOf, rowAbout, rowAfter, seenBounds, solidOf } from "./molecule3d";
+import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, rowAbout, rowAfter, solidOf } from "./molecule3d";
 import { openedAsStack } from "./stacks";
 import { greatest } from "../../../../lib/chem/lists";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { firstTurn } from "./firstTurn";
-import { chipWide } from "../workflow/run";
-import { hasChip } from "../workflow/selectionSet";
-import { CHIP, PX } from "../workflow/look";
-import type { Molecule3D, Turn3D } from "../store/types";
+import { chipsRoom, seenFrame as seenBox, type ChipsAround } from "../workflow/selectionSet";
+import { drawnIn } from "./chipsPlace";
+import { PX } from "../workflow/look";
+import type { Molecule3D } from "../store/types";
 import type { ProcessedFileResult } from "./io";
 import { boxOf, takenOnPage } from "../chem/make3d";
 
@@ -57,6 +61,11 @@ export function freePlace(there: readonly Box[], foot: Box, at: Pt, step: number
   return { x: at.x, y: Math.min(...there.map((b) => b.y0)) - gap - foot.y1 - step / 2 };
 }
 
+/** As `freePlace`, for what comes onto the page by itself: clear of `there` and of the conversations' frames `rooms`, near `at` even where a frame reaches further than the search does. */
+export function freeOutside(there: readonly Box[], rooms: readonly Box[], foot: Box, at: Pt, step: number, gap = step, reach = 24): Pt {
+  return freePlace([...there, ...rooms], foot, outOfRooms(rooms, foot, at), step, gap, reach);
+}
+
 const NONE = new Set<number>();
 
 /**
@@ -65,8 +74,9 @@ const NONE = new Set<number>();
  * letters (`labelBoxes`, as they are drawn: an NHBoc or a PO3H2 reaches well
  * past its atom) - a workflow's sets and its steps' cards: a structure put
  * down in a set's frame would be taken as what the set holds
- * (workflow/entries), and one on a step's card would hide it - and the
- * frames of renders under way, where what they make will land.
+ * (workflow/entries), and one on a step's card would hide it - the circle
+ * of each catalytic cycle, and the frames of renders under way, where what
+ * they make will land.
  */
 /** How wide a molecule's mark of what it says about its data stands beside its top right corner, the gap counted in, and how high (NotesMark3D). */
 const NOTES_ROOM = (NOTES_MARK_GAP_PX + NOTES_MARK_PX) * PX;
@@ -77,38 +87,42 @@ const NOTES_HIGH = NOTES_MARK_PX * PX;
  * (`seen`, its atoms' bounds on the page): its frames chip under it, as
  * wide as it is (pageGl/liveChip), and the mark of its notes beside its top right corner (`notesOf`; what it was edited from). A place
  * found clear of its atoms alone was found over these: a TS's notes over
- * the chip of the molecule above it.
+ * the chip of the molecule above it. `around`: what it stands among - one superposed has the chips of them all, given with the first of
+ * them, where no drawing lies (workflow/selectionSet `chipsRoom`).
  */
-export function shownBeside(m: Molecule3D, seen: Box, style: Style3D): Box[] {
+export function shownBeside(m: Molecule3D, seen: Box, style: Style3D, around: ChipsAround = { molecules: [], frames: {}, turns: {}, drawn: () => false }): Box[] {
   const out: Box[] = [];
-  if (hasChip(m)) {
-    const half = Math.max(chipWide(m) / 2, (seen.x1 - seen.x0) / 2);
-    out.push({ x0: m.at.x - half, x1: m.at.x + half, y0: seen.y0 - CHIP, y1: seen.y0 });
-  }
+  const first = m.superposed && around.molecules.find((o) => o.superposed?.id === m.superposed!.id);
+  const chips = !first || first.id === m.id ? chipsRoom(m, seen, style, around) : null;
+  if (chips) out.push(chips);
   if (notesOf(m, solidOf(m, style), lookOf(m)).length || m.edited) out.push({ x0: seen.x1, x1: seen.x1 + NOTES_ROOM, y0: seen.y1 - NOTES_HIGH, y1: seen.y1 });
   return out;
 }
 
-/** A molecule in 3D's atoms' bounds on the page, turned as it is (`turn`), as a box. */
-function seenBox(m: Molecule3D, style: Style3D, turn?: Turn3D, frame?: number): Box {
-  const b = seenBounds(poseOf(m, solidOf(m, style), lookOf(m), turn, frame));
-  return { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY };
-}
+/** What the chips of `st`'s molecules in 3D stand among (`shownBeside`), its drawings' labels reaching as far as `labels`. */
+const chipsAround = (st: EditorState, labels: readonly Box[]): ChipsAround => ({ molecules: st.molecules3d, frames: st.frames3d, turns: st.turns3d, drawn: drawnIn(st.model, labels) });
+
+/** `st` without the cycles a thing may stand on (./conversationRooms `cycleRooms`): those round the point `at`, which the person put it at or where what it is made of lies; none given, all of them. */
+export const offCycles = (st: EditorState, at?: Pt): EditorState => ({ ...st, cycles: at ? st.cycles.filter((c) => cycleRooms({ cycles: [c] }, at).length) : [] });
 
 export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
   const out = besidesBoxes(
-    { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE },
+    { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selPushes: NONE },
     style,
   );
-  out.push(...labelBoxes(labelledPart(st.model), style));
+  const labels = labelBoxes(labelledPart(st.model), style);
+  out.push(...labels);
   // (and where renders under way will put what they make: render/renders)
   out.push(...(st.renderFrames ?? []));
+  // (a catalytic cycle whole: what comes by itself lies neither on its circle nor in it)
+  out.push(...cycleRooms(st));
   for (const b of st.sets ?? []) out.push({ x0: Math.min(b.x0, b.x1), y0: Math.min(b.y0, b.y1), x1: Math.max(b.x0, b.x1), y1: Math.max(b.y0, b.y1) });
   // (each as far as its card closed reaches, as workflow/parts measures them)
   for (const s of st.steps ?? []) out.push({ x0: s.x, y0: s.y - cardHighOf(s.kind), x1: s.x + CARD_W, y1: s.y });
   // (and what each molecule in 3D shows besides its atoms: its frames chip, its notes)
   const style3d = style3dOf(st);
-  for (const m of st.molecules3d) out.push(...shownBeside(m, seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]), style3d));
+  const around = chipsAround(st, labels);
+  for (const m of st.molecules3d) out.push(...shownBeside(m, seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]), style3d, around));
   return out;
 }
 
@@ -123,55 +137,20 @@ export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
  */
 export function takenBy3d(st: EditorState, style: DrawingStyle, drawings: readonly { atoms: readonly number[]; part: Model }[]): Box[] {
   const style3d = style3dOf(st);
+  const around = chipsAround(st, st.molecules3d.some((m) => m.superposed) ? labelBoxes(labelledPart(st.model), style) : []);
   const solids = st.molecules3d.flatMap((m) => {
     const seen = seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]);
-    return [seen, ...shownBeside(m, seen, style3d)];
+    return [seen, ...shownBeside(m, seen, style3d, around)];
   });
-  const rest = pageBoxes({ ...st, model: { atoms: [], bonds: [] }, arrows: [], pluses: [], molecules3d: [] }, style);
-  return [...takenOnPage(st, drawings.flatMap((d) => d.atoms), solids), ...drawings.map((d) => boxOf(d.part)), ...rest];
-}
-
-/**
- * How far a drawing's labels reach: about each atom that has one, as far as
- * the layout sets its letters - a reagent written over a reaction's arrow,
- * Pd(PPh3)4, reaches well past its atom.
- */
-export function labelBoxes(model: Model, style: DrawingStyle): Box[] {
-  const opts = editorLayoutOptions(style);
-  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const atoms = model.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.labelSide ? { labelSide: a.labelSide } : {}), ...(a.numberText ? { numberText: a.numberText } : {}) }));
-  const set = labelSetOf(opts);
-  return buildTextLabels(atoms, opts, layoutBonds(model.bonds, index)).flatMap((t) => {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const hull of labelHulls(t, opts.fontPx, set, false)) {
-      for (const q of hull) {
-        x0 = Math.min(x0, t.x + q.x);
-        y0 = Math.min(y0, t.y + q.y);
-        x1 = Math.max(x1, t.x + q.x);
-        y1 = Math.max(y1, t.y + q.y);
-      }
-    }
-    return x0 <= x1 ? [{ x0, y0, x1, y1 }] : [];
-  });
-}
-
-/**
- * The part of a drawing whose labels can reach past half a bond: its atoms
- * that may carry one - all but plain carbons - and those bonded to them,
- * which decide where its letters go. A carbon written bare is no further
- * than half a bond round its atom, which every atom is given anyway; so a
- * thousand records of a stack are not all set out in letters to be
- * measured, only their labels' atoms.
- */
-export function labelledPart(model: Model): Model {
-  const labelled = new Set(model.atoms.filter((a) => a.el !== "C" || a.charge || a.isotope || a.radical || a.hCount != null).map((a) => a.id));
-  if (!labelled.size) return { atoms: [], bonds: [] };
-  const near = new Set(labelled);
-  for (const b of model.bonds) {
-    if (labelled.has(b.a)) near.add(b.b);
-    if (labelled.has(b.b)) near.add(b.a);
-  }
-  return { atoms: model.atoms.filter((a) => near.has(a.id)), bonds: model.bonds.filter((b) => near.has(b.a) && near.has(b.b)) };
+  // (words over an arrow in the lines they lie in by it, the arrows counted already)
+  const captions = wordsAsLaid(st, editorLayoutOptions(style));
+  const own = drawings.map((d) => boxOf(d.part));
+  // (nor a cycle one of these drawings stands on or in: what is made of it stands beside it there)
+  const cycles = st.cycles.filter((c) => !own.some((b) => touching(cycleRooms({ cycles: [c] }), b, { x: 0, y: 0 })));
+  const rest = pageBoxes({ ...st, captions, model: { atoms: [], bonds: [] }, arrows: [], pluses: [], molecules3d: [], cycles }, style);
+  // (and the conversations' frames, but one the drawing itself lies in)
+  const rooms = conversationRooms(st).filter((r) => !own.some((b) => touching([r], b, { x: 0, y: 0 })));
+  return [...takenOnPage(st, drawings.flatMap((d) => d.atoms), solids), ...own, ...rest, ...rooms];
 }
 
 /**
@@ -212,9 +191,7 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
     take(b.x0, b.y0, b.x1, b.y1);
   }
   for (const a of scheme.arrows ?? []) {
-    const hx = (a.length / 2) * Math.abs(Math.cos(a.angle));
-    const hy = (a.length / 2) * Math.abs(Math.sin(a.angle));
-    take(a.x - hx - pad, a.y - hy - pad, a.x + hx + pad, a.y + hy + pad);
+    for (const p of arrowReach(a)) take(p.x - pad, p.y - pad, p.x + pad, p.y + pad);
   }
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
@@ -237,6 +214,30 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
+/** What is in the way of a thing the person asks for at a point: all there is, but slides, shapes and catalytic cycles - or, `off` given, the cycles round that point alone - which a thing may be put on. */
+export const standing = (st: EditorState, style: DrawingStyle, off?: Pt): Box[] => pageBoxes(offCycles({ ...st, slides: [], shapes: [] }, off), style);
+
+/**
+ * Where a thing whose box is `foot` goes that the person themselves puts at
+ * `at` in a conversation's frame - one that holds each of `by`, the points
+ * they put it by: there exactly, where the whole of it lies in the frame,
+ * off its card, and touches nothing `there`; else moved the least that does
+ * so, `gap` clear of what is there and of another conversation's frame. In
+ * two frames laid over each other, in both. Null, where no frame holds them
+ * all, or it has no room: then the thing goes outside. The frame stays as
+ * it is (docs/CONVERSATIONS.md, *The frame is its scope*).
+ */
+export function roomInFrame(st: Pick<EditorState, "conversations">, foot: Box, at: Pt, by: readonly Pt[], there: () => readonly Box[], gap = NOMINAL_BOND_LENGTH): Pt | null {
+  const frames = conversationRooms(st);
+  const own = frames.filter((f) => by.every((p) => holds(f, p)));
+  if (!own.length) return null;
+  const area = own.reduce((u, f) => ({ x0: Math.max(u.x0, f.x0), y0: Math.max(u.y0, f.y0), x1: Math.min(u.x1, f.x1), y1: Math.min(u.y1, f.y1) }));
+  const cards = own.flatMap((f) => cardRect(f) ?? []);
+  const taken = [...there(), ...frames.filter((f) => !own.includes(f))];
+  const whole = at.x + foot.x0 >= area.x0 && at.x + foot.x1 <= area.x1 && at.y + foot.y0 >= area.y0 && at.y + foot.y1 <= area.y1;
+  return whole && !touching([...cards, ...taken], foot, at) ? at : nearestWithin(area, cards, taken, gap, foot, at);
+}
+
 /**
  * Where a drawing asked for at `at` goes on `st`'s page (its own box `foot`
  * about the point it is put at, half a bond round its atoms already): the
@@ -246,29 +247,65 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
  * frame is put down (conversationsSlice `freeFrame`). A conversation's
  * frame is taken whole, `at` inside it or not: never inside one, nor half -
  * what lies inside it is what it may send, and goes in only by the
- * chemist's own drag; so are a set's frame, steps' cards and renders under
- * way. A slide is not, nor a shape - a rectangle or an ellipse drawn round
- * things or under them: only what stands on or in them is taken, and a
- * drawing asked for there is put there, as anything on the page is
- * (docs/PRESENTING.md).
+ * chemist's own hand: a drag, or asked for in it by points of the chemist's
+ * own that all lie in it too - where they have the pointer, or the words the
+ * drawing is made of (`by`; `roomInFrame`). So are a set's
+ * frame, steps' cards and renders under way. A slide is not, nor a shape - a rectangle or an ellipse drawn round
+ * things or under them - nor a catalytic cycle's circle: only what stands on
+ * or in them is taken, and a drawing asked for there is put there, as
+ * anything on the page is (docs/PRESENTING.md).
  */
-export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt {
-  const frames = (st.conversations ?? []).filter((c) => !c.wholePage).map((c) => ({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }));
-  const there = [...pageBoxes({ ...st, slides: [], shapes: [] }, style), ...frames];
-  const touches = (b: Box) => b.x0 < at.x + foot.x1 && at.x + foot.x0 < b.x1 && b.y0 < at.y + foot.y1 && at.y + foot.y0 < b.y1;
-  if (!there.some(touches)) return at;
-  return freePlace(there, foot, at, NOMINAL_BOND_LENGTH);
+export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, by: readonly Pt[] = []): Pt {
+  const there = standing(st, style);
+  const inside = by.length ? roomInFrame(st, foot, at, by, () => there) : null;
+  if (inside) return inside;
+  const rooms = conversationRooms(st);
+  if (!touching([...there, ...rooms], foot, at)) return at;
+  return freeOutside(there, rooms, foot, at, NOMINAL_BOND_LENGTH);
+}
+
+/**
+ * Where a thing goes that the person pastes or drops at `at` - a drawing, a
+ * file's, pictures, words, PDFs - with a box `foot` of its own: just there,
+ * over what is there too. In a conversation's frame, where that would lay it
+ * past a side of the frame or over its card: as one typed there goes
+ * (`freeRoomFor`), in the frame where there is room, else outside. Beside a
+ * frame, where it would reach into it: likewise, clear of the frame.
+ * `bare`: its box where it is found room, where `foot` is that of a row moved
+ * along off what lies there already. `by`: where the pointer is, for a thing
+ * carried in by another point of it than the one it is put at.
+ */
+export function pointedPlace(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, bare = foot, by = at): Pt {
+  const rooms = conversationRooms(st);
+  if (rooms.some((f) => holds(f, by))) {
+    const there = roomInFrame(st, foot, at, [by], () => []);
+    if (there?.x === at.x && there.y === at.y) return at;
+  } else if (!touching(rooms, foot, at)) return at;
+  return freeRoomFor(st, bare, at, style, [by]);
+}
+
+/** The room `drawn` takes about `at`, its molecules in 3D with it, each as it will first be seen. */
+export function pointedFoot(st: EditorState, drawn: Drawn, at: Pt, style: DrawingStyle): Box {
+  const solids = (drawn.molecules3d ?? []).map((m) => seenBox(m as Molecule3D, style3dOf(st), m.turn ?? firstTurn(m), m.frame));
+  const flat = drawnFoot(drawn, at, style);
+  return solids.reduce((u, b) => ({ x0: Math.min(u.x0, b.x0 - at.x), y0: Math.min(u.y0, b.y0 - at.y), x1: Math.max(u.x1, b.x1 - at.x), y1: Math.max(u.y1, b.y1 - at.y) }), flat);
 }
 
 /**
  * Where what a file brings goes, opened onto `st`'s page near `at` - the
  * middle of the view: in free space (`freePlace`), clear of all there is
- * (`pageBoxes`) by a bond's length. `scheme` places its arrow, "+" signs
- * and molecules in 3D about the middle of its atoms.
+ * (`pageBoxes`) by a bond's length, and out of every conversation's frame,
+ * `at` inside it or not. `scheme` places its arrow, "+" signs and molecules
+ * in 3D about the middle of its atoms. `dropped`: `at` is where the person
+ * let the files go, or pasted them, not the view's middle - a frame round
+ * it is the one they put them in, where that has room for the whole of it
+ * (`roomInFrame`), and so is a catalytic cycle.
  */
-export function placeOpened(st: EditorState, result: ProcessedFileResult, scheme: ImportedScheme, at: Pt, drawingStyle: DrawingStyle): Pt & { beyond: boolean } {
+export function placeOpened(st: EditorState, result: ProcessedFileResult, scheme: ImportedScheme, at: Pt, drawingStyle: DrawingStyle, dropped = false): Pt & { beyond: boolean } {
   const reach = 24;
-  const place = freePlace(pageBoxes(st, drawingStyle), footOf(result, scheme, drawingStyle, style3dOf(st)), at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH, reach);
+  const there = pageBoxes(dropped ? offCycles(st, at) : st, drawingStyle);
+  const foot = footOf(result, scheme, drawingStyle, style3dOf(st));
+  const place = (dropped ? roomInFrame(st, foot, at, [at], () => there) : null) ?? freeOutside(there, conversationRooms(st), foot, at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH, reach);
   // (put past the edge of all there is, out of the view, perhaps: the view is to go to it)
   const beyond = Math.max(Math.abs(place.x - at.x), Math.abs(place.y - at.y)) > reach * NOMINAL_BOND_LENGTH;
   return { ...place, beyond };

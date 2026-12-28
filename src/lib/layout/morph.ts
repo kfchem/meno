@@ -5,11 +5,13 @@
  * what its records move by as one is let go of and the next comes. Two
  * drawings of one constitution are matched atom for atom (scaffold.ts
  * `coreMatches`); analogues on the largest core they share (`commonAtoms`),
- * where it is most of them; of the ways a symmetric structure matches, the
- * one that moves its atoms least. Two that share too little are not
- * matched.
+ * where it is most of them: of those as large, the one the fewest bonds
+ * break and form by (`changesOf`), then the one that moves its atoms least,
+ * as of the ways a symmetric structure matches. Two that share too little
+ * are not matched.
  */
 import { bareGraph, coreMatches, graphText } from "./scaffold";
+import { alikeFar, coreGrown } from "./coreGrown";
 import type { LayoutInput } from "./perceive";
 import * as ownMath from "../ownMath";
 
@@ -128,50 +130,210 @@ export function morphAt(f: Fit, was: Point, now: Point, t: number): Point {
   return { x: mid.x + cos * u - sin * v + left.x * (1 - t), y: mid.y + sin * u + cos * v + left.y * (1 - t) };
 }
 
-/** The most atoms other than hydrogens a drawing may have for its common core with another to be looked for. */
+/** The most atoms other than hydrogens a drawing may have for its common core with another to be looked for on the thread the drawing runs on; and in a worker, where one of so many takes half a second. */
 export const CORE_MOST_ATOMS = 120;
+export const CORE_MOST_ATOMS_OFF = 500;
 /** How much of the smaller drawing - its atoms other than hydrogens - a common core must hold for the two to be gone over by it. */
 export const CORE_LEAST_SHARE = 0.6;
 /** The most steps a search for a common core takes, unless told otherwise: the largest found by then is taken. */
 export const CORE_MOST_STEPS = 20000;
 
+/** For how many steps of the search one core is grown before it, by how far the two drawings are alike about each atom - so none where it has few, as for a file of many records -, and how many of the largest are grown again by how they then lie. */
+const GROWN_EACH = 1000;
+const GROWN_AGAIN = 8;
+
+/** A drawing's bonds in their aromatic form, by atom pair, and each atom's neighbours; hydrogens left out. */
+function heavyGraph(d: MatchDrawing) {
+  const g = bareGraph(input(d), [...d.atoms.keys()]);
+  const order = new Map<number, number>();
+  const near: number[][] = d.atoms.map(() => []);
+  const bonds: { a: number; b: number }[] = [];
+  for (const b of g.bonds) {
+    if (d.atoms[b.a].el === "H" || d.atoms[b.b].el === "H") continue;
+    order.set(b.a * d.atoms.length + b.b, b.order);
+    order.set(b.b * d.atoms.length + b.a, b.order);
+    near[b.a].push(b.b);
+    near[b.b].push(b.a);
+    bonds.push(b);
+  }
+  return { bond: (p: number, q: number) => order.get(p * d.atoms.length + q), near, bonds };
+}
+
+/**
+ * What a match changes, the first number first: the bonds broken and made; the hydrogens its atoms lose and gain; by how much else what is
+ * bonded to its atoms differs; and how strong the bonds broken and made are.
+ */
+export type Changes = readonly [bonds: number, hydrogens: number, about: number, strong: number];
+
+/** Which of two matches changes less: below 0, the first. */
+export const lessChanged = (a: Changes, b: Changes): number => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3];
+
+/**
+ * What a match of two drawings changes (`of`: which atom of `from` each atom of `to` is, -1 for none). The bonds broken and made are those
+ * of the one, with an atom both have, that the other has not between the same two atoms. A hydrogen is told by the bonds an atom has
+ * without it, so a diene keeps the CH2 of its ends where a dienophile adds to it. What else is about an atom: the elements it is bonded
+ * to, and by what order. And of the bonds broken and made, one between two carbons is stronger than another, the more so at an atom of a
+ * double bond or of an aromatic ring: such a bond parts last. Hydrogens drawn are left out.
+ */
+export function changesOf(from: MatchDrawing, to: MatchDrawing): (of: readonly number[]) => Changes {
+  const [A, B] = [heavyGraph(to), heavyGraph(from)];
+  // (each atom's bonds: how many of each element and order, and what they add up to as they are drawn)
+  const around = (d: MatchDrawing, g: typeof A) => {
+    const all = g.near.map((near, i) => {
+      const kinds = new Map<string, number>();
+      for (const k of near) {
+        const kind = `${d.atoms[k].el} ${g.bond(i, k)}`;
+        kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+      }
+      return { kinds, sum: 0, single: true };
+    });
+    for (const b of d.bonds) {
+      if (d.atoms[b.a].el === "H" || d.atoms[b.b].el === "H") continue;
+      for (const i of [b.a, b.b]) {
+        all[i].sum += b.order;
+        if (b.order > 1) all[i].single = false;
+      }
+    }
+    return all;
+  };
+  const [inA, inB] = [around(to, A), around(from, B)];
+  return (of) => {
+    const back = new Array<number>(from.atoms.length).fill(-1);
+    let [bonds, hydrogens, about, strong] = [0, 0, 0, 0];
+    of.forEach((j, i) => {
+      if (j < 0) return;
+      back[j] = i;
+      if (to.atoms[i].el === "H") return;
+      const [p, q] = [inA[i], inB[j]];
+      for (const [kind, n] of p.kinds) about += Math.abs(n - (q.kinds.get(kind) ?? 0));
+      for (const [kind, n] of q.kinds) if (!p.kinds.has(kind)) about += n;
+      hydrogens += Math.abs(p.sum - q.sum);
+    });
+    const count = (d: MatchDrawing, mine: typeof A, its: typeof inA, theirs: typeof A, map: readonly number[]) => {
+      for (const b of mine.bonds) {
+        const [p, q] = [map[b.a], map[b.b]];
+        if ((p < 0 && q < 0) || (p >= 0 && q >= 0 && theirs.bond(p, q) !== undefined)) continue;
+        bonds++;
+        if (d.atoms[b.a].el === "C" && d.atoms[b.b].el === "C") strong += its[b.a].single && its[b.b].single ? 1 : 2;
+      }
+    };
+    count(to, A, inA, B, of);
+    count(from, B, inB, A, back);
+    return [bonds, hydrogens, about, strong];
+  };
+}
+
+/**
+ * The largest cores two drawings share of those grown from their pairs of atoms alike the farthest (./coreGrown), each pair not in one
+ * grown before; and these again, laid on each other as the first has them, so that a ring that lies as well either way about lies as it
+ * is drawn.
+ */
+function coresGrown(from: MatchDrawing, to: MatchDrawing, A: ReturnType<typeof heavyGraph>, B: ReturnType<typeof heavyGraph>, most: number, taken?: ReadonlySet<number>): number[][] {
+  if (!most) return [];
+  const kind = (a: MatchAtom) => (a.el === "H" ? null : `${a.el} ${a.charge ?? 0} ${a.label ?? ""}`);
+  const alike = alikeFar(A, B, to.atoms.map((a, i) => (taken?.has(i) ? null : kind(a))), from.atoms.map(kind));
+  const had = new Set<number>();
+  let out: number[][] = [];
+  let tried = 0;
+  for (const [i, j] of alike.pairs) {
+    if (had.has(i * from.atoms.length + j)) continue;
+    if (tried++ >= most) break;
+    const w = coreGrown(A, B, alike, [i, j]);
+    w.forEach((k, l) => k >= 0 && had.add(l * from.atoms.length + k));
+    const more = out.length ? sizeOf(w) - sizeOf(out[0]) : 1;
+    if (more > 0) out = [w];
+    else if (!more) out.push(w);
+  }
+  for (const w of out.slice(0, GROWN_AGAIN)) {
+    const pairs = w.flatMap((j, i) => (j >= 0 ? [[i, j] as const] : []));
+    const f = fitOnto(
+      pairs.map(([i]) => to.atoms[i]),
+      pairs.map(([, j]) => from.atoms[j]),
+    );
+    const at = to.atoms.map((a) => fitted(f, a));
+    const off = (i: number, j: number) => ownMath.sq(at[i].x - from.atoms[j].x) + ownMath.sq(at[i].y - from.atoms[j].y);
+    // (from the pair that lies nearest of those alike the farthest)
+    const seed = pairs.reduce((x, y) => ((alike.far(...y) - alike.far(...x) || off(...x) - off(...y)) > 0 ? y : x));
+    const again = coreGrown(A, B, alike, seed, off);
+    if (sizeOf(again) === sizeOf(w)) out.push(again);
+    else if (sizeOf(again) > sizeOf(w)) out = [again];
+  }
+  return out;
+}
+
 /**
  * Which atom of `from` each atom of `to` is, where the two share a core - analogues, a group changed or added - or -1 for
- * an atom outside it. The core is the largest part the two have in common found within `steps` steps (searched as
+ * an atom outside it. The core is the largest part the two have in common found within `steps` steps, or at once by how far
+ * around them their atoms are alike (`coresGrown`: in a large molecule, whose ways to begin are too many to try; searched as
  * McGregor's backtracking does, from each pair of atoms alike, one atom at a time along the bonds, a branch given up as
  * soon as it cannot outgrow the largest found): connected; its atoms alike - element, charge and label - and every bond
  * between them in one bonded alike in the other (each in its aromatic form), and no bond in one where the other has none.
- * Hydrogens drawn are never in it. Of the ways a symmetric core lies, the one that moves its atoms least, as `sameAtoms`.
+ * Hydrogens drawn are never in it. Of the cores as large, and the ways each lies, the one that changes least (`change`: of the core
+ * alone, or of the match it is taken on to); of those alike in that, the one that moves its atoms least, as `sameAtoms`.
  * Null where the core holds less than `CORE_LEAST_SHARE` of the smaller drawing's atoms, fewer than two, or either has
- * more than `CORE_MOST_ATOMS`.
+ * more than `most` atoms (`CORE_MOST_ATOMS`).
  */
-export function commonAtoms(from: MatchDrawing, to: MatchDrawing, steps = CORE_MOST_STEPS): number[] | null {
-  const heavy = (d: MatchDrawing) => d.atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
-  const ha = heavy(to);
-  const hb = heavy(from);
-  if (Math.max(ha.length, hb.length) > CORE_MOST_ATOMS) return null;
-  const least = Math.max(2, Math.ceil(CORE_LEAST_SHARE * Math.min(ha.length, hb.length)));
-  // (each drawing's bonds in their aromatic form, by atom pair; and each atom's neighbours, hydrogens left out)
-  const graph = (d: MatchDrawing) => {
-    const g = bareGraph(input(d), [...d.atoms.keys()]);
-    const order = new Map<number, number>();
-    const near: number[][] = d.atoms.map(() => []);
-    for (const b of g.bonds) {
-      if (d.atoms[b.a].el === "H" || d.atoms[b.b].el === "H") continue;
-      order.set(b.a * d.atoms.length + b.b, b.order);
-      order.set(b.b * d.atoms.length + b.a, b.order);
-      near[b.a].push(b.b);
-      near[b.b].push(b.a);
-    }
-    return { bond: (p: number, q: number) => order.get(p * d.atoms.length + q), near };
+export function commonAtoms(from: MatchDrawing, to: MatchDrawing, steps = CORE_MOST_STEPS, change: (of: readonly number[]) => Changes = changesOf(from, to), most = CORE_MOST_ATOMS): number[] | null {
+  const [ha, hb] = [heavyOf(to), heavyOf(from)];
+  const ways = coreWays(from, to, { steps, most, least: Math.max(2, Math.ceil(CORE_LEAST_SHARE * Math.min(ha.length, hb.length))) });
+  if (!ways.length) return null;
+  // (of the ways the core lies, those that change least; of these: the one that lies best on the other, turned onto it, with what is outside it nearest what
+  //  is outside the other's - so a group on one side of a ring goes to the group on that side - and of those alike, the
+  //  one that moves its atoms least, their middles laid on each other, as a ring turns the least it can)
+  const n = sizeOf(ways[0]);
+  const outside = (w: readonly number[]) => {
+    const taken = new Set(w);
+    return hb.filter((j) => !taken.has(j));
   };
-  const A = graph(to);
-  const B = graph(from);
+  const changes = ways.map(change);
+  const leastChanged = changes.reduce((a, b) => (lessChanged(b, a) < 0 ? b : a));
+  const those = ways.filter((_, k) => lessChanged(changes[k], leastChanged) === 0);
+  let pick = those[0];
+  let fewest = [Infinity, Infinity];
+  for (const w of those) {
+    const pairs = w.flatMap((j, i) => (j >= 0 ? [[i, j] as const] : []));
+    if (pairs.length !== n) continue;
+    const f = fitOnto(
+      pairs.map(([i]) => to.atoms[i]),
+      pairs.map(([, j]) => from.atoms[j]),
+    );
+    const theirs = outside(w);
+    let lies = f.off;
+    for (const i of ha) {
+      if (w[i] >= 0 || !theirs.length) continue;
+      const p = fitted(f, to.atoms[i]);
+      lies += Math.min(...theirs.map((j) => ownMath.sq(from.atoms[j].x - p.x) + ownMath.sq(from.atoms[j].y - p.y)));
+    }
+    const p = { x: pairs.reduce((s, [i]) => s + to.atoms[i].x, 0) / n, y: pairs.reduce((s, [i]) => s + to.atoms[i].y, 0) / n };
+    const q = { x: pairs.reduce((s, [, j]) => s + from.atoms[j].x, 0) / n, y: pairs.reduce((s, [, j]) => s + from.atoms[j].y, 0) / n };
+    let off = 0;
+    for (const [i, j] of pairs) off += ownMath.sq(to.atoms[i].x - p.x - (from.atoms[j].x - q.x)) + ownMath.sq(to.atoms[i].y - p.y - (from.atoms[j].y - q.y));
+    if (lies < fewest[0] - 1e-6 || (lies < fewest[0] + 1e-6 && off < fewest[1] - 1e-9)) {
+      fewest = [Math.min(lies, fewest[0]), off];
+      pick = w;
+    }
+  }
+  return pick;
+}
+
+/** The atoms of a drawing other than hydrogens, by their places; and how many atoms a match has. */
+const heavyOf = (d: MatchDrawing): number[] => d.atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
+const sizeOf = (of: readonly number[]): number => of.reduce((n, j) => n + (j >= 0 ? 1 : 0), 0);
+
+/**
+ * The ways the largest core two drawings share lies (`commonAtoms`: what a core is, `steps` and `most`), each as which atom of `from`
+ * each atom of `to` is; none, where it holds fewer than `least` atoms. `taken`: atoms of `to` that are no part of it, being others' already.
+ */
+export function coreWays(from: MatchDrawing, to: MatchDrawing, { steps = CORE_MOST_STEPS, most = CORE_MOST_ATOMS, least = 1, taken }: { steps?: number; most?: number; least?: number; taken?: ReadonlySet<number> } = {}): number[][] {
+  const [ha, hb] = [heavyOf(to).filter((i) => !taken?.has(i)), heavyOf(from)];
+  if (Math.max(ha.length, hb.length) > most) return [];
+  const A = heavyGraph(to);
+  const B = heavyGraph(from);
   const alike = (i: number, j: number) =>
     to.atoms[i].el === from.atoms[j].el && (to.atoms[i].charge ?? 0) === (from.atoms[j].charge ?? 0) && (to.atoms[i].label ?? "") === (from.atoms[j].label ?? "");
   const map = new Array<number>(to.atoms.length).fill(-1);
   const back = new Array<number>(from.atoms.length).fill(-1);
-  const out = new Array<boolean>(to.atoms.length).fill(false);
+  const out = to.atoms.map((_, i) => !!taken?.has(i));
   const mapped: number[] = [];
   // (how many of each element are free on each side - neither in the core nor left out: how many more could join at most)
   const elements = [...new Set([...ha.map((i) => to.atoms[i].el), ...hb.map((j) => from.atoms[j].el)])];
@@ -212,7 +374,9 @@ export function commonAtoms(from: MatchDrawing, to: MatchDrawing, steps = CORE_M
     for (const x of B.near[v]) if (back[x] >= 0) bonds--;
     return bonds === 0;
   };
-  let best = 0;
+  // (what is grown at once, by how far the two are alike about each atom: the largest is what the search has to outgrow)
+  const grown = coresGrown(from, to, A, B, Math.floor(steps / GROWN_EACH), taken);
+  let best = grown.length ? sizeOf(grown[0]) : 0;
   let ways: number[][] = [];
   let left = steps;
   const tried = new Array<number>(from.atoms.length).fill(-1);
@@ -262,41 +426,12 @@ export function commonAtoms(from: MatchDrawing, to: MatchDrawing, steps = CORE_M
     out[s] = true;
     freeA[ka[s]]--;
   }
-  if (best < least) return null;
-  // (of the ways the core lies: the one that lies best on the other, turned onto it, with what is outside it nearest what
-  //  is outside the other's - so a group on one side of a ring goes to the group on that side - and of those alike, the
-  //  one that moves its atoms least, their middles laid on each other, as a ring turns the least it can)
-  const n = best;
-  const outside = (w: readonly number[]) => {
-    const taken = new Set(w);
-    return hb.filter((j) => !taken.has(j));
-  };
-  let pick = ways[0];
-  let fewest = [Infinity, Infinity];
-  for (const w of ways) {
-    const pairs = w.flatMap((j, i) => (j >= 0 ? [[i, j] as const] : []));
-    if (pairs.length !== n) continue;
-    const f = fitOnto(
-      pairs.map(([i]) => to.atoms[i]),
-      pairs.map(([, j]) => from.atoms[j]),
-    );
-    const theirs = outside(w);
-    let lies = f.off;
-    for (const i of ha) {
-      if (w[i] >= 0 || !theirs.length) continue;
-      const p = fitted(f, to.atoms[i]);
-      lies += Math.min(...theirs.map((j) => ownMath.sq(from.atoms[j].x - p.x) + ownMath.sq(from.atoms[j].y - p.y)));
-    }
-    const p = { x: pairs.reduce((s, [i]) => s + to.atoms[i].x, 0) / n, y: pairs.reduce((s, [i]) => s + to.atoms[i].y, 0) / n };
-    const q = { x: pairs.reduce((s, [, j]) => s + from.atoms[j].x, 0) / n, y: pairs.reduce((s, [, j]) => s + from.atoms[j].y, 0) / n };
-    let off = 0;
-    for (const [i, j] of pairs) off += ownMath.sq(to.atoms[i].x - p.x - (from.atoms[j].x - q.x)) + ownMath.sq(to.atoms[i].y - p.y - (from.atoms[j].y - q.y));
-    if (lies < fewest[0] - 1e-6 || (lies < fewest[0] + 1e-6 && off < fewest[1] - 1e-9)) {
-      fewest = [Math.min(lies, fewest[0]), off];
-      pick = w;
-    }
+  // (all the ways it lies have been seen where the search came to its end, short of the most it keeps)
+  if (left <= 0 || !ways.length || ways.length >= MATCH_MOST_WAYS) {
+    const known = new Set(ways.map((w) => w.join(" ")));
+    ways.push(...grown.filter((w) => sizeOf(w) === best && !known.has(w.join(" "))));
   }
-  return pick;
+  return best < least ? [] : ways;
 }
 
 /** Where `fitted` came from: the point a fit takes to `q`. */
@@ -310,8 +445,8 @@ export function unfitted(f: Fit, q: Point): Point {
 
 /**
  * Which atom of `from` each atom of `to` is: atom for atom where the two are one constitution (`sameAtoms`), else on the
- * core they share (`commonAtoms`, within `steps`; -1 for an atom outside it). Null where they share too little.
+ * core they share (`commonAtoms`, within `steps`, `change` and `most` as it takes them; -1 for an atom outside it). Null where they share too little.
  */
-export function matchedAtoms(from: MatchDrawing, to: MatchDrawing, steps = CORE_MOST_STEPS): number[] | null {
-  return sameAtoms(from, to) ?? commonAtoms(from, to, steps);
+export function matchedAtoms(from: MatchDrawing, to: MatchDrawing, steps = CORE_MOST_STEPS, change?: (of: readonly number[]) => Changes, most?: number): number[] | null {
+  return sameAtoms(from, to) ?? commonAtoms(from, to, steps, change, most);
 }

@@ -165,7 +165,8 @@ function viewOf(p: readonly V3[], ring: readonly Pt[]): Fit | null {
  * engine draws a cage the way textbooks do, and its own drawings of the larger cages are further from any true view than a flat drawing of
  * some is, so "a view of the solid" tells neither from the other. Each view, and its mirror in the page, is laid on the drawn places by the best
  * turn, scale and shift (`MOST_MISS`; another that fits nearly as well and reads otherwise leaves it unread, `MARGIN`). Near and far by a
- * mark only: a bold ring bond (`bold`, pairs of indices) is the nearer edge (Brecher 2006, ST-3.1, ST-3.3). With no mark it is unread: the
+ * mark only: a bold ring bond (`bold`, pairs of indices) is the nearer edge (Brecher 2006, ST-3.1, ST-3.3), and a bond drawn broken where
+ * another crosses it (`behind`: the broken one, then the one in front) is the farther of the two there. All that say must say the same. With no mark it is unread: the
  * convention of ST-3.1 is for ring systems in general, bridged ones among them, but Meno does not apply it to a bridged system or a cage yet,
  * since which of its rings is the mostly-horizontal one is not always clear - so the words ask for the near bonds drawn bold.
  */
@@ -173,6 +174,7 @@ export function recogniseByViews(
   places: readonly Pt[],
   views: readonly (readonly { x: number; y: number; z: number }[])[],
   bold: readonly (readonly [number, number])[] = [],
+  behind: readonly Behind[] = [],
 ): Recognised {
   if (places.length < 4) return { kind: "flat" };
   const all: Fit[] = [];
@@ -196,14 +198,33 @@ export function recogniseByViews(
   };
   const other = all.find((f) => f.miss <= MOST_MISS && !sameShape(centred(f), z, tol));
   if (other && other.miss < MARGIN * Math.max(best.miss, 1e-6)) return { kind: "unread", why: NOT_ONE_SHAPE };
-  if (!bold.length) return { kind: "unread", why: NOT_MARKED };
+  if (!bold.length && !behind.length) return { kind: "unread", why: NOT_MARKED };
   const unit = Math.max(1e-9, ...z.map(Math.abs));
-  const says = bold.map(([i, j]) => {
-    const sum = z[i] + z[j];
-    return Math.abs(sum) < 0.2 * unit ? 0 : Math.sign(sum);
-  });
+  const clear = (d: number) => (Math.abs(d) < 0.2 * unit ? 0 : Math.sign(d));
+  const says = [
+    ...bold.map(([i, j]) => clear(z[i] + z[j])),
+    // (how much nearer the bond in front is than the broken one, where the two cross on the page; nothing where they do not cross)
+    ...behind.map(({ back: [i, j], front: [k, l] }) => {
+      const at = crossingOf(places[i], places[j], places[k], places[l]);
+      return at ? clear(z[k] + (z[l] - z[k]) * at.u - (z[i] + (z[j] - z[i]) * at.t)) : 0;
+    }),
+  ];
   if (!says.every((v) => v !== 0 && v === says[0])) return { kind: "unread", why: NOT_MARKED };
   return { kind: "depth", z: z.map((v) => says[0] * v), by: "mark" };
+}
+
+/** Two bonds of a ring system that cross in its drawing, by their atoms' indices: `back` drawn broken there, `front` whole. */
+export type Behind = { back: readonly [number, number]; front: readonly [number, number] };
+
+/** How far along each of two lines, `p` to `q` and `r` to `s`, they cross, as a part of its length; null where they do not. */
+function crossingOf(p: Pt, q: Pt, r: Pt, s: Pt): { t: number; u: number } | null {
+  const d = { x: q.x - p.x, y: q.y - p.y };
+  const e = { x: s.x - r.x, y: s.y - r.y };
+  const den = cross2(d, e);
+  if (Math.abs(den) < 1e-12) return null;
+  const from = { x: r.x - p.x, y: r.y - p.y };
+  const [t, u] = [cross2(from, e) / den, cross2(from, d) / den];
+  return t > 0 && t < 1 && u > 0 && u < 1 ? { t, u } : null;
 }
 
 /** The best turn, scale and shift of the chair as drawn (each way round, from each atom, in either textbook form) onto the drawn places: its fit, with the depth it gives (sign not yet chosen), in the drawing's units. */

@@ -1,9 +1,16 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { pdfBounds } from "../../../../lib/pdf/layout";
 import { addMolecule3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
+import { DEFAULT_STYLE_CHOICE, MENO, styleOf } from "../../../../lib/chem/style";
+import { ARROW_PAST_WORDS, wordsSet } from "../../../../lib/chem/captions";
+import { arrowLines, headLines } from "../../../../lib/chem/arrowBranches";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { editorLayoutOptions } from "../layoutOptions";
+import { arrowsAsLaid, wordsAsLaid } from "../utils/arrowWords";
 import { cleanUp } from "../chem/cleanUp";
+import { smilesDrawing } from "../chem/fromSmiles";
 import { forgetIndex, indexPdf, labelsRead } from "../utils/compoundIndex";
 import type { Frame } from "../workflow/entries";
 import { CARD_H, CARD_W } from "../workflow/look";
@@ -30,7 +37,20 @@ const WATER = {
 const withCard = (f: Frame): Frame => ({ ...f, x1: f.x1 + pagePx(CARD.w) + pagePx(CARD.pad) });
 
 /** A frame about a point, `r` each way, its card to the right of it. */
+const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+/** How far an arrow drawn out for `text` over it reaches either way of its middle, with nothing beside it. */
+const outFor = (text: string) => wordsSet({ text, x: 0, y: 0 }, opts, labelSetOf(opts)).halfW + ARROW_PAST_WORDS * opts.fontPx;
+const twoPlaces = (v: number) => Math.round(v * 100) / 100;
 const about = (p: { x: number; y: number }, r = 0.5): Frame => withCard({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
+
+/** What a name that is no text is answered. */
+const NO_TEXT = 'That is not a name Meno gives. Name a thing as list names it: {"id": "structure:12"}';
+
+/** What a name that is written as no name is answered: the person's sentence, then for the model the reference's own reason and a call that works. */
+const notAName = (bad: string) => {
+  const { problem } = readRef(bad) as { problem: string };
+  return `That is not a name Meno gives. ${problem.charAt(0).toUpperCase()}${problem.slice(1)}: {"id": "structure:12"}`;
+};
 
 /**
  * A page of each kind of thing, each well apart: methanol drawn at the
@@ -170,17 +190,19 @@ describe("what a conversation sees: what lies inside its frame", () => {
     // (the benzene and the step, outside; the logs, nowhere; a molecule that is not there at all - all alike)
     for (const id of ["structure:10", `step:${step}`, "text:2", "text:3", "molecule:77"]) expect(call({ tool: "read", args: { id } })).toEqual({ ok: false, why: NO_SUCH });
     // (a name it cannot read, or a tool there is none of: said so, its name cut)
-    expect(call({ tool: "read", args: { id: "../files" } })).toEqual({ ok: false, why: '"../files" names no kind: a reference is written kind:name, as atom:12 or bond:31' });
+    expect(call({ tool: "read", args: { id: "../files" } })).toEqual({ ok: false, why: 'That is not a name Meno gives. "../files" names no kind: a reference is written kind:name, as atom:12 or bond:31: {"id": "structure:12"}' });
     expect(call({ tool: "run", args: { id: `step:${step}` } })).toEqual({ ok: false, why: 'There is no tool called "run"' });
     expect((call({ tool: "x".repeat(500) }) as { why: string }).why.length).toBeLessThan(80);
   });
 
   it("gives an arrow's form, where it lies and its own words alone, and of a step its options and whether it is done - never its run's line", () => {
     const { doc, call, card } = page();
-    // (an arrow with nothing at its tail nor past its point: a plain reaction arrow, its one head at its end)
+    // (an arrow with nothing at its tail nor past its point: a plain reaction arrow, its one head at its end; it lies where it is seen, drawn out for its words)
+    const reach = outFor("NaH, THF");
+    expect(reach).toBeGreaterThan(1.5);
     expect(call({ tool: "read", args: { id: "arrow:1" } }, { frame: about({ x: 150, y: 0 }) })).toEqual({
       ok: true,
-      value: { ref: "arrow:1", kind: "reaction arrow", heads: "at the end", tail: { x: 148.5, y: 0 }, point: { x: 151.5, y: 0 }, words: [{ ref: "caption:1", text: "NaH, THF" }], atTail: [], pastPoint: [] },
+      value: { ref: "arrow:1", kind: "reaction arrow", heads: "at the end", tail: { x: twoPlaces(150 - reach), y: 0 }, point: { x: twoPlaces(150 + reach), y: 0 }, words: [{ ref: "caption:1", text: "NaH, THF" }], atTail: [], pastPoint: [] },
     });
     // (a step whose run's line holds a folder's path and a program's words: neither given)
     doc.edit("ran", (d) => ({ ...d, steps: d.steps!.map((s) => (s.id === card.id ? { ...s, options: { window: 3 }, ran: { at: 1, ok: false, said: "Could not start /Users/someone/Library/Application Support/meno/jobs/x1/wavecalc", input: "" } } : s)) }));
@@ -204,6 +226,59 @@ describe("what a conversation sees: what lies inside its frame", () => {
     });
     expect(JSON.stringify(read)).not.toContain("/Users");
     expect(JSON.stringify(listOf(call({ tool: "list" }, { page: true })))).not.toContain("/Users");
+  });
+
+  it("says where an arrow with several heads and words over an arrow lie as they are seen: each point as it is drawn out, words by the middle of their lines", () => {
+    const { doc, call } = page();
+    const text = "Pd(PPh3)4, K2CO3, dioxane, 100 °C";
+    const words = (id: number) => (call({ tool: "read", args: { id: `caption:${id}` } }, { page: true }) as { value: { x: number; y: number } }).value;
+    doc.edit("words", (d) => ({ ...d, captions: d.captions!.map((c) => (c.id === 1 ? { ...c, text } : c)) }));
+    const laid = wordsAsLaid(doc.getState(), opts).find((c) => c.id === 1)!;
+    expect(laid.y).not.toBeCloseTo(1, 1);
+    expect(words(1)).toMatchObject({ x: twoPlaces(laid.x), y: twoPlaces(laid.y) });
+    expect(words(3)).toMatchObject({ x: 170, y: 0 });
+    // (its two heads, words by the lower one's own line)
+    const split = { id: 1, x: 150, y: 0, angle: 0, length: 6, branches: [{ leaves: 0.3, corners: [{ along: 0.3, across: -6 }], to: { along: 1, across: -6 } }] };
+    const low = headLines(split).map((l) => l.line)[2];
+    doc.edit("heads", (d) => ({ ...d, arrows: d.arrows.map((a) => (a.id === 1 ? split : a)), captions: d.captions!.map((c) => (c.id === 1 ? { ...c, text: "HNO3, H2SO4, 0 °C", x: low.x, y: low.y - 1 } : c)) }));
+    const drawn = arrowLines(arrowsAsLaid(doc.getState(), opts).find((a) => a.id === 1)!);
+    const read = (call({ tool: "read", args: { id: "arrow:1" } }, { page: true }) as { value: { tail: object; branches: { point: { x: number; y: number } }[] } }).value;
+    const ends = [drawn.line, ...drawn.branches].map((l) => l[l.length - 1]);
+    expect(Math.max(...ends.map((p) => p.x))).toBeGreaterThan(153.1);
+    expect(read.branches.map((b) => b.point).sort((p, q) => q.y - p.y)).toEqual(ends.map((p) => ({ x: twoPlaces(p.x), y: twoPlaces(p.y) + 0 })));
+    expect(read.tail).toEqual({ x: twoPlaces(drawn.line[0].x), y: twoPlaces(drawn.line[0].y) });
+  });
+
+  it("says of a step whose run was stopped that it was, not that it failed - and whose results stand under it, as its card does", () => {
+    const { doc, call, card } = page();
+    vi.useFakeTimers({ now: new Date(2026, 0, 12, 15, 0) });
+    try {
+      const at = (h: number, m: number) => new Date(2026, 0, 12, h, m).getTime();
+      const before = { at: at(14, 2), ok: true, said: "3 kept", input: "", kind: "energy-window" };
+      const own = doc.getState().sets!.filter((b) => b.made?.step === card.id);
+      /** What list and read say of the step, its last run as `ran`; its first exit's set holding a structure, or nothing. */
+      const saidOf = (ran: object, holding: boolean, frame?: Parameters<typeof call>[1]) => {
+        doc.edit("ran", (d) => ({
+          ...d,
+          steps: d.steps!.map((s) => (s.id === card.id ? { ...s, ran: { at: at(14, 40), ok: false, said: "Stopped after 0:31", input: "", kind: "energy-window", ...ran }, runs: [before] } : s)) as never,
+          sets: d.sets!.map((b) => (b.id === own[0].id ? { ...b, members: holding ? [{ structure: [1] }] : [] } : b)) as never,
+        }));
+        const read = call({ tool: "read", args: { id: `step:${card.id}` } }, frame ?? { page: true }) as { value: { ran: string; results?: string } };
+        const line = listOf(call({ tool: "list" }, frame ?? { page: true })).things.find((t) => t.id === `step:${card.id}`)!.line;
+        return [read.value.ran, read.value.results, line.split(" · ").slice(2).join(" · ")];
+      };
+      const stopped = { stopped: true, nothing: true };
+      expect(saidOf(stopped, true)).toEqual(["stopped", "results from 14:02", "stopped · results from 14:02"]);
+      // (nothing under it, or what it gave itself before it was stopped)
+      expect(saidOf(stopped, false)).toEqual(["stopped", undefined, "stopped"]);
+      expect(saidOf({ stopped: true }, true)).toEqual(["stopped", undefined, "stopped"]);
+      expect(saidOf({ nothing: true }, true)).toEqual(["failed", "results from 14:02", "failed · results from 14:02"]);
+      expect(saidOf({ ok: true, said: "3 kept" }, true)).toEqual(["done", undefined, "done"]);
+      // (the sets of its exits outside the frame: nothing said of what they hold)
+      expect(saidOf(stopped, true, { frame: about({ x: 303.9, y: -1.4 }, 4) })).toEqual(["stopped", undefined, "stopped"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gives a set's rows in scope alone, by name - never those its frame reaches past the conversation's", () => {
@@ -264,12 +339,13 @@ describe("what a conversation sees: what lies inside its frame", () => {
     expect(call({ tool: "read", args: { id: `molecule:${big}` } })).toMatchObject({ ok: true, value: { atoms: `${ATOMS_MOST + 1} atoms, more than are given (${ATOMS_MOST})` } });
   });
 
-  it("names things as references do, and reads a name as a reference: why it names nothing, in the reference's words", () => {
+  it("names things as references do, and reads a name as a reference: why it names nothing, in the reference's words for the model", () => {
     expect(nameRead("molecule:3")).toEqual({ kind: "molecule", id: 3 });
     expect(nameRead("structure:7")).toEqual({ kind: "structure", id: 7 });
-    for (const bad of ["molecule:", "molecule:-1", "molecule:1.5", "molecule:01", "Molecule:1", "molecule:1 "]) expect(nameRead(bad)).toEqual({ why: (readRef(bad) as { problem: string }).problem });
+    for (const bad of ["molecule:", "molecule:-1", "molecule:1.5", "molecule:01", "Molecule:1", "molecule:1 "]) expect(nameRead(bad)).toEqual({ why: notAName(bad) });
     // (a part of a drawing, not a thing; a kind the page has none of - said as any thing not there)
-    for (const part of ["atom:3", "atom:3/h", "bond:7", "ring:1-2-3", `pdf:${"b".repeat(64)}/1/0,0,10,10`, 3, null]) expect(nameRead(part)).toEqual({ why: NOT_A_THING });
+    for (const part of ["atom:3", "atom:3/h", "bond:7", "ring:1-2-3", `pdf:${"b".repeat(64)}/1/0,0,10,10`]) expect(nameRead(part)).toEqual({ why: NOT_A_THING });
+    for (const none of [3, null, undefined]) expect(nameRead(none)).toEqual({ why: NO_TEXT });
     expect(nameRead("file:1")).toBeNull();
     const { doc, scope } = page();
     expect(inScope(doc.getState(), scope).structure).toEqual([1]);
@@ -326,6 +402,19 @@ const meaning = (a: ReturnType<typeof callTool>) => {
 describe("a structure read: what is drawn and how Meno reads it, each part by its lasting name", () => {
   afterEach(() => forgetIndex("b".repeat(64)));
 
+  it("gives a repeat unit in brackets with its atoms and count: no SMILES and why for a letter, the whole chain's for a number, each atom mapped once", () => {
+    const { store, read } = pentenol();
+    type Unit = { smiles: string; noSmiles?: string; mappedSmiles: string; repeatUnits?: { atoms: string[]; count: string }[] };
+    const said = () => (read("structure:1") as unknown as { value: Unit }).value;
+    const plain = said();
+    expect([plain.noSmiles, plain.repeatUnits]).toEqual([undefined, undefined]);
+    const unit = store.getState().bracketUnit([4, 5])!;
+    expect(said()).toMatchObject({ smiles: "", noSmiles: "how many times its repeat unit comes is not stated", repeatUnits: [{ atoms: ["atom:4", "atom:5"], count: "n" }], mappedSmiles: plain.mappedSmiles });
+    store.getState().updateUnit(unit, { count: "2" });
+    expect(said()).toMatchObject({ smiles: "C[C@@H](O)/C=C/C=C/C", repeatUnits: [{ atoms: ["atom:4", "atom:5"], count: "2" }], mappedSmiles: plain.mappedSmiles });
+    expect(said().noSmiles).toBeUndefined();
+  });
+
   it("gives R at the wedge's centre, E at the double bond, the wedge's narrow end, and the SMILES with its atoms in the order written", () => {
     const { read } = pentenol();
     // (named by any of its atoms: answered by its own name, its lowest atom's)
@@ -355,11 +444,29 @@ describe("a structure read: what is drawn and how Meno reads it, each part by it
     });
   });
 
+  it("says how the groups at a metal of six stand, in its menu's line, and at no other atom", async () => {
+    const said = async (plain: boolean) => {
+      const m = await smilesDrawing("[Co@OH1+3]123456.[NH2]1CC[NH2]2.[NH2]3CC[NH2]4.[NH2]5CC[NH2]6", MENO);
+      // (as put down, one hand by its wedges; and with them taken off, neither)
+      const model = plain ? { atoms: m.atoms.map(({ config: _c, ...x }) => x), bonds: m.bonds.map(({ config: _c, narrow: _n, ...x }) => ({ ...x, stereo: "none" as const })) } : { atoms: m.atoms, bonds: m.bonds };
+      const doc = createWorkspaceDocument();
+      doc.reset({ ...doc.getState(), model, nextId: 1000 });
+      const { x, y } = model.atoms[0];
+      const { value } = callTool(doc.getState(), { frame: about({ x, y }, 40) }, { tool: "read", args: { id: `structure:${model.atoms[0].id}` } }) as unknown as { value: { smiles: string; atoms: { arrangement?: string }[] } };
+      return [value.smiles.match(/^\[[^\]]*\]/)![0], value.atoms.map((x) => x.arrangement).filter(Boolean)];
+    };
+    expect(await said(false)).toEqual(["[Co@OH27+3]", ["Octahedron"]]);
+    expect(await said(true)).toEqual(["[Co+3]", ["Octahedron; mirror image not stated"]]);
+  });
+
   it("says what the SMILES does not write, by name: a centre drawn in an AND group", () => {
     const { doc, read } = pentenol();
     doc.edit("and", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 1 ? { ...a, stereoGroup: { kind: "and" as const, n: 1 } } : a)) } }));
     const { value } = read("structure:1") as { ok: true; value: Read & { smiles: string; notInSmiles?: string[] } };
     expect([value.smiles, value.atoms.find((a) => a.ref === "atom:1"), value.notInSmiles]).toEqual(["CC(O)/C=C/C", expect.objectContaining({ rs: "R", stereoGroup: "and1" }), ["atom:1"]]);
+    // (and the list of what the frame holds, its SMILES alone, says that there is some)
+    const { things } = listOf(callTool(doc.getState(), { frame: about({ x: 0, y: 0 }, 20) }, { tool: "list" }));
+    expect(things.map((t) => t.line)).toEqual(["a structure drawn: CC(O)/C=C/C · stereo drawn, not written here"]);
   });
 
   it("keeps each name on the same atom and bond after a move, a Clean-up and an undo", async () => {
@@ -385,9 +492,9 @@ describe("a structure read: what is drawn and how Meno reads it, each part by it
     for (const id of ["structure:1", "structure:6"]) expect(read(id, elsewhere)).toEqual({ ok: false, why: NO_SUCH });
     // (an atom on no structure: the same words)
     expect(read("structure:99")).toEqual({ ok: false, why: NO_SUCH });
-    for (const bad of ["structure:x", "structure:", "structure 1", "", "Structure:1"]) expect(read(bad)).toEqual({ ok: false, why: (readRef(bad) as { problem: string }).problem });
+    for (const bad of ["structure:x", "structure:", "structure 1", "", "Structure:1"]) expect(read(bad)).toEqual({ ok: false, why: notAName(bad) });
     expect(read("atom:1")).toEqual({ ok: false, why: NOT_A_THING });
-    expect(read(7)).toEqual({ ok: false, why: NOT_A_THING });
+    expect(read(7)).toEqual({ ok: false, why: NO_TEXT });
   });
 
   it("gives a PDF's compounds as Meno holds them, each by number with regions of its page by name - and how much of the PDF they are from", async () => {

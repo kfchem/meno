@@ -23,12 +23,14 @@ vi.mock("../../../../lib/chem/identity", async (actual) => {
 });
 
 const asked: string[] = [];
+let fails = false;
 /** A worker that answers after the task at hand, as the real one does, by the actual library - not counted as on the thread. */
 class LaterWorker {
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
   postMessage(m: { id: number; input: IdentityInput; kind?: string }) {
     asked.push(m.kind ?? "identity");
+    if (fails) return void setTimeout(() => this.onmessage?.({ data: { id: m.id, ok: false, error: "no answer" } } as MessageEvent), 0);
     void (async () => {
       const lib = await vi.importActual<typeof import("../../../../lib/chem/identity")>("../../../../lib/chem/identity");
       const { cageLabelled } = await import("./cageLabelled");
@@ -46,6 +48,7 @@ const withWorker = () => {
 };
 afterEach(() => {
   delete (globalThis as { Worker?: unknown }).Worker;
+  fails = false;
   forgetIdentities();
 });
 const answered = () => new Promise((done) => setTimeout(done, 50));
@@ -85,6 +88,24 @@ describe("the menu asks identity off the drawing thread (found in review)", () =
     expect(asked).toContain("cage labels");
     await answered();
     expect(offered(smiles)).toEqual(["C3", "C6"]);
+    expect(onThread.identities).toBe(0);
+  }, measured(1_000));
+
+  it("a large cage's bridgeheads stay offered where no answer came: that is no word that the CIP labels none", async () => {
+    withWorker();
+    fails = true;
+    // (cocaine and quinine, their bridgeheads drawn: known as stereocentres)
+    const cages: [string, string[]][] = [
+      ["CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC", ["C2", "C5"]],
+      ["COC1=CC2=C(C=CN=C2C=C1)[C@H]([C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)O", ["C13", "C15"]],
+    ];
+    for (const [smiles, bridgeheads] of cages) {
+      const before = offered(smiles);
+      expect(before).toEqual(expect.arrayContaining(bridgeheads));
+      await answered();
+      expect(asked).toContain("cage labels");
+      expect(offered(smiles)).toEqual(before);
+    }
     expect(onThread.identities).toBe(0);
   }, measured(1_000));
 });

@@ -9,6 +9,8 @@ vi.mock("../lib/pyEnv", () => ({
   },
   pyEnvReady: async () => false,
   removePyEnv: async () => undefined,
+  stopSetUp: async () => undefined,
+  SetUpStopped: class extends Error {},
 }));
 
 const { addPlugin, addedReaders, useReaders } = await import("../lib/calc/workers");

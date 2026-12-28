@@ -1,8 +1,9 @@
 /**
  * Conversations on the page, as edits to the document (conversation/types):
  * one put down, changed, taken away - each a step of the page's history -
- * and what is said and sent added to one, which is no step of it: undo
- * does not take back what was said, nor what was sent (`amend`).
+ * and what is said and sent added to one, and what it may do switched,
+ * which are no step of it: undo takes back neither what was said and sent,
+ * nor what the person lets it do (`amend`).
  */
 import type { WorkspaceDocument } from "../document";
 import { framedForCard } from "../pageGl/conversationCard";
@@ -21,6 +22,18 @@ export function addConversation(doc: WorkspaceDocument, frame: { x0: number; y0:
   const id = doc.nextConversationId ?? 1;
   const made: Conversation = { id, x0, y0, x1, y1, ...(wholePage ? { wholePage: true as const } : {}), rights: { ...NEW_RIGHTS }, said: [], sent: [] };
   return { ...doc, conversations: [...(doc.conversations ?? []), made], nextConversationId: id + 1 };
+}
+
+/** `doc` with rows of what was said in the conversation `id` each another instead, as `instead` gives it: a reading held back refused, an answer that went marked as sent. */
+export function saidInstead(doc: WorkspaceDocument, id: number, instead: ReadonlyMap<Said, Said>): WorkspaceDocument {
+  if (!instead.size || !doc.conversations?.some((c) => c.id === id)) return doc;
+  return { ...doc, conversations: doc.conversations.map((c) => (c.id === id ? { ...c, said: c.said.map((x) => instead.get(x) ?? x) } : c)) };
+}
+
+/** `doc` with `entry` taken out of the send log of the conversation `id`: a request that never left after all. */
+export function notSent(doc: WorkspaceDocument, id: number, entry: Sent): WorkspaceDocument {
+  if (!doc.conversations?.some((c) => c.id === id && c.sent.includes(entry))) return doc;
+  return { ...doc, conversations: doc.conversations.map((c) => (c.id === id ? { ...c, sent: c.sent.filter((x) => x !== entry) } : c)) };
 }
 
 /** What may be changed of a conversation: its frame (made as large as its card needs), whether it sees the whole page, its rights, its connection (null: none). */
@@ -42,13 +55,19 @@ export function updateConversation(doc: WorkspaceDocument, id: number, patch: Co
     ...(connection ? { connection } : {}),
     rights: { ...was.rights, ...patch.rights },
   };
-  return { ...doc, conversations: doc.conversations!.map((c, i) => (i === at ? next : c)) };
+  // (a switch set to what it is, a frame let go of where it was: nothing to save, and no step)
+  const same = (["x0", "y0", "x1", "y1", "wholePage", "connection"] as const).every((k) => next[k] === was[k]) && next.rights.read === was.rights.read && next.rights.propose === was.rights.propose;
+  return same ? doc : { ...doc, conversations: doc.conversations!.map((c, i) => (i === at ? next : c)) };
 }
 
 export function removeConversations(doc: WorkspaceDocument, ids: Iterable<number>): WorkspaceDocument {
   const gone = new Set(ids);
   if (!doc.conversations?.some((c) => gone.has(c.id))) return doc;
-  return { ...doc, conversations: doc.conversations.filter((c) => !gone.has(c.id)) };
+  // (a step's questions, or a set's, handed to one of them: to none, so that no other is taken for it)
+  const freed = <T extends { handed?: number }>(all: readonly T[]): T[] => all.map((s) => (s.handed != null && gone.has(s.handed) ? ((({ handed: _h, ...rest }) => rest)(s) as T) : s));
+  const sets = doc.sets?.some((b) => b.handed != null && gone.has(b.handed)) ? { sets: freed(doc.sets) } : {};
+  const steps = doc.steps?.some((s) => s.handed != null && gone.has(s.handed)) ? { steps: freed(doc.steps) } : {};
+  return { ...doc, ...sets, ...steps, conversations: doc.conversations.filter((c) => !gone.has(c.id)) };
 }
 
 /** `doc` with what was said and sent added to the conversation `id`, where it is. */

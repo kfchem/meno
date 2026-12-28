@@ -55,10 +55,6 @@ export type ChemRequests = {
   from_smiles: { args: { smiles: string }; result: { molblock: string; configuration?: IsomerConfiguration } };
   /** What the toolkit makes of a SMILES, as facts - whether it reads, whether it parses at all, the problems its own check finds. Kept in the contract; Meno asks it nothing now, its own reader saying why a SMILES is not read (lib/chem/smilesWhy). */
   smiles_read: { args: { smiles: string }; result: SmilesFacts };
-  /** Hydrogens, valence, aromaticity and stereo labels, per atom and bond. */
-  analyse: { args: { molblock: string }; result: Analysis };
-  /** What the toolkit makes of each structure drawn, its parts as MOL blocks, as facts (`StructureFacts`) for Meno's *Check structures* to decide on. */
-  structure_facts: { args: { structures: { molblocks: string[] }[] }; result: { structures: StructureFacts[] } };
   /**
    * Every element of a structure that could be stereogenic, as the toolkit
    * perceives it - its parts' atoms and bonds in their order, one after
@@ -99,7 +95,7 @@ export type ChemRequests = {
    */
   configurations: { args: { molblocks: string[] }; result: { molecules: Configured[] } };
   /**
-   * Conformers of a structure, made in 3D (ETKDG, then MMFF94): of each
+   * Conformers of a structure, made in 3D (embedded, then minimised by a force field): of each
    * stereoisomer `isomers` names - its configuration of what the drawing
    * leaves open, which Meno chose (Workspace/chem/openStereo) - or, none
    * named, of the structure as drawn; a molecule with metals held as `holds`
@@ -118,9 +114,12 @@ export type ChemRequests = {
      * from its wedges (chem/menoIsomers `axesSent`: a biaryl's, an
      * allene's), each stereoisomer's alike - the only ones the plugin
      * holds, none of its toolkit's own reading of a wedge; none sent where
-     * it states none.
+     * it states none. `free`: the share of its tries, 0 to 1, free of any
+     * rule of the plugin's own that keeps a torsion from a form it can have,
+     * an amide's cis say. No one asking says it: the client itself puts it in
+     * every search of a plugin whose role takes it (lib/plugins/searchFree).
      */
-    args: { molblock: string; isomers?: IsomerConfiguration[]; axes?: ConfiguredAxis[]; count?: number; draw?: number; holds?: MetalHolds; options?: OptionValues };
+    args: { molblock: string; isomers?: IsomerConfiguration[]; axes?: ConfiguredAxis[]; count?: number; draw?: number; free?: number; holds?: MetalHolds; options?: OptionValues };
     result: { isomers: Omit<Conformers, "chosen">[] };
   };
   /**
@@ -133,7 +132,8 @@ export type ChemRequests = {
   /**
    * A molecule in 3D whose file gives no bond orders given them from a
    * SMILES of the same molecule: its
-   * atoms in their order, its bonds' orders and charges the SMILES's.
+   * atoms in their order, its bonds' orders and charges the SMILES's. Meno
+   * no longer asks it: lib/chem/ordersFromSmiles.
    */
   orders_from_smiles: { args: { molblock: string; smiles: string }; result: { molblock: string } };
   /**
@@ -141,7 +141,7 @@ export type ChemRequests = {
    * it (docs/PDF.md, *Stage 5*): see `PictureRead`.
    */
   read_picture: { args: { picture: string }; result: PictureRead };
-  /** A molecule in 3D, its bond orders known, given the hydrogens its file leaves out (placed by geometry): its atoms in their order, the hydrogens after. */
+  /** A molecule in 3D, its bond orders known, given the hydrogens its file leaves out (placed by geometry): its atoms in their order, the hydrogens after. Meno no longer asks it: lib/chem/hydrogensByShape. */
   add_hydrogens: { args: { molblock: string; hydrogens?: number[] }; result: { molblock: string } };
 };
 
@@ -217,41 +217,11 @@ export type Conformers = {
   cip: { atoms: Record<string, string>; bonds: Record<string, string>; said?: { atoms: Record<string, string>; bonds: Record<string, string> } };
   chosen: { atoms: Record<string, string>; bonds: Record<string, string> };
   smiles: string;
+  /** Each frame's rotational symmetry number: Meno's own, as the page shows them (Workspace/chem/pageConformers) - what the plugin sends here is never read. */
+  symmetryNumbers?: number[];
 };
-
-/**
- * One atom of a structure drawn as the toolkit makes it: its element, atomic
- * number and charge; the valence it gives it, and the most it could be where
- * the toolkit knows (`most`: by the element's valences, or a charged atom's
- * by those of the element it then has the electrons of); its unpaired
- * electrons; and which part of the structure it is in, by number.
- */
-export type FactAtom = { el: string; z: number; charge: number; valence: number; most?: number; radicals: number; part: number };
-/** A structure drawn as the toolkit makes it: each atom (`FactAtom`), and what it could not make sense of, in its words (`problem`) - or not read at all. */
-export type StructureFacts = { read: false } | { read: true; atoms: FactAtom[]; problem?: string };
 
 export type ChemOp = keyof ChemRequests;
-
-export type Analysis = {
-  atoms: {
-    index: number;
-    hydrogens: number;
-    /**
-     * More bonds than the atom can have: its valence, and the most it can
-     * be, when that is known.
-     */
-    valenceError?: { valence: number; most?: number };
-    /** Its R or S as the plugin says - never read: Meno's own are (Workspace/chem/cipMarks). */
-    cip?: "R" | "S" | "r" | "s";
-    aromatic?: boolean;
-  }[];
-  /**
-   * Its bonds, and a descriptor on each as the plugin says (E or Z, an
-   * axis's M or P) - never read, Meno's own being the page's (docs/CIP.md);
-   * a plugin may send them or not, and any it sends are passed over.
-   */
-  bonds?: { index: number; aromatic?: boolean; cip?: string }[];
-};
 
 /** What carries lines to the worker and back. */
 export type ChemTransport = {
@@ -266,6 +236,9 @@ export class ChemError extends Error {}
 
 /** No answer in the time a request was given from its hand-over: the worker held on it is started afresh (lib/plugins/queue). */
 export class ChemTimeout extends ChemError {}
+
+/** A request its worker was never handed after all: the backend refused to, as a `converse` with no key kept, in the backend's words. */
+export class ChemNotAsked extends ChemError {}
 
 /** A request let go of by whoever asked it (`Ask.signal`): Stop on a 3D structure being made, say. */
 export class ChemStopped extends ChemError {}
@@ -320,6 +293,8 @@ export class ChemClient {
     private ids: () => number = counter(),
     /** What hears each question asked, answered and given up on - or the worker's queue, which hands each over in turn (lib/calc/client `Queue`). */
     private watch?: Watch | Queue,
+    /** What each request of an op carries besides what it asks, always the same for this plugin: a conformer search's `free`, say. */
+    private always: { [Op in ChemOp]?: Partial<ChemRequests[Op]["args"]> } = {},
   ) {
     let markReady!: (v: string) => void;
     this.ready = new Promise((resolve, reject) => {
@@ -379,9 +354,11 @@ export class ChemClient {
    * if given, for what takes long; or let go of by `signal`. With `heard`,
    * each part of the answer the worker sends as it comes (`{id, partial}`,
    * its words so far said on) is given to it, and the answer is waited for
-   * `ms` again from each.
+   * `ms` again from each. `args` may be how they are made: made once, as the
+   * request is handed over to the worker - after those it waits behind - so
+   * that they are as they are then; not to be made any more, it fails, saying why.
    */
-  request<Op extends ChemOp>(op: Op, args: ChemRequests[Op]["args"], ask: number | Ask = {}, heard?: (text: string) => void): Promise<ChemRequests[Op]["result"]> {
+  request<Op extends ChemOp>(op: Op, args: ChemRequests[Op]["args"] | (() => ChemRequests[Op]["args"]), ask: number | Ask = {}, heard?: (text: string) => void): Promise<ChemRequests[Op]["result"]> {
     const o: Ask = { ...this.more, ...(typeof ask === "number" ? { ms: ask } : ask) };
     const ms = o.ms ?? this.timeoutMs;
     // (its worker gone: asked of no one, so failing at once - not after its time, nor stopping the worker that runs now)
@@ -399,7 +376,9 @@ export class ChemClient {
       const p: Pending = { resolve: resolve as (v: unknown) => void, reject, ...(heard ? { heard, again: wait } : {}) };
       this.pending.set(id, p);
       const watch = this.watch;
-      const line = JSON.stringify({ id, op, ...args });
+      let made: string | undefined;
+      const lineOf = (asked: ChemRequests[Op]["args"]) => JSON.stringify({ id, op, ...this.always[op], ...asked });
+      const line = typeof args === "function" ? () => (made ??= lineOf(args())) : lineOf(args);
       // (handed over: its time runs from now - and a sending refused, a converse with no key kept, fails it at once, in the backend's words)
       const begun = (sent: unknown) => {
         if (this.pending.get(id) !== p) return;
@@ -410,7 +389,7 @@ export class ChemClient {
             if (this.pending.get(id) !== p) return;
             this.drop(id, p);
             this.watch?.settled(id);
-            reject(new ChemError(e instanceof Error ? e.message : String(e)));
+            reject(new ChemNotAsked(e instanceof Error ? e.message : String(e)));
           });
       };
       const signal = o.signal;
@@ -445,7 +424,13 @@ export class ChemClient {
         return;
       }
       watch?.sent(id);
-      begun(this.transport.send(line));
+      try {
+        begun(this.transport.send(typeof line === "string" ? line : line()));
+      } catch (e) {
+        this.drop(id, p);
+        watch?.settled(id);
+        reject(new ChemError(e instanceof Error ? e.message : String(e)));
+      }
     });
   }
 

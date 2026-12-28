@@ -33,6 +33,29 @@ describe("texts drawn as a batch", () => {
     b.dispose();
   });
 
+  it("takes a label set the same along to where it is now, none of its letters set again: the places it would be set at", () => {
+    const runs = (x: number, y: number) => [run("N", { x, y }), run("t", { x: x + 0.3, y: y - 0.1, italic: true })];
+    const item = (x: number, y: number, more: object = {}) => ({ x, y, text: "Nt", fontPx: 10, runs: [{ text: "N" }, { text: "t", italic: true }], atom: 3, ...more });
+    const places = (b: TextBatch) => [...b.members()].map((t) => (t.matrixAutoUpdate ? [t.position.x, t.position.y] : [t.matrix.elements[12], t.matrix.elements[13]]));
+    const [b, anew] = [new TextBatch("font.ttf", 30), new TextBatch("font.ttf", 30)];
+    b.set("a", item(1, 2), runs(1, 2), 1);
+    anew.set("a", item(4, -3), runs(4, -3), 1);
+    const [there, asked] = [[...b.members()], sync.mock.calls.length];
+    const now = item(4, -3, { atom: 5 });
+    expect(b.carry("a", now)).toBe(true);
+    places(b).forEach((p, i) => p.forEach((v, k) => expect(v).toBeCloseTo(places(anew)[i][k], 12)));
+    expect([[...b.members()], sync.mock.calls.length, b.has("a", now)]).toEqual([there, asked, true]);
+    // (one set otherwise - other letters, another side, size or colour -, one not there, one drawn smaller than it is set: not taken along)
+    const was = places(b);
+    for (const other of [{ runs: [{ text: "N" }, { text: "s", italic: true }] }, { anchorRun: 1 }, { stack: "below" }, { fontPx: 11 }, { color: "#ff0000" }]) expect(b.carry("a", item(9, 9, other) as never)).toBe(false);
+    expect(b.carry("b", item(9, 9))).toBe(false);
+    expect(places(b)).toEqual(was);
+    b.set("a", item(1, 2), [run("N", { scale: 0.5 }), run("t", { scale: 0.5, italic: true })], 1);
+    expect(b.carry("a", item(9, 9))).toBe(false);
+    b.dispose();
+    anew.dispose();
+  });
+
   it("holds each label's runs by key, kept while it is the same item, and lets go of those not kept", () => {
     const b = new TextBatch("font.ttf", 30);
     const oh = {};

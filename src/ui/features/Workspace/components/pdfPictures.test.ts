@@ -1,17 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import type * as THREE from "three";
 import { markLocked } from "../../../../lib/doc/locked";
-import { FADE_MS, levelFor, OVERSAMPLE, Pictures, PREVIEWS_AHEAD, QUICK, PREVIEW_PX, TILE, UNDER_MOST, type Pic, type TileAsk } from "./pdfPictures";
+import { CLOSED_AFTER_MS, FADE_MS, levelFor, OVERSAMPLE, Pictures, PREVIEWS_AHEAD, QUICK, PREVIEW_PX, TILE, UNDER_MOST, type Pic, type TileAsk } from "./pdfPictures";
 import { measured } from "../../../../testing/timeouts";
 
 // (the reader: a tile drawn at once - or, while `hold` is set, never)
-const reader = vi.hoisted(() => ({ hold: false, fail: null as "reject" | "none" | null, asked: [] as { page: number; nearness: number }[] }));
+const reader = vi.hoisted(() => ({ hold: false, fail: null as "reject" | "none" | null, asked: [] as { page: number; nearness: number }[], made: 0, open: 0, count: 0 }));
 vi.mock("../../../../lib/pdf/reader", () => ({
   drawPart: (a: { page: number; w?: number; h?: number }, nearness: () => number = () => 0) => {
     reader.asked.push({ page: a.page, nearness: nearness() });
     if (reader.fail === "reject") return Promise.reject(new Error("the page could not be drawn"));
     if (reader.fail === "none") return Promise.resolve(null);
-    return reader.hold ? new Promise(() => {}) : Promise.resolve({ bitmap: { width: a.w ?? 360, height: a.h ?? 360 }, w: a.w ?? 360, h: a.h ?? 360, ms: 1 });
+    if (reader.hold) return new Promise(() => {});
+    reader.made++;
+    reader.open++;
+    const count = reader.count;
+    return Promise.resolve({ bitmap: { width: a.w ?? 360, height: a.h ?? 360, close: () => void (count === reader.count && reader.open--) }, w: a.w ?? 360, h: a.h ?? 360, ms: 1 });
   },
 }));
 
@@ -330,5 +334,70 @@ describe("the small pictures of the pages either side, drawn ahead", () => {
     expect(seen.page).toBe(5);
     expect(reader.asked.slice(0, -1).every((a) => seen.nearness < a.nearness)).toBe(true);
     reader.hold = false;
+  });
+});
+
+describe("the bitmaps a PDF's pages are drawn from", () => {
+  const PDF = { sha256: "b", pages: [[612, 792]] as [number, number][] };
+  const ask = (x0: number, y0: number): TileAsk => ({ sha256: "b", page: 0, size: [612, 792], level: 8, part: { x0, y0, x1: x0 + 200, y1: y0 + 200 }, nearness: () => 0, stillSince: () => 0 });
+  const come = () => new Promise((r) => setTimeout(r, 0));
+  /** Counted from here on: what an earlier test left to be closed a while later is not. */
+  const counted = () => {
+    reader.count++;
+    reader.made = reader.open = 0;
+  };
+
+  it("are closed with the tiles let go, and all of them with the workspace: those shown, those come and not shown, those on their way", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pics = new Pictures();
+      counted();
+      let told = 0;
+      pics.listen(() => void told++);
+      const flush = async () => {
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      };
+      // (scrolled down the page: what was seen long before let go at each step)
+      let now = 0;
+      for (let y = 0; y < 600; y += 200) {
+        now += 10_000;
+        pics.preview(PDF, 0);
+        pics.ask(ask(0, y), now);
+        await flush();
+        pics.reveal(Infinity);
+        const before = told;
+        const had = pics.tiles.size;
+        pics.letGo(now);
+        // (who draws them is told, so that none is drawn once closed; and none is closed before that)
+        if (pics.tiles.size < had) expect(told).toBe(before + 1);
+        const open = reader.open;
+        vi.advanceTimersByTime(CLOSED_AFTER_MS - 1);
+        expect(reader.open).toBe(open);
+        vi.advanceTimersByTime(1);
+        expect(reader.open).toBe(pics.tiles.size + pics.previews.size);
+      }
+      expect(reader.made).toBeGreaterThan(reader.open);
+      pics.ask(ask(400, 0), now);
+      await flush();
+      pics.ask(ask(400, 400), now);
+      pics.dispose();
+      await flush();
+      vi.advanceTimersByTime(CLOSED_AFTER_MS);
+      expect(reader.open).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+    await come();
+  });
+
+  it("are closed where they come for a tile no longer asked for", async () => {
+    const pics = new Pictures();
+    counted();
+    pics.ask(ask(0, 0), 0);
+    await come();
+    expect(reader.open).toBeGreaterThan(0);
+    for (const key of [...pics.tiles.keys()]) pics.tiles.delete(key);
+    pics.reveal(Infinity);
+    expect(reader.open).toBe(0);
   });
 });

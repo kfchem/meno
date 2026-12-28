@@ -79,7 +79,7 @@ describe("every path that puts a structure on the page marks it as coming into v
     expect(allMarked()).toBe(true);
     // (opened: in free space near the middle)
     const b = editor();
-    putStructure(b.st(), await processFileContent("a.mol", flat), { x: 0, y: 0 }, true);
+    putStructure(b.st(), await processFileContent("a.mol", flat), { x: 0, y: 0 }, "opened");
     expect(b.allMarked()).toBe(true);
   });
 

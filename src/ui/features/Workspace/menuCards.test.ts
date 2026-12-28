@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cardsHoldView, holdingCardOpen, type CardKind } from "./menuCards";
+import { cardsHoldView, holdingCardOpen, writingShutsMenu, type CardKind } from "./menuCards";
+import { connectStoreToDocument, storeOf } from "./store";
+import { createWorkspaceDocument } from "./document";
 
 describe("cardsHoldView", () => {
   it("decides every card the Workspace shows over the canvas", () => {
@@ -25,5 +27,24 @@ describe("cardsHoldView", () => {
     expect(holdingCardOpen({ ...none, colourCard: { x: 1 } })).toBe(true);
     expect(holdingCardOpen({ ...none, inkMode: "pen" })).toBe(false);
     expect(holdingCardOpen({ ...none, menu: { kind: "atom" } })).toBe(false);
+  });
+});
+
+describe("a menu open as something is written", () => {
+  it("is shut by a label, and by words a key begins over an arrow - not by words opened otherwise", () => {
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    expect(writingShutsMenu(st())).toBe(false);
+    st().setCaptionEdit({ id: null, at: { x: 0, y: 0 } });
+    expect(writingShutsMenu(st())).toBe(false);
+    st().setCaptionEdit({ id: null, at: { x: 0, y: 0 }, begun: "r" });
+    expect(writingShutsMenu(st())).toBe(true);
+    st().setCaptionEdit(null);
+    st().beginLabelEdit(st().addAtom(0, 0, "C"), "N");
+    expect(writingShutsMenu(st())).toBe(true);
+    const page = readFileSync(join(process.cwd(), "src/ui/features/Workspace/Workspace.tsx"), "utf8");
+    expect(page).toMatch(/const writingBegun = useEditor\(writingShutsMenu\);\s+useEffect\(\(\) => \{\s+if \(writingBegun\) setMenu\(null\);/);
   });
 });

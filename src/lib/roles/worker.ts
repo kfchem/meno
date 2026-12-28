@@ -110,7 +110,7 @@ onWorkerStopped((id) => {
 export const firstSetUpWait: { now: () => Promise<void> | null } = { now: () => null };
 
 /** The worker of the plugin that fills `role`, started the first time it is asked for. */
-export function chemWorker(role: RoleId = "checks"): Promise<ChemClient> {
+export function chemWorker(role: RoleId): Promise<ChemClient> {
   const plugin = rolePlugin(role);
   const undecided = plugin ? [] : roleUndecided(role);
   if (undecided.length) return Promise.reject(new Error(`${undecided.map((p) => p.name).join(" and ")} each do this: ${ROLES[role].name} - choose which in Settings.`));
@@ -148,11 +148,11 @@ export function pluginWorker(plugin: PythonPlugin): Promise<ChemClient> {
 
 /**
  * Whether what fills `role` can be had without asking anything: running, or
- * set up and only to be started. What runs by itself - the checks on a
- * structure - runs only then; setting a plugin up is always something the
- * user asked for.
+ * set up and only to be started. What runs by itself - a file's bond
+ * orders worked out - runs only then; setting a plugin up is always
+ * something the user asked for.
  */
-export async function chemAtHand(role: RoleId = "checks"): Promise<boolean> {
+export async function chemAtHand(role: RoleId): Promise<boolean> {
   const plugin = rolePlugin(role);
   if (!plugin) return false;
   return workerRunning(plugin.id) || (await pyEnvReady(plugin.profile));

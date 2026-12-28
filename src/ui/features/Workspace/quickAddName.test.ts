@@ -6,37 +6,55 @@ import { enterDoes, fieldRows } from "./quickAddSmiles";
 const field = (typed: string, lookable: boolean) => fieldRows(resolve(typed, "molecule").readings, lookable && typed.trim().length > 0);
 
 describe("Quick Add's field, where a plugin looks names up", () => {
-  it('"CO": methanol as a SMILES first, the lookup after it - Enter draws methanol, nothing sent (Meno\'s dictionary has no CO)', () => {
+  it('"CO": carbon monoxide first, methanol as a SMILES second, the lookup after them - Enter draws the gas, nothing sent', () => {
     const rows = field("CO", true);
-    expect(rows.offered.map((r) => r.as)).toEqual(["smiles"]);
-    expect(rows.rows).toBe(2);
-    expect(enterDoes(rows, 0, false)).toBe("smiles");
-    expect(enterDoes(rows, 1, false)).toBe("look up");
+    expect(rows.offered.map((r) => r.as)).toEqual(["label", "smiles"]);
+    expect(rows.rows).toBe(3);
+    expect([0, 1, 2].map((c) => enterDoes(rows, c, false))).toEqual(["named", "smiles", "look up"]);
   });
 
-  it('"NBS": the SMILES first, N-bromosuccinimide the dictionary\'s second, the lookup third - never chosen silently', () => {
+  it('"NBS": N-bromosuccinimide first, the SMILES second, the lookup third - never one without the other shown', () => {
     const rows = field("NBS", true);
-    expect(rows.offered.map((r) => r.as)).toEqual(["smiles", "label"]);
-    expect([0, 1, 2, 3].map((c) => enterDoes(rows, c, false))).toEqual(["smiles", "named", "look up", "look up"]);
+    expect(rows.offered.map((r) => r.as)).toEqual(["label", "smiles"]);
+    expect([0, 1, 2, 3].map((c) => enterDoes(rows, c, false))).toEqual(["named", "smiles", "look up", "look up"]);
   });
 
   it("a SMILES alone: offered beside the lookup, and first; with no plugin for names, drawn as ever with no row", () => {
     expect(enterDoes(field("CCO", true), 0, false)).toBe("smiles");
     expect(field("CCO", true).rows).toBe(2);
-    expect(field("CCO", false)).toEqual({ offered: [], lookup: false, rows: 0 });
+    expect(field("CCO", false)).toEqual({ offered: [], lookup: false, rows: 0, first: 0 });
     expect(enterDoes(field("CCO", false), 0, false)).toBe("smiles");
   });
 
-  it('"aspirin": nothing else reads it, so the lookup is the one row and first - sent only on Enter; typed letter by letter, nothing goes', () => {
-    const rows = field("aspirin", true);
+  it('"quinine": nothing else reads it, so the lookup is the one row and first - sent only on Enter; typed letter by letter, nothing goes', () => {
+    const rows = field("quinine", true);
     expect(rows).toMatchObject({ offered: [], lookup: true, rows: 1 });
     expect(enterDoes(rows, 0, false)).toBe("look up");
     // (each prefix typed is only rows shown: what Enter would do, never a request - the field asks only on Enter or a click)
-    for (let i = 1; i <= "aspirin".length; i++) expect(field("aspirin".slice(0, i), true).lookup).toBe(true);
+    for (let i = 1; i <= "quinine".length; i++) expect(field("quinine".slice(0, i), true).lookup).toBe(true);
     // (an empty field offers no lookup)
     expect(field("  ", true).rows).toBe(0);
     // (several found on show: Enter draws the one chosen among them)
     expect(enterDoes(rows, 0, true)).toBe("found");
+  });
+
+  it('"EDTA", "DTT", "TNT", "HEPES": names first, the lookup chosen till another is, the peptide of those letters a row beside it; any other reading comes first', () => {
+    const begun = (typed: string, lookable = true) => {
+      const rows = field(typed, lookable);
+      return [rows.offered.map((r) => r.as).join(" "), enterDoes(rows, rows.first, false)];
+    };
+    for (const name of ["EDTA", "DTT", "TNT", "HEPES"]) expect([name, ...begun(name)]).toEqual([name, "peptide", "look up"]);
+    expect(enterDoes(field("EDTA", true), 0, false)).toBe("peptide");
+    // (a cofactor by the three letters chemists write it with, before the residues of those letters; TPP, which several compounds are called, is a name)
+    for (const name of ["HEM", "FAD", "NAD", "ATP", "SAM", "PLP", "FMN", "GTP"]) expect([name, ...begun(name)]).toEqual([name, "label peptide", "named"]);
+    expect([begun("CoA"), begun("TPP")]).toEqual([["label", "named"], ["peptide", "look up"]]);
+    // (nothing here looks names up: the one reading there is)
+    expect(begun("EDTA", false)).toEqual(["peptide", "peptide"]);
+    // (written in residues' own symbols, it is a peptide and no name)
+    expect(begun("H-Ala-Gly-OH")).toEqual(["peptide", "peptide"]);
+    expect(begun("CCCC")).toEqual(["smiles peptide", "smiles"]);
+    expect(begun("DMF")).toEqual(["label peptide", "named"]);
+    expect(begun("quinine")).toEqual(["", "look up"]);
   });
 
   it("a SMILES with a metal's arrangement mark (@SP, @OH, a bare @): offered as a structure first, as any SMILES is - the lookup after it, never alone", () => {
@@ -50,6 +68,6 @@ describe("Quick Add's field, where a plugin looks names up", () => {
       expect([smiles, rows.offered.map((r) => r.as), rows.rows, enterDoes(rows, 0, false)]).toEqual([smiles, ["smiles"], 2, "smiles"]);
     }
     // (a name still goes where it went: the lookup, alone)
-    expect(field("cisplatin", true)).toMatchObject({ offered: [], lookup: true, rows: 1 });
+    expect(field("nedaplatin", true)).toMatchObject({ offered: [], lookup: true, rows: 1 });
   });
 });

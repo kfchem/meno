@@ -13,6 +13,7 @@ import { isName } from "../../../../lib/layout/names";
 import { fragmentOf, fragmentsHolding, partOf } from "../chem/cleanUp";
 import { drawingOf, readAs } from "../chem/drawing";
 import { sameStereo } from "../chem/engineLayout";
+import { heldSaying } from "../chem/heldGroup";
 import { identityInputOf } from "../chem/identityOf";
 import type { Atom, Bond, Model } from "../store/types";
 import { ringsOf } from "../utils/rings";
@@ -196,7 +197,7 @@ export function flipsOn(model: Model, rings: readonly (readonly number[])[]): Fl
     for (const id of opened.moves.keys()) moved.add(id);
   }
   if (!moved.size) return null;
-  if (!sameStereo(model, m)) return { refused: FLIP_CHANGED };
+  if (!sameStereo(model, heldSaying(model, m))) return { refused: FLIP_CHANGED };
   const at = new Map(m.atoms.map((a) => [a.id, a]));
   return { moves: [...moved].map((id) => ({ id, x: at.get(id)!.x, y: at.get(id)!.y, ...(at.get(id)!.z != null ? { z: at.get(id)!.z } : {}) })) };
 }

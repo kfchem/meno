@@ -3,6 +3,8 @@ import { BatchedText, Text } from "troika-three-text";
 import { createDerivedMaterial } from "troika-three-utils";
 import { keepLetterSheet } from "../../../fonts/letterSheet";
 import { fadeLetters } from "./labelFade";
+import { LEANED, THICKENED } from "../../../../lib/chem/labelFonts";
+import type { TextItem } from "../../../../lib/chem/layout2d";
 
 /**
  * A run of a label's letters as it is drawn: where (its baseline's start, in
@@ -15,8 +17,8 @@ import { fadeLetters } from "./labelFade";
 export type BatchRun = { text: string; x: number; y: number; size: number; color: string; italic: boolean; bold: boolean; font?: string; scale?: number };
 
 /** How far an italic run leans, and how much a bold one's letters are thickened: as Labels2D draws them one by one. */
-export const ITALIC_SLANT = Math.tan((12 * Math.PI) / 180);
-export const BOLD = "3.5%";
+export const ITALIC_SLANT = LEANED;
+export const BOLD = `${(100 * THICKENED).toFixed(1)}%`;
 
 /**
  * The most texts one batch draws. troika numbers a batch's texts in 16
@@ -208,6 +210,27 @@ export class TextBatch {
     this.packWhenSet(chunk);
   }
 
+  /**
+   * The label `key`, drawn from an item set the same (`setTheSame`) at its whole size, now where `item` is: its members taken along, none
+   * of them set again. False where it is not one, and nothing done.
+   */
+  carry(key: string, item: TextItem): boolean {
+    const h = this.held.get(key);
+    const was = h?.item as TextItem | undefined;
+    if (!h || !was || !setTheSame(was, item) || h.members.some((t) => (t.matrixAutoUpdate ? t.scale.x : t.matrix.elements[0]) !== 1)) return false;
+    const [dx, dy] = [item.x - was.x, item.y - was.y];
+    for (const t of h.members) {
+      if (t.matrixAutoUpdate) t.position.set(t.position.x + dx, t.position.y + dy, 0);
+      else {
+        t.matrix.elements[12] += dx;
+        t.matrix.elements[13] += dy;
+        t.matrixWorldNeedsUpdate = true;
+      }
+    }
+    h.item = item;
+    return true;
+  }
+
   /** The label `key` no longer drawn. */
   drop(key: string): void {
     const h = this.held.get(key);
@@ -308,6 +331,28 @@ export class TextBatch {
     this.root.add(c);
     return c;
   }
+}
+
+/** All a label is set by but where it stands, how strongly it is drawn, and whose it is. */
+const SET_BY = Object.keys({
+  text: 0,
+  fontPx: 0,
+  runs: 0,
+  anchorRun: 0,
+  stack: 0,
+  centreSymbol: 0,
+  beside: 0,
+  twoElectrons: 0,
+  color: 0,
+  family: 0,
+  halo: 0,
+  among: 0,
+} satisfies Record<keyof Omit<TextItem, "x" | "y" | "opacity" | "atom" | "markOf" | "by">, 0>) as (keyof TextItem)[];
+
+/** Whether two items are set the same but for where they stand: every letter of one where the other's is, taken along. */
+export function setTheSame(a: TextItem, b: TextItem): boolean {
+  for (const k of SET_BY) if (a[k] !== b[k] && !(typeof a[k] === "object" && JSON.stringify(a[k]) === JSON.stringify(b[k]))) return false;
+  return true;
 }
 
 /**

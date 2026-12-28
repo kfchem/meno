@@ -13,17 +13,17 @@
  * out as R groups are (`joined`): one join, one numbering, one identity,
  * for both ways.
  */
-import { isNotStatedText, notComparedSaid } from "../../../../lib/chem/ligandsNotStated";
+import { notComparedSaid, stateOfText } from "../../../../lib/chem/ligandsNotStated";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { identity } from "../../../../lib/chem/identity";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import { isMetal } from "../../../../lib/layout/perceive";
 import type { LineRead } from "../../../../lib/options";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { identityInputOf, withGroups } from "../chem/identityOf";
-import { readAs, undrawnHydrogens, wedgesHeld } from "../chem/drawing";
+import { identityInputOf, statedInput, withGroups } from "../chem/identityOf";
+import { readAs, readIn, undrawnHydrogens, wedgesHeld } from "../chem/drawing";
 import type { Model, SeriesCore, WorkflowStep } from "../store/types";
-import { calculateNewBondPosition } from "../utils/geometry";
+import { calculateNewBondPosition, straightOn } from "../utils/geometry";
 import { changedOf, changesFrom, plainWhereAlike, rewedged, unitName } from "./stereoKept";
 import type { ConfigurationUnit } from "../../../../lib/chem/perception/stereo/compare";
 import { joined, MOST_COMBINATIONS, readOption, type Enumerated, type Made, type OptionProblem, type OptionRead } from "./enumerate";
@@ -97,11 +97,12 @@ export function positionsOf(template: Model, ids: readonly number[]): { position
       const a = atom.get(id)!;
       return { id, place: place.get(id)!, name: `${a.el}${place.get(id)! + 1}`, drawnH: a.el === "H" };
     });
+  const read = readIn(template);
   positions.forEach((p, k) => {
     const a = atom.get(p.id)!;
     const at = `Position ${k + 1} (${p.name})`;
     if (a.el === "R" || a.el === "R#") problems.push(`${at} is an R group: enumerate it by R groups`);
-    else if (!isElementSymbol(a.el) || a.abbrev) problems.push(`${at} is a label: expand ${a.el} to choose in it`);
+    else if (!isElementSymbol(read(a))) problems.push(`${at} is a label: expand ${a.el} to choose in it`);
     else if (a.el === "H") {
       const bonds = around(p.id);
       const on = bonds.length === 1 ? atom.get(bonds[0].a === p.id ? bonds[0].b : bonds[0].a) : undefined;
@@ -128,8 +129,8 @@ function bondLength(model: Model): number {
  * `template` with an R atom numbered k+1 at each position given in `given`:
  * a drawn H made that R in place - its bond and any wedge on it kept - and
  * at a heavy atom a new R atom where the canvas would draw a new bond from
- * it with no pointer to follow (its widest gap), after the template's
- * atoms, in the positions' order.
+ * it with no pointer to follow (its widest gap; straight on from a triple
+ * bond's end), after the template's atoms, in the positions' order.
  */
 function withRs(template: Model, positions: readonly Position[], given: readonly number[]): { model: Model; rs: Map<number, number> } {
   const L = bondLength(template);
@@ -147,7 +148,7 @@ function withRs(template: Model, positions: readonly Position[], given: readonly
     }
     const base = atoms.find((a) => a.id === p.id)!;
     const near = bonds.flatMap((b) => (b.a === p.id ? [b.b] : b.b === p.id ? [b.a] : [])).map((id) => atoms.find((a) => a.id === id)!);
-    const spot = calculateNewBondPosition(base, near, atoms, base, L);
+    const spot = straightOn(atoms, bonds, p.id, L) ?? calculateNewBondPosition(base, near, atoms, base, L);
     const id = next++;
     atoms.push({ id, x: spot.x, y: spot.y, el: "R#", rgroups: [k + 1] } as Model["atoms"][number]);
     bonds.push({ id: next++, a: p.id, b: id, order: 1 } as Model["bonds"][number]);
@@ -231,15 +232,16 @@ export function substituted(template: Model, ids: readonly number[], text: strin
   const aside: (Made & { why: string })[] = [];
   const seen = new Map<string, number>();
   let missed = 0;
-  let unstated = 0;
+  const unstated = new Map<string, number>();
   const refused: string[] = [];
   combinations.forEach(({ choice, how }, i) => {
     const number = i + 1;
     const { drawn: drawnNow, changed } = product(choice);
     // (a product that would say another configuration than its template's: never made - the step stops, naming it)
     if (changed.length) return void refused.push(`${how}: would change the configuration at ${changed.map((u) => unitName(template, u)).join(", ")}`);
-    const found = identity(withGroups(identityInputOf(drawnNow).input, drawnNow));
-    if (isNotStatedText(found.text)) unstated++;
+    const found = identity(statedInput(withGroups(identityInputOf(drawnNow).input, drawnNow), drawnNow));
+    const state = stateOfText(found.text);
+    if (state) unstated.set(state, (unstated.get(state) ?? 0) + 1);
       else if (!found.complete) missed++;
     const first = seen.get(found.text);
     if (first != null) aside.push({ number, drawn: drawnNow, how, why: `Same as ${first}` });
@@ -273,7 +275,7 @@ export function substituted(template: Model, ids: readonly number[], text: strin
     said: [
       `${made.length} made${aside.length ? ` · ${aside.length} aside` : ""}`,
       ...(missed ? [`Duplicates may be missed among ${missed}: the canonical search ran out of steps`] : []),
-      ...(unstated ? [notComparedSaid(unstated)] : []),
+      ...(unstated.size ? [notComparedSaid(unstated)] : []),
       "Duplicates judged by Meno's identity: constitution and configurations as drawn, aromatic rings as one form",
     ],
   };
@@ -302,6 +304,6 @@ function markPlace(model: Model, id: number): { x: number; y: number } {
   const near = model.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : [])).map((n) => model.atoms.find((x) => x.id === n)!);
   const L = bondLength(model);
   // (a drawn H: on along its bond, beyond it)
-  const spot = a.el === "H" && near.length === 1 ? { x: 2 * a.x - near[0].x, y: 2 * a.y - near[0].y } : calculateNewBondPosition(a, near, model.atoms, a, L);
+  const spot = a.el === "H" && near.length === 1 ? { x: 2 * a.x - near[0].x, y: 2 * a.y - near[0].y } : (straightOn(model.atoms, model.bonds, id, L) ?? calculateNewBondPosition(a, near, model.atoms, a, L));
   return { x: a.x + (spot.x - a.x) * 0.5, y: a.y + (spot.y - a.y) * 0.5 };
 }

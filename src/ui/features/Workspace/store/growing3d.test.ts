@@ -1,6 +1,8 @@
+import { menuWords } from "../../../../lib/doc/stepWords";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
+import { sharesOf } from "../utils/molecule3d";
 import { workspaceText } from "../utils/workspace";
 import type { Grown3D, Molecule3D } from "./types";
 import type { Conformers } from "../../../../lib/roles/client";
@@ -50,6 +52,19 @@ describe("a 3D structure whose search goes on", () => {
     expect(state().growing3d[id]).toBeDefined();
   });
 
+  it("has its shares with each round, by the symmetry numbers that came with it: never by those of the frames it had", () => {
+    const { state, id } = editor();
+    state().grow3d(id, { ...grown([0, 1], 2), symmetryNumbers: [2, 1] });
+    // (0.001 Eh over RT at 298.15 K, 0.000944186 Eh, is 1.05912; e to the minus that 0.346761: 0.5 to 0.346761)
+    expect(sharesOf(state().molecules3d[0])!.map((x) => +x.toFixed(4))).toEqual([0.5905, 0.4095]);
+    // (the document's measured meanwhile, of what was first made)
+    state().learnMolecule3d(id, (m) => ({ ...m, symmetryNumbers: [2, 1] }));
+    state().grow3d(id, grown([0, 2], 3));
+    expect([state().molecules3d[0].symmetryNumbers, sharesOf(state().molecules3d[0])]).toEqual([undefined, undefined]);
+    state().settleGrown3d(id);
+    expect(state().molecules3d[0].symmetryNumbers).toBeUndefined();
+  });
+
   it("is written into the document once, as it ends: one step with its making where nothing came between", () => {
     const { doc, state, id } = editor();
     state().grow3d(id, grown([0, 1, 2], 2));
@@ -60,6 +75,26 @@ describe("a 3D structure whose search goes on", () => {
     expect(doc.history().undoDepth).toBe(1);
     doc.undo();
     expect(state().molecules3d).toEqual([]);
+  });
+
+  it("keeps the step's name as it ends: of two made at once, how many", () => {
+    const { doc, state } = editor();
+    const two = state().riseMolecules3d([0, 1].map((k) => ({ m: { ...first, at: { x: 5 * k, y: 0 } }, turn: [0, 0, 0, 1] as const as [number, number, number, number], from: { x: 0, y: 0 } })), [], "made3d:2");
+    for (const id of two) state().startGrowing3d(id, grown([0, 1], 1), "made3d:2");
+    for (const id of two) {
+      state().grow3d(id, grown([0, 1, 2], 2));
+      state().settleGrown3d(id);
+    }
+    expect([doc.history().undoDepth, doc.history().undoLabel]).toEqual([2, "make 2 3D structures"]);
+    expect(menuWords(doc.history().undoLabel)).toBe("2 structures in 3D");
+    // (one of its own, something done between, is of the one it is of)
+    doc.edit("something else", (d) => ({ ...d, nextId: (d.nextId ?? 1) + 1 }));
+    const [one] = state().riseMolecules3d([{ m: first, turn: [0, 0, 0, 1], from: { x: 0, y: 0 } }], [], "made3d:3");
+    state().startGrowing3d(one, grown([0, 1], 1), "made3d:3");
+    doc.edit("something else", (d) => ({ ...d, nextId: (d.nextId ?? 1) + 1 }));
+    state().grow3d(one, grown([0, 1, 2], 2));
+    state().settleGrown3d(one);
+    expect(doc.history().undoLabel).toBe("make 3D structure");
   });
 
   it("is a step of its own where the chemist did something between, an undo of which leaves what was first made", () => {

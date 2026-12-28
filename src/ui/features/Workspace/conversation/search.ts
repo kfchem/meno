@@ -7,12 +7,11 @@
  */
 import { holdsSubstructure } from "../../../../lib/chem/substructure";
 import type { WorkspaceDocument } from "../document";
-import { identity } from "../../../../lib/chem/identity";
 import type { identityInputOf } from "../chem/identityOf";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import type { Model } from "../store/types";
 import { structureInputOf } from "../workflow/entries";
-import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { drawnFromSmiles, smilesUnplaced } from "../utils/smilesDrawn";
 import { SmilesError, smilesErrorSaid } from "../../../../lib/chem/smiles";
 import { seenId, type InScope, type SeenId } from "./scope";
 
@@ -35,8 +34,17 @@ function structureOf(d: WorkspaceDocument, ids: readonly number[]): Model {
  */
 const inputOf = (d: WorkspaceDocument, s: InScope, id: number): Input => structureInputOf(structureOf(d, s.structureAtoms.get(id)!)).input;
 
-/** What a structure is, as "same" compares it: its identity, as the worker answered it where it has (`searchAsked`). */
-const sameAs = (input: Input): string => (identityKnown(input) ?? identity(input)).text;
+/** What a structure is, as "same" compares it: its identity, as the worker answered it (`searchAsked`); undefined where none came. */
+const sameAs = (input: Input): string | undefined => {
+  const found = identityKnown(input);
+  return found?.late ? undefined : found?.text;
+};
+
+/** What `smiles` says, as a search asks it: the reader's own reading where it states how a centre's five or six donors stand, which the plain drawing of it would lose. */
+const asked = (smiles: string): Input => {
+  const { input } = smilesUnplaced(smiles);
+  return input.shaped?.length ? input : structureInputOf(drawnFromSmiles(smiles)).input;
+};
 
 /**
  * The identities a "same" search reads - the SMILES's and each structure's in scope - asked of the worker first
@@ -46,7 +54,7 @@ export async function searchAsked(d: WorkspaceDocument, s: InScope, smiles: stri
   if (how !== "same") return;
   let query: Input;
   try {
-    query = structureInputOf(drawnFromSmiles(smiles)).input;
+    query = asked(smiles);
   } catch {
     return;
   }
@@ -60,18 +68,20 @@ export async function searchAsked(d: WorkspaceDocument, s: InScope, smiles: stri
 export function search(d: WorkspaceDocument, s: InScope, smiles: string, how: "same" | "holds"): Found | { why: string } {
   let query: Input;
   try {
-    query = structureInputOf(drawnFromSmiles(smiles)).input;
+    query = asked(smiles);
   } catch (e) {
     return { why: e instanceof SmilesError ? smilesErrorSaid(e) : `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
   }
   const looked = s.structure.slice(0, SEARCH_MOST);
   const found: SeenId[] = [];
   const couldNotTell: SeenId[] = [];
-  const sameText = how === "same" ? sameAs(query) : undefined;
+  const queried = how === "same" ? sameAs(query) : undefined;
   for (const id of looked) {
     const target = inputOf(d, s, id);
-    if (sameText !== undefined) {
-      if (sameAs(target) === sameText) found.push(seenId("structure", id));
+    if (how === "same") {
+      const text = queried && sameAs(target);
+      if (!text) couldNotTell.push(seenId("structure", id));
+      else if (text === queried) found.push(seenId("structure", id));
       continue;
     }
     const held = holdsSubstructure(query, target);

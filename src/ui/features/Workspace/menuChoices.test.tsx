@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, columnChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, toldApartChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -19,6 +19,24 @@ const calls = (spies: Record<string, ReturnType<typeof vi.fn>>) => Object.fromEn
 
 /** The set's choice named `name` picked. */
 const pick = (set: ChoiceSet, name: string) => set.options.find((o) => o.name === name)!.pick();
+
+describe("a step added for what is selected", () => {
+  it("is one of what a talk can do, none of them on, each pressed making one of that", () => {
+    const made = vi.fn();
+    const set = stepChoice(made);
+    expect([set.name, read(set)]).toEqual(["Add a step", { now: "", on: [], names: ["Fade in", "Fade out"] }]);
+    pick(set, "Fade out");
+    expect(calls({ made })).toEqual({ made: [["out"]] });
+  });
+
+  it("is, too, becoming something else, where what is selected can", () => {
+    const morph = vi.fn();
+    const set = stepChoice(vi.fn(), morph);
+    expect(read(set).names).toEqual(["Fade in", "Fade out", "Morph into…"]);
+    pick(set, "Morph into…");
+    expect(morph).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("a reaction arrow's choices", () => {
   const spies = () => ({ setKind: vi.fn(), setHeads: vi.fn(), setFull: vi.fn(), setLonger: vi.fn(), setWeight: vi.fn() });
@@ -70,6 +88,29 @@ describe("a reaction arrow's choices", () => {
   });
 });
 
+describe("an orbital's choices", () => {
+  it("say which it is and its size, each choice setting that alone; a bond's are the bond's two", () => {
+    const s = { setForm: vi.fn(), setSize: vi.fn() };
+    const [form, size] = orbitalChoices({ form: "sp3", onBond: false, size: 1, ...s });
+    expect([read(form), read(size)]).toEqual([
+      { now: "sp\u00b3", on: ["sp\u00b3"], names: ["s", "p", "sp", "sp\u00b2", "sp\u00b3"] },
+      { now: "Regular", on: ["Regular"], names: ["Small", "Regular", "Large"] },
+    ]);
+    pick(form, "p");
+    expect(calls(s)).toEqual({ setForm: [["p"]] });
+    s.setForm.mockClear();
+    pick(size, "Small");
+    expect(calls(s)).toEqual({ setSize: [[0.65]] });
+    expect(read(orbitalChoices({ form: "pi", onBond: true, size: 1, ...s })[0])).toEqual({ now: "\u03c0", on: ["\u03c0"], names: ["\u03c3", "\u03c0"] });
+  });
+
+  it("say a size drawn by hand as it is, and nothing where several differ", () => {
+    const s = { setForm: vi.fn(), setSize: vi.fn() };
+    expect(orbitalChoices({ form: null, onBond: false, size: 1.2, ...s }).map((c) => c.now)).toEqual(["", "120 %"]);
+    expect(orbitalChoices({ form: "p", onBond: false, size: null, ...s }).map((c) => c.now)).toEqual(["p", ""]);
+  });
+});
+
 describe("an arrow between atoms' choices", () => {
   it("say where its heads are and how they are drawn, each choice setting that alone", () => {
     const s = { setHeads: vi.fn(), setFilled: vi.fn() };
@@ -93,6 +134,15 @@ describe("one-row sets of the other menus", () => {
     expect(read(from)).toEqual({ now: "The charge", on: ["The charge"], names: ["The charge", "A lone pair"] });
     pick(from, "A lone pair");
     expect(set.mock.calls).toEqual([[true]]);
+  });
+
+  it("what superposed structures are told apart by: their colours, or paleness", () => {
+    const onPale = vi.fn();
+    const told = toldApartChoice({ pale: false, onPale });
+    expect(read(told)).toEqual({ now: "Colour", on: ["Colour"], names: ["Colour", "Paleness"] });
+    pick(told, "Paleness");
+    expect(onPale.mock.calls).toEqual([[true]]);
+    expect(read(toldApartChoice({ pale: true, onPale })).now).toBe("Paleness");
   });
 
   it("words' alignment", () => {
@@ -139,6 +189,18 @@ describe("one-row sets of the other menus", () => {
     expect(set.mock.calls).toEqual([["left"]]);
   });
 
+  it("labels regular or bold - Mixed where they are not alike", () => {
+    const set = vi.fn();
+    const labels = labelWeightChoice({ bold: false, set });
+    expect(read(labels)).toEqual({ now: "Regular", on: ["Regular"], names: ["Regular", "Bold"] });
+    pick(labels, "Bold");
+    expect(read(labelWeightChoice({ bold: true, set }))).toMatchObject({ now: "Bold", on: ["Bold"] });
+    const mixed = labelWeightChoice({ bold: null, set });
+    expect(read(mixed)).toMatchObject({ now: "Mixed", on: [] });
+    pick(mixed, "Regular");
+    expect(set.mock.calls).toEqual([[true], [false]]);
+  });
+
   it("which of two crossing bonds is in front: no gap takes the one said away", () => {
     const s = { onFront: vi.fn(), onBehind: vi.fn() };
     const behind = crossingChoice({ front: false, behind: true, ...s });
@@ -176,6 +238,19 @@ describe("a slide's shape", () => {
 });
 
 describe("a print frame's paper", () => {
+  it("has a journal's column beside its paper: 84 and 178 mm, and the width typed that it has; the one it is not says nothing", () => {
+    const picked: unknown[] = [];
+    const onPaper = (p: unknown) => picked.push(p);
+    const on = (width: number) => columnChoice({ paper: { width }, onPaper });
+    expect([on(84).name, on(84).now, on(84).options.map((o) => [o.name, o.on])]).toEqual(["Column", "84 mm", [["84 mm", true], ["178 mm", false]]]);
+    expect(on(114.3).options.map((o) => [o.name, o.on])).toEqual([["84 mm", false], ["178 mm", false], ["114.3 mm", true]]);
+    expect(paperChoice({ paper: { width: 84 }, onPaper }).now).toBe("");
+    const a4 = columnChoice({ paper: { size: "a4" }, onPaper });
+    expect([a4.now, a4.options.some((o) => o.on)]).toEqual(["", false]);
+    a4.options[1].pick();
+    expect(picked).toEqual([{ width: 178 }]);
+  });
+
   it("is one row saying the paper it has and the way it lies, the four easing open under it; one picked gives that paper alone", () => {
     const onPaper = vi.fn();
     const set = paperChoice({ paper: { size: "letter", landscape: true }, onPaper });
@@ -327,5 +402,34 @@ describe("what is selected lined up with each other", () => {
     const row = (...on: string[]) => renderToString(<MenuChoice set={lineUpChoice({ ways: ways(...on), set: none })} />);
     expect(row()).toContain('aria-label="Line up"');
     expect(row("left")).toContain('aria-label="Line up: Left edges"');
+  });
+});
+
+describe("brackets' choices", () => {
+  it("are square or round, setting that alone", () => {
+    const onRound = vi.fn();
+    const set = bracketFormChoice({ round: false, onRound });
+    expect(read(set)).toEqual({ now: "Square", on: ["Square"], names: ["Square", "Round"] });
+    pick(set, "Round");
+    expect(onRound.mock.calls).toEqual([[true]]);
+  });
+
+  it("at the corner are a double dagger, nothing, and another word written; the charge of what is inside first, where it has one", () => {
+    const s = { set: vi.fn(), onWrite: vi.fn() };
+    expect(read(bracketWordChoice({ word: null, own: "", ...s }))).toEqual({ now: "Nothing", on: ["Nothing"], names: ["\u2021", "Nothing", "Write\u2026"] });
+    const charged = bracketWordChoice({ word: null, own: "2+", ...s });
+    expect(read(charged)).toEqual({ now: "2+", on: ["2+"], names: ["2+", "\u2021", "Nothing", "Write\u2026"] });
+    // (nothing at the corner, said so, where a charge would come by itself; the charge again as it comes)
+    pick(charged, "Nothing");
+    pick(charged, "2+");
+    pick(charged, "\u2021");
+    expect(s.set.mock.calls).toEqual([[""], [null], ["\u2021"]]);
+    pick(charged, "Write\u2026");
+    expect(s.onWrite).toHaveBeenCalledTimes(1);
+  });
+
+  it("list the word written there, on", () => {
+    const set = bracketWordChoice({ word: "TS1", own: "", set: none, onWrite: none });
+    expect(read(set)).toEqual({ now: "TS1", on: ["TS1"], names: ["\u2021", "Nothing", "TS1", "Write\u2026"] });
   });
 });

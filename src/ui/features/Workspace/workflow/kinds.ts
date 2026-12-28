@@ -5,7 +5,7 @@
  * own.
  */
 import { CHECK_OPTIONS } from "./checkStructures";
-import { STEREO_OPTIONS } from "./stereoisomers";
+import { STEREO_OPTIONS, stereoisomersHow } from "./stereoisomers";
 import { deltaOf, levelsTyped, propertiesTyped } from "../../../../lib/energyDiagram";
 import { MOST_PAIRS } from "./mostPairs";
 import { cardHigh } from "./look";
@@ -20,7 +20,7 @@ import { joinHow, joinNeeds } from "./joinStep";
 import { barrierHow, barrierNeeds, FREE_ENERGY } from "./barrierStep";
 import { addHow, addNeeds, numberHow, numberNeeds } from "./addStep";
 import { ensembleHow, ensembleNeeds } from "./ensembleStep";
-import { conditionsIn, conditionText, filterNeeds } from "../../../../lib/nodes/filter";
+import { conditionsIn, conditionsText, filterNeeds, settled, type Named } from "../../../../lib/nodes/filter";
 import { tagNeeds } from "../../../../lib/nodes/tag";
 import { measurementName, measurementsTyped } from "../../../../lib/steps/measure";
 import { atomsFromOne } from "../../../../lib/steps/compareBonding";
@@ -110,6 +110,8 @@ export type StepExit = { id: string; name: string; gives: ValueKind | "chart" | 
 
 /** The one input a kind takes where it declares none of its own. */
 export const ONE_INPUT = "in";
+/** What a step matching entries on a property (`by`, its option that says so) does with one that several of the other input match: as it is without the option, or asked about (workflow/matchAsked). */
+const severalMatch = (by: string): Option => ({ id: "several", label: "Where several match", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "ask", label: "Ask" }], default: "aside", when: { id: by, in: ["property"] } });
 /** The exit a kind gives where it declares none of its own. */
 export const ONE_EXIT = "out";
 
@@ -151,6 +153,14 @@ export type KindInfo = {
   apart?: true;
   /** Whether a plugin doing it needs whole molecules - their hydrogens there, their charge and spin known (lib/chem/skeleton): a skeleton is refused before anything is sent to it. */
   whole?: true;
+  /**
+   * Whether its plugin works values out of each entry in 3D in its worker
+   * and gives every entry back with them (docs/PLUGINS.md, *Values worked
+   * out of each entry*): *Descriptors*' numbers of a molecule. A plugin's
+   * step at once that does not say so judges which entries it keeps
+   * (programs `readKept`), and works nothing out of them.
+   */
+  givesValues?: true;
 };
 
 /**
@@ -176,6 +186,7 @@ const PAIRS_OWN: readonly Option[] = [
     default: "order",
   },
   { id: "property", label: "Property", type: "text", default: "", when: { id: "pairs", in: ["property"] } },
+  severalMatch("pairs"),
 ];
 
 /** How many pairs *Path search*'s each with each makes at most: its own, as every pair is a path search run (workflow/mostPairs). */
@@ -371,7 +382,7 @@ export const KINDS: readonly KindInfo[] = [
     made: "Filtered",
     others: [{ id: "rest", name: "The rest", gives: "same", of: "rest" }],
     options: [
-      { id: "conditions", label: "Conditions", type: "text", default: "" },
+      { id: "conditions", label: "Conditions", type: "text", default: "", example: "MW < 500 and logP < 5" },
       {
         id: "match",
         label: "Kept where",
@@ -384,7 +395,7 @@ export const KINDS: readonly KindInfo[] = [
       },
     ],
     how: (v) => filterHow(String(v.conditions ?? ""), v.match === "any" ? "any" : "all"),
-    needs: (v) => filterNeeds(String(v.conditions ?? "")),
+    needs: (v) => filterNeeds(String(v.conditions ?? ""), v.match === "any" ? "any" : "all"),
   },
   {
     // (entries ordered by a value they carry and the first N kept - in each group, each value of a property, or of all - lib/nodes/rank; the rest saying their place)
@@ -454,7 +465,19 @@ export const KINDS: readonly KindInfo[] = [
     ],
     how: (v) => takeFramesHow((v.which as Which) ?? "highest", Number(v.either ?? 1), keptNames(String(v.keep ?? ""))),
   },
-  { kind: "as-conformers", name: "As conformers", icon: "grouped", family: "structures", takes: ["molecules"], gives: "conformers", runs: "entries", made: "Conformers", perceives: "configurations" },
+  // (an entry whose stereoisomer is not known asked about, and set aside where that is the answer - workflow/asked)
+  {
+    kind: "as-conformers",
+    name: "As conformers",
+    icon: "grouped",
+    family: "structures",
+    takes: ["molecules"],
+    gives: "conformers",
+    runs: "entries",
+    made: "Conformers",
+    perceives: "configurations",
+    others: [{ id: "rest", name: "Set aside", gives: "molecules", of: "rest" }],
+  },
   {
     kind: "choose",
     name: "Choose one",
@@ -479,8 +502,8 @@ export const KINDS: readonly KindInfo[] = [
     ],
     how: (v) => (v.which === "number" ? `Number ${v.number}` : "Lowest in energy"),
   },
-  // (structures drawn looked over as they are, each kept as drawn or set aside saying why: never one changed - Meno's, on what the plugin
-  //  that does the checks makes of each: workflow/checkStructures)
+  // (structures drawn looked over as they are, each kept as drawn or set aside saying why: never one changed - Meno's own reading of
+  //  each: workflow/checkStructures)
   {
     kind: "check-structures",
     name: "Check structures",
@@ -504,17 +527,20 @@ export const KINDS: readonly KindInfo[] = [
     made: "Stereoisomers",
     others: [{ id: "rest", name: "Set aside", gives: "structures", of: "rest" }],
     options: STEREO_OPTIONS,
+    how: stereoisomersHow,
   },
-  // (each structure drawn with numbers worked out of it as drawn - its molecular weight, logP and the like - on its record: a plugin's)
+  // (each structure drawn, or each molecule in 3D, with numbers worked out of it - its molecular weight, logP and the like - on its
+  //  record or among its properties, the same values either way: a plugin's, worked out in its worker at once)
   {
     kind: "descriptors",
     name: "Descriptors",
     icon: "list", family: "structures",
-    takes: ["structures"],
-    gives: "structures",
+    takes: ["structures", "molecules", "conformers"],
+    gives: "same",
     runs: "program",
+    givesValues: true,
     made: "With descriptors",
-    others: [{ id: "rest", name: "Set aside", gives: "structures", of: "rest" }],
+    others: [{ id: "rest", name: "Set aside", gives: "same", of: "rest" }],
   },
   // (structures made from one drawing by rule, its R groups each given a list - Meno's own: docs/WORKFLOWS-FOUNDATION.md, *Enumerate*)
   {
@@ -856,6 +882,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "each",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "pairs", in: ["property"] } },
+      severalMatch("pairs"),
     ],
     how: (v) => (v.pairs === "property" ? (String(v.property ?? "").trim() ? `Paired on ${String(v.property).trim()}` : "Name the property to pair them on") : "Each geometry with each bonding"),
     needs: (v) => (v.pairs === "property" && !String(v.property ?? "").trim() ? "Name the property to pair them on" : undefined),
@@ -886,6 +913,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "each",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
       { id: "writes", label: "The match as", type: "text", default: "matches", when: { id: "reference", in: ["each"] } },
       { id: "from", label: "Its value of (blank: its number)", type: "text", default: "", when: { id: "reference", in: ["each"] } },
       { id: "rs", label: "R or S too", type: "switch", default: false },
@@ -1056,6 +1084,7 @@ export const KINDS: readonly KindInfo[] = [
         when: { id: "torsions", in: ["reference"] },
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
       {
         id: "hold",
         label: "Each held",
@@ -1099,6 +1128,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "one",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
     ],
     how: (v) => compareTorsionsHow(v),
     needs: (v) => compareTorsionsNeeds(v),
@@ -1183,6 +1213,7 @@ export const KINDS: readonly KindInfo[] = [
         default: "one",
       },
       { id: "property", label: "Property", type: "text", default: "", when: { id: "reference", in: ["property"] } },
+      severalMatch("reference"),
       {
         // (no default: whether an input's entries are each a side of its own, or one side together, is the chemist's - a reaction's products, or its reactants)
         id: "moleculesAre",
@@ -1222,6 +1253,7 @@ export const KINDS: readonly KindInfo[] = [
         choices: [
           { value: "first", label: "First map" },
           { value: "every", label: "Every map" },
+          { value: "ask", label: "Ask" },
         ],
         default: "first",
       },
@@ -1434,7 +1466,9 @@ export function compareTorsionsNeeds(v: OptionValues): string | undefined {
 export function compareTorsionsHow(v: OptionValues): string {
   const needs = compareTorsionsNeeds(v);
   if (needs) return needs;
-  return `trans in the reference, cis here \u00b7 trans: more than 90\u00b0 either way (Klyne\u2013Prelog)${v.reference === "property" ? `, matched on ${String(v.property).trim()}` : ""}`;
+  // (matched, said first and the rest in fewer words: its card, shut, has four lines, and the name is as long as the chemist made it)
+  if (v.reference === "property") return `matched on ${String(v.property).trim()} \u00b7 trans there, cis here \u00b7 trans: over 90\u00b0 (Klyne\u2013Prelog)`;
+  return "trans in the reference, cis here \u00b7 trans: more than 90\u00b0 either way (Klyne\u2013Prelog)";
 }
 
 /** What an Atom map step still needs of its options. */
@@ -1457,7 +1491,7 @@ export function atomMapHow(v: OptionValues): string {
     ...(v.moleculesAre === "together" ? [`molecules as one side${v.reference === "property" ? ` per ${String(v.property).trim()}` : ""}`] : []),
     ...(v.referenceIs === "together" ? [`reference as one side${v.reference === "property" ? ` per ${String(v.property).trim()}` : ""}`] : []),
     v.bonds === "same" ? "bonds stay the same" : "bonds may change",
-    ...(v.maps === "every" ? ["every map"] : []),
+    ...(v.maps === "every" ? ["every map"] : v.maps === "ask" ? ["asks which map"] : []),
     ...(v.reference === "order" ? ["in order"] : []),
     ...(v.reference === "property" ? [`matched on ${String(v.property).trim()}`] : []),
   ].join(", ");
@@ -1525,12 +1559,13 @@ export function measureHow(text: string): string {
   return "why" in typed ? typed.why : typed.atoms.map(measurementName).join(", ");
 }
 
-/** How a Filter step does its work, in a line: its conditions as read, and whether all or any - or why they do not read, or that there are none. */
-export function filterHow(text: string, match: "all" | "any"): string {
-  const needs = filterNeeds(text);
-  const read = conditionsIn(text);
+/** How a Filter step does its work, in a line: its conditions as read - by the names and units of what comes in, where that is known (`there`) - and whether all or any; or why they do not read, or that there are none. */
+export function filterHow(text: string, match: "all" | "any", there?: Named, sometimes?: readonly string[]): string {
+  const needs = filterNeeds(text, match);
+  const read = conditionsIn(text, match);
   if (needs != null || "why" in read) return needs ?? "";
-  return read.conditions.map(conditionText).join(match === "any" ? " or " : " and ");
+  const asked = there ? settled(read.conditions, there, sometimes) : read;
+  return conditionsText(("why" in asked ? read : asked).conditions, match);
 }
 
 /** What a Rank step's run says where how many it keeps is none it can keep (lib/nodes/rank): said on its card first, never a number that is none. */
@@ -1615,32 +1650,46 @@ export function optionsTaking(kind: StepKind, options: readonly Option[], holds:
 /** What a step's line calls an option: its `brief`, else its label without what it says in brackets. */
 export const briefOf = (o: Option) => o.brief ?? o.label.replace(/\s*\([^)]*\)/g, "").trim();
 
+/** An option and its value `v` by name, in few words: what sets one run of a step apart from another ("New conformers within 10 kcal/mol", "Method: GFN2-xTB", "Solvent: off"). */
+export function optionSaid(o: Option, v: string | number | boolean): string {
+  const name = briefOf(o);
+  if (o.type === "switch") return v ? name : `${name}: off`;
+  if (o.type === "number") return typeof v === "number" ? (Number.isFinite(v) ? `${name} ${numberText(v)}${o.unit ? ` ${o.unit}` : ""}` : `${name}: none given`) : `${name} ${v}`;
+  if (o.type === "choice") return `${name}: ${o.choices.find((c) => c.value === v)?.label.split(": ")[0] ?? v}`;
+  return `${name}: ${String(v).trim().replace(/\s*\n\s*/g, "; ") || "none"}`;
+}
+
 /**
  * How a step does its work, in a line: each option that applies (`shownOptions`) - a number by its value with its unit, a
  * switch on by its label, a choice by its name and what is chosen ("Method: GFN2-xTB"), so that two choices alike never
- * read as one twice; several choices with one value said once, the options after it ("Set aside: parts, radicals"), after the
- * rest - so a choice that differs is read first, where a card cuts its line short. One of
- * none, a number that sets nothing (its `unset`) and a number not given yet, left out; or as `said` says it (a kind's
- * `how`, where Meno does it).
+ * read as one twice, by what its label has before a colon ("Lit: light and shadow as a renderer finds them", lit) -; several
+ * choices with one value said once, the options after it ("Set aside: parts, radicals"), after the rest. One of none, a number
+ * that sets nothing (its `unset`), a number not given yet and a `quiet` one that is as it is without being chosen - its
+ * default, or what a choice made sets it to (a look's parts) - left out; or as `said` says it (a kind's `how`, where Meno
+ * does it). Those of `apart` are left out: said beside it (runRows).
  */
 export function howOf(
   options: readonly Option[],
   own: Record<string, string | number | boolean> | undefined,
   said?: KindInfo["how"],
   bound?: Bound,
+  apart?: ReadonlySet<string>,
 ): string {
   const values = optionsOf(options, own);
   if (said) return said(values, bound);
-  const shown = shownOptions(options, values);
+  const applying = shownOptions(options, values);
+  const unchosen = new Map(applying.map((o): [string, string | number | boolean] => [o.id, o.default]));
+  for (const o of applying) if (o.type === "choice") for (const [id, v] of Object.entries(o.choices.find((c) => c.value === values[o.id])?.sets ?? {})) unchosen.set(id, v);
+  const shown = applying.filter((o) => !apart?.has(o.id) && (!o.quiet || values[o.id] !== unchosen.get(o.id)));
   // (each choice's value as said, and how many choices say it)
-  const chosen = (o: Option) => (o.type === "choice" && values[o.id] !== "none" ? (o.choices.find((c) => c.value === values[o.id])?.label ?? String(values[o.id])) : null);
+  const chosen = (o: Option) => (o.type === "choice" && values[o.id] !== "none" ? (o.choices.find((c) => c.value === values[o.id])?.label.split(": ")[0] ?? String(values[o.id])) : null);
   const alike = new Map<string, Option[]>();
   for (const o of shown) {
     const c = chosen(o);
     if (c != null) alike.set(c, [...(alike.get(c) ?? []), o]);
   }
   const said2 = new Set<string>();
-  // (several choices with one value said after the rest: a choice that differs is read first, where a card cuts its line short)
+  // (several choices with one value said after the rest: a choice that differs is read first)
   const many = (o: Option) => {
     const c = chosen(o);
     return c != null && alike.get(c)!.length > 1;

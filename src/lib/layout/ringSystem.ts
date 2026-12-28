@@ -38,7 +38,8 @@ import { closedAgain, closedBetween, closedRound, closedWhole, FREE, type Bend }
 import { acrossOf, acrossOutlines, roundCosts } from "./ringClasses";
 import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
-import { anglesOwn, cornersHeld, heldOutlines, isTrigonal, lactoneTurnedIn, oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
+import { anglesOwn, carbonylsOnRing, carbonylsOutOutlines, carbonylsTurnedIn, carbonylsWantOut, cornersHeld, groupsTurnedIn, heldOutlines, isTrigonal, lactoneTurnedIn, oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
+import { askedWay, deepestDent, type Outlined } from "./carbonylsOut";
 import { insideRings } from "./bridgeInside";
 import { bondAngles, type OutlineCosts } from "./outline";
 import * as ownMath from "../ownMath";
@@ -373,8 +374,8 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
 /** The ways each macrocycle of a molecule is tried (`macrocycleVariants`), by the ring and the rings about it as they are asked for: worked out once, though every way placed asks again. */
 const waysKept = new WeakMap<Molecule, Map<string, Way[]>>();
 
-/** The ways `macrocycleVariants` tries, worked out. */
-function macrocycleWays(mol: Molecule, ring: number[], rings: number[][]): Way[] {
+/** The ways `macrocycleVariants` tries where it is asked for none (`macrocycleWays`). */
+function waysAsGiven(mol: Molecule, ring: number[], rings: number[][]): Way[] {
   const fixed = fixedDoubles(mol, ring);
   const byClass = outlinesByClass(mol, ring, rings, fixed);
   if (byClass) return byClass.map((shape) => ({ shape, at: (i: number) => i }));
@@ -411,6 +412,65 @@ function macrocycleWays(mol: Molecule, ring: number[], rings: number[][]): Way[]
     if (holding.length || found.length) return given([...holding, ...found]);
   }
   return given(tried);
+}
+
+/** The ways `macrocycleVariants` tries, worked out: those it has, or the one outline it is asked in (`askedWay`). */
+function macrocycleWays(mol: Molecule, ring: number[], rings: number[][]): Way[] {
+  const asked = askedWay.of(ring);
+  if (!asked) return waysAsGiven(mol, ring, rings);
+  const way: Way[] = [{ shape: asked, at: (i) => i }];
+  // (where it gives to the smaller rings on it, those regular on this way too)
+  const regular = mol.input.largeRingGives ? smallRegular(mol, ring, rings, way) : [];
+  return regular.length ? regular : way;
+}
+
+/**
+ * A ring system's large ring whose C=O are to point out, and the outlines found for it (`carbonylsOutOutlines`; `turned`: a double bond
+ * of it is drawn turned as it is), the best first: by the double bonds they turn, the corners held for a small ring they miss, the C=O
+ * they lay on a ring atom, the C=O they turn in, how deep they are dented (to a quarter of a bond), and what the other groups pointing
+ * in cost; each arrangement of corners once. Null where it has no such ring, or its drawing is settled otherwise.
+ */
+export function carbonylWaysOf(mol: Molecule, sys: RingSystem): { ring: number[]; ways: (turned: boolean) => Outlined[] } | null {
+  const rings = sys.rings.map((i) => mol.rings[i]);
+  const all = rings.filter((r) => isMacrocycle(mol, r));
+  // (of several, the largest: the system is laid round it)
+  const macro = all.filter((r) => all.every((q) => q.length <= r.length));
+  if (macro.length !== 1 || !carbonylsWantOut(mol, macro[0]) || hubOf(mol, rings) || roundFromSmall(mol, sys) || acrossDrawn(mol, sys)) return null;
+  const ring = macro[0];
+  const fixed = fixedDoubles(mol, ring);
+  const ways = (turned: boolean) => {
+    const held = cornersHeld(ring, rings);
+    const seen = new Set<string>();
+    return carbonylsOutOutlines(mol, ring, rings, fixed, held, turned)
+      .map((shape) => {
+        const convex = cornersOut(shape);
+        const outlined: Outlined = {
+          shape,
+          convex,
+          turned: wrongDoubles(shape, fixed, 0, 1),
+          missed: held ? heldMisses(shape, (i) => i, held) : 0,
+          near: carbonylsOnRing(mol, ring, shape, convex),
+          carbonyls: carbonylsTurnedIn(mol, ring, convex),
+          dent: deepestDent(shape),
+          opened: ring.length % 2 === 0 && !onLattice(shape),
+        };
+        const { missed, near, carbonyls, dent } = outlined;
+        return { outlined, order: [outlined.turned, missed, near, carbonyls, Math.round(dent * 4), groupsTurnedIn(mol, ring, rings, convex)] };
+      })
+      .sort((p, q) => p.order.map((c, k) => c - q.order[k]).find((c) => c) ?? 0)
+      .map(({ outlined }) => outlined)
+      .filter(({ convex, opened }) => ((corners) => !seen.has(corners) && seen.add(corners))(`${convex.map(Number).join("")}${opened}`));
+  };
+  return { ring, ways };
+}
+
+/** Whether a closed shape's bonds all lie along the lattice's three directions. */
+function onLattice(shape: readonly Point[]): boolean {
+  const way = (i: number) => ownMath.atan2(shape[(i + 1) % shape.length].y - shape[i].y, shape[(i + 1) % shape.length].x - shape[i].x);
+  return shape.every((_, i) => {
+    const sixth = (way(i) - way(0)) / (Math.PI / 3);
+    return Math.abs(sixth - Math.round(sixth)) < 0.01;
+  });
 }
 
 /** How many outlines a macrocycle closed whole is tried in (`closedHolding`). */
@@ -1512,10 +1572,10 @@ function regularFit(
   known: readonly (readonly [number, Point])[],
   scaleWithin: readonly [number, number] = [0, Infinity],
 ): { place: (k: number) => Point; error: number } {
-  const r = radius(n);
   let best: { place: (k: number) => Point; error: number } | null = null;
-  for (const way of [1, -1]) {
-    const ideal = (k: number) => scale(dir((way * k * 2 * Math.PI) / n), r);
+  for (const way of [1, -1] as const) {
+    const corners = cornersOf(n, way);
+    const ideal = (k: number) => corners[k];
     const ci = centroid(known.map(([k]) => ideal(k)));
     const cp = centroid(known.map(([, p]) => p));
     let dotSum = 0;
@@ -1530,12 +1590,25 @@ function regularFit(
     }
     const k0 = Math.min(scaleWithin[1], Math.max(scaleWithin[0], ownMath.hypot(dotSum, crossSum) / (norm2 || 1)));
     const turn = ownMath.atan2(crossSum, dotSum);
-    const place = (k: number) => add(cp, scale(rotateBy(sub(ideal(k), ci), turn), k0));
+    const [cos, sin] = [ownMath.cos(turn), ownMath.sin(turn)];
+    const place = (k: number) => {
+      const p = sub(ideal(k), ci);
+      return add(cp, scale({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos }, k0));
+    };
     const error = known.reduce((sum, [k, p]) => sum + ownMath.sq(dist(place(k), p)), 0);
     if (!best || error < best.error) best = { place, error };
   }
   return best!;
 }
+
+/** The corners of the regular polygon of `n` sides a bond long about the origin, one way round or the other: each kept, asked at every step of an easing. */
+function cornersOf(n: number, way: 1 | -1): readonly Point[] {
+  const key = way * n;
+  let at = corners.get(key);
+  if (!at) corners.set(key, (at = Array.from({ length: n }, (_, k) => scale(dir((way * k * 2 * Math.PI) / n), radius(n)))));
+  return at;
+}
+const corners = new Map<number, readonly Point[]>();
 
 /**
  * A ring system whose rings came out bent - pulled this way and that by
@@ -1652,12 +1725,15 @@ function easeRings(
       add2(a, scale(d, f), 0.3);
       add2(b, scale(d, -f), 0.3);
     }
+    const at = atoms.map((a) => pos.get(a)!);
     for (let i = 0; i < atoms.length; i++) {
       for (let j = i + 1; j < atoms.length; j++) {
+        // (further apart one way alone: most are)
+        if (Math.abs(at[i].x - at[j].x) > 0.86 || Math.abs(at[i].y - at[j].y) > 0.86) continue;
         const a = atoms[i];
         const b = atoms[j];
         if (mol.neighbours[a].includes(b)) continue;
-        const d = sub(pos.get(b)!, pos.get(a)!);
+        const d = sub(at[j], at[i]);
         const l = len(d);
         if (l >= 0.85 || l < 1e-9) continue;
         const f = (l - 0.85) / l / 2;
@@ -1777,17 +1853,22 @@ function placeChainRun(
       if (Math.abs(dist(pts[i], pts[j]) - 1) < 0.05) bonds.push([pts[i], pts[j]]);
     }
   }
+  // (whether a point is nearer than 0.9: most are far off, and seen to be by one coordinate)
+  const within = (p: Point, q: Point) => Math.abs(p.x - q.x) < 0.901 && Math.abs(p.y - q.y) < 0.901 && dist(p, q) < 0.9;
   const crowd = (p: Point) => {
     let c = 0;
     for (const o of placed) {
+      if (!within(p, o)) continue;
       const d = dist(p, o);
-      if (d < 0.6) c += 50;
-      else if (d < 0.9) c += 10 * (0.9 - d);
+      c += d < 0.6 ? 50 : 10 * (0.9 - d);
     }
     return c;
   };
-  const crosses = (p: Point, q: Point) =>
-    bonds.reduce((c, [u, v]) => c + (segmentsCross(p, q, u, v) ? 1 : 0), 0);
+  const crosses = (p: Point, q: Point) => {
+    let c = 0;
+    for (const [u, v] of bonds) if (segmentsCross(p, q, u, v)) c++;
+    return c;
+  };
   // Where the rest of a hexagon the run enters will fall, once drawn round
   // from three of its atoms, u, v and w in order along the run: those of
   // its atoms neither on the run nor placed.
@@ -1813,7 +1894,7 @@ function placeChainRun(
     beam.push({ at: [p], t, turn: 0, ring: -1, ghosts: [], cost: crowd(p) + 5 * crosses(a, p) });
   }
   // (a point too near where a hexagon's rest will fall)
-  const onGhost = (p: Point, ghosts: Point[]) => ghosts.reduce((c, g) => c + (dist(p, g) < 0.9 ? 20 : 0), 0);
+  const onGhost = (p: Point, ghosts: Point[]) => ghosts.reduce((c, g) => c + (within(p, g) ? 20 : 0), 0);
   const WIDTH = 400;
   for (let step = 1; step < k - 1; step++) {
     const next: State[] = [];
@@ -1833,7 +1914,8 @@ function placeChainRun(
         let cost = st.cost + crowd(p) + 5 * crosses(last, p) + onGhost(p, st.ghosts);
         // (nor onto either end of the run, which the placed atoms' crowding
         // leaves out: the far end only while the run is still bonds from it)
-        for (const q of [a, ...st.at.slice(0, -1)]) if (dist(p, q) < 0.9) cost += 20;
+        if (within(p, a)) cost += 20;
+        for (let j = 0; j < st.at.length - 1; j++) if (within(p, st.at[j])) cost += 20;
         if (left >= 2 && dist(p, b) < 0.9) cost += 20;
         // a zigzag turns each way in turn; a corner is two turns alike
         if (turn === st.turn && ring < 0) cost += 0.3;
@@ -1853,7 +1935,7 @@ function placeChainRun(
             // (the run's two ends crowded as placed atoms are: the rest of a
             // hexagon is bonded to neither)
             cost += crowd(g) + (dist(g, a) < 0.6 ? 50 : 0) + (dist(g, b) < 0.6 ? 50 : 0);
-            for (const q of [a, ...st.at, p]) if (dist(q, g) < 0.9) cost += 20;
+            for (const q of [a, ...st.at, p]) if (within(q, g)) cost += 20;
           }
           ghosts = [...ghosts, ...fresh];
         }
@@ -1909,7 +1991,10 @@ function placeChainRun(
     for (const p of closes) {
       const at = [...st.at, p];
       let cost = st.cost + crowd(p) + 5 * (crosses(last, p) + crosses(p, b)) + onGhost(p, st.ghosts);
-      for (let j = 0; j < at.length - 2; j++) if (dist(p, at[j]) < 0.9) cost += 20;
+      for (let j = 0; j < at.length - 2; j++) if (within(p, at[j])) cost += 20;
+      // (away from what is placed: the one term that takes off, so a run already dearer than the best with it is done with)
+      const away = 0.3 * len(sub(centroid(at), middle));
+      if (cost - away > bestCost + 1e-6) continue;
       // the angles the closing bends, against 120 degrees
       const prev = at.length >= 3 ? at[at.length - 3] : a;
       for (const [u, v, w] of [
@@ -1929,8 +2014,8 @@ function placeChainRun(
           if (t < (100 * Math.PI) / 180) cost += 3 * ((100 * Math.PI) / 180 - t);
         }
       }
-      // away from what is placed
-      cost -= 0.3 * len(sub(centroid(at), middle));
+      cost -= away;
+      if (cost >= bestCost) continue;
       // (the groups on what is placed left outside the ring it closes, the
       // bigger the more: rifampicin's hydrazone and piperazine, not its OHs)
       const loop = [a, ...at, b];
@@ -2001,7 +2086,7 @@ function oneSided(end: number, first: Point, pos: ReadonlyMap<number, Point>, ru
 }
 
 /** What a row of rings standing askew on a macrocycle's run costs, against what the run is bent further for it to stand point up. */
-const ASKEW = 10;
+const ASKEW = 15;
 
 /**
  * A run of a macrocycle between two atoms already placed where smaller rings on it have corners held: walked on the lattice as an
@@ -2052,7 +2137,13 @@ function heldRun(from: number, to: number, run: number[], pos: ReadonlyMap<numbe
   });
   const most = sides.reduce<{ i: number; more: number } | undefined>((p, q) => (!p || q.more > p.more ? q : p), undefined);
   // (a six standing point up, as every ring system's first is laid - `squareStart` - has its sides at 30 degrees and sixties more)
-  const level = most && { i: most.i, way: 30 };
+  const levels = most
+    ? [{ i: most.i, way: 30 }]
+    : // (and with no such row, a six the run goes through at three atoms: its sides on the lattice, standing point up or on a side)
+      rings.flatMap((r) => {
+        const i = run.findIndex((v, j) => j + 2 < run.length && [v, run[j + 1], run[j + 2]].every((u) => r.includes(u)));
+        return r.length === 6 && i >= 0 && !r.some((v) => pos.has(v)) ? [30].map((way) => ({ i, way })) : [];
+      });
   let best: Point[] | null = null;
   let least = Infinity;
   const besides = (pts: readonly Point[]): number => {
@@ -2068,7 +2159,7 @@ function heldRun(from: number, to: number, run: number[], pos: ReadonlyMap<numbe
   // (the way that costs least as it comes; and one with that row standing point up instead, for no more than `ASKEW` beyond it)
   for (const side of [1, -1] as const) closing(side);
   least += ASKEW;
-  if (level) for (const side of [1, -1] as const) closing(side, level);
+  for (const level of levels) for (const side of [1, -1] as const) closing(side, level);
   return best;
 }
 

@@ -1,15 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
-import { gestureUnderWay, isMadeByMeno, letLostGesturesGo, madeByMeno, watchReleases, wordsUnderWay, type ReleaseInit } from "./gesture";
+import { gestureUnderWay, hoveredLit, isMadeByMeno, letLostGesturesGo, madeByMeno, watchReleases, wordsUnderWay, type ReleaseInit } from "./gesture";
 import { PointerPage, pageEvent, type PageEvent } from "../../../../test/pointerPage";
 
 function editor() {
   const doc = createWorkspaceDocument();
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
-  return { doc, st: () => store.getState() };
+  return { doc, store, st: () => store.getState() };
 }
+
+describe("brackets coming along under the pointer", () => {
+  it("light none of the atoms they pass over, as nothing would be done to them; let go, the one under the pointer is lit", () => {
+    const { st, store } = editor();
+    const id = st().addAtom(0, 0, "C");
+    store.setState({ hovered: { atomId: id, bondId: null } });
+    expect(hoveredLit(st())).toEqual({ atomId: id, bondId: null });
+    st().setShapeDraft({ kind: "brackets", from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, even: false, pair: { lines: [], key: "" } });
+    expect(hoveredLit(st())).toEqual({ atomId: null, bondId: null });
+    st().setShapeDraft(null);
+    expect(hoveredLit(st())).toEqual({ atomId: id, bondId: null });
+  });
+
+  it("have words being typed on the page while their count or word is", () => {
+    const { st } = editor();
+    expect(wordsUnderWay(st())).toBe(false);
+    st().setBracketTyping({ unit: 1 });
+    expect(wordsUnderWay(st())).toBe(true);
+    st().setBracketTyping(null);
+    expect(wordsUnderWay(st())).toBe(false);
+  });
+});
 
 describe("a gesture under way, which undo lets go as Escape does", () => {
   it("is none on a page at rest", () => {

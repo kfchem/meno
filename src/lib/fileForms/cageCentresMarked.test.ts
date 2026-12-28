@@ -21,6 +21,7 @@ import { readRecord } from "../../ui/features/Workspace/utils/copyPaste";
 import { ringsOf } from "../../ui/features/Workspace/utils/rings";
 import { drawnFromSmiles } from "../../ui/features/Workspace/utils/smilesDrawn";
 import { readWorkspace, workspaceText } from "../../ui/features/Workspace/utils/workspace";
+import { measured } from "../../testing/timeouts";
 
 /** An atom as listed below: its element, x, y, depth (null: none), and at a stereocentre shown by the drawing the configuration kept. */
 type Row = [el: string, x: number, y: number, z: number | null, neighbours?: number[], sense?: 1 | -1];
@@ -408,7 +409,7 @@ describe("a flat drawing remembered under a chair", () => {
     const old = before(now);
     expect([marksOf(old), marksOf(now)]).toEqual([[], ["11>12 up", "20>19 down"]]);
     expect(converted(old)).toEqual(now);
-  });
+  }, measured(2_000));
 
   it("is given back whole, marked as it lay - the page turned a quarter round since, its own marks as its cages lie now", () => {
     for (const turnedSince of [false, true]) {
@@ -421,5 +422,5 @@ describe("a flat drawing remembered under a chair", () => {
       expect(stated(flat)).toBe(kept(now));
       expect(kept(page as unknown as Saved)).toBe(kept(now));
     }
-  });
+  }, measured(1_800));
 });

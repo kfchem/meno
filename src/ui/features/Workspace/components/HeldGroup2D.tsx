@@ -9,6 +9,7 @@ import { HELD_FADE_MS, heldShows, holdProgress, type Held } from "./held";
 import { HeldLight } from "./HeldLight";
 import { heldParts, heldReach, type HeldParts } from "./heldGroup";
 import { SELECTION_SHADE } from "./selectionShade";
+import { UNDER_INK } from "../pageGl/levels";
 
 type Pt = { x: number; y: number };
 
@@ -56,7 +57,7 @@ export default function HeldGroup2D() {
       {s.parts.atoms.map((a) => (
         <mesh key={`ga-${a.id}`} position={[a.x, a.y, -0.041]} renderOrder={-2}>
           <circleGeometry args={[r, 32]} />
-          <meshBasicMaterial color={SELECTION_SHADE} transparent opacity={lit(a)} depthWrite={false} toneMapped={false} />
+          <meshBasicMaterial {...UNDER_INK} color={SELECTION_SHADE} transparent opacity={lit(a)} depthWrite={false} toneMapped={false} />
         </mesh>
       ))}
       {s.parts.bonds.map((b) => (
@@ -67,7 +68,7 @@ export default function HeldGroup2D() {
           renderOrder={-2}
         >
           <planeGeometry args={[Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y), r * 1.1]} />
-          <meshBasicMaterial color={SELECTION_SHADE} transparent opacity={Math.min(lit(b.a), lit(b.b))} depthWrite={false} toneMapped={false} />
+          <meshBasicMaterial {...UNDER_INK} color={SELECTION_SHADE} transparent opacity={Math.min(lit(b.a), lit(b.b))} depthWrite={false} toneMapped={false} />
         </mesh>
       ))}
       {s.parts.boxes.map((b, i) => (

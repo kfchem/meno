@@ -2,14 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, createRoot, events, extend } from "@react-three/fiber";
-import { EditorProvider, storeOf } from "../store";
+import { connectStoreToDocument, EditorProvider, storeOf } from "../store";
+import type { Model } from "../store/types";
 import { createWorkspaceDocument } from "../document";
 import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
-import { editorLayoutOptions } from "../layoutOptions";
+import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
+import { layoutMolecule } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { insidePolygon } from "../../../../lib/layout/geometry";
 import { longPressMs } from "../longPress";
 import { partTaken } from "../utils/partTaken";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { labelReachOf } from "../utils/labelHits";
 import { Atoms2D } from "./Atoms2D";
 import BondsPick2D from "./BondsPick2D";
 
@@ -59,8 +64,8 @@ const ZOOM = 60;
 type Pt = { x: number; y: number };
 type Store = ReturnType<typeof storeOf>;
 
-/** A page with what `draw` draws on it, its atoms and bonds under the renderer's own events. */
-async function page<T>(draw: (st: () => ReturnType<Store["getState"]>) => T) {
+/** A page with what `draw` draws on it, its atoms and bonds under the renderer's own events - on `on`, a structure there already, laid out with its labels. */
+async function page<T>(draw: (st: () => ReturnType<Store["getState"]>) => T, on?: Model) {
   (globalThis as { window?: unknown }).window = {
     addEventListener: (t: string, f: Listener) => void (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(f),
     removeEventListener: (t: string, f: Listener) => void listeners.get(t)?.delete(f),
@@ -71,10 +76,13 @@ async function page<T>(draw: (st: () => ReturnType<Store["getState"]>) => T) {
     cancelAnimationFrame: () => undefined,
   };
   const doc = createWorkspaceDocument();
+  if (on) doc.edit("drawn", (d) => ({ ...d, model: on }));
   const store = storeOf(doc);
+  if (on) connectStoreToDocument(store, doc);
   const st = () => store.getState();
   const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
-  const layout = { atoms: [], bonds: [], opts, layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout;
+  const laid = on && layoutMolecule(on.atoms, layoutBonds(on.bonds, new Map(on.atoms.map((a, i) => [a.id, i]))), opts, (styleOf(DEFAULT_STYLE_CHOICE).bondLengthPt * 96) / 72 / L);
+  const layout = { atoms: on?.atoms ?? [], bonds: on?.bonds ?? [], opts, layout: laid ?? { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout;
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
   await act(async () => {
@@ -140,6 +148,54 @@ const pasted = (st: () => ReturnType<Store["getState"]>) => {
   return { of, copy };
 };
 const MIDDLE = { x: -0.5 * L, y: 0 };
+
+describe("an atom of a complex", () => {
+  it("is dragged wherever its letters are pressed, a ligand round its metal at the length its bond is drawn", async () => {
+    // (cis-[Co(en)2Cl2]+: each Cl drawn 1.4 bond lengths from the Co, as Clean-up lays a ligand)
+    const complex = drawnFromSmiles("[NH2]1CC[NH2][Co@OH1+]12(Cl)(Cl)[NH2]CC[NH2]2");
+    const w = await page(() => undefined, complex);
+    const co = complex.atoms.find((a) => a.el === "Co")!;
+    const cls = complex.atoms.filter((a) => a.el === "Cl");
+    // (Co, N, C, C, N: each chelate's atoms, one after another as the SMILES has them)
+    const four = complex.atoms.filter((a) => a.el === "N" || a.el === "C");
+    const chelates = [four.slice(0, 4), four.slice(4)].map((r) => [co, ...r]);
+    expect(chelates.map((r) => r.map((a) => a.el).join(""))).toEqual(["CoNCCN", "CoNCCN"]);
+    expect(cls).toHaveLength(2);
+    /** The places of the drawing's 30-degree steps round the Co, as far off as the Cl is drawn. */
+    const steps = Array.from({ length: 12 }, (_, k) => ({ x: co.x + 1.4 * L * Math.cos((k * Math.PI) / 6), y: co.y + 1.4 * L * Math.sin((k * Math.PI) / 6) }));
+    const inRing = (q: Pt) => chelates.some((ring) => insidePolygon(q, ring));
+    for (const cl of cls) {
+      // (where it is led: the free place farthest from its own; and a place inside a chelate, where it is not left)
+      const off = (q: Pt, from: Pt) => Math.hypot(q.x - from.x, q.y - from.y);
+      const free = steps.filter((q) => !inRing(q) && complex.atoms.every((a) => a.id === cl.id || off(q, a) > 0.6 * L)).sort((q, r) => off(r, cl) - off(q, cl))[0];
+      const inside = steps.find(inRing)!;
+      const f = labelReachOf(storeOf(w.doc))!.get(cl.id)!;
+      const middle = (f.y0 + f.y1) / 2;
+      for (const p of [cl, { x: f.x0 + 0.05, y: middle }, { x: f.x1 - 0.05, y: middle }, { x: f.x1 - 0.05, y: f.y1 - 0.05 }]) {
+        for (const led of [free, inside]) {
+          const depth = w.doc.history().undoDepth;
+          await w.hover(p);
+          expect(w.st().hovered.atomId).toBe(cl.id);
+          const at = { x: (led.x - p.x) * ZOOM, y: (p.y - led.y) * ZOOM };
+          await w.event("Down", p);
+          await w.event("Move", p, { x: at.x / 2, y: at.y / 2 });
+          await w.event("Move", p, at);
+          await w.event("Up", p, at);
+          await w.wait(1000);
+          const to = w.placed().get(cl.id)!;
+          expect(off(to, co)).toBeCloseTo(1.4 * L);
+          expect(inRing(to)).toBe(false);
+          if (led === free) {
+            expect(off(to, led)).toBeLessThan(1e-6);
+            expect(off(to, cl)).toBeGreaterThan(L);
+            expect(w.doc.history().undoDepth).toBe(depth + 1);
+          }
+          if (w.doc.history().undoDepth > depth) await act(async () => void w.doc.undo());
+        }
+      }
+    }
+  });
+});
 
 describe("a copy just pasted, lying over what it is of", () => {
   for (const [on, p] of [["a bond", MIDDLE], ["an atom", { x: -L, y: 0 }]] as const) {

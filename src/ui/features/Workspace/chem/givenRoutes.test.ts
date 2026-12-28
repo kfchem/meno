@@ -3,15 +3,15 @@ import { MENO } from "../../../../lib/chem/style";
 import { identity } from "../../../../lib/chem/identity";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import type { ChemClient } from "../../../../lib/roles/client";
-import type { Model } from "../store/types";
 import { identityOfDrawn } from "./identityOf";
+import { noPlugin, seedIn3d } from "./testdata/flatSeed";
 import { configurationOf, molblockOf, polygon } from "./testdata/givenPictures";
 
 /**
- * Every route that lays out a plugin's drawing passes the configuration the plugin sent beside it (backlog 106 B): a formula drawn of a
- * molecule in 3D and a step's stereoisomers. The plugin stood in for: a ring-36 lactone's polygon, whose centre its picture cannot state,
- * and the field naming it. A typed SMILES and a step's structures made as SMILES are read and drawn by Meno itself: their centres stated
- * as the SMILES writes them, no plugin asked.
+ * Every route that lays out a plugin's drawing passes the configuration the plugin sent beside it (backlog 106 B): a step's
+ * stereoisomers. The plugin stood in for: a ring-36 lactone's polygon, whose centre its picture cannot state, and the field naming it. A
+ * typed SMILES, a molecule in 3D and a step's structures made as SMILES are read and drawn by Meno itself, each centre as the SMILES
+ * writes it or its places have it, no plugin asked.
  */
 
 const LACTONE = "C[C@@H]1CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC(=O)O1";
@@ -40,14 +40,10 @@ describe("a typed SMILES (structureFromSmiles)", () => {
 });
 
 describe("a formula drawn of a molecule in 3D (formulaOf)", () => {
-  it("is laid out from the field the plugin read of it in 3D", async () => {
+  it("is laid out from the configuration its places have, no plugin asked", async () => {
     const { formulaOf } = await import("./make3d");
-    const picture = polygon(LACTONE);
-    // (the molecule in 3D: the picture's heavy atoms, flat - its bonds' orders given, so the plugin is asked only to draw it)
-    const molecule = { id: 1, at: { x: 0, y: 0 }, atoms: picture.atoms.map((a) => ({ el: a.el ?? "C", x: a.x, y: a.y, z: 0 })), bonds: bondsOf(picture), wholeWithoutH: true as const };
     for (const smiles of [LACTONE, MIRROR]) {
-      const chem = plugin("drawing_of", () => ({ molblock: BLOCK, perceived: true, configuration: configurationOf(smiles) }));
-      const { model } = await formulaOf(chem, molecule as never, 0, MENO);
+      const { model } = await formulaOf(noPlugin, seedIn3d(smiles), 0, MENO);
       expect(identityOfDrawn(model).text, smiles).toBe(own(smiles));
     }
   }, 60000);
@@ -69,10 +65,4 @@ describe("a step's structures", () => {
     }
   }, 60000);
 });
-
-/** A drawing's bonds by its atoms' places in it, as a molecule in 3D has them. */
-function bondsOf(m: Model): { a1: number; a2: number; order: number }[] {
-  const index = new Map(m.atoms.map((a, i) => [a.id, i]));
-  return m.bonds.map((b) => ({ a1: index.get(b.a)!, a2: index.get(b.b)!, order: b.order }));
-}
 

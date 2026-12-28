@@ -14,7 +14,8 @@ import * as THREE from "three";
 import { act } from "react";
 import { _roots, createRoot, extend } from "@react-three/fiber";
 import { EditorProvider, storeOf, type EditorStore } from "../store";
-import { createWorkspaceDocument } from "../document";
+import { createWorkspaceDocument, withImportedScheme } from "../document";
+import { stacksTaken } from "../utils/stacks";
 import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
@@ -165,6 +166,25 @@ async function page() {
   return { win, doc, store, st, cycle, line, send, pressOnLine, clickLine, box };
 }
 
+describe("a print frame and the box", () => {
+  it("is not taken by a box inside it, Ctrl or \u2318 held or not, which takes the structure alone; it is by one round the whole of it", async () => {
+    const { doc, st, store, box } = await page();
+    const atoms = await act(async () => ethane(store, 0, 8));
+    // (24 by 28 about the page's middle: from 160 to 640 px across, 20 to 580 down; a journal's column likewise)
+    for (const paper of [{ size: "a4" as const }, { width: 84 }]) {
+      await act(async () => void doc.edit("draw", (d) => ({ ...d, slides: [{ id: 70, x: 0, y: 0, w: 24, h: 28, paper }] })));
+      for (const keys of [{}, ADD]) {
+        await act(async () => st().clearSel());
+        await box({ x: 300, y: 100 }, { x: 560, y: 440 }, keys);
+        expect([...st().sel.atoms].sort()).toEqual(atoms);
+        expect([...st().selSlides]).toEqual([]);
+      }
+      await box({ x: 100, y: 10 }, { x: 700, y: 590 });
+      expect([...st().selSlides]).toEqual([70]);
+    }
+  });
+});
+
 describe("a catalytic cycle and the box", () => {
   it("is taken by a box round its whole circle; not by one round its middle alone, nor by one cutting across its line", async () => {
     const { st, cycle, box } = await page();
@@ -210,6 +230,19 @@ describe("a catalytic cycle and the box", () => {
       { x: 400, y: 390 },
     ]);
     expect([...st().selCycles]).toEqual([]);
+  });
+});
+
+describe("a stack of molecules in 3D and the box", () => {
+  it("is taken whole by a box round it, all of it to go with a Delete; one molecule of it pressed, alone", async () => {
+    const { doc, st, box } = await page();
+    const o = { atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [] };
+    await act(async () => doc.edit("open", (d) => withImportedScheme(d, { molecules3d: [1, 2, 3].map(() => ({ ...o, at: { x: 12, y: 0 }, stack: { id: 1 } })) })));
+    const [first] = st().molecules3d.map((m) => m.id);
+    await box({ x: 600, y: 260 }, { x: 680, y: 340 });
+    expect([[...st().sel3d], [...stacksTaken(st())]]).toEqual([[first], st().molecules3d.map((m) => m.id)]);
+    await act(async () => st().selectAlone("molecule3d", first));
+    expect([...stacksTaken(st())]).toEqual([first]);
   });
 });
 

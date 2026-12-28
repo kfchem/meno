@@ -83,6 +83,20 @@ export function lactonesCounterclockwise(lactones: readonly LaidLactone[], pos: 
   return lactones.reduce((k, l) => k + Number(numberedCounterclockwise(l, at)), 0);
 }
 
+/**
+ * How well the rings lie by where their esters are, and by nothing else: two for each with its C-1 and its ring O below its middle, one
+ * more for a C=O pointing left of it, not down - the ring O over the C=O, as erythromycin is drawn.
+ */
+export function lactonesLow(lactones: readonly LaidLactone[], at: (a: number) => Point): number {
+  return lactones.reduce((k, l) => {
+    const n = l.numbered.length;
+    const i = l.numbered.indexOf(l.carbonyl);
+    const [c, p, q] = [l.numbered[i], l.numbered[(i + 1) % n], l.numbered[(i + n - 1) % n]].map(at);
+    const low = [l.carbonyl, l.oxygen].every((a) => at(a).y < middleOf(l.numbered, at).y);
+    return k + (low ? 2 + Number(c.x - (p.x + q.x) / 2 < -0.25) : 0);
+  }, 0);
+}
+
 /** Of drawings of a piece, those with the fewest rings whose ester is not on the left (`lactoneBreaches`), in the order given: all of them, where they are alike. */
 export function lactonesLaid<T extends { pos: Grown }>(lactones: readonly LaidLactone[], drawings: T[]): T[] {
   if (!lactones.length) return drawings;

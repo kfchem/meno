@@ -38,7 +38,8 @@ export function sentByMeno(e: object): boolean {
  * (`defaultPrevented`, as `escapeLeft` in controls/keys); not while a
  * gesture is under way or words are typed on the page (their own Escape
  * lets them go), nor while a question is asked over the window, nor in a
- * talk; and not while the search of PDFs is open or the column fills the
+ * talk; and not while a search is open, of PDFs or of the text, or the
+ * column fills the
  * workspace, which Escape takes back first.
  */
 export function escapeLeftForColumn(e: Escaped, s: EditorState, asked: () => boolean = questionAsked): boolean {
@@ -49,6 +50,7 @@ export function escapeLeftForColumn(e: Escaped, s: EditorState, asked: () => boo
     s.textsOpen &&
     !s.presenting &&
     s.pdfFind == null &&
+    s.textFind == null &&
     !s.columnFilled &&
     !gestureUnderWay(s) &&
     !wordsUnderWay(s) &&

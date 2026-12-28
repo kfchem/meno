@@ -17,6 +17,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
  * - `smiles`: a SMILES, as text - on a Mac under the type name
  *   "org.opensmiles.smiles". Only ever read;
  * - `text`: plain text;
+ * - `html`: a piece of HTML, as text, beside the plain text that says the same: a table's cells (lib/htmlTable). Read from anywhere, it is
+ *   data and never shown as it is; one longer than Meno reads is as none;
  * - `gvml`: Office's own clip format, a package holding a picture that Word
  *   and PowerPoint keep as it is and hand back (lib/office/gvml);
  * - `emf`: an enhanced metafile, for Windows' other programs;
@@ -35,7 +37,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
  * beside it, PowerPoint pastes text as a text box in preference to a
  * picture.
  */
-export type Flavor = "meno" | "mol" | "rxn" | "smiles" | "text" | "gvml" | "emf" | "png" | "jpeg" | "dib" | "embed" | "object";
+export type Flavor = "meno" | "mol" | "rxn" | "smiles" | "text" | "html" | "gvml" | "emf" | "png" | "jpeg" | "dib" | "embed" | "object";
 
 export type ClipItem = { flavor: Flavor; text?: string; bytes?: Uint8Array };
 

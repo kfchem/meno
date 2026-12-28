@@ -1,6 +1,6 @@
 /**
- * A cage drawn in perspective, as the solid it is drawn from: for each ring system of a drawing that is bridged or a cage, and every atom of
- * which has a depth, the core's own solid of it (./embed) and the linear map that takes that solid to where its atoms are drawn
+ * A cage drawn in perspective, as the solid it is drawn from: for each ring system of a drawing that is bridged or a cage, its atoms those
+ * that have a depth, the core's own solid of it (./embed) and the linear map that takes that solid to where its atoms are drawn
  * (perception/stereo/from2d `CageFit`), fitted - a cage may be drawn the way textbooks do rather than exactly as it is seen.
  *
  * It asks nothing of the layout: which solid a ring system is, is what the structure is. lib/layout/drawn fits the same solid the same way for
@@ -14,12 +14,25 @@ import { solidOf, type Order, type SolidMolecule } from "./embed";
 
 type Vec3 = [number, number, number];
 
-/** A drawing's structure as its solid is found from it: every atom a carbon, its H count and the configurations `held`, its bonds with their orders. */
-function structureOf(atoms: Parameters<CageFitter>[0], bonds: Parameters<CageFitter>[1], held: NonNullable<Parameters<CageFitter>[2]>) {
-  const graph = {
-    atoms: atoms.map((a, i) => ({ el: "C", hs: a.hs, ...(held.has(i) ? { tetra: held.get(i)! } : {}) })),
-    bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
+/**
+ * A drawing's structure as its cages' solids are found from it: every atom a carbon, its H count and the configurations `held`, its bonds with
+ * their orders - without each atom that has no depth in a ring system that has some. Such an atom was drawn later, a ring closed by hand over
+ * a cage - an epoxide's O: the cage is fitted as it was before it, and its own atoms are read as they were.
+ */
+export function cagesDrawn(atoms: Parameters<CageFitter>[0], bonds: Parameters<CageFitter>[1], held: NonNullable<Parameters<CageFitter>[2]>) {
+  const { ringSystems } = factsOf({ atoms: atoms.map((a) => ({ el: "C", hs: a.hs })), bonds: bonds.map(({ a, b, order }) => ({ a, b, order })) });
+  const later = new Set(ringSystems.flatMap((sys) => (sys.atoms.some((a) => atoms[a].z != null) ? sys.atoms.filter((a) => atoms[a].z == null) : [])));
+  // (a configuration held names its neighbours: one with such an atom among them is not held)
+  const kept = (i: number) => held.has(i) && !held.get(i)!.neighbours.some((n) => later.has(n));
+  return {
+    atoms: atoms.map((a, i) => ({ el: "C", hs: a.hs, ...(kept(i) ? { tetra: held.get(i)! } : {}) })),
+    bonds: bonds.filter(({ a, b }) => !later.has(a) && !later.has(b)).map(({ a, b, order }) => ({ a, b, order })),
   };
+}
+
+/** That structure (`cagesDrawn`) with what its solid is found from: its rings, its bonds by their atoms, how two of its atoms compare. */
+function structureOf(atoms: Parameters<CageFitter>[0], bonds: Parameters<CageFitter>[1], held: NonNullable<Parameters<CageFitter>[2]>) {
+  const graph = cagesDrawn(atoms, bonds, held);
   const facts = factsOf(graph);
   const bondIndex = new Map<string, number>();
   graph.bonds.forEach(({ a, b }, i) => {
@@ -33,7 +46,7 @@ function structureOf(atoms: Parameters<CageFitter>[0], bonds: Parameters<CageFit
     bondIndex,
     rings: facts.rings.map((r) => [...r]),
     ringsOf: facts.ringsAt.map((r) => [...r]),
-    tetra: new Map(held),
+    tetra: new Map(graph.atoms.flatMap((a, i) => (a.tetra ? [[i, a.tetra] as const] : []))),
     straight: new Set(),
   };
   // (two atoms compared by what the structure makes of them, never by their order in the list: their classes, then their canonical ranks)

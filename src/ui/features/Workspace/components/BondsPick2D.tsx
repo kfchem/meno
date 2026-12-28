@@ -3,14 +3,14 @@ import { longPressMs } from "../longPress";
 import * as THREE from "three";
 import { pageAt } from "../utils/page";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useThree } from "@react-three/fiber";
 import { pressMovedUnder } from "./viewGoal";
 import { useEditor, useEditorStore } from "../store";
-import { BOND_PICK_THICKNESS_RATIO, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
+import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { pressOnBond, type BondPress } from "../utils/clickCount";
 import { dragSelection } from "../utils/dragSelection";
 import { onChord } from "../utils/press";
+import { pressWidth } from "./drawingUnder";
 import { commitInstanceMatrices } from "./instances";
 import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { dragCopy, pressedSelected, pressWithKeys } from "../utils/dragCopy";
@@ -22,6 +22,7 @@ import { atomLitAt } from "../utils/labelHits";
 import { bondInFront } from "../utils/inFront";
 import { typedIntoField } from "./pageField";
 import { selectionIsBond } from "../store/slices/selectionSlice";
+import { atomLevels } from "../utils/pageOrder";
 
 export default function BondsPick2D() {
   const { camera, gl } = useThree();
@@ -248,7 +249,6 @@ export default function BondsPick2D() {
     const m = inst.current;
     if (!m) return;
     m.count = bonds.length;
-    const thickWorld = BOND_PICK_THICKNESS_RATIO * NOMINAL_BOND_LENGTH;
     // (each atom by its id, looked up once rather than searched for at each bond)
     const byId = new Map<number, (typeof atoms)[number]>();
     for (const a of atoms) if (!byId.has(a.id)) byId.set(a.id, a);
@@ -273,7 +273,7 @@ export default function BondsPick2D() {
       tmpM.compose(
         new THREE.Vector3((a1.x + a2.x) / 2, (a1.y + a2.y) / 2, -0.01),
         tmpQ,
-        new THREE.Vector3(len, thickWorld, 1)
+        new THREE.Vector3(len, pressWidth(b), 1)
       );
       m.setMatrixAt(i, tmpM);
     }
@@ -286,6 +286,8 @@ export default function BondsPick2D() {
       key={remountKey}
       args={[undefined as any, undefined as any, countCap]}
       frustumCulled={false}
+      // (the level of the page a bond's structure is on: what is over it there takes the pointer - pageGl/PageLevels)
+      userData={{ pageLevelOf: (i?: number) => (i == null ? 0 : (atomLevels(model).get(model.bonds[i]?.a) ?? 0)) }}
       onDoubleClick={(e) => {
         const idx = (e as any).instanceId as number | undefined;
         if (idx == null || idx < 0) return; // skip if not this mesh
@@ -431,6 +433,8 @@ export default function BondsPick2D() {
               fireSingle();
             }
             store.getState().suppressDoubleClick(600);
+            // (the copy key pressed since the button went down: a copy, as from a press with it)
+            if (copiesOnDrag(ev) && dragCopy(store, toWorld, { x: sx, y: sy }, { kind: "bond", id: b.id }, ended, ev)) return;
             // (a bond of a Newman pair, or with an end in one: its whole structure, as an atom of a pair - Atoms2D)
             const st = store.getState();
             const ofPair = newmansIn(st.model).some((p) => [b.a, b.b].includes(p.front) || [b.a, b.b].includes(p.back));
@@ -619,10 +623,10 @@ export default function BondsPick2D() {
         if (idx == null || idx < 0) return;
         const b = model.bonds[idx];
         if (!b || !inFront(e, b)) return;
-        // (none on what is moving: the atom dragged, or a bond dragged's two, and their bonds)
+        // (none on what is moving: the atom dragged, or a bond dragged's two, or a projection's group, and their bonds)
         const movingId = moveDrag.active ? moveDrag.atomId : null;
         const withId = moveDrag.active ? (moveDrag.bond?.with ?? null) : null;
-        if (movingId != null && [movingId, withId].some((m) => b.a === m || b.b === m)) return;
+        if (movingId != null && [movingId, withId, ...(moveDrag.carried?.ids ?? [])].some((m) => b.a === m || b.b === m)) return;
         setHoveredFromId((b as any).id);
       }}
       onPointerOut={(e) => {

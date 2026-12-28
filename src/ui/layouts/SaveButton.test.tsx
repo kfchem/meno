@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import SaveButton, { SaveMenu } from "./SaveButton";
 import { saveMenuRows } from "./saveMenu";
 import TopBar from "./TopBar";
+import { setSlidesPdf, slidesPdfOf } from "../../lib/doc/savers";
 
 const none = () => {};
 
@@ -15,6 +16,23 @@ describe("the save icon's menu, at the top right", () => {
       ["Open…", "⌘O", false],
     ]);
     expect(saveMenuRows({ save: none, saveAs: none, open: none }, false).map((r) => r.keys)).toEqual(["Ctrl+S", "Ctrl+Shift+S", "Ctrl+O"]);
+  });
+
+  it("holds the slides as a PDF between them, for a workspace that has slides", () => {
+    const made: string[] = [];
+    const rows = saveMenuRows({ save: none, saveAs: none, slidesPdf: () => made.push("pdf"), open: none }, true);
+    expect(rows.map((r) => r.name)).toEqual(["Save", "Save As…", "Slides as PDF…", "Open…"]);
+    expect(rows[2]).toMatchObject({ keys: "", disabled: false });
+    rows[2].run();
+    expect(made).toEqual(["pdf"]);
+    // (asked for as the menu opens, by the tab: a slide made since is seen, one gone too - and nothing once the tab's view is gone)
+    let slides = 0;
+    const gone = setSlidesPdf("t", () => (slides ? none : undefined));
+    expect(slidesPdfOf("t")).toBeUndefined();
+    slides = 1;
+    expect(slidesPdfOf("t")).toBe(none);
+    gone();
+    expect(slidesPdfOf("t")).toBeUndefined();
   });
 
   it("with no workspace in front, shows Save and Save As… not to be chosen, and Open… as ever", () => {

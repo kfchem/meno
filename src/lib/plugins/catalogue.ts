@@ -11,7 +11,7 @@
 import { compareVersions, versionParts } from "./depends";
 import { CONTRACTS, EXTENSION, markOf, PROGRAM, QUOTED_TABLES_MOST, quotedTableOf, SYSTEMS, type Mark, type QuotedTableDecl, type System } from "./manifest";
 import { SYSTEM_NAMES } from "./here";
-import { isRole, type RoleId } from "./roles";
+import { isRole, isRoleOrWas, type RoleId } from "./roles";
 
 /** The form of catalogue Meno reads. */
 export const CATALOGUE_SCHEMA = 1;
@@ -186,7 +186,8 @@ function entryOf(raw: unknown): CatalogueEntry | string {
   const systems = Array.isArray(systemsRaw) && systemsRaw.every((s) => SYSTEMS.includes(s as System)) ? (systemsRaw as System[]) : null;
   if (!systems) unknown.push("a system");
   const list = (v: unknown, ok: (s: string) => boolean): string[] | null => (v == null ? [] : Array.isArray(v) && v.every((s) => typeof s === "string" && ok(s)) ? [...new Set(v as string[])] : null);
-  const roles = list(e.roles, isRole);
+  // (a role Meno does itself now, passed over: its plugin offered for the rest)
+  const roles = list(e.roles, isRoleOrWas)?.filter(isRole);
   const kinds = list(e.kinds, (k) => KIND.test(k));
   const reads = list(e.reads, (k) => KIND.test(k));
   if (!roles) unknown.push("a role");
@@ -219,7 +220,7 @@ function entryOf(raw: unknown): CatalogueEntry | string {
     licence,
     contract,
     systems: systems ?? [],
-    roles: newer ? [] : (roles as RoleId[]),
+    roles: newer ? [] : roles!,
     kinds: newer ? [] : kinds!,
     reads: newer ? [] : reads!,
     fileKinds: newer ? [] : fileKinds!,

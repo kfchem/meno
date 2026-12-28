@@ -70,15 +70,15 @@ describe("a bond dragged by itself", () => {
 
   it("keeps Shift and the key that holds the guides off as held, the same object while they stay", () => {
     const { st } = withDraggedBond();
-    st().setBondDragKeys(true, false);
+    st().setMoveKeys(true, false);
     expect(st().moveDrag.bond).toMatchObject({ shift: true, free: false });
     const before = st().moveDrag;
-    st().setBondDragKeys(true, false);
+    st().setMoveKeys(true, false);
     expect(st().moveDrag).toBe(before);
-    st().setBondDragKeys(false, true);
+    st().setMoveKeys(false, true);
     expect(st().moveDrag.bond).toMatchObject({ shift: false, free: true });
     st().endMoveDrag();
-    st().setBondDragKeys(true, true);
+    st().setMoveKeys(true, true);
     expect(st().moveDrag.active).toBe(false);
   });
 

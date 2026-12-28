@@ -47,6 +47,11 @@ describe("Make atom label, on the words' menu", () => {
     expect(menu({ asLabel: { run: none } }).html).not.toMatch(/<button[^>]*disabled=""[^>]*><span>Make atom label/);
   });
 
+  it("Draw as structure after it, in the same group; not there for words with nothing to read", () => {
+    expect(menu({ asLabel: { run: none }, onDrawWords: none }).listed).toEqual(["Align", "| Make atom label", "Draw as structure"]);
+    expect(menu({ asLabel: { run: none } }).listed).not.toContain("Draw as structure");
+  });
+
   it("words that read as no label: the row grey, why in its tip, named from round it; other words: no row", () => {
     const why = '"cat." is not an element, a group or a formula Meno reads.';
     const { html, listed } = menu({ asLabel: { why } });

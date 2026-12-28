@@ -24,7 +24,7 @@ export type GroupOptions = { by: "constitution" | "all together" | { property: s
 export function constitutionOf(e: Pick<Entry, "structure">): LayoutInput {
   return {
     atoms: e.structure.atoms.map((a) => ({ el: a.isotope ? `${a.isotope}${a.el}` : a.el, ...(a.charge ? { charge: a.charge } : {}) })),
-    bonds: e.structure.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })),
+    bonds: e.structure.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })),
   };
 }
 

@@ -414,6 +414,22 @@ describe("a four-bond metal drawn as an upright cross, where the layout would ma
     const laid = { x: xs.map((p) => p.x), y: xs.map((p) => p.y), depth: xs.map(() => null), solid: xs.map(() => false), bold: [], toward: [], dashed: [], wedges: [], hydrogens: [] } as unknown as Layout2D;
     expect(() => relayoutFrom(m, m, job, laid)).toThrow(/Pt drawn as an upright cross could not be laid out as one/);
   });
+
+  it("laid out as near to the one as to the other, it is the X, whichever way a rounding falls: the cross is refused, the X kept", () => {
+    const at = (deg: number) => ({ x: 1.5 * Math.cos((deg * Math.PI) / 180), y: 1.5 * Math.sin((deg * Math.PI) / 180) });
+    const four = (degs: number[]) => ({ atoms: [{ x: 0, y: 0 }, ...degs.map(at)].map((p, i) => ({ id: i + 1, ...p, r: 0.9, el: i ? "Cl" : "Zn", ...(i ? {} : { charge: -2 }) })), bonds: [2, 3, 4, 5].map((b, k) => ({ id: 10 + k, a: 1, b, order: 1 })) }) as Model;
+    for (const hand of [1, -1])
+      for (const by of [0, 90, 180, 270]) {
+        const xs = [{ x: 0, y: 0 }, ...[180, -60, 30, 120].map((t) => at(hand * t + by))];
+        const laid = { x: xs.map((p) => p.x / 1.5), y: xs.map((p) => p.y / 1.5), depth: xs.map(() => null), solid: xs.map(() => false), bold: [], toward: [], dashed: [], wedges: [], hydrogens: [] } as unknown as Layout2D;
+        const as = (degs: number[]) => {
+          const m = four(degs.map((t) => hand * t + by));
+          return () => relayoutFrom(m, m, layoutJob(m), laid);
+        };
+        expect(as([180, -90, 0, 90]), `${hand} ${by}`).toThrow(/Zn drawn as an upright cross could not be laid out as one/);
+        expect(as([-135, -45, 45, 135]), `${hand} ${by}`).not.toThrow();
+      }
+  });
 });
 
 describe("the metals a SMILES gives the arrangement of (its `arrangements`)", () => {

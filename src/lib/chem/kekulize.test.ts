@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { AROMATIC_BOND, kekuleOrders, kekulized, valenceOrders, type KekuleBond } from "./kekulize";
 import { readSmiles } from "./smiles";
 import { implicitHydrogens } from "./molecule";
+import { identityText } from "./identity";
+import type { LayoutInput } from "../layout/perceive";
+import { shuffled } from "../layout/testdata/shuffled";
 
 const A = AROMATIC_BOND;
 
@@ -317,6 +320,39 @@ describe("which atom carries an H the input did not place (kekulized hChosen)", 
   //  on the pyrimidine's N5, by the C=O - and the ranks give N2 for N1. A rule for this tie is to come; this test passes then)
   it.fails("gives allopurinol its H on N1 and N5, as it is usually drawn", () => {
     expect(placed("O=c1ncnc2nncc12")).toEqual(["5-ring N fused by N", "6-ring C=X CH"]);
+  });
+
+  // (a fused azole read from a file of aromatic bonds that places no H: which N carries it is the reader's choice, so it is said, and it
+  //  is one choice - the same tautomer - however the file lists its atoms. That it is the more stable one is not claimed)
+  it.each([
+    ["purine", "c1ncc2ncnc2n1", 1],
+    ["adenine", "Nc1ncnc2ncnc12", 1],
+    ["guanine", "Nc1nc2ncnc2c(=O)n1", 2],
+    ["allopurinol", "O=c1ncnc2nncc12", 2],
+    ["1H-indazole or 2H-indazole", "c1ccc2nncc2c1", 1],
+    ["benzotriazole", "c1ccc2nnnc2c1", 1],
+    ["a pyrazolo[3,4-d]pyrimidine's ring", "c1ncc2cnnc2n1", 1],
+    ["an imidazo[4,5-b]pyridine's ring", "c1cnc2ncnc2c1", 1],
+  ])("says that it chose where %s has its H, and chooses the same in forty other orders of its atoms", (_, smiles, places) => {
+    const s = readSmiles(smiles, { aromatic: "lenient" });
+    const given: LayoutInput = { atoms: s.atoms.map((a) => ({ el: a.el })), bonds: s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) };
+    const read = (g: LayoutInput) => {
+      const { orders, hChosen } = kekulized(g.atoms, g.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order })));
+      const sum = (i: number) => g.bonds.reduce((n, b, k) => n + (b.a === i || b.b === i ? orders[k] : 0), 0);
+      const atoms = g.atoms.map((a, i) => ({ el: a.el, hs: implicitHydrogens(a.el, sum(i)) }));
+      return { chosen: hChosen.map((i) => `${atoms[i].el}H${atoms[i].hs}`), text: identityText({ atoms, bonds: g.bonds.map((b, k) => ({ a: b.a, b: b.b, order: orders[k] })) }) };
+    };
+    const one = read(given);
+    expect(one.chosen).toEqual(Array.from({ length: places }, () => "NH1"));
+    for (let k = 1; k <= 40; k++) expect(read(shuffled(given, k * 7919)), `order ${k}`).toEqual(one);
+  });
+
+  it("tells two places of one H apart: 1H-indazole and 2H-indazole are two structures to compare by", () => {
+    const text = (smiles: string) => {
+      const s = readSmiles(smiles);
+      return identityText({ atoms: s.atoms.map((a, i) => ({ el: a.el, hs: s.hydrogens[i] })), bonds: s.bonds.map((b, i) => ({ a: b.a1, b: b.a2, order: s.orders[i] })) });
+    };
+    expect(text("c1ccc2[nH]ncc2c1")).not.toBe(text("c1ccc2n[nH]cc2c1"));
   });
 });
 

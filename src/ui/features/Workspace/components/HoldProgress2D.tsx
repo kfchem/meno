@@ -7,6 +7,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 import { holdProgress } from "./held";
 import { SELECTION_SHADE } from "./selectionShade";
+import { UNDER_INK } from "../pageGl/levels";
 
 /** How quickly what a hold showed goes once it is let go, or done, in seconds. */
 const FADE_S = 0.14;
@@ -105,7 +106,7 @@ export default function HoldProgress2D() {
           renderOrder={-2}
         >
           <circleGeometry args={[r, 32]} />
-          <meshBasicMaterial color={shade} transparent opacity={0} depthWrite={false} toneMapped={false} />
+          <meshBasicMaterial {...UNDER_INK} color={shade} transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
       ))}
       {bonds.map((b) => {
@@ -124,7 +125,7 @@ export default function HoldProgress2D() {
             renderOrder={-2}
           >
             <planeGeometry args={[len, r * 1.1]} />
-            <meshBasicMaterial color={shade} transparent opacity={0} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial {...UNDER_INK} color={shade} transparent opacity={0} depthWrite={false} toneMapped={false} />
           </mesh>
         );
       })}

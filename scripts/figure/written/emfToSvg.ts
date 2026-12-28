@@ -5,6 +5,7 @@
  * program without EMF+ shows). Coordinates are the EMF's own pixels.
  */
 import { emfPlusRecords, emfRecords } from "../../../src/lib/chem/emf";
+import { lineAscent } from "../../../src/lib/chem/readerFaces";
 
 export type Frame = { w: number; h: number };
 
@@ -76,6 +77,12 @@ export function plusToSvg(emf: Uint8Array): string {
         const [x, y] = floats(d, 16 + 2 * n + 8 * i, 2);
         out += `<text x="${x}" y="${y}" font-family="${esc(f.face)}" font-size="${f.size}" font-weight="${f.style & 1 ? 700 : 400}" font-style="${f.style & 2 ? "italic" : "normal"}" fill="${rgba(d.getUint32(0, true))}">${esc(ch)}</text>`;
       }
+    } else if (r.type === 0x401c) {
+      // (a string, by its rectangle's top: the line's, over its baseline as the typeface has it)
+      const f = objects.get(id) as Font;
+      const text = Array.from({ length: d.getUint32(8, true) }, (_, i) => String.fromCharCode(d.getUint16(28 + 2 * i, true))).join("");
+      const [x, y] = floats(d, 12, 2);
+      out += `<text x="${x}" y="${y + lineAscent(f.face) * f.size}" font-family="${esc(f.face)}" font-size="${f.size}" font-weight="${f.style & 1 ? 700 : 400}" font-style="${f.style & 2 ? "italic" : "normal"}" fill="${rgba(d.getUint32(0, true))}">${esc(text)}</text>`;
     } else if (r.type === 0x401a) {
       const [x, y, w, h] = floats(d, 24, 4);
       out += `<image href="${bytesUrl(objects.get(id) as Uint8Array)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`;
@@ -125,9 +132,13 @@ export function gdiToSvg(emf: Uint8Array): string {
       const str = u32(40) - 8;
       const dx = u32(64) - 8;
       let x = i32(28);
+      const unit = (i: number) => String.fromCharCode(d.getUint16(str + 2 * i, true));
       for (let i = 0; i < n; i++) {
-        out += `<text x="${x / S}" y="${i32(32) / S}" font-family="${esc(font.face)}" font-size="${font.size}" font-weight="${font.style & 1 ? 700 : 400}" font-style="${font.style & 2 ? "italic" : "normal"}" fill="${textColor}">${esc(String.fromCharCode(d.getUint16(str + 2 * i, true)))}</text>`;
+        // (the two halves of a letter of two are one letter)
+        const ch = /^[\uD800-\uDBFF]$/.test(unit(i)) && i + 1 < n ? unit(i) + unit(i + 1) : unit(i);
+        out += `<text x="${x / S}" y="${i32(32) / S}" font-family="${esc(font.face)}" font-size="${font.size}" font-weight="${font.style & 1 ? 700 : 400}" font-style="${font.style & 2 ? "italic" : "normal"}" fill="${textColor}">${esc(ch)}</text>`;
         x += u32(dx + 4 * i);
+        if (ch.length === 2) x += u32(dx + 4 * ++i);
       }
     } else if (r.type === 114) {
       const w = i32(92);

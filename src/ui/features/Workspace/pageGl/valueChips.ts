@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import plexRegular from "../../../../assets/fonts/IBMPlexSans-Regular.ttf?url";
+import { readOrNot } from "../../../fonts/fileWait";
 import { ShapeLayer } from "./shapeLayer";
 import { TextLayer } from "./textLayer";
 import { valueChipDrawn, type ValueChip } from "./valueChip";
@@ -79,9 +80,12 @@ const SETTLE_MOST_MS = 10_000;
  * `textWidth`), as a value's chip is as wide as its words: where the page
  * has it loaded already (App.css), that; where it does not - a page of
  * Meno's picture code alone - the TrueType file the page's WebGL draws its
- * words from, given to the page.
+ * words from, given to the page. One that never comes is not waited for past
+ * `FILE_WAIT_MS`.
  */
-export async function plexReady(): Promise<void> {
+export const plexReady = (): Promise<void> => readOrNot(plexLoaded());
+
+async function plexLoaded(): Promise<void> {
   if (typeof document === "undefined" || !document.fonts || typeof FontFace === "undefined") return;
   const spec = '400 11px "IBM Plex Sans"';
   try {

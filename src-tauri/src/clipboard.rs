@@ -30,7 +30,11 @@ fn is_binary(flavor: &str) -> bool {
 }
 
 /// The kinds a copy may put on the clipboard (`object` is only ever read).
-const WRITTEN: [&str; 8] = ["meno", "mol", "rxn", "text", "gvml", "emf", "png", "dib"];
+const WRITTEN: [&str; 9] = ["meno", "mol", "rxn", "text", "html", "gvml", "emf", "png", "dib"];
+
+/// The most bytes of HTML handed to the page: with more, it is as if the
+/// clipboard held none, and what else it holds is read.
+const MOST_HTML: usize = 4_000_000;
 
 /// What the page's kinds are called on this platform, most preferred first.
 /// A kind the platform has no name for is left out.
@@ -47,6 +51,7 @@ fn names(flavor: &str) -> &'static [&'static str] {
             // a reaction, as an RXN file
             "rxn" => &["chemical/x-mdl-rxnfile"],
             "text" => &["public.utf8-plain-text"],
+            "html" => &["public.html"],
             "gvml" => &["com.microsoft.Art--GVML-ClipFormat"],
             "png" => &["public.png"],
             // a photograph, as a browser may copy one (only ever read)
@@ -65,6 +70,7 @@ fn names(flavor: &str) -> &'static [&'static str] {
             "mol" => &["MDLCT", "chemical/x-mdl-molfile"],
             "rxn" => &["chemical/x-mdl-rxnfile"],
             "text" => &["CF_UNICODETEXT"],
+            "html" => &["HTML Format"],
             "gvml" => &["Art::GVML ClipFormat"],
             "png" => &["PNG"],
             "jpeg" => &["JFIF"],
@@ -131,6 +137,87 @@ pub fn from_mdlct(bytes: &[u8]) -> Option<String> {
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub fn crlf(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\n', "\r\n")
+}
+
+/// What stands before and after the HTML a copy gives, on Windows: the
+/// smallest document round it, and the comments that say where it begins and
+/// ends.
+const HTML_BEFORE: &str = "<html>\r\n<body>\r\n<!--StartFragment-->";
+const HTML_AFTER: &str = "<!--EndFragment-->\r\n</body>\r\n</html>";
+
+/// HTML as Windows keeps it under "HTML Format" (Win32, *HTML Clipboard
+/// Format*): a header of ASCII lines saying where the document and, in it,
+/// the piece copied begin and end - counted in bytes of UTF-8 from the
+/// header's own first -, then the document. (Windows only; tested everywhere.)
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub fn to_html_format(html: &str) -> Vec<u8> {
+    // (each number as long as any other, so that the header is as long whatever it says)
+    let header = |document: usize, end: usize, from: usize, to: usize| {
+        format!("Version:0.9\r\nStartHTML:{document:010}\r\nEndHTML:{end:010}\r\nStartFragment:{from:010}\r\nEndFragment:{to:010}\r\n")
+    };
+    let document = header(0, 0, 0, 0).len();
+    let from = document + HTML_BEFORE.len();
+    let to = from + html.len();
+    let end = to + HTML_AFTER.len();
+    [&header(document, end, from, to), HTML_BEFORE, html, HTML_AFTER].concat().into_bytes()
+}
+
+/// The HTML out of "HTML Format": its document, or the piece copied where
+/// the header says there is no document round it (-1). None where the header
+/// is not as Windows describes it, or says what cannot be: an offset missing,
+/// no number, inside the header, past the end, out of order, or inside a
+/// letter. (Windows only; tested everywhere.)
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub fn from_html_format(bytes: &[u8]) -> Option<String> {
+    const KEYS: [&[u8]; 4] = [b"StartHTML", b"EndHTML", b"StartFragment", b"EndFragment"];
+    if !bytes.starts_with(b"Version:") {
+        return None;
+    }
+    let mut said: [Option<i64>; 4] = [None; 4];
+    // (where the header's lines end: at the first that begins a tag, or says nothing of anything)
+    let mut header = 0;
+    for line in bytes.split(|b| matches!(b, b'\r' | b'\n')) {
+        if !line.is_empty() {
+            let Some(colon) = line.iter().position(|&b| b == b':').filter(|_| line[0] != b'<') else { break };
+            if let Some(k) = KEYS.iter().position(|&key| key == &line[..colon]) {
+                let number = std::str::from_utf8(&line[colon + 1..]).ok()?.trim().parse().ok()?;
+                said[k].get_or_insert(number);
+            }
+        }
+        header += line.len() + 1;
+    }
+    let at = |k: usize| said[k].and_then(|n| usize::try_from(n).ok());
+    let (from, to) = (at(2)?, at(3)?);
+    let (document, end) = if said[0]? == -1 && said[1]? == -1 { (from, to) } else { (at(0)?, at(1)?) };
+    if header > document || document > from || from > to || to > end {
+        return None;
+    }
+    std::str::from_utf8(bytes.get(document..end)?).ok().map(str::to_string)
+}
+
+/// HTML as it is put on a Mac's clipboard: it says itself how its letters
+/// are written. (Mac only; tested everywhere.)
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn html_saying_utf8(html: &str) -> String {
+    format!("<meta charset=\"utf-8\">{html}")
+}
+
+/// HTML read off the clipboard, as text: UTF-8, or UTF-16 where its first
+/// bytes say so. None where it is longer than is read (`MOST_HTML`), or is
+/// written in neither.
+fn html_text(bytes: &[u8]) -> Option<String> {
+    if bytes.len() > MOST_HTML {
+        return None;
+    }
+    let wide = |of: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| of([c[0], c[1]])).collect();
+        String::from_utf16(&units).ok()
+    };
+    match bytes {
+        [0xff, 0xfe, ..] => wide(u16::from_le_bytes),
+        [0xfe, 0xff, ..] => wide(u16::from_be_bytes),
+        _ => std::str::from_utf8(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes)).ok().map(str::to_string),
+    }
 }
 
 /// One kind of data a copy gives, as the page sent it: text, or bytes.
@@ -395,6 +482,10 @@ fn read_from(board: Board, flavors: &[String]) -> Result<Option<ClipItem>, Strin
             if let Some(bytes) = platform::read(board, name)? {
                 let (text, base64) = if is_binary(flavor) {
                     (None, Some(STANDARD.encode(&bytes)))
+                } else if flavor == "html" {
+                    // (from anywhere, and of any size: only what reads is handed on)
+                    let Some(html) = html_text(&bytes) else { continue };
+                    (Some(html), None)
                 } else {
                     (Some(String::from_utf8_lossy(&bytes).into_owned()), None)
                 };
@@ -421,6 +512,7 @@ mod platform {
             pb.declareTypes_owner(&NSArray::from_retained_slice(&names), None);
             super::put_each(entries, |name, payload| {
                 let data = match payload {
+                    Payload::Text(html) if name == "public.html" => NSData::with_bytes(super::html_saying_utf8(html).as_bytes()),
                     Payload::Text(text) => NSData::with_bytes(text.as_bytes()),
                     Payload::Bytes(bytes) => NSData::with_bytes(bytes),
                 };
@@ -474,7 +566,7 @@ mod platform {
 
 #[cfg(target_os = "windows")]
 mod platform {
-    use super::{crlf, from_mdlct, to_mdlct, Board, Payload};
+    use super::{crlf, from_html_format, from_mdlct, to_html_format, to_mdlct, Board, Payload};
     use std::ptr::null_mut;
     use windows_sys::Win32::Foundation::{GlobalFree, HANDLE};
     use windows_sys::Win32::Graphics::Gdi::{DeleteEnhMetaFile, SetEnhMetaFileBits};
@@ -527,6 +619,7 @@ mod platform {
             Payload::Text(text) => match name {
                 "CF_UNICODETEXT" => crlf(text).encode_utf16().chain(Some(0)).flat_map(u16::to_le_bytes).collect(),
                 "MDLCT" => to_mdlct(text),
+                "HTML Format" => to_html_format(text).into_iter().chain(Some(0)).collect(),
                 _ => text.bytes().chain(Some(0)).collect(),
             },
         }
@@ -541,6 +634,7 @@ mod platform {
                 Some(String::from_utf16_lossy(&wide[..end]).into_bytes())
             }
             "MDLCT" => from_mdlct(bytes).map(String::into_bytes),
+            "HTML Format" => from_html_format(bytes).map(String::into_bytes),
             "Meno Structure" | "chemical/x-mdl-molfile" | "chemical/x-mdl-rxnfile" => {
                 let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
                 Some(bytes[..end].to_vec())
@@ -721,6 +815,85 @@ mod tests {
         assert_eq!(crlf("CCO"), "CCO");
     }
 
+    #[test]
+    fn html_for_windows_has_a_header_that_counts_its_bytes() {
+        let html = "<table><tr><td>25 \u{b0}C</td></tr></table>";
+        let kept = to_html_format(html);
+        let text = std::str::from_utf8(&kept).unwrap();
+        // (counted by hand: lines of 13, 22, 20, 26 and 24 bytes; 36 before the piece; its 38 letters, one of them two bytes; 36 after it)
+        assert!(text.starts_with("Version:0.9\r\nStartHTML:0000000105\r\nEndHTML:0000000216\r\nStartFragment:0000000141\r\nEndFragment:0000000180\r\n<html>"), "{text}");
+        assert_eq!(kept.len(), 216);
+        assert_eq!(&kept[141..180], html.as_bytes());
+        // (read back: the document round it, whatever the clipboard's block has after it)
+        let block = [&kept[..], b"\0\0rest"].concat();
+        assert_eq!(from_html_format(&block).unwrap(), format!("{HTML_BEFORE}{html}{HTML_AFTER}"));
+        assert_eq!(from_html_format(&to_html_format("")).unwrap(), format!("{HTML_BEFORE}{HTML_AFTER}"));
+    }
+
+    /// "HTML Format" with this header and this after it.
+    fn html_format(header: &str, rest: &str) -> Option<String> {
+        from_html_format(format!("{header}{rest}").as_bytes())
+    }
+
+    #[test]
+    fn html_from_windows_is_read_by_its_header_as_it_may_be_written() {
+        // (no document round the piece; lines ended with "\n" alone; zeros before a number, and none)
+        let header = "Version:1.0\nStartHTML:-1\nEndHTML:-1\nStartFragment:71\nEndFragment:00080\n";
+        assert_eq!(header.len(), 71);
+        assert_eq!(html_format(header, "<b>\u{b1}</b>").as_deref(), Some("<b>\u{b1}</b>"));
+        // (a line this does not know, a colon in it and in the document; and more after the document)
+        let header = "Version:0.9\r\nStartHTML:112\r\nEndHTML:125\r\nStartFragment:115\r\nEndFragment:119\r\nSourceURL:https://example.org/a:b\r\n";
+        assert_eq!(header.len(), 112);
+        assert_eq!(html_format(header, "<p>a: b</p>\r\nmore").as_deref(), Some("<p>a: b</p>\r\n"));
+    }
+
+    #[test]
+    fn an_html_header_that_lies_is_refused() {
+        let said = |document: &str, end: &str, from: &str, to: &str| {
+            let header = format!("Version:0.9\r\nStartHTML:{document}\r\nEndHTML:{end}\r\nStartFragment:{from}\r\nEndFragment:{to}\r\n");
+            html_format(&header, "<p>\u{b0}</p>")
+        };
+        // (a header of 81 bytes, a document from 81 to 90, its piece from 84 to 86)
+        assert_eq!(said("0081", "0090", "0084", "0086").as_deref(), Some("<p>\u{b0}</p>"));
+        assert_eq!(said("0081", "0091", "0084", "0086"), None, "past the end");
+        assert_eq!(said("0080", "0090", "0084", "0086"), None, "inside the header");
+        assert_eq!(said("0000", "0090", "0084", "0086"), None, "the header itself");
+        assert_eq!(said("0081", "0090", "0086", "0084"), None, "a piece that ends before it begins");
+        assert_eq!(said("0087", "0090", "0084", "0086"), None, "a piece before its document");
+        assert_eq!(said("0081", "0084", "0084", "0086"), None, "a piece past its document");
+        assert_eq!(said("0081", "0090", "0084", "-001"), None, "a piece with no end");
+        assert_eq!(said("-001", "0090", "0084", "0086"), None, "a document with an end and no start");
+        assert_eq!(said("0081", "0090", "0x84", "0086"), None, "no number");
+        assert_eq!(said("0081", "0090", "0084", ""), None, "nothing said");
+        assert_eq!(said("-001", "-001", "0084", "0086").as_deref(), Some("\u{b0}"));
+        assert_eq!(said("-001", "-001", "0084", "0085"), None, "inside a letter");
+        assert_eq!(said("-001", "-001", "0084", "99999999999999999999"), None, "past any end");
+        assert_eq!(said("-001", "-001", "0084", "9223372036854775807"), None, "past the end");
+        // (an offset left out; no version; no header; nothing at all)
+        assert_eq!(html_format("Version:0.9\r\nStartHTML:-1\r\nEndHTML:-1\r\nStartFragment:70\r\n", "<p>a</p>"), None);
+        assert_eq!(html_format("StartHTML:-1\r\nEndHTML:-1\r\nStartFragment:63\r\nEndFragment:64\r\n", "<p>a</p>"), None);
+        assert_eq!(html_format("Version:0.9", ""), None);
+        assert_eq!(html_format("<table></table>", ""), None);
+        assert_eq!(html_format("", ""), None);
+        // (what is no UTF-8 is no HTML of this format)
+        let mut bytes = to_html_format("ab");
+        bytes[141] = 0xff;
+        assert_eq!(from_html_format(&bytes), None);
+    }
+
+    #[test]
+    fn html_is_read_as_it_is_written_and_no_longer_than_the_most() {
+        assert_eq!(html_text("<p>\u{b0}</p>".as_bytes()).as_deref(), Some("<p>\u{b0}</p>"));
+        assert_eq!(html_text(b"\xef\xbb\xbf<p>").as_deref(), Some("<p>"));
+        assert_eq!(html_text(b"\xff\xfe<\0\xb0\0").as_deref(), Some("<\u{b0}"));
+        assert_eq!(html_text(b"\xfe\xff\0<\0\xb0").as_deref(), Some("<\u{b0}"));
+        // (in neither: none, rather than wrong letters)
+        assert_eq!(html_text(b"25 \xb0C"), None);
+        assert_eq!(html_text(&vec![b'a'; MOST_HTML]).map(|t| t.len()), Some(MOST_HTML));
+        assert_eq!(html_text(&vec![b'a'; MOST_HTML + 1]), None);
+        assert_eq!(html_saying_utf8("<table></table>"), "<meta charset=\"utf-8\"><table></table>");
+    }
+
     /// The names of what `put_each` put, of `flavors` as this platform names
     /// them, where the clipboard refuses `refuses`; and what it gave.
     #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -760,7 +933,7 @@ mod tests {
     fn a_kind_has_its_platforms_names() {
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
-            for flavor in ["meno", "mol", "rxn", "text", "gvml", "png", "jpeg"] {
+            for flavor in ["meno", "mol", "rxn", "text", "html", "gvml", "png", "jpeg"] {
                 assert!(!names(flavor).is_empty(), "{flavor}");
             }
         }
@@ -791,7 +964,7 @@ mod tests {
         assert!(!takes.iter().any(|f| f == "object"), "an object is only read");
         #[cfg(target_os = "macos")]
         {
-            assert_eq!(takes, ["meno", "mol", "rxn", "text", "gvml", "png"]);
+            assert_eq!(takes, ["meno", "mol", "rxn", "text", "html", "gvml", "png"]);
             assert_eq!(names("object"), ["com.microsoft.Embedded-Object"]);
         }
         #[cfg(target_os = "windows")]
@@ -847,7 +1020,7 @@ mod tests {
     #[test]
     fn pictures_read_travel_as_base64_and_text_as_text() {
         assert!(is_binary("gvml") && is_binary("png") && is_binary("emf") && is_binary("dib"));
-        assert!(!is_binary("meno") && !is_binary("mol") && !is_binary("rxn") && !is_binary("text"));
+        assert!(!is_binary("meno") && !is_binary("mol") && !is_binary("rxn") && !is_binary("text") && !is_binary("html"));
         let item: ClipItem = serde_json::from_str(r#"{"flavor":"png","base64":"iVBO"}"#).unwrap();
         assert_eq!(item.text, None);
         assert_eq!(serde_json::to_string(&ClipItem { flavor: "mol".into(), text: Some("x".into()), base64: None }).unwrap(), r#"{"flavor":"mol","text":"x"}"#);

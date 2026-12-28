@@ -13,25 +13,30 @@ import { chemistry } from "../../../../lib/chem/molecule";
 import { style3dOf } from "../style3dOf";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { eyeOf, middleAfterPan } from "../utils/page";
-import { setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
+import { besideColumn, setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
 import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
 import { viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
+import { pageAsLaid } from "../utils/arrowWords";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { atomsTaken, cornersOf } from "../utils/selection";
 import { sheetRoom } from "../utils/textSheets";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { asBonds, bondLinePtOf, shapeBounds } from "../../../../lib/chem/shapes";
+import { bondLinePtOf } from "../../../../lib/chem/shapes";
+import { shapeExtent } from "../../../../lib/chem/shapeWords";
+import { bracketsSaid, withTheirWords } from "../utils/bracketsRound";
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
 import { schemeExtent } from "../utils/schemeExtent";
 import { partsBounds } from "../workflow/parts";
 import { fitSpace, joined, notesOnPage, screenToPage, wiresExtent, type PageBox } from "../utils/fitExtent";
 import { valueChipsOn } from "../pageGl/valueChips";
-import { usePageHtmlLayer } from "./coverLayer";
+import { backBeforeRoom, columnAhead, usePageHtmlLayer } from "./coverLayer";
 import { labelReach } from "../workflow/selectionSet";
 import { selectionHandlesBox } from "./selectionHandles";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
+import { freeOrbitals } from "../../../../lib/chem/relation";
+import { freeOrbitalBox } from "../utils/orbitals";
 
 export default function FitToContent2D({
   paddingPx = 48,
@@ -50,6 +55,7 @@ export default function FitToContent2D({
   const slides = useEditor((s) => s.slides);
   const shapes = useEditor((s) => s.shapes);
   const cycles = useEditor((s) => s.cycles);
+  const relations = useEditor((s) => s.relations);
   const inks = useEditor((s) => s.inks);
   const texts = useEditor((s) => s.texts);
   const sets = useEditor((s) => s.sets);
@@ -110,13 +116,14 @@ export default function FitToContent2D({
       ? laidOut.bounds
       : { min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } };
     // and the arrows and "+" signs - those standing alone too, a reaction's being among its atoms
-    const scheme = schemeExtent(arrows, pluses, opts.fontPx);
+    const drawn = pageAsLaid({ model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts, molecules3d }, opts);
+    const scheme = schemeExtent(drawn.arrows, pluses, opts.fontPx);
     if (scheme) {
       bounds.min = { x: Math.min(bounds.min.x, scheme.x0), y: Math.min(bounds.min.y, scheme.y0) };
       bounds.max = { x: Math.max(bounds.max.x, scheme.x1), y: Math.max(bounds.max.y, scheme.y1) };
     }
     // and the words on the page, as they are set
-    for (const c of captions) {
+    for (const c of drawn.captions) {
       const set = wordsSet(c, opts, labelSetOf(opts));
       bounds.min = { x: Math.min(bounds.min.x, c.x - set.halfW), y: Math.min(bounds.min.y, c.y - set.halfH) };
       bounds.max = { x: Math.max(bounds.max.x, c.x + set.halfW), y: Math.max(bounds.max.y, c.y + set.halfH) };
@@ -138,8 +145,14 @@ export default function FitToContent2D({
       bounds.max = { x: Math.max(bounds.max.x, sl.x + sl.w / 2), y: Math.max(bounds.max.y, sl.y + sl.h / 2) };
     }
     // and the shapes, all they draw (docs/PRESENTING.md, *Shapes*)
-    for (const sh of shapes) {
-      const b = shapeBounds(asBonds(sh, bondLinePtOf(opts)), opts.pointPx ?? 0);
+    for (const sh of withTheirWords(shapes, bracketsSaid(shapes, model))) {
+      const b = shapeExtent(sh, opts);
+      bounds.min = { x: Math.min(bounds.min.x, b.x0), y: Math.min(bounds.min.y, b.y0) };
+      bounds.max = { x: Math.max(bounds.max.x, b.x1), y: Math.max(bounds.max.y, b.y1) };
+    }
+    // and the orbitals free on the page
+    for (const r of freeOrbitals(relations)) {
+      const b = freeOrbitalBox(r);
       bounds.min = { x: Math.min(bounds.min.x, b.x0), y: Math.min(bounds.min.y, b.y0) };
       bounds.max = { x: Math.max(bounds.max.x, b.x1), y: Math.max(bounds.max.y, b.y1) };
     }
@@ -288,6 +301,7 @@ export default function FitToContent2D({
     pictures,
     slides,
     shapes,
+    relations,
     cycles,
     inks,
     texts,
@@ -318,11 +332,11 @@ export default function FitToContent2D({
     // (the column as it will be once it is open - one opening with what was put down, as a new chat's does, still shut now
     //  - or shut: the view follows it there, so the show is answered for where it comes to rest)
     const st = store.getState();
-    const open = st.textsOpen && (st.conversationShown != null || st.pdfShown != null || st.textShown != null || st.setTableShown != null);
-    const cover = open ? (st.columnFilled ? size.width : st.columnWidth) : 0;
+    const cover = columnAhead(st, size.width);
     const to = viewToShow({ x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 }, { w: size.width, h: size.height, cover, coverNow: st.cover }, showRequest.box, paddingPx);
     if (!to) return;
-    setViewGoal(cam, { zoom: to.zoom, x: to.x, y: to.y });
+    // (with the column, where it is still on its way: one move)
+    setViewGoal(cam, Math.abs(cover - st.cover) > 0.5 ? besideColumn(to) : { zoom: to.zoom, x: to.x, y: to.y });
     invalidate();
   }, [showRequest, camera, size.width, size.height, store, paddingPx, invalidate]);
   // A menu opened past the canvas's edge: the page eased along by what it lay
@@ -338,7 +352,9 @@ export default function FitToContent2D({
     const at = { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 };
     const now = { at, goal: viewGoalOf(cam), stopped: viewStopOf(cam) };
     if (panRequest.back) {
-      const back = roomFreed(menuRoom.current, now);
+      const menus = menuRoom.current;
+      // (a panel or the column opened from the menu: given back as that is in the room it leaves)
+      const back = backBeforeRoom(store.getState(), cam, size, (at) => roomFreed(menus, { at })) ?? roomFreed(menus, now);
       menuRoom.current = null;
       if (!back) return;
       setViewGoal(cam, back);

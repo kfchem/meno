@@ -6,7 +6,7 @@ import { RISE } from "../theme/motion";
 import { useLeaving } from "../theme/leaving";
 import { longPressMs } from "../features/Workspace/longPress";
 import UndoIcon from "./UndoIcon";
-import { fieldStep } from "../../lib/doc/editMenu";
+import { fieldStep, watchFocus } from "../../lib/doc/editMenu";
 import { KEEPS_PAGE, onKeptPress } from "./pressKeepsPage";
 import { canUndo, chooseStep, clickDoes, hasHistory, historyRows, isLit, listHeight, pressHold, ROW_PX, undoClick, undoTip, type UndoDoc } from "./undoHistory";
 
@@ -22,14 +22,7 @@ export default function UndoButton({ doc }: { doc: UndoDoc | undefined }) {
   const [, seen] = useReducer((n: number) => n + 1, 0);
   // (the document's steps, and the focus - a field of its own undo or not - as they change)
   useEffect(() => doc?.subscribe(seen), [doc]);
-  useEffect(() => {
-    window.addEventListener("focusin", seen);
-    window.addEventListener("focusout", seen);
-    return () => {
-      window.removeEventListener("focusin", seen);
-      window.removeEventListener("focusout", seen);
-    };
-  }, []);
+  useEffect(() => watchFocus(seen), []);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const press = useRef(pressHold({ wait: longPressMs, open: () => setOpen(true) })).current;

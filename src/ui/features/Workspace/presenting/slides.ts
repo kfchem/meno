@@ -173,7 +173,7 @@ export function slidesBox(slides: readonly Pick<Slide, "x" | "y" | "w" | "h">[])
   return { x0: Math.min(...bs.map((b) => b.x0)), y0: Math.min(...bs.map((b) => b.y0)), x1: Math.max(...bs.map((b) => b.x1)), y1: Math.max(...bs.map((b) => b.y1)) };
 }
 
-type KeyLike = { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean };
+type KeyLike = { key: string; repeat?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean };
 
 /** What a key does while a talk is given. */
 export type PresentAct =
@@ -181,6 +181,8 @@ export type PresentAct =
   | { screen: "black" | "white" }
   | { digit: number }
   | { enter: true }
+  | { notes: true }
+  | { swap: true }
   | { end: true }
   | null;
 
@@ -194,6 +196,10 @@ export type PresentAct =
  * - back: Left, Up, Page Up, Backspace, P;
  * - Home and End: the first and the last;
  * - B or a full stop: a black screen, and back; W or a comma: a white one;
+ * - S, while it is held: the slide's notes and what comes next, with one
+ *   screen (./HeldNotes);
+ * - X: the audience's screen and the presenter's swapped, with two - once,
+ *   however long it is held;
  * - Escape: the talk ends.
  *
  * With Ctrl, Cmd or Alt held, nothing.
@@ -209,6 +215,8 @@ export function presentAct(e: KeyLike): PresentAct {
   if (k === "End") return { go: "last" };
   if (k === "b" || k === "B" || k === ".") return { screen: "black" };
   if (k === "w" || k === "W" || k === ",") return { screen: "white" };
+  if (k === "s" || k === "S") return { notes: true };
+  if (k === "x" || k === "X") return e.repeat ? null : { swap: true };
   if (/^[0-9]$/.test(k)) return { digit: Number(k) };
   return null;
 }

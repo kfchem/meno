@@ -9,7 +9,7 @@ import {
   NoSymbolIcon,
   XCircleIcon,
 } from "@heroicons/react/24/outline";
-import { useNotices } from "../notices";
+import { noticesWith, useNotices } from "../notices";
 import clsx from "clsx";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CornerStack } from "../CornerStack";
@@ -28,8 +28,12 @@ import { taskLook, wentTo } from "./taskLook";
  * - and for a while after, and a card for each connection refused; what the
  * person asked for that is said on the page (./askedOnPage), on that card
  * with how long, and Stop (./cornerCards). A click opens the full record.
+ * With them, Meno's notices (../notices): the window's, and those of the
+ * workspace in front, whose tab `front` is.
  */
-export default function NetworkToasts({ onOpen }: { onOpen: () => void }) {
+export default function NetworkToasts({ onOpen, front = null }: { onOpen: () => void; front?: string | null }) {
+  // (what is said of a page by its workspace alone: ../features/Workspace/presenting/notInSaid)
+  useEffect(() => useNotices.setState({ front }), [front]);
   // (none over a talk given in the window: what it would show comes when it ends - ../presenting)
   const talk = usePresentingWindow();
   const notices = useNotices((s) => s.notices);
@@ -72,7 +76,7 @@ export default function NetworkToasts({ onOpen }: { onOpen: () => void }) {
       <AnimatePresence initial={false}>
       {/* what Meno did of itself, with the way to have it otherwise (../notices) */}
       {/* (going, each does nothing more as it fades - a notice's action is done once: theme/leaving) */}
-      {!talk.on && notices.map((n) => (
+      {!talk.on && noticesWith(notices, front).map((n) => (
         <Leaving key={`notice-${n.id}`}>
         {(held) => (
         <motion.div
@@ -177,7 +181,7 @@ export function NetworkCard({ card, held, onOpen, onDismiss }: { card: CornerCar
             <span>{conns[0].reason ?? "refused"}</span>
           ) : (
             <>
-              <span>{conns.length === 0 ? (waits ? "Waiting…" : running ? "Starting…" : "No connections") : hosts.length === 0 ? "" : `${formatBytes(received)} from ${hosts.join(", ")}`}</span>
+              <span>{hosts.length + refused.length === 0 ? (waits ? "Waiting…" : running ? "Starting…" : "No connections") : hosts.length === 0 ? "" : `${formatBytes(received)} from ${hosts.join(", ")}`}</span>
               {refused.length > 0 && (
                 <span className="text-accel-accent">
                   {hosts.length > 0 ? " · " : ""}

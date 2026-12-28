@@ -105,6 +105,16 @@ describe("what Meno holds a metal complex to", () => {
       { a: 4, b: 0, order: 1, dative: true },
     ];
     expect(dElectrons(dative, dativeBonds, 0)).toBe(8);
+    // (halides bridging two metals, their lines plain: [PdCl(mu-Cl)(PMe3)]2 and [Rh(CO)2(mu-Cl)]2 d8, held square planar at both metals;
+    //  each of the first's bridges drawn with one line lent, the same)
+    const dimers = [graph("Cl[Pd]1(P(C)(C)C)Cl[Pd](Cl)(P(C)(C)C)Cl1"), graph("[O+]#[C-][Rh]1([C-]#[O+])Cl[Rh]([C-]#[O+])([C-]#[O+])Cl1")];
+    for (const { atoms, bonds } of dimers) expect(metalGeometries(atoms, bonds).map(({ as, d: n }) => [as, n])).toEqual([["square planar", 8], ["square planar", 8]]);
+    const [pd] = dimers;
+    const metals = pd.atoms.flatMap((a, i) => (a.el === "Pd" ? [i] : []));
+    const bridging = pd.atoms.flatMap((a, i) => (a.el === "Cl" && pd.bonds.filter((b) => b.a === i || b.b === i).length === 2 ? [i] : []));
+    const lent = pd.bonds.map((b) => (bridging.some((x, k) => [b.a, b.b].includes(x) && [b.a, b.b].includes(metals[k])) ? { ...b, dative: true } : b));
+    expect(lent.filter((b) => b.dative)).toHaveLength(2);
+    expect(metals.map((m) => dElectrons(pd.atoms, lent, m))).toEqual([8, 8]);
     expect(metalGeometries(dative, dativeBonds)).toEqual([{ metal: 0, as: "square planar", d: 8 }]);
   });
 
@@ -151,6 +161,28 @@ describe("what Meno holds a metal complex to", () => {
     for (const l of lengths) expect(l).toBeCloseTo(2.06, 6);
     // (no floor at a metal with a ring on it)
     expect(metalHolds(atoms, bonds)!.floors).toEqual([]);
+  });
+
+  it.each([
+    // (measured in the gas phase: Cp2Mg 2.34, Cp2Ca 2.61, CpTl 2.71, CpIn 2.62, Cp2Sn 2.71, Cp2Pb 2.78)
+    ["Mg", 2.29, 2.34],
+    ["Ca", 2.61, 2.61],
+    ["Tl", 2.69, 2.71],
+    ["In", 2.67, 2.62],
+    ["Sn", 2.65, 2.71],
+    ["Pb", 2.69, 2.78],
+  ])("holds a cyclopentadienyl over a main-group metal too: %s-C at %f, within 0.1 of the length measured, %f", (el, length, measured) => {
+    const atoms: HoldsAtom[] = [{ el, charge: 0 }, ...[1, 2, 3, 4, 5].map(() => ({ el: "C", charge: 0 })), { el: "*", charge: 0 }, { el: "Cl", charge: 0 }];
+    const ring: HoldsBond[] = [2, 1, 2, 1, 1].map((order, i) => ({ a: 1 + i, b: 1 + ((i + 1) % 5), order }));
+    const bonds: HoldsBond[] = [...ring, { a: 0, b: 6, order: 1, dative: true, endpoints: [1, 2, 3, 4, 5] }, { a: 0, b: 7, order: 1 }];
+    const holds = metalHolds(atoms, bonds)!;
+    expect(holds.eta).toEqual([{ metal: 0, star: 6, atoms: [1, 2, 3, 4, 5], lengths: Array(5).fill(expect.closeTo(length, 6)) }]);
+    expect(Math.abs(length - measured)).toBeLessThan(0.1);
+    // (the ring the anion it is bound as; and the metal's other bond, a half-sandwich's chloride, at its covalent length)
+    expect(holds.anions).toEqual([{ atom: 5, hydrogens: 1, metal: 0 }]);
+    expect(holds.bonds.map((b) => [b.i, b.j])).toEqual([[0, 7]]);
+    // (without the ring, the metal is the force field's own: nothing held)
+    expect(metalHolds([atoms[0], atoms[7]], [{ a: 0, b: 1, order: 1 }])).toBeNull();
   });
 
   it("holds a metal's hydrogens its file gives it past its bonds as hydrides, and counts them bonded", () => {

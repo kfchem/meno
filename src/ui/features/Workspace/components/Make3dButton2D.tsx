@@ -22,6 +22,7 @@ import { HANDLE_PX } from "./selectionExtent";
 import { MARK_TAU } from "./MagnifiedMarks2D";
 import { GROWN_FROM, MAKE3D_BUTTON_PX, clearOfMarks, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
 import { pageMotion } from "../pageGl/runningTick";
+import { besidePlace, type Beside } from "./besideDrawing";
 
 /**
  * Its shadow, in two layers, in page pixels: one close and soft under its
@@ -52,7 +53,9 @@ const shadowMix = (a: Shadow, b: Shadow, t: number): Shadow => ({ blurPx: mix(a.
  * level line through the selection's turn handle meets an upright line
  * through its port (`make3dButtonAt`), and eases out as the selection goes
  * or comes to hold a part of a structure, or while it is dragged, turned, or a box or lasso is being drawn, or the
- * question of which stereoisomer to make is open (`asking`). Its
+ * question of which stereoisomer to make is open (`asking`). With structures
+ * on their way into view, or off the page (`beside`), it comes and goes as
+ * they do: as strong, and as far from their middle. Its
  * place follows the selection, gliding. A press let go on it makes the
  * selection in 3D as the menu does (`make3d`, handed down from the
  * workspace, with the selection's atoms); the selection stays as it is, the
@@ -60,7 +63,7 @@ const shadowMix = (a: Shadow, b: Shadow, t: number): Shadow => ({ blurPx: mix(a.
  * pressed. Drawn by WebGL as the page's chips are (`PageShapes`,
  * `PageIcons`), in page units, so that it grows and shrinks with the page.
  */
-export default function Make3dButton2D({ make3d, labels, asking = false }: { make3d: (atoms: Iterable<number>) => unknown; labels?: ReadonlyMap<number, Frame>; asking?: boolean }) {
+export default function Make3dButton2D({ make3d, labels, asking = false, beside = null }: { make3d: (atoms: Iterable<number>) => unknown; labels?: ReadonlyMap<number, Frame>; asking?: boolean; beside?: Beside | null }) {
   const model = useEditor((s) => s.model);
   const selAtoms = useEditor((s) => s.sel.atoms);
   const boxSelect = useEditor((s) => s.boxSelect.active);
@@ -121,6 +124,20 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
 
   // (where it first comes into view, there at once: it does not fly in from elsewhere)
   if (target && (!seen.current.at || seen.current.level < 0.01)) seen.current.at = placeOf(zoomOf());
+  // (its structures on their way into view, or out of it: as strong as they are, and as near their middle - leaving, from as far as it had
+  //  come and where it stood; and gone with them)
+  const went = useRef<{ level: number; at: { x: number; y: number } | null; k: number } | null>(null);
+  const withThem = beside && (beside.left ? !shown : shown) ? beside : null;
+  if (withThem) {
+    const s = seen.current;
+    const from = withThem.left ? (went.current ??= { level: s.level, at: s.at, k: withThem.k }) : null;
+    const place = from ? from.at : placeOf(zoomOf());
+    s.level = withThem.strength * (from?.level ?? 1);
+    s.at = place && besidePlace(place, { mid: withThem.mid, k: withThem.k / (from?.k ?? 1) });
+  } else if (went.current) {
+    went.current = null;
+    if (!shown) seen.current.level = 0;
+  }
 
   // (it takes a press before a frame's tab or edge under it, as the turn handle does)
   usePageBeneath((x, y) => shown && onMake3dButton(store, { x, y }));
@@ -132,12 +149,12 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
     if (g !== gesture) setGesture(g);
     let moving = false;
     const to = shown && !g ? 1 : 0;
-    if (s.level !== to) {
+    if (!withThem && s.level !== to) {
       const n = follow(s.level, to, d, TAU.base);
       s.level = Math.abs(n - to) < 0.01 ? to : n;
       moving = true;
     }
-    const want = placeOf(zoomOf());
+    const want = withThem ? null : placeOf(zoomOf());
     // (the selection moved by the arrow keys: with it at once - utils/arrowMove)
     if (want && s.at && (s.at.x !== want.x || s.at.y !== want.y) && movedByKeys()) s.at = want;
     else if (want && s.at && (s.at.x !== want.x || s.at.y !== want.y)) {
@@ -156,8 +173,9 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
       moving = true;
     }
     setMake3dButtonHit(store, to && s.at ? { x: s.at.x, y: s.at.y, reach: reach(zoomOf()) } : null);
-    // (how large it has grown: coming into view, a small swell past its size that settles; going, back down without one)
-    if (s.level > 0 || to) {
+    // (how large it has grown: coming into view, a small swell past its size that settles; going, back down without one - with structures
+    //  leaving the page, as large as it was, as the turn handle is, till they are gone)
+    if ((s.level > 0 || to) && !withThem?.left) {
       const was = s.grown;
       s.grown = make3dGrown(was, to === 1, d, pageMotion.still());
       if (s.grown !== was) moving = true;

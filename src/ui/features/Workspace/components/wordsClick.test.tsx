@@ -10,6 +10,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import Captions2D from "./Captions2D";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { longPressMs } from "../longPress";
+import { heardOnMac } from "../../../../test/macCtrl";
 
 // Words on the page pressed through the real component (Captions2D's own press, the pointer's moves on the window), as any thing on the
 // page is: a click selects them, a click on them selected alone - or a double-click - writes them anew, the caret at the click; a drag
@@ -62,6 +63,8 @@ function nothingDrawn(): object {
 
 type Listener = (e: { clientX: number; clientY: number; pointerId: number; button: number }) => void;
 const listeners = new Map<string, Set<Listener>>();
+/** A press as the page hears it, on the system it is on. */
+const pressed = (e: Record<string, unknown>) => (platform.mac ? heardOnMac()("pointerdown", e)! : e);
 const fire = (type: string, x: number, y: number) => {
   for (const f of [...(listeners.get(type) ?? [])]) f({ clientX: x, clientY: y, pointerId: 1, button: 0 });
 };
@@ -142,7 +145,7 @@ async function page() {
   };
   const press = async (id: number, at: { x: number; y: number }, keys: Partial<PointerEvent> = {}) => {
     const down = downOf(id);
-    await act(async () => down({ stopPropagation: () => undefined, nativeEvent: { clientX: at.x, clientY: at.y, button: 0, pointerId: 1, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...keys } }));
+    await act(async () => down({ stopPropagation: () => undefined, nativeEvent: pressed({ clientX: at.x, clientY: at.y, button: 0, buttons: 1, pointerId: 1, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...keys }) }));
   };
   /** The right edge of the words `id`, the pointer on them, dragged 80 px further right, `keys` held; how wide they are set then. */
   const widen = async (id: number, keys: Partial<PointerEvent> = {}) => {
@@ -156,7 +159,7 @@ async function page() {
     });
     expect(edge).not.toBeNull();
     const from = screenOf(c.x + edge!.x, c.y);
-    await act(async () => edge!.down({ stopPropagation: () => undefined, nativeEvent: { clientX: from.x, clientY: from.y, button: 0, pointerId: 1, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...keys } }));
+    await act(async () => edge!.down({ stopPropagation: () => undefined, nativeEvent: pressed({ clientX: from.x, clientY: from.y, button: 0, buttons: 1, pointerId: 1, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...keys }) }));
     await act(async () => fire("pointermove", from.x + 80, from.y));
     await act(async () => fire("pointerup", from.x + 80, from.y));
     return st().captions.find((x) => x.id === id)!.width ?? null;

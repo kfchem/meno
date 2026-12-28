@@ -12,8 +12,9 @@ import TogetherLayer, { TOGETHER_ORDER, type Alike } from "./togetherLayer";
  * shows, in the molecule's own look and paler (./togetherLayer): the
  * likelier a conformer is (`weights`, by Boltzmann; all alike, without), the
  * nearer to full strength - or, `byShare`, each in proportion to its share.
- * They fade in and out. In the molecule's own
- * frame, about its centre.
+ * They fade in and out. Or one frame alone (`only`): the molecule itself drawn
+ * paler, as one of several superposed. In the molecule's own frame, about its
+ * centre.
  *
  * Made only while they are shown, or fading out: off - as they nearly always
  * are - a molecule of a thousand frames, or a conformer set growing as its
@@ -32,6 +33,8 @@ export default function Overlay3D({
   weights,
   byShare,
   resting,
+  only,
+  seen,
   like,
   order,
 }: {
@@ -47,6 +50,10 @@ export default function Overlay3D({
   byShare: boolean;
   /** The frame the molecule itself stands in now - null, on its way to another. */
   resting: RefObject<number | null>;
+  /** The frame drawn alone, the molecule itself paler (utils/memberLook); none, all its frames. */
+  only?: number | null;
+  /** Told each frame whether any of this is drawn: its shaders made and its frames laid out. */
+  seen?: RefObject<boolean>;
   /** The molecule's own finish, colours and lines as they are drawn now, and how much of it is seen (utils/stacks). */
   like: () => (Alike & { seenBy: number }) | null;
   /** The order the molecule is drawn in. */
@@ -55,7 +62,7 @@ export default function Overlay3D({
   const { gl, camera, scene, invalidate } = useThree();
   const holder = useRef<THREE.Group>(null!);
   const layer = useRef<TogetherLayer | null>(null);
-  useEffect(() => invalidate(), [on, solid, drawn, style, look, weights, byShare, invalidate]);
+  useEffect(() => invalidate(), [on, solid, drawn, style, look, weights, byShare, only, invalidate]);
   useEffect(
     () => () => {
       layer.current?.dispose();
@@ -65,6 +72,7 @@ export default function Overlay3D({
   );
   // (just after the molecule itself: what it is drawn with this frame, theirs is)
   useFrame((_, dt) => {
+    if (seen && !on) seen.current = false;
     if (!on && !layer.current) return;
     const now = like();
     if (!now) return;
@@ -76,7 +84,8 @@ export default function Overlay3D({
       l.ready = false;
       holder.current.add(l.group);
     }
-    const { moving, gone } = l.step({ on, drawn, solid, style, look, fb, weights, byShare, resting: resting.current, like: now }, dt, now.seenBy);
+    const { moving, gone } = l.step({ on, drawn, solid, style, look, fb, weights, byShare, resting: resting.current, only, like: now }, dt, now.seenBy);
+    if (seen) seen.current = on && l.seen;
     if (made) {
       const mine = l;
       const ready = () => {

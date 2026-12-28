@@ -3,14 +3,16 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { crossedBehind, crossingsDrawn, type DrawnWedge } from "./crossed";
-import { layout2D } from "../../../layout/engine";
+import { canonicalRanks, restored, walkOrder } from "../../../layout/canonical";
+import { laidOutWithoutForms, layout2D } from "../../../layout/engine";
 import { perceive, type LayoutInput } from "../../../layout/perceive";
 import { byStructure } from "../../../layout/ranks";
 import { fromSmiles } from "../../../layout/testdata/fromSmiles";
 
 // Known answers for which of two crossing bonds passes behind. The front and back of ginkgolide B's and halichondrin B's crossings were read off
-// embedded solids of the given configuration, twenty of each, every one the same: the bonds 2.3 A apart at the least in ginkgolide B, 1.6 A in
-// halichondrin B. Atoms are named by their places in the SMILES.
+// embedded solids of the given configuration, twenty of each, every one the same: the bonds 2.3 A apart at the least in ginkgolide B, 0.9 A in
+// halichondrin B's cage as it is drawn, laid flat, 2.1 A as its solid, 1.6 A where its cage follows the large ring. Atoms are named by
+// their places in the SMILES.
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
 const bench = ["molecules.json", "heldout.json"].flatMap((f) => JSON.parse(readFileSync(resolve(root, "scripts/layout", f), "utf8")).molecules as { name: string; smiles?: string }[]);
@@ -20,8 +22,7 @@ const mirrored = (smiles: string) => smiles.replace(/@@?/g, (c) => (c === "@" ? 
 type Pt = { x: number; y: number };
 type Drawing = { input: LayoutInput; at: Pt[]; depth: (number | undefined)[]; wedges: DrawnWedge[] };
 
-function drawing(input: LayoutInput): Drawing {
-  const laid = layout2D(input);
+function drawing(input: LayoutInput, laid = layout2D(input)): Drawing {
   return { input, at: input.atoms.map((_, i) => ({ x: laid.x[i], y: laid.y[i] })), depth: input.atoms.map((_, i) => laid.depth[i] ?? undefined), wedges: laid.wedges.filter((w) => w.to >= 0) };
 }
 
@@ -59,8 +60,22 @@ describe("which of two crossing bonds passes behind, from the configuration", ()
     expect(turned).not.toBe(0);
   }, 60000);
 
-  it("halichondrin B: the crossing where its caged ketal meets the ring beside it", () => {
-    expect(said(drawing(fromSmiles(smilesOf("Halichondrin B"))))).toEqual(["15-16 behind 14-23"]);
+  it.each([
+    ["laid flat, as the cage is alone", {}, [20, 21]],
+    ["as the cage's solid", { cagesAsSolids: true }, [16, 21]],
+  ] as const)("halichondrin B: the one crossing of its cage, %s", (_name, drawnSo, [p, q]) => {
+    const own = drawing({ ...fromSmiles(smilesOf("Halichondrin B")), ...drawnSo });
+    expect(said(own)).toEqual([`${p}-${q} behind 17-18`]);
+    // (and so its own depth has it: both ends of the one behind both ends of the other)
+    const z = (a: number) => own.depth[a]!;
+    expect(Math.max(z(p), z(q))).toBeLessThan(Math.min(z(17), z(18)));
+  }, 60000);
+
+  it("halichondrin B with its cage following the large ring: the crossing where its caged ketal meets the ring beside it", () => {
+    const input = fromSmiles(smilesOf("Halichondrin B"));
+    // (laid out in the molecule's own order, before any other way of drawing it is tried)
+    const before = restored(laidOutWithoutForms(input, true).laid, walkOrder(input, canonicalRanks(input)));
+    expect(said(drawing(input, before))).toEqual(["15-16 behind 14-23"]);
   }, 60000);
 
   it("the same with the atoms in another order - and where the structure leaves two of them alike", () => {

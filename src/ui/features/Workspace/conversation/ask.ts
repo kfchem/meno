@@ -22,10 +22,14 @@ export const QUESTION_MOST = 300;
 export const NOT_A_QUESTION = `Give the structure and the question, in at most ${QUESTION_MOST} characters: {"id": "structure:12", "question": "..."}`;
 
 /** What the tool says of a name that is not a structure's. */
-export const NOT_A_STRUCTURE = "A question is put by a structure: name one as list names it, as structure:12";
+const ASK_EXAMPLE = '{"id": "structure:12", "question": "Which oxygen?"}';
+export const NOT_A_STRUCTURE = `A question is put by a structure. Name one as list names it: ${ASK_EXAMPLE}`;
 
 /** What the tool says where a question is before the person already: one at a time. */
 export const BUSY = "The person has a question before them already: ask again once it is answered";
+
+/** What the tool says of a pick in a structure that is in the frame no more: moved out of it since, or the frame moved off it. */
+export const GONE_SINCE = "The structure asked about is no longer in the frame";
 
 /** What the tool says where there is no page to put a question on. */
 export const NO_ONE = "There is no one to ask here";
@@ -39,14 +43,14 @@ export type Picked = number | null | "busy";
 /** How the page puts a question to the person (the store's `askPerson`): answered as they answer it. */
 export type AskCalls = { askPerson: (q: Asked) => Promise<Picked> };
 
-/** A tool's answer, and the things of the page it gave, each by its id and its characters (for the send log). */
-export type AskAnswer = { ok: boolean; answer: unknown; gave: { id: string; chars: number }[] };
+/** A tool's answer, and the things of the page it gave, each by its id and its characters (for the send log); `none`: the person picked none. */
+export type AskAnswer = { ok: boolean; answer: unknown; gave: { id: string; chars: number }[]; none?: true };
 
 /** A question as Meno puts it: by a structure in `scope` - named by any of its atoms, as read takes one - with its words; or why it is not put. */
 export function questionOf(d: WorkspaceDocument, scope: Scope, conversation: number, args: Record<string, unknown> | undefined): { asked: Asked } | { why: string } {
   const question = typeof args?.question === "string" ? args.question.trim() : "";
   if (!question || question.length > QUESTION_MOST) return { why: NOT_A_QUESTION };
-  const named = nameRead(args?.id);
+  const named = nameRead(args?.id, ASK_EXAMPLE);
   if (named && "why" in named) return { why: named.why };
   if (named && named.kind !== "structure") return { why: NOT_A_STRUCTURE };
   const s = inScope(d, scope);
@@ -64,11 +68,11 @@ export function questionOf(d: WorkspaceDocument, scope: Scope, conversation: num
 export function pickAnswered(d: WorkspaceDocument, scope: Scope, q: Asked, picked: Picked | undefined): AskAnswer {
   if (picked === undefined) return { ok: false, answer: NO_ONE, gave: [] };
   if (picked === "busy") return { ok: false, answer: BUSY, gave: [] };
-  if (picked === null) return { ok: true, answer: { atom: null }, gave: [] };
+  if (picked === null) return { ok: true, answer: { atom: null }, gave: [], none: true };
   // (the atom as the page is now: in a structure in scope - one moved out since is not the conversation's to be told of)
   const holder = structureHolding(inScope(d, scope), picked);
   const atom = d.model.atoms.find((a) => a.id === picked);
-  if (holder == null || !atom || !q.atoms.includes(picked)) return { ok: false, answer: NO_SUCH, gave: [] };
+  if (holder == null || !atom || !q.atoms.includes(picked)) return { ok: false, answer: "frame" in scope && q.atoms.includes(picked) ? GONE_SINCE : NO_SUCH, gave: [] };
   const answer = { atom: refText({ atom: picked }), el: atom.el };
   return { ok: true, answer, gave: [{ id: seenId("structure", holder), chars: JSON.stringify(answer).length }] };
 }

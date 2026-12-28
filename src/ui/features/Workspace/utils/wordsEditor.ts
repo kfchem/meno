@@ -21,12 +21,13 @@
  * list's lines go on, and in or out a level (docs/EDITOR-2D.md,
  * *Text*).
  */
-import { captionPlaceAt, faceOf, listItem, marksOf, restyled, stylesOf, toggled, type CaptionPlaces, type Restyle, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
+import { captionPlaceAt, faceOf, listItem, marksOf, restyled, stylesOf, toggled, type CaptionPlaces, type Restyle, type WordsMark, type WordsStyle, untied } from "../../../../lib/chem/captions";
 import { applyEdit, caretAt, isCaret, letterStep, lineAround, Lines, mapThrough, paragraphStep, selected, selFrom, selTo, wordAround, wordStep, type Edit, type Sel } from "../../../../lib/text/editing";
 import type { Command, Unit } from "../../../../lib/text/keys";
-import { typedChanges, wordEnded, type Change } from "../../../../lib/text/smartWords";
+import { numberTwice, typedChanges, wordEnded, type Change } from "../../../../lib/text/smartWords";
 import type { Composing } from "../../TextEditor/editor";
 import type { FieldBox, FieldHost } from "../../TextEditor/typingField";
+import { mentionsIn, type Mention } from "../../../../lib/chem/compoundMentions";
 import type { LetterSide } from "../../TextEditor/textMenu";
 
 type Pt = { x: number; y: number };
@@ -59,10 +60,23 @@ type Span = { from: number; to: number };
  */
 type Step = { text: string; sel: Sel; declined: Span[]; wrote?: Span[]; styles: (WordsStyle | undefined)[] };
 
-/** Letters' styles after an edit: those of what it leaves as they were, what it puts in set as `put` - or as the letter before it, or at the text's start the one after. */
+/**
+ * Letters' styles after an edit: those of what it leaves as they were, what it puts in set as `put` - or as the letter before it, or at the
+ * text's start the one after. What is put in is tied to no compound, and a tied number written into, or in part away, is a number no more:
+ * what is left of it is words (lib/chem/compoundMentions).
+ */
 export function stylesThrough(styles: readonly (WordsStyle | undefined)[], e: Edit, put?: WordsStyle | null): (WordsStyle | undefined)[] {
-  const like = put !== undefined && put !== null ? put : e.from > 0 ? styles[e.from - 1] : styles[e.to];
-  return [...styles.slice(0, e.from), ...new Array<WordsStyle | undefined>(e.insert.length).fill(like), ...styles.slice(e.to)];
+  const like = untied(put !== undefined && put !== null ? put : e.from > 0 ? styles[e.from - 1] : styles[e.to]);
+  const broken = mentionsIn(styles).filter((m) => m.from < e.to && e.from < m.to && !(e.from <= m.from && m.to <= e.to));
+  const kept = broken.length ? styles.map((s, i) => (broken.some((m) => i >= m.from && i < m.to) ? untied(s) : s)) : styles;
+  return [...kept.slice(0, e.from), ...new Array<WordsStyle | undefined>(e.insert.length).fill(like), ...kept.slice(e.to)];
+}
+
+/** How all of `styles` are set, where all are set alike - null where they are not, or there are none. */
+function allSet(styles: readonly (WordsStyle | undefined)[]): WordsStyle | null {
+  const [first] = styles;
+  const as = JSON.stringify(first ?? {});
+  return first && styles.every((x) => JSON.stringify(x ?? {}) === as) ? first : null;
 }
 
 /** Where a part is after an edit: moved with what is before it - or, the edit in it, none, as it is written again. */
@@ -84,11 +98,13 @@ export class WordsEditor implements FieldHost {
   onChange: () => void = () => {};
   /** Whether what is typed is written as it is meant: not, unless said. */
   smart: () => boolean = () => false;
+  /** Whether the caret was last put where it is by a press among the words, not by a key. */
+  byPress = false;
   /** Where up and down keep the caret across, until it is moved across. */
-  private goalX: number | null = null;
-  private undone: Step[] = [];
+  protected goalX: number | null = null;
+  protected undone: Step[] = [];
   private redone: Step[] = [];
-  private lastTyped: { at: number; kind: "insert" | "delete" } | null = null;
+  protected lastTyped: { at: number; kind: "insert" | "delete" } | null = null;
   /** The parts written as they were meant and then undone: left as typed until they are written again. */
   private declined: Span[] = [];
   /** Where the last letters typed end - none once the caret is moved, or the words are pasted into or undone. */
@@ -107,6 +123,25 @@ export class WordsEditor implements FieldHost {
     this.sel = caretAt(text.length);
   }
 
+  /** An editor of the same kind, of the same words. */
+  protected fresh(): WordsEditor {
+    return new WordsEditor(this.text);
+  }
+
+  /** These words again, to be written on elsewhere: as they are, with their caret and what can be undone of them. */
+  again(): WordsEditor {
+    const on = this.fresh();
+    on.styles = this.styles;
+    on.sel = this.sel;
+    on.pending = this.pending;
+    on.declined = this.declined;
+    on.undone = [...this.undone];
+    on.redone = [...this.redone];
+    // (the word last typed not ended yet)
+    on.typedTo = this.typedTo;
+    return on;
+  }
+
   /** The letters' marks, as a caption keeps them. */
   marks(): WordsMark[] {
     return marksOf(this.styles);
@@ -116,8 +151,9 @@ export class WordsEditor implements FieldHost {
     return this.lines.text;
   }
 
-  private moved(sel: Sel, keepGoal = false, keepPending = false): void {
+  protected moved(sel: Sel, keepGoal = false, keepPending = false): void {
     this.sel = sel;
+    this.byPress = false;
     this.typedTo = null;
     if (!keepPending) this.pending = null;
     if (!keepGoal) this.goalX = null;
@@ -125,25 +161,44 @@ export class WordsEditor implements FieldHost {
     this.onChange();
   }
 
+  /**
+   * How what the edit `e` puts in is set: as asked for at the caret - or, put in place of all the words, as all of them were: a
+   * compound's number typed over stays bold. Null, as the letter beside it.
+   */
+  setAs(e: Edit): WordsStyle | null {
+    return this.pending ?? (e.from === 0 && e.to === this.text.length ? allSet(this.styles) : null);
+  }
+
   /** An edit - typed, unless said otherwise: then written as it is meant, if it is to be. */
   edit(e: Edit, sel?: Sel, typed = true): void {
     // (one step to undo for a run of typing, or of deleting: each run its own)
     const kind = e.insert ? "insert" : "delete";
-    const now = performance.now();
-    const run = this.lastTyped && this.lastTyped.kind === kind && now - this.lastTyped.at < RUN_MS && !e.insert.includes("\n");
+    const run = this.lastTyped && this.lastTyped.kind === kind && this.goesOn(this.lastTyped.at) && !e.insert.includes("\n");
     if (!run) this.undone.push(this.asNow());
     this.redone = [];
-    this.lastTyped = { at: now, kind };
+    this.lastTyped = { at: performance.now(), kind };
     this.declined = this.declined.flatMap((s) => spanThrough(s, e) ?? []);
-    this.styles = stylesThrough(this.styles, e, e.insert ? this.pending : null);
+    const as = this.setAs(e);
+    this.styles = stylesThrough(this.styles, e, e.insert ? as : null);
     const pending = this.pending;
+    // (all the words deleted, or cut: what is typed next in their place is set as they were)
+    const emptied = !e.insert && this.styles.length === 0 ? as : null;
     this.lines = new Lines(applyEdit(this.text, e));
     this.moved(sel ?? caretAt(e.from + e.insert.length));
     // (typing on in what was asked for at the caret)
     if (pending && e.insert && !sel) this.pending = pending;
+    if (emptied) this.pending = emptied;
     if (!typed || !e.insert) return;
     this.typedTo = e.from + e.insert.length;
-    if (this.smart()) this.write(typedChanges(this.text, e.from, e.from + e.insert.length));
+    // (an item's number, there already, typed as well)
+    const twice = numberTwice(this.text, e.from, this.typedTo);
+    if (twice) this.write([twice]);
+    else if (this.smart()) this.write(typedChanges(this.text, e.from, e.from + e.insert.length));
+  }
+
+  /** Whether what is typed now, or deleted, is of the run before it, last typed at `at` (ms): one step to undo with it. */
+  protected goesOn(at: number): boolean {
+    return performance.now() - at < RUN_MS;
   }
 
   /** The words kept: the word last typed ended there - and written as it is meant, if it is to be. */
@@ -191,11 +246,13 @@ export class WordsEditor implements FieldHost {
    */
   undo(): void {
     const was = this.undone.pop();
-    if (!was) return;
+    if (!was) return this.allUndone();
     this.redone.push({ ...this.asNow(), wrote: was.wrote });
     this.restore(was);
     if (was.wrote) this.declined = [...this.declined, ...was.wrote];
   }
+  /** An undo with nothing of what was written left to take back: none, unless said. */
+  protected allUndone(): void {}
   redo(): void {
     const was = this.redone.pop();
     if (!was) return;
@@ -304,6 +361,40 @@ export class WordsEditor implements FieldHost {
     }
     if (this.styles.slice(at.from, at.to).every((s) => (s?.font ?? null) === font)) return;
     this.restyleLetters(at.from, at.to, { font });
+  }
+
+  /** The letters their menu sets (`menuLetters`), and where they begin - none where there are none - and whether a compound's number tied is among them. */
+  menuNumber(): { at: number; letters: string; tied: boolean } | null {
+    const at = this.menuLetters();
+    return at && { at: at.from, letters: this.text.slice(at.from, at.to), tied: mentionsIn(this.styles.slice(at.from, at.to)).length > 0 };
+  }
+  /** The compounds whose numbers the caret is in, or beside, or that are in what is selected: an atom of each. */
+  numbersAtCaret(): number[] {
+    const [from, to] = [selFrom(this.sel), selTo(this.sel)];
+    return [...new Set(mentionsIn(this.styles).filter((m) => (from === to ? m.from <= to && from <= m.to : m.from < to && from < m.to)).map((m) => m.of))];
+  }
+  /** Letters tied to compounds as `mentions` say, by their places in the words - none, those their menu sets tied no more - those letters written as `letters` first, where given: a step of its own to undo, what is selected kept. */
+  tie(mentions: readonly Mention[], letters?: string): void {
+    let at = this.menuLetters();
+    if (!at) return;
+    this.undone.push(this.asNow());
+    this.redone = [];
+    this.lastTyped = null;
+    if (letters != null) {
+      const e = { ...at, insert: letters };
+      this.styles = stylesThrough(this.styles, e, this.styles[at.from] ?? null);
+      this.lines = new Lines(applyEdit(this.text, e));
+      at = { from: at.from, to: at.from + letters.length };
+      this.sel = { anchor: at.from, head: at.to };
+    }
+    // (a number tied is let go whole, though only a part of it is selected)
+    const gone = mentionsIn(this.styles).filter((m) => m.from < at.to && at.from < m.to);
+    this.styles = this.styles.map((s, i) => {
+      const m = mentions.find((x) => i >= x.from && i < x.to);
+      const look = gone.some((x) => i >= x.from && i < x.to) ? untied(s) : s;
+      return m ? { ...(untied(look) ?? {}), of: m.of, ...(m.suffix ? { shows: "suffix" as const } : {}) } : !mentions.length && look !== s ? { ...(look ?? {}), maybe: "words" as const } : look;
+    });
+    this.moved(this.sel, true);
   }
 
   /** The typed lines the selection - or the caret - is on: where each begins. */
@@ -464,7 +555,7 @@ export class WordsEditor implements FieldHost {
   // --- keys and the pointer -----------------------------------------------
 
   /** The place a line up or down from `at`, as the words are set, as near across as the caret was kept. */
-  private vertical(at: number, lines: number): number {
+  protected vertical(at: number, lines: number): number {
     const p = this.layout?.places;
     if (!p) return lines < 0 ? 0 : this.text.length;
     const here = p.at[at];
@@ -535,18 +626,25 @@ export class WordsEditor implements FieldHost {
     return this.layout ? captionPlaceAt(this.layout.places, q) : this.text.length;
   }
 
+  /** From where to where what three clicks select goes: the typed line. */
+  protected lineAround(at: number): [number, number] {
+    const [a, b] = lineAround(this.lines, at);
+    return [a, b];
+  }
+
   /** A click at a point of the page: the caret there, or the selection drawn on to there; two clicks a word, three a line. */
   pressAt(q: Pt, clicks: number, extend: boolean): Sel {
     const at = this.at(q);
     let sel: Sel;
     if (clicks >= 3) {
-      const [a, b] = lineAround(this.lines, at);
+      const [a, b] = this.lineAround(at);
       sel = { anchor: a, head: b };
     } else if (clicks === 2) {
       const [a, b] = wordAround(this.lines, at);
       sel = { anchor: a, head: b };
     } else sel = extend ? { anchor: this.sel.anchor, head: at } : caretAt(at);
     this.moved(sel);
+    this.byPress = true;
     return sel;
   }
 
@@ -554,12 +652,11 @@ export class WordsEditor implements FieldHost {
   dragTo(q: Pt, from: Sel, clicks: number): void {
     const at = this.at(q);
     if (clicks >= 2) {
-      const [a, b] = clicks >= 3 ? lineAround(this.lines, at) : wordAround(this.lines, at);
+      const [a, b] = clicks >= 3 ? this.lineAround(at) : wordAround(this.lines, at);
       const lo = Math.min(selFrom(from), a);
       const hi = Math.max(selTo(from), b);
       this.moved(at < selFrom(from) ? { anchor: hi, head: lo } : { anchor: lo, head: hi });
-      return;
-    }
-    this.moved({ anchor: from.anchor, head: at });
+    } else this.moved({ anchor: from.anchor, head: at });
+    this.byPress = true;
   }
 }

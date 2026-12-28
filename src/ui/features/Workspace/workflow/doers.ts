@@ -17,6 +17,8 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { InstalledDecl } from "../../../../lib/plugins/manifest";
 import { tooOld, whereIs } from "../../../../lib/plugins/installed";
 import { systemHere } from "../../../../lib/plugins/here";
+import { offersOf } from "../../../../lib/plugins/catalogue";
+import { useOnline } from "../../../../lib/plugins/online";
 import type { WorkflowSet, WorkflowStep } from "../store/types";
 import { exitOf, exitsOf, inputsOf, KINDS, kindInfo, madeName, MENO_DOES, needsOf, optionsOf, takenBy, takes, type StepKind, type StepPort, type ValueKind } from "./kinds";
 
@@ -112,6 +114,18 @@ export function absentSaid(by: string): string {
 }
 
 /**
+ * What a step says where the plugin that does it answered as one that does not know what was asked: made before steps gave that, most
+ * likely, so that it is to be updated - to the version on offer, where the plugins online are listed. Null where the list has none newer
+ * for this computer and this Meno: its age is not why.
+ */
+export function olderSaid(plugin: { id: string; name: string; version: string }): string | null {
+  const { catalogue } = useOnline.getState();
+  const newer = catalogue && offersOf(catalogue, new Map([[plugin.id, plugin.version]]), systemHere()).find((o) => o.entry.id === plugin.id && o.offer === "update");
+  if (catalogue && !newer) return null;
+  return `${plugin.name} ${plugin.version} does not give what this step asks for: ${newer ? `update it to ${newer.entry.version}` : "look for a newer version"} in Settings, Plugins`;
+}
+
+/**
  * What of the one doing a step its results hang on, beyond the step's
  * options: a plugin's version, and the files it was set up with - a model's
  * weights, by hash. What a step that takes nothing in (*Generate*) is keyed
@@ -186,12 +200,14 @@ export const stepValues = (step: Pick<WorkflowStep, "kind" | "by" | "options">, 
 
 /**
  * A set's name, as its frame says it: a step's first exit's, as the kind
- * names what it makes, as it was set; another exit's, by its own name; a
- * chemist's, theirs, or "Input".
+ * names what it makes, as it was set; another exit's, by its own name - a
+ * program's *Failed* by what stands there: *Set aside*, where the chemist's
+ * answers put all of it there -; a chemist's, theirs, or "Input".
  */
 export function setName(set: Pick<WorkflowSet, "made" | "name">, steps: readonly WorkflowStep[]): string {
   const made = set.made ? steps.find((s) => s.id === set.made!.step) : undefined;
   const exit = made && set.made ? exitOf(made.kind, set.made.exit) : undefined;
+  if (made?.ran?.aside && exit?.of === "failed") return made.ran.aside === "all" ? "Set aside" : `${exit.name} and set aside`;
   // (any exit but the first by its own name: an Atom map's Bond changes, as much as what a step set aside)
   return made && exit ? (exit.id !== exitsOf(made.kind)[0].id ? exit.name : madeName(made.kind, stepOptions(made), made.options)) : (set.name ?? "Input");
 }
@@ -215,12 +231,12 @@ export function missingFor(step: Pick<WorkflowStep, "kind" | "by">): string | un
 }
 
 /** What step `s`'s card says where it would say *Ready*, where it cannot run: a program it runs found nowhere or too old (`missingFor`), else what it still needs of its options (`optionsNeed`). */
-export function notReadyFor(s: Pick<WorkflowStep, "kind" | "by" | "options" | "bound">): string | undefined {
-  return missingFor(s) ?? optionsNeed(s);
+export function notReadyFor(s: Pick<WorkflowStep, "kind" | "by" | "options" | "bound">, once = false): string | undefined {
+  return missingFor(s) ?? optionsNeed(s, once);
 }
 
-/** What step `s` still needs of its options before it can run, in its card's words: a value the chemist gives (kinds `needsOf`) - an Energy window's window, a Conformers step's window for new conformers (`roundsNeed`). */
-export function optionsNeed(s: Pick<WorkflowStep, "kind" | "by" | "options" | "bound">): string | undefined {
+/** What step `s` still needs of its options before it can run, in its card's words: a value the chemist gives (kinds `needsOf`) - an Energy window's window, a Conformers step's window for new conformers (`roundsNeed`) - but where it searches molecules in 3D, each asked `once` (flow `searchesSolids`). */
+export function optionsNeed(s: Pick<WorkflowStep, "kind" | "by" | "options" | "bound">, once = false): string | undefined {
   const by = byOf(s);
   // (its values: its own, else Settings' for its kind, else each option's default - `stepValues`; one taken from a property is
   // given entry by entry, so needs no value of the step's own: a stand-in that reads, the option's least or one)
@@ -232,7 +248,7 @@ export function optionsNeed(s: Pick<WorkflowStep, "kind" | "by" | "options" | "b
     if (!name.trim()) return `Name the property its ${(o.label.split(",")[0] ?? o.label).toLowerCase()} is taken from`;
     if (o.type === "number" && !Number.isFinite(Number(values[o.id]))) values[o.id] = o.min ?? 1;
   }
-  return needsOf({ ...s, options: values }) ?? roundsNeed(s.kind, !!pluginById(by)?.roleDraws.includes("conformers"), values);
+  return needsOf({ ...s, options: values }) ?? roundsNeed(s.kind, !once && !!pluginById(by)?.roleDraws.includes("conformers"), values);
 }
 
 /**

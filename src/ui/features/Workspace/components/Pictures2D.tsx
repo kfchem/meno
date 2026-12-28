@@ -47,6 +47,8 @@ import { heldShows, type Held } from "./held";
 import { spotMoving, spotOn } from "./figureTie";
 import { atomAtSpot } from "../utils/figures";
 import { greatest, least } from "../../../../lib/chem/lists";
+import { ThingGroup } from "../presenting/AwayGroup";
+import { atLevel } from "../pageGl/levels";
 
 /** Where pictures lie: under the drawing and its selection's shade, over the PDFs (Pdfs2D's -0.4); each put there later a little over the one before - far enough apart for the depth buffer to tell them apart. */
 const Z = -0.3;
@@ -381,7 +383,8 @@ const Picture = memo(function Picture({
   const now = performance.now();
   return (
     <>
-    <group position={[p.x, p.y, z]} rotation={[0, 0, p.turn ?? 0]} visible={!hidden}>
+    <ThingGroup thing={`picture:${p.id}`}>
+    <group position={[p.x, p.y, z]} rotation={[0, 0, p.turn ?? 0]} visible={!hidden} userData={atLevel(p.level)}>
       {glowing && <LightRound p={p} on={hovered} out={() => setGlowing(false)} />}
       <mesh
         scale={[p.w, p.h, 1]}
@@ -419,6 +422,7 @@ const Picture = memo(function Picture({
       {ringed && figures.map((f) => <SpotRing key={f.page ?? "own"} p={p} from={f} />)}
       {held && <HeldLight b={{ x0: -p.w / 2, x1: p.w / 2, y0: -p.h / 2, y1: p.h / 2 }} at={held} held={held} now={now} z={Z_STEP / 2} />}
     </group>
+    </ThingGroup>
     {/* (beside its top right corner as it lies, turned or not: one landing, unseen till then, says nothing yet) */}
     <NoticeAt at={corner} notes={hidden ? NO_WORDS : says} />
     </>

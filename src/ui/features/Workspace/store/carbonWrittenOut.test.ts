@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { undrawnHydrogens } from "../chem/drawing";
 import { drawingLayout } from "../fileActions";
 import { MENO } from "../../../../lib/chem/style";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
@@ -11,7 +12,7 @@ import type { Model } from "./types";
 import { measured } from "../../../../testing/timeouts";
 
 // A carbon typed with its hydrogens - CH2, H2C, CH3, CH - is written out so: drawn labelled, its hydrogens its bonds' own, the compound
-// as it was. Typed H its bonds do not give are said, the carbon drawn with its bonds' own.
+// as it was. Typed H its bonds do not give are said, the carbon drawn with its bonds' own - as another element's are.
 
 /** A store holding `smiles` drawn, and a way to type `typed` over its `index`-th atom as the label box keeps it. */
 function typing(smiles: string) {
@@ -37,11 +38,22 @@ function typing(smiles: string) {
     return s().model.atoms.find((a) => a.id === id)!;
   };
   const labels = () => drawingLayout(s().model as Model, { aromaticEnabled: false, aromaticRings: {} }, MENO).layout.texts.map((t) => t.text);
-  return { s, type, begun, labels };
+  return { doc, s, type, begun, labels };
 }
 
 describe("a carbon typed with its hydrogens", () => {
   beforeEach(() => useNotices.setState({ notices: [] }));
+
+  it("CH typed on a C=C with two plain lines to a metal says that it is an alkene: both carbons have their hydrogen, in one step", () => {
+    const t = typing("[Pt]1C(C)=C1C");
+    const hs = () => [1, 3].map((i) => undrawnHydrogens(t.s().model).get(t.s().model.atoms[i].id));
+    expect(hs()).toEqual([0, 0]);
+    t.type(1, "CH");
+    expect(hs()).toEqual([1, 1]);
+    expect(useNotices.getState().notices).toEqual([]);
+    t.doc.undo();
+    expect(hs()).toEqual([0, 0]);
+  });
 
   it("is written out, the compound as it was: CH2 inside a chain, CH3 at its end, CH2 in a ring, CH on a double bond", () => {
     for (const [smiles, index, typed, drawn] of [
@@ -77,6 +89,26 @@ describe("a carbon typed with its hydrogens", () => {
     expect(useNotices.getState().notices.find((n) => n.id === "carbon-written-hydrogens")?.text).toBe(
       "CH was typed on a carbon whose bonds leave it two H: it is drawn CH2, as its bonds have it.",
     );
+  }, measured(3000));
+
+  it("another element is drawn with its bonds' hydrogens too, and that said where those typed are not them: NH2, OH, SH in a chain", () => {
+    for (const [index, typed, drawn, text] of [
+      [1, "NH2", "NH", "NH2 was typed where the bonds leave nitrogen one H: it is drawn NH, as its bonds have it."],
+      [1, "OH", "O", "OH was typed where the bonds leave oxygen no H: it is drawn O, as its bonds have it."],
+      [1, "SH", "S", "SH was typed where the bonds leave sulfur no H: it is drawn S, as its bonds have it."],
+      [0, "NH", "H2N", "NH was typed where the bonds leave nitrogen two H: it is drawn NH2, as its bonds have it."],
+      [1, "NH3+", "N+H2", "NH3+ was typed where the bonds leave nitrogen two H: it is drawn NH2+, as its bonds have it."],
+    ] as const) {
+      useNotices.setState({ notices: [] });
+      const t = typing("CCC");
+      t.type(index, typed);
+      expect(t.labels().join(" "), typed).toContain(drawn);
+      expect(useNotices.getState().notices.map((n) => n.text), typed).toEqual([text]);
+    }
+    // (and nothing where they are: an amine's NH2, a secondary one's NH, an alcohol's OH, a charge's NH3+ and O-)
+    useNotices.setState({ notices: [] });
+    for (const [index, typed] of [[0, "NH2"], [1, "NH"], [0, "OH"], [0, "NH3+"], [0, "O-"], [1, "O"], [0, "N"]] as const) typing("CCC").type(index, typed);
+    expect(useNotices.getState().notices).toEqual([]);
   }, measured(3000));
 
   it("typed as C alone, is written out with its hydrogens too: a bare C would say it has none (Brecher 2008, GR-2.1.1)", () => {
@@ -169,14 +201,14 @@ describe("letters that read as nothing, typed over an atom", () => {
   beforeEach(() => useNotices.setState({ notices: [] }));
   const said = () => useNotices.getState().notices.find((n) => n.id === "label-read-as-nothing")?.text;
 
-  it("are kept as typed, and Meno says the atom is no longer what it was: CH2CH2 over a carbon, over an N", () => {
+  it("are kept as typed, and Meno says the atom is no longer what it was: CH2C over a carbon, over an N", () => {
     const t = typing("CCCCC");
-    expect(t.type(2, "CH2CH2").el).toBe("CH2CH2");
-    expect(said()).toBe("CH2CH2 is not an element or a group Meno reads, so it is kept as words, and this atom is no longer a carbon. Undo brings the carbon back.");
+    expect(t.type(2, "CH2C").el).toBe("CH2C");
+    expect(said()).toBe("CH2C is not an element or a group Meno reads, so it is kept as words, and this atom is no longer a carbon. Undo brings the carbon back.");
     useNotices.setState({ notices: [] });
     const n = typing("CCNCC");
-    expect(n.type(2, "CH2CH2").el).toBe("CH2CH2");
-    expect(said()).toBe("CH2CH2 is not an element or a group Meno reads, so it is kept as words, and this atom is no longer N. Undo brings the N back.");
+    expect(n.type(2, "CH2C").el).toBe("CH2C");
+    expect(said()).toBe("CH2C is not an element or a group Meno reads, so it is kept as words, and this atom is no longer N. Undo brings the N back.");
   }, measured(3000));
 
   it("are drawn in the order typed at either end of a chain - never turned round as a group at a left end is", () => {
@@ -210,9 +242,9 @@ describe("letters that read as nothing, typed over an atom", () => {
       expect(said(), typed).toBeUndefined();
     }
     const t = typing("CCCCC");
-    t.type(2, "CH2CH2");
+    t.type(2, "CH2C");
     useNotices.setState({ notices: [] });
-    expect(t.type(2, "CH2CH2CH2").el).toBe("CH2CH2CH2");
+    expect(t.type(2, "CH2CC").el).toBe("CH2CC");
     expect(said()).toBeUndefined();
   }, measured(3000));
 });

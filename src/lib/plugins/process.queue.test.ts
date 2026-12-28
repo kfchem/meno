@@ -54,9 +54,9 @@ const { workerOf, stopWorker, LONG_IDLE_MS } = await import("./process");
 const pluginOf = (id: string, more: Partial<Record<"roles" | "reads" | "long", string[]>> = {}) =>
   ({ id, name: "Demo", profile: `plugin-${id}`, worker: `plugins/${id}/1.0.0/worker.py`, roles: [], reads: [], writes: [], ...more }) as unknown as PythonPlugin;
 /** One that says none of its requests take long: one worker for all it is asked. */
-const demo = pluginOf("demo", { roles: ["checks", "conformers"], long: [] });
+const demo = pluginOf("demo", { roles: ["smiles", "conformers"], long: [] });
 /** One that says nothing of it: Meno's table holds - conformers and stereoisomers searched take long. */
-const chemistry = pluginOf("chemistry", { roles: ["checks", "conformers", "stereoisomers"] });
+const chemistry = pluginOf("chemistry", { roles: ["smiles", "conformers", "stereoisomers"] });
 
 const ticks = async (n = 200) => {
   for (let i = 0; i < n; i++) await Promise.resolve();
@@ -126,9 +126,24 @@ describe("a plugin's worker, its questions kept on the host", () => {
     expect(spawned()).toBe(1);
   });
 
+  it("asks a plugin whose search takes a share of its tries free of its own rules for torsions for half of them so in every search, and one that does not as it was", async () => {
+    const free = { ...pluginOf("own", { roles: ["smiles", "conformers"], long: [] }), roleFree: ["conformers"] } as unknown as PythonPlugin;
+    const { chem } = await started(free);
+    outcome(chem.request("conformers", making));
+    await ticks();
+    answer("w1", { isomers: [] });
+    outcome(chem.request("to_smiles", { molblock: "M" }));
+    await ticks();
+    expect(sentTo("w1").map(({ id: _, ...q }) => q)).toEqual([{ op: "conformers", ...making, free: 0.5 }, { op: "to_smiles", molblock: "M" }]);
+    const plain = await started();
+    outcome(plain.chem.request("conformers", making));
+    await ticks();
+    expect(sentTo("w2").map(({ id: _, ...q }) => q)).toEqual([{ op: "conformers", ...making }]);
+  });
+
   it("ends only the worker on a question past its time: that question fails, and what waits goes to a worker started in its place", async () => {
     const { chem } = await started();
-    const held = outcome(chem.request("analyse", { molblock: "A" }, 1_000));
+    const held = outcome(chem.request("to_smiles", { molblock: "A" }, 1_000));
     const next = outcome(chem.request("from_smiles", { smiles: "CCO" }));
     await vi.advanceTimersByTimeAsync(1_001);
     expect(held.error).toBeInstanceOf(ChemTimeout);
@@ -243,7 +258,7 @@ describe("a plugin's worker, its questions kept on the host", () => {
   });
 
   it("routes by what the plugin says takes long, where it says", async () => {
-    const own = pluginOf("own", { roles: ["checks", "conformers", "stereoisomers"], long: ["conformers"] });
+    const own = pluginOf("own", { roles: ["smiles", "conformers", "stereoisomers"], long: ["conformers"] });
     const { chem } = await started(own);
     outcome(chem.request("stereoisomers", { molblocks: ["N"], open: { atoms: [], bonds: [] }, notEnumerated: [], most: 8, inThreeD: true }, 60_000));
     await ticks();

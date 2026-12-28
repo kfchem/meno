@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { bondKeyOf, bondKeyPatch, bondKindMenu, bondKindOf, bondKindPatch, bondLie, COMMON_BOND_KINDS, doubleClickPatch, doubleSideAuto, OTHER_BOND_KINDS, singleRoundPatch, type BondKindName } from "./bondKinds";
+import { bondKeyOf, bondKeyPatch, bondKindMenu, bondKindOf, bondKindPatch, bondLie, COMMON_BOND_KINDS, doubleClickPatch, doubleSideAuto, OTHER_BOND_KINDS, quadrupleNot, singleRoundPatch, type BondKindName } from "./bondKinds";
 
 const ALL: BondKindName[] = [...COMMON_BOND_KINDS, ...OTHER_BOND_KINDS];
 
@@ -534,5 +534,64 @@ describe("a kind's own round, by kind", () => {
     expect(bondLie({ ...bonds[0], narrow: 1 }, atoms, bonds).narrowLeft).toBe(true);
     expect(bondLie({ ...bonds[0], narrow: 2 }, atoms, bonds).narrowLeft).toBe(false);
     expect(bondLie({ id: 10, a: 2, b: 1, narrow: 1 }, atoms, bonds).narrowLeft).toBe(true);
+  });
+});
+
+describe("a quadruple bond, from the menu", () => {
+  /** Two atoms with one bond, `b`, and a chloride on the first. */
+  function pair(first: string, second: string) {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const one = st().addAtom(0, 0, first);
+    const two = st().addAtom(1.8, 0, second);
+    const cl = st().addAtom(-1.8, 0, "Cl");
+    const b = st().addBond(one, two);
+    const toCl = st().addBond(one, cl);
+    return { doc, st, b, toCl, bond: () => st().model.bonds.find((x) => x.id === b)! };
+  }
+
+  it("is taken between two metals of the d block, group 3 to group 12, and refused in words between any others", () => {
+    const not = (a: string, b: string) => quadrupleNot({ a: 1, b: 2 }, [{ id: 1, el: a }, { id: 2, el: b }]);
+    for (const [a, b] of [["Re", "Re"], ["Mo", "Mo"], ["Cr", "Cr"], ["W", "Mo"], ["Sc", "Y"], ["Lu", "Hg"], ["Lr", "Cn"]]) expect(not(a, b), `${a}-${b}`).toBeNull();
+    for (const [a, b] of [["C", "C"], ["Re", "C"], ["Cl", "Mo"], ["U", "U"], ["La", "Re"], ["Yb", "Yb"], ["Al", "Ga"], ["Na", "Re"]]) expect(not(a, b), `${a}-${b}`).toBe("only between two d-block metals");
+    expect(quadrupleNot({ a: 1, b: 2 }, [{ id: 1, el: "Re" }, { id: 2, el: "Re", abbrev: {} }])).toBe("only between two d-block metals");
+  });
+
+  it("is refused where any bond the menu acts on takes none; one that is quadruple already stands", () => {
+    const { st, b, toCl } = pair("Re", "Re");
+    expect(bondKindMenu(st(), b)!.refused).toEqual({});
+    expect(bondKindMenu(st(), toCl)!.refused).toEqual({ quadruple: "only between two d-block metals" });
+    st().setSel({ atoms: new Set(), bonds: new Set([b, toCl]) });
+    expect(bondKindMenu(st(), b)!.refused).toEqual({ quadruple: "only between two d-block metals" });
+    const carbons = pair("C", "C");
+    carbons.st().updateBond(carbons.b, { order: 3, quadruple: true });
+    expect(bondKindMenu(carbons.st(), carbons.b)).toMatchObject({ current: "quadruple", refused: {} });
+  });
+
+  it("is made in one step, undone and made again; the keys 1, 2 and 3 and three clicks make it what they make any bond", () => {
+    const { doc, st, b, bond } = pair("Re", "Re");
+    const before = doc.history().undoDepth;
+    bondKindMenu(st(), b)!.choose("quadruple");
+    expect(bond()).toMatchObject({ order: 3, quadruple: true });
+    expect(doc.history().undoDepth).toBe(before + 1);
+    doc.undo();
+    expect(bondKindOf(bond())).toBe("single");
+    doc.redo();
+    expect(bondKindOf(bond())).toBe("quadruple");
+    for (const [key, kind] of [[1, "single"], [2, "double"], [3, "triple"]] as const) {
+      st().setBondsKind([b], "quadruple");
+      st().bondKey(b, key);
+      expect(bondKindOf(bond()), `key ${key}`).toBe(kind);
+      expect(bond()).not.toHaveProperty("quadruple", true);
+      doc.undo();
+      expect(bondKindOf(bond()), `key ${key}, undone`).toBe("quadruple");
+    }
+    st().bondClicked(b, 3);
+    expect(bondKindOf(bond())).toBe("triple");
+    st().setBondsKind([b], "quadruple");
+    st().setBondOrder(b, 3);
+    expect(bondKindOf(bond())).toBe("triple");
   });
 });

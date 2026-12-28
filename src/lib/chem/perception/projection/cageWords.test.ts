@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../../../testing/timeouts";
-import type { DrawnAtom, DrawnBond } from "../stereo/from2d";
+import { fitsRead, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { cageFits } from "./cageFit";
-import { freeOfCage, wordToward, type FreeOfCage } from "./cageWords";
+import { freeOfCage, groupPlaces, wordToward, type FreeOfCage } from "./cageWords";
 import { ringShape } from "./ringShape";
 
 // Known answers, from the forms of the rings as every textbook of organic chemistry gives them: adamantane is four chairs, bicyclo[2.2.2]octane
@@ -88,6 +88,32 @@ describe("axial and equatorial at the atoms of a cage in perspective", () => {
     expect(words(d, 6)).toEqual(["-"]);
   });
 
+  it("two adamantanes held together by two hydrogen bonds: each has the places it has alone", () => {
+    const d = cage(10, ADAMANTANE, { lying: [0, 1, 2, 3, 4, 5] });
+    const n = d.atoms.length;
+    const two = {
+      atoms: [...d.atoms, ...d.atoms.map((a) => ({ ...a, x: a.x + 8 }))],
+      bonds: [
+        ...d.bonds,
+        ...d.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n })),
+        { a: 0, b: n + 2, order: 1, hydrogen: true },
+        { a: 4, b: n + 6, order: 1, hydrogen: true },
+      ],
+    };
+    expect(every(two)).toEqual([...every(d), ...every(d)]);
+    // (read against the solids it is given, where it is given some: with none, nothing is free)
+    expect(freeOfCage(two.atoms, two.bonds, new Map()).size).toBe(0);
+  });
+
+  it("a hydrogen bond drawn to an atom of a cage from another atom of it is no bond of the cage, and no group: a methyl stands at the place it has without one", () => {
+    const d = cage(8, BICYCLO321, { lying: CHAIR321 });
+    const led = freeOfCage(d.atoms, d.bonds).get(2)!.places.find((p) => p.word === "equatorial")!.way;
+    const methyl = { atoms: [...d.atoms, { x: d.atoms[2].x + led.x, y: d.atoms[2].y + led.y, hs: 3 }], bonds: [...d.bonds, { a: 2, b: 8, order: 1 }] };
+    expect(groupPlaces(methyl.atoms, methyl.bonds)(2)).toBe("named");
+    const held = [...methyl.bonds, { a: 2, b: 5, order: 1, hydrogen: true }, { a: 2, b: 6, order: 1, hydrogen: true }];
+    expect(groupPlaces(methyl.atoms, held)(2)).toBe("named");
+  });
+
   it("says nothing of a chair not drawn as one a chemist knows at sight: the same cages turned so that no chair of theirs lies", () => {
     for (const d of [cage(10, ADAMANTANE), cage(8, BICYCLO321)]) {
       expect(freeOfCage(d.atoms, d.bonds).size).toBe(d.atoms.length);
@@ -149,7 +175,17 @@ describe("axial and equatorial at the atoms of a cage in perspective", () => {
     expect(words(wedged, 1)).toEqual(["axial", "equatorial"]);
   });
 
-  it("says nothing of a chair drawn as a boat, its flap on the other side; against the chair, that solid says nothing of its atoms", () => {
+  it.each([1, 4])("says the same with a ring closed over the cage by hand, its %i atoms with no depth and first in the list", (n) => {
+    const d = cage(8, BICYCLO321, { lying: CHAIR321 });
+    const later = Array.from({ length: n }, (_, k): DrawnAtom => ({ x: d.atoms[5].x + 1 + k, y: d.atoms[5].y - k, hs: 2 }));
+    const chain: DrawnBond[] = [5 + n, ...later.keys(), 6 + n].flatMap((a, k, all) => (k ? [{ a: all[k - 1], b: a, order: 1 }] : []));
+    const closed = { atoms: [...later, ...d.atoms], bonds: [...chain, ...d.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n }))] };
+    // (each atom of the cage but the two the ring is closed on, which hold a group each)
+    for (const c of [0, 1, 2, 3, 4, 7]) expect(words(closed, c + n)).toEqual(words(d, c));
+    expect(words(closed, 0)).toEqual([]);
+  });
+
+  it("says nothing of a chair drawn as a boat, its flap on the other side: a boat's places have no word", () => {
     const d = cage(8, BICYCLO321, { lying: CHAIR321 });
     // (C3 moved through the plane of C2, C4, C1 and C5: the ring drawn as a boat)
     const [p, q] = [d.atoms[1], d.atoms[3]];
@@ -157,11 +193,8 @@ describe("axial and equatorial at the atoms of a cage in perspective", () => {
     const over = (k: "x" | "y" | "z") => 0.75 * (p[k]! + q[k]!) - 0.25 * (r[k]! + s[k]!);
     const flap = d.atoms[2];
     const boat = { ...d, atoms: d.atoms.map((a, i) => (i === 2 ? { ...a, x: 2 * over("x") - flap.x, y: 2 * over("y") - flap.y, z: 2 * over("z") - flap.z! } : a)) };
-    // (the solid it is read against holds the centres as drawn: a boat there, whose places have no word)
+    // (the solid the drawing shows is a boat, whatever the structure's likeliest form)
     expect(every(boat)).toEqual(["-", "- -", "- -", "- -", "-", "- -", "- -", "- -"]);
-    const free = freeOfCage(boat.atoms, boat.bonds, cageFits(boat.atoms, boat.bonds));
-    for (const inChair of [0, 1, 2, 3, 4, 7]) expect(free.has(inChair)).toBe(false);
-    for (const bridge of [5, 6]) expect(free.get(bridge)!.places.map((p) => p.word)).toEqual([null, null]);
   });
 
   it("has nothing to say of a drawing with no depth", () => {
@@ -228,5 +261,15 @@ describe("a cage in perspective, fitted by the core", () => {
     const decalin = placed(10, [...hexagon(0), [0, 6], [6, 7], [7, 8], [8, 9], [9, 1]]);
     expect(cageFits(lone.atoms, lone.bonds).size).toBe(0);
     expect(cageFits(decalin.atoms, decalin.bonds).size).toBe(0);
+  });
+
+  it("says nothing of a cage whose atoms are put down anywhere: it shows no solid, and nothing is read from a place there", () => {
+    const anywhere: V3[] = [[4, 4, 0], [3, 2, 1], [0, 4, 0], [0, 4, 3], [2, 4, 4], [0, 1, 2], [2, 4, 3], [0, 1, 0], [0, 0, 3], [4, 0, 2]];
+    const whole = cage(10, ADAMANTANE);
+    const strewn = { ...whole, atoms: whole.atoms.map((a, i) => ({ ...a, x: anywhere[i][0], y: anywhere[i][1], z: anywhere[i][2] })) };
+    const read = fitsRead(strewn.atoms, strewn.bonds, cageFits);
+    expect(read.size).toBe(10);
+    expect([...read.values()].every((r) => r.drawn === null)).toBe(true);
+    expect(freeOfCage(strewn.atoms, strewn.bonds).size).toBe(0);
   });
 });
