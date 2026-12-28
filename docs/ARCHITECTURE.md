@@ -130,8 +130,6 @@ src/
                           for themselves
   test/plainOnly.ts       a platform held to plain data, for its parts' tests
   test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
-
-  lib/platform/           shellTies.json: the files that reach the desktop shell (*Meno in a browser page*)
   lib/page/               host.ts: where a page hears its keys, the wheel and the focus (*Where a page hears
                           its keys*); typesInto.ts: whether a key is typed into something
   lib/net/                network.ts: the network's record, consent, offline mode
