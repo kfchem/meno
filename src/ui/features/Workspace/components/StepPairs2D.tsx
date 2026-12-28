@@ -25,6 +25,7 @@ import type { Box } from "../utils/extent";
 import { pageAt } from "../utils/page";
 import { JOIN, Join } from "./joinLine";
 import { usePartFrame } from "./slideNumber";
+import { useHost } from "../../../../lib/page/host";
 
 /** How much of a line is seen with either of its two selected. */
 const LIT = 0.95;
@@ -55,6 +56,7 @@ export default function StepPairs2D({ page, opacity }: { page: readonly unknown[
 
 /** The line from the thing that waits to the pointer, or to the one under it. */
 function Waiting({ opacity }: { opacity: () => number }) {
+  const host = useHost();
   const store = useEditorStore();
   const from = useEditor((s) => s.morphFrom);
   const { gl, camera, size, invalidate } = useThree();
@@ -136,17 +138,17 @@ function Waiting({ opacity }: { opacity: () => number }) {
     });
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     writeCursor(el, "crosshair");
     return () => {
       off();
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       writeCursor(el, null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- (as the page was seen when it began to wait: the view's own changes do not begin it again)
-  }, [from, store, gl, camera]);
+  }, [from, store, gl, camera, host]);
 
   // (it comes in and goes out eased, let go where it last was)
   usePartFrame((_, dt) => {

@@ -59,6 +59,7 @@ import { boxOf, joinOf, markScale } from "../presenting/slides";
 import { frameName, isColumn, talkOf } from "../presenting/printFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { thinLine } from "../pageGl/units";
+import { useHost } from "../../../../lib/page/host";
 
 /** Where slides' frames lie: over the drawing and what is on the page. */
 const Z = 0.6;
@@ -84,6 +85,7 @@ type Pt = { x: number; y: number };
 const NUMBER_REACH_PX = 16;
 
 export default function Slides2D() {
+  const host = useHost();
   const slides = useEditor((s) => s.slides);
   const selSlides = useEditor((s) => s.selSlides);
   const hovered = useEditor((s) => s.hoveredSlide);
@@ -147,7 +149,7 @@ export default function Slides2D() {
     const end = (pointerId: number) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       const s = store.getState();
       s.endPanHold(pointerId);
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
@@ -175,7 +177,7 @@ export default function Slides2D() {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
   };
 
   // (the talk's slides - numbered, and joined each to the next - without the print frames)

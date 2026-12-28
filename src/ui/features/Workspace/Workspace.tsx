@@ -408,6 +408,7 @@ import { addStep } from "./utils/stepPutIn";
 import type { CaptionOf } from "./store/types";
 import { SHOWN_MARGIN, shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
+import { useHost } from "../../../lib/page/host";
 
 function WorkspaceContent({
   active,
@@ -452,6 +453,7 @@ function WorkspaceContent({
   /** Whether it fades into view: made again after it failed (CanvasBoundary). */
   fadeIn?: boolean;
 }) {
+  const host = useHost();
   const fitNonce = useEditor((s) => s.fitNonce);
   const requestFit = useEditor((s) => s.requestFit);
 
@@ -762,8 +764,8 @@ function WorkspaceContent({
   frontNow.current = active;
   const pageNow = useCallback((): PageNow => {
     const st = store.getState();
-    return { view: viewBox(), acts: actsSoFar(), selected: [st.sel, st.sel3d, st.selFlow], tab: frontNow.current, held: pressHeld(), typing: typing() };
-  }, [store, viewBox]);
+    return { view: viewBox(), acts: actsSoFar(), selected: [st.sel, st.sel3d, st.selFlow], tab: frontNow.current, held: pressHeld(), typing: typing(host.active()) };
+  }, [store, viewBox, host]);
   const runShown = useCallback(
     async (targets: readonly number[], run: () => Promise<void>) => {
       const ran = ranBy(wholeFlow(store.getState()), targets);
@@ -1406,16 +1408,16 @@ function WorkspaceContent({
     const up = (e: KeyboardEvent) => arrows.up(e.key);
     // (a press, or the window left: the move by the keys ended - the next press of an arrow is a step of its own)
     const off = () => arrows.end();
-    window.addEventListener("keyup", up, true);
+    host.addEventListener("keyup", up, true);
     window.addEventListener("pointerdown", off, true);
-    window.addEventListener("blur", off);
+    host.addEventListener("blur", off);
     return () => {
-      window.removeEventListener("keyup", up, true);
+      host.removeEventListener("keyup", up, true);
       window.removeEventListener("pointerdown", off, true);
-      window.removeEventListener("blur", off);
+      host.removeEventListener("blur", off);
       arrows.end();
     };
-  }, [active, arrows]);
+  }, [active, arrows, host]);
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1551,9 +1553,9 @@ function WorkspaceContent({
         shutColumnOnceHeard(e, store);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, store, runCleanUp, hoveredPart, structureAt, chargeAtom, menu, clip, pasteTarget, requestFit, openFind, copyWords, presentHere, arrows, thisPage]);
+    host.addEventListener("keydown", onKeyDown);
+    return () => host.removeEventListener("keydown", onKeyDown);
+  }, [active, store, runCleanUp, hoveredPart, structureAt, chargeAtom, menu, clip, pasteTarget, requestFit, openFind, copyWords, presentHere, arrows, thisPage, host]);
   // The same, from the mouse alone: a menu at the pointer on a right-click.
   const closeMenu = useCallback(() => setMenu(null), []);
   // (nor a card a menu opened - a colour's, a size's - left over it, nor a
@@ -1601,7 +1603,7 @@ function WorkspaceContent({
       if (!store.getState().presenting) sendEscape();
     };
     // (the step a press on the page makes: taken back by Escape and undo in the drag, and none left where it changed nothing - store/pressStep)
-    const press = watchPressSteps(doc, { quiet: () => !!store.getState().presenting });
+    const press = watchPressSteps(doc, { quiet: () => !!store.getState().presenting, keys: host.inner });
     const held = holdSteps(doc, (n) => {
       const s = store.getState();
       // (asked from elsewhere while words are typed on the page - their field's undo is theirs: nothing, never the document's
@@ -1624,13 +1626,13 @@ function WorkspaceContent({
       return false;
     });
     // (a gesture lost - the window left, the pointer taken: let go, its flags with it)
-    const lost = letLostGesturesGo(window, () => store.getState(), escape);
+    const lost = letLostGesturesGo(window, () => store.getState(), escape, undefined, host);
     return () => {
       held();
       lost();
       press.off();
     };
-  }, [active, store, dropPaste, cleaningUndone]);
+  }, [active, store, dropPaste, cleaningUndone, host]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
   // (Space pressed twice on the page: Quick Add's field alone, in the middle of the view - not over a menu: hooks/useSpaceTwice)
   useSpaceTwice(active, { store, canvas: () => domRef.current, toWorld: clientToWorld, shut: () => !!menu });

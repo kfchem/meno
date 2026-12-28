@@ -141,7 +141,7 @@ const kindFrom = (k: KindDecl, marks: Mark[], plugin: string): Kind => ({
   id: k.id,
   name: k.name,
   extensions: k.extensions,
-  output: k.program ? { program: k.program } : {},
+  ...(k.gives === "drawing" ? { drawing: true as const } : { output: k.program ? { program: k.program } : {} }),
   ...(marks.length ? { marks } : {}),
   ...(k.probe ? { probe: true as const } : {}),
   ...(k.grammar ? { grammar: { plugin, decl: k.grammar } } : {}),

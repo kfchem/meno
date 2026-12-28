@@ -7,6 +7,7 @@ import { entryAimed } from "../utils/entryTyped";
 import { fieldAimOf } from "../utils/fieldAim";
 import { placeOver } from "../utils/stepPutIn";
 import { arrowAimed, headAimed } from "../utils/wordsTyped";
+import { useHost } from "../../../../lib/page/host";
 
 /** What the page is asked of to open the field: the canvas, where a point on the screen is on the page, and whether a menu or a card of its own is open. */
 export type SpaceTwicePage = {
@@ -59,6 +60,7 @@ export function openedBySpace(st: EditorState, r: Pick<DOMRect, "left" | "right"
  * ordinary key does no more than forget a first press.
  */
 export function useSpaceTwice(active: boolean, page: SpaceTwicePage): void {
+  const host = useHost();
   const latest = useRef(page);
   latest.current = page;
   useEffect(() => {
@@ -83,15 +85,15 @@ export function useSpaceTwice(active: boolean, page: SpaceTwicePage): void {
     const moved = (e: PointerEvent) => void (pointer = { x: e.clientX, y: e.clientY });
     const up = (e: KeyboardEvent) => void (was = heardTwice(was, { kind: "up", key: e.key }).next);
     const press = () => void (was = null);
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
+    host.addEventListener("keydown", down);
+    host.addEventListener("keyup", up);
     window.addEventListener("pointerdown", press, true);
     window.addEventListener("pointermove", moved, { capture: true, passive: true });
     return () => {
       window.removeEventListener("pointermove", moved, true);
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
+      host.removeEventListener("keydown", down);
+      host.removeEventListener("keyup", up);
       window.removeEventListener("pointerdown", press, true);
     };
-  }, [active]);
+  }, [active, host]);
 }

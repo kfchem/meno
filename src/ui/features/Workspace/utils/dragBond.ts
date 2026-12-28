@@ -4,6 +4,7 @@ import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { holdsGuidesOff, type Held } from "./guiding";
 import { bondMoveSnap } from "./moveSnap";
 import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -28,6 +29,7 @@ export function dragBond(
   done: (ev: PointerEvent) => void,
   mac = IS_MAC,
 ): void {
+  const host = hostOf(store);
   const st = store.getState();
   const p0 = toWorld(from.x, from.y);
   st.beginBondDrag(bondId, p0);
@@ -55,8 +57,8 @@ export function dragBond(
     if (hold != null) window.clearTimeout(hold);
     hold = null;
     window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("keyup", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keyup", onKey, true);
   };
   const onKey = (ev: KeyboardEvent) => {
     if (letGo) return;
@@ -103,7 +105,7 @@ export function dragBond(
   };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
-  window.addEventListener("keyup", onKey, true);
+  host.addEventListener("keydown", onKey, true);
+  host.addEventListener("keyup", onKey, true);
   onMove(first);
 }

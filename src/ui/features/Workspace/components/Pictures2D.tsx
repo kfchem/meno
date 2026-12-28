@@ -49,6 +49,7 @@ import { atomAtSpot } from "../utils/figures";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { atLevel } from "../pageGl/levels";
+import { useHost } from "../../../../lib/page/host";
 
 /** Where pictures lie: under the drawing and its selection's shade, over the PDFs (Pdfs2D's -0.4); each put there later a little over the one before - far enough apart for the depth buffer to tell them apart. */
 const Z = -0.3;
@@ -530,6 +531,7 @@ function SpotRing({ p, from }: { p: PictureItem; from: FigureIn }) {
  * a picture: thousands selected took seconds to come and to go.)
  */
 function Frames({ framed, toWorld }: { framed: { p: PictureItem; z: number }[]; toWorld: (cx: number, cy: number) => Pt }) {
+  const host = useHost();
   const store = useEditorStore();
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
@@ -615,14 +617,14 @@ function Frames({ framed, toWorld }: { framed: { p: PictureItem; z: number }[]; 
       k.preventDefault();
       k.stopPropagation();
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       guide.end();
       store.getState().dropPictureChange(p.id, gesture);
     };
     const onUp = (u: PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       guide.end();
       const s = store.getState();
       s.endPanHold(u.pointerId);
@@ -631,7 +633,7 @@ function Frames({ framed, toWorld }: { framed: { p: PictureItem; z: number }[]; 
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
   };
   // (the pointer a corner shows: down to the right or up to the right, as it points on the screen)
   const cornerCursor = (at: number | undefined) => {

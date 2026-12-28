@@ -20,6 +20,9 @@ import type { WorkspaceDocument } from "./ui/features/Workspace/document";
 import { storeOf } from "./ui/features/Workspace/store";
 import type { LeavingAsked } from "./ui/views/leaving";
 import { askToOpenFiles } from "./ui/layouts/commands";
+import { setFileTaker } from "./ui/views/files";
+import { registerKinds } from "./lib/io/kinds";
+import { setInstalled } from "./lib/plugins/known";
 
 // (the shell as its parts have it: the tabs' controller, the tabs and their documents, the question drawn; the window's own closing; and how it came out)
 const app = vi.hoisted(() => ({
@@ -325,6 +328,30 @@ describe("the app's shell, left", () => {
     await ended(false);
     await w.waits(20);
     expect([w.ctl().activeId, app.left]).toEqual([first, ["unsaved"]]);
+  });
+});
+
+describe("a structure's file, and one whose reader gives a drawing, handed to Meno as it starts", () => {
+  const kind = { id: "doodle-page", name: "Doodle page", extensions: [".doodle"], marks: [{ text: "DOODLE PAGE" }], gives: "drawing" };
+  const MOL = "\n  made up\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 O   0  0\nM  END\n";
+  const manifest = JSON.stringify({ id: "doodle", name: "Doodle files", version: "0.1.0", contract: 2, licence: "MIT", environment: "uv", kinds: [kind], reads: ["doodle-page"] });
+  afterEach(() => {
+    setInstalled([]);
+    registerKinds([]);
+  });
+
+  it.each([["one.mol", MOL], ["one.doodle", "DOODLE PAGE\n"]])("%s goes onto the canvas in front as a file put on it, the tab's name as it was", async (name, text) => {
+    setInstalled([{ id: "doodle", version: "0.1.0", dir: "/data/plugins/doodle/0.1.0", manifest, grammars: {} }]);
+    app.given = [`/w/${name}`];
+    app.disk = { [`/w/${name}`]: text };
+    const w = await shell();
+    await w.waits(50);
+    const [id, ...others] = w.ctl().tabOrder;
+    const tab = app.deck!.tabs[id] as { meta: { label: string }; content: { data?: { payload?: string } } };
+    expect([others, tab.meta.label, tab.content.data?.payload]).toEqual([[], "Workspace", undefined]);
+    const taken: unknown[] = [];
+    setFileTaker(id, (files) => taken.push(...files.map((f) => [f.name, f.path])))();
+    expect(taken).toEqual([[name, `/w/${name}`]]);
   });
 });
 

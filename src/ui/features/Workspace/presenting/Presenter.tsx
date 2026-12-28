@@ -64,6 +64,7 @@ import { changeBetween, doneOn, thereNow } from "./talk";
 import { talkFadesOf } from "./talkFades";
 import { dropTurnsOnce, startTurnOnce, turnsBeforeOnce } from "../utils/turnOnce";
 import { TAU, follow } from "../../../theme/motion";
+import { hostOf } from "../../../../lib/page/host";
 
 type ViewNow = { x: number; y: number; zoom: number };
 
@@ -118,6 +119,7 @@ type Run = {
 
 export default function Presenter() {
   const store = useEditorStore();
+  const host = hostOf(store);
   const { camera, gl, invalidate, size } = useThree();
   const run = useRef<Run | null>(null);
   // (the molecules turning back as they were, once a talk has ended)
@@ -484,9 +486,9 @@ export default function Presenter() {
       layer?.addEventListener("gesturestart", onGestureStart);
       layer?.addEventListener("gesturechange", onGestureChange);
       layer?.addEventListener("gestureend", onGestureEnd);
-      window.addEventListener("keydown", onKey, true);
-      window.addEventListener("keyup", onKeyUp, true);
-      window.addEventListener("blur", onBlur);
+      host.addEventListener("keydown", onKey, true);
+      host.addEventListener("keyup", onKeyUp, true);
+      host.addEventListener("blur", onBlur);
       return () => {
         layer?.removeEventListener("pointerdown", onDown);
         layer?.removeEventListener("pointermove", onMove);
@@ -497,9 +499,9 @@ export default function Presenter() {
         layer?.removeEventListener("gesturestart", onGestureStart);
         layer?.removeEventListener("gesturechange", onGestureChange);
         layer?.removeEventListener("gestureend", onGestureEnd);
-        window.removeEventListener("keydown", onKey, true);
-        window.removeEventListener("keyup", onKeyUp, true);
-        window.removeEventListener("blur", onBlur);
+        host.removeEventListener("keydown", onKey, true);
+        host.removeEventListener("keyup", onKeyUp, true);
+        host.removeEventListener("blur", onBlur);
       };
     };
 
@@ -641,7 +643,7 @@ export default function Presenter() {
       stopFades();
       if (run.current) finish(run.current, false);
     };
-  }, [store, camera, gl, invalidate]);
+  }, [store, camera, gl, invalidate, host]);
 
   useFrame((_, dt) => {
     const cam = camera as THREE.OrthographicCamera;

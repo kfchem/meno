@@ -16,6 +16,7 @@ import { PLAIN_STUDIO } from "../../../../lib/plugins/manifest";
 import { OPTION_SECTIONS, type OptionSection } from "../../../../lib/options";
 import { useInFront } from "../../../layouts/inFront";
 import { escapeLeft } from "../../../controls/keys";
+import { useHost } from "../../../../lib/page/host";
 
 /** What a film of several motions is remembered under (lib/settings/appSettings `options`): how its molecules change, and what it opens and closes with. */
 const LIST_KEPT = "render:several";
@@ -52,6 +53,7 @@ export default function RenderCard({
   onRender: (ask: RenderAsk, options: OptionValues) => void;
   onCancel: () => void;
 }) {
+  const host = useHost();
   const saved = useAppSettings((s) => s.options);
   const rememberOptions = useAppSettings((s) => s.rememberOptions);
   const [kind, setKind] = useState<Kind>(saved.render?.kind === "film" ? "film" : "picture");
@@ -127,9 +129,9 @@ export default function RenderCard({
       e.preventDefault();
       onCancel();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel, inFront]);
+    host.addEventListener("keydown", onKey);
+    return () => host.removeEventListener("keydown", onKey);
+  }, [onCancel, inFront, host]);
 
   const go = () => {
     rememberOptions("render", { kind });

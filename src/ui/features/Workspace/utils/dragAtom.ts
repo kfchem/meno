@@ -5,6 +5,7 @@ import { holdsGuidesOff, type Held } from "./guiding";
 import { dropOutcome } from "./dropOutcome";
 import { sayDropRefused } from "./dropSaid";
 import { newmanTurnable, newmanTurnGesture } from "./newmanTurn";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -31,6 +32,7 @@ export function dragAtom(
   group?: { copy: (now: { clientX: number; clientY: number } & Held) => void },
   mac = IS_MAC,
 ): void {
+  const host = hostOf(store);
   const atom = store.getState().model.atoms.find((a) => a.id === atomId);
   if (!atom) return done(first);
   const p0 = toWorld(from.x, from.y);
@@ -72,8 +74,8 @@ export function dragAtom(
   const stop = () => {
     window.clearTimeout(hold);
     window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("keyup", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keyup", onKey, true);
   };
   const onKey = (ev: KeyboardEvent) => {
     if (ev.key !== "Escape") return void keysOf(ev);
@@ -111,8 +113,8 @@ export function dragAtom(
   store.getState().updateMovePointer(p.x, p.y);
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
-  window.addEventListener("keyup", onKey, true);
+  host.addEventListener("keydown", onKey, true);
+  host.addEventListener("keyup", onKey, true);
   if (keysOf(first)) pause();
 }
 

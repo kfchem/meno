@@ -2,6 +2,7 @@ import type { EditorStore } from "../store";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { putIcon } from "../utils/quickAddPut";
 import { drawnArrowPoint } from "../../../../lib/chem/reactionScheme";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -21,6 +22,7 @@ export function arrowFrom(
   /** Where a point in the window is on the page; null off the canvas. */
   toPage: (clientX: number, clientY: number) => Pt | null,
 ): void {
+  const host = hostOf(store);
   const sx = press.clientX;
   const sy = press.clientY;
   let started = false;
@@ -43,7 +45,7 @@ export function arrowFrom(
     if (pause != null) window.clearTimeout(pause);
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
-    window.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
     };
   const onMove = (ev: PointerEvent) => {
     last = { x: ev.clientX, y: ev.clientY };
@@ -88,5 +90,5 @@ export function arrowFrom(
   };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
+  host.addEventListener("keydown", onKey, true);
 }

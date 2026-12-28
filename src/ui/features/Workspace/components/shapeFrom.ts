@@ -2,6 +2,7 @@ import type { EditorStore } from "../store";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { drawnShape, type ShapeKind } from "../../../../lib/chem/shapes";
 import { traceEndedBy } from "../utils/press";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -22,6 +23,7 @@ export function shapeFrom(
   /** Where a point in the window is on the page; null off the canvas. */
   toPage: (clientX: number, clientY: number) => Pt | null,
 ): void {
+  const host = hostOf(store);
   const sx = press.clientX;
   const sy = press.clientY;
   let started = false;
@@ -44,8 +46,8 @@ export function shapeFrom(
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("pointerdown", onDown, true);
-    window.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("keyup", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keyup", onKey, true);
   };
   const finish = (keep: boolean) => {
     stop();
@@ -117,6 +119,6 @@ export function shapeFrom(
   };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
-  window.addEventListener("keyup", onKey, true);
+  host.addEventListener("keydown", onKey, true);
+  host.addEventListener("keyup", onKey, true);
 }

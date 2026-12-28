@@ -37,6 +37,7 @@ import { lookUpNames, lookUpRow, nameFinders, readyToLookUp } from "./chem/nameL
 import { useReaders } from "../../../lib/calc/workers";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { Elapsed } from "../../controls/Elapsed";
+import { useHost } from "../../../lib/page/host";
 
 /** What Quick Add puts down where it was opened. */
 export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "print" | "column" | "pen" | "conversation" | "chair" | "haworth" | "newman";
@@ -382,6 +383,7 @@ export default function QuickAdd({
   onProcedure?: (id: string) => void;
   onClose: () => void;
 }) {
+  const host = useHost();
   const [open, setOpen] = useState<QuickPanel>(wired ? "calculations" : typed ? "smiles" : "none");
   // (the SMILES icon named for names too, once a plugin looks them up)
   const rowName = (c: { id: string; name: string }) => (c.id === "smiles" && onFound && nameFinders().length ? "SMILES or name" : c.name);
@@ -425,14 +427,14 @@ export default function QuickAdd({
       (e) => page.has(e),
     );
     window.addEventListener("pointerdown", outside, true);
-    window.addEventListener("wheel", outside, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("wheel", outside, true);
+    host.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", outside, true);
-      window.removeEventListener("wheel", outside, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("wheel", outside, true);
+      host.removeEventListener("keydown", onKey, true);
     };
-  }, [onClose, leaving, ask, onGoesOn, page]);
+  }, [onClose, leaving, ask, onGoesOn, page, host]);
   // (a key typed with no icon chosen: the SMILES field opens with it - typing is what a first-time chemist tries - an input
   //  method's composing there: ./quickAddLeave `typedIntoQuickAdd`)
   const [seed, setSeed] = useState<{ text: string; n: number; enter?: true } | null>(given ? { text: given, n: 0, enter: true } : null);
@@ -449,9 +451,9 @@ export default function QuickAdd({
       // (the field takes the focus as it opens: SmilesField's own effect - it is inert until then)
       setOpen("smiles");
     };
-    window.addEventListener("keydown", onType, true);
-    return () => window.removeEventListener("keydown", onType, true);
-  }, [leaving, wired, open]);
+    host.addEventListener("keydown", onType, true);
+    return () => host.removeEventListener("keydown", onType, true);
+  }, [leaving, wired, open, host]);
   // (a row for each who does steps, its steps under it - and one for the procedures, after them: as wide as their names need, whatever the row above holds)
   const offered = wired ? [] : procedures;
   // (measured only once its rows are made: a font's measure as Quick Add opens would only add to its first frame)

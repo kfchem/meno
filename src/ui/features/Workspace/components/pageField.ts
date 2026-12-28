@@ -10,6 +10,7 @@
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { keptBy } from "../../../controls/keptOnLeaving";
 import { hasEditContext, typingField, type FieldHost, type TypingField } from "../../TextEditor/typingField";
+import { typesInto } from "../../../../lib/page/typesInto";
 
 /**
  * Whether a key is Enter, no composition under way: as the browser names
@@ -46,7 +47,7 @@ export function keyAfterKept(e: Pick<KeyboardEvent, "key" | "code" | "keyCode" |
 export function typedIntoField(target: EventTarget | null): boolean {
   const t = target as { tagName?: unknown; isContentEditable?: unknown; dataset?: { textField?: string } } | null;
   if (!t) return false;
-  return (typeof t.tagName === "string" && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || t.isContentEditable === true || t.dataset?.textField != null;
+  return typesInto(t) || t.tagName === "SELECT" || t.dataset?.textField != null;
 }
 
 /** What an editor of words on the page does besides what a field gives it: undo and redo its own. */

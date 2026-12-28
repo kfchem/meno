@@ -18,6 +18,7 @@ import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
 import { writeCursor } from "../../../theme/cursors";
+import { useHost } from "../../../../lib/page/host";
 
 /**
  * An electron-pushing arrow being drawn (docs/EDITOR-2D.md,
@@ -40,6 +41,7 @@ import { writeCursor } from "../../../theme/cursors";
 const sameEnd = (a: Ref, b: Ref, link?: boolean) => sameRef(a, b) || (!!link && "atom" in a && "atom" in b && a.atom === b.atom);
 
 export default function PushDraw2D() {
+  const host = useHost();
   const draw = useEditor((s) => s.pushDraw);
   const bonds = useEditor((s) => s.model.bonds);
   const store = useEditorStore();
@@ -142,19 +144,19 @@ export default function PushDraw2D() {
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     // (Meno's crosshair written on the canvas itself: over all else asked for there while it is drawn)
     writeCursor(el, "crosshair");
     return () => {
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       writeCursor(el, null);
     };
     // (begun, or let go: the listeners are the drawing's while it lasts)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!draw, store, gl, camera, atoms, layout, opts]);
+  }, [!!draw, store, gl, camera, atoms, layout, opts, host]);
 
   // the arrow as it would be put down: to the end under the pointer, or to the pointer
   const preview = useMemo(() => {

@@ -11,8 +11,10 @@ import type { WorkspaceText } from "../store/types";
 import FindField from "./FindField";
 import { foundSaid } from "../../../../lib/text/find";
 import { closeTextFind, FIND_PX, headroom, openTextFind, stepTextFind, textFound, typeTextFind } from "./textFinding";
+import { useHost } from "../../../../lib/page/host";
 
 export default function TextFind({ shown }: { shown?: WorkspaceText }) {
+  const host = useHost();
   const store = useEditorStore();
   const find = useEditor((s) => s.textFind);
   const id = shown?.id;
@@ -28,9 +30,9 @@ export default function TextFind({ shown }: { shown?: WorkspaceText }) {
       e.stopPropagation();
       openTextFind(store);
     };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [id, store]);
+    host.addEventListener("keydown", onKey, true);
+    return () => host.removeEventListener("keydown", onKey, true);
+  }, [id, store, host]);
   // (no text shown: closed; another, or its source: looked for in that)
   useEffect(() => {
     const now = store.getState().textFind;
