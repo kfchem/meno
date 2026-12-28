@@ -46,13 +46,18 @@ export function stepWords(label: string): string {
   return capital(at < 0 ? inTable(label) : `${inTable(label.slice(0, at))}${label.slice(at)}`);
 }
 
+/** What a conversation's step is called till what it did is known (Workspace/conversation/turn). */
+export const CONVERSATION_STEP = "conversation";
+
 /**
  * A step's name in a menu's line, after "Undo" or "Redo": short - its note
- * left out - and, made by a conversation, said as that conversation's; none
- * for a step with no name, where the line says only "Undo".
+ * left out, and whose it is, which the history's own list says. A
+ * conversation's step is said by what it did, as any other; by whose it is
+ * only where that is not known. None for a step with no name, where the line
+ * says only "Undo".
  */
 export function menuWords(label: string | undefined, by?: string): string | undefined {
-  const said = by ?? stepWords((label ?? "").split(": ")[0]);
+  const said = by != null && label === CONVERSATION_STEP ? by : stepWords((label ?? "").split(": ")[0]);
   if (!said.trim()) return undefined;
   return capital(said.length > LONGEST ? `${said.slice(0, LONGEST - 3).trimEnd()}...` : said);
 }

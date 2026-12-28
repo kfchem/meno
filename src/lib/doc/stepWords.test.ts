@@ -10,10 +10,11 @@ describe("a step said by name", () => {
     expect(stepWords("constructor")).toBe("Constructor");
   });
 
-  it("in a menu's line is short: its note left out, a conversation's by its name, cut where long; none where it has no name", () => {
+  it("in a menu's line is short: its note left out, a conversation's by what it did, by whose it is only where that is not known, cut where long; none where it has no name", () => {
     expect(menuWords("move atom: a centre is inverted")).toBe("Move");
-    expect(menuWords("add atom", "a conversation")).toBe("A conversation");
-    expect(menuWords("add atom", "a".repeat(60))).toBe(`A${"a".repeat(36)}...`);
+    expect(menuWords("put down a structure", "a session outside Meno")).toBe("Put down a structure");
+    expect(menuWords("conversation", "a conversation")).toBe("A conversation");
+    expect(menuWords("conversation", "a".repeat(60))).toBe(`A${"a".repeat(36)}...`);
     expect(menuWords("")).toBeUndefined();
     expect(menuWords(undefined)).toBeUndefined();
   });

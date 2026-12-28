@@ -31,8 +31,8 @@ export function runsAgainSaid(runsAgain: readonly string[] | undefined, steps: r
 }
 
 /** Why Discard left the changes as they were, in words: a step they added is running, or the page changed since - none where it dropped them (or there were none). */
-export function discardedSaid(result: "dropped" | "running" | "since" | "none"): string | null {
-  return result === "running" ? "A step it added is running: stop it first." : result === "since" ? "The page has changed since: undo is yours, step by step." : null;
+export function discardedSaid(result: "dropped" | "running" | "since" | "none" | undefined): string | null {
+  return result === "running" ? "A step it added is running: stop it first." : result === "since" ? "Something there has changed since, or is now tied to it. Undo that first, or keep this." : null;
 }
 
 /** A page as the turn's changes are told from: what of it they are counted in. */
@@ -130,6 +130,16 @@ const counted = (n: number, one: string, many: string) => (n === 1 ? `${/^[aeiou
 /** Parts said as one list: "2 atoms, a bond and an arrow". */
 const listed = (parts: readonly string[]) => (parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
+/** How many of a kind, with its noun for one and for more: "words" are said without a number. */
+type Count = readonly [n: number, one: string, many: string];
+const countSaid = ([n, one, many]: Count) => (one === many ? many : counted(n, one, many));
+
+/** One thing a change did: what it did it to, counted, `after` it a word more ("turned a structure over") - or, where it says more than that, its words. */
+type Clause = { did: string; to: readonly Count[]; after?: string } | string;
+const clauseSaid = (c: Clause) => (typeof c === "string" ? c : `${c.did} ${listed(c.to.map(countSaid))}${c.after ?? ""}`);
+const clausesSaid = (clauses: readonly Clause[]) => (clauses.length ? listed(clauses.map(clauseSaid)) : "changed the page");
+const sentence = (said: string) => `${said[0].toUpperCase()}${said.slice(1)}`;
+
 const RELATION_NOUN: Record<string, readonly [string, string]> = { link: ["arrow between atoms", "arrows between atoms"], electrons: ["electron arrow", "electron arrows"], orbital: ["orbital", "orbitals"] };
 
 /**
@@ -138,6 +148,29 @@ const RELATION_NOUN: Record<string, readonly [string, string]> = { link: ["arrow
  * `was` is the page before its first change, `now` after its last; `shown`, the molecules in 3D they turned or showed another frame of.
  */
 export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
+  return `${sentence(changesDone(was, now, shown))}, as one undo step.`;
+}
+
+/** What several change sets did, counted together, never a sentence for each: "Put down 3 structures and an arrow, as 3 undo steps." */
+export function changesTogether(sets: readonly { was: Page; now: Page; shown?: Shown3D }[]): string {
+  const all: Clause[] = [];
+  for (const c of sets.flatMap(({ was, now, shown }) => clausesOf(was, now, shown))) {
+    const at = typeof c === "string" ? -1 : all.findIndex((x) => typeof x !== "string" && x.did === c.did && x.after === c.after);
+    const had = all[at];
+    if (typeof c === "string" || !had || typeof had === "string") {
+      all.push(c);
+      continue;
+    }
+    const more = c.to.filter(([, one]) => !had.to.some((h) => h[1] === one));
+    all[at] = { ...had, to: [...had.to.map(([n, one, many]) => [n + (c.to.find((x) => x[1] === one)?.[0] ?? 0), one, many] as const), ...more] };
+  }
+  return `${sentence(clausesSaid(all))}, as ${sets.length} undo steps.`;
+}
+
+/** The same without what it is one step of, as its step in the history is called: "put down a structure and an arrow". */
+export const changesDone = (was: Page, now: Page, shown?: Shown3D): string => clausesSaid(clausesOf(was, now, shown));
+
+function clausesOf(was: Page, now: Page, shown?: Shown3D): Clause[] {
   const atWas = new Map(was.model.atoms.map((a) => [a.id, a]));
   const atNow = new Map(now.model.atoms.map((a) => [a.id, a]));
   const bondsWas = new Map(was.model.bonds.map((b) => [b.id, b]));
@@ -179,11 +212,12 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   const changedAtoms = now.model.atoms.filter((a) => atWas.has(a.id) && !overAtoms.has(a.id) && chem(atWas.get(a.id)!) !== chem(a)).length;
   const bondChem = (b: Page["model"]["bonds"][number]) => JSON.stringify([orderSaid(b), b.stereo ?? "none", b.display ?? "plain", !!b.dative]);
   const changedBonds = now.model.bonds.filter((b) => bondsWas.has(b.id) && !overAtoms.has(b.a) && bondChem(bondsWas.get(b.id)!) !== bondChem(b)).length;
+  const some = (n: number, one: string, many: string): Count[] => (n ? [[n, one, many]] : []);
   // (the rest of the page, by kind: gone, come, changed)
-  const relationsBy = (rs: readonly { kind: string }[]) => Object.entries(RELATION_NOUN).flatMap(([k, [one, many]]) => (rs.filter((r) => r.kind === k).length ? [counted(rs.filter((r) => r.kind === k).length, one, many)] : []));
+  const relationsBy = (rs: readonly { kind: string }[]) => Object.entries(RELATION_NOUN).flatMap(([k, [one, many]]) => some(rs.filter((r) => r.kind === k).length, one, many));
   const captionsBy = (cs: readonly { number?: true }[]) => [
-    ...(cs.filter((c) => c.number).length ? [counted(cs.filter((c) => c.number).length, "compound number", "compound numbers")] : []),
-    ...(cs.filter((c) => !c.number).length ? ["words"] : []),
+    ...some(cs.filter((c) => c.number).length, "compound number", "compound numbers"),
+    ...some(cs.filter((c) => !c.number).length, "words", "words"),
   ];
   const idsOf = (xs: readonly { id: number }[] | undefined) => new Set((xs ?? []).map((x) => x.id));
   // (each thing there before and after, as it was and as it is)
@@ -192,7 +226,6 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     return (b ?? []).flatMap((x) => (by.has(x.id) ? [[by.get(x.id)!, x] as const] : []));
   };
   const gone = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined) => (a ?? []).filter((x) => !idsOf(b).has(x.id));
-  const some = (n: number, one: string, many: string) => (n ? [counted(n, one, many)] : []);
   const slideSteps = stepsLess(was, now);
   const removed = [
     ...some(goneWhole.length, "structure", "structures"),
@@ -241,7 +274,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
     ...some(differs(was.model.bonds, now.model.bonds, (b) => b.color).length, "bond", "bonds"),
     ...some(differs(was.arrows, now.arrows, (a) => a.color).length, "arrow", "arrows"),
     ...relationsBy(differs(was.relations, now.relations, (r) => r.color).map(([, r]) => r)),
-    ...(differs(was.captions, now.captions, inkOf).some(([p, q]) => p.text === q.text) ? ["words"] : []),
+    ...(differs(was.captions, now.captions, inkOf).some(([p, q]) => p.text === q.text) ? some(1, "words", "words") : []),
   ];
   const highlighted = [...some(differs(was.model.atoms, now.model.atoms, (a) => a.highlight).length, "atom", "atoms"), ...some(differs(was.model.bonds, now.model.bonds, (b) => b.highlight).length, "bond", "bonds")];
   // (an arrow's form - its kind, heads, lengths, dashes, line - an arrow between atoms' or an electron arrow's heads and dashes, and an orbital's
@@ -257,7 +290,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
       const w = (was.captions ?? []).find((x) => x.id === c.id);
       return w && w.text !== c.text;
     })
-      ? ["words"]
+      ? some(1, "words", "words")
       : []),
     ...some((now.steps ?? []).filter((s) => stepsWas.has(s.id) && JSON.stringify(stepsWas.get(s.id)!.options) !== JSON.stringify(s.options)).length, "step's options", "steps' options"),
     ...some(unmarked, "forming bond", "forming bonds"),
@@ -333,30 +366,28 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   // (what it says of a step's questions, or a set's: answers that wait to be kept, and questions it left open with why)
   const saidOf = proposedBetween(was, now).flatMap(({ keys, ...of }) => keys.map((key) => askerOf(now, of)!.proposed![key].choice != null));
   const [answersProposed, leftOpen] = [saidOf.filter(Boolean).length, saidOf.filter((x) => !x).length];
-  const clauses = [
-    ...(answersProposed ? [`proposed ${counted(answersProposed, "answer", "answers")}`] : []),
+  return [
+    ...(answersProposed ? [{ did: "proposed", to: some(answersProposed, "answer", "answers") }] : []),
     ...(leftOpen ? [`left ${counted(leftOpen, "question", "questions")} open`] : []),
-    ...(changed.length ? [`changed ${listed(changed)}`] : []),
-    ...(coloured.length ? [`coloured ${listed(coloured)}`] : []),
-    ...(highlighted.length ? [`highlighted ${listed(highlighted)}`] : []),
-    ...(put.length ? [`put down ${listed(put)}`] : []),
-    ...(added.length ? [`added ${listed(added)}`] : []),
+    ...(changed.length ? [{ did: "changed", to: changed }] : []),
+    ...(coloured.length ? [{ did: "coloured", to: coloured }] : []),
+    ...(highlighted.length ? [{ did: "highlighted", to: highlighted }] : []),
+    ...(put.length ? [{ did: "put down", to: put }] : []),
+    ...(added.length ? [{ did: "added", to: added }] : []),
     ...(rowsAdded ? [`added ${counted(rowsAdded, "row", "rows")} to ${counted(setsGrown, "set", "sets")}`] : []),
     ...(wired ? [`wired ${wired === 1 ? "a set to a step" : `${wired} sets to steps`}`] : []),
     ...(unwired ? [`unwired ${unwired === 1 ? "a set from a step" : `${unwired} sets from steps`}`] : []),
-    ...(alone || movedSteps || movedSets ? [`moved ${listed([...some(alone, "structure", "structures"), ...some(movedSteps, "step", "steps"), ...some(movedSets, "set", "sets")])}`] : []),
+    ...(alone || movedSteps || movedSets ? [{ did: "moved", to: [...some(alone, "structure", "structures"), ...some(movedSteps, "step", "steps"), ...some(movedSets, "set", "sets")] }] : []),
     ...wentOut,
     ...(it ? leftEmpty : []),
     ...wentIn,
     ...wentAcross,
     ...(rowsTaken ? [`took ${counted(rowsTaken, "row", "rows")} out of ${counted(taken.length, "set", "sets")}`] : []),
-    ...(how.atoms ? [`moved ${counted(how.atoms, "atom", "atoms")}`] : []),
-    ...(how.turned || turned3d ? [`turned ${listed([...some(how.turned, "structure", "structures"), ...some(turned3d, "3D structure", "3D structures")])}`] : []),
+    ...(how.atoms ? [{ did: "moved", to: some(how.atoms, "atom", "atoms") }] : []),
+    ...(how.turned || turned3d ? [{ did: "turned", to: [...some(how.turned, "structure", "structures"), ...some(turned3d, "3D structure", "3D structures")] }] : []),
     ...(framed3d ? [`showed another frame of ${counted(framed3d, "3D structure", "3D structures")}`] : []),
-    ...(how.over ? [`turned ${counted(how.over, "structure", "structures")} over`] : []),
-    ...(removed.length ? [`removed ${listed(removed)}`] : []),
+    ...(how.over ? [{ did: "turned", to: some(how.over, "structure", "structures"), after: " over" }] : []),
+    ...(removed.length ? [{ did: "removed", to: removed }] : []),
     ...(it ? [] : leftEmpty),
   ];
-  const said = clauses.length ? listed(clauses) : "changed the page";
-  return `${said[0].toUpperCase()}${said.slice(1)}, as one undo step.`;
 }

@@ -21,7 +21,7 @@ import { partsBounds } from "../workflow/parts";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { scriptedBackend } from "./scriptedBackend";
-import { joinSession, outsideIdle, registerOutside, setOutsideBackend } from "./outside";
+import { joinSession, outsideIdle, registerOutside, setOutsideBackend, WAITS } from "./outside";
 
 /** The refusal, word for word: the person reads it whole on the card, as the model is given it. */
 const OUTSIDE = "Something outside the frame is tied to this or drawn with it: nothing was changed. Ask the person to do it, or to bring that into the frame first.";
@@ -96,8 +96,9 @@ function page(model: Model, more: Partial<WorkspaceDocument> = {}, wholePage = f
       p.b.call(p.pair, "reach", id, ++p.n, tool, args);
       await outsideIdle();
       const got = answers()[answers().length - 1];
-      // (given to the session as the page keeps it; a refusal leaving no step in the history)
-      expect(p.b.answers().pop()).toEqual({ pair: p.pair, n: p.n, ok: got.ok, text: typeof got.answer === "string" ? got.answer : JSON.stringify(got.answer) });
+      // (given to the session as the page keeps it, a change made with the word that it waits; a refusal leaving no step in the history)
+      const kept = typeof got.answer === "string" ? got.answer : JSON.stringify(got.answer);
+      expect(p.b.answers().pop()).toEqual({ pair: p.pair, n: p.n, ok: got.ok, text: got.ok ? `${kept}\n\n${WAITS}` : kept });
       if (!got.ok) expect(doc.history().undoDepth).toBe(depth);
       return got;
     }

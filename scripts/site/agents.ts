@@ -19,7 +19,7 @@ export const MADE = ["tools", "answers"] as const;
 export type Made = (typeof MADE)[number];
 
 /** The backend's answers given in place of one, by their names in entrance.rs, in the order the page says them. */
-export const ANSWERS = ["NOT_JOINED", "NOT_THIS_CHAT", "NOT_GOOD", "PERSON_ENDED", "GONE"] as const;
+export const ANSWERS = ["NOT_JOINED", "NOT_THIS_CHAT", "NOT_GOOD", "PERSON_ENDED", "PAGE_CLOSED", "GONE"] as const;
 
 /** The id of a tool's own section. */
 export const toolId = (name: string) => `tool-${name}`;

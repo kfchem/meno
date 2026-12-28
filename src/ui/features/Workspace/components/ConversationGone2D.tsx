@@ -22,6 +22,7 @@ import { pushShapes } from "../utils/pushes";
 import { refPageOf } from "../utils/relations";
 import { Bonds2D } from "./Bonds2D";
 import { DrawnLayoutContext, useDrawnLayout } from "./drawnLayoutContext";
+import { goneShown, type GoneShown } from "./conversationLit";
 import JoinCaps2D from "./JoinCaps2D";
 import { fadeLetters } from "./labelFade";
 import { Texts2D, WholeTexts2D } from "./Labels2D";
@@ -33,9 +34,6 @@ export const FAINT = 0.28;
 
 /** Under the drawing, over the light of what a conversation changed (ConversationLit2D). */
 const FAINT_DEPTH = -0.02;
-
-/** A conversation's gone part, drawn: what it is; since when it came; whether it is going, and since when. */
-type Shown = { gone: Gone; came: number; out?: number };
 
 /**
  * What a conversation deleted, drawn faint where it stood - its atoms, bonds and labels, its arrows, "+" signs, words, arrows between
@@ -50,17 +48,11 @@ export default function ConversationGone2D() {
   const arrows = useEditor((s) => s.arrows);
   const pluses = useEditor((s) => s.pluses);
   const captions = useEditor((s) => s.captions);
-  const shown = useRef(new Map<number, Shown>());
+  const shown = useRef(new Map<string, GoneShown>());
   const now = performance.now();
   // (each conversation's: come as it deletes, kept a while as it goes once kept or discarded)
   const list = shown.current;
-  for (const [key, t] of Object.entries(talking)) {
-    const id = Number(key);
-    const had = list.get(id);
-    if (t?.gone) list.set(id, had && had.out == null ? (had.gone === t.gone ? had : { ...had, gone: t.gone }) : { gone: t.gone, came: now });
-  }
-  for (const [id, s] of list) if (!talking[id]?.gone && s.out == null) list.set(id, { ...s, out: now });
-  for (const [id, s] of list) if (s.out != null && now - s.out > DURATION.base * 1000) list.delete(id);
+  goneShown(list, talking, now);
   // (what of it is still gone from the page: what came back - an undo, Discard - is the page's to draw)
   const still = useMemo(() => {
     const has = <T extends { id: number }>(xs: readonly T[] | undefined) => new Set((xs ?? []).map((x) => x.id));
@@ -68,8 +60,8 @@ export default function ConversationGone2D() {
   }, [model, relations, arrows, pluses, captions]);
   return (
     <>
-      {[...list].map(([id, s]) => (
-        <GonePart key={`${id}-${s.came}`} shown={s} still={still} />
+      {[...list.values()].map((s) => (
+        <GonePart key={s.key} shown={s} still={still} />
       ))}
     </>
   );
@@ -78,7 +70,7 @@ export default function ConversationGone2D() {
 type Still = { atoms: Set<number>; bonds: Set<number>; relations: Set<number>; arrows: Set<number>; pluses: Set<number>; captions: Set<number> };
 
 /** One conversation's gone part, laid as it stood - each label as the whole structure drew it - and drawn faint. */
-function GonePart({ shown, still }: { shown: Shown; still: Still }) {
+function GonePart({ shown, still }: { shown: GoneShown; still: Still }) {
   const { opts, laidAt } = useDrawnLayout();
   const style = useDrawingStyle();
   const invalidate = useThree((s) => s.invalidate);

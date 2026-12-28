@@ -19,8 +19,9 @@ import { PAGE_PX } from "../utils/pageScale";
 import type { PageIcon } from "../pageGl/icons";
 import { useEasedValues } from "../pageGl/faded";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
+import { runsAgainOf, waitingSaid } from "./waiting";
 import { addPageIcon } from "../pageGl/icons";
-import { askFieldShown, tabOf, useOutside, type Outside } from "./outside";
+import { askFieldShown, outsidePlugin, tabOf, useOutside, type Outside } from "./outside";
 import { FRAME_CURSOR, LEVEL, lookShaped, tabSaidAt, tabSaidOf, type FrameTab, type TabSaid } from "../pageGl/frameParts";
 import { FADE_MS, fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
 import type { PagePointer } from "../pageGl/PageHits";
@@ -78,7 +79,6 @@ export default function ConversationFrames() {
   const steps = useEditor((s) => s.steps);
   const { gl, camera } = useThree();
   // (why Discard left a conversation's changes as they were, said on its card)
-  const [discarded, setDiscarded] = useState<Record<number, string | null>>({});
   // (what is typed in each card's ask field and not yet asked: kept as the card is looked away from - ./unsent)
   const drafts = useCardsUnsent(store, conversations);
   const laid = useRef(new Map<number, { said: readonly Said[]; key: string; layout: CardLayout }>());
@@ -145,14 +145,14 @@ export default function ConversationFrames() {
   for (const { c } of shownCards) {
     const running = !!talking[c.id]?.running;
     const changed = !!talking[c.id]?.changed;
-    const notes = changed ? [runsAgainSaid(talking[c.id]?.runsAgain, steps), discarded[c.id] ?? null].flatMap((n) => n ?? []) : [];
+    const notes = changed ? [runsAgainSaid(runsAgainOf(talking[c.id]), steps), discardedSaid(talking[c.id]?.refused)].flatMap((n) => n ?? []) : [];
     // (at the width the frame leaves it: its words wrap there, and are laid out again where that changes - a frame sized)
     const width = cardWidth(frameOf(c)) ?? CARD.w;
     const coming = running ? (talking[c.id]?.heard ?? "") : "";
     const was = heardLaid.current.get(c.id);
     const heard = !coming || !was || now - was.at >= HEARD_LAID_MS ? coming : was.text;
     if (heard !== was?.text) heardLaid.current.set(c.id, { text: heard, at: now });
-    const changes = changed ? talking[c.id]?.changes : undefined;
+    const changes = changed ? waitingSaid(talking[c.id]) : undefined;
     const working = running ? talking[c.id]?.working : undefined;
     const key = `${running}|${working ?? ""}|${changed}|${changes ?? ""}|${notes.join("\n")}|${width.toFixed(2)}|${heard.length}`;
     const had = laid.current.get(c.id);
@@ -277,13 +277,8 @@ export default function ConversationFrames() {
             if (!c || !at) return;
             const st = store.getState();
             // (a chip of the changes waiting: kept, or let go of - and said, where it cannot be)
-            if (part === "keep") {
-              st.keepConversationChanges(c.id);
-              setDiscarded((d) => ({ ...d, [c.id]: null }));
-            } else if (part === "discard") {
-              const said = discardedSaid(st.discardConversationChanges(c.id));
-              setDiscarded((d) => ({ ...d, [c.id]: said }));
-            }
+            if (part === "keep") st.keepConversationChanges(c.id);
+            else if (part === "discard") st.discardConversationChanges(c.id);
             // (the card itself: selected by it, and the selection moved by a drag from it - ./cardPress)
             else if (part === "card") pressCard(store, toWorld, c.id, e.event as PointerEvent);
             else if (part === "earlier") scrollTo(c.id, earlierOf(at.height, at.view, at.shown));
@@ -328,6 +323,7 @@ export default function ConversationFrames() {
           onValue={(v) => setUnsent(store, c.id, "card", v)}
           running={running}
           noModel={!connectionFor(c)}
+          mayJoin={!!outsidePlugin()}
           opacity={it.opacity * field}
           noHits={it.noHits || field < 1}
           onAsk={(text) => void store.getState().sendToConversation(c.id, text)}

@@ -87,8 +87,10 @@ pub const ALPHABET: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 pub const NOT_GOOD: &str = "That code is not good. Ask the person for the code now shown on the conversation.";
 pub const TOO_MANY: &str = "Too many wrong codes were given here. Ask the person to press \"Join a session\" again on the conversation, and join with the new code.";
 pub const NOT_JOINED: &str = "This session is not joined to a conversation in Meno. Ask the person to press \"Join a session\" on one and give you its code, then call join.";
-pub const NOT_THIS_CHAT: &str = "This chat is not the one joined here. If you are, give the key join gave this session, as \"key\".";
+pub const NOT_THIS_CHAT: &str = "This call carries no key of a session joined here. If this session has joined, give the key join gave it, as \"key\"; if not, ask the person for a code and call join.";
 pub const PERSON_ENDED: &str = "The person ended this session's join in Meno.";
+/// What it is told where the page itself was closed: the person closed a page, not this join.
+pub const PAGE_CLOSED: &str = "The page this session was joined to was closed in Meno.";
 pub const GONE: &str = "The conversation this session was joined to is gone.";
 pub const LEFT: &str = "Left.";
 /// The answer to a call that waited on a pair the session itself left.
@@ -592,12 +594,13 @@ impl State {
         out.told.push(Told { window: row.window, event: ENDED, payload: json!({"pair": row.pair, "workspace": row.workspace, "conversation": row.conversation, "why": why}) });
     }
 
-    /// The pair of one conversation of one window, ended by the person.
-    fn end(&mut self, window: &str, workspace: &str, conversation: u64, now: Now, out: &mut Said) {
+    /// The pair of one conversation of one window, ended from the page: `note` is what its session is told, that the person
+    /// ended it, or that its page was closed.
+    fn end(&mut self, window: &str, workspace: &str, conversation: u64, note: &'static str, now: Now, out: &mut Said) {
         let mut pairs: Vec<u64> = self.rows.values().filter(|r| r.window == window && r.workspace == workspace && r.conversation == conversation).map(|r| r.pair).collect();
         pairs.sort_unstable();
         for pair in pairs {
-            self.end_row(pair, "ended", Some(PERSON_ENDED), now.at, out);
+            self.end_row(pair, "ended", Some(note), now.at, out);
         }
     }
 
@@ -760,7 +763,7 @@ impl State {
             n,
             true,
             &format!(
-                "Joined with the code {} {}. This session's key is pair-{}. Give it as \"key\" in every call to Meno's tools from now on. Keep it to this session; a helper working for this session may use it. Call joined to see what this session may do here.",
+                "Joined with the code {} {}. This session's key is pair-{}. Give it as \"key\" in every call to Meno's tools from now on. It is for this session's own calls and is not to be told to the person; a helper working for this session may use it. Call joined to see what this session may do here.",
                 row.code,
                 row.scope.words(),
                 shown(&key)
@@ -1102,8 +1105,17 @@ impl Entrance {
 
     /// The pair of one conversation of `window`'s ended by the person at `now`.
     pub fn end(&self, window: &str, workspace: &str, conversation: u64, now: Now) -> Result<(), String> {
+        self.end_as(window, workspace, conversation, PERSON_ENDED, now)
+    }
+
+    /// The pair of one conversation of `window`'s ended as its page was closed at `now`.
+    pub fn page_closed(&self, window: &str, workspace: &str, conversation: u64, now: Now) -> Result<(), String> {
+        self.end_as(window, workspace, conversation, PAGE_CLOSED, now)
+    }
+
+    fn end_as(&self, window: &str, workspace: &str, conversation: u64, note: &'static str, now: Now) -> Result<(), String> {
         self.here()?;
-        let ((), written) = self.change(|s, out| s.end(window, workspace, conversation, now, out));
+        let ((), written) = self.change(|s, out| s.end(window, workspace, conversation, note, now, out));
         self.write(written);
         self.tend();
         Ok(())
@@ -2832,6 +2844,13 @@ mod tests {
         assert_eq!(text(&h), PERSON_ENDED);
         assert_eq!(r.told(), vec![]);
         nothing(&r, Some(&b), NOT_JOINED);
+        // (after the page it is on was closed: told so, not that the person ended the join)
+        let e = r.joined(c, &r.code(4));
+        r.told();
+        r.e.page_closed("main", "ws", 4, r.at(0)).unwrap();
+        assert_eq!(r.events(ENDED), vec![json!({"pair": 3, "workspace": "ws", "conversation": 4, "why": "ended"})]);
+        assert_eq!(text(&r.call(c, Some(&e))), "The page this session was joined to was closed in Meno.");
+        nothing(&r, Some(&e), NOT_JOINED);
         // (after its page was loaded anew)
         let d = r.joined(c, &r.code(3));
         r.e.reset("main", r.at(0)).unwrap();
@@ -3310,7 +3329,7 @@ mod tests {
         let key = key_in(&text(&h));
         assert_eq!(
             text(&h),
-            format!("Joined with the code {page} to a conversation over the whole page. This session's key is {key}. Give it as \"key\" in every call to Meno's tools from now on. Keep it to this session; a helper working for this session may use it. Call joined to see what this session may do here.")
+            format!("Joined with the code {page} to a conversation over the whole page. This session's key is {key}. Give it as \"key\" in every call to Meno's tools from now on. It is for this session's own calls and is not to be told to the person; a helper working for this session may use it. Call joined to see what this session may do here.")
         );
         assert!(text(&r.join(c2, &frame)).starts_with(&format!("Joined with the code {frame} to a conversation that works inside its frame. This session's key is pair-")));
         assert_eq!(r.e.rows().iter().map(|row| row.scope).collect::<Vec<_>>(), vec![Scope::Page, Scope::Frame]);
@@ -3522,7 +3541,7 @@ mod tests {
 
     #[test]
     fn a_call_waiting_as_its_pair_ends_is_answered_saying_why() {
-        for (way, why) in [("leave", LEFT_BEFORE), ("end", PERSON_ENDED), ("reset", GONE), ("window", GONE), ("quit", GONE)] {
+        for (way, why) in [("leave", LEFT_BEFORE), ("end", PERSON_ENDED), ("page", PAGE_CLOSED), ("reset", GONE), ("window", GONE), ("quit", GONE)] {
             let mut r = Rig::new();
             let c = r.conn();
             let a = r.joined(c, &r.code(1));
@@ -3532,6 +3551,7 @@ mod tests {
             match way {
                 "leave" => assert_eq!(text(&r.line(c, json!({"op": "leave", "n": 9, "key": a}), 0)), LEFT),
                 "end" => r.e.end("main", "ws", 1, r.at(0)).unwrap(),
+                "page" => r.e.page_closed("main", "ws", 1, r.at(0)).unwrap(),
                 "reset" => r.e.reset("main", r.at(0)).unwrap(),
                 "window" => r.e.window_gone("main", r.at(0)),
                 _ => r.e.quit(),

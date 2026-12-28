@@ -15,6 +15,7 @@ import type { Option, OptionValues } from "../../../../lib/options";
 import { emptyWorkspaceDocument, textsInRow, type WorkspaceDocument } from "../document";
 import { pointOfStyle } from "../restyle";
 import { sheetOfText, sheetRoom } from "../utils/textSheets";
+import { captionBox } from "../utils/extent";
 import type { EditorState, Model, Turn3D } from "../store/types";
 import { labelBoxes, labelledPart } from "../utils/freePlace";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
@@ -177,17 +178,24 @@ export const pdfsCover = (d: WorkspaceDocument): Box[] =>
 /** Whether a box lies on one of these, or nearer to one than `gap`: just the gap away is clear, whatever the last digit of its sum. */
 const near = (b: Box, others: readonly Box[], gap: number): boolean => others.some((p) => b.x0 < p.x1 + gap - 1e-9 && b.x1 > p.x0 - gap + 1e-9 && b.y0 < p.y1 + gap - 1e-9 && b.y1 > p.y0 - gap + 1e-9);
 
+/** What the letters on the page cover: a drawing's labels as far as they reach, as what is put down anywhere is kept clear of them (utils/labelBoxes), and words over all their lines. */
+const lettersCover = (d: WorkspaceDocument): Box[] => {
+  const style = styleOf(d.style);
+  return [...labelBoxes(labelledPart(d.model), style), ...(d.captions ?? []).map((c) => captionBox(c, editorLayoutOptions(style)))];
+};
+
 /** Whether a box lies on a PDF. */
 export const onPdf = (d: WorkspaceDocument, b: Box): boolean => near(b, pdfsCover(d), 0);
 
 /**
  * Where something `w` by `h` is put down: the first place inside `frame`,
- * row by row from its lower left, with nothing on the page in it or near it;
+ * row by row from its lower left, with nothing on the page in it or near it - no letters of a label or of words either;
  * where there is none, its middle, not clear: the caller then puts nothing down (`NO_ROOM`).
  */
 export function clearSpot(d: WorkspaceDocument, frame: { x0: number; y0: number; x1: number; y1: number }, w: number, h: number): { at: { x: number; y: number }; clear: boolean } {
   const points = taken(d);
   const pdfs = pdfsCover(d);
+  const covered = [...pdfs, ...lettersCover(d)];
   // (its own size apart, and just before and just past each PDF; where none of those is clear, a gap apart: room between them is room too)
   for (const step of [(size: number) => Math.max(size + MARGIN, 1), () => MARGIN]) {
     const places = (from: number, to: number, size: number, sides: [number, number][]) => {
@@ -200,7 +208,7 @@ export function clearSpot(d: WorkspaceDocument, frame: { x0: number; y0: number;
     for (const y of places(frame.y0, frame.y1, h, pdfs.map((p) => [p.y0, p.y1]))) {
       for (const x of xs) {
         const free = points.every((p) => Math.abs(p.x - x) > w / 2 + MARGIN || Math.abs(p.y - y) > h / 2 + MARGIN);
-        if (free && !near({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 }, pdfs, MARGIN)) return { at: { x, y }, clear: true };
+        if (free && !near({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 }, covered, MARGIN)) return { at: { x, y }, clear: true };
       }
     }
   }

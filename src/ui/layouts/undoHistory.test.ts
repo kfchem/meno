@@ -149,6 +149,9 @@ describe("the history under Undo", () => {
   it("says a step made by a conversation as that conversation's", () => {
     const doc = drawn(["add atom"], true);
     expect(historyRows(doc.steps())[1].text).toBe("A conversation, by a test model");
+    // (named by what it did: that, and whose it is)
+    expect(doc.named("put down a structure", doc.getState())).toBe(true);
+    expect(historyRows(doc.steps())[1].text).toBe("Put down a structure, by a conversation, by a test model");
     expect(stepText({ label: "add bond" })).toBe("Add bond");
   });
 

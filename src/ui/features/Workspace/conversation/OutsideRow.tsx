@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import Switch from "../../../controls/Switch";
 import { useOpening } from "../../../theme/opening";
@@ -8,6 +8,28 @@ import { cancelSession, cautionOf, copiedLine, endSession, GIVES, joinedLine, jo
 import type { Conversation } from "./types";
 
 const BUTTON = "h-7 px-2.5 rounded-md border border-gh-line text-xs text-gh-black hover:bg-gh-base disabled:opacity-50";
+
+/** *Copy* of a waiting code's line: it says *Copied* for a moment once the line is on the clipboard, as Settings' button does. */
+function CopyLine({ line }: { line: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = () => {
+    setCopied(false);
+    void writeClipboard([{ flavor: "text", text: line }]).then(
+      () => setCopied(true),
+      () => {},
+    );
+  };
+  return (
+    <button type="button" className={`${BUTTON} min-w-[4.5rem]`} onClick={copy}>
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
 
 /** What is below a row, growing in and then fading in as it opens - fading out and then shrinking as it shuts - what it held kept till it has shut. */
 /** What opens and shuts eased in place, keeping what it showed while it shuts. */
@@ -102,9 +124,7 @@ export default function OutsideRow({ c }: { c: Conversation }) {
             <span className="text-gh-black">Give this to the session you want here. It works once, for 5 minutes.</span>
             <span className={s.scope === "page" ? "text-accel-accent" : "text-gh-black"}>{GIVES[s.scope]}</span>
             <span className="flex gap-2">
-              <button type="button" className={BUTTON} onClick={() => void writeClipboard([{ flavor: "text", text: copiedLine(s.scope, s.code) }]).catch(() => {})}>
-                Copy
-              </button>
+              <CopyLine line={copiedLine(s.scope, s.code)} />
               <button type="button" className={BUTTON} onClick={() => cancelSession(store, c.id)}>
                 Cancel
               </button>
