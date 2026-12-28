@@ -154,6 +154,6 @@ describe("Enter on a step", () => {
 describe("Enter, as the workspace's keys have it", () => {
   const keys = readFileSync(join(__dirname, "../Workspace.tsx"), "utf8");
   it("opens the step selected alone to its options - not while a gesture, a talk or a menu has the page", () => {
-    expect(keys).toMatch(/\} else if \(stepEnterOpens\(e, st\) != null && !busy && !st\.presenting && !menu && document\.querySelector\('\[role="menu"\]'\) == null\) \{[^}]*?e\.preventDefault\(\);\s*st\.setWorkflowView\(\{ openStep: stepEnterOpens\(e, st\) \}\);/);
+    expect(keys).toMatch(/\} else if \(stepEnterOpens\(e, st\) != null && !busy && !st\.presenting && !menu && thisPage\.root\.querySelector\('\[role="menu"\]'\) == null\) \{[^}]*?e\.preventDefault\(\);\s*st\.setWorkflowView\(\{ openStep: stepEnterOpens\(e, st\) \}\);/);
   });
 });
