@@ -102,6 +102,8 @@ export function ready(): void {
     querySelector: () => null,
     querySelectorAll: () => [],
     select: () => undefined,
+    offsetWidth: box.width,
+    offsetHeight: box.height,
     isConnected: true,
     getRootNode(this: FakeNode) {
       const t = top(this);

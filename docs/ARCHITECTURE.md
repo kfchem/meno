@@ -61,6 +61,38 @@ nothing a person sees.
   whether a talk has the screen (`usePresentingWindow`); and what is known of
   a file by its contents (`useLocked`, `useNotHad`, `useReadings`).
 
+### What is laid over a page
+
+Menus, lists, tips, questions and a card carried are drawn over the page, not
+in it, so that nothing round them cuts them off. The page says where they go:
+`usePage().layer`, the target of every such `createPortal`. In the app's window
+that is the document's body. A page drawn in a root of its own, as an element
+in a site's page keeps its inside (a shadow root), is given a layer in that
+root - `new Page(layerIn(root))` - where the page's styles hold and the site's
+do not. The layer is fixed to the window, so the element's box does not cut it
+off (an element round it with a `transform`, a `filter` or paint containment
+does: the browser then fixes it to that element). The title bar's menus, Undo's
+and Save's, are the app's own and go on the body.
+
+- An event out of such a root is told outside it as begun on the element, so a
+  press elsewhere is told by `heardAt(e)`, the node it began on, never by
+  `e.target`. The root must be open.
+- A scroll, and the pointer going from one part of the root to another, are
+  never heard outside it: what listens for them listens on `page.within`, which
+  in the app is the window.
+- A press that closes a menu or Quick Add only closes it, and goes no further -
+  where it is on the page (`page.has(e)`). On the site beside the element it
+  closes them and is the site's press all the same.
+- What is drawn over the canvas as HTML (`PageHtml`) has a React root of its
+  own, and is told its page again there.
+- The menu for words (`TextMenuHost`), a compound's card and a structure
+  carried out of a PDF are drawn where they stand in the tree, fixed to the
+  window: whoever draws a page in a root of its own puts the first in the
+  layer, or what the site shows over the element covers it.
+
+`src/ui/overlays.test.tsx` holds what the app does, and `overlaysInARoot.test.tsx`
+the same for a page in a root of its own, and that no file goes round either.
+
 ## Directory map
 
 ```

@@ -146,4 +146,11 @@ describe("in the code of the interface", () => {
     const told = files.filter(({ text }) => /contains\(e\.target/.test(text) && /addEventListener\("(pointerdown|mousedown)"/.test(text));
     expect(told.map((x) => x.f).sort()).toEqual(["layouts/SaveButton.tsx", "layouts/UndoButton.tsx"]);
   });
+
+  it("a press is swallowed only where it is on the page, and a menu open looked for on the page's root alone", () => {
+    const swallows = files.flatMap(({ f, text }) => (f.endsWith("utils/press.ts") ? [] : text.split("\n").filter((l) => /\bswallowPress\(/.test(l) && !/^\s*(\*|\/\/)/.test(l))));
+    expect(swallows.length).toBe(3);
+    for (const line of swallows) expect(line).toMatch(/(\.has|onPage)\(e\)\) swallowPress\(e\)/);
+    expect(files.filter(({ text }) => /document\.querySelector\('\[role="menu"\]'\)/.test(text)).map((x) => x.f)).toEqual([]);
+  });
 });
