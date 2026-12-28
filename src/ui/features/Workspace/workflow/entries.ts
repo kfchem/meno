@@ -704,6 +704,10 @@ export function holdsOf(page: Page, set: WorkflowSet): SetHolds {
  */
 export const nameOf = (m: Partial<Pick<Molecule3D, "title" | "name">>): string | undefined => m.title || m.name || undefined;
 
+/** The name given with the compound frame `f` of a molecule in 3D is of - by a list pasted, or a file - which it carries among its properties from the structure drawn it was made of (`recordName`): what names it where it has no name of its own (`nameOf`). */
+export const nameGiven = (m: Pick<Molecule3D, "frames" | "properties">, f = 0): string | undefined =>
+  m.properties?.length === framesOf(m) ? recordName({ properties: m.properties[f] }) : undefined;
+
 /**
  * Why a step takes no set of `molecules` mixing conformer sets with other
  * molecules in 3D - neither the others' frames are conformers, nor a
