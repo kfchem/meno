@@ -14,6 +14,8 @@ describe("what reaches the desktop shell (README.md)", () => {
     async (name) => {
       const { answers, go } = RUNS[name];
       const shell = standInShell(answers);
+      // (as main.tsx has it)
+      await import("../../lib/platform/start");
       await go(shell);
       expect(shell.lines.some((l) => !l.startsWith("#"))).toBe(true);
       await expect(`${shell.lines.join("\n")}\n`).toMatchFileSnapshot(`./traces/${name.replace(/[ ,]+/g, "-")}.txt`);
