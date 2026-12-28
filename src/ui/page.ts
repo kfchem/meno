@@ -12,9 +12,46 @@
 import { createContext, useContext } from "react";
 import { createStore, useStore, type StateCreator, type StoreApi } from "zustand";
 
-/** A page: it keeps its stores, each made the first time it is asked for, and they go with it. */
+/**
+ * A page: it keeps its stores, each made the first time it is asked for, and they go with it. And it says where what is laid over it - a
+ * menu, a list, a tip - is put: `over`, given by whoever draws the page in a root of its own (`layerIn`); none given, on the document's body.
+ */
 export class Page {
   readonly stores = new Map<object, unknown>();
+  constructor(private readonly over?: HTMLElement) {}
+  /** The node overlays are put in. Asked for as one is drawn: there is a document then. */
+  get layer(): HTMLElement {
+    return this.over ?? document.body;
+  }
+  /** What all of the page is found in, its overlays too. */
+  get root(): Document | ShadowRoot {
+    return this.over ? (this.over.getRootNode() as Document | ShadowRoot) : document;
+  }
+  /** Where what never leaves the page's root is heard: something scrolled, the pointer going from one part to another. */
+  get within(): Window | Document | ShadowRoot {
+    return this.over ? this.root : window;
+  }
+  /** Whether an event began on this page: in the app's window every one does; beside a site's own things, one inside the page's root. */
+  has(e: Event): boolean {
+    return !this.over || (heardAt(e) as Partial<Node> | null)?.getRootNode?.() === this.root;
+  }
+}
+
+/**
+ * The node an event began on. An event out of a root of an element's own is told, to whoever listens outside that root, as begun on the
+ * element; the node itself is first on its path. (An open root: a closed one keeps its nodes from the path.)
+ */
+export const heardAt = (e: Pick<Event, "target"> & Partial<Pick<Event, "composedPath">>): EventTarget | null => e.composedPath?.()[0] ?? e.target;
+
+/**
+ * A layer for the overlays of a page drawn in `root`, a root of an element's own: fixed to the window, so that the element's box cuts
+ * nothing off, over what else the site shows, and of no size, so that it takes no press itself. It is `root`'s, to be taken away with it.
+ */
+export function layerIn(root: ShadowRoot): HTMLElement {
+  const layer = root.ownerDocument.createElement("div");
+  Object.assign(layer.style, { position: "fixed", left: "0", top: "0", width: "0", height: "0", zIndex: "2147483647" });
+  root.appendChild(layer);
+  return layer;
 }
 
 /** The app's window: the page of all that stands on no other. */
