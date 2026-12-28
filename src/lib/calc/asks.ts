@@ -22,14 +22,16 @@ import { textOf } from "../io/text";
 import type { Reader } from "./client";
 import type { GridPlace } from "./grids";
 import { drawOrbital } from "./builtin";
+import { askKey, givenAs, givenValue, isGiven, keepGiven } from "./given";
 import { expansionOf } from "./expansion";
 import type { CalcInfo, CalcSource } from "./output";
 import { isAsk, resultKey, resultsOn, type ListResult } from "./results";
 import { readerClient } from "./workers";
 
+export { askKey, givenValue };
+
 /** The outputs held this session, by SHA-256: each its name and text - or, held in a workspace file opened, how to read its text. */
 const outputs = new Map<string, { name: string; text?: string; kind?: string; read?: () => string | null }>();
-const given = new Map<string, unknown>();
 const underWay = new Map<string, Promise<unknown>>();
 
 /** What went wrong asking for a promise; `missing`, where it is that its output is not to be had - the chemist may find it. */
@@ -180,14 +182,6 @@ export async function findOutput(source: CalcSource, pick: Pick = pickWithDialog
   return true;
 }
 
-/** What a promise is known by, among every molecule's: its output, the reader that gave it - by id - and its key. */
-export const askKey = (source: CalcSource | undefined, from: string | undefined, key: string) => `${source?.sha256 ?? "-"}\u0000${from ?? ""}\u0000${key}`;
-
-/** What a promise came to, where it has been given. */
-export function givenValue(source: CalcSource | undefined, from: string | undefined, key: string): unknown {
-  return given.get(askKey(source, from, key));
-}
-
 const setState = (k: string, s: "asking" | "given" | AskError) => useAsks.setState((was) => ({ state: { ...was.state, [k]: s } }));
 
 /**
@@ -210,7 +204,7 @@ export function askFor(
   block?: number[],
 ): Promise<unknown> {
   const k = askKey(calc.source, from, key);
-  if (given.has(k)) return Promise.resolve(given.get(k));
+  if (isGiven(k)) return Promise.resolve(givenAs(k));
   // (asked for twice while it is worked out: worked out once)
   if (!underWay.has(k)) underWay.set(k, ask(calc, from, key, k, readerOf, read, grid, block).finally(() => underWay.delete(k)));
   return underWay.get(k)!;
@@ -234,7 +228,7 @@ async function ask(
       const whole = await askFor(calc, from, "expansion", readerOf, read);
       if (!expansionOf(whole)) throw new Error("The reader gave a wavefunction that is not as Meno's form says.");
       const value = await drawOrbital((whole as { expansion: unknown }).expansion, Number(orbital[1]), block ?? [], grid);
-      given.set(k, value);
+      keepGiven(k, value);
       setState(k, "given");
       return value;
     } catch (e) {
@@ -260,7 +254,7 @@ async function ask(
   setState(k, "asking");
   try {
     const value = await (await readerOf(plugin)).ask(kind, key, output.name, output.text, grid);
-    given.set(k, value);
+    keepGiven(k, value);
     setState(k, "given");
     return value;
   } catch (e) {

@@ -8,7 +8,7 @@
  */
 import * as THREE from "three";
 import { isAsk, readGrid, resultKey, resultsOn, type Grid } from "../../../../lib/calc/results";
-import { givenValue } from "../../../../lib/calc/asks";
+import { givenValue } from "../../../../lib/calc/given";
 import { isoOf } from "../../../../lib/calc/grids";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { Carried3D, Molecule3D } from "../store/types";
