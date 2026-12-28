@@ -22,3 +22,19 @@ export function consoleError(kind: "exception" | "console" | "log", params: unkn
     return p.type === "error" || p.type === "assert" ? `console.${p.type}: ${(p.args ?? []).map((a) => a.description ?? String(a.value)).join(" ")}` : "";
   return p.entry?.level === "error" ? `browser: ${p.entry.text ?? ""} ${p.entry.url ?? ""}`.trim() : "";
 }
+
+const NUMBER = /-?\d+(?:\.\d+)?(?:e-?\d+)?/g;
+
+/**
+ * Whether a picture's text is `own`: to the byte, or with each number within a billionth of it - sines and arctangents may end in another
+ * last digit in another engine - and all else the same; said either way, with where it first differs.
+ */
+export function sameAs(text: string | null, own: string): { same: boolean; said: string } {
+  if (text === null) return { same: false, said: "there is none" };
+  if (text === own) return { same: true, said: "to the byte" };
+  const [a, b] = [text, own].map((t) => (t.match(NUMBER) ?? []).map(Number));
+  const apart = a.length === b.length ? Math.max(...a.map((x, i) => Math.abs(x - b[i]))) : Infinity;
+  if (text.replace(NUMBER, "0") === own.replace(NUMBER, "0") && apart < 1e-9) return { same: true, said: `each number within ${apart.toExponential(1)}` };
+  const at = [...text].findIndex((c, i) => c !== own[i]);
+  return { same: false, said: `not from character ${at}: ${text.slice(at, at + 60)} where it is ${own.slice(at, at + 60)}` };
+}

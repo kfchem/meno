@@ -30,6 +30,13 @@ lies on the screen, and the SVG by Export's writer. Export itself asks where
 to write through the desktop shell's dialog, which a browser page does not
 have, so the check does not go through it.
 
+`npm run browser-element` does the same for the elements that show a structure
+in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure shown in any
+page*): a tall page with a field, a key handler and styles of its own is given
+a picture made beforehand, a file and a SMILES in turn. Each is held to the
+picture Node makes, to its size and to the parts fetched for it, and the page
+to scrolling and typing as before.
+
 The browser is found as the still script finds it
 (`scripts/figure/still/README.md`: `STILL_BROWSER`, else the usual places);
 nothing is downloaded. The repository's checks run it on Linux and on Windows,

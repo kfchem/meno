@@ -11,15 +11,15 @@
  *   npm run browser-page                      # the SVG into a temporary folder
  *   npm run browser-page -- path/to/out.svg
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import type { Server } from "node:http";
 import { tmpdir } from "node:os";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } from "../figure/still/browser";
 import type { Door } from "./page/entry";
-import { consoleError } from "./read";
+import { came, errorsHeard, served, until } from "./served";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O";
@@ -34,42 +34,6 @@ async function builtPage(out: string): Promise<void> {
     logLevel: "error",
     build: { outDir: out, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000, rollupOptions: { input: join(ROOT, "scripts/browser/page/index.html") } },
   });
-}
-
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf" };
-
-/** The folder `dir` served on the loopback, at a port of its own. */
-async function served(dir: string): Promise<{ server: Server; url: string }> {
-  const server = createServer((req, res) => {
-    const file = normalize(join(dir, decodeURIComponent(new URL(req.url ?? "/", "http://127.0.0.1").pathname)));
-    try {
-      if (!file.startsWith(dir + sep)) throw new Error("outside");
-      const body = readFileSync(file);
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);
-    } catch {
-      res.writeHead(404).end();
-    }
-  });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const at = server.address();
-  return { server, url: `http://127.0.0.1:${typeof at === "object" && at ? at.port : 0}/scripts/browser/page/index.html` };
-}
-
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-/** `ask` tried till it gives true, for `ms`; false where it never did. */
-async function came(ask: () => Promise<boolean>, ms: number): Promise<boolean> {
-  const end = Date.now() + ms;
-  for (;;) {
-    if (await ask().catch(() => false)) return true;
-    if (Date.now() > end) return false;
-    await pause(50);
-  }
-}
-
-/** The sign `what` waited for on the page; an error that names it where it does not come. */
-async function until(what: string, ask: () => Promise<boolean>): Promise<void> {
-  if (!(await came(ask, 60_000))) throw new Error(`waited for ${what}, which did not happen`);
 }
 
 /** Keys and the pointer, sent to the page as a person's are. */
@@ -113,17 +77,7 @@ async function explained(page: Page, pointer: { x: number; y: number }, failure:
 
 /** The check itself, on a page not yet opened at `url`; what was written as SVG. */
 async function drawn(page: Page, url: string, errors: string[]): Promise<string> {
-  page.on("Runtime.exceptionThrown", (p) => errors.push(consoleError("exception", p)));
-  page.on("Runtime.consoleAPICalled", (p) => {
-    const said = consoleError("console", p);
-    if (said) errors.push(said);
-  });
-  page.on("Log.entryAdded", (p) => {
-    const said = consoleError("log", p);
-    if (said) errors.push(said);
-  });
-  await page.send("Runtime.enable");
-  await page.send("Log.enable");
+  await errorsHeard(page, errors);
   await page.send("Page.enable");
   await page.send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false });
   await page.send("Page.navigate", { url });
@@ -231,7 +185,7 @@ async function main(): Promise<number> {
     await builtPage(out);
     const at = await served(out);
     server = at.server;
-    const svg = await withBrowserPage(browser, "about:blank", "true", (page) => drawn(page, at.url, errors), browserOptions());
+    const svg = await withBrowserPage(browser, "about:blank", "true", (page) => drawn(page, `${at.url}scripts/browser/page/index.html`, errors), browserOptions());
     const to = process.argv[2] ? resolve(process.env.INIT_CWD ?? process.cwd(), process.argv[2]) : join(mkdtempSync(join(tmpdir(), "meno-browser-svg-")), "aspirin.svg");
     writeFileSync(to, svg);
     console.log(`SVG written: ${to} (${svg.length} characters)`);
