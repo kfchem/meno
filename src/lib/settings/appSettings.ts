@@ -1,10 +1,4 @@
-import { isTauri } from "@tauri-apps/api/core";
-import {
-  BaseDirectory,
-  exists,
-  readTextFile,
-} from "@tauri-apps/plugin-fs";
-import { writeAppFile } from "../io/writeDocument";
+import { platform } from "../platform";
 import { MOST_WORKSPACE_FILE } from "../doc/menoFile";
 import { create } from "zustand";
 import { DEFAULT_STYLE_CHOICE, type OwnStyle2D, type StyleChoice } from "../chem/style";
@@ -20,7 +14,7 @@ import { isRole } from "../plugins/roles";
 /**
  * The application's own settings: what applies to every tab unless a tab
  * says otherwise. Kept in `settings.json` in the app's data folder, and in
- * the browser's storage when Meno runs outside the app (the dev server).
+ * the browser's storage when Meno runs in a browser page (lib/platform).
  */
 export type AppSettings = {
   /** The drawing style a structure is drawn in unless its document has its own. */
@@ -566,28 +560,9 @@ function sameValue(a: unknown, b: unknown): boolean {
   return false;
 }
 
-const FILE = "settings.json";
-const STORAGE_KEY = "meno.settings";
-
-async function readSettingsText(): Promise<string | null> {
-  if (isTauri()) {
-    const there = await exists(FILE, { baseDir: BaseDirectory.AppData });
-    return there
-      ? readTextFile(FILE, { baseDir: BaseDirectory.AppData })
-      : null;
-  }
-  return globalThis.localStorage?.getItem(STORAGE_KEY) ?? null;
-}
-
-async function writeSettingsText(text: string): Promise<void> {
-  if (isTauri()) {
-    // (whole, or not at all: a file left half written would lose every
-    // setting; the folder made, on a first launch, as it is written)
-    await writeAppFile(FILE, text, "data");
-    return;
-  }
-  globalThis.localStorage?.setItem(STORAGE_KEY, text);
-}
+// (where they are kept is the shell's: lib/platform)
+const readSettingsText = async (): Promise<string | null> => (await platform().storage?.read("settings")) ?? null;
+const writeSettingsText = async (text: string): Promise<void> => platform().storage?.write("settings", text);
 
 type SettingsState = AppSettings & {
   /** False until the saved settings have been read. */

@@ -1,0 +1,13 @@
+# Meno starts
+plugin:fs|exists {"path":"settings.json","options":{"baseDir":14}}
+plugin:fs|read_text_file {"path":"settings.json","options":{"baseDir":14}}
+plugins_installed {}
+# the network brought into line with Settings
+net_state {}
+plugin:event|listen {"event":"net:task","target":{"kind":"Any"},"handler":1}
+plugin:event|listen {"event":"net:connection","target":{"kind":"Any"},"handler":2}
+net_set_offline {"offline":false}
+# two settings changed one after the other: written once
+write_app_file {"bytes":158,"text":"{\n  \"format\": 1,\n  \"drawingStyle\": {\n    \"preset\": \"rsc\",\n    \"changes\": {}\n  },\n  \"pictures\": {\n    \"dpi\": 1200\n  },\n  \"canvas\": {\n    \"resolution\": 2\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
+# a setting put back
+write_app_file {"bytes":119,"text":"{\n  \"format\": 1,\n  \"drawingStyle\": {\n    \"preset\": \"rsc\",\n    \"changes\": {}\n  },\n  \"pictures\": {\n    \"dpi\": 1200\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
