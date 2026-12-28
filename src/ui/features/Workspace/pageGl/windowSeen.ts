@@ -1,10 +1,6 @@
 import { platform } from "../../../../lib/platform";
 import { tellWindowSeen } from "./runningTick";
 
-/** What one of the app's windows tells another by, for what goes between them (ui/presenter/link): the shell is reached here (docs/ARCHITECTURE.md, *Meno in a browser page*). */
-export { isTauri } from "@tauri-apps/api/core";
-export { emitTo, listen } from "@tauri-apps/api/event";
-
 let heard: Promise<void> | null = null;
 
 /**

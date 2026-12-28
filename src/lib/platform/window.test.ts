@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { standInShell, takenAway } from "../../test/shellTrace/shell";
 
@@ -103,5 +104,56 @@ describe("whether the window is seen", () => {
   it("is not told where the shell has no word on it: a page, or none", async () => {
     const [{ page }, { none }] = [await import("./page"), await import("./none")];
     expect([page().window.onSeen, none.window.onSeen]).toEqual([undefined, undefined]);
+  });
+});
+
+describe.each(["app", "page"] as const)("what a talk's two windows say to each other, in the shell of the %s,", (which) => {
+  it("goes to the other, as it was said, until it is closed", async () => {
+    const shell = standInShell();
+    await presentingIn(which);
+    const { toPresenter, toTalk } = await import("../../ui/presenter/link");
+    const [talk, presenter]: [unknown[], unknown[]] = [[], []];
+    const there = toPresenter((a) => talk.push(a));
+    const back = toTalk((t) => presenter.push(t));
+    await Promise.all([there.ready, back.ready]);
+    const image = { is: "image", talk: "t", name: "held:1", url: "data:," } as const;
+    there.send(image);
+    back.send({ is: "here" });
+    if (which === "app") {
+      // (the shell takes it to the window named)
+      expect(shell.lines.slice(-2)).toEqual([
+        'plugin:event|emit_to {"target":{"kind":"AnyLabel","label":"presenter"},"event":"talk:told","payload":{"is":"image","talk":"t","name":"held:1","url":"data:,"}}',
+        'plugin:event|emit_to {"target":{"kind":"AnyLabel","label":"main"},"event":"talk:asked","payload":{"is":"here"}}',
+      ]);
+      shell.tell("talk:told", image);
+      shell.tell("talk:asked", { is: "here" });
+    }
+    await vi.waitFor(() => expect([talk, presenter]).toEqual([[{ is: "here" }], [image]]));
+    there.close();
+    back.send({ is: "here" });
+    if (which === "app") shell.tell("talk:asked", { is: "here" });
+    there.send(image);
+    await new Promise((done) => setTimeout(done, 20));
+    expect([talk.length, presenter.length]).toEqual([1, 1]);
+    back.close();
+  });
+});
+
+describe("a talk's two windows, where one cannot reach the other,", () => {
+  it.each(["page", "none"] as const)("are ready at once and say nothing: %s", async (which) => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    await presentingIn(which);
+    const { toPresenter } = await import("../../ui/presenter/link");
+    const link = toPresenter(() => undefined);
+    await link.ready;
+    link.send({ is: "image", talk: "t", name: "held:1", url: "data:," });
+    link.close();
+  });
+
+  it("have the shell said in the presenter's view too, before it asks for the talk", () => {
+    const entry = readFileSync(new URL("../../presenter.tsx", import.meta.url), "utf8");
+    const at = entry.indexOf('import "./lib/platform/start";');
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(entry.indexOf('from "./ui/presenter/link";'));
   });
 });

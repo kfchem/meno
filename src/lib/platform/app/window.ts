@@ -1,9 +1,13 @@
-import type { Presented, WindowPart } from "../types";
-import type { Transport } from "./transport";
+import type { Presented, TalkSide, WindowPart } from "../types";
+import type { Plain, Transport } from "./transport";
 
 /** The event the back end tells the page by whether Meno's window can be seen, and the command that says it now (src-tauri/src/windowseen.rs). */
 export const WINDOW_SEEN_EVENT = "window:seen";
 export const WINDOW_SEEN_COMMAND = "window_seen";
+
+/** A talk's two windows, by their labels (src-tauri present.rs, capabilities/presenter.json), and the event each is told by. */
+const LABELS: Record<TalkSide, string> = { talk: "main", presenter: "presenter" };
+const EVENTS: Record<TalkSide, string> = { talk: "talk:asked", presenter: "talk:told" };
 
 export const window = (shell: Transport): WindowPart => ({
   // (On a Mac, the page given over to a window of the talk's own over the
@@ -29,4 +33,6 @@ export const window = (shell: Transport): WindowPart => ({
     if (events === asked) heard(now);
     return stop;
   },
+  say: (to, what) => shell.tell(LABELS[to], EVENTS[to], what as Plain),
+  onSaid: (as, heard) => shell.listen(EVENTS[as], heard),
 });

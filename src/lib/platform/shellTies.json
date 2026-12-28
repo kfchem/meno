@@ -49,7 +49,6 @@
     "src/ui/features/Workspace/conversation/outside.ts": 2,
     "src/ui/features/Workspace/fileActions.ts": 2,
     "src/ui/features/Workspace/hooks/usePrinting.ts": 1,
-    "src/ui/features/Workspace/pageGl/windowSeen.ts": 2,
     "src/ui/features/Workspace/pdfMake.ts": 1,
     "src/ui/features/Workspace/render/renders.ts": 2,
     "src/ui/features/Workspace/render/savePicture.ts": 1,

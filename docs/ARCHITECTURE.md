@@ -68,14 +68,15 @@ it.
   calls takes the mark off.
 - `app/`: the desktop app's, a file a part: the calls as they were, moved. Each
   of Meno's own commands goes through one `call`, each event through one
-  `listen` (`transport.ts`), handed in to the maker; what a package of the
+  `listen`, what one window says to another through one `tell`
+  (`transport.ts`), handed in to the maker; what a package of the
   shell's asks for itself stays inside this folder, by the package's own
   functions.
   `page/`: a browser page's, what a browser has of its own. `none/`: nothing at
   all, for scripts, tests and workers, and what holds until a shell has said
   which it is.
-- `start.ts`: says which it is, once, imported by `main.tsx` before anything
-  asks. The platform is asked when a thing is done, never as a module loads.
+- `start.ts`: says which it is, once, imported by `main.tsx`, and by
+  `presenter.tsx` for the presenter's view, before anything asks. The platform is asked when a thing is done, never as a module loads.
 
 Behind it so far: Settings' text (`storage`) - `settings.json` in the app's
 data folder, `meno.settings` in the browser's storage in a page, and none where
@@ -88,8 +89,10 @@ one that is not there, is `ui/fonts/typefaces.ts`'s.
 
 The window (`window`): made full screen for a talk (`fullScreen`), the talk's
 screen and the presenter's changed over (`swapScreens`), and whether it can be
-seen (`onSeen`). A page has its own full screen, or a second window where there
-is a second screen, and neither of the others.
+seen (`onSeen`); and what a talk's window and the presenter's view say to each
+other (`say`, `onSaid`: `ui/presenter/link.ts`). A page has its own full screen,
+or a second window where there is a second screen, a channel of the browser's
+between the two, and neither of the others.
 
 ## Directory map
 

@@ -112,7 +112,13 @@ export type Window = {
   swapScreens?(): Promise<Presented>;
   /** `heard` told whether the window can be seen, now - before this is answered - and at each change, until what it gives is called; not there where the shell has no word on it. */
   onSeen?(heard: (seen: boolean) => void): Promise<() => void>;
+  /** `what`, plain data, said to one of a talk's two windows from the other; not there where one cannot reach the other. */
+  say?(to: TalkSide, what: unknown): Promise<void>;
+  /** `heard` told what is said to this window, the `as` of the two, from when this is answered until what it gives is called; there where `say` is. */
+  onSaid?(as: TalkSide, heard: (what: unknown) => void): Promise<() => void>;
 };
+/** The window a talk is given in, and the presenter's view of it (ui/presenter). */
+export type TalkSide = "talk" | "presenter";
 export type WindowPart = Window;
 
 // ---- Files the person chooses

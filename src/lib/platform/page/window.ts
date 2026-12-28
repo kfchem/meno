@@ -1,6 +1,9 @@
-import type { Presented, WindowPart } from "../types";
+import type { Presented, TalkSide, WindowPart } from "../types";
 
 const NONE: Presented = { made: false, top: 0, presenter: false };
+
+/** The channel each of a talk's two windows is told by. */
+const CHANNELS: Record<TalkSide, string> = { talk: "talk:asked", presenter: "talk:told" };
 
 /** The page's own full screen, or, where there is a second screen, a second window of it beside it: the presenter's view. */
 export function window(): WindowPart {
@@ -25,5 +28,19 @@ export function window(): WindowPart {
       if (document.fullscreenElement) await document.exitFullscreen();
       return { ...NONE, made: true };
     },
+    // (not there where the browser has no such channels)
+    ...(typeof BroadcastChannel === "undefined" ? {} : { say, onSaid }),
   };
+}
+
+async function say(to: TalkSide, what: unknown): Promise<void> {
+  const channel = new BroadcastChannel(CHANNELS[to]);
+  channel.postMessage(what);
+  channel.close();
+}
+
+async function onSaid(as: TalkSide, heard: (what: unknown) => void): Promise<() => void> {
+  const channel = new BroadcastChannel(CHANNELS[as]);
+  channel.onmessage = (e: MessageEvent<unknown>) => heard(e.data);
+  return () => channel.close();
 }

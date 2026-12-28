@@ -1197,9 +1197,10 @@ The talk to send round, hand in, or give from a machine without Meno.
   the workspace: it shows what it is told, and sends back what its keys and
   buttons ask for. `ui/presenter/talk.ts`, pure: what the two say to each
   other. Each thing asked for has a number and names its talk, and is done
-  once (`actsHeard`). `ui/presenter/link.ts`: the app's own events from one
-  window to the other (`talk:told`, `talk:asked`); in a page in a browser, a
-  channel, and a second browser window where there is a second screen.
+  once (`actsHeard`). `ui/presenter/link.ts`, by the platform's `window`:
+  the app's own events from one window to the other (`talk:told`,
+  `talk:asked`); in a page in a browser, a channel, and a second browser window
+  where there is a second screen.
 - **A key pressed is one window's**, the one that has the keys: the
   presenter's page takes every key before anything in it does and asks the
   talk for what it means (`presentAct`, the same as in the talk's window).
