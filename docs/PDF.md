@@ -327,7 +327,8 @@ stops being part of the work.
     and settles where it is let go.
   - Its right-click menu has *Put picture on the page*, which places it
     beside what is in view, clear of what is there, as a new molecule in
-    3D is placed, and *Copy picture*.
+    3D is placed - the view easing to it where the column or the view's
+    edge hides it - and *Copy picture*.
   - Esc, or a click elsewhere, lets the box go.
 - **A picture taken out is drawn from the PDF itself**, not from the
   screen, at the resolution Settings, *Files*, sets for copied pictures
@@ -1450,7 +1451,7 @@ Built:
   - Let go on the canvas, it settles there and is a picture on the page, just where it was let go, selected, as one step.
   - Let go anywhere else, it goes back down onto the box.
   - Pressed and let go where it was - a click on it - the box is let go, as words selected are (2026-10-14: kept, a page boxed whole held every click on it).
-- **Its menu.** With a box on it, the PDF's right-click menu starts with *Copy picture* and *Put picture on the page* - beside what is in view, clear of what is there, as a picture opened is.
+- **Its menu.** With a box on it, the PDF's right-click menu starts with *Copy picture* and *Put picture on the page* - beside what is in view, clear of what is there, as a picture opened is, and shown as one is: the view eases to it where it is not all in view beside the column (docs/WORKSPACE.md, *Putting things down*).
 - **Drawn from the PDF itself**, by PDFium, at the resolution Settings, *Files*, sets for copied pictures (600 dpi by default), lowered where the picture would come to more than 48 million pixels. On the page, it is the size the figure is printed.
 - **Where it came from.** The picture is named after the PDF and its page (*figures, page 2.png*), and keeps the PDF's SHA-256, the page and the box (`from` in `workspace.json`'s `pictures`, and in what a copy carries). *Show in the PDF*, in its menu, reads that PDF in the column, goes to the box and marks it for a moment.
 
