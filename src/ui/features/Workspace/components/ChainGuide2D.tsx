@@ -14,6 +14,7 @@ import { devicePx, thinLine } from "../pageGl/units";
 import { trailShown } from "../utils/chain";
 import { follow } from "../../../theme/motion";
 import { pageLength } from "../utils/pageScale";
+import { useHost } from "../../../../lib/page/host";
 
 /** How far about the chain's end the honeycomb is shown, in bonds, and how long it takes to open out and to fold away, in seconds. */
 const REACH = 3.4;
@@ -40,6 +41,7 @@ const easeOut = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
  * button - lets it go. Escape lets a bond being drawn go too.
  */
 export default function ChainGuide2D() {
+  const host = useHost();
   const extend = useEditor((s) => s.extend);
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
@@ -121,9 +123,9 @@ export default function ChainGuide2D() {
       store.getState().cancelExtend();
       invalidate();
     };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [strokeUnderWay, store, invalidate]);
+    host.addEventListener("keydown", onKey, true);
+    return () => host.removeEventListener("keydown", onKey, true);
+  }, [strokeUnderWay, store, invalidate, host]);
 
   useFrame((_, dt) => {
     const step = Math.min(dt, 1 / 30);

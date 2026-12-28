@@ -60,6 +60,8 @@ import { goBack, isBackKey, linkHint, readerOf } from "./components/pdfColumnRea
 import { DOUBLE_CLICK_MS } from "./constants";
 import { atomAtSpot } from "./utils/figures";
 import StepList from "./presenting/StepList";
+import { useHost } from "../../../lib/page/host";
+import { typesInto } from "../../../lib/page/typesInto";
 
 
 /** How far a pinch's step zooms the column, by ratio, per px of it, and how far a notch of the wheel with Ctrl or ⌘ does: as on the canvas (PanZoom2D). */
@@ -670,6 +672,7 @@ function Name({ name, title, icon, chosen, onShow, onClose, unread = false }: { 
  * while the pointer is over it.
  */
 function PdfBody({ pdf }: { pdf: PdfItem }) {
+  const host = useHost();
   const store = useEditorStore();
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [over, setOver] = useState(false);
@@ -1075,8 +1078,7 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
       if (e.button === 3 || e.button === 4) e.preventDefault();
     };
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+      if (typesInto(e.target)) return;
       // (Back: over the column, or over nothing on the page that has its own)
       if (isBackKey(e) && (over || store.getState().hoveredPdf == null)) {
         if (goBack(store, id)) {
@@ -1133,9 +1135,9 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
     el.addEventListener("pointerup", onUp);
     el.addEventListener("mouseup", onMouseUp);
     el.addEventListener("contextmenu", onMenu);
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("keydown", onModifier, true);
-    window.addEventListener("keyup", onModifier, true);
+    host.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onModifier, true);
+    host.addEventListener("keyup", onModifier, true);
     return () => {
       offMoved();
       offFinger();
@@ -1149,12 +1151,12 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("mouseup", onMouseUp);
       el.removeEventListener("contextmenu", onMenu);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keydown", onModifier, true);
-      window.removeEventListener("keyup", onModifier, true);
+      host.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onModifier, true);
+      host.removeEventListener("keyup", onModifier, true);
       lit(false);
     };
-  }, [el, store, id]);
+  }, [el, store, id, host]);
   return (
     <div ref={setEl} role="document" aria-label={pdf.name} className="absolute inset-0">
       <PageNumber pages={pdf.pages.length} over={over} />

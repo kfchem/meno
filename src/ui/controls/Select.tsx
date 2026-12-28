@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { DURATION } from "../theme/motion";
 import { listKey, opensList } from "./keys";
 import { listStyle, placeList, pressedAway, type ListPlace } from "./place";
+import { useHost } from "../../lib/page/host";
 
 /** A choice of a Select: its value, and what it is called. */
 export type SelectOption<T extends string = string> = { value: T; label: string };
@@ -50,6 +51,7 @@ export default function Select<T extends string>({
   /** Told which of its open list's rows the pointer or the keys are on, and null as the list shuts: for what a row names to be shown meanwhile. */
   onLit?: (value: T | null) => void;
 }) {
+  const host = useHost();
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -136,14 +138,14 @@ export default function Select<T extends string>({
     window.addEventListener("pointerdown", onPress, true);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onAway);
-    window.addEventListener("blur", onAway);
+    host.addEventListener("blur", onAway);
     return () => {
       window.removeEventListener("pointerdown", onPress, true);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onAway);
-      window.removeEventListener("blur", onAway);
+      host.removeEventListener("blur", onAway);
     };
-  }, [open]);
+  }, [open, host]);
 
   return (
     <>

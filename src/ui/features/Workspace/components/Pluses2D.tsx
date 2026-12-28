@@ -22,6 +22,7 @@ import { useWayWith, wayOf } from "./wayWith";
 import { devicePx, thinLine } from "../pageGl/units";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
+import { useHost } from "../../../../lib/page/host";
 
 /**
  * The "+" signs of a reaction scheme, as the drawing style draws them, in
@@ -31,6 +32,7 @@ import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
  * the one a right-click's menu is for.
  */
 export default function Pluses2D() {
+  const host = useHost();
   const pluses = useEditor((s) => s.pluses);
   const selPluses = useEditor((s) => s.selPluses);
   const store = useEditorStore();
@@ -176,8 +178,8 @@ export default function Pluses2D() {
               guide.end();
               window.removeEventListener("pointermove", onMove);
               window.removeEventListener("pointerup", onUp, true);
-              window.removeEventListener("keydown", onKey, true);
-              window.removeEventListener("keyup", onKey, true);
+              host.removeEventListener("keydown", onKey, true);
+              host.removeEventListener("keyup", onKey, true);
             };
             const onUp = (ev: PointerEvent) => {
               quit();
@@ -210,8 +212,8 @@ export default function Pluses2D() {
             );
             window.addEventListener("pointermove", onMove);
             window.addEventListener("pointerup", onUp, true);
-            window.addEventListener("keydown", onKey, true);
-            window.addEventListener("keyup", onKey, true);
+            host.addEventListener("keydown", onKey, true);
+            host.addEventListener("keyup", onKey, true);
           }}
         >
           <mesh geometry={geometry}>
