@@ -47,6 +47,8 @@ export type Kind = {
   extensions: readonly string[];
   /** A calculation's output, read by the readers (lib/calc): the program that writes it, as a molecule read from it names it, where it is one program's. Unset for a kind Meno reads on the page. */
   output?: { program?: string };
+  /** A kind whose reader, a plugin's, gives a drawing (./drawingGiven): put on the page as a copy of one is. No calculation's output. */
+  drawing?: true;
   /** What the start of such a file says - a program's banner - one of them at least. */
   marks?: readonly Mark[];
   /** How such a file is laid out: Meno's own kinds only, a pattern being Meno's to trust. */
@@ -189,7 +191,7 @@ const kindFrom = (k: KindDecl, marks: Mark[], plugin: string): Kind => ({
   id: k.id,
   name: k.name,
   extensions: k.extensions,
-  output: k.program ? { program: k.program } : {},
+  ...(k.gives === "drawing" ? { drawing: true as const } : { output: k.program ? { program: k.program } : {} }),
   ...(marks.length ? { marks } : {}),
   ...(k.probe ? { probe: true as const } : {}),
   ...(k.grammar ? { grammar: { plugin, decl: k.grammar } } : {}),

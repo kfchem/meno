@@ -83,6 +83,8 @@ export async function processFileContent(
   if (kind.id === MENO_KINDS.workspace.id || kind.id === MENO_KINDS.record.id) {
     throw new Error(`${name} is a ${kind.name}: it is opened as one, not read as a structure's file.`);
   }
+  // (a drawing its reader gives is put down as a copy is: utils/drawingFiles)
+  if (kind.drawing) throw new Error(`${name} is a ${kind.name}: it is opened as a drawing, not read as a structure's file.`);
   // a structure's file: what it holds, as its reader gives it, checked -
   // its several records drawn flat a stack of drawings - and the records
   // of it left out, said in the corner
