@@ -5,7 +5,8 @@
  */
 import { labelOnBonds, labelRead, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationOf, readsAsNothing } from "../../../../lib/chem/abbreviations";
-import { bondsWanted, bondsWantedAlone, chargeWanted, endsUntold, shortOfBonds, withHydrogens, type OnBonds } from "../../../../lib/chem/labelOnBonds";
+import { chargeWritten } from "../../../../lib/chem/chargeWritten";
+import { bondsWanted, bondsWantedAlone, chargeWanted, endsUntold, readOnBonds, shortOfBonds, withHydrogens, type OnBonds } from "../../../../lib/chem/labelOnBonds";
 import { sameStructure } from "../../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
@@ -14,7 +15,7 @@ import { labelTextOf } from "../utils/labelTyping";
 /**
  * Why a label is words (`keptAsWords`): letters that read as `"nothing"`; a `"compound"` on a bond; `"+"` or `"-"`, a compound's that is a
  * group with that charge - NMe3, BF3; `"charged"`, one that is nothing there with the charge set at it; or an atom with what it carries
- * that has fewer bonds than it takes - CHOH, CO or OCH2O at an end, NMe2 with a + -, a group once the rest are drawn; or
+ * that has fewer bonds than it takes - CHOH, CO or OCH2O at an end, NMe2 with a +, a group's ion on no bond, NMe3+ -, a group once the rest are drawn; or
  * `"ends"`, a piece of a chain that does not say which of its ends is on which of its two bonds - C(O)O with both on one side.
  */
 export type Words = "nothing" | "compound" | "charged" | "ends" | "+" | "-" | { takes: number; has: number };
@@ -30,6 +31,7 @@ const COUNTS = ["none", "one", "two", "three", "four"];
  */
 export function wordsSaid(label: string, as: Exclude<Words, "nothing"> | Short, { has = "this atom has", on = "this" }: { has?: string; on?: "this" | "a" } = {}): string {
   if (typeof as === "object" && "short" in as) return `${label} takes ${COUNTS[as.takes]} bonds, and ${has} ${COUNTS[as.has]}: draw the other${as.takes - as.has > 1 ? "s" : ""}${as.full ? `, or write ${as.full}` : ""}.`;
+  if (typeof as === "object" && as.takes === 1) return `${label} takes one bond, and ${has} none: it is kept as words until that is drawn.`;
   if (typeof as === "object") return `${label} takes ${COUNTS[as.takes]} bonds, and ${has} ${COUNTS[as.has]}: it is kept as words until the other${as.takes - as.has > 1 ? "s are" : " is"} drawn.`;
   if (as === "+" || as === "-") return `${label} takes ${on} bond only as ${label}${as}: it is kept as words until its ${as} is set.`;
   if (as === "ends") return `${label} does not say which of its ends is on which bond: it is kept as words until one bond is on its left and one on its right.`;
@@ -78,6 +80,9 @@ function writtenFull(a: Model["atoms"][number], read: OnBonds, by: number, ways:
   return full && labelTextOf({ ...a, el: full });
 }
 
+/** Whether a label is a group's ion on the one bond it takes, and nothing where it has none: NMe3+, CO2-, SO3-. */
+const ionOfOneBond = (label: string): boolean => !!chargeWritten(label) && !!readOnBonds(label, [{ order: 1 }]);
+
 /** What the label of atom `id` is where it is words; null where it is an element, a group or a sign for one. `beside`: the page's own `standingBeside`, made once where many labels are asked. */
 export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number, beside = standingBeside(model)): Words | null {
   const a = model.atoms.find((x) => x.id === id);
@@ -91,6 +96,7 @@ export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number, b
   const charge = chargeWanted(a, ways);
   if (charge) return charge > 0 ? "+" : "-";
   // (what stands alone for a small molecule - CO2, N2 - is that: lib/chem/labelOnBonds `moleculeAlone`)
+  if (!ways.length && ionOfOneBond(a.el) && !labelRead(a, ways)) return { takes: 1, has: 0 };
   if (readsAsNothing(a.el)) return ways.length || !labelRead(a, ways) ? "nothing" : null;
   return ways.length && abbreviationOf(a.el) ? (a.charge ? "charged" : "compound") : null;
 }

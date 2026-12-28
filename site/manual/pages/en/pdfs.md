@@ -26,7 +26,6 @@ Double-click a PDF, or choose *Read* on its right-click menu. It opens in a colu
 - A link in a PDF opens only from its right-click menu, in the column and on the page alike: right-click the link and choose *Open link* for a web or mail address, or *Go to page 3* (with its own page number) for a place in the PDF. A click on a link does what a click elsewhere on the PDF does. To come back from a place gone to, press ⌘[ (Alt+← on Windows) or the mouse's back button.
 - *Fill the workspace* (⇧⌘F, or Ctrl+Shift+F) gives the column the whole window; *Back beside the canvas* puts it back.
 - As the column opens, or its left edge is dragged, the page moves with it: what you saw whole stays whole beside it, made smaller only where it must be. Close the column and the page is back as it was.
-- On a touch screen, a finger drags the pages up and down.
 - *Hide texts* closes the column, and the PDF stays on the page. *Show texts*, on the right-click menu of empty space, opens it again.
 
 A text file or a Markdown text (.txt, .md) dropped on the window is read the same way, under a tab of its own beside the PDFs. Click a tab to show what it holds, and the × on it to stop reading it. A Markdown text is shown formatted. A link in it opens only from its right-click menu, as a PDF's does: right-click the link and choose *Open link* for a web or mail address, or *Go to “Results”* (with the heading's own name) for a heading in the text. A click on a link does what a click elsewhere on the words does. While its tab is chosen, the top of the column has a button marked `</>`, its tip *Show source*: a click shows what the text is written in, and a second click, its tip now *Show formatted*, goes back.
@@ -48,7 +47,7 @@ Structures drawn in a PDF with lines and letters, as journals draw them, are rea
 - Select words in the column and drag them onto the page: they become text there, and *Show in the PDF*, on the text's right-click menu, goes back to where they came from. To copy them instead, press ⌘C (Ctrl+C on Windows), or right-click and choose *Copy words*.
 - On a PDF shown full size on the page, hold ⌘ (Alt on Windows) before you press, then drag across its words to select them. While the key is held, the pointer is the text cursor over words.
 
-A structure read from a figure says where it came from as the pointer rests on it. While Meno is unsure of some of it, a note stands beside it, "Read from a figure: check it", with how many parts are unsure. Compare it with the figure; when it is right, right-click one of its atoms or bonds, or the note, and choose *Checked against the figure*.
+A structure read from a figure has a small mark at its top right. Point at the mark to see where the structure came from. While Meno is unsure of some of it, the mark is a warning sign, and it also says "Read from a figure: check it", with how many parts are unsure. Compare the structure with the figure; when it is right, right-click one of its atoms or bonds, or the mark, and choose *Checked against the figure*.
 
 ## Compounds by their numbers {#compounds}
 
@@ -95,7 +94,7 @@ Click rows to choose them (Shift and a click for a run of them, ⌘ or Ctrl and 
 
 ## Writing on a PDF {#writing}
 
-Choose *Write on it* on the PDF's right-click menu. The pen's card opens, with *Pen*, *Marker* and *Eraser*; *Done*, or Escape, ends it. What you write stays on its page.
+On a PDF shown full size, choose *Write on it* on its right-click menu. The pen's card opens, with *Pen*, *Marker* and *Eraser*; *Done*, or Escape, ends it. What you write stays on its page.
 
 ## New PDFs from its pages {#making}
 

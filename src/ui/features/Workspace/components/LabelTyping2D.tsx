@@ -31,7 +31,7 @@ import type { TypingField } from "../../TextEditor/typingField";
 import { useEditor, useEditorStore } from "../store";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { labelBegunOnSelection, labelKey, labelReading } from "../utils/labelTyping";
+import { labelBegunOnSelection, labelKey, labelReading, mayWrite } from "../utils/labelTyping";
 import { LabelWords } from "../utils/labelWords";
 import { pageAt } from "../utils/page";
 import { begunOver } from "../utils/wordsTyped";
@@ -91,7 +91,7 @@ export default function LabelTyping2D() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (edit.active) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!mayWrite(e)) return;
       // (typing into a box elsewhere - a setting beside the canvas - is not typing a label)
       if (typedIntoField(e.target)) return;
       const s = store.getState();

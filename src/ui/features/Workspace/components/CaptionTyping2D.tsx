@@ -26,7 +26,8 @@
  * words put down near an arrow go over it or under it, and stand there from
  * the first - the caret, before any is typed -, where they will be kept;
  * over an arrow, new or written anew, they stay clear of it as they grow,
- * and go over, eased, into the lines they are laid in there (./wordsOnWay).
+ * and go over, eased, into the lines they are laid in there, none of them
+ * through the arrow (./wordsOnWay).
  * Words written away are gone.
  *
  * What is drawn is drawn whole (Labels2D `WholeTexts2D`): the caret and
@@ -68,6 +69,7 @@ import { WholeTexts2D } from "./Labels2D";
 import { usePressAmong, useRoomToWrite, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
 import type { TypingField } from "../../TextEditor/typingField";
 import { enterKey, pageField } from "./pageField";
+import { arrowLines } from "../../../../lib/chem/arrowBranches";
 import { itemsOnWay, offNow, roomNow, standing, useWordsWay, type Room } from "./wordsOnWay";
 import { PartFramesProvider, usePartFrames } from "./partFrames";
 import { TableEdges2D } from "./TableEdges2D";
@@ -203,9 +205,11 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   const stood = before && (before.breaks || goes?.arrow != null) ? before : at;
   const places = corner ? tablePlaces(tableOf(text, marks), fs, ownSet, corner) : captionPlaces(text, stood.x, stood.y, fs, ownSet, width, align, marks, lineEms, before?.breaks, before?.apart);
   const shown = c && corner ? tablePlaces(tableOf(shownText, shownMarks), fs, ownSet, corner) : c ? captionPlaces(shownText, at.x, at.y, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart) : places;
-  // (gone into other lines over their arrow, or over it, or by another arm of it: each word on its way there from where it was drawn)
+  // (gone into other lines over their arrow, or over it, or by another arm of it: each word on its way there from where it was drawn, never through the arrow's lines)
   const by = left ? caption?.arrow : goes?.arrow;
-  const stand = standing(shownText, shown, by == null || corner ? null : [by, lying?.apart?.over, lying?.by].join(), { ...at, halfW, halfH });
+  const arrow = by == null || corner ? undefined : seenArrow(page, opts)({ id: by });
+  const past = arrow ? arrowLines(arrow) : null;
+  const stand = standing(shownText, shown, by == null || corner ? null : [by, lying?.apart?.over, lying?.by].join(), { ...at, halfW, halfH }, past ? [past.line, ...past.branches] : []);
   const way = useWordsWay(stand, left);
   const items = way ? itemsOnWay(way, stand, captionWords(shownText, 0, 0, fs, ownSet, width, align, shownMarks, lineEms, breaks, apart).items) : laid.items;
   // what is drawn: the caret, what is selected and the light round them as the words drawn have them - those last given, until they are drawn
