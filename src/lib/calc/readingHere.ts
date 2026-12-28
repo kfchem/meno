@@ -5,10 +5,10 @@ import { readDrawingFile, readOutput, readStructureFile } from "./read";
 import type { Reading } from "./reading";
 
 export const readingHere: Reading = {
-  remember: rememberOutput,
-  output: readOutput,
-  structure: readStructureFile,
-  drawing: readDrawingFile,
+  remember: (...of) => rememberOutput(...of),
+  output: (...of) => readOutput(...of),
+  structure: (...of) => readStructureFile(...of),
+  drawing: (...of) => readDrawingFile(...of),
   smilesAtHand: () => chemAtHand("smiles"),
   smilesDrawn: async (smiles) => (await chemWorker("smiles")).request("from_smiles", { smiles }),
 };
