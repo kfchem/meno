@@ -1,7 +1,7 @@
 import { boltzmann, weightsOf } from "../../../../lib/boltzmann";
 import { COPIES_WHY } from "../workflow/copies";
 import { countedFrames, symmetryAsKnown } from "../workflow/forms";
-import { imaginaryWords } from "../../../../lib/calc/output";
+import { imaginaryWords } from "../../../../lib/calc/imaginary";
 import { FAILURE_WORDS, failureSaid, RECORD_UNREAD, WHY_SHUT } from "../workflow/failures";
 import { easeInOut, easeOut } from "../../../theme/motion";
 import { ROOM_TEMPERATURE } from "../../../../lib/units";
@@ -1522,7 +1522,12 @@ export function pictureMarks(m: Carried3D, style: Style3D, eye?: Eye): SolidMark
  */
 export type StereoMark3D = { key: string; atoms: number[]; around: number[]; text: string };
 
-/** The R, S, E and Z a molecule in 3D shows: of those it has (`stereo`), those `only` names (document `stereoShownOf`); none where nothing is named. */
+/** The stereocentres and double bonds a molecule in 3D shows the labels of: those asked for on it, or - none asked for - those its drawing left open. */
+export function stereoShownOf(m: Pick<Molecule3D, "stereo">): { atoms: number[]; bonds: number[] } | null {
+  return m.stereo?.shown ?? m.stereo?.chosen ?? null;
+}
+
+/** The R, S, E and Z a molecule in 3D shows: of those it has (`stereo`), those `only` names (`stereoShownOf`); none where nothing is named. */
 export function stereoMarks3d(m: Pick<Molecule3D, "stereo" | "bonds">, only: { atoms: readonly number[]; bonds: readonly number[] } | null): StereoMark3D[] {
   const st = m.stereo;
   if (!st || !only) return [];
