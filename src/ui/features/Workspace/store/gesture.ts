@@ -1,5 +1,5 @@
 import type { EditorState } from "./types";
-import type { Hears } from "../../../../lib/page/host";
+import type { HearsEvents } from "../../../../lib/page/host";
 
 /**
  * Whether a gesture is under way on the page - a bond or a chain drawn,
@@ -101,7 +101,7 @@ export function onceFree(page: { getState(): EditorState; subscribe(told: (now: 
  * back. `host`: where the window is heard left, `target` where none is
  * given. What it gives takes the listening away.
  */
-export function letLostGesturesGo(target: EventTarget, get: () => EditorState, escape: () => void, release: () => void = releaseHeldPresses, host: Hears = target): () => void {
+export function letLostGesturesGo(target: EventTarget, get: () => EditorState, escape: () => void, release: () => void = releaseHeldPresses, host: HearsEvents = target): () => void {
   const lose = (e: Event) => {
     if (gestureUnderWay(get())) {
       escape();

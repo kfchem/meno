@@ -7,7 +7,7 @@ import { samePage } from "../utils/samePage";
 import { framesAcross } from "./frameJournal";
 import { releaseHeldPresses } from "./gesture";
 import { turnsAcross } from "./turnJournal";
-import type { Hears } from "../../../../lib/page/host";
+import type { HearsEvents } from "../../../../lib/page/host";
 
 /**
  * The step a press on the page makes, whatever it is on: a drag goes back
@@ -43,7 +43,7 @@ export function watchPressSteps(
   { win = window, page = document, keys = page, quiet = () => false, onPage = beganOnPage, release = releaseHeldPresses }: {
     win?: EventTarget;
     page?: EventTarget;
-    keys?: Hears;
+    keys?: HearsEvents;
     quiet?: () => boolean;
     onPage?: (target: EventTarget | null) => boolean;
     release?: () => void;

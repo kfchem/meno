@@ -24,6 +24,12 @@ export type Hears = {
   removeEventListener<K extends keyof HeardByHost>(type: K, heard: (e: HeardByHost[K]) => void, options?: boolean | EventListenerOptions): void;
 };
 
+/** The same, for what takes any of them as an event: a host, one step further in, or a plain target. */
+export type HearsEvents = {
+  addEventListener(type: keyof HeardByHost, heard: (e: Event) => void, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: keyof HeardByHost, heard: (e: Event) => void, options?: boolean | EventListenerOptions): void;
+};
+
 export type Host = Hears & {
   /** One step further in - the document, under the window: a key on its way down comes here after all that hear it on the host, and on its way up before them. */
   inner: Hears;
