@@ -333,14 +333,15 @@ describe("the app's shell, left", () => {
 
 describe("a structure's file, and one whose reader gives a drawing, handed to Meno as it starts", () => {
   const kind = { id: "doodle-page", name: "Doodle page", extensions: [".doodle"], marks: [{ text: "DOODLE PAGE" }], gives: "drawing" };
+  const ofBytes = { id: "doodle-bytes", name: "Doodle bytes", extensions: [".doob"], marks: [{ text: "DOODLE BYTES" }], gives: "drawing", bytes: true };
   const MOL = "\n  made up\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 O   0  0\nM  END\n";
-  const manifest = JSON.stringify({ id: "doodle", name: "Doodle files", version: "0.1.0", contract: 2, licence: "MIT", environment: "uv", kinds: [kind], reads: ["doodle-page"] });
+  const manifest = JSON.stringify({ id: "doodle", name: "Doodle files", version: "0.1.0", contract: 2, licence: "MIT", environment: "uv", kinds: [kind, ofBytes], reads: ["doodle-page", "doodle-bytes"] });
   afterEach(() => {
     setInstalled([]);
     registerKinds([]);
   });
 
-  it.each([["one.mol", MOL], ["one.doodle", "DOODLE PAGE\n"]])("%s goes onto the canvas in front as a file put on it, the tab's name as it was", async (name, text) => {
+  it.each([["one.mol", MOL], ["one.doodle", "DOODLE PAGE\n"], ["one.doob", "\u0000DOODLE BYTES\u0000"]])("%s goes onto the canvas in front as a file put on it, the tab's name as it was", async (name, text) => {
     setInstalled([{ id: "doodle", version: "0.1.0", dir: "/data/plugins/doodle/0.1.0", manifest, grammars: {} }]);
     app.given = [`/w/${name}`];
     app.disk = { [`/w/${name}`]: text };

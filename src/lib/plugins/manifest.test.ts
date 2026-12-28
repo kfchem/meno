@@ -42,6 +42,16 @@ describe("a plugin's manifest", () => {
     for (const other of ["table", true, null, ["drawing"]]) expect(gives(2, other), String(other)).toEqual(good.kinds[0]);
   });
 
+  it("says a kind whose reader gives a drawing is bytes, by the second contract alone", () => {
+    const said = (contract: number, more: object) => acceptManifest({ ...good, contract, kinds: [{ ...good.kinds[0], ...more }] })!.kinds[0];
+    expect(said(2, { gives: "drawing", bytes: true })).toEqual({ ...good.kinds[0], gives: "drawing", bytes: true });
+    // (the first contract's says nothing by it, as by `gives`: the kind taken without it)
+    expect(said(1, { gives: "drawing", bytes: true })).toEqual(good.kinds[0]);
+    for (const other of ["true", 1, false, null, {}]) expect(said(2, { gives: "drawing", bytes: other }), String(other)).toEqual({ ...good.kinds[0], gives: "drawing" });
+    // (a calculation's output is a text)
+    expect(said(2, { bytes: true })).toEqual(good.kinds[0]);
+  });
+
   it("says which of its worker's requests take long, by name - each once; a list with anything else in it, or no list, left out", () => {
     expect(acceptManifest({ ...good, long: ["conformers", "stereoisomers", "conformers"] })?.long).toEqual(["conformers", "stereoisomers"]);
     // (none: a plugin that keeps one worker for all it is asked)

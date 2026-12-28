@@ -30,6 +30,7 @@ import { recordName, RECORD_NAMES } from "../chem/pdb";
 import { folded, holdsMark, markAt, type GrammarDecl, type KindDecl, type Manifest, type Mark, type QuotedEnergyDecl, type XyzEnergyDecl, type XyzStepsDecl } from "../plugins/manifest";
 import type { CatalogueEntry } from "../plugins/catalogue";
 import type { QuotedTables } from "./coordinates";
+import { lettersOf } from "./text";
 import sampleSdf from "../../samples/cholesterol.sdf?raw";
 import sampleXyz from "../../samples/cholesterol.xyz?raw";
 import sampleRxn from "../../samples/diels-alder.rxn?raw";
@@ -49,6 +50,8 @@ export type Kind = {
   output?: { program?: string };
   /** A kind whose reader, a plugin's, gives a drawing (./drawingGiven): put on the page as a copy of one is. No calculation's output. */
   drawing?: true;
+  /** A kind that is bytes, not a text: told by its marks in the file's first bytes, one letter each, and its reader given the bytes. */
+  bytes?: true;
   /** What the start of such a file says - a program's banner - one of them at least. */
   marks?: readonly Mark[];
   /** How such a file is laid out: Meno's own kinds only, a pattern being Meno's to trust. */
@@ -191,7 +194,7 @@ const kindFrom = (k: KindDecl, marks: Mark[], plugin: string): Kind => ({
   id: k.id,
   name: k.name,
   extensions: k.extensions,
-  ...(k.gives === "drawing" ? { drawing: true as const } : { output: k.program ? { program: k.program } : {} }),
+  ...(k.gives === "drawing" ? { drawing: true as const, ...(k.bytes ? { bytes: true as const } : {}) } : { output: k.program ? { program: k.program } : {} }),
   ...(marks.length ? { marks } : {}),
   ...(k.probe ? { probe: true as const } : {}),
   ...(k.grammar ? { grammar: { plugin, decl: k.grammar } } : {}),
@@ -289,8 +292,8 @@ export function kindById(id: string, among: readonly Kind[] = kinds()): Kind | u
   return among.find((k) => k.id === id);
 }
 
-/** What a file is, from what it holds and then its name, among the kinds registered or `among`; null where neither says - text, say, a kind no plugin added brings, or one only its plugin tells (`probeCandidates`). */
-export function kindOf(name: string, text: string, among: readonly Kind[] = kinds()): Kind | null {
+/** What a file is, from what it holds and then its name, among the kinds registered or `among`; null where neither says - text, say, a kind no plugin added brings, or one only its plugin tells (`probeCandidates`). `bytes` are the file's, or its first: a kind that is bytes is told by them alone, so never where what is asked about is a text pasted. */
+export function kindOf(name: string, text: string, among: readonly Kind[] = kinds(), bytes?: Uint8Array): Kind | null {
   const raw = text.slice(0, MARK_REACH).replace(/\r\n?/g, "\n");
   const head = folded(raw);
   const ext = extensionOf(name);
@@ -301,10 +304,13 @@ export function kindOf(name: string, text: string, among: readonly Kind[] = kind
     if (said === "meno-structure") return MENO_KINDS.record;
   }
   // 2. a program's banner: the first in the file
+  const letters = bytes && among.some((k) => k.bytes) ? headOf(lettersOf(bytes.subarray(0, MARK_REACH))) : null;
   let banner: { kind: Kind; at: number } | null = null;
   for (const kind of among) {
+    const start = kind.bytes ? letters : head;
+    if (start == null) continue;
     for (const mark of kind.marks ?? []) {
-      const at = markAt(head, mark);
+      const at = markAt(start, mark);
       if (at >= 0 && (!banner || at < banner.at)) banner = { kind, at };
     }
   }

@@ -79,7 +79,7 @@ export type Retired = { id: string; name: string; why: string };
  * the plugin's own program writes it - that program, so that the plugin is
  * named first for it.
  */
-export type FileKind = { id: string; name: string; extensions: string[]; marks: Mark[]; writtenBy?: string; gives?: "drawing" };
+export type FileKind = { id: string; name: string; extensions: string[]; marks: Mark[]; writtenBy?: string; gives?: "drawing"; bytes?: true };
 
 /**
  * A catalogue, as it was signed: when it was issued - UTC, to the second
@@ -149,7 +149,7 @@ function fileKindsOf(v: unknown, contract: number): FileKind[] | null {
     if (!Array.isArray(extensions) || !extensions.every((e) => typeof e === "string" && EXTENSION.test(e))) return null;
     if (!marks?.length || marks.some((m) => m == null)) return null;
     if (writtenBy !== undefined && !(typeof writtenBy === "string" && PROGRAM.test(writtenBy))) return null;
-    out.push({ id, name, extensions: [...new Set(extensions as string[])], marks: marks as Mark[], ...(writtenBy ? { writtenBy } : {}), ...(contract >= 2 && k?.gives === "drawing" ? { gives: "drawing" as const } : {}) });
+    out.push({ id, name, extensions: [...new Set(extensions as string[])], marks: marks as Mark[], ...(writtenBy ? { writtenBy } : {}), ...(contract >= 2 && k?.gives === "drawing" ? { gives: "drawing" as const, ...(k.bytes === true ? { bytes: true as const } : {}) } : {}) });
   }
   return out;
 }

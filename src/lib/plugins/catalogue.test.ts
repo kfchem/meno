@@ -204,6 +204,11 @@ describe("what Settings offers of each plugin online", () => {
     expect(list.plugins[1].fileKinds).toEqual([kind]);
     const { gives: _g, ...first } = kind;
     expect((read(catalogue([entry({ reads: ["sketch-page"], fileKinds: [kind] })])) as { catalogue: Catalogue }).catalogue.plugins[0].fileKinds).toEqual([first]);
+    // (and that it is bytes, the same way)
+    const kindsOf = (contract: number, said: object) => (read(catalogue([entry({ contract, reads: ["sketch-page"], fileKinds: [said] })])) as { catalogue: Catalogue }).catalogue.plugins[0].fileKinds;
+    expect(kindsOf(2, { ...kind, bytes: true })).toEqual([{ ...kind, bytes: true }]);
+    expect(kindsOf(1, { ...kind, bytes: true })).toEqual([first]);
+    expect(kindsOf(2, { ...first, bytes: true })).toEqual([first]);
   });
 });
 

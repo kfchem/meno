@@ -22,7 +22,7 @@ import type { DropZone, Dropped } from "../../../../lib/drop";
 
 import { readRecord } from "../utils/copyPaste";
 import { kindOf, MARK_REACH, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
-import { headOfFile } from "../../../../lib/io/text";
+import { startOfFile } from "../../../../lib/io/text";
 import { NotRead } from "../../../../lib/calc/read";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { sayNoneTold } from "../../../views/openFile";
@@ -407,7 +407,10 @@ export function useStructureEvents(
     const at = clientToWorld(x, y) || { x: 0, y: 0 };
     // What each file dropped is, from its start (lib/io/kinds): nothing need be
     // read of a large picture to know it is none of Meno's kinds
-    const kinds = await Promise.all(files.map(async (f) => kindOfFile(f.name, await headOfFile(f, MARK_REACH))));
+    const kinds = await Promise.all(files.map(async (f) => {
+      const start = await startOfFile(f, MARK_REACH);
+      return kindOfFile(f.name, start.text, start.bytes);
+    }));
     // None of them: a picture or an object dragged out of Word or
     // PowerPoint, perhaps, whose structure goes where it was dropped,
     // selected - as a paste would
@@ -533,7 +536,10 @@ export function useStructureEvents(
     setImportError(null);
     // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
     const headOf = (name: string) => texts.find((t) => t.file.name === name)?.head ?? "";
-    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, headOf(name)), headOf);
+    if (again) sayNoneTold(texts.map((t) => t.file.name), again, async (name) => {
+      const file = texts.find((t) => t.file.name === name)?.file;
+      return kindOfFile(name, headOf(name), file && (await startOfFile(file, MARK_REACH)).bytes);
+    }, headOf);
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */

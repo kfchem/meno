@@ -70,12 +70,25 @@ export function textOf(bytes: Uint8Array, part = false): string {
   return new TextDecoder("windows-1252").decode(bytes, stream);
 }
 
+/** Bytes as letters, one for each, its number the byte's (Latin-1): what a kind that is bytes is told by (./kinds), never a file's text. */
+export function lettersOf(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x2000) s += String.fromCharCode(...bytes.subarray(i, i + 0x2000));
+  return s;
+}
+
 /** A file's text, read as `textOf` reads it. */
 export async function textOfFile(file: Blob): Promise<string> {
   return textOf(new Uint8Array(await file.arrayBuffer()));
 }
 
+/** A file's first `reach` bytes, and their text, as `textOf` reads it. */
+export async function startOfFile(file: Blob, reach: number): Promise<{ bytes: Uint8Array; text: string }> {
+  const bytes = new Uint8Array(await file.slice(0, reach).arrayBuffer());
+  return { bytes, text: textOf(bytes, file.size > reach) };
+}
+
 /** A file's first `reach` bytes, as text, as `textOf` reads them. */
 export async function headOfFile(file: Blob, reach: number): Promise<string> {
-  return textOf(new Uint8Array(await file.slice(0, reach).arrayBuffer()), file.size > reach);
+  return (await startOfFile(file, reach)).text;
 }
