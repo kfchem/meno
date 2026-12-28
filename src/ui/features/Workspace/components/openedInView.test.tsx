@@ -15,7 +15,8 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, EditorProvider, storeOf, useEditor } from "../store";
 import { readRecord } from "../utils/copyPaste";
 import { processFileContent } from "../utils/io";
-import { openGiven, putOpened, putStructure } from "../utils/readEach";
+import { putPointed } from "../utils/arrivalView";
+import { openGiven, putOpened, putSeveral, putStructure } from "../utils/readEach";
 import type { Drawn } from "../store/types";
 import FitToContent2D from "./FitToContent2D";
 import { PanZoom2D } from "./PanZoom2D";
@@ -141,5 +142,97 @@ describe("a file opened onto an empty page", () => {
     const view = seen();
     expect([view.x0 + view.x1, view.y0 + view.y1]).toEqual([0, 0]);
     for (const a of store.getState().model.atoms) expect(a.x > view.x0 && a.x < view.x1 && a.y > view.y0 && a.y < view.y1).toBe(true);
+  });
+});
+
+/** One bond, 1.8 long once on the page, as a structure's file. */
+const BOND = ["", "  made up", "", "  2  1  0  0  0  0  0  0  0  0999 V2000", "    0.0000    0.0000    0.0000 C   0  0", "    1.5000    0.0000    0.0000 C   0  0", "  1  2  1  0", "M  END", ""].join("\n");
+/** The same bond as a drawing, in a frame 1.8 out from its atoms on every side: the box a structure's file of that bond is shown by. */
+const framed = readRecord(
+  JSON.stringify({
+    format: "meno-structure",
+    version: currentForm(RECORD),
+    bondPt: 28.8,
+    labelPt: 20,
+    atoms: [{ id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: 1.8, y: 0, el: "C" }],
+    bonds: [{ id: 1, a: 1, b: 2, order: 1 }],
+    shapes: [{ id: 1, kind: "rect", x0: -1.8, y0: -1.8, x1: 3.6, y1: 1.8 }],
+  }),
+) as Drawn;
+const structure = async () => ({ kind: "structure" as const, name: "one.mol", result: await processFileContent("one.mol", BOND, { id: "mol" } as never) });
+const quiet = { texts: () => {}, failed: () => {}, ask: async () => null };
+/** An atom in the middle of the page, or where `full` one structure as large as the view, 40 by 30 units: its atoms at the corners. */
+const holding = (full: boolean) => ({
+  atoms: (full ? [[-20, -15], [20, -15], [20, 15], [-20, 15]] : [[0, 0]]).map(([x, y], i) => ({ id: i + 1, x, y, r: 0.3, el: "C" })),
+  bonds: (full ? [1, 2, 3, 4] : []).map((a) => ({ id: 10 + a, a, b: (a % 4) + 1, order: 1 })),
+}) as unknown as Drawn;
+/** The room round what is shown, 48 px at 20 px to a unit, and the 1.8 round the atoms. */
+const ROUND = 48 / 20 + 1.8;
+
+type Put = (store: Store, at: { x: number; y: number }) => Promise<unknown> | void;
+const OPENED: [string, Put][] = [
+  ["a structure's", async (store, at) => putStructure(store.getState(), (await structure()).result, at, "opened")],
+  ["a drawing's", (store, at) => putOpened(store, framed, at, true)],
+];
+const DROPPED: [string, Put][] = [
+  ["a structure's", async (store, at) => putStructure(store.getState(), (await structure()).result, at, false)],
+  ["a drawing's", (store, at) => putPointed(store, framed, at, "add structure", true)],
+];
+const AMONG: [string, Put][] = [
+  ["a structure's", async (store, at) => putSeveral(store.getState, [await structure()], at, quiet)],
+  ["a drawing's", (store, at) => putSeveral(store.getState, [{ kind: "record", name: "one.doodle", drawn: framed, given: true }], at, quiet)],
+];
+
+describe("a file brought onto a page that holds something", () => {
+  /** The page holding something, `put` done at `at`, the view before and after, and the two atoms that came. */
+  async function brought(full: boolean, put: Put, at = { x: 0, y: 0 }) {
+    const { store, put: done, seen, rest } = await page();
+    await done(() => store.getState().pasteModel(holding(full)));
+    const was = seen();
+    await act(async () => void (await put(store, at)));
+    await rest();
+    return { store, was, view: seen(), atoms: store.getState().model.atoms.slice(-2) };
+  }
+
+  it.each([...OPENED, ...AMONG])("%s, opened or among several, the view full: the view goes along to it, no further than shows it with its margin, the zoom kept", async (_, put) => {
+    const { was, view, atoms } = await brought(true, put);
+    expect(was).toEqual({ x0: -20, x1: 20, y0: -15, y1: 15, zoom: 20 });
+    expect(view.zoom).toBe(20);
+    const [a, b] = atoms;
+    expect(b.x - a.x).toBeCloseTo(1.8, 6);
+    // (put above or below what is there, the nearest free space: the view's edge there 2.4 past the 1.8 round the atoms)
+    expect(Math.abs(a.y)).toBeGreaterThan(15);
+    expect(a.y > 0 ? view.y1 - a.y : a.y - view.y0).toBeCloseTo(ROUND, 3);
+    expect([view.x0, view.x1]).toEqual([-20, 20]);
+  });
+
+  it("a drawing's, its words far to the right of its atoms: all of it in the view, its margin round it", async () => {
+    const { store, view, atoms } = await brought(true, (s) => putOpened(s, drawing, { x: 0, y: 0 }, true));
+    const [words] = store.getState().captions;
+    // (wider than the view at its zoom: out, by its width - from the first atom to the words' end, by hand, half a unit off at most - and 48 px on each side)
+    const wide = words.x + HALF - atoms[0].x;
+    expect(wide).toBeGreaterThan(40);
+    expect(view.zoom).toBeCloseTo((800 - 96) / wide, 0);
+    expect(atoms[0].x - view.x0).toBeCloseTo(48 / view.zoom, 0);
+    expect(view.x1 - (words.x + HALF)).toBeCloseTo(48 / view.zoom, 0);
+    for (const y of [atoms[0].y, words.y + 20 * (1.8 / 28.8), words.y - 20 * (1.8 / 28.8)]) expect(y > view.y0 && y < view.y1).toBe(true);
+  });
+
+  it.each([...DROPPED, ...AMONG])("%s, dropped where all of it is seen: just there, the view as it was", async (_, put) => {
+    const { was, view, atoms } = await brought(false, put, { x: 8, y: 5 });
+    expect([(atoms[0].x + atoms[1].x) / 2, atoms[0].y]).toEqual([expect.closeTo(8, 6), expect.closeTo(5, 6)]);
+    expect(view).toEqual(was);
+  });
+
+  it.each([...DROPPED, ...AMONG])("%s, dropped by the view's edge, part of it past it: just there, the view along to show it whole", async (_, put) => {
+    const { view, atoms } = await brought(false, put, { x: 19, y: 0 });
+    expect(atoms[1].x).toBeCloseTo(19.9, 6);
+    expect(view.x1).toBeCloseTo(19.9 + ROUND, 3);
+    expect([view.zoom, view.y0, view.y1]).toEqual([20, -15, 15]);
+  });
+
+  it("a record of Meno's own, and a paste, by the view's edge: the view as it was", async () => {
+    const { was, view } = await brought(false, (s) => putPointed(s, framed, { x: 19, y: 0 }));
+    expect(view).toEqual(was);
   });
 });

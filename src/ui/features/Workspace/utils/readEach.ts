@@ -93,12 +93,14 @@ export function putStructure(st: EditorState, result: ProcessedFileResult, at: P
   st.appendModel(editorModelOf(shifted), importedScheme(result, dx, dy, style, place));
 }
 
-/** A drawing opened, a record's or one read from a file: in free space near `at`, never in a conversation's frame, selected, one step to undo - and one a reader gave of its file (`given`), on a page with nothing on it, seen whole, as a structure's file opened there is. */
+/** A drawing opened, a record's or one read from a file: in free space near `at`, never in a conversation's frame, selected, one step to undo - and one a reader gave of its file (`given`), seen, as a structure's file opened there is: whole on a page with nothing on it, else the view eased to it (./arrivalView). */
 export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, at: Pt, given = false): void {
   const st = store.getState();
   const whole = given && isBlankDocument(st.writing());
   const style = styleOf(st.docStyle);
-  st.pasteModel(centredAt(drawn, freeRoomFor(st, drawnFoot(centredAt(drawn, at), at, style), at, style)), "add structure");
+  const put = () => st.pasteModel(centredAt(drawn, freeRoomFor(st, drawnFoot(centredAt(drawn, at), at, style), at, style)), "add structure");
+  if (given && !whole) return putAndShown(store, put);
+  put();
   if (!whole) return;
   store.getState().requestFit();
   store.getState().keepFit();
@@ -188,7 +190,8 @@ export async function putSeveral(
       const style = styleOf(st.docStyle);
       const place = freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style, [at]);
       const put = () => st.pasteModel(centredAt(r.drawn, place), "add structure");
-      if (place === at) put();
+      // (one a reader gave of its file: shown where it was dropped too, as a structure's file is)
+      if (place === at && !r.given) put();
       else putAndShown({ getState: get }, put);
     }
     // structures' files that are no group: each in free space, one beside the other

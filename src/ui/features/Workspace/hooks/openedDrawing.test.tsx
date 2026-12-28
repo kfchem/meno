@@ -137,6 +137,18 @@ describe.each(NAMES)("%s", (name) => {
     expect([got.atoms(), got.unsaved()]).toEqual([draws ? ["N"] : [], false]);
   });
 
+  it.each([
+    ["opened with Open, or handed to Meno,", ({ events }: { events: ReturnType<typeof useStructureEvents> }) => events.openFilesAt([fileOf(name)], { x: 0, y: 0 }, undefined, { free: true })],
+    ["dropped", drop(name)],
+  ] as const)("%s onto a page with something on it: the view asked once to show it, not fitted anew", async (_, bring) => {
+    let was: [number, number] = [-1, -1];
+    const now = (st: ReturnType<ReturnType<typeof storeOf>["getState"]>): [number, number] => [st.showRequest?.n ?? 0, st.fitNonce];
+    const got = await canvas(null, (on) => ((was = now(on.store.getState())), bring(on)), true);
+    expect(now(got.st())).toEqual([was[0] + 1, was[1]]);
+    const { box } = got.st().showRequest!;
+    for (const a of got.st().model.atoms.slice(1)) expect(a.x >= box.x0 && a.x <= box.x1 && a.y >= box.y0 && a.y <= box.y1).toBe(true);
+  });
+
   it("its text pasted: one step to undo, the page changed", async () => {
     await writeClipboard([{ flavor: "text", text: FILES[name].text }]);
     const got = await canvas(null, async ({ store }) => putPointed(store, (await structureOnClipboard())!, { x: 0, y: 0 }), true);

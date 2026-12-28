@@ -4674,7 +4674,10 @@ whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`).
+with its words and arrows, however far to one side (`keepFit`). Such a file
+opened or dropped onto a page that holds something is shown as a structure's
+file is, its words, arrows and shapes in the box the view eases to; dropped
+where all of it is seen, it leaves the view.
 Quick Add and a paste put what they make where the pointer is, in view
 already (the maintainer, 2026-10-18).
 

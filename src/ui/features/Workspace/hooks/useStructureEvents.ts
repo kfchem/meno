@@ -506,7 +506,7 @@ export function useStructureEvents(
     if (read.kind === "record") {
       // (opened rather than dropped: in free space near the middle of the view, never in a conversation's frame)
       if (free) putOpened(store, read.drawn, at, read.given);
-      else putPointed(store, read.drawn, at, "add structure");
+      else putPointed(store, read.drawn, at, "add structure", read.given);
       setImportError(null);
       return true;
     }
