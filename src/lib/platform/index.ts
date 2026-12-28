@@ -5,10 +5,11 @@
  * which shell this is, nor how many there are: another is a maker beside
  * ./app and ./page, and no caller changes.
  *
- * The shell says it once, as it starts (./start, imported by main.tsx).
- * Where none did - a worker, a script, a test, the presenter's view, which
- * asks for nothing yet - it is the one with nothing in it (./none). It is asked when a thing is done, never
- * as a module loads: the shell may not have said it yet.
+ * The shell says it once, as it starts (./start, imported by main.tsx, and
+ * by presenter.tsx for the presenter's view). Where none did - a worker, a
+ * script, a test - it is the one with nothing in it (./none). It is asked
+ * when a thing is done, never as a module loads: the shell may not have said
+ * it yet.
  */
 import { none } from "./none";
 import type { Platform } from "./types";

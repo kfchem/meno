@@ -27,7 +27,7 @@ describe("what reaches the desktop shell (README.md)", () => {
       expect(shell.lines.some((l) => !l.startsWith("#"))).toBe(true);
       await expect(`${shell.lines.join("\n")}\n`).toMatchFileSnapshot(`./traces/${fileOf(name)}`);
       // the platform's own part of it: Meno's commands, none of them sent past its one way, and none of a package's own sent by name
-      const calls = through.filter((l) => !l.startsWith("listen "));
+      const calls = through.filter((l) => !/^(listen|tell) /.test(l));
       expect(calls.filter((l) => l.startsWith("plugin:"))).toEqual([]);
       const names = new Set(calls.map((l) => l.split(" ")[0]));
       expect(shell.lines.filter((l) => names.has(l.split(" ")[0]))).toEqual(calls);

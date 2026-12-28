@@ -12,7 +12,6 @@ vi.mock("troika-three-text", async (real) => ({ ...(await real<object>()), prelo
 // (a typeface of the computer's own that has no Japanese letters: Plex Sans's file, under a name Meno does not ship; its bold and italic too)
 vi.mock("@tauri-apps/api/core", async (real) => ({
   ...(await real<object>()),
-  isTauri: () => true,
   invoke: (command: string, of: { family: string; bold?: boolean; italic?: boolean }) =>
     command === "font_file" && of.family === "Own" ? held(of.bold ? "OwnBold" : of.italic ? "OwnItalic" : "Own", of.bold ? "Bold" : of.italic ? "Italic" : "Regular") : Promise.reject(new Error(command)),
 }));
@@ -58,6 +57,8 @@ beforeEach(async () => {
   vi.stubGlobal("Image", class { src = ""; decode = async () => undefined; });
   vi.spyOn(URL, "createObjectURL").mockImplementation((b) => ((b as Blob).type === "image/svg+xml" && drawn.push(b as Blob), "blob:one"));
   vi.resetModules();
+  const [{ setPlatform }, { none }, own, { desktop }] = await Promise.all([import("../../../lib/platform"), import("../../../lib/platform/none"), import("../../../lib/platform/app/typefaces"), import("../../../lib/platform/app/transport")]);
+  setPlatform({ ...none, typefaces: own.typefaces(desktop) });
   const [{ pictureItems }, { seenDrawingSvg }, { embeddableFacesReady }, { labelFont }] = await Promise.all([
     import("./picture"), import("./fileActions"), import("../../fonts/embeddableFaces"), import("../../../lib/chem/labelFonts"),
   ]);

@@ -15,12 +15,8 @@
     "src/ui/features/SettingsPanel/JobSettings.tsx": 4,
     "src/ui/features/SettingsPanel/PictureSettings.tsx": 2,
     "src/ui/features/Workspace/conversation/outside.ts": 1,
-    "src/ui/features/Workspace/pageGl/windowSeen.ts": 3,
     "src/ui/features/Workspace/utils/readFigure.ts": 2,
     "src/ui/features/Workspace/utils/workspace.ts": 2,
-    "src/ui/fonts/typefaces.ts": 3,
-    "src/ui/layouts/WindowButtons.tsx": 3,
-    "src/ui/presenter/link.ts": 2,
-    "src/ui/presenting.ts": 3
+    "src/ui/layouts/WindowButtons.tsx": 3
   }
 }

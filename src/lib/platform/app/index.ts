@@ -19,7 +19,7 @@ export const app = (shell: Transport = desktop): Platform => ({
   // (./storage)
   storage: storage(shell),
   // (./typefaces)
-  typefaces,
+  typefaces: typefaces(shell),
   // (./clipboard)
   clipboard,
   // (./drops)
@@ -29,7 +29,7 @@ export const app = (shell: Transport = desktop): Platform => ({
   // (./pdf)
   pdf: pdf(shell),
   // (./window)
-  window,
+  window: window(shell),
   // (ui/features/Workspace/fileActions, lib/io)
   files: NOT_YET,
   // (./open)
