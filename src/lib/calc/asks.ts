@@ -25,13 +25,12 @@ import { drawOrbital } from "./builtin";
 import { askKey, givenAs, givenValue, isGiven, keepGiven } from "./given";
 import { expansionOf } from "./expansion";
 import type { CalcInfo, CalcSource } from "./output";
+import { outputs, rememberOutput, sha256Of } from "./outputsHeld";
 import { isAsk, resultKey, resultsOn, type ListResult } from "./results";
 import { readerClient } from "./workers";
 
-export { askKey, givenValue };
+export { askKey, givenValue, rememberOutput, sha256Of };
 
-/** The outputs held this session, by SHA-256: each its name and text - or, held in a workspace file opened, how to read its text. */
-const outputs = new Map<string, { name: string; text?: string; kind?: string; read?: () => string | null }>();
 const underWay = new Map<string, Promise<unknown>>();
 
 /** What went wrong asking for a promise; `missing`, where it is that its output is not to be had - the chemist may find it. */
@@ -39,19 +38,6 @@ export type AskError = { error: string; missing?: true };
 
 /** Each promise asked for, by key: being worked out, given, or what went wrong. */
 export const useAsks = create<{ state: Record<string, "asking" | "given" | AskError> }>(() => ({ state: {} }));
-
-/** A text's SHA-256, of its UTF-8, in hex: what an output - or a workspace's text - is known by. */
-export async function sha256Of(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** Keeps an opened output for the session: what its promises are asked for from - its name, its kind, its SHA-256, and where it is, where Open said. */
-export async function rememberOutput(name: string, text: string, kind: string, path?: string): Promise<CalcSource> {
-  const hash = await sha256Of(text);
-  outputs.set(hash, { name, text, kind });
-  return { name, sha256: hash, kind, ...(path ? { path } : {}) };
-}
 
 /** An output held this session, its text read where it was held in a file - and taken only if it is what its SHA-256 says. */
 export async function heldOutput(hash: string): Promise<{ name: string; text: string } | undefined> {

@@ -1669,9 +1669,10 @@ the kinds the plugins here or on offer online (their catalogue entries'
   job's: they ask `lib/calc/reading.ts`, which names what reads a file or a
   SMILES for them, and which the app fills in as it starts
   (`lib/platform/startReaders.ts`, `lib/calc/readingHere.ts`). In a browser
-  page, a script or a worker nothing is filled in: a calculation's output is
-  then a file nothing reads, said in the words for one, and a structure's own
-  file is still read by Meno. What is only asked of the plugins - which are
+  page, a script or a worker nothing is filled in: Meno still reads what it
+  reads by itself - a structure's own file, a cube, a WFX file - its reading
+  loaded as the first one comes (`lib/calc/menoAlone.ts`), and a file only a
+  plugin reads is one nothing reads, said in the words for one. What is only asked of the plugins - which are
   added, listed online, where their programs are - stands apart from the code
   that finds it out (`lib/plugins/added.ts`, `listed.ts`, `whereInstalled.ts`).
   `lib/calc/reading.test.ts` reads the imports, and holds this.
