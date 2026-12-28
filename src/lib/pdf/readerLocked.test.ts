@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args), isTauri: () => true }));
 
+import { appsPdf } from "../../test/appsPdf";
 import { isLocked } from "../doc/locked";
 import { holdPdfBytes, linksOf, LOCKED_SHEET, unlockPdf } from "./reader";
 
+appsPdf();
 const sha = "e".repeat(64);
 
 describe("a PDF held that is locked with a password", () => {

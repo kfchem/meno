@@ -68,6 +68,9 @@ import type { Appended } from "../../../../lib/io/writeDocument";
 import { jobsToKeep, sendPieces } from "../workflow/keptJobs";
 import { keepsOld } from "../fileActions";
 import { savedSaid } from "./savedSaid";
+import { appsPdf } from "../../../../test/appsPdf";
+
+appsPdf();
 
 // (what a save says of this one thing alone)
 const notKeptSaid = (...a: Parameters<typeof notKeptUnsaved>) => savedSaid([notKeptUnsaved(...a)]);

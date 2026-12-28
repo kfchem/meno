@@ -16,13 +16,13 @@ export const none: Platform = {
   // (lib/ole)
   office: null,
   // (lib/pdf)
-  pdf: NOT_YET,
+  pdf: null,
   // (ui/presenting, pageGl/windowSeen)
   window: NOT_YET,
   // (ui/features/Workspace/fileActions, lib/io)
   files: NOT_YET,
   // (TextColumn, TextEditor/markdownLinks)
-  open: NOT_YET,
+  open: null,
   // (lib/log)
   log: NOT_YET,
   // (lib/plugins, lib/pyEnv, lib/runners)
