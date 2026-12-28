@@ -137,8 +137,8 @@ in a sentence (`Workspace/chem/formulasWritten.ts`: "C2H6O and H2O"). It takes t
 focus as a field does and shows it by a hairline in the highlight's blue; a key
 pressed then is the page's still. `get` gives the picture, or the structure as
 SMILES, a molfile, an SD file or an RXN file, in the words of Export and Copy as
-SMILES (`Workspace/chem/drawnText.ts`, which both call); `smiles` and `molfile`
-are the same, each a promise. What has none of a kind says why.
+SMILES (`Workspace/chem/drawnText.ts`, which both call): a promise, what writes
+it being fetched when it is asked for. What has none of a kind says why.
 
 `npm run build-web` (`vite.web.config.ts`) builds it into `dist-web/`, apart from
 the app's build: ES modules, with the typefaces beside them, each found from where

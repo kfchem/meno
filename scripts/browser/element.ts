@@ -132,7 +132,6 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   const [asAspirin, asReaction] = [await inNode(ASPIRIN), await inNode(reaction)];
   for (const kind of ["smiles", "molfile", "sdf"] as const) held(`the ${kind} it gives is Node's`, sameAs(await given("smiles", kind), asAspirin(kind)).same);
   held("a reaction's file gives it as an RXN file and as a reaction SMILES", sameAs(await given("file", "rxn"), asReaction("rxn")).same && (await given("file", "smiles")) === asReaction("smiles"));
-  held("smiles and molfile give the same as get", await page.evaluate<boolean>(`(async (el) => (await el.smiles) === (await el.get("smiles")) && (await el.molfile) === (await el.get("molfile")))(document.getElementById("smiles"))`));
   held("what is no reaction has no RXN file, and says so", (await given("smiles", "rxn")).startsWith("refused: An RXN file holds a reaction"));
   held("a picture alone has no structure to give, and says so", (await given("made", "smiles")).startsWith("refused: Only a picture is written here"));
   held("a new SMILES takes the place of the one shown", (await page.evaluate<string>(`(() => { const el = document.getElementById("smiles"); el.setAttribute("smiles", "CCO"); return el.get("svg"); })()`)) === (await made("CCO")));

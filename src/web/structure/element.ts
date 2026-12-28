@@ -31,10 +31,6 @@ export interface StructureElement extends HTMLElement {
    * shown. Refused, saying why, where it has none of that kind: an RXN file of what is no reaction.
    */
   get(kind: "svg" | DrawnTextKind): Promise<string | null>;
-  /** `get("smiles")`: a promise, since what writes it is fetched only when it is asked for. */
-  readonly smiles: Promise<string | null>;
-  /** `get("molfile")`. */
-  readonly molfile: Promise<string | null>;
 }
 
 /** What is shown; of a picture made beforehand, nothing but the picture. */
@@ -211,14 +207,6 @@ function made(): CustomElementConstructor {
 
     get ready(): Promise<void> {
       return this.#settled;
-    }
-
-    get smiles(): Promise<string | null> {
-      return this.get("smiles");
-    }
-
-    get molfile(): Promise<string | null> {
-      return this.get("molfile");
     }
 
     async get(kind: "svg" | DrawnTextKind): Promise<string | null> {
