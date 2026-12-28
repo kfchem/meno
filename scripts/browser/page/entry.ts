@@ -3,7 +3,8 @@
  * (../smoke.ts) besides: what the workspace holds and what it takes the
  * pointer to be on, read from its store; where its one bond lies on the
  * screen; and the SVG of the drawing, written by Export's own writer - whose
- * Save dialog is the desktop shell's, which a browser page does not have.
+ * Save dialog is the desktop shell's, which a browser page does not have;
+ * and what a few of Meno's parts look like in the app's page (./parts).
  */
 import "../../../src/main";
 import { _roots } from "@react-three/fiber";
@@ -13,6 +14,7 @@ import { useAppSettings } from "../../../src/lib/settings/appSettings";
 import { drawnOf, seenDrawingSvg } from "../../../src/ui/features/Workspace/fileActions";
 import type { EditorState } from "../../../src/ui/features/Workspace/store/types";
 import { orderCounts } from "../read";
+import { partsIn } from "./parts";
 
 type Store = { getState(): EditorState };
 type Fiber = { memoizedProps?: { value?: unknown }; child: Fiber | null; sibling: Fiber | null; stateNode?: { current: Fiber } };
@@ -99,6 +101,8 @@ const door = {
     if (!state) return null;
     return seenDrawingSvg(drawnOf(state), { aromaticEnabled: false, aromaticRings: {} }, styleOf(useAppSettings.getState().drawingStyle), true);
   },
+  /** A few of Meno's parts put into the app's page, and the values of each of their elements (./parts). */
+  parts: () => partsIn(document.body.appendChild(document.createElement("div"))),
 };
 export type Door = typeof door;
 Object.assign(window, { menoCheck: door });

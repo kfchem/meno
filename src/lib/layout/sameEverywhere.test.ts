@@ -17,6 +17,7 @@ const ENTRIES = [
   "lib/layout/many.ts",
   "lib/layout/around.ts",
   "lib/chem/abbreviationPlace.ts",
+  "lib/chem/labelRead.ts",
   "lib/chem/arrangement.ts",
   "lib/chem/perception/projection/chairDrawn.ts",
   // what the interface takes from src/lib besides on its way: a structure read from coordinates (3D to 2D), regularised, morphed
@@ -30,6 +31,9 @@ const INTERFACE = [
   "ui/features/Workspace/chem/drawing.ts",
   "ui/features/Workspace/chem/engineLayout.ts",
   "ui/features/Workspace/chem/identityOf.ts",
+  "ui/features/Workspace/chem/labelsWritten.ts",
+  "ui/features/Workspace/chem/relayout.ts",
+  "ui/features/Workspace/chem/smilesLaidOut.ts",
   "ui/features/Workspace/conversation/rewriteDraft.ts",
   "ui/features/Workspace/document.ts",
   "ui/features/Workspace/projections/haworth.ts",

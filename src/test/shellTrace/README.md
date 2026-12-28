@@ -37,5 +37,4 @@ npx vitest run src/test/shellTrace -u   # recorded anew
   in the machine's own zone), so a trace recorded on one machine holds on any.
 
 Not in it: what the app's window itself does at the start (`src/App.tsx`: files
-opened with Meno, updates, the menus), a file opened from a dialog, and drags
-that come through the shell.
+opened with Meno, updates, the menus), and a file opened from a dialog.

@@ -3,7 +3,7 @@ import { refAtoms } from "../../../../lib/chem/reference";
 import { isFree, type Relation } from "../../../../lib/chem/relation";
 import { levelOf, onLevel, type Levelled } from "../../../../lib/doc/level";
 import type { WorkspaceDocument } from "../document";
-import { wholesOf } from "./superposition3d";
+import { wholesOf } from "./wholesOf";
 import type { Atom, Model, Thing, ThingKind } from "../store/types";
 
 /**

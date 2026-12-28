@@ -13,7 +13,7 @@ import type { DrawnStereo } from "../../../../lib/chem/perception/stereo/from2d"
 import { readStereo } from "../../../../lib/layout/drawn";
 import type { CisTrans } from "../../../../lib/chem/perception/stereo/types";
 import { donorsOf, isShape, type Shape } from "../../../../lib/chem/perception/polyhedral";
-import { degrees, drawingOf, narrowEnd } from "../chem/drawing";
+import { degrees, drawingOf, narrowEnd } from "../../../../lib/layout/drawingOf";
 import type { Atom, Bond, Model } from "../store/types";
 import type { Reading } from "./changes";
 

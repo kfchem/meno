@@ -10,11 +10,13 @@
  * Requests wait their turn, at most a few at once, nearest first; one no
  * longer wanted before its turn is dropped.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import { isLocked, markLocked, markUnlocked } from "../doc/locked";
 import { markHad, markNotHad } from "../doc/notHad";
 import { sha256Hex } from "../binary/sha256";
 import { keptWorker } from "../work/keptWorker";
+import { platform } from "../platform";
+import type { Target } from "../platform/types";
+import { pdfHost } from "./host";
 
 /**
  * A PDF held: what it is known by, its size, and each page's width and height, in points. One locked with a password it was
@@ -42,20 +44,20 @@ const had = (h: HeldPdf): HeldPdf => {
  * refused in words (a rejection with that message). The password goes to Meno's reader and nowhere else.
  */
 export async function unlockPdf(sha256: string, password: string): Promise<HeldPdf> {
-  const held = await invoke<HeldPdf>("pdf_unlock", { sha: sha256, password });
+  const held = await pdfHost().unlock(sha256, password);
   markUnlocked(sha256);
   return held;
 }
 
-/** A PDF on the disk, held. */
-export const holdPdfPath = (path: string) => invoke<HeldPdf>("pdf_hold_path", { path }).then(had);
+/** A PDF on the disk, held. (Its path as the app's dialog gives it, and so a `Target` of the app's; one is handed in here once files are chosen through the platform.) */
+export const holdPdfPath = async (path: string) => had(await pdfHost().hold(path as unknown as Target));
 
 /** A PDF's bytes held - dropped, pasted, or kept in a workspace's file. */
-export const holdPdfBytes = (bytes: Uint8Array) => invoke<HeldPdf>("pdf_hold_bytes", bytes).then(had);
+export const holdPdfBytes = async (bytes: Uint8Array) => had(await pdfHost().holdBytes(bytes));
 
 /** A PDF held, as its bytes: what a workspace's file keeps. */
 export async function pdfBytes(sha256: string): Promise<Uint8Array> {
-  return new Uint8Array(await invoke<ArrayBuffer>("pdf_bytes", { sha: sha256 }));
+  return new Uint8Array(await pdfHost().bytes(sha256));
 }
 
 /** PDFs being held, by SHA-256: drawing one waits for it (a workspace's file opened holds its PDFs as it opens). */
@@ -71,7 +73,7 @@ type KeptPdfs = { files: { sha256: string; media: string; name?: string }[]; dat
  * held from elsewhere.
  */
 export function holdPdfsOf(file: KeptPdfs, refused: (name: string, why: string) => void = () => {}): void {
-  if (isTauri()) holdEachKept(file, holdPdfBytes, refused, holding, heldWhole);
+  if (platform().pdf) holdEachKept(file, holdPdfBytes, refused, holding, heldWhole);
 }
 
 /** Whether Meno holds the PDF known by `sha256` already, whole: what it holds, read back, is what that SHA-256 says. */
@@ -159,15 +161,14 @@ export const decoderForgotten = (): void => decoder.letGo();
 
 async function draw(ask: PartAsk): Promise<DrawnPart> {
   await holding.get(ask.sha256);
-  const buf = await invoke<ArrayBuffer>("pdf_render", {
-    sha: ask.sha256,
+  const buf = await pdfHost().draw({
+    sha256: ask.sha256,
     page: ask.page,
     scale: ask.scale,
     x: Math.round(ask.x ?? 0),
     y: Math.round(ask.y ?? 0),
     w: ask.w != null ? Math.round(ask.w) : null,
     h: ask.h != null ? Math.round(ask.h) : null,
-    packed: true,
   });
   const view = new DataView(buf);
   const w = view.getUint32(0, true);
@@ -238,15 +239,14 @@ export async function boxPicture(sha256: string, page: number, box: readonly [nu
   const inches = ((x1 - x0) / 72) * ((y1 - y0) / 72);
   const at = Math.min(dpi, Math.sqrt(MOST_BOX_PIXELS / Math.max(inches, 1e-6)));
   const scale = at / 72;
-  const buf = await invoke<ArrayBuffer>("pdf_render", {
-    sha: sha256,
+  const buf = await pdfHost().draw({
+    sha256,
     page,
     scale,
     x: Math.floor(x0 * scale),
     y: Math.floor(y0 * scale),
     w: Math.max(1, Math.ceil((x1 - x0) * scale)),
     h: Math.max(1, Math.ceil((y1 - y0) * scale)),
-    packed: true,
   });
   const head = new DataView(buf, 0, 16);
   return { png: new Uint8Array(buf, 16), width: head.getUint32(0, true), height: head.getUint32(4, true), dpi: at };
@@ -265,11 +265,12 @@ export function linksOf(sha256: string, page: number, came: () => void = () => {
   if (had && had !== "asked") return had;
   // (a PDF locked with a password has none to read until it is opened: nothing asked, nothing kept as none)
   if (isLocked(sha256)) return null;
-  if (!had && isTauri()) {
+  const pdf = platform().pdf;
+  if (!had && pdf) {
     links.set(key, "asked");
     // (once the PDF is held, if it is being held)
     void Promise.resolve(holding.get(sha256))
-      .then(() => invoke<PdfLink[]>("pdf_links", { sha: sha256, page }))
+      .then(() => pdf.links(sha256, page))
       .then((l) => {
         links.set(key, Array.isArray(l) ? l : []);
         came();

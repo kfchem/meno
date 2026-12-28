@@ -6,7 +6,8 @@
  * compounds' known configurations.
  */
 import { describe, expect, it } from "vitest";
-import { groupDepths, readStereo, sameConfiguration, unreadWhy, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
+import { groupDepths, readStereo, sameConfiguration, unreadWhy, type DrawnAtom, type DrawnBond } from "./drawn";
+import { wedgesForFlat } from "./wedgesForFlat";
 import { identity, type IdentityInput } from "../chem/identity";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { chair, haworth, newman, rad } from "./testdata/projections";

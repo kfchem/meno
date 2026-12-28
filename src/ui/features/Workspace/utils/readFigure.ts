@@ -7,8 +7,9 @@
  * apart from ./figures, which the workers' own code imports: a worker cannot
  * start another of its kind.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { isTauri } from "@tauri-apps/api/core";
 import type { Box, FigureDrawn } from "../../../../lib/figure/drawn";
+import { platform } from "../../../../lib/platform";
 import type { FigureRead } from "../../../../lib/figure/read";
 import { pictureFigure, scaledFigure } from "../../../../lib/figure/picture";
 import { fitToPicture } from "../../../../lib/figure/inkFit";
@@ -30,8 +31,9 @@ import { figureFrom, modelOf, pictureResult, type FigureResult, type Unread } fr
  * draws one - each tied to where it was drawn; or why it gave none.
  */
 export async function readBox(sha256: string, page: number, box: Box, working?: (what: string) => void, by?: "plugin"): Promise<FigureResult | Unread> {
-  if (!isTauri()) return { none: "Figures are read in the app." };
-  const drawn = await invoke<FigureDrawn>("pdf_figure", { sha: sha256, page, box });
+  const pdf = platform().pdf;
+  if (!pdf) return { none: "Figures are read in the app." };
+  const drawn = await pdf.figure(sha256, page, box);
   if (by === "plugin") return readBoxPicture(sha256, page, box);
   const read = figureFrom(drawn, sha256, page);
   // (a figure that is a picture: the picture read by Meno, traced - the PDF's letters over it read as written; where Meno reads

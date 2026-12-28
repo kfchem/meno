@@ -16,6 +16,14 @@ by the pointer on it and `2`, and undone; and aspirin is written as SVG. It
 ends with status 0 only where all of that happened and the page's console had
 no error - an exception, `console.error`, or a file not found.
 
+Then a few of Meno's parts (`page/SomeParts.tsx`) are put into that page, and
+into one that is not Meno's (`page/site.html`), which has rules of its own for
+every button and box and is longer than the window. There they are in a shadow
+root, given Meno's look (`src/App.css`) and none of the rules of the app's
+window (`src/window.css`). Every value the browser works out for each of their
+elements must be the same in both, and the wheel turned over them must scroll
+the page they are in.
+
 Each step waits for its sign on the page (the field open, holding what was
 typed and gone again, the atoms and bonds drawn, the bond taken as under the pointer), never
 for a time, so that a slow machine only takes longer. Where a sign does not

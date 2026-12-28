@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { appsPdf } from "../../test/appsPdf";
 import { LOW_DPI, MOST_WAIT_MS, NOT_ALLOWED, PAGE_CSS, PRINT_CSS, PRINT_DPI, askWindowToPrint, holdPicture, learnPrinting, paperCss, printDpi, printPdf, pageSizeCss, printTip, printed, printingKnown, releasePicture, showPageToPrinter, showToPrinter, watchPrinting, type PrintDeps, type Printing } from "./print";
 
 const invoked = vi.hoisted(() => ({ calls: [] as [string, unknown][], answers: {} as Record<string, unknown> }));
@@ -9,6 +10,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
+appsPdf();
 const A4: [number, number] = [595, 842];
 
 /** A window that draws pages as pictures of the size asked, and says what was asked of it. */

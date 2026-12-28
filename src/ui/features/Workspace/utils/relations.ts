@@ -9,7 +9,7 @@ import { hydrogenWritten, type WrittenH } from "../../../../lib/chem/labelHydrog
 import { refText, type Ref, type RefPage } from "../../../../lib/chem/reference";
 import type { PushBend } from "../../../../lib/chem/pushArrow";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
-import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { isElementSymbol } from "../../../../lib/chem/elements";
 import type { Numbers } from "../../../../utils/renumbered";
 import type { WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";

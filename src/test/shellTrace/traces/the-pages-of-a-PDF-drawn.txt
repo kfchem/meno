@@ -1,0 +1,9 @@
+# a workspace's own PDFs held as it opens, one of them not whole in its file
+pdf_hold_bytes {"bytes":4,"text":"%PDF"}
+pdf_bytes {"sha":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}
+# a page of it, and a part of a page
+pdf_render {"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","page":0,"scale":0.5,"x":0,"y":0,"w":null,"h":null,"packed":true}
+pdf_render {"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","page":1,"scale":2,"x":10,"y":21,"w":301,"h":200,"packed":true}
+# a box of a page as a picture; one lowered to the most pixels
+pdf_render {"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","page":0,"scale":4.166666666666667,"x":41,"y":83,"w":417,"h":209,"packed":true}
+pdf_render {"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","page":0,"scale":0.9788273372494403,"x":0,"y":0,"w":5825,"h":8242,"packed":true}

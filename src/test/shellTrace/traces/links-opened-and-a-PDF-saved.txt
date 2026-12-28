@@ -1,0 +1,8 @@
+# a PDF's link to a web page, and one of no kind that is opened
+plugin:opener|open_url {"url":"https://example.com/a"}
+# a text's link to a mail
+plugin:opener|open_url {"url":"mailto:someone@example.com"}
+# a PDF written to a file
+plugin:dialog|save {"options":{"title":"Save as PDF","defaultPath":"a.pdf","filters":[{"name":"PDF","extensions":["pdf"]}]}}
+pdf_bytes {"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+write_document {"bytes":4,"sha256":"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"} {"headers":{"path":"%2Fwork%2Fcopy.pdf"}}
