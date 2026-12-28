@@ -19,9 +19,10 @@ import { SolidsNotDrawn, svgSize, textSize, type SvgLetters } from "../../../lib
 import { breath } from "./utils/breath";
 import { typefacesNamed, withLetters } from "./utils/withLetters";
 import { levelParts, pictureSvg, svgOfLevels } from "../../../lib/chem/levelledPicture";
-import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
+import { withRingStars, writeMolfile, writeMolfile3d, type Atom3D } from "../../../lib/chem/molWriter";
 import { forFlatReaders } from "./chem/drawing";
-import { notInReaction, reactionArrows, reactionFileText } from "./chem/reactionFile";
+import { molfileText, rxnText, sdfText } from "./chem/drawnText";
+import { notInReaction, reactionArrows } from "./chem/reactionFile";
 import { inPoints, styleOf, type DrawingStyle } from "../../../lib/chem/style";
 import { factorFor, mmOfPx, sizedSvg, svgInPoints, widthAsked, type PictureDrawn } from "../../../lib/picture/askedWidth";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
@@ -242,10 +243,10 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
   const drawn = /\.(rxn|pdb|xyz)$/i.test(path) ? given : withLinkGroups(given, given.relations);
   const version = options.version === "V3000" ? "V3000" : "auto";
   // (of a stack of drawings, the record it shows - but in an SD file, every record: utils/stacks)
-  if (/\.rxn$/i.test(path)) return reactionFileText(seenDrawing(drawn), title, version);
+  if (/\.rxn$/i.test(path)) return rxnText(drawn, { title, version });
   if (/\.pdb$/i.test(path)) return pdbFileText(drawn.molecules3d ?? [], options, style3d);
   if (/\.xyz$/i.test(path)) return xyzFileText(drawn.molecules3d ?? [], title, options);
-  if (!/\.sdf$/i.test(path)) return writeMolfile(forFlatReaders(seenDrawing(drawn)), { title, version });
+  if (!/\.sdf$/i.test(path)) return molfileText(drawn, { title, version });
   // an SD file: the drawing, each record of a stack of drawings a record of
   // its own, titled as its file titled it, and each molecule in 3D a record of its own,
   // titled with its name - any record with no name of its own by its place in the file - in 3D - the frame it shows, where its file had it, or each of its
@@ -314,10 +315,10 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
   });
   const ofOwn = own.map((ids): Written => ({ as: (title) => writeMolfile(forFlatReaders({ ...rest, atoms: rest.atoms.filter((a) => ids.has(a.id)), bonds: rest.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }), { title, version }) + captionAmong(ids) + "$$$$\n" }));
   const all: Written[] = [
-    ...(others.atoms.length ? [{ as: (title: string) => writeSdf(forFlatReaders(others), { title, version }) }] : []),
+    ...(others.atoms.length ? [{ as: (title: string) => sdfText(others, { title, version }) }] : []),
     ...ofOwn,
     ...ofSets,
-    ...stacked.map((r): Written => ({ own: r.title, as: (title) => writeSdf(forFlatReaders(r.model), { title, version }) })),
+    ...stacked.map((r): Written => ({ own: r.title, as: (title) => sdfText(r.model, { title, version }) })),
     ...records,
   ];
   const titles = recordTitles(title, all.map((r) => r.own));
