@@ -1,0 +1,14 @@
+# a procedure, from Settings
+plugin:dialog|save {"options":{"title":"Save procedure","defaultPath":"A window.meno","filters":[{"name":"Meno workspace","extensions":["meno"]}]}}
+write_document {"bytes":792,"sha256":"8df788fa569c232ac33f35e0f29089787b9976e9d2b950170bfae60a70bc6805"} {"headers":{"path":"%2Fout%2FA%20window.meno"}}
+write_app_file {"bytes":1228,"text":"{\n  \"format\": 1,\n  \"procedures\": [\n    {\n      \"id\": \"p-k4ujaio0-i\",\n      \"name\": \"A window\",\n      \"saved\": 1577836800000,\n      \"flow\": {\n        \"sets\": [\n          {\n            \"id\": 1,\n            \"x0\": 0,\n            \"y0\": -4,\n            \"x1\": 4,\n            \"y1\": 0\n          },\n          {\n            \"id\": 2,\n            \"x0\": 10,\n            \"y0\": -2,\n            \"x1\": 14,\n            \"y1\": 0,\n            \"made\": {\n              \"step\": 4,\n              \"exit\": \"out\"\n            }\n          },\n          {\n            \"id\": 3,\n            \"x0\": 10,\n            \"y0\": -4,\n            \"x1\": 14,\n            \"y1\": -3,\n            \"made\": {\n              \"step\": 4,\n              \"exit\": \"rest\"\n            }\n          }\n        ],\n        \"steps\": [\n          {\n            \"id\": 4,\n            \"kind\": \"energy-window\",\n            \"x\": 6,\n            \"y\": 0,\n            \"by\": \"meno\",\n            \"options\": {\n              \"window\": 3\n            }\n          }\n        ],\n        \"wires\": [\n          {\n            \"id\": 5,\n            \"from\": {\n              \"set\": 1\n            },\n            \"to\": {\n              \"step\": 4,\n              \"port\": \"in\"\n            }\n          }\n        ]\n      }\n    }\n  ]\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
+# a style
+plugin:dialog|save {"options":{"title":"Export style","defaultPath":"Lab  wide.meno","filters":[{"name":"Meno style","extensions":["meno"]}]}}
+write_document {"bytes":2535,"sha256":"5ae39ae0d2ee0708b579e0f02e295e0622e86d707b4b55c0f92c46267bd9a9a8"} {"headers":{"path":"%2Fout%2FLab%20%20wide.meno"}}
+# the slides, beside the file the page was opened from
+plugin:fs|exists {"path":"talk-2.pdf"}
+plugin:dialog|save {"options":{"title":"Slides as PDF","defaultPath":"talk-2.pdf","filters":[{"name":"PDF","extensions":["pdf"]}]}}
+# said: No PDF was made: there are no slides
+# a film
+plugin:dialog|save {"options":{"title":"Save film","defaultPath":"ethane.mp4","filters":[{"name":"MP4 film","extensions":["mp4"]}]}}
+write_document {"bytes":12,"sha256":"4f0049d5f748a652f76c19e597432e2cbcc2a6b4108fb09d1846e7b25eae2df1"} {"headers":{"path":"%2Fout%2Fethane.mp4"}}

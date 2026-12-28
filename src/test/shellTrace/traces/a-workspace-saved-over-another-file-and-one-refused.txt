@@ -1,0 +1,35 @@
+# Save As, under a name with no ending
+plugin:dialog|save {"options":{"title":"Save workspace","defaultPath":"workspace.meno","filters":[{"name":"Meno workspace","extensions":["meno"]}]}}
+page_saving {"name":"ethane.meno"}
+file_now {"path":"/work/ethane.meno"}
+true_path_of {"path":"/work/ethane.meno"}
+write_document {"bytes":1768,"sha256":"124b3ec68e6b2a8147ff1f37f8d125f8061dfddca7429c5dc153cfcd16b6fa0f"} {"headers":{"path":"%2Fwork%2Fethane.meno","save":"41"}}
+true_path_of {"path":"/work/ethane.meno"}
+page_saved {"token":41}
+page_files {"paths":[],"tried":[],"told":1,"page":"k4ujaio0-i"}
+# saved at /work/ethane.meno
+# Save As, and nowhere chosen
+plugin:dialog|save {"options":{"title":"Save workspace","defaultPath":"/work/ethane.meno","filters":[{"name":"Meno workspace","extensions":["meno"]}]}}
+# saved at /work/ethane.meno
+# Save As, over a file there
+plugin:dialog|save {"options":{"title":"Save workspace","defaultPath":"/work/ethane.meno","filters":[{"name":"Meno workspace","extensions":["meno"]}]}}
+page_saving {"name":"Old.MENO"}
+file_now {"path":"/link/Old.MENO"}
+true_path_of {"path":"/link/Old.MENO"}
+write_document {"bytes":1768,"sha256":"124b3ec68e6b2a8147ff1f37f8d125f8061dfddca7429c5dc153cfcd16b6fa0f"} {"headers":{"path":"%2Flink%2FOld.MENO","save":"41"}}
+true_path_of {"path":"/link/Old.MENO"}
+page_saved {"token":41}
+# saved at /work/Old.MENO
+# Save, and Save where the write is refused
+page_saving {"name":"Old.MENO"}
+file_now {"path":"/work/Old.MENO"}
+true_path_of {"path":"/work/Old.MENO"}
+write_document {"bytes":1768,"sha256":"124b3ec68e6b2a8147ff1f37f8d125f8061dfddca7429c5dc153cfcd16b6fa0f"} {"headers":{"path":"%2Fwork%2FOld.MENO","save":"41"}}
+true_path_of {"path":"/work/Old.MENO"}
+page_saved {"token":41}
+page_saving {"name":"refused.meno"}
+file_now {"path":"/work/refused.meno"}
+true_path_of {"path":"/work/refused.meno"}
+write_document {"bytes":1768,"sha256":"124b3ec68e6b2a8147ff1f37f8d125f8061dfddca7429c5dc153cfcd16b6fa0f"} {"headers":{"path":"%2Fwork%2Frefused.meno","save":"41"}}
+page_saved {"token":41}
+# Save failed: no room

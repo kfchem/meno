@@ -5,6 +5,7 @@
  * moves. Each has every module fresh. A run is changed only on its own,
  * never together with a move.
  */
+import type { ReactElement } from "react";
 import { vi } from "vitest";
 import type { Answers, StandIn } from "./shell";
 
@@ -71,7 +72,57 @@ async function workspace() {
       await act(async () => void (await what(held.files!)));
       if (held.files!.error) throw new Error(held.files!.error);
     },
+    /** The workspace's store. */
+    store: storeOf(doc),
     gone: () => act(async () => root.unmount()),
+  };
+}
+
+/**
+ * A part of the interface made, with no document to draw it in: what each of its elements was last given is kept as it is
+ * made, and `press` calls the `onClick` of the one that says `name`. `wrap`: what it stands in (a workspace's store).
+ * Called before anything of it is loaded.
+ */
+async function partOfPage(load: () => Promise<ReactElement>) {
+  type Given = { "aria-label"?: string; onClick?: () => void; children?: unknown };
+  const made: Given[] = [];
+  vi.doMock("react/jsx-dev-runtime", async () => {
+    const real = await vi.importActual<typeof import("react/jsx-dev-runtime")>("react/jsx-dev-runtime");
+    const parts = (c: unknown): unknown => (Array.isArray(c) ? c.map(parts) : c && typeof c === "object" ? c : null);
+    // (an element of the page's own: its props kept, and only the parts in it made)
+    const jsxDEV = (type: unknown, props: Given, key: string | undefined, ...rest: [boolean, never, unknown]) =>
+      typeof type === "string" ? (made.push(props), real.jsxDEV(real.Fragment, { children: parts(props.children) } as never, key, ...rest)) : real.jsxDEV(type as never, props as never, key, ...rest);
+    return { ...real, jsxDEV };
+  });
+  const { act } = await import("react");
+  const { createRoot, extend } = await import("@react-three/fiber");
+  const { Group } = await import("three");
+  // (what is made by another package - an icon, a part that eases - stands as a part with nothing to be seen)
+  extend({ Svg: Group, Path: Group, G: Group, Div: Group, Span: Group, Button: Group } as never);
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const none = () => undefined;
+  const events = { addEventListener: none, removeEventListener: none };
+  const canvas = { style: {}, width: 10, height: 10, ...events } as unknown as HTMLCanvasElement;
+  const gl = new Proxy({ render: none, getPixelRatio: () => 1, domElement: { style: {}, ...events }, xr: { enabled: false, ...events } } as Record<string | symbol, unknown>, {
+    get: (t, k) => (k in t ? t[k] : k === "then" ? undefined : none),
+  });
+  const root = createRoot(canvas);
+  await root.configure({ gl: gl as never, size: { width: 10, height: 10, top: 0, left: 0 }, frameloop: "never" });
+  const element = await load();
+  await act(async () => root.render(element));
+  return {
+    press: async (name: string) => {
+      const one = [...made].reverse().find((g) => g.onClick && (g["aria-label"] === name || [g.children].flat().includes(name)));
+      if (!one) throw new Error(`Nothing to press says ${name}: ${made.flatMap((g) => (g.onClick ? [g["aria-label"] ?? String(g.children)] : [])).join(", ")}`);
+      await act(async () => {
+        one.onClick!();
+        await pause(20);
+      });
+    },
+    gone: async () => {
+      await act(async () => root.unmount());
+      vi.doUnmock("react/jsx-dev-runtime");
+    },
   };
 }
 
@@ -441,6 +492,191 @@ export const RUNS: Record<string, Run> = {
       step("Export as SVG");
       await page.done((f) => f.exportAs(WRITERS.svg, {}));
       await page.gone();
+    },
+  },
+  "a workspace saved over another file, and one refused": {
+    answers: {
+      "plugin:dialog|save": (() => {
+        // (a name with no ending; then nothing chosen; then a file there, reached by a link)
+        const said = ["/work/ethane", null, "/link/Old.MENO"];
+        return () => said.shift() ?? null;
+      })(),
+      true_path_of: (a: { path: string }) => (a.path === "/link/Old.MENO" ? "/work/Old.MENO" : a.path),
+      file_now: (a: { path: string }) => (a.path.includes("Old") ? { size: 9, mtime: 3 } : null),
+      page_saving: 41,
+      write_document: (_: unknown, o: { headers: { path: string } }) => (o.headers.path.includes("refused") ? Promise.reject(new Error("no room")) : { kept: null, now: { size: 1, mtime: 1 } }),
+    },
+    go: async ({ step, lines }) => {
+      const page = await workspace();
+      const now = () => void lines.push(`# saved at ${page.store.getState().savedPath}`);
+      step("Save As, under a name with no ending");
+      await page.done((f) => f.saveAs());
+      now();
+      step("Save As, and nowhere chosen");
+      await page.done((f) => f.saveAs());
+      now();
+      step("Save As, over a file there");
+      await page.done((f) => f.saveAs());
+      now();
+      step("Save, and Save where the write is refused");
+      await page.done((f) => f.save());
+      page.store.setState({ savedPath: "/work/refused.meno" });
+      lines.push(`# ${await page.done((f) => f.save()).then(() => "written", (e: Error) => e.message)}`);
+      await page.gone();
+    },
+  },
+  "each kind of file exported": {
+    answers: {
+      "plugin:dialog|save": (a: { options: { defaultPath: string } }) => a.options.defaultPath.replace(/\.[a-z]+$/, "").replace("/work/", "/out/"),
+      "plugin:fs|exists": (a: { path: string }) => /-[23]\.mol$/.test(a.path),
+      write_document: { kept: null, now: null },
+    },
+    go: async ({ step }) => {
+      const { WRITERS } = await import("../../lib/io/writers");
+      const page = await workspace();
+      page.store.setState({ openedName: "/work/ethane.mol" });
+      for (const kind of ["mol", "sdf", "rxn", "svg", "pdf"] as const) {
+        step(`Export as ${WRITERS[kind].name}, of what was opened from a file, under a name with no ending`);
+        await page.done((f) => f.exportAs(WRITERS[kind], {})).catch((e: Error) => step(`refused: ${e.message}`));
+      }
+      await page.gone();
+    },
+  },
+  "the slides, a picture, a style and a procedure written to files": {
+    answers: { "plugin:dialog|save": (a: { options: { defaultPath: string } }) => `/out/${a.options.defaultPath.replace(/\.[a-z]+$/, "")}`, write_document: { kept: null, now: null } },
+    go: async ({ step }) => {
+      step("a procedure, from Settings");
+      const settings = await partOfPage(async () => {
+        const { saveProcedure } = await import("../../ui/features/Workspace/workflow/procedures");
+        saveProcedure("A window", {
+          sets: [
+            { id: 1, x0: 0, y0: -4, x1: 4, y1: 0 },
+            { id: 2, x0: 10, y0: -2, x1: 14, y1: 0, made: { step: 4, exit: "out" } },
+            { id: 3, x0: 10, y0: -4, x1: 14, y1: -3, made: { step: 4, exit: "rest" } },
+          ],
+          steps: [{ id: 4, kind: "energy-window", x: 6, y: 0, by: "meno", options: { window: 3 } }],
+          wires: [{ id: 5, from: { set: 1 }, to: { step: 4, port: "in" } }],
+        });
+        const { default: ProcedureSettings } = await import("../../ui/features/SettingsPanel/ProcedureSettings");
+        return <ProcedureSettings />;
+      });
+      await settings.press("Save as file…");
+      await settings.gone();
+      // (the procedure itself, kept in Settings: written before the next run)
+      await pause(SAVED);
+      step("a style");
+      const { exportStyles } = await import("../../ui/features/StyleEditor/exportStyle");
+      const { styleOf } = await import("../../lib/chem/style");
+      await exportStyles({ drawing: [{ name: "Lab: wide", style: styleOf({ preset: "rsc", changes: {} }) }], molecules3d: [] });
+      step("the slides, beside the file the page was opened from");
+      const held: { make?: () => Promise<void> } = {};
+      const slides = await partOfPage(async () => {
+        const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
+        const { storeOf } = await import("../../ui/features/Workspace/store");
+        const { useSlidesPdf } = await import("../../ui/features/Workspace/presenting/useSlidesPdf");
+        const store = storeOf(createWorkspaceDocument());
+        store.getState().addBondedPair({ x: -1, y: 0 }, { x: 1, y: 0 });
+        store.setState({ openedName: "talk.pdf" });
+        function Slides() {
+          held.make = useSlidesPdf(store, (words) => step(`said: ${words}`), () => undefined);
+          return null;
+        }
+        return <Slides />;
+      });
+      await held.make!();
+      await slides.gone();
+      step("a film");
+      const { holdFilm } = await import("../../lib/picture/held");
+      const film = await holdFilm(new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 109, 112, 52, 50]));
+      const { savePictureFile } = await import("../../ui/features/Workspace/render/savePicture");
+      await savePictureFile({ name: "ethane.png", media: "video/mp4", sha256: film!.sha256 });
+    },
+  },
+  "a text of the column written to a file": {
+    answers: { "plugin:dialog|save": "/out/notes", "plugin:fs|exists": (a: { path: string }) => a.path.endsWith("-2.txt"), write_document: { kept: null, now: null } },
+    go: async ({ step }) => {
+      // (the letters of its text measured: each as wide as the next)
+      vi.stubGlobal("document", { createElement: () => ({ getContext: () => ({ measureText: (t: string) => ({ width: t.length * 7 }) }) }) });
+      vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+      // (the text itself not drawn: a field of the page's own)
+      vi.doMock("../../ui/features/TextEditor/TextBody", async (real) => ({ ...(await real<object>()), default: () => null }));
+      const column = await partOfPage(async () => {
+        const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
+        const { EditorProvider, storeOf } = await import("../../ui/features/Workspace/store");
+        const { default: TextColumn } = await import("../../ui/features/Workspace/TextColumn");
+        const doc = createWorkspaceDocument();
+        storeOf(doc).getState().addTexts([{ name: "notes.txt", text: "Dried over MgSO4.", path: "/work/notes.txt" }] as never);
+        return <EditorProvider tabId="t" document={doc}><TextColumn /></EditorProvider>;
+      });
+      step("Export, beside the file it was opened from");
+      await column.press("Export…");
+      await column.gone();
+      vi.doUnmock("../../ui/features/TextEditor/TextBody");
+    },
+  },
+  "a reaction exported in 3D": {
+    answers: { "plugin:dialog|save": (a: { options: { defaultPath: string } }) => a.options.defaultPath.replace(".sdf", ""), write_document: { kept: null, now: null } },
+    go: async ({ step }) => {
+      const map = { reactant: { atoms: [], bonds: [] }, product: { atoms: [], bonds: [] } };
+      vi.doMock("../../ui/features/Workspace/chem/atomMap", async (real) => ({ ...(await real<object>()), exportOf: () => ({ map }), mappedPairSdf: (_: unknown, name: string) => `${name}\n$$$$\n` }));
+      const page = await workspace();
+      step("of a page with no file");
+      await page.done((f) => f.exportReaction3d({ arrow: 1 }));
+      step("of a page saved");
+      page.store.setState({ savedPath: "/work/route.meno" });
+      await page.done((f) => f.exportReaction3d({ arrow: 1 }));
+      await page.gone();
+      vi.doUnmock("../../ui/features/Workspace/chem/atomMap");
+    },
+  },
+  "a folder shown": {
+    answers: { log_spot: "/logs/meno.log", job_folder: "/jobs/j" },
+    go: async ({ step }) => {
+      const settings = await partOfPage(async () => {
+        const { default: LogSettings } = await import("../../ui/features/SettingsPanel/LogSettings");
+        return <LogSettings />;
+      });
+      step("the log's");
+      await settings.press("Open log folder");
+      await settings.gone();
+      step("a step's");
+      const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
+      const { storeOf } = await import("../../ui/features/Workspace/store");
+      const doc = createWorkspaceDocument();
+      doc.edit("a step", (d) => ({ ...d, steps: [{ id: 1, does: "", ran: { jobs: ["j"] } }] }) as never);
+      await storeOf(doc).getState().showStepFiles(1);
+    },
+  },
+  "the page told of its files": {
+    answers: {
+      true_path_of: (a: { path: string }) => (a.path === "/link" ? "/work/a.meno" : Promise.reject(new Error("not there"))),
+      file_now: { size: 4, mtime: 7 },
+      page_hold_opens: ["/work/a.meno"],
+      page_came_back: { words: "Back.", files: ["/work/a.meno"], opened: "Open again." },
+      page_came_back_later: (() => {
+        const later = [null, { words: "Saved.", files: [], opened: null }];
+        return () => later.shift() ?? null;
+      })(),
+      page_saving: 41,
+    },
+    go: async ({ step, lines, tell }) => {
+      const p = await import("../../lib/pageBack");
+      const { truePath } = await import("../../lib/io/truePath");
+      const { fileNow } = await import("../../lib/jobs");
+      step("it comes up after a stop");
+      const stop = p.sayCameBack((words) => void lines.push(`# said: ${words}`));
+      await pause(5);
+      step("two files opened, one of them held back; the list told once");
+      await p.openUnlessHeld(["/work/a.meno", "/work/b.meno"], async (now) => new Set(now));
+      p.tellOpenFiles();
+      await pause(5);
+      step("a save, then what came of an older one");
+      await p.whileSaving("/work/a.meno", async () => void lines.push(`# its token: ${p.saveTokenFor("/work/a.meno")}`));
+      tell("page-came-back", null);
+      await pause(5);
+      stop();
+      step("a file's one true path, one that has none, and a file as it is now");
+      lines.push(`# ${await truePath("/link")} ${await truePath("/gone")} ${JSON.stringify(await fileNow("/work/a.meno"))}`);
     },
   },
 };

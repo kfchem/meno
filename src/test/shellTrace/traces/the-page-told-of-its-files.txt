@@ -1,0 +1,22 @@
+# it comes up after a stop
+page_came_back {}
+# said: Back.
+plugin:event|listen {"event":"page-came-back","target":{"kind":"Any"},"handler":1}
+page_came_back_later {}
+# two files opened, one of them held back; the list told once
+page_hold_opens {"paths":["/work/a.meno","/work/b.meno"]}
+page_files {"paths":[],"tried":["/work/a.meno"],"told":1,"page":"k4ujaio0-i"}
+# said: Open again.
+# a save, then what came of an older one
+page_saving {"name":"a.meno"}
+# its token: 41
+page_saved {"token":41}
+page_came_back_later {}
+# said: Saved.
+page_came_back_later {}
+plugin:event|unlisten {"event":"page-came-back","eventId":1}
+# a file's one true path, one that has none, and a file as it is now
+true_path_of {"path":"/link"}
+true_path_of {"path":"/gone"}
+file_now {"path":"/work/a.meno"}
+# /work/a.meno /gone {"size":4,"mtime":7}
