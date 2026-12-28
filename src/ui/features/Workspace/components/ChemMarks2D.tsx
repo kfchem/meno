@@ -60,7 +60,7 @@ const STEREO_ORDER = 35;
  * drawing where it stands this frame; only what a box says, while it is
  * pointed at, is HTML. A picture of the drawing has R, S, E and Z placed
  * and written as here (chem/marks `stereoPictureItems`, `stereoTextItem`,
- * 2026-10-21), never the rings.
+ * 2026-10-21), never the rings; nor has a talk the rings.
  */
 export default function ChemMarks2D({
   marks,
@@ -282,7 +282,9 @@ export default function ChemMarks2D({
     const b = model.bonds.find((x) => x.id === bond);
     return b && [b.a, b.b];
   };
-  const valenceShown = usePresence(marksDrawn(boxesOf, growing, ends), (m) => m.key);
+  // (nor any while a talk is given: they are Meno's word to the chemist - R, S, E and Z, asked for, stay: docs/PRESENTING.md)
+  const talking = useEditor((s) => s.presenting != null);
+  const valenceShown = usePresence(talking ? [] : marksDrawn(boxesOf, growing, ends), (m) => m.key);
   // (each glides to a new place rather than jump - one dragged by hand excepted, which follows the pointer - and a change of letters
   //  is one fading out as the other fades in, keyed by its letters too: utils/markGlide, the maintainer's report of 0.1.27)
   const held = useEditor((s) => s.panHold.active);
