@@ -3393,6 +3393,10 @@ As step 4 was built:
 - **Every file Meno reads itself is read in its worker**, under the
   contract: MOL, SD, RXN and XYZ files (`lib/io/structures.ts`) beside the
   cube, in the one list (`lib/calc/menoReads.ts`).
+  - The worker has no plugins: they are registered on the page alone. How
+    the programs of the plugins added write XYZ files (`xyzEnergies`,
+    `xyzSteps`) goes along with each file to read (`xyzWays`,
+    `lib/io/kinds.ts`).
   - What a structure's file holds comes back as `structures` in the
     reader's answer: the drawing, laid out, a reaction's arrow and "+"
     signs, and the molecules in 3D with their frames and energies.

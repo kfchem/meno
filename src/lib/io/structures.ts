@@ -9,7 +9,7 @@ import { buildEditorModelFromRXN, moleculesToEditorModel, readMoleculesFromText,
 import { energiesOf, waysOf } from "../../utils/xyzEnergies";
 import { MENO_XYZ_ENERGY, xyzFrameName } from "../chem/xyzWriter";
 import { SD_CAPTION, SD_CHARGE, SD_ENERGY, SD_MULTIPLICITY, speciesProblem } from "./writers";
-import { xyzEnergies, xyzSteps } from "./kinds";
+import { xyzWays, type XyzWays } from "./kinds";
 import { xyzStepsFile } from "../plugins/manifest";
 import type { Unmarked } from "../calc/output";
 import { atomsTogether, bondsByDistance, wholeXyzFrames } from "../../utils/structureParsers";
@@ -293,9 +293,10 @@ const recordProblem = (m: Molecule): string | null =>
  * models, in 3D (`pdbMolecules`) - or, where an atom's coordinates do not
  * read, none, and the first such line said; a MOL or SD file's records, each a
  * drawing or - where the file says it is 3D, or its atoms spread in depth -
- * a molecule in 3D.
+ * a molecule in 3D. An XYZ file is read by `ways`, how the programs of the
+ * plugins added write theirs.
  */
-export function readStructures(kind: StructureKind, filename: string, content: string): StructureRead {
+export function readStructures(kind: StructureKind, filename: string, content: string, ways: XyzWays = xyzWays()): StructureRead {
   const name = filename || "the file";
   if (kind === "pdb") {
     const entry = readPdb(content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"));
@@ -339,7 +340,7 @@ export function readStructures(kind: StructureKind, filename: string, content: s
     const [first, ...rest] = whole.frames;
     // (and each frame's energy, as programs write it on the comment lines)
     const comments = xyzComments(content);
-    const energies = energiesOf(comments, waysOf([MENO_XYZ_ENERGY, ...xyzEnergies()]))?.filter((_, i) => kept.has(i));
+    const energies = energiesOf(comments, waysOf([MENO_XYZ_ENERGY, ...ways.energies]))?.filter((_, i) => kept.has(i));
     // (each frame's name, its comment line less the energy read from it - a one-frame file's too, by the same rule: kept with
     // the molecule, as a longer file's frames' are, for a join and an export to keep; a molecule of one frame shows no chip for them)
     // (Meno's own `<name> frame i/n` of an unnamed frame, numbered as the frame is in its file, gives none)
@@ -366,7 +367,7 @@ export function readStructures(kind: StructureKind, filename: string, content: s
           // (a file a program writes of an optimisation's steps, as its plugin knows it - by its name, or what its
           // frames' comment lines say, renamed too: which converged it does
           // not say - its output does - so none is an entry, and that is said)
-          ...(rest.length && xyzSteps().some((d) => xyzStepsFile(filename, xyzComments(content), d)) ? { entryFrames: [], noEntryWhy: "unstated" as const } : {}),
+          ...(rest.length && ways.steps.some((d) => xyzStepsFile(filename, xyzComments(content), d)) ? { entryFrames: [], noEntryWhy: "unstated" as const } : {}),
           ...togetherIn(first),
         },
       ],
