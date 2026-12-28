@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChoiceOptions, ChoicesEasing } from "../MenuChoice";
 import { magnifyChoice } from "../menuChoices";
 import { draggedMagnification, magnificationText } from "../utils/magnified";
+import { useHost } from "../../../../lib/page/host";
 
 /** How far a press moves along the mark before it is a drag, in pixels. */
 const DRAG_PX = 3;
@@ -16,6 +17,7 @@ const DRAG_PX = 3;
  * far to the right, halving to the left - one step to undo when let go.
  */
 export default function MagnifiedMark({ k, onSet, onActive }: { k: number; onSet: (k: number, gesture?: string) => void; onActive?: (active: boolean) => void }) {
+  const host = useHost();
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState(false);
@@ -38,12 +40,12 @@ export default function MagnifiedMark({ k, onSet, onActive }: { k: number; onSet
       setOpen(false);
     };
     window.addEventListener("pointerdown", away, true);
-    window.addEventListener("keydown", key);
+    host.addEventListener("keydown", key);
     return () => {
       window.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("keydown", key);
+      host.removeEventListener("keydown", key);
     };
-  }, [open]);
+  }, [open, host]);
 
   return (
     <div

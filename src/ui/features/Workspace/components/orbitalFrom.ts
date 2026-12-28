@@ -7,6 +7,7 @@ import { orbitalCatch, orbitalTurnStops, wayToward } from "../utils/orbitalCatch
 import { DRAFT_ORBITAL, newOrbital, orbitalPageOf, orbitalPut, type OrbitalPut } from "../utils/orbitals";
 import { traceEndedBy } from "../utils/press";
 import { turnSnapped } from "../utils/selection";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -29,6 +30,7 @@ export function orbitalFrom(
   /** Where a point in the window is on the page; null off the canvas. */
   toPage: (clientX: number, clientY: number) => Pt | null,
 ): void {
+  const host = hostOf(store);
   const from = { x: press.clientX, y: press.clientY };
   const gone = (ev: PointerEvent, p: Pt) => Math.hypot(ev.clientX - p.x, ev.clientY - p.y) >= MOV_PX;
   // (led by the drag from the icon; carried with the button up; or put down, the button still held: turned from there)
@@ -112,7 +114,7 @@ export function orbitalFrom(
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("pointerdown", onDown, true);
-    window.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
   };
   const finish = (keep: boolean) => {
     stop();
@@ -183,5 +185,5 @@ export function orbitalFrom(
   };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
+  host.addEventListener("keydown", onKey, true);
 }

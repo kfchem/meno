@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { askWords, type Open } from "./chem/make3d";
 import { useInFront } from "../../layouts/inFront";
+import { useHost } from "../../../lib/page/host";
 
 /**
  * Asked before a structure is made in 3D when some of its stereo is drawn
@@ -22,6 +23,7 @@ export default function Ask3D({
   onOne: () => void;
   onCancel: () => void;
 }) {
+  const host = useHost();
   const allRef = useRef<HTMLButtonElement>(null);
   // (the keys given to All as it opens - to One where All is not offered, once: not again each time the canvas
   // round it is drawn, which took them from wherever they had been put)
@@ -37,9 +39,9 @@ export default function Ask3D({
       e.preventDefault();
       onCancel();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel, inFront]);
+    host.addEventListener("keydown", onKey);
+    return () => host.removeEventListener("keydown", onKey);
+  }, [onCancel, inFront, host]);
   const { title, said, isomers, all } = askWords(open);
   return (
     <motion.div

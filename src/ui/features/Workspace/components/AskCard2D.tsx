@@ -17,6 +17,7 @@ import { useDrawnLayout } from "./drawnLayoutContext";
 import { useLitShade } from "./litShade";
 import { POINTED_SHADE } from "./selectionShade";
 import SelectionShade2D from "./SelectionShade2D";
+import { useHost } from "../../../../lib/page/host";
 
 /** Each atom's round that takes the pick, in page px across: as wide as the round an atom is picked by (`ATOM_PICK_RADIUS_RATIO`), never under 14 screen px. */
 const PICK = { leastScreenPx: 14, onPagePx: 2 * ATOM_PICK_RADIUS_RATIO * 48 };
@@ -34,6 +35,7 @@ const NO_MODEL: Model = { atoms: [], bonds: [] };
  * structure taken away while it is asked about answers none.
  */
 export default function AskCard2D() {
+  const host = useHost();
   const asked = useEditor((s) => s.asked);
   const model = useEditor((s) => s.model);
   const store = useEditorStore();
@@ -74,9 +76,9 @@ export default function AskCard2D() {
       e.preventDefault();
       e.stopImmediatePropagation();
     };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [asked, inFront, store]);
+    host.addEventListener("keydown", onKey, true);
+    return () => host.removeEventListener("keydown", onKey, true);
+  }, [asked, inFront, store, host]);
 
   // (a press on one of its atoms, let go where it was: a click picks it)
   const pressed = useRef<{ atom: number; x: number; y: number } | null>(null);

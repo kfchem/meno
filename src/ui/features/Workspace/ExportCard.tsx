@@ -11,6 +11,7 @@ import { AS_DRAWN, namedSaid, type PictureDrawn } from "../../../lib/picture/ask
 import ExportSize from "./ExportSize";
 import { tooLarge } from "./utils/pictureTooLarge";
 import { exportCardStyle, type CardBeside } from "./components/cardBeside";
+import { useHost } from "../../../lib/page/host";
 
 /** Meno's writers that write molecules in 3D: their atoms as they are, with no hydrogens added. */
 const WRITES_3D = new Set(["sdf", "xyz", "pdb"]);
@@ -79,6 +80,7 @@ export default function ExportCard({
   onExport: (writer: Writer, values: OptionValues, molecules: number[]) => void;
   onCancel: () => void;
 }) {
+  const host = useHost();
   const remembered = useAppSettings((s) => s.options);
   const rememberOptions = useAppSettings((s) => s.rememberOptions);
   const last = remembered[EXPORT_ROLE]?.kind;
@@ -131,9 +133,9 @@ export default function ExportCard({
       e.preventDefault();
       onCancel();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel, inFront]);
+    host.addEventListener("keydown", onKey);
+    return () => host.removeEventListener("keydown", onKey);
+  }, [onCancel, inFront, host]);
 
   const go = () => {
     if (!ready) return;

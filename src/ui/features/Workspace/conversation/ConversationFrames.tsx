@@ -34,6 +34,8 @@ import { conversationTabs } from "./tabs";
 import { clickConversation, pressCard, pressTab } from "./cardPress";
 import { followPress, type Followed } from "./followPress";
 import { guidedAlone } from "../utils/guiding";
+import { useHost } from "../../../../lib/page/host";
+import { typesInto } from "../../../../lib/page/typesInto";
 
 addPageIcon(SCROLL_ICONS.earlier, (size) => <ArrowUpIcon width={size} height={size} strokeWidth={1.5} />);
 addPageIcon(SCROLL_ICONS.latest, (size) => <ArrowDownIcon width={size} height={size} strokeWidth={1.5} />);
@@ -70,6 +72,7 @@ const LEAST = { w: pagePx(FRAME_LEAST.w), h: pagePx(FRAME_LEAST.h) };
 const NO_OUTSIDE: Readonly<Record<number, Outside>> = {};
 
 export default function ConversationFrames() {
+  const host = useHost();
   const store = useEditorStore();
   const conversations = useEditor((s) => s.conversations);
   const hovered = useEditor((s) => s.hoveredConversation);
@@ -228,8 +231,7 @@ export default function ConversationFrames() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (typesInto(e.target) || (e.target as HTMLElement | null)?.tagName === "SELECT") return;
       const st = store.getState();
       const id = cardForKey(pointedNow.current, st.conversationShown, st.hoveredPdf != null);
       const at = id != null ? nowOf.current.get(id) : undefined;
@@ -238,10 +240,10 @@ export default function ConversationFrames() {
       e.preventDefault();
       scrollTo(id, to);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    host.addEventListener("keydown", onKey);
+    return () => host.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [host]);
 
   /** Where a pointer is on the page. */
   const pageOf = (e: { clientX: number; clientY: number }) => {
@@ -252,7 +254,7 @@ export default function ConversationFrames() {
   /** Where a point of the screen is on the page. */
   const toWorld = (cx: number, cy: number) => pageOf({ clientX: cx, clientY: cy });
   /** A press followed till its button comes up, or till it is lost (./followPress). */
-  const follow = (start: PagePointer, on: Followed) => followPress(start.screen, pageOf, on);
+  const follow = (start: PagePointer, on: Followed) => followPress(start.screen, pageOf, on, host);
 
   return (
     <>

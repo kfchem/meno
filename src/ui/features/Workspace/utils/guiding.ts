@@ -7,6 +7,7 @@ import { GUIDE_HOLD_PX, GUIDE_PX, guided, nearOf, sidesLike, sizedLike, widthLik
 import { arrowBoxOf, besidesBoxes, selectedBox } from "./extent";
 import { frameAlone, framesBesides, framesSelected, type FrameAlone } from "./frameAlone";
 import { wholesSelected } from "./superposition3d";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 /** The keys held at a step of a move: Alt (⌘ on a Mac) holds the guides off; Shift keeps the move across or up and down. */
@@ -139,6 +140,7 @@ function showGuides(store: EditorStore, guides: GuideMarks | null): void {
  * under the pointer with no button held goes by its `end` alone.
  */
 function guidesOfDrag(store: EditorStore, button = true): { show: (guides: GuideMarks | null) => void; end: () => void } {
+  const host = hostOf(store);
   let over = false;
   const listens = button && typeof window !== "undefined";
   const onKey = (ev: KeyboardEvent) => {
@@ -150,14 +152,14 @@ function guidesOfDrag(store: EditorStore, button = true): { show: (guides: Guide
     if (listens) {
       window.removeEventListener("pointerup", end, true);
       window.removeEventListener("pointercancel", end, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
     }
     showGuides(store, null);
   };
   if (listens) {
     window.addEventListener("pointerup", end, true);
     window.addEventListener("pointercancel", end, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
   }
   return { show: (guides) => void (over || showGuides(store, guides)), end };
 }
@@ -236,6 +238,7 @@ const SAME_PLACE = 1e-9;
  * the button comes up, or the press is lost: the guides gone.
  */
 export function guidedAlone(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, alone: Alone, put: (by: Pt, was: Pt) => void): { move: (ev: PointerEvent) => void; end: () => void } {
+  const host = hostOf(store);
   const p0 = toWorld(from.x, from.y);
   // (begun as it first moves: a click lines nothing up)
   let guide: ReturnType<typeof guideMove> | null = null;
@@ -246,8 +249,8 @@ export function guidedAlone(store: EditorStore, toWorld: (cx: number, cy: number
     if (ended) return;
     if (!guide) {
       guide = guideMove(store, toWorld, from, alone);
-      window.addEventListener("keydown", onKey, true);
-      window.addEventListener("keyup", onKey, true);
+      host.addEventListener("keydown", onKey, true);
+      host.addEventListener("keyup", onKey, true);
     }
     const q = toWorld(p.clientX, p.clientY);
     const by = guide.step(q.x - p0.x, q.y - p0.y, keys);
@@ -267,8 +270,8 @@ export function guidedAlone(store: EditorStore, toWorld: (cx: number, cy: number
     },
     end: () => {
       ended = true;
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keyup", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keyup", onKey, true);
       guide?.end();
     },
   };

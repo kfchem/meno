@@ -52,6 +52,7 @@ import { freeSelected, orbitalTurned } from "../utils/orbitals";
 import { arrowsAsLaid } from "../utils/arrowWords";
 import { editorLayoutOptions } from "../layoutOptions";
 import { styleOf } from "../../../../lib/chem/style";
+import { useHost } from "../../../../lib/page/host";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
@@ -90,6 +91,7 @@ const turningOf =
  *   stereoisomer to make is open (`asking`).
  */
 export default function Selection2D({ make3d, asking = false }: { make3d: (atoms: Iterable<number>) => unknown; asking?: boolean }) {
+  const pageHost = useHost();
   const { model, sel, boxSelect } = useEditor();
   const click = useEditor((s) => s.clickShade);
   const sel3d = useEditor((s) => s.sel3d);
@@ -156,14 +158,14 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         ev.stopPropagation();
         letGo = true;
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("keydown", onKey, true);
+        pageHost.removeEventListener("keydown", onKey, true);
         store.getState().setBoxSelect({ active: false, kind, points: [] });
         invalidate();
       };
       const onUp = (ev: PointerEvent) => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp, true);
-        window.removeEventListener("keydown", onKey, true);
+        pageHost.removeEventListener("keydown", onKey, true);
         const s = store.getState();
         s.endPanHold(ev.pointerId);
         // (let go: its release no click on nothing, which would let the selection go)
@@ -226,7 +228,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp, true);
-      window.addEventListener("keydown", onKey, true);
+      pageHost.addEventListener("keydown", onKey, true);
     };
 
     const onDown = (e: PointerEvent) => {
@@ -331,7 +333,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       host.removeEventListener("pointerdown", onDown, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, camera, store, invalidate]);
+  }, [gl, camera, store, invalidate, pageHost]);
 
   // --- turning -------------------------------------------------------------
   // (where the drawing is drawn: on its way somewhere, the handle and the
@@ -501,7 +503,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       // (the button's coming up after it puts nothing back)
       g = turnCancelled(g);
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("keydown", onKey, true);
+      pageHost.removeEventListener("keydown", onKey, true);
       selectionMoving.active = false;
       const s = store.getState();
       if (carried.length) s.dropTurnMolecules3d(gesture, Object.fromEntries(carried.map((m) => [m.id, m.turn])));
@@ -516,7 +518,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       if (drop != null) lay(drop);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
+      pageHost.removeEventListener("keydown", onKey, true);
       selectionMoving.active = false;
       const s = store.getState();
       // (what the turn has left behind settled, in its own step - a mark between two bonds left apart, a label's side: store/moveSettled)
@@ -528,7 +530,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+    pageHost.addEventListener("keydown", onKey, true);
   };
 
   /**
@@ -583,7 +585,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       frame = null;
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
+      pageHost.removeEventListener("keydown", onKey, true);
       setHeld(null);
     };
     // Escape lets it go: each turned as it was
@@ -612,7 +614,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+    pageHost.addEventListener("keydown", onKey, true);
   };
 
   // --- coming and going ------------------------------------------------------
@@ -770,11 +772,11 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const end = (ev: Event) => {
       if (ev instanceof KeyboardEvent && ev.key !== "Escape") return;
       window.removeEventListener("pointerup", end, true);
-      window.removeEventListener("keydown", end, true);
+      pageHost.removeEventListener("keydown", end, true);
       letGo();
     };
     window.addEventListener("pointerup", end, true);
-    window.addEventListener("keydown", end, true);
+    pageHost.addEventListener("keydown", end, true);
   };
 
   const lastBox = box.current.outline;

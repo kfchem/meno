@@ -79,7 +79,7 @@ export type Retired = { id: string; name: string; why: string };
  * the plugin's own program writes it - that program, so that the plugin is
  * named first for it.
  */
-export type FileKind = { id: string; name: string; extensions: string[]; marks: Mark[]; writtenBy?: string };
+export type FileKind = { id: string; name: string; extensions: string[]; marks: Mark[]; writtenBy?: string; gives?: "drawing" };
 
 /**
  * A catalogue, as it was signed: when it was issued - UTC, to the second
@@ -134,7 +134,7 @@ function quotedTablesOf(v: unknown): QuotedTableDecl[] | null {
 }
 
 /** The kinds of file an entry reads that marks tell, read strictly; null, where one is not as Meno takes it. */
-function fileKindsOf(v: unknown): FileKind[] | null {
+function fileKindsOf(v: unknown, contract: number): FileKind[] | null {
   if (v == null) return [];
   if (!Array.isArray(v)) return null;
   const out: FileKind[] = [];
@@ -149,7 +149,7 @@ function fileKindsOf(v: unknown): FileKind[] | null {
     if (!Array.isArray(extensions) || !extensions.every((e) => typeof e === "string" && EXTENSION.test(e))) return null;
     if (!marks?.length || marks.some((m) => m == null)) return null;
     if (writtenBy !== undefined && !(typeof writtenBy === "string" && PROGRAM.test(writtenBy))) return null;
-    out.push({ id, name, extensions: [...new Set(extensions as string[])], marks: marks as Mark[], ...(writtenBy ? { writtenBy } : {}) });
+    out.push({ id, name, extensions: [...new Set(extensions as string[])], marks: marks as Mark[], ...(writtenBy ? { writtenBy } : {}), ...(contract >= 2 && k?.gives === "drawing" ? { gives: "drawing" as const } : {}) });
   }
   return out;
 }
@@ -192,7 +192,7 @@ function entryOf(raw: unknown): CatalogueEntry | string {
   const reads = list(e.reads, (k) => KIND.test(k));
   if (!roles) unknown.push("a role");
   if (!kinds || !reads) unknown.push("a kind");
-  const fileKinds = fileKindsOf(e.fileKinds);
+  const fileKinds = fileKindsOf(e.fileKinds, contract);
   if (!fileKinds) unknown.push("a kind of file");
   const quotedTables = quotedTablesOf(e.quotedTables);
   if (!quotedTables) unknown.push("a table of atoms");

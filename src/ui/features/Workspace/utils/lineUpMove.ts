@@ -5,6 +5,7 @@ import { DURATION, easeOut } from "../../../theme/motion";
 import { setMovedByKeys } from "../components/buttonHeld";
 import { selectionCarried, selectionMoving } from "./dragSelection";
 import { lineUpOf, type LineUpWay } from "./lineUp";
+import { hostOf } from "../../../../lib/page/host";
 
 /** How long things take to where they are lined up, in ms: as long as the drawing takes to go anywhere. */
 export const LINE_UP_MS = DURATION.move * 1000;
@@ -35,6 +36,7 @@ export function lineUp(store: EditorStore, way: LineUpWay, then?: () => void): v
  * edits of the one step `gesture` names. `framed`: the page as it was before the step, for the frames settled after it.
  */
 export function goTogether(store: EditorStore, gesture: string, going: readonly { by: { x: number; y: number }; of: ReturnType<typeof selectionCarried> }[], framed: WorkspaceDocument, then?: () => void): void {
+  const host = hostOf(store);
   finish?.();
   const put = (e: number) => {
     const at = going.map(({ by, of }) => of.at(by.x * e, by.y * e));
@@ -59,7 +61,7 @@ export function goTogether(store: EditorStore, gesture: string, going: readonly 
   let there = false;
   const end = () => {
     window.cancelAnimationFrame(frame);
-    window.removeEventListener("keydown", end, true);
+    host.removeEventListener("keydown", end, true);
     window.removeEventListener("pointerdown", end, true);
     finish = null;
     if (!there) settle();
@@ -81,7 +83,7 @@ export function goTogether(store: EditorStore, gesture: string, going: readonly 
   };
   finish = end;
   following(true);
-  window.addEventListener("keydown", end, true);
+  host.addEventListener("keydown", end, true);
   window.addEventListener("pointerdown", end, true);
   frame = window.requestAnimationFrame(step);
 }

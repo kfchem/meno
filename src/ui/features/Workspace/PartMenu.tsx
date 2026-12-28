@@ -35,6 +35,7 @@ import type { PdfLink } from "../../../lib/pdf/reader";
 import { MENU_MARGIN, MENU_OFF } from "./menuAt";
 import { useMenuAt, type MenuAnchor } from "./useMenuAt";
 import { useIdentitiesAnswered } from "./chem/identityOff";
+import { useHost } from "../../../lib/page/host";
 
 /** `text` put on the clipboard as words (a chip's Copy). */
 const copyText = (text: string) => copying(() => writeClipboard([{ flavor: "text", text }])).catch(() => {});
@@ -896,6 +897,7 @@ export default function PartMenu({
   labelWeight?: { bold: boolean | null; set: (bold: boolean) => void };
   onClose: () => void;
 }) {
+  const host = useHost();
   const ref = useRef<HTMLDivElement>(null);
   // (the width the icons have: the menu's, less the icons' margins - read before it is painted, so that no line is seen to move)
   const [room, setRoom] = useState<number | null>(null);
@@ -947,17 +949,17 @@ export default function PartMenu({
     const onWheel = (e: WheelEvent) => {
       if (wheelClosesMenu(e.target, ref.current)) onClose();
     };
-    window.addEventListener("keydown", onKey);
+    host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("wheel", onWheel, true);
+    host.addEventListener("wheel", onWheel, true);
     // (the keys the menu's - arrows go through its items from the first - with none of them lit as it opens)
     ref.current?.focus();
     return () => {
-      window.removeEventListener("keydown", onKey);
+      host.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("wheel", onWheel, true);
+      host.removeEventListener("wheel", onWheel, true);
     };
-  }, [onClose, leaving]);
+  }, [onClose, leaving, host]);
 
   const deleteKey = MAC ? "⌫" : "Del";
   const cleanUpKey = MAC ? "⇧⌘K" : "Ctrl+Shift+K";

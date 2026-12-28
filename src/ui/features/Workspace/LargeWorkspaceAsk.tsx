@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { useInFront } from "../../layouts/inFront";
 import { jobFilesNamed, megabytes, mostSaid, noRoomWhere, type NoRoom } from "./workflow/keptJobs";
+import { useHost } from "../../../lib/page/host";
 
 /**
  * Asked before a save that takes a workspace past the size Settings says
@@ -34,6 +35,7 @@ export default function LargeWorkspaceAsk({
   onSaveAll: () => void;
   onCancel: () => void;
 }) {
+  const host = useHost();
   const firstRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     firstRef.current?.focus();
@@ -47,9 +49,9 @@ export default function LargeWorkspaceAsk({
       e.preventDefault();
       onCancel();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel, inFront]);
+    host.addEventListener("keydown", onKey);
+    return () => host.removeEventListener("keydown", onKey);
+  }, [onCancel, inFront, host]);
   const byFiles = noRoom?.most === "files";
   const { files: n = 0, more, going = 0 } = noRoom ?? {};
   return (
