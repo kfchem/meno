@@ -4,6 +4,9 @@
  * without a window, where aspirin and ethane are drawn, a bond changed, the
  * change undone and an SVG written - by keys and the pointer, as a person
  * does it, each step waiting for its sign on the page and never for a time.
+ * Then a few of Meno's parts are put into that page and into one that is not
+ * Meno's, in a root of their own: they look the same there, and the page they
+ * are in still scrolls.
  * Ends with status 0 only where all of it happened and the page's console had
  * no error; where a step did not happen, what the page holds and a picture of
  * it are left in .cache/browser-page.
@@ -19,6 +22,8 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } from "../figure/still/browser";
 import type { Door } from "./page/entry";
+import type { Values } from "./page/parts";
+import { differing } from "./read";
 import { came, errorsHeard, served, until } from "./served";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -26,13 +31,16 @@ const ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O";
 /** Where a failure is explained: the repository's checks keep this folder of a failed run. */
 const REPORT = join(ROOT, ".cache", "browser-page");
 
-/** The page built into `out`, as the app is built (vite.config.ts), with the check's entry in place of the app's. */
-async function builtPage(out: string): Promise<void> {
+/** The check's pages: the app's with a door for it, and one that is not Meno's. */
+const PAGES = ["index.html", "site.html"];
+
+/** The pages built into `out`, as the app is built (vite.config.ts), with the check's entries in place of the app's. */
+async function builtPages(out: string): Promise<void> {
   await build({
     configFile: join(ROOT, "vite.config.ts"),
     root: ROOT,
     logLevel: "error",
-    build: { outDir: out, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000, rollupOptions: { input: join(ROOT, "scripts/browser/page/index.html") } },
+    build: { outDir: out, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000, rollupOptions: { input: PAGES.map((name) => join(ROOT, "scripts/browser/page", name)) } },
   });
 }
 
@@ -84,7 +92,9 @@ async function drawn(page: Page, url: string, errors: string[]): Promise<string>
 
   const pointer = { x: 1, y: 1 };
   try {
-    return await worked(page, pointer);
+    const svg = await worked(page, pointer);
+    await alike(page, new URL("site.html", url).href, pointer);
+    return svg;
   } catch (e) {
     await explained(page, pointer, e instanceof Error ? e.message : String(e));
     throw e;
@@ -169,6 +179,24 @@ async function worked(page: Page, pointer: { x: number; y: number }): Promise<st
   return svg;
 }
 
+/** Meno's parts in the app's page, and in the page at `site`, which is not Meno's: the same to look at; and that page, scrolled by the wheel over them. */
+async function alike(page: Page, site: string, pointer: { x: number; y: number }): Promise<void> {
+  const app = await page.evaluate<Values[]>("window.menoCheck.parts()");
+  await page.send("Page.navigate", { url: site });
+  await until("the page that is not Meno's", () => page.evaluate<boolean>("!!window.menoSite"));
+  const there = await page.evaluate<Values[]>("window.menoSite.parts()");
+  const differ = differing(app, there);
+  if (differ.length) throw new Error(`Meno's parts do not look in a root of their own as they do in the app's page (${differ.length} values):\n${differ.slice(0, 20).join("\n")}`);
+
+  const over = await page.evaluate<{ x: number; y: number }>("(({ left, top }) => ({ x: left + 60, y: top + 60 }))(document.getElementById('meno').getBoundingClientRect())");
+  Object.assign(pointer, over);
+  await until("the page around Meno's parts to scroll, the wheel turned over them", async () => {
+    await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", ...over, deltaX: 0, deltaY: 120 });
+    return page.evaluate<boolean>("window.scrollY > 0");
+  });
+  console.log(`Meno's parts look the same in a page that is not Meno's: ${app.length} elements, ${app.reduce((n, e) => n + Object.keys(e.values).length, 0)} values`);
+}
+
 async function main(): Promise<number> {
   const browser = foundBrowser();
   if (!browser) {
@@ -182,7 +210,7 @@ async function main(): Promise<number> {
   let failed: string | null = null;
   try {
     rmSync(REPORT, { recursive: true, force: true });
-    await builtPage(out);
+    await builtPages(out);
     const at = await served(out);
     server = at.server;
     const svg = await withBrowserPage(browser, "about:blank", "true", (page) => drawn(page, `${at.url}scripts/browser/page/index.html`, errors), browserOptions());

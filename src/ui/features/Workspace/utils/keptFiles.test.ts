@@ -29,6 +29,9 @@ import { isNotHad } from "../../../../lib/doc/notHad";
 import { useNotices } from "../../../notices";
 import { heldFile } from "../../../../test/keptFilesHeld";
 import { savedSaid } from "./savedSaid";
+import { appsPdf } from "../../../../test/appsPdf";
+
+appsPdf();
 
 // (what a save says of this one thing alone)
 const notKeptSaid = (...a: Parameters<typeof notKeptUnsaved>) => savedSaid([notKeptUnsaved(...a)]);

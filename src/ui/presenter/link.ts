@@ -1,54 +1,35 @@
 /**
- * The way between the window a talk is given in and the presenter's view (./talk): the app's own events, from one of its windows to the
- * other; in a page in a browser, a channel of its own.
+ * The way between the window a talk is given in and the presenter's view (./talk): what one says and the other hears, by the shell's own
+ * means (lib/platform `window`) - or nothing, where it has none.
  */
-import { emitTo, isTauri, listen } from "../features/Workspace/pageGl/windowSeen";
+import { platform } from "../../lib/platform";
+import type { TalkSide } from "../../lib/platform/types";
 import type { Asked, Told } from "./talk";
-
-/** The window the presenter's view is in, by its label (src-tauri present.rs, capabilities/presenter.json). */
-export const PRESENTER = "presenter";
-const MAIN = "main";
-/** The events each way. */
-const TOLD = "talk:told";
-const ASKED = "talk:asked";
 
 /** `ready`: settled once what is sent from the other side is heard. */
 export type Link<Out> = { send: (m: Out) => void; close: () => void; ready: Promise<void> };
 
-function link<Out, In>(to: string, out: string, into: string, hear: (m: In) => void): Link<Out> {
+function link<Out, In>(as: TalkSide, to: TalkSide, hear: (m: In) => void): Link<Out> {
   let closed = false;
-  if (isTauri()) {
-    const heard = listen<In>(into, (e) => {
-      if (!closed) hear(e.payload);
-    });
-    return {
-      // (a window that is not there, or is going, hears nothing)
-      send: (m) => void (closed || emitTo(to, out, m).catch(() => undefined)),
-      close: () => {
-        closed = true;
-        void heard.then((stop) => stop()).catch(() => undefined);
-      },
-      ready: heard.then(
-        () => undefined,
-        () => undefined,
-      ),
-    };
-  }
-  if (typeof BroadcastChannel === "undefined") return { send: () => undefined, close: () => undefined, ready: Promise.resolve() };
-  const [sends, hears] = [new BroadcastChannel(out), new BroadcastChannel(into)];
-  hears.onmessage = (e: MessageEvent<In>) => hear(e.data);
+  const { say, onSaid } = platform().window;
+  const heard = onSaid?.(as, (m) => {
+    if (!closed) hear(m as In);
+  });
   return {
-    send: (m) => void (closed || sends.postMessage(m)),
+    // (a window that is not there, or is going, hears nothing)
+    send: (m) => void (closed || say?.(to, m).catch(() => undefined)),
     close: () => {
       closed = true;
-      sends.close();
-      hears.close();
+      void heard?.then((stop) => stop()).catch(() => undefined);
     },
-    ready: Promise.resolve(),
+    ready: Promise.resolve(heard).then(
+      () => undefined,
+      () => undefined,
+    ),
   };
 }
 
 /** From the talk's window to the presenter's view. */
-export const toPresenter = (hear: (a: Asked) => void): Link<Told> => link<Told, Asked>(PRESENTER, TOLD, ASKED, hear);
+export const toPresenter = (hear: (a: Asked) => void): Link<Told> => link<Told, Asked>("talk", "presenter", hear);
 /** And back. */
-export const toTalk = (hear: (t: Told) => void): Link<Asked> => link<Asked, Told>(MAIN, ASKED, TOLD, hear);
+export const toTalk = (hear: (t: Told) => void): Link<Asked> => link<Asked, Told>("presenter", "talk", hear);

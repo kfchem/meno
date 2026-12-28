@@ -42,8 +42,9 @@ export type FileRead =
  * its own; a text Meno has no reader for, held as a text; Meno's own record
  * of a structure; else a structure's file or a calculation's output, read
  * by its reader (`path`, where Open said it is) - or why it could not be.
+ * `on`: the store of the workspace it is read for (./io `processFileContent`).
  */
-export async function readOne(f: File, path?: string): Promise<FileRead> {
+export async function readOne(f: File, path?: string, on?: object): Promise<FileRead> {
   const head = await headOfFile(f, MARK_REACH);
   const kind = await kindOfFile(f.name, head);
   if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return { kind: "pdf", file: f };
@@ -57,7 +58,7 @@ export async function readOne(f: File, path?: string): Promise<FileRead> {
     return drawn ? { kind: "record", name: f.name, drawn } : { kind: "failed", name: f.name, error: new Error(`${f.name} could not be read.`) };
   }
   try {
-    return { kind: "structure", name: f.name, result: await processFileContent(f.name, text, kind, path) };
+    return { kind: "structure", name: f.name, result: await processFileContent(f.name, text, kind, path, on) };
   } catch (error) {
     return { kind: "failed", name: f.name, error };
   }

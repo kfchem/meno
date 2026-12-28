@@ -1,13 +1,12 @@
 /**
- * The system clipboard for structures, by the app's own commands
- * (src-tauri/src/clipboard.rs): the webview's clipboard reaches plain text
- * only, and a structure travels as more than that - Meno's own record of it,
- * a MOL file under the names chemistry programs look for, and pictures of
- * it that Office and other programs take.
- *
- * Outside the app (the tests, a browser) the clipboard is one of its own.
+ * The clipboard for structures, by the platform's `clipboard` and `drops`
+ * (lib/platform), in the app the system's own (src-tauri/src/clipboard.rs):
+ * the webview's clipboard reaches plain text only, and a structure travels
+ * as more than that - Meno's own record of it, a MOL file under the names
+ * chemistry programs look for, and pictures of it that Office and other
+ * programs take.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { platform } from "./platform";
 
 /**
  * A kind of data on the clipboard:
@@ -49,21 +48,11 @@ export function forTheClipboard(text: string, windows = IS_WINDOWS): string {
   return windows ? text.replace(/\r\n/g, "\n").replace(/\n/g, "\r\n") : text;
 }
 
-
-/** A kind read from the clipboard, as the app's commands give it: text, or bytes as base64. */
-type Wire = { flavor: Flavor; text?: string; base64?: string };
-
-let own: ClipItem[] = [];
-
 /** Bytes as base64, as the app's commands take them. */
 export function toBase64(bytes: Uint8Array): string {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
-}
-
-function fromBase64(b64: string): Uint8Array {
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
 let making: Promise<unknown> = Promise.resolve();
@@ -113,12 +102,7 @@ export function onCopyMade(listener: () => void): () => void {
 
 /** Puts `items` on the clipboard, in place of whatever was there. */
 export async function writeClipboard(items: ClipItem[]): Promise<void> {
-  if (!isTauri()) {
-    own = items.slice();
-    return;
-  }
-  const { listed, body } = framed(items);
-  await invoke("clipboard_write", body, { headers: { items: listed } });
+  await platform().clipboard.write(items);
 }
 
 /**
@@ -142,26 +126,17 @@ export function framed(items: ClipItem[]): { listed: string; body: Uint8Array } 
 /** The first of `flavors` the clipboard holds, if any. */
 export async function readClipboard(flavors: Flavor[]): Promise<ClipItem | null> {
   await making;
-  if (!isTauri()) {
-    for (const f of flavors) {
-      const item = own.find((i) => i.flavor === f);
-      if (item) return item;
-    }
-    return null;
-  }
-  return fromWire(await invoke<Wire | null>("clipboard_read", { flavors }));
+  return platform().clipboard.read(flavors);
 }
 
 /**
  * The files on the clipboard, copied in the Finder or Explorer, each read
- * as a file of its name - only those the clipboard holds: the app reads
- * them, the page names no path. None, where it holds none.
+ * as a file of its name - only those the clipboard holds. None, where it
+ * holds none.
  */
 export async function clipboardFiles(): Promise<File[]> {
   await making;
-  if (!isTauri()) return [];
-  const names = await invoke<string[]>("clipboard_file_names").catch(() => [] as string[]);
-  return Promise.all(names.map(async (name, index) => new File([new Uint8Array(await invoke<ArrayBuffer>("clipboard_file", { index }))], name)));
+  return (await platform().clipboard.files?.()) ?? [];
 }
 
 /**
@@ -170,11 +145,10 @@ export async function clipboardFiles(): Promise<File[]> {
  * their paths, as a workspace file opened from the system is, so that
  * saving one writes it back (src-tauri/src/clipboard.rs
  * `open_workspaces_from`): how many there were. None where Meno is not
- * told the paths - outside Tauri, or a drop on Windows.
+ * told the paths - in a browser page, or a drop on Windows.
  */
 export async function openWorkspacesFrom(from: "clipboard" | "drag"): Promise<number> {
-  if (!isTauri()) return 0;
-  return invoke<number>("open_workspaces_from", { board: from }).catch(() => 0);
+  return (await platform().drops?.openWorkspaces(from)) ?? 0;
 }
 
 /**
@@ -184,28 +158,17 @@ export async function openWorkspacesFrom(from: "clipboard" | "drag"): Promise<nu
  * took from the webview (lib/drop, src-tauri/src/drop.rs).
  */
 export async function readDrop(flavors: Flavor[]): Promise<ClipItem | null> {
-  if (!isTauri()) return null;
-  return fromWire(await invoke<Wire | null>("drag_read", { flavors }));
-}
-
-function fromWire(got: Wire | null): ClipItem | null {
-  if (!got) return null;
-  return got.base64 != null ? { flavor: got.flavor, bytes: fromBase64(got.base64) } : { flavor: got.flavor, text: got.text ?? "" };
+  return (await platform().drops?.read(flavors)) ?? null;
 }
 
 let takes: Promise<Set<Flavor> | null> | null = null;
 
 /**
- * The kinds a copy on this platform may put on the clipboard (the app says),
- * so that none is made for nothing - a Windows bitmap on a Mac. Null outside
- * the app: every kind.
+ * The kinds a copy on this platform may put on the clipboard (the platform
+ * says), so that none is made for nothing - a Windows bitmap on a Mac. Null:
+ * every kind.
  */
 export function clipboardTakes(): Promise<Set<Flavor> | null> {
-  takes ??= isTauri()
-    ? invoke<Flavor[]>("clipboard_takes").then(
-        (f) => new Set(f),
-        () => null,
-      )
-    : Promise.resolve(null);
+  takes ??= platform().clipboard.takes().then((f) => f && new Set(f));
   return takes;
 }

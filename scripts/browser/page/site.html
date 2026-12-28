@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A page that is not Meno's</title>
+    <!-- a site's own rules, written on what Meno's parts are made of: none may reach them -->
+    <style>
+      * { box-sizing: content-box; }
+      button, input, div { border: 3px dotted red; padding: 9px; color: red; }
+      svg { width: 90px; }
+    </style>
+  </head>
+  <body>
+    <p>What the site says, above.</p>
+    <section id="meno"></section>
+    <p style="height: 3000px">And below, further than the window goes.</p>
+    <script type="module" src="./site.ts"></script>
+  </body>
+</html>

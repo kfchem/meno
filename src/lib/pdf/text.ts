@@ -13,8 +13,8 @@
  * a hyphen PDFium left as it was at a line's end is a word's own, as in
  * Diels-Alder, and kept, the line's end after it read as nothing.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import { isLocked } from "../doc/locked";
+import { platform } from "../platform";
 
 /**
  * A page's letters: each one's character; its box - left, top, right,
@@ -73,8 +73,9 @@ export function textOf(sha256: string, page: number): Promise<PageText> {
   if (h && h !== "asked") return Promise.resolve(h);
   let w = waiting.get(key);
   if (!w) {
-    w = isTauri()
-      ? invoke<ArrayBuffer>("pdf_text", { sha: sha256, page }).then((buf) => {
+    const pdf = platform().pdf;
+    w = pdf
+      ? pdf.text(sha256, page).then((buf) => {
           const t = pageTextOf(buf);
           had.set(key, t);
           return t;

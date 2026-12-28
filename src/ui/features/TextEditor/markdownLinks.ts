@@ -9,7 +9,7 @@
  * text's, named; a link of any other kind gets none, as it is never
  * followed.
  */
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { platform } from "../../../lib/platform";
 import { isWebAddress } from "../../../lib/pdf/reader";
 import { BACK, NOTE } from "../../../lib/text/markdown";
 
@@ -65,5 +65,5 @@ export function followMarkdownLink(href: string, reader: { goToHeading(slug: str
   // (a footnote and the way back are places of the layout's, as headings are)
   if (inNotes(href)) reader.goToHeading(href);
   else if (slug != null) reader.goToHeading(slug);
-  else if (isWebAddress(href)) void openUrl(href.trim()).catch(() => {});
+  else if (isWebAddress(href)) void platform().open?.link(href.trim()).catch(() => {});
 }

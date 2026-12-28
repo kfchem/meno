@@ -13,6 +13,7 @@ import { renderToString } from "react-dom/server";
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(() => Promise.resolve()) }));
 
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { appsPdf } from "../../../test/appsPdf";
 import { MarkdownReader } from "./markdownReader";
 import { followMarkdownLink, headingOf, HEADING_NAMED_MOST, markdownLinkHint, markdownLinkRow } from "./markdownLinks";
 import { TextMenu } from "./TextMenuHost";
@@ -89,7 +90,7 @@ describe("a link in a Markdown text, on its right-click menu", () => {
 });
 
 describe("a Markdown text's link row chosen", () => {
-  beforeEach(() => vi.mocked(openUrl).mockClear());
+  beforeEach(() => (appsPdf(), void vi.mocked(openUrl).mockClear()));
 
   it("goes to the heading, the text moving there; opens the web's and mail's by the system; follows nothing else", () => {
     const goToHeading = vi.fn(() => true);
@@ -141,7 +142,7 @@ describe("a Markdown text's link followed", () => {
     const menu = body.indexOf("onContextMenu={");
     expect(menu).toBeGreaterThan(-1);
     expect(calls[0]).toBeGreaterThan(menu);
-    expect(body.indexOf("useTextMenu.getState().open(", menu)).toBeLessThan(calls[0]);
+    expect(body.indexOf("textMenu.getState().open(", menu)).toBeLessThan(calls[0]);
     // (nor opened by the body itself, past the row)
     expect(body).not.toMatch(/openUrl|goToHeading/);
   });

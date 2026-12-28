@@ -1,0 +1,4 @@
+listen window:seen
+window_seen {}
+present_window {"on":true}
+present_swap {}

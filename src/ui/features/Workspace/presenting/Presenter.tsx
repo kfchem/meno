@@ -561,7 +561,7 @@ export default function Presenter() {
     const finish = (r: Run, settle: boolean, last?: number) => {
       r.detach();
       // (said once the talk is over: src/ui/notices.ts)
-      if (r.presenter.missing) useNotices.getState().show({ id: "presenter's view", title: "No presenter's view", text: "The presenter's view did not open, so the notes were not shown." });
+      if (r.presenter.missing) useNotices.on(store).getState().show({ id: "presenter's view", title: "No presenter's view", text: "The presenter's view did not open, so the notes were not shown." });
       r.presenter.end();
       setTalkPresenter(store, null);
       r.link?.close();

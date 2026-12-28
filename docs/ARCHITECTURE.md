@@ -68,19 +68,50 @@ it.
   calls takes the mark off.
 - `app/`: the desktop app's, a file a part: the calls as they were, moved. Each
   of Meno's own commands goes through one `call`, each event through one
-  `listen` (`transport.ts`), handed in to the maker; what a package of the
+  `listen`, what one window says to another through one `tell`
+  (`transport.ts`), handed in to the maker; what a package of the
   shell's asks for itself stays inside this folder, by the package's own
   functions.
   `page/`: a browser page's, what a browser has of its own. `none/`: nothing at
   all, for scripts, tests and workers, and what holds until a shell has said
   which it is.
-- `start.ts`: says which it is, once, imported by `main.tsx` before anything
-  asks. The platform is asked when a thing is done, never as a module loads.
+- `start.ts`: says which it is, once, imported by `main.tsx`, and by
+  `presenter.tsx` for the presenter's view, before anything asks. The platform is asked when a thing is done, never as a module loads.
 
 Behind it so far: Settings' text (`storage`) - `settings.json` in the app's
 data folder, `meno.settings` in the browser's storage in a page, and none where
 the browser keeps nothing for the page: Settings are then the defaults, and a
 change lasts while the page is open.
+
+The typefaces of the computer's own (`typefaces`): their list and each one's
+file, in the app; none in a page. Which come with Meno, and what stands in for
+one that is not there, is `ui/fonts/typefaces.ts`'s.
+
+The window (`window`): made full screen for a talk (`fullScreen`), the talk's
+screen and the presenter's changed over (`swapScreens`), and whether it can be
+seen (`onSeen`); and what a talk's window and the presenter's view say to each
+other (`say`, `onSaid`: `ui/presenter/link.ts`). A page has its own full screen,
+or a second window where there is a second screen, a channel of the browser's
+between the two, and neither of the others.
+
+Structures in Office documents (`office`, asked by `lib/ole.ts`): the app's
+alone, and null in a page, which no document hands one.
+
+PDFs (`pdf`, asked by `lib/pdf` and by what reads a page's figures,
+`utils/readFigure` and `utils/pdfStructures`): the app's reader, and null in a
+page: `lib/pdf/host.ts` says in words that there is none, where one is needed.
+A web page or a mail a link goes to (`open.link`): the system's own browser in
+the app, a tab of the browser's in a page. The save dialog for a PDF, and a
+folder shown, are still asked of the shell by their files.
+
+The clipboard (`clipboard`) and what is dragged in from other programs
+(`drops`), both asked for by `lib/clipboard` and `lib/drop` in Meno's own
+terms, `ClipItem` and `Flavor`: in the app the system's clipboard and the
+shell's reading of a drag; in a page, and where no shell has said which it is, a
+clipboard of Meno's own that lasts while the page is open and never holds
+files, and no `drops`: only what the page's own drag events carry. Which kinds a
+copy has, how they are framed and that a paste waits for a copy being made
+(`copying`) are `lib/clipboard`'s, the same in every shell.
 
 What only shows a structure needs less: the drawing laid out and written as a
 picture (`drawingLayout`, `drawingSvg`, `exportPxPerWorld`). They are in
@@ -121,6 +152,54 @@ picture; the app's `drawingLayout.ts` hands in what lays molecules in 3D out).
 Where a page holds a molecule in 3D or a sheet of text, how much room each takes of
 the words over an arrow is said by `utils/arrowWords.ts`, which the app's pages
 take; `utils/arrowWordsLaid.ts` alone refuses such a page.
+
+### One page's own state
+
+A page of Meno (`ui/page.ts` `Page`) is what shows one corner, one menu for
+words, one set of notices. The app's window is one page, every tab in it. An
+element in a site's page is one of its own, so two of them side by side share
+nothing a person sees.
+
+- A store that belongs to a page is made by `perPage`, not by zustand's
+  `create`, and the page keeps it: made the first time that page asks for it,
+  gone with the page. So far `useNotices`, `usePageCorner`, `useTextMenu`,
+  `useProtonationMark` and `useDropSaid`. Timers and what else such a store
+  keeps to itself are made inside it, never as its module loads.
+- In React the hook gives the store of the page round it (`PageContext`; with
+  none, the app's window). Outside React the page is reached from what the code
+  acts for: `useNotices.on(doc)`, of a workspace's document or its store.
+  `EditorProvider` puts both on the page it is drawn in (`standsOn`). No
+  variable holds "the page now": two pages would fight over it.
+- `useNotices.getState()`, with no page named, is the app's window's, and is
+  for the window's own parts: `App.tsx`, `ui/network`, a file being opened in
+  a tab. In a page's own files it is a fault that `ui/page.test.ts` finds, as
+  is a `sayOfWorkspace` that names no page.
+- What is the app's stays one for all: settings, plugins, the network, updates;
+  whether a talk has the screen (`usePresentingWindow`); and what is known of
+  a file by its contents (`useLocked`, `useNotHad`, `useReadings`).
+
+### The two style sheets
+
+What the app's page is and how Meno looks are written apart:
+
+- `src/window.css` holds what is true of the app's own windows alone, whose
+  whole page is Meno's: it never scrolls, bounces nor is pinched. The entries
+  of the app's two pages (`main.tsx`, `presenter.tsx`) load it, and nothing
+  else does.
+- `src/App.css` is Meno's look: the framework, the typefaces, the theme's
+  variables and the parts' own rules. It names neither `html`, `body` nor
+  `#root` (`ui/theme/sheets.test.ts`), and what it writes on `:root` it writes
+  on `:host` too, as the framework writes its own variables and reset, so that
+  it holds in an element that keeps its inside in a shadow root as well.
+
+Two things a shadow root does not take from a sheet, whoever gives it one. A
+property registered there (`@property`, by which the framework gives a border
+its style and a shadow its layers their first values) is not registered:
+`sheetInRoot` (`ui/theme/sheetInRoot.ts`) makes the sheet for such a root, with
+those first values said by a rule. And a typeface declared there is not loaded:
+the page is given the faces itself. `npm run browser-page` puts a few of Meno's
+parts in the app's page and in such a root in a page that is not Meno's, and
+holds every value the browser works out for them to be the same.
 
 ### A structure shown in any page
 
@@ -198,6 +277,7 @@ src/
                           shellTies.json, shellAsks.json: the files that still reach the desktop shell, or ask which it is,
                           for themselves
   test/plainOnly.ts       a platform held to plain data, for its parts' tests
+  test/appsPdf.ts         the app's reader of PDFs as the platform, for tests that stand in for its commands
   test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
   web/                    what shows Meno's drawings in a page, calling Meno's modules alone (*Meno in a browser page*):
                           structure/renderStructure.ts, a structure given as text, as the app's SVG;
@@ -2194,36 +2274,36 @@ closing quits Meno once they have been asked to stop.
 | `entrance_scope` | `conversation/outside.ts` | What a conversation reaches, `frame` or `page`, changed by the person while its code waits or its pair holds: the code and the pair go on, saying it from then on; nothing is told. |
 | `entrance_answer` | `conversation/outside.ts` | The page's answer to a pair's call, `{n, ok, text, picture?}`, written to that pair's connection; dropped where the pair is gone or the call never asked. |
 | `entrance_reset` | `conversation/outside.ts` | The asking window's codes and pairs ended, as its page loads (the backend does so too as any page starts loading, and as a window closes). |
-| `pdf_hold_path`, `pdf_hold_bytes` | `lib/pdf/reader.ts` | A PDF held in Meno's cache by its SHA-256; its pages' sizes (`pdf.rs`). |
-| `pdf_bytes` | `utils/workspace.ts` | A PDF held, as its bytes, for a workspace's file. |
-| `pdf_render` | `lib/pdf/reader.ts` | A part of a page drawn by PDFium, as a PNG. |
-| `pdf_links` | `lib/pdf/reader.ts` | A page's links: where each lies, and where it goes. |
-| `pdf_text` | `lib/pdf/text.ts` | A page's letters, each with its box and whether it is set bold. |
-| `pdf_objects` | `lib/pdf/figures.ts` | What a page is made of - words, paths, pictures, shadings, forms - each with its box. |
-| `pdf_figure` | `ui/features/Workspace/utils/figures.ts` | What a figure within a box is drawn with: its paths' steps, its letters, its pictures' boxes. |
-| `pdf_figure_raw` | `ui/features/Workspace/utils/pdfStructures.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
+| `pdf_hold_path`, `pdf_hold_bytes` | `lib/platform/app/pdf.ts` | A PDF held in Meno's cache by its SHA-256; its pages' sizes (`pdf.rs`). |
+| `pdf_bytes` | `lib/platform/app/pdf.ts` | A PDF held, as its bytes, for a workspace's file. |
+| `pdf_render` | `lib/platform/app/pdf.ts` | A part of a page drawn by PDFium, as a PNG. |
+| `pdf_links` | `lib/platform/app/pdf.ts` | A page's links: where each lies, and where it goes. |
+| `pdf_text` | `lib/platform/app/pdf.ts` | A page's letters, each with its box and whether it is set bold. |
+| `pdf_objects` | `lib/platform/app/pdf.ts` | What a page is made of - words, paths, pictures, shadings, forms - each with its box. |
+| `pdf_figure` | `lib/platform/app/pdf.ts` | What a figure within a box is drawn with: its paths' steps, its letters, its pictures' boxes. |
+| `pdf_figure_raw` | `lib/platform/app/pdf.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
 | `kept_apart` | `lib/defaultApps.ts` | Whether what this Meno writes in its folders is kept in another app's, which it was started from (Windows; `apart.rs`). |
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `leave_at_once` | `lib/doc/unsavedWork.ts` | `yes`: *Leave at once* pressed as Meno closes: the documents still being written are given up as it goes, not waited for; else that was called off (`underway.rs`; docs/FILE-IO.md, *Not closed on a file being written*). |
 | `opened_kept` | `lib/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
-| `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
-| `font_file` | `ui/fonts/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
-| `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). HTML, beside the text of a table: `public.html` on a Mac, "HTML Format" on Windows, its header of byte offsets written and read by `to_html_format` and `from_html_format`; a header that says what cannot be, more than 4,000,000 bytes, and a writing not known are as no HTML. |
-| `clipboard_file_names`, `clipboard_file` | `lib/clipboard.ts` | The files copied in the Finder or Explorer: their names, in order, and one's bytes by its place - the page names no path. |
-| `drag_read` | `lib/clipboard.ts` | The first of the kinds asked for in what was just dropped - a picture or an object dragged out of Word or PowerPoint - read as the clipboard is: on a Mac the drag pasteboard, on Windows what Meno's window over the page read (`drop.rs`). |
-| `drop_catch`, `drop_release`, `drop_takes` | `lib/drop.ts` | Windows: a drag from another program, not of files, over a part of the page that takes such drags, taken from the webview by a window of Meno's laid over it (`native-drag` tells the page where it is); that window taken away once the page can read the drag; whether the page takes it where it now is. `drop_catch` says whether this platform does so - a Mac's page reads drags as they are. |
-| `ole_started_for_office`, `ole_in_use` | `lib/ole.ts` | Windows: whether Windows started this Meno for Office, and whether Office still holds any of its structures (`ole.rs`); elsewhere, no. |
-| `ole_take_pending`, `ole_update`, `ole_close` | `lib/ole.ts` | Windows: the structures Office has asked to have opened since the page last looked; one drawn afresh, given back to its document; one done with, its tab closed. |
+| `font_families` | `lib/platform/app/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
+| `font_file` | `lib/platform/app/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
+| `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/platform/app/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). HTML, beside the text of a table: `public.html` on a Mac, "HTML Format" on Windows, its header of byte offsets written and read by `to_html_format` and `from_html_format`; a header that says what cannot be, more than 4,000,000 bytes, and a writing not known are as no HTML. |
+| `clipboard_file_names`, `clipboard_file` | `lib/platform/app/clipboard.ts` | The files copied in the Finder or Explorer: their names, in order, and one's bytes by its place - the page names no path. |
+| `drag_read` | `lib/platform/app/drops.ts` | The first of the kinds asked for in what was just dropped - a picture or an object dragged out of Word or PowerPoint - read as the clipboard is: on a Mac the drag pasteboard, on Windows what Meno's window over the page read (`drop.rs`). |
+| `drop_catch`, `drop_release`, `drop_takes` | `lib/platform/app/drops.ts` | Windows: a drag from another program, not of files, over a part of the page that takes such drags, taken from the webview by a window of Meno's laid over it (`native-drag` tells the page where it is); that window taken away once the page can read the drag; whether the page takes it where it now is. `drop_catch` says whether this platform does so - a Mac's page reads drags as they are. |
+| `ole_started_for_office`, `ole_in_use` | `lib/platform/app/office.ts` | Windows: whether Windows started this Meno for Office, and whether Office still holds any of its structures (`ole.rs`); elsewhere, no. |
+| `ole_take_pending`, `ole_update`, `ole_close` | `lib/platform/app/office.ts` | Windows: the structures Office has asked to have opened since the page last looked; one drawn afresh, given back to its document; one done with, its tab closed. |
 | `net_state` | `lib/net/network.ts` | Offline or not, what is allowed, tasks under way, recent connections. |
 | `net_set_offline`, `net_grant`, `net_revoke` | `lib/net/network.ts` | Offline mode; a purpose's leave to use the network, given or withdrawn. |
 | `net_note_blocked` | `lib/net/network.ts` | Records a connection the window was kept from making. |
 | `ccd_components` | `lib/net/components.ts` | Chemical components by id: those kept, and - asked to - the rest fetched from the wwPDB under the purpose `ccd` and kept, else listed as missing (`ccd.rs`). |
-| `present_window` | `ui/presenting.ts` | The window made to cover its screen for a talk, or back; whether that changed it, how far down from the top a slide keeps clear of, and whether the presenter has a view on another screen (`present.rs`). |
-| `present_swap` | `ui/presenting.ts` | The talk's window and the presenter's view each put on the other's screen, and so again the next time these screens are there (`present.rs`, `screens.rs`). |
+| `present_window` | `lib/platform/app/window.ts` | The window made to cover its screen for a talk, or back; whether that changed it, how far down from the top a slide keeps clear of, and whether the presenter has a view on another screen (`present.rs`). |
+| `present_swap` | `lib/platform/app/window.ts` | The talk's window and the presenter's view each put on the other's screen, and so again the next time these screens are there (`present.rs`, `screens.rs`). |
 | `opened_files` | `lib/openedFiles.ts` | The workspace files opened from outside Meno that the page has not taken yet, taken (`opened.rs`; `opened-files` as one comes). |
 | `update_state`, `update_check`, `update_restart_check`, `update_restart` | `lib/update.ts` | Where keeping Meno up to date is; a look (and download) through the proxy; whether a restart into the update downloaded may be asked for (not while jobs wait or run that installing would stop); that restart, once the window is left for good - Meno quits, the update installed as it does, and is started again. |
-| `window_seen` | `ui/features/Workspace/pageGl/windowSeen.ts` | Whether the main window can be seen now - not where its own state says it is minimised or hidden (`windowseen.rs`; `window:seen` as it changes): the page's running marks ask no frames while it cannot. |
+| `window_seen` | `lib/platform/app/window.ts` | Whether the main window can be seen now - not where its own state says it is minimised or hidden (`windowseen.rs`; `window:seen` as it changes): the page's running marks ask no frames while it cannot. |
 | `job_start` | `lib/jobs.ts` | A job's folder made, its input written, its runner started; returns its id. |
 | `program_where` | `lib/plugins/installed.ts` | Where a plugin's program installed separately is, as a job would take it - where the chemist located it (that alone, `exact`, for one just picked), where the system finds programs, or where it is usually installed - with its version and, where it is too old for Meno, why; none, where it is found nowhere. |
 | `job_state`, `jobs_list` | `lib/jobs.ts` | A job's record, or every job's - *gone* where its runner went without saying how it ended. |

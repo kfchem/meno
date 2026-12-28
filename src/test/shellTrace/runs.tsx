@@ -5,6 +5,7 @@
  * moves. Each has every module fresh. A run is changed only on its own,
  * never together with a move.
  */
+import { vi } from "vitest";
 import type { Answers, StandIn } from "./shell";
 
 export type Run = { answers?: Answers; go: (shell: StandIn) => Promise<void> };
@@ -15,6 +16,23 @@ const SAVED = 600;
 const SHA = "a".repeat(64);
 /** What is held of a PDF of one sheet. */
 const HELD = { sha256: SHA, size: 12, pages: [[595, 842]] };
+/** A part of a page as the reader draws it: one pixel, packed, its picture four bytes. */
+function drawnPart(): ArrayBuffer {
+  const out = new DataView(new ArrayBuffer(20));
+  [1, 1, 0, 1, 0x474e5089].forEach((v, i) => out.setUint32(i * 4, v, true));
+  return out.buffer;
+}
+/** A chain of bonds across a page, as wide as its words. */
+const CHAIN = Array.from({ length: 40 }, (_, i) => [60 + i * 12.47, 260 + (i % 2 ? 7.2 : 0)]);
+const FIGURE = { paths: [{ fill: null, stroke: "#000000ff", width: 0.6, d: CHAIN.map(([x, y], i) => [i ? "L" : "M", x, y]) }], letters: [], pictures: [] };
+const PICTURE = { paths: [], letters: [], pictures: [[10, 20, 110, 70]] };
+/** What that page is made of, 20 bytes a thing: three lines of words, and the chain. */
+function pageThings(): ArrayBuffer {
+  const things = [...[50, 62, 74].map((y) => [1, 60, y, 530, y + 9]), [2, 60, 260, 60 + 39 * 12.47, 267.2]];
+  const out = new DataView(new ArrayBuffer(things.length * 20));
+  things.forEach(([kind, ...box], i) => (out.setUint32(i * 20, kind, true), box.forEach((v, k) => out.setFloat32(i * 20 + 4 + k * 4, v, true))));
+  return out.buffer;
+}
 
 async function started(): Promise<void> {
   const { installLog } = await import("../../lib/log");
@@ -52,6 +70,55 @@ async function workspace() {
     done: async (what: (files: ReturnType<typeof useFileActions>) => Promise<unknown>) => {
       await act(async () => void (await what(held.files!)));
       if (held.files!.error) throw new Error(held.files!.error);
+    },
+    gone: () => act(async () => root.unmount()),
+  };
+}
+
+/** A part of the page that takes drops of anything (lib/drop), what is dropped on it read at once, and the page's own drag events told to it by name; `off` is a place beside it. */
+async function dropZone(lines: string[]) {
+  const { act } = await import("react");
+  const { createRoot } = await import("@react-three/fiber");
+  const { useDropZone } = await import("../../lib/drop");
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const off = { parentElement: null };
+  const zone = { parentElement: null, getBoundingClientRect: () => ({ x: 10, y: 20, width: 300, height: 200 }) } as unknown as Element;
+  const heard: [string, (e: unknown) => void][] = [];
+  vi.stubGlobal("document", {
+    addEventListener: (name: string, l: (e: unknown) => void) => void heard.push([name, l]),
+    removeEventListener: () => undefined,
+    // (the zone is all that is right of 10)
+    elementFromPoint: (x: number) => (x >= 10 ? zone : off),
+  });
+  const ref = { current: zone };
+  const said = (what: string) => void lines.push(`# the zone: ${what}`);
+  function Zone() {
+    useDropZone(ref, {
+      takes: () => true,
+      enter: () => said("a drag over it"),
+      leave: () => said("gone off it"),
+      drop: (d) => {
+        said(`dropped at ${d.x}, ${d.y}, ${d.files.length} files`);
+        void d.read(["meno", "png"]);
+      },
+    });
+    return null;
+  }
+  const none = () => undefined;
+  const events = { addEventListener: none, removeEventListener: none };
+  const canvas = { style: {}, width: 10, height: 10, ...events } as unknown as HTMLCanvasElement;
+  const gl = new Proxy({ render: none, getPixelRatio: () => 1, domElement: { style: {}, ...events }, xr: { enabled: false, ...events } } as Record<string | symbol, unknown>, {
+    get: (t, k) => (k in t ? t[k] : k === "then" ? undefined : none),
+  });
+  const root = createRoot(canvas);
+  await root.configure({ gl: gl as never, size: { width: 10, height: 10, top: 0, left: 0 }, frameloop: "never" });
+  await act(async () => root.render(<Zone />));
+  return {
+    /** The page's own event `name`, of a drag that carries `types`. */
+    event: async (name: string, types: string[]) => {
+      const e = { target: zone, relatedTarget: null, clientX: 30, clientY: 40, defaultPrevented: false, preventDefault: none, dataTransfer: { types, files: types.includes("Files") ? [new File(["CCO"], "a.smi")] : [], dropEffect: "none" } };
+      for (const [n, l] of heard) if (n === name) l(e);
+      await pause(0);
     },
     gone: () => act(async () => root.unmount()),
   };
@@ -107,6 +174,27 @@ export const RUNS: Record<string, Run> = {
       await cutRead("Georgia", { bold: true });
     },
   },
+  "typefaces, those the computer has not": {
+    answers: {
+      font_families: () => Promise.reject(new Error("not listed")),
+      font_file: (of: { family: string; bold?: boolean }) => (of.family === "Liberation Sans" && !of.bold ? new ArrayBuffer(4) : Promise.reject(new Error("no such face"))),
+    },
+    go: async ({ step, lines }) => {
+      const { cutRead, systemTypefaces, typefaceRead, useLabelFonts } = await import("../../ui/fonts/typefaces");
+      const how = (name: string) => void lines.push(`# ${name}: ${useLabelFonts.getState().state[name]}`);
+      step("a list that is refused");
+      lines.push(`# listed: ${(await systemTypefaces()).length}`);
+      step("one there is nothing like");
+      await typefaceRead("Some Sans");
+      how("Some Sans");
+      step("one with others drawn to its widths, and its bold and italic, asked for by the name it was found under");
+      await typefaceRead("Arial");
+      // (its file here is no font: taken as one that was read, as a cut is asked for only then)
+      useLabelFonts.setState((s) => ({ state: { ...s.state, Arial: "ready" } }));
+      await cutRead("Arial", { bold: true, italic: true });
+      how("Arial|bolditalic");
+    },
+  },
   clipboard: {
     answers: { clipboard_takes: ["meno", "text", "png"], clipboard_read: { flavor: "text", text: "CCO" }, clipboard_file_names: ["a.mol", "b.png"], clipboard_file: new ArrayBuffer(3), open_workspaces_from: 1, drag_read: null },
     go: async ({ step }) => {
@@ -121,6 +209,48 @@ export const RUNS: Record<string, Run> = {
       step("a drop");
       await c.openWorkspacesFrom("drag");
       await c.readDrop(["meno", "png"]);
+    },
+  },
+  "a drag caught by the shell": {
+    answers: { drop_catch: true, drag_read: null },
+    go: async ({ step, tell, lines }) => {
+      const page = await dropZone(lines);
+      step("files come over the page and are dropped: the page's own");
+      await page.event("dragenter", ["Files"]);
+      await page.event("dragover", ["Files"]);
+      await page.event("drop", ["Files"]);
+      step("a drag the page cannot read comes over: caught, once");
+      await page.event("dragenter", []);
+      await page.event("dragover", []);
+      await page.event("dragover", []);
+      step("the shell tells where it goes: over the zone, off it, over it again, and dropped");
+      for (const [phase, x] of [["enter", 30], ["over", 31], ["over", 5], ["over", 6], ["over", 32], ["drop", 33]] as const) {
+        tell("native-drag", { phase, x, y: 40 });
+        await pause(0);
+      }
+      step("another, that leaves");
+      await page.event("dragenter", []);
+      tell("native-drag", { phase: "enter", x: 30, y: 40 });
+      tell("native-drag", { phase: "leave", x: 0, y: 0 });
+      await pause(0);
+      step("another, dropped on the page itself all the same: let go");
+      await page.event("dragenter", []);
+      await page.event("drop", []);
+      await page.gone();
+    },
+  },
+  "a drag the shell does not catch": {
+    answers: { drop_catch: false, drag_read: null },
+    go: async ({ step, lines }) => {
+      const page = await dropZone(lines);
+      step("a drag comes over: asked once, and dropped on the page");
+      await page.event("dragenter", []);
+      await page.event("dragover", []);
+      await page.event("drop", []);
+      step("the next: not asked again");
+      await page.event("dragenter", []);
+      await page.event("drop", []);
+      await page.gone();
     },
   },
   office: {
@@ -170,6 +300,62 @@ export const RUNS: Record<string, Run> = {
       await print.askWindowToPrint([595, 842]);
     },
   },
+  "the pages of a PDF drawn": {
+    answers: { pdf_hold_bytes: HELD, pdf_bytes: new ArrayBuffer(4), pdf_render: () => drawnPart() },
+    go: async ({ step }) => {
+      vi.stubGlobal("createImageBitmap", async () => ({ close: () => undefined }));
+      const { boxPicture, drawPart, holdPdfsOf } = await import("../../lib/pdf/reader");
+      step("a workspace's own PDFs held as it opens, one of them not whole in its file");
+      const [whole, not] = ["b".repeat(64), "c".repeat(64)];
+      const refused: string[] = [];
+      holdPdfsOf({ files: [{ sha256: whole, media: "application/pdf" }, { sha256: not, media: "application/pdf", name: "b.pdf" }], data: (sha) => (sha === whole ? new Uint8Array([37, 80, 68, 70]) : null) }, (name) => refused.push(name));
+      step("a page of it, and a part of a page");
+      await drawPart({ sha256: whole, page: 0, scale: 0.5 });
+      await drawPart({ sha256: whole, page: 1, scale: 2, x: 10.4, y: 20.6, w: 300.5, h: 200 });
+      step("a box of a page as a picture; one lowered to the most pixels");
+      const shot = await boxPicture(SHA, 0, [10, 20, 110, 70], 300);
+      if (shot.png.length !== 4 || shot.width !== 1) throw new Error("The picture was not read");
+      await boxPicture(SHA, 0, [0, 0, 5950, 8420], 600);
+      if (refused.join() !== "b.pdf") throw new Error(`Refused: ${refused}`);
+    },
+  },
+  "the figures of a PDF read": {
+    answers: { pdf_render: () => drawnPart(), pdf_text: new ArrayBuffer(0), pdf_objects: () => pageThings(), pdf_figure: FIGURE, pdf_figure_raw: (a: { page: number }) => new TextEncoder().encode(JSON.stringify(a.page === 2 ? PICTURE : FIGURE)).buffer },
+    go: async ({ step }) => {
+      const { readBox } = await import("../../ui/features/Workspace/utils/readFigure");
+      const { figuresOn } = await import("../../lib/pdf/figures");
+      const { figureStructuresHad, figureStructuresOn, pdfPageLabels } = await import("../../ui/features/Workspace/utils/pdfStructures");
+      step("a box read as a structure");
+      await readBox(SHA, 0, [10, 20, 110, 70]);
+      step("a figure the pointer comes to");
+      await figuresOn(SHA, 0);
+      await new Promise<void>((came) => void figureStructuresHad(SHA, 0, [[10, 20, 110, 70]], 0, came));
+      step("a page read for its compounds' numbers, a drawing as wide as the page on it");
+      await pdfPageLabels(SHA)(1);
+      step("a figure that is a picture: drawn, and read again with it");
+      await figuresOn(SHA, 2);
+      await figureStructuresOn(SHA, 2, [[10, 20, 110, 70]], 0);
+    },
+  },
+  "links opened and a PDF saved": {
+    answers: { "plugin:dialog|save": "/work/copy", pdf_bytes: new ArrayBuffer(4), true_path_of: (a: { path: string }) => a.path, write_document: { kept: null, now: { size: 4, mtime: 1 } } },
+    go: async ({ step }) => {
+      const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
+      const { storeOf } = await import("../../ui/features/Workspace/store");
+      const { followLink } = await import("../../ui/features/Workspace/components/pdfColumnReader");
+      const { followMarkdownLink } = await import("../../ui/features/TextEditor/markdownLinks");
+      const { savePdfFile } = await import("../../ui/features/Workspace/pdfMake");
+      const store = storeOf(createWorkspaceDocument());
+      step("a PDF's link to a web page, and one of no kind that is opened");
+      followLink(store, { id: 1, page: 0 }, { rect: [0, 0, 1, 1], uri: " https://example.com/a " });
+      followLink(store, { id: 1, page: 0 }, { rect: [0, 0, 1, 1], uri: "file:///etc/passwd" });
+      step("a text's link to a mail");
+      followMarkdownLink("mailto:someone@example.com", { goToHeading: () => false });
+      await pause(0);
+      step("a PDF written to a file");
+      await savePdfFile({ name: "a.pdf", sha256: SHA });
+    },
+  },
   "the window": {
     answers: { present_window: { made: true, top: 0, presenter: false }, present_swap: { made: true, top: 0, presenter: true }, window_seen: true },
     go: async ({ step, tell }) => {
@@ -183,6 +369,59 @@ export const RUNS: Record<string, Run> = {
       await p.windowFullScreen(true);
       await p.screensSwapped();
       await p.windowFullScreen(false);
+    },
+  },
+  "a talk with a view for the presenter on another screen": {
+    answers: { present_window: { made: true, top: 32, presenter: true }, present_swap: { made: true, top: 0, presenter: true } },
+    go: async ({ step, tell, lines }) => {
+      const p = await import("../../ui/presenting");
+      const { toPresenter } = await import("../../ui/presenter/link");
+      const say = (what: string, now: unknown) => void lines.push(`# ${what} ${JSON.stringify(now)}`);
+      step("begun, as the talk begins it (Workspace/presenting/Presenter): the title bar out of the way, the window over the screen, the other window heard");
+      p.setPresentingWindow(true);
+      say("given", await p.windowFullScreen(true));
+      const link = toPresenter((a) => say("asked", a));
+      await link.ready;
+      step("told where the talk is, and asked to go on");
+      link.send({ is: "image", talk: "t", name: "held:1", url: "data:," });
+      tell("talk:asked", { is: "here" });
+      tell("talk:asked", { is: "act", talk: "t", n: 1, act: { go: "next" } });
+      step("the screens changed over");
+      say("given", await p.screensSwapped());
+      step("ended: nothing said or heard after");
+      link.close();
+      link.send({ is: "image", talk: "t", name: "held:2", url: "data:," });
+      tell("talk:asked", { is: "here" });
+      p.setPresentingWindow(false);
+      await p.windowFullScreen(false);
+      await pause(0);
+    },
+  },
+  "the view for the presenter, in its own window": {
+    go: async ({ step, tell, lines }) => {
+      const { toTalk } = await import("../../ui/presenter/link");
+      const link = toTalk((t) => void lines.push(`# told ${JSON.stringify(t)}`));
+      await link.ready;
+      link.send({ is: "here" });
+      tell("talk:told", { is: "image", talk: "t", name: "held:1", url: "data:," });
+      step("closed");
+      link.close();
+      await pause(0);
+    },
+  },
+  "the window, where nothing is to be had of it": {
+    answers: {
+      present_window: () => Promise.reject(new Error("no screen")),
+      present_swap: () => Promise.reject(new Error("no two")),
+      window_seen: () => Promise.reject(new Error("not known")),
+    },
+    go: async ({ step, lines }) => {
+      const { hearWindowSeen } = await import("../../ui/features/Workspace/pageGl/windowSeen");
+      const p = await import("../../ui/presenting");
+      vi.spyOn(console, "warn").mockImplementation((what: string) => void lines.push(`# said: ${what}`));
+      await hearWindowSeen();
+      step("a talk given in the window as it is");
+      lines.push(`# ${JSON.stringify([await p.windowFullScreen(true), await p.screensSwapped()])}`);
     },
   },
   "a workspace saved and exported": {

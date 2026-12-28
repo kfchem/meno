@@ -236,10 +236,10 @@ export function useClipboardActions(
       }
       // (a picture for other programs that lacks some of what was copied: said, as of a file exported - the copy itself has it, for Meno)
       const lacks = pictures.length && !alone ? onPageAlone(leftOutOf(p, "copy")) : null;
-      sayNotIn("Not in the copied picture", lacks, { of: tab });
+      sayNotIn("Not in the copied picture", lacks, { of: tab, on: store });
       // (a quadruple bond, which the MOL file copied has none of: said, as it is of a file saved)
       const quadruple = quadrupleCopied(p);
-      if (quadruple) sayOfWorkspace({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple }, tab);
+      if (quadruple) sayOfWorkspace({ id: "quadruple-copied", title: "Quadruple bond in the copy", text: quadruple }, tab, store);
       works?.("copy");
       return true;
     } catch (e) {

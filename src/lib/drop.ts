@@ -15,16 +15,15 @@
  *   a drag carries from the page and from Meno, so as it comes over a zone
  *   that takes it, the app takes it from the webview with a window of its
  *   own over the zone (`drop_catch`, src-tauri/src/drop.rs), reads it, and
- *   tells the page where it goes ("native-drag"); `readDrop` reads what it
+ *   tells the page where it goes (`onCaught`); `readDrop` reads what it
  *   read. Off the zone, the webview has it again (text dragged into a
  *   field, say).
  * A drag that starts in the page (a tab, a node) is the page's own, and is
  * not routed.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, type RefObject } from "react";
 import { readDrop, type ClipItem, type Flavor } from "./clipboard";
+import { platform } from "./platform";
 
 /** What is known of a drag before it is dropped: whether it is of files. */
 export type Drag = { files: boolean };
@@ -160,10 +159,11 @@ function startRouting() {
   let told: boolean | null = null;
   const dragOf = (e: DragEvent): Drag => ({ files: [...(e.dataTransfer?.types ?? [])].includes("Files") });
   const catchIt = (zone: Element) => {
-    if (!isTauri() || native === false || caught) return;
+    const drops = platform().drops;
+    if (!drops || native === false || caught) return;
     caught = true;
     const { x, y, width, height } = zone.getBoundingClientRect();
-    void invoke<boolean>("drop_catch", { x, y, width, height }).then(
+    void drops.catchOver({ x, y, width, height }).then(
       (does) => {
         native = does;
         if (!does) caught = false;
@@ -200,16 +200,14 @@ function startRouting() {
       if (own.inside()) return;
       if (caught) {
         caught = false;
-        void invoke("drop_release");
+        void platform().drops?.letGo();
       }
       const dropped = { x: e.clientX, y: e.clientY, files: [...(e.dataTransfer?.files ?? [])], read: readDrop };
       if (router.drop(e.target as Element, dragOf(e), dropped)) e.preventDefault();
     },
     true,
   );
-  if (!isTauri()) return;
-  type NativeDrag = { phase: "enter" | "over" | "drop" | "leave" | "gone"; x: number; y: number };
-  void listen<NativeDrag>("native-drag", ({ payload: { phase, x, y } }) => {
+  platform().drops?.onCaught(({ phase, x, y }) => {
     const at = document.elementFromPoint(x, y);
     const drag: Drag = { files: false };
     if (phase === "enter") told = null;
@@ -217,7 +215,7 @@ function startRouting() {
       const takes = router.over(at, drag);
       if (takes !== told) {
         told = takes;
-        void invoke("drop_takes", { takes });
+        void platform().drops?.taken(takes);
       }
       return;
     }

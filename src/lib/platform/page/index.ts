@@ -5,6 +5,7 @@
 import { clipboard } from "./clipboard";
 import { drops } from "./drops";
 import { office } from "./office";
+import { open } from "./open";
 import { pdf } from "./pdf";
 import { storage } from "./storage";
 import { typefaces } from "./typefaces";
@@ -17,7 +18,7 @@ export const page = (): Platform => ({
   // (./typefaces)
   typefaces,
   // (./clipboard)
-  clipboard,
+  clipboard: clipboard(),
   // (./drops)
   drops,
   // (./office)
@@ -25,11 +26,11 @@ export const page = (): Platform => ({
   // (./pdf)
   pdf,
   // (./window)
-  window,
+  window: window(),
   // (ui/features/Workspace/fileActions, lib/io)
   files: NOT_YET,
-  // (TextColumn, TextEditor/markdownLinks)
-  open: NOT_YET,
+  // (./open)
+  open,
   // (lib/log)
   log: NOT_YET,
   // (lib/plugins, lib/pyEnv, lib/runners)

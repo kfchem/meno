@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { appsPdf } from "../../../../test/appsPdf";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { followLink, goBack, isBackKey, linkHint, linkRow, readerOf, ZOOM_LEAST, ZOOM_MOST } from "./pdfColumnReader";
@@ -8,6 +9,7 @@ import { lensGoesWhenMoved } from "../utils/compoundLens";
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(() => Promise.resolve()) }));
 
+appsPdf();
 const A4: [number, number] = [595, 842];
 
 function reading(pages = 12) {
