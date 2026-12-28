@@ -4,7 +4,7 @@
  * Hex, PhthN.
  */
 import { abbreviationOf, abbreviationStructure, labelUnits } from "./abbreviations";
-import { isElementSymbol } from "../roles/molblock";
+import { isElementSymbol } from "./elements";
 
 /** The H a label writes: the element it is on, and whether that is the atom the label is bonded by (OH, NHBoc) or one further in (CO2H, OCH2Ph). */
 export type WrittenH = { readonly on: string; readonly bonded: boolean };

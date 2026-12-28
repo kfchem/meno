@@ -183,3 +183,10 @@ export function singleBondRadius(symbol: string): number | null {
   const r = BY_SYMBOL.get(symbol)?.radii[0];
   return r == null ? null : r / 100;
 }
+
+const SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
+
+/** Whether a label is an element's symbol, as written: C, Cl - not cl, Me or R. */
+export function isElementSymbol(label: string): boolean {
+  return SYMBOLS.has(label);
+}

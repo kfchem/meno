@@ -11,7 +11,7 @@
 import type { Model } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { labelBoxes, labelledPart } from "./freePlace";
+import { labelBoxes, labelledPart } from "./labelBoxes";
 import * as ownMath from "../../../../lib/ownMath";
 
 type P = { x: number; y: number };

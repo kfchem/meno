@@ -142,7 +142,7 @@ describe("a Markdown text's link followed", () => {
     const menu = body.indexOf("onContextMenu={");
     expect(menu).toBeGreaterThan(-1);
     expect(calls[0]).toBeGreaterThan(menu);
-    expect(body.indexOf("useTextMenu.getState().open(", menu)).toBeLessThan(calls[0]);
+    expect(body.indexOf("textMenu.getState().open(", menu)).toBeLessThan(calls[0]);
     // (nor opened by the body itself, past the row)
     expect(body).not.toMatch(/openUrl|goToHeading/);
   });

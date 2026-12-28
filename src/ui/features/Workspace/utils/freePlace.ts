@@ -22,6 +22,7 @@ import { chipsRoom, seenFrame as seenBox, type ChipsAround } from "../workflow/s
 import { drawnIn } from "./chipsPlace";
 import { PX } from "../workflow/look";
 import type { Molecule3D } from "../store/types";
+import { schemeRead } from "./fileDrawn";
 import type { ProcessedFileResult } from "./io";
 import { boxOf, takenOnPage } from "../chem/make3d";
 
@@ -327,7 +328,6 @@ export function importedScheme(
   /** Several files' molecules, put down together: side by side, never a stack. */
   sideBySide = false,
 ): ImportedScheme {
-  const a = result.arrow;
   const solids = (result.molecules3d ?? []).map((m) => ({ ...m, id: 0, at }));
   // (several - an SD file's records - a stack, standing in one place, one
   // shown at a time: utils/stacks; numbered as the document's own when added.
@@ -349,16 +349,6 @@ export function importedScheme(
     ...(solids.length
       ? { molecules3d: solids.map(({ id: _id, ...m }, i) => ({ ...m, at: places[i], ...(stacked ? { stack: { id: 1 } } : {}) })) }
       : {}),
-    arrows: a
-      ? [
-          {
-            x: (a.x1 + a.x2) / 2 + dx,
-            y: (a.y1 + a.y2) / 2 + dy,
-            angle: Math.atan2(a.y2 - a.y1, a.x2 - a.x1),
-            length: Math.hypot(a.x2 - a.x1, a.y2 - a.y1),
-          },
-        ]
-      : [],
-    pluses: (result.pluses ?? []).map((p) => ({ x: p.x + dx, y: p.y + dy })),
+    ...schemeRead(result, dx, dy),
   };
 }

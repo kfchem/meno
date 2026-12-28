@@ -136,6 +136,84 @@ way to the first that does. What they take of Settings - the colour sets, how
 molecules in 3D look - they ask of `src/lib/settings/drawnBy.ts`, which the
 settings' store tells where to read, and which has Meno's own until then.
 
+A structure given as text is drawn for a page by one function, `renderStructure`
+(`src/web/structure/renderStructure.ts`): a SMILES, a molfile or an RXN file, told
+by what it holds as Open tells it, comes back as the SVG the app exports of it, or
+as a sentence saying why there is none - whole, or not at all. It needs no window
+and fetches nothing; its letters are text, their typeface named only, so a page
+that shows it has the style's typeface itself, or the reader's nearest stands in.
+
+- `src/web` defines no chemistry and no drawing: it calls Meno's modules.
+  `src/web/boundary.test.ts` refuses either there, and holds how many lines of
+  code it may have.
+- `src/web/structure/reach.test.ts` follows its imports: no file, no store,
+  nothing of the shell, no React and nothing drawn in 3D.
+- A structure whose atoms have their places is read and drawn with nothing that
+  lays one out reached, and the same test holds it: what a label stands for is read
+  in `lib/chem/labelRead.ts` (`abbreviationPlace.ts` lays it out), a drawing is
+  counted with its labels written out in `lib/chem/writtenOut.ts` (`molWriter.ts`
+  writes the file, its groups laid out), and what lays out a file with no places
+  (`lib/io/unplaced.ts`) is handed to its reader.
+- What it draws is held to the app's own pictures: both are held to the same
+  prints (`Workspace/testdata/picturedStructures.ts`).
+
+What it takes stands in files the app takes too, under `src/ui/features/Workspace`:
+`chem/smilesLaidOut.ts` (a SMILES laid out through the one door; the app's
+`chem/fromSmiles.ts` adds the plugin's drawing, where one is at hand),
+`utils/ctfileDrawn.ts` (a file's atoms where they are) and `flatLayout.ts` (the
+picture; the app's `drawingLayout.ts` hands in what lays molecules in 3D out).
+Where a page holds a molecule in 3D or a sheet of text, how much room each takes of
+the words over an arrow is said by `utils/arrowWords.ts`, which the app's pages
+take; `utils/arrowWordsLaid.ts` alone refuses such a page.
+
+### One page's own state
+
+A page of Meno (`ui/page.ts` `Page`) is what shows one corner, one menu for
+words, one set of notices. The app's window is one page, every tab in it. An
+element in a site's page is one of its own, so two of them side by side share
+nothing a person sees.
+
+- A store that belongs to a page is made by `perPage`, not by zustand's
+  `create`, and the page keeps it: made the first time that page asks for it,
+  gone with the page. So far `useNotices`, `usePageCorner`, `useTextMenu`,
+  `useProtonationMark` and `useDropSaid`. Timers and what else such a store
+  keeps to itself are made inside it, never as its module loads.
+- In React the hook gives the store of the page round it (`PageContext`; with
+  none, the app's window). Outside React the page is reached from what the code
+  acts for: `useNotices.on(doc)`, of a workspace's document or its store.
+  `EditorProvider` puts both on the page it is drawn in (`standsOn`). No
+  variable holds "the page now": two pages would fight over it.
+- `useNotices.getState()`, with no page named, is the app's window's, and is
+  for the window's own parts: `App.tsx`, `ui/network`, a file being opened in
+  a tab. In a page's own files it is a fault that `ui/page.test.ts` finds, as
+  is a `sayOfWorkspace` that names no page.
+- What is the app's stays one for all: settings, plugins, the network, updates;
+  whether a talk has the screen (`usePresentingWindow`); and what is known of
+  a file by its contents (`useLocked`, `useNotHad`, `useReadings`).
+
+### The two style sheets
+
+What the app's page is and how Meno looks are written apart:
+
+- `src/window.css` holds what is true of the app's own windows alone, whose
+  whole page is Meno's: it never scrolls, bounces nor is pinched. The entries
+  of the app's two pages (`main.tsx`, `presenter.tsx`) load it, and nothing
+  else does.
+- `src/App.css` is Meno's look: the framework, the typefaces, the theme's
+  variables and the parts' own rules. It names neither `html`, `body` nor
+  `#root` (`ui/theme/sheets.test.ts`), and what it writes on `:root` it writes
+  on `:host` too, as the framework writes its own variables and reset, so that
+  it holds in an element that keeps its inside in a shadow root as well.
+
+Two things a shadow root does not take from a sheet, whoever gives it one. A
+property registered there (`@property`, by which the framework gives a border
+its style and a shadow its layers their first values) is not registered:
+`sheetInRoot` (`ui/theme/sheetInRoot.ts`) makes the sheet for such a root, with
+those first values said by a rule. And a typeface declared there is not loaded:
+the page is given the faces itself. `npm run browser-page` puts a few of Meno's
+parts in the app's page and in such a root in a page that is not Meno's, and
+holds every value the browser works out for them to be the same.
+
 ## Directory map
 
 ```
@@ -155,11 +233,14 @@ src/
   test/appsPdf.ts         the app's reader of PDFs as the platform, for tests that stand in for its commands
   test/appsFiles.ts       the app's files likewise
   test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
+  web/                    what shows Meno's drawings in a page, calling Meno's modules alone (*Meno in a browser page*):
+                          structure/renderStructure.ts, a structure given as text, as the app's SVG
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
+                          kindTold.ts: what a file is among kinds given, without those registered;
                           structures.ts: Meno's own reading of MOL, SD, RXN, XYZ and PDB files, run in
-                          its worker, and the page's checks of what comes back; writers.ts: who
+                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
                           plugin's writer is given (`WrittenMolecule`, `knownOf`)
   lib/settings/           appSettings.ts: the app's settings and their text (kept by lib/platform `storage`); drawnBy.ts: what a drawing takes of them, without the store
@@ -1115,7 +1196,7 @@ What is left before the editor counts as finished, and in what order, is in
   its answer held to the structure's own atoms (`chem/atomsHeld.ts`) and
   to the configurations it said (`chem/stereoOf.ts`), a group held under a
   label among them (`chem/heldGroup.ts`; how such a group lies now, for
-  every reader of it, `lib/chem/abbreviationPlace.ts#heldAsItLies`, by
+  every reader of it, `lib/chem/labelRead.ts#heldAsItLies`, by
   where the label's neighbours stand, `#standingBeside`; what a label
   reads as on the bonds it is drawn on, `#labelRead` there, by the rules
   of `lib/chem/labelOnBonds.ts`; what is said of one that is only words,

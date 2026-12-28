@@ -1,12 +1,9 @@
 import type { EditorModel } from "../../../../utils/importers";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { bondChem, chemistry } from "../../../../lib/chem/molecule";
-import type { Carried3D, Drawn, Model, Molecule3D } from "../store/types";
+import type { Carried3D, Drawn, Molecule3D } from "../store/types";
 import type { Failure } from "../workflow/failures";
 import { lookOf, rowAbout, solidOf } from "./molecule3d";
 import { extensionOf, kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
-import { atomAs } from "./figures";
-import { notGivenRead } from "./arrangementInFiles";
 import { calcOf, frameReads, marksOf, type CalcSource, type ReaderOutput } from "../../../../lib/calc/output";
 import { atomsTogether, bondsByDistance } from "../../../../utils/structureParsers";
 import { rememberOutput } from "../../../../lib/calc/asks";
@@ -15,6 +12,9 @@ import type { StructureRead } from "../../../../lib/io/structures";
 import { alignedRecords, stackedRecords } from "./stacks";
 import { useNotices } from "../../../notices";
 import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
+import { editorModelOf } from "./fileDrawn";
+
+export { editorModelOf, H_CHOSEN_SAID, openedPlace } from "./fileDrawn";
 
 export { xyzComments } from "../../../../lib/io/structures";
 
@@ -61,6 +61,8 @@ export async function processFileContent(
   kind: Kind | null = kindOf(filename, content),
   /** Where the file is, where Open said: kept with a calculation's output, to find it again by. */
   path?: string,
+  /** The workspace it is read for, by its store: what is left out of it is said on the page that stands on (ui/page); none given, on the app's window. */
+  on?: object,
 ): Promise<ProcessedFileResult> {
   const name = filename || "the file";
   // Errors are shown to the user as-is, so keep the messages readable.
@@ -87,8 +89,9 @@ export async function processFileContent(
   // its several records drawn flat a stack of drawings - and the records
   // of it left out, said in the corner
   const read = await readStructureFile(filename, content, kind);
-  if (read.recordsLeftOut?.length) useNotices.getState().show({ id: `left-out ${name}`, title: "Part of the file left out", text: recordsLeftOutSaid(name, read.recordsLeftOut) });
-  if (read.itemsNotTaken?.length) useNotices.getState().show({ id: `not-taken ${name}`, title: "Part of the file not taken", text: itemsNotTakenSaid(name, read.itemsNotTaken) });
+  const { show } = useNotices.on(on).getState();
+  if (read.recordsLeftOut?.length) show({ id: `left-out ${name}`, title: "Part of the file left out", text: recordsLeftOutSaid(name, read.recordsLeftOut) });
+  if (read.itemsNotTaken?.length) show({ id: `not-taken ${name}`, title: "Part of the file not taken", text: itemsNotTakenSaid(name, read.itemsNotTaken) });
   const { itemsNotTaken: _, ...rest } = read;
   return stackedRead(rest);
 }
@@ -108,29 +111,6 @@ export function recordsLeftOutSaid(name: string, left: readonly { record: number
 }
 
 /**
- * Where a file a tab was opened with goes once it is read, and how: on a
- * canvas nothing is drawn on, in the document's place, its middle at the
- * origin; on one drawn on as it was read - a paste, a bond, while a large
- * file took its seconds - added to the right of what is there, its middle
- * level with that, rather than in its place, which took what was drawn
- * away, saying nothing.
- */
-export function openedPlace(
-  blank: boolean,
-  there: readonly { x: number; y: number }[],
-  read: Pick<ProcessedFileResult, "centroid"> & { model: { atoms: readonly { x: number; y: number }[] } },
-): { add: boolean; dx: number; dy: number } {
-  const atoms = read.model.atoms;
-  if (blank) return { add: false, dx: -read.centroid.x, dy: -read.centroid.y };
-  if (!there.length || !atoms.length) return { add: true, dx: -read.centroid.x, dy: -read.centroid.y };
-  return {
-    add: true,
-    dx: Math.max(...there.map((a) => a.x)) + 2 * NOMINAL_BOND_LENGTH - Math.min(...atoms.map((a) => a.x)),
-    dy: there.reduce((t, a) => t + a.y, 0) / there.length - read.centroid.y,
-  };
-}
-
-/**
  * A structure's file read, its several records drawn flat - an SD file's -
  * one stack of drawings (utils/stacks): each record standing where the
  * drawing's middle was, and the file centred on the first, which the stack
@@ -145,45 +125,6 @@ export function stackedRead({ records, ...read }: StructureRead): ProcessedFileR
   const centroid = atoms.length ? { x: atoms.reduce((t, a) => t + a.x, 0) / atoms.length, y: atoms.reduce((t, a) => t + a.y, 0) / atoms.length } : read.centroid;
   return { ...read, model, centroid };
 }
-
-/**
- * An imported model as the editor holds it: every atom and bond with the
- * fields the drawing needs, defaults filled in.
- */
-export function editorModelOf(mdl: { atoms: any[]; bonds: any[] }): Model {
-  const bonds: Model["bonds"] = mdl.bonds.map((b) => ({
-      id: b.id,
-      a: b.a,
-      b: b.b,
-      order: (b.order as 1 | 2 | 3) ?? 1,
-      stereo: b.stereo ?? "none",
-      ...(typeof b.narrow === "number" ? { narrow: b.narrow } : {}),
-      ...(b.doubleMode ? { doubleMode: b.doubleMode } : {}),
-      ...(b.display ? { display: b.display } : {}),
-      ...(b.dative ? { dative: true } : {}),
-      ...bondChem(b),
-  }));
-  const atoms: Model["atoms"] = mdl.atoms.map((a) => ({
-    id: a.id,
-    x: a.x,
-    y: a.y,
-    r: a.r ?? 0.9,
-    el: a.el ?? "C",
-    ...chemistry(a),
-    // (a file's map numbers shown, as a map made on the page shows its own at once: docs/WORKSPACE.md, *Atom numbers*)
-    ...(a.map ? { numberShown: "map" as const } : {}),
-    // (of a stack of drawings, its stack and record: utils/stacks)
-    ...(a.stack ? { stack: a.stack } : {}),
-  }));
-  // (an H the file did not place, put where another atom could have carried it: said over the atom while it is as read - the maintainer, 2026-10-22)
-  mdl.atoms.forEach((a, i) => {
-    if (a.hChosen) atoms[i].unsure = { said: [H_CHOSEN_SAID], as: atomAs(atoms[i], bonds), ...(a.hChosen.length ? { or: [...a.hChosen] } : {}) };
-  });
-  return notGivenRead({ atoms, bonds });
-}
-
-/** What an atom says whose H the file did not place, put on it where another atom could have carried it: an imidazole's, a tetrazole's, a purine's. */
-export const H_CHOSEN_SAID = "The file does not say which atom carries this H: it is drawn on this one.";
 
 /** What a file read holds as the editor draws it: the structures, and a reaction's arrow and "+" signs. */
 export function drawnOf(result: ProcessedFileResult, style3d: Style3D = STYLE_3D): Drawn {

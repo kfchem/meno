@@ -11,7 +11,7 @@ import { chemistry } from "../../../../lib/chem/molecule";
 import { schemeOutlines } from "../../../../lib/chem/reactionScheme";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import * as ownMath from "../../../../lib/ownMath";
-import { arrowsAsLaid, wordsAsLaid } from "../utils/arrowWords";
+import { arrowsAsLaid, wordsAsLaid } from "../utils/arrowWordsLaid";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import type { EditorState, Model } from "../store/types";
 

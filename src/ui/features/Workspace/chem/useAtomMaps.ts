@@ -129,7 +129,7 @@ export function useAtomMaps(
         const kept = keptMap(now.model, result, rs, ps, [...left, ...either].flat(), doubted.flat());
         now.setAtomMap(arrowId, kept);
         const said = mapMadeSaid(model, read, kept);
-        if (said) sayOfWorkspace({ id: "atom-map", title: "Atom map", text: said }, tab);
+        if (said) sayOfWorkspace({ id: "atom-map", title: "Atom map", text: said }, tab, store);
       } catch (e: unknown) {
         if (!(e instanceof MappingStopped) && !stopped) sayAboutThing(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`, arrowId, "arrows");
       } finally {
@@ -211,7 +211,7 @@ export function useAtomMaps(
         now.addStructureMaps(made, replacing, maps.map((m) => m.cycle));
         // (each map's drawn atoms without a counterpart: on the page Before and After, a cycle's step its reactants and products)
         const partial = new Set(made.flatMap((k, i) => partialSaid(k, maps[i].cycle == null ? ["Before", "After"] : ["the reactants", "the products"]) ?? []));
-        if (partial.size) sayOfWorkspace({ id: "atom-map", title: "Atom map", text: [...partial].join(" ") }, tab);
+        if (partial.size) sayOfWorkspace({ id: "atom-map", title: "Atom map", text: [...partial].join(" ") }, tab, store);
       } catch (e: unknown) {
         if (!(e instanceof MappingStopped) && !stopped) sayAbout(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`, ids);
       } finally {

@@ -9,11 +9,10 @@
  * maintainer's ruling of 2026-10-21, reversing that of 2026-10-10, which
  * kept them out of every picture.
  */
-import { labelOnBonds, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { labelOnBonds, standingBeside } from "../../../../lib/chem/labelRead";
 import { misfit, shortOfBonds } from "../../../../lib/chem/labelOnBonds";
-import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { overBondedDrawn, writtenElements } from "../../../../lib/chem/molWriter";
-import { ELEMENTS } from "../../../../lib/chem/elements";
+import { overBondedDrawn, writtenElements } from "../../../../lib/chem/writtenOut";
+import { ELEMENTS, isElementSymbol } from "../../../../lib/chem/elements";
 import type { Model } from "../store/types";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { labelBox, labelSetOf, runsWidth, type LayoutOptions, type TextItem, type TextRun } from "../../../../lib/chem/layout2d";
@@ -67,7 +66,7 @@ export const NO_MARKS: ChemMarks = {
 /**
  * The atoms of `model` with more bonds than they can have, by id, each with
  * its valence and the most its element takes - Meno's one rule, as a file
- * written of the drawing has it (lib/chem/molWriter `overBondedDrawn`:
+ * written of the drawing has it (lib/chem/writtenOut `overBondedDrawn`:
  * each label as the atoms it stands for, a halide bridging two metals or a
  * donor on a metal not marked, a pair lent counted at the atom it is lent
  * to). No plugin is asked: the ring comes with the drawing. An atom that
