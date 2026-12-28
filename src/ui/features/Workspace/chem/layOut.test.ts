@@ -172,3 +172,22 @@ describe("a structure laid out on the app's workers", () => {
     forgetLaidOut();
   });
 });
+
+it("is laid out here where a page lets no worker start, once that was looked for, the same drawing", async () => {
+  vi.resetModules();
+  const tried = vi.fn();
+  vi.stubGlobal("Worker", class { constructor() { tried(); throw new Error("SecurityError"); } });
+  try {
+    const page = await import("./layOut");
+    const ethanol = fromSmiles("CCO");
+    await expect(page.layOut(ethanol)).rejects.toThrow("SecurityError");
+    await page.layoutWorkersFound();
+    tried.mockClear();
+    expect(await page.layOut(ethanol)).toEqual(layout2D(ethanol));
+    expect(page.aheadPossible()).toBe(false);
+    expect(tried).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});

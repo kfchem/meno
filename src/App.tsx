@@ -551,7 +551,7 @@ export default function App() {
         }
         const text = textOf(bytes);
         // (what it is: told by what it holds - or, where nothing tells it, by a plugin asked)
-        const kind = await kindOfFile(name, text);
+        const kind = await kindOfFile(name, text, bytes);
         // (told to be a workspace but none that reads - not a Meno file, cut short: said, not dropped unseen)
         const problem = unreadWorkspaceSaid(name, text, kind);
         if (problem) {
@@ -609,7 +609,7 @@ export default function App() {
       (told) => openStructureFiles(untold.filter((u) => told.includes(u.name)), stateRef.current.activeId),
       async (name) => {
         const u = untold.find((x) => x.name === name);
-        return u ? kindOfFile(name, textOf(u.bytes)) : null;
+        return u ? kindOfFile(name, textOf(u.bytes), u.bytes) : null;
       },
       // (its first line may say what reads it: a script with no extension)
       (name) => {
@@ -667,7 +667,7 @@ export default function App() {
         }
         const text = textOf(bytes);
         // (told as Open through the dialog tells it: a catalogue's kind too)
-        const kind = await kindOfFile(f.name, text);
+        const kind = await kindOfFile(f.name, text, bytes);
         // (told to be a workspace but none that reads - not a Meno file, cut short: said, not dropped unseen)
         const unread = unreadWorkspaceSaid(f.name, text, kind);
         if (unread) {

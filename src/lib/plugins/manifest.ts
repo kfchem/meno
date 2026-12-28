@@ -86,6 +86,8 @@ export type KindDecl = {
   probe?: true;
   /** What its reader gives of such a file, where that is a drawing (contract 2; lib/io/drawingGiven); unsaid, what a calculation's output is read as. */
   gives?: "drawing";
+  /** Its files are bytes, not texts: its reader is given them in base64 (contract 2, and only with `gives`: a calculation's output is kept, and asked about again, as a text). */
+  bytes?: true;
   /** How a text of it is coloured. */
   grammar?: GrammarDecl;
 };
@@ -419,7 +421,7 @@ export type UsesDecl = { name: string; version: string };
 
 /**
  * The plugin contracts this Meno speaks: a manifest says which it is written to (`contract`, unsaid: 1, the contract
- * as docs/PLUGINS.md has it; 2, the same with kinds of file whose reader gives a drawing, `gives`); one of a contract Meno
+ * as docs/PLUGINS.md has it; 2, the same with kinds of file whose reader gives a drawing, `gives`, and may be bytes, `bytes`); one of a contract Meno
  * does not speak is refused, as a catalogue's entry of one is not offered.
  */
 export const CONTRACTS: readonly number[] = [1, 2];
@@ -540,7 +542,7 @@ function kindOf(v: unknown, contract: number): KindDecl | null {
     lines,
     ...(k?.probe === true ? { probe: true as const } : {}),
     // (contract 2's: an earlier one's manifest says nothing by it)
-    ...(contract >= 2 && k?.gives === "drawing" ? { gives: "drawing" as const } : {}),
+    ...(contract >= 2 && k?.gives === "drawing" ? { gives: "drawing" as const, ...(k.bytes === true ? { bytes: true as const } : {}) } : {}),
     ...grammarOf(k?.grammar),
   };
 }

@@ -10,7 +10,7 @@
  * such a kind's files go by - asking starts the plugin, as opening the file
  * would.
  */
-import { cataloguedKinds, headOf, kindById, kindOf, kinds, probeCandidates, type Kind } from "../io/kinds";
+import { cataloguedKinds, headOf, kindById, kindOf, kinds, MARK_REACH, probeCandidates, type Kind } from "../io/kinds";
 import { readersOf } from "./catalog";
 import { addedReaders, readerClient } from "./workers";
 
@@ -27,29 +27,31 @@ export function outputKindIn(text: string): Kind | null {
   return kind?.output ? kind : null;
 }
 
-/** What a file is: told by what it holds, or by a plugin added, asked; or what a plugin not added reads it as. None, where nothing says. */
-export async function kindOfFile(name: string, text: string): Promise<Kind | null> {
+/** What a file is: told by what it holds, or by a plugin added, asked; or what a plugin not added reads it as. None, where nothing says. `bytes` are the file's, or its first `MARK_REACH`: without them - a text pasted - it is told as no kind that is bytes. */
+export async function kindOfFile(name: string, text: string, bytes?: Uint8Array): Promise<Kind | null> {
   // (the plugins added, looked at afresh: their kinds registered)
   await addedReaders().catch(() => null);
   // told among every kind there is to be had - a banner of a kind only a
   // plugin not added reads is still stronger evidence than a molfile's markers -
   // and where that kind is not registered, it is what a plugin not added reads
   const all = [...kinds(), ...cataloguedKinds().filter((k) => !kindById(k.id))];
-  const told = kindOf(name, text, all);
+  const told = kindOf(name, text, all, bytes);
   if (told && !kindById(told.id)) return told;
-  return told ?? (await probeKind(name, text));
+  return told ?? (await probeKind(name, text, bytes));
 }
 
-/** The kind a plugin added says a file is, asked; none, where none says so. */
-export async function probeKind(name: string, text: string): Promise<Kind | null> {
+/** The kind a plugin added says a file is, asked - by its start as text, or, for a kind that is bytes, by its first `MARK_REACH` bytes; none, where none says so. */
+export async function probeKind(name: string, text: string, bytes?: Uint8Array): Promise<Kind | null> {
   const candidates = probeCandidates(name);
   if (!candidates.length) return null;
   const added = await addedReaders();
   const head = headOf(text);
   for (const kind of candidates) {
+    const start = kind.bytes ? bytes?.subarray(0, MARK_REACH) : head;
+    if (start == null) continue;
     for (const p of readersOf(kind.id).filter((r) => !r.builtin && added.has(r.id))) {
       const yes = await readerClient(p)
-        .then((c) => c.probe(kind.id, name, head))
+        .then((c) => c.probe(kind.id, name, start))
         .catch(() => false);
       if (yes) return kind;
     }

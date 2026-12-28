@@ -41,6 +41,11 @@ jobs:
           path: .cache/browser-page
           include-hidden-files: true
           if-no-files-found: ignore
+      # The elements for a page that is not Meno's: each part's size under its
+      # ceiling (src/web/sizes.json), and all of it worked in such a page.
+      - run: npm run web-sizes
+      - run: npm run browser-element
+        timeout-minutes: 5
 
   frontend-tests:
     name: Frontend tests on ${{ matrix.system.name }}, part ${{ matrix.part }} of 6

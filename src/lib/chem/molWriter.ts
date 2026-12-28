@@ -7,7 +7,7 @@ import { boundAt, faceOnSystems } from "./perception/faceOn";
 import { isQuadruple } from "./perception/graph";
 import { halogens, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
-import { TABLE_MASS } from "./ctfile";
+import { TABLE_MASS } from "./tableMass";
 import { besideFaceOn, frontsToWrite, ringInFront, saysBeside, saysFront } from "./frontEdgeSgroup";
 import { ringsFaceOn } from "./perception/faceHands";
 import { QUADRUPLE_FIELD, readsQuadruple, saysQuadruple } from "./quadrupleSgroup";

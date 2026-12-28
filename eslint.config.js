@@ -31,7 +31,7 @@ const SHELL = JSON.parse(readFileSync(new URL("./src/lib/platform/shellTies.json
 const ASKS = JSON.parse(readFileSync(new URL("./src/lib/platform/shellAsks.json", import.meta.url), "utf8"));
 
 export default tseslint.config(
-  { ignores: ["dist", "src-tauri", ".cache"] },
+  { ignores: ["dist", "dist-web", "src-tauri", ".cache"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

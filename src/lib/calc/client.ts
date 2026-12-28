@@ -12,6 +12,7 @@ import type { GridPlace } from "./grids";
 import type { ReaderOutput } from "./output";
 import type { OptionValues } from "../options";
 import type { WrittenMolecule } from "../io/writers";
+import { base64Of } from "../io/base64";
 
 /**
  * A reader, however it runs - a plugin's worker, or Meno's own: what it
@@ -22,11 +23,12 @@ import type { WrittenMolecule } from "../io/writers";
 export interface Reader {
   /** Its version, once it has said; Meno's own, empty. */
   version: string | null;
-  read(kind: string, name: string, text: string): Promise<ReaderOutput>;
+  /** `held` is the file's text - or its bytes, for a kind that is bytes. */
+  read(kind: string, name: string, held: string | Uint8Array): Promise<ReaderOutput>;
   /** What a promise it gave stands for - by its key - the file's name and text sent again; and the grid Meno lays values about a molecule on, where it has one to give (./grids `gridAbout`). */
   ask(kind: string, key: string, name: string, text: string, grid?: GridPlace): Promise<unknown>;
-  /** Whether a file - by its name and its start - is of `kind`, one the reader tells itself (`probe` in its manifest). */
-  probe(kind: string, name: string, head: string): Promise<boolean>;
+  /** Whether a file - by its name and its start, as text, or as bytes for a kind that is bytes - is of `kind`, one the reader tells itself (`probe` in its manifest). */
+  probe(kind: string, name: string, head: string | Uint8Array): Promise<boolean>;
   /**
    * A file of `kind`, one it writes (`writes` in its manifest), named
    * `name`: what it holds, made of the molecules given with the options
@@ -153,9 +155,10 @@ export class ReaderClient implements Reader {
     else p.reject(new Error(m.error ?? `${this.name} could not read it`));
   }
 
-  /** What the reader makes of a file of `kind`: its name, as given, and its text. */
-  read(kind: string, name: string, text: string): Promise<ReaderOutput> {
-    return this.request({ op: "read", kind, name, text }, `reading ${name}`) as Promise<ReaderOutput>;
+  /** What the reader makes of a file of `kind`: its name, as given, and its text - or, of a kind that is bytes, its bytes in base64 and no text. */
+  read(kind: string, name: string, held: string | Uint8Array): Promise<ReaderOutput> {
+    const ask = (what: { text: string } | { bytes: string }) => this.request({ op: "read", kind, name, ...what }, `reading ${name}`) as Promise<ReaderOutput>;
+    return typeof held === "string" ? ask({ text: held }) : base64Of(held).then((bytes) => ask({ bytes }));
   }
 
   /**
@@ -169,8 +172,9 @@ export class ReaderClient implements Reader {
   }
 
   /** Whether a file is of `kind`, by its name and its start: the reader's own answer, yes only where it says so. */
-  async probe(kind: string, name: string, head: string): Promise<boolean> {
-    const said = (await this.request({ op: "probe", kind, name, head }, `looking at ${name}`)) as { yes?: unknown } | null;
+  async probe(kind: string, name: string, head: string | Uint8Array): Promise<boolean> {
+    const start = typeof head === "string" ? { head } : { bytes: await base64Of(head) };
+    const said = (await this.request({ op: "probe", kind, name, ...start }, `looking at ${name}`)) as { yes?: unknown } | null;
     return said?.yes === true;
   }
 

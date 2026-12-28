@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consoleError, differing, orderCounts } from "./read";
+import { consoleError, differing, orderCounts, sameAs } from "./read";
 
 describe("what the browser page's check reads", () => {
   it("counts bonds by order, none of an order as 0", () => {
@@ -24,4 +24,12 @@ describe("what the browser page's check reads", () => {
     expect(differing([button], [{ of: "button b", values: { color: "red" } }])).toEqual(["button b: width is 1px, and undefined"]);
     expect(differing([button], [])).toEqual(["not the same elements: 1 and 0"]);
   });
+});
+
+it("tells a picture that is another's to the byte, or to an engine's last digit, from one that is not", () => {
+  expect(sameAs('<line x1="1.25" />', '<line x1="1.25" />')).toEqual({ same: true, said: "to the byte" });
+  expect(sameAs('<line x1="0.30000000000000004" />', '<line x1="0.3" />').same).toBe(true);
+  expect(sameAs('<line x1="0.301" />', '<line x1="0.3" />').same).toBe(false);
+  expect(sameAs('<rect x1="0.3" />', '<line x1="0.3" />').same).toBe(false);
+  expect(sameAs(null, "<svg />").same).toBe(false);
 });
