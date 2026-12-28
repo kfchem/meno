@@ -10,7 +10,7 @@ import { skeletonWhy } from "../../../lib/chem/skeleton";
 import { AS_DRAWN, namedSaid, type PictureDrawn } from "../../../lib/picture/askedWidth";
 import ExportSize from "./ExportSize";
 import { tooLarge } from "./utils/pictureTooLarge";
-import { EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
+import { exportCardStyle, type CardBeside } from "./components/cardBeside";
 
 /** Meno's writers that write molecules in 3D: their atoms as they are, with no hydrogens added. */
 const WRITES_3D = new Set(["sdf", "xyz", "pdb"]);
@@ -28,7 +28,7 @@ const WRITES_3D = new Set(["sdf", "xyz", "pdb"]);
  * those. A picture's are how large it is written, with what that makes of the
  * drawing (./ExportSize). A card over the canvas, as Ask3D is, beside what is written where
  * there is room, so that it stays in view (utils/besideExported) - or, asked for by a button
- * outside it, under that button.
+ * outside it, under that button. Whole in the window, wherever that is (components/cardBeside `exportCardStyle`).
  */
 export default function ExportCard({
   writers,
@@ -43,6 +43,7 @@ export default function ExportCard({
   measure,
   ownWidth,
   beside,
+  cover = 0,
   overWords = false,
   onExport,
   onCancel,
@@ -71,6 +72,8 @@ export default function ExportCard({
   ownWidth?: string;
   /** Where it stands: beside what is written, or under the button that asked for it. None: over the middle of the canvas. */
   beside?: CardBeside;
+  /** How much of the canvas's right side the column covers, in px: the card keeps clear of it. */
+  cover?: number;
   /** Over other words than the page's, where it is solid. */
   overWords?: boolean;
   onExport: (writer: Writer, values: OptionValues, molecules: number[]) => void;
@@ -148,8 +151,8 @@ export default function ExportCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-      className={`absolute z-50 max-w-[90%] overflow-y-auto rounded-lg border border-gh-line shadow-lg p-3 text-sm text-gh-black ${beside ? "" : "top-3 left-1/2 -translate-x-1/2 max-h-[calc(100%-1.5rem)]"} ${overWords ? "bg-white" : "bg-white/95"}`}
-      style={{ width: EXPORT_CARD_W, ...beside }}
+      className={`absolute z-50 overflow-y-auto rounded-lg border border-gh-line shadow-lg p-3 text-sm text-gh-black ${overWords ? "bg-white" : "bg-white/95"}`}
+      style={exportCardStyle(beside, cover)}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >

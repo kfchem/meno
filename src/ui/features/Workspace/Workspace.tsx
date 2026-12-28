@@ -2761,6 +2761,8 @@ function WorkspaceContent({
             what={exporting.what}
             selected={exporting.selected}
             beside={exporting.beside}
+            // (under a table's button in the column it stands over the column)
+            cover={exporting.overWords ? 0 : cover}
             overWords={exporting.overWords}
             known={(ids) => {
               const state = store.getState();
