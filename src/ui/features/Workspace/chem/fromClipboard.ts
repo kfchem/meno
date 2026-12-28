@@ -7,6 +7,7 @@ import { structureInPicture } from "../picture";
 import type { Drawn } from "../store/types";
 import { readRecord, readMarkedSmiles } from "../utils/copyPaste";
 import { drawnOf, processFileContent } from "../utils/io";
+import { drawingOfFile } from "../utils/drawingFiles";
 import { joinedSmiles, looksLikeSmiles, plainlyNoSmiles } from "../utils/looksLikeSmiles";
 import { namedArriving } from "../utils/quickAddSmiles";
 import { noCompoundSaid, readsAsName } from "../utils/readsAsName";
@@ -131,10 +132,11 @@ export async function structureInOutput(text: string, kind: Kind, from: string):
   return drawnOf(await processFileContent(from, text, kind));
 }
 
-/** Text read as the kind it is: Meno's own record or workspace as they are, anything else as a file of that kind named for where it came from. */
+/** Text read as the kind it is: Meno's own record or workspace as they are, a drawing a plugin's reader gives as that record, anything else as a file of that kind named for where it came from. */
 async function asKind(text: string, kind: Kind, from: string): Promise<Drawn | null> {
   if (kind.id === MENO_KINDS.record.id) return readRecord(text);
   if (kind.id === MENO_KINDS.workspace.id) return readWorkspace(text)?.drawn ?? null;
+  if (kind.drawing) return drawingOfFile("Pasted text", text, kind);
   return drawnOf(await processFileContent(`${from}${kind.extensions[0] ?? ""}`, text, kind));
 }
 

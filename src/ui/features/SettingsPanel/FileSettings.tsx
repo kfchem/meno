@@ -43,7 +43,8 @@ export default function FileSettings() {
         const can = readersOf(k.id).filter((p) => p.builtin || added.has(p.id));
         const reader = readerFor(k.id, added, files);
         const also = alsoReadersFor(k.id, added, files);
-        const others = can.filter((p) => p !== reader);
+        // (a drawing is its one reader's: no other's findings to add to it)
+        const others = k.drawing ? [] : can.filter((p) => p !== reader);
         const could = readersOf(k.id).filter((p) => !p.builtin && !added.has(p.id));
         const toggle = (id: string, on: boolean) => {
           const now = new Set(files.also[k.id] ?? []);

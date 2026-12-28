@@ -1,5 +1,6 @@
 import { MOV_PX } from "../constants";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
+import { windowHost, type Hears } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -20,9 +21,9 @@ export type Followed = {
  * (`from`, on the screen), followed till its button comes up - or till it is
  * lost: what it followed is left where it had come to then, no move after it
  * is its own, and no button coming up later is its click. `pageOf`: where a
- * pointer is on the page.
+ * pointer is on the page; `host`, where the page's window is heard left.
  */
-export function followPress(from: Pt, pageOf: (e: { clientX: number; clientY: number }) => Pt, on: Followed): void {
+export function followPress(from: Pt, pageOf: (e: { clientX: number; clientY: number }) => Pt, on: Followed, host: Hears = windowHost): void {
   let moved = false;
   const letCursorGo = on.held ? holdCursor(on.held) : null;
   const onMove = (e: PointerEvent) => {
@@ -35,7 +36,7 @@ export function followPress(from: Pt, pageOf: (e: { clientX: number; clientY: nu
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onLost);
-    window.removeEventListener("blur", onLost);
+    host.removeEventListener("blur", onLost);
   };
   const onLost = () => {
     quit();
@@ -48,5 +49,5 @@ export function followPress(from: Pt, pageOf: (e: { clientX: number; clientY: nu
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onLost);
-  window.addEventListener("blur", onLost);
+  host.addEventListener("blur", onLost);
 }

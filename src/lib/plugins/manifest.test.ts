@@ -28,10 +28,18 @@ const good = {
 
 describe("a plugin's manifest", () => {
   it("is written to a plugin contract this Meno speaks: unsaid, the first; another, or none Meno takes, refused", () => {
-    expect(CONTRACTS).toEqual([1]);
+    expect(CONTRACTS).toEqual([1, 2]);
     expect(acceptManifest({ ...good, contract: undefined })?.contract).toBe(1);
     expect(acceptManifest({ ...good, contract: 1 })?.contract).toBe(1);
-    for (const contract of [2, 0, "1", null, 1.5]) expect(acceptManifest({ ...good, contract }), String(contract)).toBeNull();
+    expect(acceptManifest({ ...good, contract: 2 })).toEqual({ ...good, contract: 2 });
+    for (const contract of [3, 0, "1", null, 1.5]) expect(acceptManifest({ ...good, contract }), String(contract)).toBeNull();
+  });
+
+  it("says a kind's reader gives a drawing, by the second contract alone", () => {
+    const gives = (contract: number, said: unknown) => acceptManifest({ ...good, contract, kinds: [{ ...good.kinds[0], gives: said }] })!.kinds[0];
+    expect(gives(2, "drawing")).toEqual({ ...good.kinds[0], gives: "drawing" });
+    expect(gives(1, "drawing")).toEqual(good.kinds[0]);
+    for (const other of ["table", true, null, ["drawing"]]) expect(gives(2, other), String(other)).toEqual(good.kinds[0]);
   });
 
   it("says which of its worker's requests take long, by name - each once; a list with anything else in it, or no list, left out", () => {

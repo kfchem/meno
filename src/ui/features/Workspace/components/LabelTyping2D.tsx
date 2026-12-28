@@ -43,6 +43,7 @@ import { leaveWatch, pastLabel } from "../utils/labelLeave";
 import { lettersOver, WRITE_MS, writtenLetters } from "../utils/writtenLetters";
 import PageHtml from "./PageHtml";
 import { measured, usePressAmong, useRoomToWrite, useWriting, writingMarks, type WritingDrawn } from "./writing";
+import { useHost } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -77,6 +78,7 @@ if (typeof window !== "undefined") {
 }
 
 export default function LabelTyping2D() {
+  const host = useHost();
   const store = useEditorStore();
   const edit = useEditor((s) => s.labelEdit);
   const left = useEditor((s) => s.labelLeft);
@@ -113,9 +115,9 @@ export default function LabelTyping2D() {
       s.setCaptionEdit(words);
       e.preventDefault();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hoveredAtom, edit.active, store, camera, gl]);
+    host.addEventListener("keydown", onKeyDown);
+    return () => host.removeEventListener("keydown", onKeyDown);
+  }, [hoveredAtom, edit.active, store, camera, gl, host]);
 
   // a label kept by Enter: an Enter straight after draws it out (docs/EDITOR-2D.md, *Labels typed in place*) - any other key, or a press,
   // first, and it is left as it is
@@ -128,13 +130,13 @@ export default function LabelTyping2D() {
       if (s.keyAfterLabel(enter) && enter) e.preventDefault();
     };
     const onPress = () => store.getState().forgetLabelKept();
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onPress, true);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onPress, true);
     };
-  }, [store]);
+  }, [store, host]);
 
   // those written, each kept on - the same, written, kept and going - until gone
   const sessions = useRef(new Map<number, Session>());

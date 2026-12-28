@@ -36,12 +36,12 @@ export function putAndShown<R>(store: Pick<EditorStore, "getState">, put: () => 
   return made;
 }
 
-/** `drawn` put down centred at the point `at` the person pastes or drops it at (./freePlace `pointedPlace`), as one step to undo; seen, where it went elsewhere. */
-export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string): void {
+/** `drawn` put down centred at the point `at` the person pastes or drops it at (./freePlace `pointedPlace`), as one step to undo; seen, where it went elsewhere - or wherever it went (`given`: a drawing a reader gave of a file dropped, as a structure's file is). */
+export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string, given = false): void {
   const st = store.getState();
   const style = styleOf(st.docStyle);
   const to = pointedPlace(st, pointedFoot(st, centredAt(drawn, at), at, style), at, style);
   const put = () => st.pasteModel(centredAt(drawn, to), step);
-  if (to === at) put();
+  if (to === at && !given) put();
   else putAndShown(store, put);
 }

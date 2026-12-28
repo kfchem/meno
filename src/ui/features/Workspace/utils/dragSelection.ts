@@ -22,6 +22,7 @@ import { marksMoved, marksShown } from "./markPlaces";
 import { wholesOf } from "./superposition3d";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { DURATION, easeOut } from "../../../theme/motion";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -97,6 +98,7 @@ export function dragSelection(
   step?: { gesture?: string; letGo?: () => void; copy?: Selection; first?: PointerEvent; at?: Pt; was?: Selection },
   mac = IS_MAC,
 ) {
+  const host = hostOf(store);
   const group = step?.first && !step.copy && !step.at ? groupHeld(store.getState()) : null;
   if (group != null)
     return dragSelectedGroup(store, toWorld, group, from, step!.first!, (ev) => done(ev, true), (now) => dragSelection(store, toWorld, from, done, { ...step, first: now as PointerEvent, at: { x: 0, y: 0 } }, mac), mac);
@@ -218,8 +220,8 @@ export function dragSelection(
   let letGo = false;
   const stop = () => {
     window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("keyup", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keyup", onKey, true);
     if (frame != null) window.cancelAnimationFrame(frame);
     frame = null;
     ended = true;
@@ -292,8 +294,8 @@ export function dragSelection(
   selectionMoving.apart = !!going.copy;
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
-  window.addEventListener("keyup", onKey, true);
+  host.addEventListener("keydown", onKey, true);
+  host.addEventListener("keyup", onKey, true);
   if (step?.first) {
     onMove(step.first);
     // (the keys as it goes on: the copy key held - a drag of its own taken over by it, say - turns it at once)

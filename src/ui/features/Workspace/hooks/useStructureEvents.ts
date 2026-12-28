@@ -13,7 +13,6 @@ import { isBlankDocument, schemeOf, type ImportedScheme, type WorkspaceDocument 
 import { structureInDrop } from "../chem/fromClipboard";
 import { putPointed } from "../utils/arrivalView";
 import { putPdfs, putPictures, putSheets } from "../utils/putRows";
-import { centredAt } from "../utils/copyPaste";
 import { isWorkspaceFile, readKept, readWorkspace } from "../utils/workspace";
 import { openWorkspacesFrom } from "../../../../lib/clipboard";
 import { askToOpenFiles } from "../../../layouts/commands";
@@ -30,11 +29,13 @@ import { sayNoneTold } from "../../../views/openFile";
 import { anyKindById } from "../../../../lib/calc/catalog";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
-import { styleOf } from "../../../../lib/chem/style";
-import { drawnFoot, freeRoomFor, importedScheme as importedSchemeOf } from "../utils/freePlace";
-import { putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
+import { importedScheme as importedSchemeOf } from "../utils/freePlace";
+import { drawingOfFile } from "../utils/drawingFiles";
+import { openGiven, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
+import { useHost } from "../../../../lib/page/host";
+import { typesInto } from "../../../../lib/page/typesInto";
 
 
 /** What failed to come in, as the canvas says it: and, where no plugin added reads it, the plugins a catalogue suggests, and how to read it again once one is added. */
@@ -50,6 +51,7 @@ export function useStructureEvents(
   /** Where the file opened is, where Open said: a workspace's is where Save writes it back. */
   initialPath?: string,
 ) {
+  const host = useHost();
   const store = useEditorStore();
 
   // Refs
@@ -163,6 +165,13 @@ export function useStructureEvents(
   const openPayload = async (kind: Kind | null) => {
       if (!initialPayload) return;
       try {
+        // (a drawing its reader gives: where the document starts, as a structure's below)
+        if (kind?.drawing) {
+          openGiven(store, await drawingOfFile(initialFilename || "", initialPayload, kind, store));
+          if (openedFile && initialFilename) store.getState().markOpenedOver(initialPath ?? initialFilename);
+          setImportError(null);
+          return;
+        }
         const result = await processFileContent(
           initialFilename || "",
           initialPayload,
@@ -193,20 +202,12 @@ export function useStructureEvents(
     const onKeyDown = (ev: KeyboardEvent) => {
       const st = store.getState();
       if (st.labelEdit.active) return;
-      const t = ev.target as Element | null;
-      if (
-        t &&
-        (t.tagName === "INPUT" ||
-          t.tagName === "TEXTAREA" ||
-          (t as HTMLElement).isContentEditable)
-      ) {
-        return;
-      }
+      if (typesInto(ev.target)) return;
       // Future key handling logic here
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [store]);
+    host.addEventListener("keydown", onKeyDown);
+    return () => host.removeEventListener("keydown", onKeyDown);
+  }, [store, host]);
 
   // Event Handlers
 
@@ -500,10 +501,8 @@ export function useStructureEvents(
     // a record dropped: what it holds, beside what is drawn, selected
     if (read.kind === "record") {
       // (opened rather than dropped: in free space near the middle of the view, never in a conversation's frame)
-      const st = store.getState();
-      const style = styleOf(st.docStyle);
-      if (free) st.pasteModel(centredAt(read.drawn, freeRoomFor(st, drawnFoot(centredAt(read.drawn, at), at, style), at, style)), "add structure");
-      else putPointed(store, read.drawn, at, "add structure");
+      if (free) putOpened(store, read.drawn, at, read.given);
+      else putPointed(store, read.drawn, at, "add structure", read.given);
       setImportError(null);
       return true;
     }
