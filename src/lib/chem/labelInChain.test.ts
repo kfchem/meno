@@ -75,6 +75,30 @@ describe("a label in the middle of a chain", () => {
     }
   });
 
+  it.each(STYLES)("stands in two lines in %s where its row's letters or count would touch the chain's bonds", (_, o) => {
+    for (const [el, symbol, rest] of [["CHPh", "C", "HPh"], ["SO2", "S", "O2"], ["CF2", "C", "F2"]]) {
+      expect(lines(chain(el, false), el, o)).toEqual([symbol, rest]);
+      expect(lines(chain(el, true), el, o)).toEqual([rest, symbol]);
+    }
+  });
+
+  it.each(STYLES)("lies on no bond in %s while the atom beside it is dragged round it, and takes no form a second time but its row", (_, o) => {
+    // (the atom at its right, a bond's length off, from under it to over it; the atom after that one where it was)
+    const at = (deg: number) => ({ x: L * Math.cos((deg * Math.PI) / 180), y: L * Math.sin((deg * Math.PI) / 180) });
+    for (const el of ["CHPh", "NBoc"]) {
+      const forms: string[] = [];
+      for (let deg = -60; deg <= 60; deg += 4) {
+        const d = chain(el, false);
+        d.atoms[3] = { ...d.atoms[3], ...at(deg) };
+        d.atoms[1] = { ...d.atoms[1], ...at(210) };
+        expect(lettersMet(d, el, o), `${el} ${deg}`).toBe(0);
+        const form = lines(d, el, o).join("/");
+        if (forms[forms.length - 1] !== form) forms.push(form);
+      }
+      expect(forms.filter((f, k) => forms.indexOf(f) < k && f !== el), `${el}: ${forms.join(" ")}`).toEqual([]);
+    }
+  });
+
   it("stays in a row where that lies on no bond: NMe and CO in a chain, NBoc at a ring's foot, and any at a chain's end", () => {
     const o = STYLES[0][1];
     for (const el of ["NMe", "CO"]) expect(lines(chain(el, false), el, o)).toEqual([el]);
