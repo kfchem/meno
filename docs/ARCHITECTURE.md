@@ -1651,6 +1651,16 @@ the kinds the plugins here or on offer online (their catalogue entries'
   added), and
   the readers chosen to read it as well (`alsoReadersFor`), kept as
   `files` in the settings.
+- The document, and what it calls, load no reader, no plugin's code and no
+  job's: they ask `lib/calc/reading.ts`, which names what reads a file or a
+  SMILES for them, and which the app fills in as it starts
+  (`lib/platform/startReaders.ts`, `lib/calc/readingHere.ts`). In a browser
+  page, a script or a worker nothing is filled in: a calculation's output is
+  then a file nothing reads, said in the words for one, and a structure's own
+  file is still read by Meno. What is only asked of the plugins - which are
+  added, listed online, where their programs are - stands apart from the code
+  that finds it out (`lib/plugins/added.ts`, `listed.ts`, `whereInstalled.ts`).
+  `lib/calc/reading.test.ts` reads the imports, and holds this.
 - `lib/calc/workers.ts` starts a reader's worker the first time it is asked
   to read, as `lib/roles/worker.ts` does, and asks it through
   `lib/calc/client.ts`: `{"op": "read", "kind", "name", "text"}` - Meno has

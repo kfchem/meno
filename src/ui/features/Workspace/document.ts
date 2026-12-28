@@ -70,7 +70,7 @@ import { tiedCaptionsSettled } from "./utils/tiedCaptions";
 import { bracketsSettled, unitRound } from "./utils/bracketsRound";
 import { holdsUnit, isRepeated, withoutUnits } from "../../../lib/chem/repeatCount";
 import { PICTURE_MEDIA, printedSize } from "../../../lib/picture/image";
-import { readerLine, sameAtoms, type Found, type Unread } from "../../../lib/calc/read";
+import { readerLine, sameAtoms, type Found, type Unread } from "../../../lib/calc/found";
 import { readResults } from "../../../lib/calc/results";
 import { inMenosForm, type CalcInfo } from "../../../lib/calc/output";
 import { newTextName } from "./utils/texts";

@@ -14,26 +14,15 @@ import { useAppSettings } from "../settings/appSettings";
 import { alsoReadersFor, anyPluginById, READERS, readerFor, readersUndecided, type FileChoices, type ReaderPlugin } from "./catalog";
 import { forThisSystem } from "../plugins/here";
 import { onlineEntry } from "../plugins/online";
+import { nothingReads, NotRead, readerLine, sameAtoms, structuresFound, type DrawingOfFile, type Found, type Unread } from "./found";
 import { frameReads, givenResults, marksOf, OUTPUT_SCHEMA, type ReaderOutput } from "./output";
 import { readResults, type Result } from "./results";
 import { addedReaders, readerClient, useReaders } from "./workers";
 import { publishReading } from "./readings";
-import { checkedStructures, type StructureRead } from "../io/structures";
-import { drawingGiven, notCarriedGiven, type Dropped, type NotCarried } from "../io/drawingGiven";
+import type { StructureRead } from "../io/structures";
+import { drawingGiven, notCarriedGiven } from "../io/drawingGiven";
 
-/**
- * Why a file is not read: no plugin added reads it. `suggest` holds the
- * plugins not added that read it, by id - those here, and those on offer
- * online, made for this system - each to add.
- */
-export class NotRead extends Error {
-  constructor(
-    message: string,
-    readonly suggest: readonly string[] = [],
-  ) {
-    super(message);
-  }
-}
+export { NotRead, readerLine, sameAtoms, type DrawingOfFile, type Found, type Unread };
 
 /**
  * Who reads a file of `kind`: its reader, and those that read it as well;
@@ -62,7 +51,7 @@ export function whoReads(
   });
   return could.length
     ? new NotRead(`${name} (${kind.name}): ${could.map((p) => p.name).join(" or ")} would read it.`, could.map((p) => p.id))
-    : new NotRead(`No plugin added reads ${name}.`);
+    : nothingReads(name);
 }
 
 /** What was read, where it has a geometry to stand on the page; or why it is no use. */
@@ -74,14 +63,6 @@ export function checked(output: ReaderOutput, kind: Kind, name: string): ReaderO
   }
   return output;
 }
-
-/** What one reader found in an output: the reader, by id, its version, and its answer. */
-export type Found = { from: string; version: string; output: ReaderOutput };
-/** A reader that could not read an output, by id, and why. */
-export type Unread = { from: string; why: string };
-
-/** A reader as a molecule keeps it: its id, and its version where it has one ("cclib 1.9rc1"). */
-export const readerLine = (f: { from: string; version: string }) => (f.version ? `${f.from} ${f.version}` : f.from);
 
 /**
  * What readers found in one output, put together - `found` in the order
@@ -157,11 +138,6 @@ export function combine(found: readonly Found[]): { output: ReaderOutput; reader
   };
 }
 
-/** Whether a reader's atoms are those of the geometries: the same elements, in the same order. */
-export function sameAtoms(atoms: readonly unknown[] | undefined, of: readonly string[]): boolean {
-  return Array.isArray(atoms) && atoms.length === of.length && atoms.every((el, i) => typeof el === "string" && el.toLowerCase() === String(of[i]).toLowerCase());
-}
-
 /**
  * Reads a calculation's output with its reader, for the molecule to stand
  * on the page as soon as that answers: the output, and the reader that
@@ -204,12 +180,8 @@ export async function readStructureFile(name: string, text: string, kind: Kind):
   const who = whoReads(kind, called, added, useAppSettings.getState().files);
   if (who instanceof Error) throw who;
   const out = await (await readerClient(who.reader)).read(kind.id, name, text);
-  if (!out?.structures) throw new Error(`${who.reader.name} found no structure in ${called}.`);
-  return checkedStructures(out.structures, called);
+  return structuresFound(out, who.reader.name, called);
 }
-
-/** A drawing read from a file: a record made of what a drawing may hold and no more, what of the answer was dropped, and what the reader says it did not carry. */
-export type DrawingOfFile = { record: Record<string, unknown>; dropped: Dropped; notCarried: { list: NotCarried[]; more: number } };
 
 /**
  * Reads a file of a kind whose reader gives a drawing (`Kind.drawing`):
