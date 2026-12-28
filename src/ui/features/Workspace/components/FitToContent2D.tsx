@@ -14,7 +14,7 @@ import { style3dOf } from "../style3dOf";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { eyeOf, middleAfterPan } from "../utils/page";
 import { besideColumn, setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
-import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
+import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
 import { viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
 import { pageAsLaid } from "../utils/arrowWords";
@@ -325,6 +325,9 @@ export default function FitToContent2D({
   // out as little as needed, in what the column leaves (utils/viewShow)
   const showRequest = useEditor((s) => s.showRequest);
   const shown = useRef(showRequest?.n ?? 0);
+  // (the view as menus moved it, and where it is given back to as the last of them has shut: below)
+  const menuRoom = useRef<MenuRoom>(null);
+  const goingBack = useRef<ViewAt | null>(null);
   useEffect(() => {
     if (!showRequest || showRequest.n === shown.current) return;
     shown.current = showRequest.n;
@@ -333,7 +336,12 @@ export default function FitToContent2D({
     //  - or shut: the view follows it there, so the show is answered for where it comes to rest)
     const st = store.getState();
     const cover = columnAhead(st, size.width);
-    const to = viewToShow({ x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 }, { w: size.width, h: size.height, cover, coverNow: st.cover }, showRequest.box, paddingPx);
+    const at = { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 };
+    const from = (view: ViewAt) => viewToShow(view, { w: size.width, h: size.height, cover, coverNow: st.cover }, showRequest.box, paddingPx);
+    // (put down by a menu's row, the view moved for the menu: shown from where the view goes back to as the menu shuts - and it goes back
+    //  there at once where that shows it and the view as it stands does not)
+    const rest = viewAfterMenus(menuRoom.current, { at, goal: viewGoalOf(cam), stopped: viewStopOf(cam) }, goingBack.current);
+    const to = from(rest) ?? (from(at) ? rest : null);
     if (!to) return;
     // (with the column, where it is still on its way: one move)
     setViewGoal(cam, Math.abs(cover - st.cover) > 0.5 ? besideColumn(to) : { zoom: to.zoom, x: to.x, y: to.y });
@@ -344,7 +352,6 @@ export default function FitToContent2D({
   // moved for has shut, if the view is still where they sent it (menuRoom)
   const panRequest = useEditor((s) => s.panRequest);
   const panned = useRef(panRequest?.n ?? 0);
-  const menuRoom = useRef<MenuRoom>(null);
   useEffect(() => {
     if (!panRequest || panRequest.n === panned.current) return;
     panned.current = panRequest.n;
@@ -356,6 +363,7 @@ export default function FitToContent2D({
       // (a panel or the column opened from the menu: given back as that is in the room it leaves)
       const back = backBeforeRoom(store.getState(), cam, size, (at) => roomFreed(menus, { at })) ?? roomFreed(menus, now);
       menuRoom.current = null;
+      goingBack.current = back;
       if (!back) return;
       setViewGoal(cam, back);
     } else {

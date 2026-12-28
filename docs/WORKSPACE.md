@@ -4654,7 +4654,9 @@ does, counts as open: the view goes once, as the column opens, to where it
 comes to rest beside it. The view goes along first, as little as takes it in with a
 margin; only where that is not enough, out as little as needed, it in the
 middle of what can be seen - never in. What is seen whole already leaves
-the view as it is. So is all that is put where nobody asked for it, by one
+the view as it is. What a menu's row puts down is shown from where the view
+goes back to as the menu shuts (docs/EDITOR-2D.md, *Menus on the page*;
+`viewAfterMenus`), so that it does not go out of sight again with it. So is all that is put where nobody asked for it, by one
 rule (`utils/arrivalView` `putAndShown`): a PDF or a picture opened, a paste
 with the pointer off the drawing, a box of a PDF put on the page as a
 picture, the structures of coordinates found in a PDF or a text, a PDF's

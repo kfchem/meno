@@ -55,6 +55,17 @@ export function roomFreed(room: MenuRoom, now: ViewNow): ViewAt | null {
 }
 
 /**
+ * Where the view comes to rest once every menu has shut: where they give it
+ * back to (`roomFreed`), or are giving it back to (`back`, while it goes
+ * there), else where it stands. What is put down by a menu's own row, or as
+ * the view goes back, is shown from there: seen only where a menu had moved
+ * the view, it would go out of sight again as that is given back.
+ */
+export function viewAfterMenus(room: MenuRoom, now: ViewNow, back: ViewAt | null): ViewAt {
+  return roomFreed(room, now) ?? (back && now.goal && same(now.goal, back) ? back : now.at);
+}
+
+/**
  * The menus and cards open that the view may have moved for, counted: `hold`
  * as one opens, and the letting go it returns as it shuts. `free` is called
  * once the last has shut and `wait` ms have gone by with none opened again -
