@@ -36,6 +36,35 @@ does not. Two checks keep it so:
   a browser without a window, draws, edits, undoes and writes an SVG; any error
   in the console fails it. The repository's checks run it on Linux and Windows.
 
+### Where a page hears its keys
+
+A page's keys, the wheel, and the focus lost and come back are heard through
+its **host** (`src/lib/page/host.ts`), not on the window by name. In the app
+the host is the window (`windowHost`), so a listener is put on the window as it
+always was, with its own flags and in its own turn. For an element in a site's
+page the host is the element (`elementHost`): it hears only while the focus is
+inside it, and `blur` and `focus` are the focus going out of it and coming in.
+Nothing in the app makes such a host yet.
+
+- **A part drawn on the page** asks `useHost()`; what goes by the page's store
+  instead - a drag, a guide - asks `hostOf(store)`. Whoever mounts a page in an
+  element gives it its host both ways: `HostGiven` and `giveHost`.
+- **The host puts the listener itself** where it is heard. Nothing is sent on
+  from one listener to another, so no key and no turn of the wheel waits.
+- **`inner`** is one step further in, the document in the app: a key comes there
+  after all that hear it first on the window, and on its way back before them
+  (a question's keys, `ui/layouts/asking.ts`; a press's own Escape,
+  `store/pressStep.ts`).
+- **The pointer stays on the window**: its press, moves and release, and the
+  click or the menu that come of them. A drag that leaves the element must end.
+- **The app's own stay on the window** too: the tabs, the top bar's menus, the
+  settings, the window given to a talk's notes, the save and open keys.
+- **Whether a key is typed into something** is asked of `typesInto`
+  (`src/lib/page/typesInto.ts`): a field, a text area, words edited in place. A
+  place that counts more as typing says so beside it (`typedIntoField`: a list,
+  and the elements words on the page are typed through); the shortcuts have a
+  question of their own (`lib/doc/shortcuts.ts` `isTextTarget`).
+
 ## Directory map
 
 ```
@@ -49,6 +78,8 @@ src/
                           SDfiles and Rxnfiles read as CTfile Formats has them: docs/CTFILE.md),
                           pdb.ts (PDB files read and written as the wwPDB's format v3.3 has them)
   lib/platform/           shellTies.json: the files that reach the desktop shell (*Meno in a browser page*)
+  lib/page/               host.ts: where a page hears its keys, the wheel and the focus (*Where a page hears
+                          its keys*); typesInto.ts: whether a key is typed into something
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
