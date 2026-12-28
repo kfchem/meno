@@ -38,6 +38,7 @@ import { SlideNotes } from "./SlideNotes";
 import { matchedPictures, smallPicture, thingName } from "./stepPicture";
 import { oneSeenFor, seenFor } from "./stepsOnStacks";
 import { anyThingSelected, boxOfThing, pairsLit, stepsLit, stepTargets } from "./stepThings";
+import { useHost } from "../../../../lib/page/host";
 
 /** How far a press moves before it is a drag, in px. */
 const DRAG_PX = 4;
@@ -393,6 +394,7 @@ function AddRow({ page }: { page: EditorState }) {
 }
 
 export default function StepList() {
+  const host = useHost();
   const store = useEditorStore();
   const slides = useEditor((s) => s.slides);
   const talk = useMemo(() => talkOf(slides), [slides]);
@@ -471,7 +473,7 @@ export default function StepList() {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp, true);
         window.removeEventListener("pointercancel", cancelled, true);
-        window.removeEventListener("keydown", onKey, true);
+        host.removeEventListener("keydown", onKey, true);
         if (!moving) return;
         // (put where the line is, every row gliding from where it was seen to where it now is)
         const seen = tops(list);
@@ -489,9 +491,9 @@ export default function StepList() {
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp, true);
       window.addEventListener("pointercancel", cancelled, true);
-      window.addEventListener("keydown", onKey, true);
+      host.addEventListener("keydown", onKey, true);
     },
-    [store],
+    [store, host],
   );
 
   /** What is at `boxes` brought into view, where it is not. */

@@ -18,6 +18,7 @@ import { MOV_PX } from "../constants";
 import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { useHost } from "../../../../lib/page/host";
 
 /** WebKit's pinch on a trackpad, which it gives as gestures, not wheels. */
 type GestureLike = Event & { scale: number; clientX: number; clientY: number };
@@ -57,6 +58,7 @@ const ZOOM_GLIDE_MOST = 4;
 const PINCH_END_MS = 80;
 
 export function PanZoom2D() {
+  const host = useHost();
   const { camera, gl, invalidate, events } = useThree();
   const dom = gl.domElement as HTMLCanvasElement;
   const { extend } = useEditor();
@@ -505,7 +507,7 @@ export function PanZoom2D() {
     };
     dom.addEventListener("pointercancel", lostPan);
     dom.addEventListener("lostpointercapture", lostPan);
-    window.addEventListener("blur", lostPan);
+    host.addEventListener("blur", lostPan);
     dom.addEventListener("pointerdown", onDown);
     dom.addEventListener("pointermove", onMove);
     dom.addEventListener("pointerup", onUp);
@@ -550,7 +552,7 @@ export function PanZoom2D() {
       for (const el of marked) el.removeAttribute(PAGE_TOUCH);
       dom.removeEventListener("pointercancel", lostPan);
       dom.removeEventListener("lostpointercapture", lostPan);
-      window.removeEventListener("blur", lostPan);
+      host.removeEventListener("blur", lostPan);
       setViewPanning(false);
       for (const name of HEARD) dom.removeEventListener(name, heard);
       dom.removeEventListener("pointerdown", onDown);
@@ -566,7 +568,7 @@ export function PanZoom2D() {
       layer?.removeEventListener("gesturechange", onGestureChange);
       layer?.removeEventListener("gestureend", onGestureEnd);
     };
-  }, [camera, gl, invalidate, dom, extend.active, store, events.connected, layer]);
+  }, [camera, gl, invalidate, dom, extend.active, store, events.connected, layer, host]);
 
   // When camera is updated externally (e.g., FitToContent2D), mirror it internally to avoid overrides
   useEffect(() => {

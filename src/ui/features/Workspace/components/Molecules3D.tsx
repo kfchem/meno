@@ -61,6 +61,7 @@ import { buttonHeld, movedByKeys } from "./buttonHeld";
 import { fontStack, labelSetOf } from "../../../../lib/chem/layout2d";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { talkAwayOf } from "../presenting/talkAway";
+import { useHost } from "../../../../lib/page/host";
 
 /** How far back the moves go that say how fast a molecule was turning when let go, in ms. */
 const RECENT_MS = 64;
@@ -139,6 +140,7 @@ type Going = Exclude<Gesture, { kind: "press" }>;
  * The page itself never tilts, so a drawing beside it stays as drawn.
  */
 export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
+  const host = useHost();
   const molecules = useEditor((s) => s.molecules3d);
   // (those a set holds on the page: their notes kept short, within their room under its name)
   const sets = useEditor((s) => s.sets);
@@ -676,7 +678,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         invalidate();
       }
     };
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     dom.addEventListener("pointermove", onMove);
     dom.addEventListener("pointerdown", onDown);
     dom.addEventListener("pointerup", onUp);
@@ -688,14 +690,14 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const held = scrub.current?.pointerId ?? gesture.current?.pointerId;
       if (held != null) store.getState().endPanHold(held);
       dom.removeEventListener("dblclick", onDouble);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointerup", onUp);
       dom.removeEventListener("pointercancel", onUp);
       dom.removeEventListener("pointerleave", onLeave);
     };
-  }, [dom, camera, store, style, invalidate]);
+  }, [dom, camera, store, style, invalidate, host]);
 
   // the pointer says what a drag does: a molecule selected moves, another
   // turns - Meno's own pointers (theme/cursors)
@@ -738,12 +740,12 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       if (e.key === "Escape" && stop()) e.preventDefault();
     };
     window.addEventListener("pointerdown", stop, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", stop, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
     };
-  }, [store, invalidate]);
+  }, [store, invalidate, host]);
 
   // one turning once round, round (utils/turnOnce) - before the molecules are placed, so that each is drawn as it is
   // turned this frame, not as it was the frame before

@@ -35,6 +35,8 @@ import { drawnFoot, freeRoomFor, importedScheme as importedSchemeOf } from "../u
 import { putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
+import { useHost } from "../../../../lib/page/host";
+import { typesInto } from "../../../../lib/page/typesInto";
 
 
 /** What failed to come in, as the canvas says it: and, where no plugin added reads it, the plugins a catalogue suggests, and how to read it again once one is added. */
@@ -50,6 +52,7 @@ export function useStructureEvents(
   /** Where the file opened is, where Open said: a workspace's is where Save writes it back. */
   initialPath?: string,
 ) {
+  const host = useHost();
   const store = useEditorStore();
 
   // Refs
@@ -192,20 +195,12 @@ export function useStructureEvents(
     const onKeyDown = (ev: KeyboardEvent) => {
       const st = store.getState();
       if (st.labelEdit.active) return;
-      const t = ev.target as Element | null;
-      if (
-        t &&
-        (t.tagName === "INPUT" ||
-          t.tagName === "TEXTAREA" ||
-          (t as HTMLElement).isContentEditable)
-      ) {
-        return;
-      }
+      if (typesInto(ev.target)) return;
       // Future key handling logic here
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [store]);
+    host.addEventListener("keydown", onKeyDown);
+    return () => host.removeEventListener("keydown", onKeyDown);
+  }, [store, host]);
 
   // Event Handlers
 

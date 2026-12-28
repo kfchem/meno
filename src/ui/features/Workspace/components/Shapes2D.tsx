@@ -76,6 +76,7 @@ import { pageLength, reachAt } from "../utils/pageScale";
 import { boxRaycast, NO_RAYCAST, PartFramesProvider, pixelNow, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { useThingRef } from "../presenting/talkAway";
 import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
+import { useHost } from "../../../../lib/page/host";
 
 /** How far off its line a press still takes a shape, in screen pixels; how far either side of its line the light along it reaches, in page pixels. */
 const EDGE_PX = 5;
@@ -601,6 +602,7 @@ type HandleOf = { s: Shape; z: number; handle: ShapeHandle | "round"; at: Pt };
  * one step.
  */
 function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number }[]; toWorld: (cx: number, cy: number) => Pt; pointPx: number }) {
+  const host = useHost();
   const store = useEditorStore();
   // (this document's corners, as its canvas draws them: shapeRounds)
   const rounds = roundsOf(store);
@@ -695,7 +697,7 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number }
       k.preventDefault();
       k.stopPropagation();
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       guide?.end();
       scale?.end();
       store.getState().dropShapeChange(s.id, gesture);
@@ -703,7 +705,7 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number }
     const onUp = (u: PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       guide?.end();
       scale?.end();
       const st2 = store.getState();
@@ -713,7 +715,7 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number }
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
   };
   /** Its corners rounded as the handle goes along its top - as far in as the pointer, square at its corner, round ends at half its shorter side - one step; Escape lets them go as they were. */
   const roundCorners = (s: Shape, ev: PointerEvent, gesture: string) => {
@@ -729,7 +731,7 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number }
     const end = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       rounds.byHand.delete(s.id);
     };
     const onKey = (k: KeyboardEvent) => {
@@ -748,7 +750,7 @@ function Handles({ chosen, toWorld, pointPx }: { chosen: { s: Shape; z: number }
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
   };
   const cursorAt = (i: number | undefined) => (i != null && all[i] ? cursorOf(all[i].handle) : null);
   return (
