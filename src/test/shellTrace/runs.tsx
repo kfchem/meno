@@ -559,13 +559,13 @@ export const RUNS: Record<string, Run> = {
           steps: [{ id: 4, kind: "energy-window", x: 6, y: 0, by: "meno", options: { window: 3 } }],
           wires: [{ id: 5, from: { set: 1 }, to: { step: 4, port: "in" } }],
         });
+        // (the procedure itself, kept in Settings: written before its file is asked for, however long the page takes to be drawn)
+        await pause(SAVED);
         const { default: ProcedureSettings } = await import("../../ui/features/SettingsPanel/ProcedureSettings");
         return <ProcedureSettings />;
       });
       await settings.press("Save as file…");
       await settings.gone();
-      // (the procedure itself, kept in Settings: written before the next run)
-      await pause(SAVED);
       step("a style");
       const { exportStyles } = await import("../../ui/features/StyleEditor/exportStyle");
       const { styleOf } = await import("../../lib/chem/style");
