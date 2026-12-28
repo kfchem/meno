@@ -54,3 +54,24 @@ describe.each(["main.tsx", "presenter.tsx"])("the page %s starts", (entry) => {
     expect(lift[0].sets).toEqual(["--meno-lift: 0 6px 10px rgb(0 0 0 / 0.18)"]);
   });
 });
+
+describe("Meno's look and the window's rules", () => {
+  const read = (file: string) => rules(readFileSync(resolve(SRC, file), "utf8"));
+  /** Written on the whole page, or on the app's own place in it. */
+  const ofThePage = /(^|[\s,>+~(])(html|body|#root)\b/;
+
+  it("stand apart: App.css says nothing of the page it is on, and window.css nothing else", () => {
+    expect(read("App.css").filter(({ selector }) => ofThePage.test(selector))).toEqual([]);
+    expect(read("window.css").map(({ selector }) => selector)).toEqual(["html, body"]);
+  });
+
+  it("the look holds on a root that is not the page's: what it writes on :root it writes on :host", () => {
+    const onRoot = read("App.css").filter(({ selector }) => selector.includes(":root"));
+    expect(onRoot.map(({ selector }) => selector)).toEqual([":root, :host"]);
+  });
+
+  it("the window's are asked for by the entries of the app's two pages, and by no part of Meno", () => {
+    for (const entry of ["main.tsx", "presenter.tsx"]) expect(readFileSync(resolve(SRC, entry), "utf8")).toContain('import "./window.css";');
+    expect(readFileSync(resolve(SRC, "App.tsx"), "utf8")).not.toContain("window.css");
+  });
+});

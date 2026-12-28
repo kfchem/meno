@@ -1,0 +1,19 @@
+/*
+ * The rules of the app's own windows, whose whole page is Meno's: loaded by
+ * the entries of the app's two pages (main.tsx, presenter.tsx) and by nothing
+ * else. Meno's look is App.css's, which says nothing of the page it is on
+ * (docs/ARCHITECTURE.md, *The two style sheets*).
+ */
+
+/* The page itself never scrolls - not by the wheel, nor by an element
+   scrolled into view - and does not bounce: only what is inside it does.
+   Nor is it zoomed by two fingers on a touch screen: what is inside it may
+   be moved by a finger, but no pinch is the page's (the canvas takes its
+   own, components/PanZoom2D). */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+}

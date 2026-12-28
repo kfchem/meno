@@ -6,6 +6,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { createStore } from "zustand/vanilla";
+import "./window.css";
 import "./App.css";
 import { loadPageFaces } from "./ui/fonts/pageFaces";
 import { presentAct, type PresentAct } from "./ui/features/Workspace/presenting/slides";

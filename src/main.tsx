@@ -8,6 +8,8 @@ import "./releasesFirst";
 import "./lib/logStart";
 // Before anything draws text: where text finds the characters its font lacks.
 import "./ui/fonts/textRenderer";
+// What holds of the app's window alone: its page never scrolls (Meno's look is App's sheet)
+import "./window.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
