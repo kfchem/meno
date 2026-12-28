@@ -12,6 +12,7 @@ a workspace holding 2D and 3D together - see [`WORKSPACE.md`](./WORKSPACE.md).
 | --- | --- | --- |
 | Tauri shell (Rust) | `src-tauri/src/` | Window, Tauri's plugins (`fs`, `os`, `opener`, `dialog`, `updater`, `single-instance`), and the only code that starts other processes: uv and pixi - fetched, not bundled, the first time an environment needs one (`tools.rs`) - making plugins' environments (`lib.rs`, `pixienv.rs`); plugins' workers (`lib.rs`); job runners and their programs (`jobs.rs`); the PDF reader, Meno itself (`pdf.rs`); and unpacking a plugin's downloads (`plugfiles.rs`). No chemistry logic lives here. |
 | App shell (React) | `src/App.tsx`, `src/lib/core/`, `src/ui/layouts/`, `src/ui/views/` | Tab model (open/close/reorder/rename), mapping a tab's `kind` to a view component. |
+| The platform (TS) | `src/lib/platform/` | The shell Meno runs in, and what it has: the one place that knows (*The platform*, below). No chemistry and no drawing is defined here. |
 | Features (React) | `src/ui/features/*` | One folder per view: the workspace (2D drawing, molecules in 3D, texts, PDFs, workflows) and settings, with the text and style editors they share. |
 | Chemistry helpers (TS) | `src/lib/chem/`, `src/utils/` | File parsing (MOL/SDF/RXN/XYZ/PDB), editor model conversion, 2D depiction layout (bond lines, wedges, labels) and ACS-style sizing. Pure functions — no React, no Tauri. |
 | Python workers | `plugins/<id>/<version>/worker.py`, in Meno's local data folder (kfchem/meno-plugins) | Each plugin's worker: JSON lines over stdio, run in the plugin's own environment, made by uv or pixi. (The Python Console, a REPL in a tab of its own, was removed from the UI on 2026-10-10, and its worker with it on 2026-10-13.) |
@@ -25,16 +26,61 @@ through a Tauri command.
 The same page opens in a browser, without the desktop shell (the dev server, or
 a build served as files): drawing and editing work there, and what needs the
 shell - files and their dialogs, the system's clipboard, plugins, programs -
-does not. Two checks keep it so:
+does not. These checks keep it so:
 
-- The files that import `@tauri-apps` are listed, each with how many places it
-  has, in `src/lib/platform/shellTies.json`. The lint rule refuses such an
-  import in any other file, and `shellTies.test.ts` holds each count as a
-  ceiling, so the list can only shrink. A listed file brought down has its
-  count lowered; one with none left leaves the list. Tests are exempt.
+- The files that import `@tauri-apps` outside the platform's own folder for the
+  app are listed, each with how many places it has, in
+  `src/lib/platform/shellTies.json`: Meno's two entries, `main.tsx` and
+  `App.tsx`, which are to stay, and the files whose calls are not behind the
+  platform yet. The lint rule refuses such an import in any other file, and
+  `shellTies.test.ts` holds each count as a ceiling, so the list can only
+  shrink. A listed file brought down has its count lowered; one with none left
+  leaves the list. Tests are exempt.
+- The files that ask which shell this is (`isTauri`) outside
+  `src/lib/platform` are listed in `shellAsks.json`, and held the same way.
+- `src/test/shellTrace` (its README) records every command that reaches the
+  desktop shell in a fixed set of runs, and holds it to the byte: a call moved
+  behind the platform leaves the trace as it was.
 - `npm run browser-page` (`scripts/browser/README.md`) builds the page and, in
   a browser without a window, draws, edits, undoes and writes an SVG; any error
   in the console fails it. The repository's checks run it on Linux and Windows.
+
+### The platform
+
+`src/lib/platform` is the one place that knows which shell Meno runs in.
+Everything else asks it for a thing - `platform().storage` - and gets it, or
+null where the shell has none; never which shell this is, nor how many there
+are: another shell is a maker beside `app/` and `page/`, and no caller changes.
+What is not there is not offered: no entry is drawn for it, rather than one
+that fails when pressed. A single ability a shell lacks is a method that is not
+there, never a flag that names a shell.
+
+What is asked can cross to any shell: a method answers by a promise, or is told
+a listener and gives its end; what goes in and comes out is plain data (text,
+numbers, lists, records, bytes). A file is a `Target` the platform gave out,
+which only its maker reads: no caller takes it for a path. `src/test/plainOnly`
+wraps a platform and refuses anything else; each part's tests run once through
+it.
+
+- `types.ts`: what may be asked for, part by part. A part marked `NotYet` is
+  planned, and its calls are still made straight to the shell by the files in
+  `shellTies.json`; asking for it does not compile. The change that moves its
+  calls takes the mark off.
+- `app/`: the desktop app's, a file a part: the calls as they were, moved. Each
+  of Meno's own commands goes through one `call`, each event through one
+  `listen` (`transport.ts`), handed in to the maker; what a package of the
+  shell's asks for itself stays inside this folder, by the package's own
+  functions.
+  `page/`: a browser page's, what a browser has of its own. `none/`: nothing at
+  all, for scripts, tests and workers, and what holds until a shell has said
+  which it is.
+- `start.ts`: says which it is, once, imported by `main.tsx` before anything
+  asks. The platform is asked when a thing is done, never as a module loads.
+
+Behind it so far: Settings' text (`storage`) - `settings.json` in the app's
+data folder, `meno.settings` in the browser's storage in a page, and none where
+the browser keeps nothing for the page: Settings are then the defaults, and a
+change lasts while the page is open.
 
 What only shows a structure needs less: the drawing laid out and written as a
 picture (`drawingLayout`, `drawingSvg`, `exportPxPerWorld`). They are in
@@ -88,7 +134,11 @@ src/
                           metafile names for letters its own has not: docs/FILE-IO.md), ctfile.ts (molfiles,
                           SDfiles and Rxnfiles read as CTfile Formats has them: docs/CTFILE.md),
                           pdb.ts (PDB files read and written as the wwPDB's format v3.3 has them)
-  lib/platform/           shellTies.json: the files that reach the desktop shell (*Meno in a browser page*)
+  lib/platform/           which shell Meno runs in, and what it has (*The platform*): types.ts, app/, page/, none/, start.ts;
+                          shellTies.json, shellAsks.json: the files that still reach the desktop shell, or ask which it is,
+                          for themselves
+  test/plainOnly.ts       a platform held to plain data, for its parts' tests
+  test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
   web/                    what shows Meno's drawings in a page, calling Meno's modules alone (*Meno in a browser page*):
                           structure/renderStructure.ts, a structure given as text, as the app's SVG
   lib/net/                network.ts: the network's record, consent, offline mode
@@ -99,7 +149,7 @@ src/
                           its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
                           plugin's writer is given (`WrittenMolecule`, `knownOf`)
-  lib/settings/           appSettings.ts: the app's settings and their file; drawnBy.ts: what a drawing takes of them, without the store
+  lib/settings/           appSettings.ts: the app's settings and their text (kept by lib/platform `storage`); drawnBy.ts: what a drawing takes of them, without the store
   lib/input/              wheel.ts: a mouse wheel told from two fingers on a trackpad
   lib/pyEnv.ts            creates/validates the uv venv for a Python profile; how far its download has come; its
                           set-up stopped

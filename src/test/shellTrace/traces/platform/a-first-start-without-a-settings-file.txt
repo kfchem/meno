@@ -1,0 +1,1 @@
+write_app_file {"bytes":55,"text":"{\n  \"format\": 1,\n  \"pictures\": {\n    \"dpi\": 1200\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}

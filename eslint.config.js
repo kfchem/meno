@@ -20,10 +20,15 @@ const NATIVE_CONTROLS_NOT_YET = Object.keys(LOOK.notYet.nativeControls);
 const COLOUR_LITERALS_NOT_YET = Object.keys(LOOK.notYet.colourLiterals);
 
 // Meno also runs in a browser page (docs/ARCHITECTURE.md, "Meno in a browser
-// page"): the files that reach the desktop shell (@tauri-apps) are listed in
-// shellTies.json, each with how many places it has, which
-// src/lib/platform/shellTies.test.ts holds as a ceiling. No other file may.
+// page"), and src/lib/platform is the one place that knows which it is in:
+// the desktop shell (@tauri-apps) is reached in src/lib/platform/app and in
+// Meno's two entries, and which shell this is (isTauri) is asked in
+// src/lib/platform. The files that do so still, from before there was a
+// platform, are listed in shellTies.json and shellAsks.json, each with how
+// many places it has, which src/lib/platform/shellTies.test.ts holds as a
+// ceiling. No other file may.
 const SHELL = JSON.parse(readFileSync(new URL("./src/lib/platform/shellTies.json", import.meta.url), "utf8"));
+const ASKS = JSON.parse(readFileSync(new URL("./src/lib/platform/shellAsks.json", import.meta.url), "utf8"));
 
 export default tseslint.config(
   { ignores: ["dist", "src-tauri", ".cache"] },
@@ -70,24 +75,27 @@ export default tseslint.config(
 ,
   ...lookRules(),
   sameEverywhere(),
-  shellTies()
+  ...shellRules()
 );
 
 /**
  * Code written from now on does not tie itself to the desktop shell without
  * being noticed: an import of a module of @tauri-apps - static, `import()`, a
- * re-export or a type taken with `import()` - is refused in every file not
- * listed in shellTies.json. Tests, which stand in for the shell, are exempt.
- * (A rule of its own, as no-restricted-syntax is the look rules' and a later
- * block's would take its place.)
+ * re-export or a type taken with `import()` - is refused in every file but
+ * the platform's own for the app, the entries and those listed in
+ * shellTies.json; and asking which shell this is - `isTauri`, by whatever way
+ * it is had - in every file outside the platform not listed in
+ * shellAsks.json. Tests, which stand in for the shell, are exempt. (Rules of
+ * their own, as no-restricted-syntax is the look rules' and a later block's
+ * would take its place.)
  */
-function shellTies() {
+function shellRules() {
   const SHELL_MODULE = /^@tauri-apps\//;
-  const rule = {
+  const tie = {
     meta: {
       type: "problem",
-      docs: { description: "Imports of the desktop shell's modules, refused outside the files listed in src/lib/platform/shellTies.json" },
-      messages: { tie: "{{module}} ties this file to the desktop shell, and Meno also runs in a browser page (docs/ARCHITECTURE.md): take it through a file that already does (src/lib/platform/shellTies.json)." },
+      docs: { description: "Imports of the desktop shell's modules, refused outside src/lib/platform/app, the entries and the files listed in src/lib/platform/shellTies.json" },
+      messages: { tie: "{{module}} ties this file to the desktop shell, and Meno also runs in a browser page (docs/ARCHITECTURE.md): ask the platform for the thing (src/lib/platform)." },
       schema: [],
     },
     create(context) {
@@ -103,12 +111,34 @@ function shellTies() {
       };
     },
   };
-  return {
-    files: ["**/*.{ts,tsx}"],
-    ignores: ["**/*.test.{ts,tsx}", "src/test/**", ...Object.keys(SHELL.files)],
-    plugins: { shell: { rules: { "no-new-tie": rule } } },
-    rules: { "shell/no-new-tie": "error" },
+  const ask = {
+    meta: {
+      type: "problem",
+      docs: { description: "Asking which shell Meno runs in, refused outside src/lib/platform and the files listed in src/lib/platform/shellAsks.json" },
+      messages: { ask: "Which shell this is, the platform alone knows (docs/ARCHITECTURE.md): ask it for the thing, and offer nothing where it has none (src/lib/platform)." },
+      schema: [],
+    },
+    create(context) {
+      return {
+        Identifier(node) {
+          if (node.name !== "isTauri") return;
+          // (`{ isTauri }`, imported or exported under its own name, is one place, though the parser has it twice)
+          const p = node.parent;
+          const other = p.type === "ImportSpecifier" ? p.imported : p.type === "ExportSpecifier" ? p.exported : null;
+          if (other && other !== node && other.range[0] === node.range[0]) return;
+          context.report({ node, messageId: "ask" });
+        },
+        "Literal[value='isTauri']": (node) => context.report({ node, messageId: "ask" }),
+      };
+    },
   };
+  const plugins = { shell: { rules: { "no-new-tie": tie, "no-new-ask": ask } } };
+  const files = ["**/*.{ts,tsx}"];
+  const tests = ["**/*.test.{ts,tsx}", "src/test/**"];
+  return [
+    { files, ignores: [...tests, "src/lib/platform/app/**", ...Object.keys(SHELL.entries), ...Object.keys(SHELL.files)], plugins, rules: { "shell/no-new-tie": "error" } },
+    { files, ignores: [...tests, "src/lib/platform/**", ...Object.keys(ASKS.files)], plugins, rules: { "shell/no-new-ask": "error" } },
+  ];
 }
 
 /**
