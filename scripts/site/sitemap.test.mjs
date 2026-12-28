@@ -20,10 +20,11 @@ function manual() {
 const locs = (xml) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 
 describe("the sitemap", () => {
-  it("lists the home page and each page of the manual in each language, naming the other language's page beside it", () => {
+  it("lists the home page, the page for agents and each page of the manual in each language, naming the other language's page beside it", () => {
     const xml = buildSitemap(manual());
     expect(locs(xml)).toEqual([
       "https://kfchem.github.io/meno/",
+      "https://kfchem.github.io/meno/agents/",
       "https://kfchem.github.io/meno/manual/en/",
       "https://kfchem.github.io/meno/manual/xx/",
       "https://kfchem.github.io/meno/manual/en/one/",

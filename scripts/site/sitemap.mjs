@@ -14,7 +14,7 @@ import { buildManual, readManual, SITE_URL } from "./manual.mjs";
 const escape = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /**
- * The sitemap's text, for the website's home page and the manual's pages as
+ * The sitemap's text, for the website's own pages and the manual's pages as
  * `readManual` gives them. The manual's front door (/manual/) only sends a
  * reader on to a language, so it stands in the sitemap as the language-neutral
  * alternate of the contents pages, as it does in the pages.
@@ -28,7 +28,8 @@ export function buildSitemap(manual) {
     const m = file.match(/^([^/]+)\/(.*)index\.html$/);
     if (m && languages.includes(m[1])) places.add(m[2]);
   }
-  const entries = [`  <url>\n    <loc>${escape(SITE_URL)}</loc>\n  </url>`];
+  // (the website's own two pages: its home page, and the page for agents, agentsSite.ts)
+  const entries = ["", "agents/"].map((page) => `  <url>\n    <loc>${escape(`${SITE_URL}${page}`)}</loc>\n  </url>`);
   for (const place of [...places].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : 0))) {
     for (const language of languages) {
       const links = languages.map((l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${escape(`${SITE_URL}manual/${l}/${place}`)}"/>`);

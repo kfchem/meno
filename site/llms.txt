@@ -1,0 +1,12 @@
+# Meno
+
+> Meno is a free and open source desktop app for chemists, for Windows and Mac: draw a molecule, see it in 3D, look through its conformers and run calculations on it, with the paper you are reading beside it. It is pre-alpha.
+
+What an agent - a program that works for a person - can do in Meno, and what it can make from files without the app.
+
+- [For agents](https://kfchem.github.io/meno/agents/): what an agent can do in Meno, how it is joined, and what it never does
+- [The manual's page for agents](https://kfchem.github.io/meno/manual/en/agents/): each tool in its exact words and form
+- [scripts/figure/draw](https://github.com/kfchem/meno/blob/main/scripts/figure/draw/README.md): `npm run draw-figures -- manifest.json`
+- [scripts/figure/still](https://github.com/kfchem/meno/blob/main/scripts/figure/still/README.md): `npm run still -- manifest.json`
+- [scripts/document](https://github.com/kfchem/meno/blob/main/scripts/document/README.md): `npm run build-document -- manifest.json`
+- [The repository](https://github.com/kfchem/meno)

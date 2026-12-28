@@ -4,6 +4,9 @@
     <loc>https://kfchem.github.io/meno/</loc>
   </url>
   <url>
+    <loc>https://kfchem.github.io/meno/agents/</loc>
+  </url>
+  <url>
     <loc>https://kfchem.github.io/meno/manual/en/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/"/>
