@@ -122,6 +122,39 @@ Where a page holds a molecule in 3D or a sheet of text, how much room each takes
 the words over an arrow is said by `utils/arrowWords.ts`, which the app's pages
 take; `utils/arrowWordsLaid.ts` alone refuses such a page.
 
+### A structure shown in any page
+
+`src/web/structure/meno-structure.ts` is what a page that is not Meno's loads to
+show structures: a custom element, its name held in one constant
+(`STRUCTURE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
+(`src`), a text written into it (`<script type="text/plain">`) or a picture made
+beforehand by `renderStructure`, which it keeps as it is. It shows and does not
+edit: `edit` is read and kept, and no more.
+
+`npm run build-web` (`vite.web.config.ts`) builds it into `dist-web/`, apart from
+the app's build: ES modules, with the typefaces beside them, each found from where
+the module is. It comes in parts, each fetched when something given needs it:
+
+- the element (`element.ts`, `faces.ts`): attributes, what is shown, faults in a
+  sentence. No chemistry and no drawing.
+- the picture (`picture.ts`): a file whose atoms have their places, drawn. Nothing
+  that lays a structure out.
+- the layout (`layout.ts`): a SMILES, or a file with no places. The engine runs in
+  the app's own layout worker (`Workspace/chem/layOut.ts`); a browser starts one
+  only from the page's own site, so the built files stand there.
+
+`tiers.test.ts` follows the imports of each part and holds what it may reach; none
+reaches the app's page, a store, React or 3D. `npm run web-sizes` builds them and
+fails where a part, gzipped, is over its ceiling in `src/web/sizes.json`, or has
+none. `npm run browser-element` works the built element in a page that is not
+Meno's (`scripts/browser/README.md`).
+
+A typeface declared inside an element's own root is not taken by browsers, so the
+faces are made by script and added to the document's set (`faces.ts`), once, under
+their own names. Added, a face is fetched only when a letter asks for it: the
+italic for italics, the Japanese one for Japanese letters. A drawing is shown once
+its faces are there. Meno's colours are held on the element, not on the page.
+
 ## Directory map
 
 ```
@@ -140,7 +173,8 @@ src/
   test/plainOnly.ts       a platform held to plain data, for its parts' tests
   test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
   web/                    what shows Meno's drawings in a page, calling Meno's modules alone (*Meno in a browser page*):
-                          structure/renderStructure.ts, a structure given as text, as the app's SVG
+                          structure/renderStructure.ts, a structure given as text, as the app's SVG;
+                          structure/meno-structure.ts, the element that shows one in any page; sizes.json, its parts' ceilings
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
