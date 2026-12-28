@@ -52,7 +52,8 @@ export default function AskCard({
   useEffect(() => {
     if (!inFront) return;
     const onKey = (e: KeyboardEvent) => {
-      const typing = typesInto(e.target) && !box.current?.contains(e.target as Node);
+      const at = heardAt(e);
+      const typing = typesInto(at) && !box.current?.contains(at as Node);
       const does = askPress(e, picked, typing);
       if (!does) return;
       e.preventDefault();
