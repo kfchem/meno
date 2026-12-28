@@ -1,4 +1,4 @@
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { askWhere } from "../../../lib/io/chosen";
 import { writeDocument } from "../../../lib/io/writeDocument";
 import { styleFileName, styleFileText, type StyleFile } from "../../../lib/chem/styleFile";
 import { styleFileBytes } from "../../../lib/doc/menoFile";
@@ -11,9 +11,9 @@ import { styleFileBytes } from "../../../lib/doc/menoFile";
  */
 export async function exportStyles(styles: StyleFile, picture?: string | null): Promise<boolean> {
   const name = styleFileName(styles).replace(/[\\/:*?"<>|]+/g, " ").trim() || "Style";
-  const picked = await saveDialog({ title: "Export style", defaultPath: `${name}.meno`, filters: [{ name: "Meno style", extensions: ["meno"] }] });
+  const picked = await askWhere({ title: "Export style", name: `${name}.meno`, kinds: [{ name: "Meno style", extensions: ["meno"] }] });
   if (!picked) return false;
-  await writeDocument(/\.meno$/i.test(picked) ? picked : `${picked}.meno`, styleFileBytes(styleFileText(styles), pngOf(picture)));
+  await writeDocument(picked, styleFileBytes(styleFileText(styles), pngOf(picture)));
   return true;
 }
 

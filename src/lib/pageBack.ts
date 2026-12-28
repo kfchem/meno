@@ -9,13 +9,15 @@
  * written, once that save has ended. That the files are open again it says
  * only once it has opened every one of them.
  */
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { beingWritten } from "./doc/beingWritten";
 import { savedPaths } from "./doc/savers";
+import { targetOf } from "./io/chosen";
+import { platform } from "./platform";
+import type { Files } from "./platform/types";
 
-type Send = (command: string, args: Record<string, unknown>) => Promise<unknown>;
-const send: Send = (command, args) => invoke(command, args);
+/** The app as it is told and asked (lib/platform `files`); none where the shell does not outlive a page that stops. */
+type App = Pick<Files, "tabsHold" | "saving" | "saved" | "cameBack" | "onCameBack" | "holdOpens"> | null;
+const app = (): App => platform().files;
 
 /** The last list of files told, so that the same list is not told again; and how many have been, each list sent with its number. */
 let told: string | undefined;
@@ -32,12 +34,12 @@ const waiting = new Set<() => void>();
  * where they changed - with those this page has tried to open: the app keeps
  * what it gave to be opened again till then.
  */
-export function tellOpenFiles(paths: readonly string[] = savedPaths(), to: Send = send): void {
+export function tellOpenFiles(paths: readonly string[] = savedPaths(), to: App = app()): void {
   const tried = [...outcomes.keys()];
   const key = JSON.stringify([paths, tried]);
   if (key === told) return;
   told = key;
-  void to("page_files", { paths: [...paths], tried, told: ++lists, page }).catch(() => {});
+  void to?.tabsHold?.({ files: paths.map(targetOf), tried: tried.map(targetOf), told: ++lists, page }).catch(() => {});
 }
 
 /** The last part of `path`, as a file's name. */
@@ -62,8 +64,8 @@ export function saveTokenFor(path: string): number | undefined {
  * write: lib/io/writeDocument), and that it ended as it ends, however it
  * ends; then the files the tabs hold, as the save may have moved one.
  */
-export async function whileSaving<T>(path: string, save: () => Promise<T>, to: Send = send): Promise<T> {
-  const token = (await to("page_saving", { name: nameOf(path) }).catch(() => null)) as number | null;
+export async function whileSaving<T>(path: string, save: () => Promise<T>, to: App = app()): Promise<T> {
+  const token = (await to?.saving?.(nameOf(path)).catch(() => null)) ?? null;
   const held = typeof token === "number" ? { path, token } : null;
   if (held) saves.add(held);
   try {
@@ -71,7 +73,7 @@ export async function whileSaving<T>(path: string, save: () => Promise<T>, to: S
   } finally {
     if (held) {
       saves.delete(held);
-      void to("page_saved", { token: held.token }).catch(() => {});
+      void to?.saved?.(held.token).catch(() => {});
     }
     tellOpenFiles(undefined, to);
   }
@@ -101,8 +103,8 @@ function noteWrites({ waits, ended }: Back): void {
  * asked. `later`: what it says once a save that was being written has
  * ended.
  */
-export async function cameBack(to: Send = send, later = false): Promise<Back | null> {
-  return ((await to(later ? "page_came_back_later" : "page_came_back", {}).catch(() => null)) as Back | null) ?? null;
+export async function cameBack(to: App = app(), later = false): Promise<Back | null> {
+  return (await to?.cameBack?.(later).catch(() => null)) ?? null;
 }
 
 /** Whether every one of `paths` is open, once each has been opened or could not be. */
@@ -126,7 +128,7 @@ export function allOpen(paths: readonly string[]): Promise<boolean> {
  * again is said once they are, all of them: one that could not be read is
  * said so instead, as any file opened is. What stops it.
  */
-export function sayCameBack(say: (words: string) => void, to: Send = send, hear: typeof listen = listen): () => void {
+export function sayCameBack(say: (words: string) => void, to: App = app()): () => void {
   const sayBack = (back: Back) => {
     const { words, files, opened } = back;
     noteWrites(back);
@@ -145,7 +147,7 @@ export function sayCameBack(say: (words: string) => void, to: Send = send, hear:
   void cameBack(to).then((back) => {
     if (back) sayBack(back);
     // (asked after the first, so that what is said later comes after it)
-    void hear("page-came-back", later)
+    void to?.onCameBack?.(later)
       .then((unlisten) => (gone ? unlisten() : (stop = unlisten)))
       .then(later)
       .catch(() => {});
@@ -162,9 +164,9 @@ export function sayCameBack(say: (words: string) => void, to: Send = send, hear:
  * written as the page stopped, and opens it once that write has ended, as
  * saved. All of them where the app cannot be asked.
  */
-export async function openableNow(paths: readonly string[], to: Send = send): Promise<string[]> {
+export async function openableNow(paths: readonly string[], to: App = app()): Promise<string[]> {
   if (!paths.length) return [];
-  const now = (await to("page_hold_opens", { paths: [...paths] }).catch(() => null)) as string[] | null;
+  const now = (await to?.holdOpens?.(paths.map(targetOf)).catch(() => null)) as unknown as string[] | null | undefined;
   return Array.isArray(now) ? now : [...paths];
 }
 
@@ -174,7 +176,7 @@ export async function openableNow(paths: readonly string[], to: Send = send): Pr
  * it has ended, by the app - never as it was before. `open` gives those of
  * them that are open.
  */
-export async function openUnlessHeld(paths: readonly string[], open: (now: readonly string[]) => Promise<ReadonlySet<string>>, to: Send = send): Promise<void> {
+export async function openUnlessHeld(paths: readonly string[], open: (now: readonly string[]) => Promise<ReadonlySet<string>>, to: App = app()): Promise<void> {
   const now = await openableNow(paths, to);
   let opened: ReadonlySet<string> = new Set();
   try {

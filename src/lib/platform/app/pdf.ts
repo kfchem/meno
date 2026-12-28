@@ -1,8 +1,6 @@
-import type { Pdf, Target } from "../types";
+import type { Pdf } from "../types";
+import { pathOf } from "./target";
 import type { Transport } from "./transport";
-
-/** A file here is its path. */
-const pathOf = (file: Target) => file as unknown as string;
 
 /** PDFium, in a process of Meno's own (src-tauri/src/pdf.rs); a PDF made (src-tauri/src/pdfmake.rs). */
 export const pdf = (shell: Transport): Pdf => ({

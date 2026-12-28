@@ -6,8 +6,7 @@ import { flushSync } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
 import { ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon, ChatBubbleLeftRightIcon, ChevronDoubleRightIcon, CodeBracketIcon, ExclamationTriangleIcon, PresentationChartBarIcon, StopCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { exists } from "@tauri-apps/plugin-fs";
+import { askWhere, isThere } from "../../../lib/io/chosen";
 import { writeDocument } from "../../../lib/io/writeDocument";
 import TextBody from "../TextEditor";
 import Takes from "../../controls/Takes";
@@ -312,7 +311,7 @@ function Column({
   const exportText = async (t: WorkspaceText) => {
     try {
       setError(null);
-      const picked = await saveDialog({ title: "Export", defaultPath: textExportPath(t, t.path ? await takenBeside(t.path, (p) => exists(p)) : undefined) });
+      const picked = await askWhere({ title: "Export", name: textExportPath(t, t.path ? await takenBeside(t.path, isThere) : undefined) });
       if (picked) await writeDocument(picked, t.text);
     } catch (e) {
       setError(`Export failed: ${e instanceof Error ? e.message : String(e)}`);

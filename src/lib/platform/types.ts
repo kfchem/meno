@@ -17,7 +17,9 @@
  */
 import type { ClipItem, Flavor } from "../clipboard";
 import type { FigureDrawn } from "../figure/drawn";
+import type { Appended, FileNow } from "../io/writeDocument";
 import type { OfficeStructure } from "../ole";
+import type { Back } from "../pageBack";
 import type { MakePlan } from "../pdf/make";
 import type { Printing } from "../pdf/print";
 import type { HeldPdf, PdfLink } from "../pdf/reader";
@@ -171,22 +173,44 @@ declare const target: unique symbol;
  */
 export type Target = { readonly [target]: true };
 export type Picked = { target: Target; name: string };
+/** A kind of file: what it is called, and the endings its files have, without their dot. */
+export type Kind = { name: string; extensions: string[] };
 
 export type Files = {
-  askSave(what: { title: string; name: string; kinds: { name: string; extensions: string[] }[] }): Promise<Picked | null>;
-  askOpen(what: { title: string; many: boolean; kinds: { name: string; extensions: string[] }[] }): Promise<Picked[] | null>;
-  write(to: Target, data: Uint8Array | string): Promise<void>;
+  /** Where to write a file, asked, `name` suggested - a name, or one beside a file given out before; it has one of the endings of `kinds`, whatever it was called. */
+  askSave(what: { title: string; name: string; kinds?: Kind[] }): Promise<Picked | null>;
+  /** Files to read, asked. */
+  askOpen(what: { title?: string; many: boolean; kinds: Kind[] }): Promise<Picked[] | null>;
+  /** `bytes` written there, whole or not at all. `keepOld`: the file there first kept beside it. `save`: what `saving` gave for it. `appended`: files the shell adds to it itself. Where the old one is kept, and the file as it then is. */
+  write(to: Target, bytes: Uint8Array, how?: { keepOld?: boolean; save?: number; appended?: Appended[] }): Promise<{ kept: string | null; now: FileNow | null }>;
   read(from: Target): Promise<Uint8Array>;
-  exists(at: Target): Promise<boolean>;
+  /** Whether one is there; not there where that cannot be known. */
+  exists?(at: Target): Promise<boolean>;
+  /** Its size, and when it was written; null where none is there, or it may not be read. */
+  now?(at: Target): Promise<FileNow | null>;
+  /** The one target a file has, however it was reached: two are the same file where theirs are the same. */
+  trueOne?(at: Target): Promise<Target>;
+  /** The files the tabs hold now, and those `tried`; the list's number, `told`, among those of this `page`. This and what follows are there where the shell outlives a page that stops (lib/pageBack). */
+  tabsHold?(now: { files: Target[]; tried: Target[]; told: number; page: string }): Promise<void>;
+  /** A save of the file `name` begun: its token, sent with its write; and ended. */
+  saving?(name: string): Promise<number | null>;
+  saved?(token: number): Promise<void>;
+  /** What the page is to say of the one before it that stopped; `later`: of a save that has ended since. */
+  cameBack?(later: boolean): Promise<Back | null>;
+  /** `heard` told as there is more of that to say, until what this gives is called. */
+  onCameBack?(heard: () => void): Promise<() => void>;
+  /** Of files to open, those to open now: one still being written is opened by the shell once it is. */
+  holdOpens?(files: Target[]): Promise<Target[] | null>;
 };
-export type FilesPart = NotYet<Files | null>;
+/** Null where no file is to be had. */
+export type FilesPart = Files | null;
 
 // ---- Something opened outside Meno
 
 export type Open = {
   /** A web page or a mail. */
   link(href: string): Promise<void>;
-  /** The folder a file is in, shown; not there where there are none to show. (Its calls are still made straight to the shell.) */
+  /** The folder a file is in, shown; not there where there are none to show. */
   folderOf?(file: Target): Promise<void>;
 };
 /** Null where nothing can be opened. */

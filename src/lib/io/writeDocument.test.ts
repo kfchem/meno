@@ -15,6 +15,8 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
+const { appsDocuments, documentsBy } = await import("../../test/appsFiles");
+appsDocuments();
 const { writeAppFile, writeDocument, writeDocumentNow } = await import("./writeDocument");
 const { namesBeingWritten } = await import("../doc/beingWritten");
 
@@ -62,7 +64,7 @@ describe("a workspace's save under way", () => {
     await whileSaving("/w/Route.meno", async () => {
       await writeDocument("/w/Route.meno", new Uint8Array([0x50, 0x4b]));
       await writeDocument("/w/Route.svg", "<svg/>");
-    }, to);
+    }, documentsBy({ call: to } as never));
     await writeDocument("/w/Route.meno", new Uint8Array([0x50, 0x4b]));
     expect(sent.filter((s) => s.cmd === "write_document").map((s) => s.headers.save)).toEqual(["41", undefined, undefined]);
   });

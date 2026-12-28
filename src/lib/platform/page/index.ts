@@ -4,6 +4,7 @@
  */
 import { clipboard } from "./clipboard";
 import { drops } from "./drops";
+import { files } from "./files";
 import { office } from "./office";
 import { open } from "./open";
 import { pdf } from "./pdf";
@@ -27,8 +28,8 @@ export const page = (): Platform => ({
   pdf,
   // (./window)
   window: window(),
-  // (ui/features/Workspace/fileActions, lib/io)
-  files: NOT_YET,
+  // (./files)
+  files: files(),
   // (./open)
   open,
   // (lib/log)

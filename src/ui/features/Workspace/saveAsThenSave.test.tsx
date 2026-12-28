@@ -14,6 +14,8 @@ import { createWorkspaceDocument } from "./document";
 import { useFileActions, type FileActions } from "./fileActions";
 import { allWritten, namesBeingWritten, saveUnderWay, tabsBeingWritten } from "../../../lib/doc/beingWritten";
 
+await (await import("../../../test/appsFiles")).appsFiles();
+
 // (the dialog, the writing and the file system, as Tauri would have them: each asked counted)
 const io = vi.hoisted(() => ({ asked: [] as string[], picked: "", written: [] as string[], as: () => {}, fails: false }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({
