@@ -8,13 +8,15 @@ import { drops } from "./drops";
 import { office } from "./office";
 import { pdf } from "./pdf";
 import { storage } from "./storage";
+import { desktop, type Transport } from "./transport";
 import { typefaces } from "./typefaces";
 import { window } from "./window";
 import { NOT_YET, type Platform } from "../types";
 
-export const app = (): Platform => ({
+/** `shell`: how the desktop shell is reached; a recorder or a stand-in, in a test. */
+export const app = (shell: Transport = desktop): Platform => ({
   // (./storage)
-  storage,
+  storage: storage(shell),
   // (./typefaces)
   typefaces,
   // (./clipboard)

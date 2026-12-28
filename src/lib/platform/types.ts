@@ -1,10 +1,15 @@
 /**
- * What Meno asks of the shell it runs in: the desktop app's, or a browser
- * page's (docs/ARCHITECTURE.md, *The platform*). Types only, a section a
- * part, so that parts are filled side by side.
+ * What Meno asks of the shell it runs in, any shell (docs/ARCHITECTURE.md,
+ * *The platform*). Types only, a section a part, so that parts are filled
+ * side by side.
  *
- * A part is null where the shell has no such thing, and what is null is not
- * offered: no entry drawn for it, never one that fails when pressed. A part
+ * A part is null where the shell has no such thing, and one ability of a
+ * part a method that is not there; what is not there is not offered: no
+ * entry drawn for it, never one that fails when pressed. Every method
+ * answers by a promise, or is told a listener and gives its end; what goes
+ * in and comes out is plain data - text, numbers, lists, records, bytes -
+ * and nothing is known by being the same object (src/test/plainOnly holds a
+ * part to it). A part
  * whose calls are still made straight to the desktop shell, by the files
  * listed in shellTies.json, is `NotYet`: planned as its type has it, and
  * asking for it does not compile. The change that moves its calls takes the
@@ -31,7 +36,7 @@ export type Storage = {
   write(key: StorageKey, text: string): Promise<void>;
 };
 export type StorageKey = "settings";
-/** The app: a file in its data folder. A page: the browser's storage, null where it has none for the page. */
+/** Null where nothing is kept. */
 export type StoragePart = Storage | null;
 
 // ---- Typefaces beyond those Meno ships (ui/fonts/typefaces)
@@ -49,7 +54,7 @@ export type Clipboard = {
   write(items: ClipItem[]): Promise<void>;
   read(flavors: Flavor[]): Promise<ClipItem | null>;
   /** The kinds a copy may put there; null: every kind. */
-  takes(): Promise<Set<Flavor> | null>;
+  takes(): Promise<Flavor[] | null>;
   files(): Promise<File[]>;
 };
 export type ClipboardPart = NotYet<Clipboard>;
@@ -76,7 +81,7 @@ export type OfficePart = NotYet<Office | null>;
 // ---- PDFs (lib/pdf)
 
 export type Pdf = {
-  holdPath(path: string): Promise<HeldPdf>;
+  hold(file: Target): Promise<HeldPdf>;
   holdBytes(bytes: Uint8Array): Promise<HeldPdf>;
   unlock(sha256: string, password: string): Promise<HeldPdf>;
   bytes(sha256: string): Promise<ArrayBuffer>;
@@ -88,7 +93,7 @@ export type Pdf = {
 };
 export type PdfPart = NotYet<Pdf | null>;
 
-// ---- The window Meno is in; in a page, its element (ui/presenting, pageGl/windowSeen)
+// ---- The window, or the part of a page, Meno is in (ui/presenting, pageGl/windowSeen)
 
 export type Window = {
   fullScreen(on: boolean): Promise<{ made: boolean; top: number; presenter: boolean }>;
@@ -99,12 +104,22 @@ export type WindowPart = NotYet<Window>;
 
 // ---- Files the person chooses
 
+declare const target: unique symbol;
+/**
+ * A file the platform gave out, to be handed back to it: what it holds is
+ * the maker's alone. A caller shows its `name` (`Picked`), and never takes
+ * it for a path, to join, cut, compare or test; what lies beside it, or in
+ * the same folder, is asked of the platform.
+ */
+export type Target = { readonly [target]: true };
+export type Picked = { target: Target; name: string };
+
 export type Files = {
-  askSave(what: { title: string; name: string; kinds: { name: string; extensions: string[] }[] }): Promise<string | null>;
-  askOpen(what: { title: string; many: boolean; kinds: { name: string; extensions: string[] }[] }): Promise<string[] | null>;
-  write(to: string, data: Uint8Array | string): Promise<void>;
-  read(from: string): Promise<Uint8Array>;
-  exists(at: string): Promise<boolean>;
+  askSave(what: { title: string; name: string; kinds: { name: string; extensions: string[] }[] }): Promise<Picked | null>;
+  askOpen(what: { title: string; many: boolean; kinds: { name: string; extensions: string[] }[] }): Promise<Picked[] | null>;
+  write(to: Target, data: Uint8Array | string): Promise<void>;
+  read(from: Target): Promise<Uint8Array>;
+  exists(at: Target): Promise<boolean>;
 };
 export type FilesPart = NotYet<Files | null>;
 
@@ -112,8 +127,8 @@ export type FilesPart = NotYet<Files | null>;
 
 export type Open = {
   link(href: string): Promise<void>;
-  /** Null where there are no folders to open. */
-  path: ((path: string) => Promise<void>) | null;
+  /** The folder a file is in, shown; not there where there are none to show. */
+  folderOf?(file: Target): Promise<void>;
 };
 export type OpenPart = NotYet<Open>;
 
@@ -122,11 +137,11 @@ export type OpenPart = NotYet<Open>;
 export type Log = { say(level: "error" | "warn", text: string): void };
 export type LogPart = NotYet<Log>;
 
-// ---- What only the app has: each one's type is written by the change that moves it
+// ---- What not every shell has: each one's type is written by the change that moves it
 
 /** Plugins, their environments and their processes. */
 export type PluginsPart = NotYet<object | null>;
-/** Jobs of a workflow's steps. */
+/** Jobs of a workflow's steps: each known by its id, its state asked of the shell, its files reached through it. */
 export type JobsPart = NotYet<object | null>;
 /** Conversations held from outside Meno. */
 export type EntrancePart = NotYet<object | null>;

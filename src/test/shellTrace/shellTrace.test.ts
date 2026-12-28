@@ -1,9 +1,12 @@
+import { existsSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { measured } from "../../testing/timeouts";
 import { RUNS } from "./runs";
-import { said, standInShell, takenAway } from "./shell";
+import { recorded, said, standInShell, takenAway } from "./shell";
+
+const fileOf = (run: string) => `${run.replace(/[ ,]+/g, "-")}.txt`;
 
 beforeEach(() => vi.resetModules());
 afterEach(takenAway);
@@ -14,11 +17,20 @@ describe("what reaches the desktop shell (README.md)", () => {
     async (name) => {
       const { answers, go } = RUNS[name];
       const shell = standInShell(answers);
-      // (as main.tsx has it)
-      await import("../../lib/platform/start");
+      // (the app's platform, as lib/platform/start has it, what goes through its one way to the shell written down there too)
+      const through: string[] = [];
+      const { setPlatform } = await import("../../lib/platform");
+      const { app } = await import("../../lib/platform/app");
+      const { desktop } = await import("../../lib/platform/app/transport");
+      setPlatform(app(recorded(desktop, through)));
       await go(shell);
       expect(shell.lines.some((l) => !l.startsWith("#"))).toBe(true);
-      await expect(`${shell.lines.join("\n")}\n`).toMatchFileSnapshot(`./traces/${name.replace(/[ ,]+/g, "-")}.txt`);
+      await expect(`${shell.lines.join("\n")}\n`).toMatchFileSnapshot(`./traces/${fileOf(name)}`);
+      // the platform's own part of it: the same commands, as they reached the shell
+      const calls = through.filter((l) => !l.startsWith("listen "));
+      const names = new Set(calls.map((l) => l.split(" ")[0]));
+      expect(shell.lines.filter((l) => names.has(l.split(" ")[0]))).toEqual(calls);
+      if (through.length || existsSync(new URL(`./traces/platform/${fileOf(name)}`, import.meta.url))) await expect(`${through.join("\n")}\n`).toMatchFileSnapshot(`./traces/platform/${fileOf(name)}`);
     },
     // (each run loads the modules it goes through afresh, the workspace's among them)
     measured(6_000),

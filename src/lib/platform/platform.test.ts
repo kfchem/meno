@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { standInShell, takenAway } from "../../test/shellTrace/shell";
+import { plainOnly } from "../../test/plainOnly";
 import type { Platform } from "./types";
 
 beforeEach(() => vi.resetModules());
@@ -34,6 +35,12 @@ describe("the platform (docs/ARCHITECTURE.md, The platform)", () => {
     await platform().storage!.write("settings", "{ }");
     expect(shell.lines.map((l) => l.split(" ")[0])).toEqual(["plugin:fs|exists", "plugin:fs|read_text_file", "write_app_file"]);
     expect(held.size).toBe(0);
+  });
+
+  it("reads the app's file where its bytes come as a list of numbers too", async () => {
+    standInShell({ "plugin:fs|exists": true, "plugin:fs|read_text_file": [...new TextEncoder().encode('{ "a": "\u03b1" }')] });
+    const { app } = await import("./app");
+    expect(await app().storage!.read("settings")).toBe('{ "a": "\u03b1" }');
   });
 
   it("is, in the app with no file there yet, asked for none", async () => {
@@ -89,7 +96,10 @@ describe("the platform (docs/ARCHITECTURE.md, The platform)", () => {
   });
 });
 
-describe("Settings", () => {
+describe.each([
+  ["as it is", (p: Platform) => p],
+  ["held to plain data", plainOnly],
+])("Settings, the platform %s,", (_, through) => {
   it("are read and written through the platform alone, never past it", async () => {
     // (the app's shell and the browser's storage both there to be written to, and the platform another)
     const held = browserStorage();
@@ -101,7 +111,7 @@ describe("Settings", () => {
       read: async (key) => (asked.push(`read ${key}`), '{ "format": 1, "pictures": { "dpi": 300 } }'),
       write: async (key, text) => void asked.push(`write ${key} ${text}`),
     };
-    setPlatform({ ...none, storage });
+    setPlatform(through({ ...none, storage }));
     const { loadAppSettings, useAppSettings } = await import("../settings/appSettings");
     await loadAppSettings();
     expect(useAppSettings.getState().pictures).toEqual({ dpi: 300 });
@@ -110,6 +120,19 @@ describe("Settings", () => {
     expect(asked).toEqual(["read settings", 'write settings {\n  "format": 1,\n  "pictures": {\n    "dpi": 1200\n  }\n}\n']);
     expect(shell.lines).toEqual([]);
     expect(held.size).toBe(0);
+  });
+
+  it("are kept by the app and by a page, and read again", async () => {
+    browserStorage();
+    let file = "{}";
+    standInShell({ "plugin:fs|exists": true, "plugin:fs|read_text_file": () => new TextEncoder().encode(file).buffer, write_app_file: (b: Uint8Array) => ((file = new TextDecoder().decode(b)), null) });
+    const { app } = await import("./app");
+    const { page } = await import("./page");
+    for (const p of [through(app()), through(page())]) {
+      await p.storage!.write("settings", '{ "a": "\u03b1" }\n');
+      expect(await p.storage!.read("settings")).toBe('{ "a": "\u03b1" }\n');
+    }
+    expect(file).toBe('{ "a": "\u03b1" }\n');
   });
 
   it("are the defaults, and changed for as long as Meno runs, where nothing is kept", async () => {
@@ -124,7 +147,7 @@ describe("Settings", () => {
   it("say so where they could not be written", async () => {
     const { setPlatform } = await import("./index");
     const { none } = await import("./none");
-    setPlatform({ ...none, storage: { read: async () => null, write: () => Promise.reject(new Error("full")) } });
+    setPlatform(through({ ...none, storage: { read: async () => null, write: () => Promise.reject(new Error("full")) } }));
     const { useAppSettings } = await import("../settings/appSettings");
     useAppSettings.getState().setPictures({ dpi: 300 });
     await saved();

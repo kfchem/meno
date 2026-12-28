@@ -187,7 +187,7 @@ export const RUNS: Record<string, Run> = {
   },
   "a workspace saved and exported": {
     answers: {
-      "plugin:dialog|save": (a: { options: { title?: string } }) => (a.options.title === "Export" ? "/work/ethane.svg" : "/work/ethane.meno"),
+      "plugin:dialog|save": (a: { options: { defaultPath: string } }) => (a.options.defaultPath.endsWith(".svg") ? "/work/ethane.svg" : "/work/ethane.meno"),
       true_path_of: (a: { path: string }) => a.path,
       write_document: { kept: null, now: { size: 1, mtime: 1 } },
       "plugin:fs|exists": false,

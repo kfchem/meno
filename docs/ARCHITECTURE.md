@@ -12,7 +12,7 @@ a workspace holding 2D and 3D together - see [`WORKSPACE.md`](./WORKSPACE.md).
 | --- | --- | --- |
 | Tauri shell (Rust) | `src-tauri/src/` | Window, Tauri's plugins (`fs`, `os`, `opener`, `dialog`, `updater`, `single-instance`), and the only code that starts other processes: uv and pixi - fetched, not bundled, the first time an environment needs one (`tools.rs`) - making plugins' environments (`lib.rs`, `pixienv.rs`); plugins' workers (`lib.rs`); job runners and their programs (`jobs.rs`); the PDF reader, Meno itself (`pdf.rs`); and unpacking a plugin's downloads (`plugfiles.rs`). No chemistry logic lives here. |
 | App shell (React) | `src/App.tsx`, `src/lib/core/`, `src/ui/layouts/`, `src/ui/views/` | Tab model (open/close/reorder/rename), mapping a tab's `kind` to a view component. |
-| The platform (TS) | `src/lib/platform/` | Which shell Meno runs in, the desktop app's or a browser page's, and what that shell has: the one place that knows (*The platform*, below). No chemistry and no drawing is defined here. |
+| The platform (TS) | `src/lib/platform/` | The shell Meno runs in, and what it has: the one place that knows (*The platform*, below). No chemistry and no drawing is defined here. |
 | Features (React) | `src/ui/features/*` | One folder per view: the workspace (2D drawing, molecules in 3D, texts, PDFs, workflows) and settings, with the text and style editors they share. |
 | Chemistry helpers (TS) | `src/lib/chem/`, `src/utils/` | File parsing (MOL/SDF/RXN/XYZ/PDB), editor model conversion, 2D depiction layout (bond lines, wedges, labels) and ACS-style sizing. Pure functions — no React, no Tauri. |
 | Python workers | `plugins/<id>/<version>/worker.py`, in Meno's local data folder (kfchem/meno-plugins) | Each plugin's worker: JSON lines over stdio, run in the plugin's own environment, made by uv or pixi. (The Python Console, a REPL in a tab of its own, was removed from the UI on 2026-10-10, and its worker with it on 2026-10-13.) |
@@ -49,14 +49,26 @@ does not. These checks keep it so:
 
 `src/lib/platform` is the one place that knows which shell Meno runs in.
 Everything else asks it for a thing - `platform().storage` - and gets it, or
-null where the shell has none; never which shell this is. What is null is not
-offered: no entry is drawn for it, rather than one that fails when pressed.
+null where the shell has none; never which shell this is, nor how many there
+are: another shell is a maker beside `app/` and `page/`, and no caller changes.
+What is not there is not offered: no entry is drawn for it, rather than one
+that fails when pressed. A single ability a shell lacks is a method that is not
+there, never a flag that names a shell.
+
+What is asked can cross to any shell: a method answers by a promise, or is told
+a listener and gives its end; what goes in and comes out is plain data (text,
+numbers, lists, records, bytes). A file is a `Target` the platform gave out,
+which only its maker reads: no caller takes it for a path. `src/test/plainOnly`
+wraps a platform and refuses anything else; each part's tests run once through
+it.
 
 - `types.ts`: what may be asked for, part by part. A part marked `NotYet` is
   planned, and its calls are still made straight to the shell by the files in
   `shellTies.json`; asking for it does not compile. The change that moves its
   calls takes the mark off.
-- `app/`: the desktop app's, a file a part: the calls as they were, moved.
+- `app/`: the desktop app's, a file a part: the calls as they were, moved. Each
+  command goes through one `call`, each event through one `listen`
+  (`transport.ts`), handed in to the maker.
   `page/`: a browser page's, what a browser has of its own. `none/`: nothing at
   all, for scripts, tests and workers, and what holds until a shell has said
   which it is.
@@ -83,6 +95,7 @@ src/
   lib/platform/           which shell Meno runs in, and what it has (*The platform*): types.ts, app/, page/, none/, start.ts;
                           shellTies.json, shellAsks.json: the files that still reach the desktop shell, or ask which it is,
                           for themselves
+  test/plainOnly.ts       a platform held to plain data, for its parts' tests
   test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one

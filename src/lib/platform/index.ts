@@ -1,8 +1,9 @@
 /**
- * The one place that knows which shell Meno runs in: the desktop app's, or a
- * browser page's (docs/ARCHITECTURE.md, *The platform*). Everything else
- * asks it for a thing, `platform().storage`, and gets it, or null where
- * there is none - never which shell this is.
+ * The one place that knows the shell Meno runs in (docs/ARCHITECTURE.md,
+ * *The platform*). Everything else asks it for a thing,
+ * `platform().storage`, and gets it, or null where there is none - never
+ * which shell this is, nor how many there are: another is a maker beside
+ * ./app and ./page, and no caller changes.
  *
  * The shell says it once, as it starts (./start, imported by main.tsx).
  * Where none did - a worker, a script, a test, the presenter's view, which

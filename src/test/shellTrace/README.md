@@ -10,14 +10,18 @@ stands at the one door the shell's packages share
 calls move behind the platform (docs/ARCHITECTURE.md, *Meno in a browser
 page*), leaves the trace as it was, to the byte.
 
+What goes through the platform's own way to the shell
+(`lib/platform/app/transport.ts`) is written down there as well, into
+`traces/platform/`, and is the same commands with the same arguments: moved
+calls are added there, and nowhere else.
+
 ```
 npx vitest run src/test/shellTrace      # compared with traces/
 npx vitest run src/test/shellTrace -u   # recorded anew
 ```
 
 - `traces/` holds one file a run. A pull request that moves calls changes none
-  of them: `git diff origin/main -- src/test/shellTrace` is empty for it, the
-  runs included.
+  of them, nor the runs; what it adds is in `traces/platform/`.
 - A run for calls that have none yet is added, and its trace recorded, in a
   commit before the one that moves them.
 - A trace is recorded anew only by a change that means to send something else:

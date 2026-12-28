@@ -8,6 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import { vi } from "vitest";
+import type { Transport } from "../../lib/platform/app/transport";
 
 /** What the shell answers a command: a value, or worked out from what it was sent. None: null. */
 export type Answers = Record<string, unknown>;
@@ -90,6 +91,24 @@ export function standInShell(answers: Answers = {}): StandIn {
     lines,
     step: (what) => void lines.push(`# ${what}`),
     tell: (name, payload) => [...(heard.get(name) ?? [])].forEach((id) => callbacks.get(id)?.({ event: name, id, payload })),
+  };
+}
+
+/**
+ * `to`, with each command and each event listened for that goes through it
+ * written into `lines`, as the stand-in writes a command: what the
+ * platform's own parts ask of the shell (lib/platform/app/transport).
+ */
+export function recorded(to: Transport, lines: string[]): Transport {
+  return {
+    call: (name, args, headers) => {
+      lines.push([name, said(args ?? {}), ...(headers ? [said({ headers })] : [])].join(" "));
+      return to.call(name, args, headers);
+    },
+    listen: (name, heard) => {
+      lines.push(`listen ${name}`);
+      return to.listen(name, heard);
+    },
   };
 }
 
