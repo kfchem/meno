@@ -24,8 +24,8 @@ import { holdPdfBytes } from "../../../../lib/pdf/reader";
 import { pictureToAdd } from "./pictures";
 import { heldEach } from "./heldEach";
 import { askToOpenFiles, opensAsWorkspace } from "../../../layouts/commands";
-import { centredAt } from "./copyPaste";
-import { isBlankDocument } from "../document";
+import { centredAt, drawnInStyle } from "./copyPaste";
+import { isBlankDocument, schemeOf } from "../document";
 import type { Drawn, EditorState, Molecule3D } from "../store/types";
 
 /** One file, read as what it is - as Open reads it - not yet on the page. */
@@ -100,6 +100,15 @@ export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, 
   const style = styleOf(st.docStyle);
   st.pasteModel(centredAt(drawn, freeRoomFor(st, drawnFoot(centredAt(drawn, at), at, style), at, style)), "add structure");
   if (whole) store.getState().requestFit();
+}
+
+/** The drawing a reader gave of the file a canvas is opened with: where its document starts, as a structure's file is (store `openModel`) - nothing to undo, nothing unsaved -, in the workspace's style, its middle at the page's, seen whole; on a canvas drawn on as it was read, put beside that (`putOpened`). */
+export function openGiven(store: { getState: () => EditorState }, drawn: Drawn): void {
+  const st = store.getState();
+  const middle = { x: 0, y: 0 };
+  if (!isBlankDocument(st.writing())) return putOpened(store, drawn, middle, true);
+  const placed = drawnInStyle(centredAt(drawn, middle), st.docStyle);
+  st.openModel(placed, schemeOf(placed));
 }
 
 /**

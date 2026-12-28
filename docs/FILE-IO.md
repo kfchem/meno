@@ -949,7 +949,10 @@ such a file is a drawing wherever Meno takes a file in.
   pasted, as any file is. The drawing comes onto the page as a pasted copy
   does: selected, in free space where the page has something on it, laid out as the
   file has it - no Clean-up is run on it -, in the workspace's style, one step to undo. A canvas
-  opened with the file shows it whole.
+  of its own that starts with the file (`openPayload`) shows it whole, and has it as it
+  has a structure's file: where the document starts, nothing to undo and
+  nothing unsaved. Opened or dropped onto a page already there, an empty
+  one too, either file is one step to undo.
 - **Its size.** The drawing says how long its usual bond is printed
   (`bondPt`), and how large its labels are (`labelPt`). What it holds is
   scaled by them as a copy from a workspace of another style is, so words

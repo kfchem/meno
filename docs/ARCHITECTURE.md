@@ -1565,7 +1565,9 @@ the kinds the plugins here or on offer online (their catalogue entries'
   `drawingGiven`; `drawingOfFile` (`utils/drawingFiles.ts`) reads the clean
   record as a pasted copy is read, and says what is not on the page as the
   file has it. Opening, dropping and pasting all go through it, and what
-  it gives is put down by `pasteModel`.
+  it gives is put down by `pasteModel` - or, where a canvas starts with
+  the file, by `openModel`, as a structure's file is (`openGiven`,
+  `utils/readEach.ts`).
 - Meno's own reading under the same contract (`MENO` in the catalog,
   `lib/calc/menoReads.ts`, the one list of what it reads so) is asked as a
   plugin's worker is - the same `Reader`: what it makes of a file, and a

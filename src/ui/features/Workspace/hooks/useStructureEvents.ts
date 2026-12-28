@@ -31,7 +31,7 @@ import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
 import { importedScheme as importedSchemeOf } from "../utils/freePlace";
 import { drawingOfFile } from "../utils/drawingFiles";
-import { putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
+import { openGiven, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
 
@@ -162,9 +162,9 @@ export function useStructureEvents(
   const openPayload = async (kind: Kind | null) => {
       if (!initialPayload) return;
       try {
-        // (a drawing its reader gives: put down as one opened onto this page is - in this page's style, one step to undo)
+        // (a drawing its reader gives: where the document starts, as a structure's below)
         if (kind?.drawing) {
-          putOpened(store, await drawingOfFile(initialFilename || "", initialPayload, kind), { x: 0, y: 0 }, true);
+          openGiven(store, await drawingOfFile(initialFilename || "", initialPayload, kind));
           if (openedFile && initialFilename) store.getState().markOpenedOver(initialPath ?? initialFilename);
           setImportError(null);
           return;
