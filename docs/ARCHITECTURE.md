@@ -113,6 +113,16 @@ files, and no `drops`: only what the page's own drag events carry. Which kinds a
 copy has, how they are framed and that a paste waits for a copy being made
 (`copying`) are `lib/clipboard`'s, the same in every shell.
 
+What only shows a structure needs less: the drawing laid out and written as a
+picture (`drawingLayout`, `drawingSvg`, `exportPxPerWorld`). They are in
+`src/ui/features/Workspace/drawingLayout.ts`, which reaches no file, no store
+and nothing of the shell, by any of its imports; `fileActions.ts`, where Save
+and Export are, gives them on to the rest of the app.
+`drawingLayoutReach.test.ts` follows every import from there and fails with the
+way to the first that does. What they take of Settings - the colour sets, how
+molecules in 3D look - they ask of `src/lib/settings/drawnBy.ts`, which the
+settings' store tells where to read, and which has Meno's own until then.
+
 ## Directory map
 
 ```
@@ -138,7 +148,7 @@ src/
                           its worker, and the page's checks of what comes back; writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
                           plugin's writer is given (`WrittenMolecule`, `knownOf`)
-  lib/settings/           appSettings.ts: the app's settings and their text (kept by lib/platform `storage`)
+  lib/settings/           appSettings.ts: the app's settings and their text (kept by lib/platform `storage`); drawnBy.ts: what a drawing takes of them, without the store
   lib/input/              wheel.ts: a mouse wheel told from two fingers on a trackpad
   lib/pyEnv.ts            creates/validates the uv venv for a Python profile; how far its download has come; its
                           set-up stopped

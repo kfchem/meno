@@ -8,6 +8,7 @@ import { acceptColours, DEFAULT_COLOURS, type ColourSettings } from "../chem/pal
 import { MOST_CONFORMERS } from "../chem/conformersSought";
 import { setCustomAbbreviations, structureProblem, type CustomAbbreviation } from "../chem/abbreviations";
 import type { OptionValues } from "../options";
+import { readDrawnBy } from "./drawnBy";
 import { isRole } from "../plugins/roles";
 
 /**
@@ -690,6 +691,8 @@ export const useAppSettings = create<SettingsState>((set, get) => {
     },
   };
 });
+
+readDrawnBy(useAppSettings.getState);
 
 let loading: Promise<void> | undefined;
 
