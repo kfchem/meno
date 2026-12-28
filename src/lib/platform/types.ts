@@ -184,6 +184,8 @@ export type Files = {
   /** `bytes` written there, whole or not at all. `keepOld`: the file there first kept beside it. `save`: what `saving` gave for it. `appended`: files the shell adds to it itself. Where the old one is kept, and the file as it then is. */
   write(to: Target, bytes: Uint8Array, how?: { keepOld?: boolean; save?: number; appended?: Appended[] }): Promise<{ kept: string | null; now: FileNow | null }>;
   read(from: Target): Promise<Uint8Array>;
+  /** The file `name` in `folder`, one the shell keeps (a job's); not there where it keeps none. */
+  readIn?(folder: Target, name: string): Promise<Uint8Array>;
   /** Whether one is there; not there where that cannot be known. */
   exists?(at: Target): Promise<boolean>;
   /** Its size, and when it was written; null where none is there, or it may not be read. */
@@ -216,6 +218,41 @@ export type Open = {
 /** Null where nothing can be opened. */
 export type OpenPart = Open | null;
 
+// ---- Programs outside Meno, joined to conversations on the page (conversation/outside)
+
+/** A conversation on a page of this window, by its workspace's tab and its number there. */
+export type ConversationAt = { workspace: string; conversation: number };
+/** What a conversation reaches: inside its frame, or the whole page. */
+export type Reach = "frame" | "page";
+/** A session that joined with a code: the pair's number, what its program said of itself, the code, and when (ms). */
+export type SessionJoined = ConversationAt & { pair: number; scope: Reach; client: string; folder: string; code: string; at: number };
+/** Call `n` of a pair. */
+export type CallFromOutside = ConversationAt & { pair: number; n: number; tool: string; args?: Record<string, unknown> };
+/** A pair ended by its session, or for want of it; a code not used, and why. */
+export type PairEnded = ConversationAt & { pair: number; why: string };
+export type CodeEnded = ConversationAt & { why: string };
+
+export type Entrance = {
+  /** The codes and pairs of an earlier page of this window ended. */
+  reset(): Promise<void>;
+  /** Told as a session joins, as one calls, as a pair has ended, and as a code has: of this window's conversations alone; from when this is answered, until what it gives is called. */
+  watch(onJoined: (joined: SessionJoined) => void, onCall: (call: CallFromOutside) => void, onEnded: (ended: PairEnded) => void, onCodeEnded: (ended: CodeEnded) => void): Promise<() => void>;
+  /** The bridge `plugin` brings, put where a program starts it, `tools` written beside it; and where Meno is reached from there. */
+  command(plugin: string, tools: object): Promise<{ bridge: string; root: string }>;
+  /** A code for one conversation, and till when it may be used (ms). */
+  code(of: ConversationAt, scope: Reach): Promise<{ code: string; until: number }>;
+  /** What the conversation reaches, changed: its code or its pair goes on. */
+  scope(of: ConversationAt, scope: Reach): Promise<void>;
+  /** Its code taken away. */
+  cancel(of: ConversationAt): Promise<void>;
+  /** Its pair ended; `closed`: as its page was closed. */
+  end(of: ConversationAt, closed?: boolean): Promise<void>;
+  /** A pair's call answered. */
+  answer(given: { pair: number; n: number; ok: boolean; text: string; picture?: { mime: string; base64: string } }): Promise<void>;
+};
+/** Null where no program outside Meno can reach it. */
+export type EntrancePart = Entrance | null;
+
 // ---- Meno's log
 
 export type Log = { say(level: "error" | "warn", text: string): void };
@@ -227,8 +264,6 @@ export type LogPart = NotYet<Log>;
 export type PluginsPart = NotYet<object | null>;
 /** Jobs of a workflow's steps: each known by its id, its state asked of the shell, its files reached through it. */
 export type JobsPart = NotYet<object | null>;
-/** Conversations held from outside Meno. */
-export type EntrancePart = NotYet<object | null>;
 /** The network's record, consent and offline mode. */
 export type NetworkPart = NotYet<object | null>;
 /** Meno kept up to date. */

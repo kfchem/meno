@@ -1,3 +1,4 @@
+import { join } from "@tauri-apps/api/path";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { exists, readFile } from "@tauri-apps/plugin-fs";
 import type { Files, Kind, Picked } from "../types";
@@ -25,5 +26,6 @@ export const files = (shell: Transport): Files => ({
     return paths ? [paths].flat().map(picked) : null;
   },
   read: (from) => readFile(pathOf(from)),
+  readIn: async (folder, name) => readFile(await join(pathOf(folder), name)),
   exists: (at) => exists(pathOf(at)),
 });

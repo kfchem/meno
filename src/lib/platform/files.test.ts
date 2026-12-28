@@ -7,7 +7,7 @@ beforeEach(() => vi.resetModules());
 afterEach(takenAway);
 
 /** The runs of the trace that a file is chosen, written or looked at in. */
-const OURS = ["a workspace saved and exported", "a workspace saved over another file, and one refused", "each kind of file exported", "a text of the column written to a file", "a folder shown"];
+const OURS = ["a workspace saved and exported", "a workspace saved over another file, and one refused", "each kind of file exported", "a text of the column written to a file", "a folder shown", "what a render made read, and a step of renders"];
 const PNG = { name: "PNG picture", extensions: ["png"] };
 const JPEG = { name: "JPEG picture", extensions: ["jpg", "jpeg"] };
 const bytes = new Uint8Array([1, 2, 3]);
@@ -145,6 +145,23 @@ describe("files in a browser page", () => {
     const files = await pageFiles();
     const picked = await files.askSave({ title: "Save", name: "a.meno" });
     await expect(files.write(picked!.target, bytes, { appended: [{ sha256: "a", job: "j", name: "log.txt" }] })).rejects.toThrow("cannot be written");
+  });
+});
+
+describe.each([
+  ["as it is", (p: Platform) => p],
+  ["held to plain data", plainOnly],
+])("a file in a folder the shell keeps, the platform %s,", (_, through) => {
+  it("is read by its folder and its name in the app, and in words refused in a page", async () => {
+    const shell = standInShell({ "plugin:path|join": (a: { paths: string[] }) => a.paths.join("/"), "plugin:fs|read_file": () => new Uint8Array([1, 2]).buffer });
+    const { setPlatform } = await import("./index");
+    setPlatform(through((await import("./app")).app()));
+    const { readIn } = await import("../io/chosen");
+    expect([...(await readIn("/jobs/j", "a.png"))]).toEqual([1, 2]);
+    expect(shell.lines).toEqual(['plugin:path|join {"paths":["/jobs/j","a.png"]}', 'plugin:fs|read_file {"path":"/jobs/j/a.png"}']);
+    setPlatform(through((await import("./page")).page()));
+    await expect(readIn("/jobs/j", "a.png")).rejects.toThrow("There is no folder to read from here.");
+    expect(shell.lines).toHaveLength(2);
   });
 });
 

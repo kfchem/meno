@@ -38,8 +38,8 @@ export const page = (): Platform => ({
   plugins: NOT_YET,
   // (lib/jobs)
   jobs: NOT_YET,
-  // (conversation/outside)
-  entrance: NOT_YET,
+  // (conversation/outside: a program outside Meno reaches no page of a browser's)
+  entrance: null,
   // (lib/net)
   network: NOT_YET,
   // (lib/update)

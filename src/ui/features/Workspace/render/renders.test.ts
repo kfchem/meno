@@ -69,6 +69,9 @@ import { styleOf } from "../../../../lib/chem/style";
 import { useReaders } from "../../../../lib/calc/workers";
 import { addMolecule3d, addPicture, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, madeStoreOf, storeOf } from "../store";
+import { appsFiles } from "../../../../test/appsFiles";
+
+await appsFiles();
 
 /** The look as the canvas draws it: lit, and not outlined. */
 const LIT = { look: "meno", sticks: "shown", shading: "lit", outlines: "none", outline: 3, outlineColour: "black", band: 0.5 };

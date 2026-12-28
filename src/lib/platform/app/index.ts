@@ -5,6 +5,7 @@
  */
 import { clipboard } from "./clipboard";
 import { drops } from "./drops";
+import { entrance } from "./entrance";
 import { files } from "./files";
 import { office } from "./office";
 import { open } from "./open";
@@ -41,8 +42,8 @@ export const app = (shell: Transport = desktop): Platform => ({
   plugins: NOT_YET,
   // (lib/jobs)
   jobs: NOT_YET,
-  // (conversation/outside)
-  entrance: NOT_YET,
+  // (./entrance)
+  entrance: entrance(shell),
   // (lib/net)
   network: NOT_YET,
   // (lib/update)

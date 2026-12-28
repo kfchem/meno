@@ -110,6 +110,10 @@ export function recorded(to: Transport, lines: string[]): Transport {
       lines.push(`listen ${name}`);
       return to.listen(name, heard);
     },
+    listenHere: (name, heard) => {
+      lines.push(`listen here ${name}`);
+      return to.listenHere(name, heard);
+    },
     tell: (window, name, payload) => {
       lines.push(`tell ${window} ${name} ${said(payload)}`);
       return to.tell(window, name, payload);
