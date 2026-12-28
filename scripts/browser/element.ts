@@ -2,7 +2,8 @@
  * The elements built for a page that is not Meno's (vite.web.config.ts), opened in such a page in a browser without a window
  * (README.md): a tall page with a field, a key handler and styles of its own. A picture made beforehand, a file and a SMILES are put in it
  * one after the other; each is held to the picture Node makes of it, to its size and to what was fetched for it, and the page to
- * scrolling and typing as it did. Ends with status 0 only where all of it held and the page's console had no error.
+ * scrolling and typing as it did. Then the element's files stand on a site of their own, and a page's policy lets no worker be made in it:
+ * a SMILES is laid out all the same, to the byte. Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
  */
@@ -12,7 +13,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
-import { STRUCTURE_ELEMENT as NAME } from "../../src/web/structure/element";
+import { drawnText, type DrawnTextKind } from "../../src/ui/features/Workspace/chem/drawnText";
+import { shownFrom, STRUCTURE_ELEMENT as NAME } from "../../src/web/structure/element";
 import { renderStructure, type StructureOptions } from "../../src/web/structure/renderStructure";
 import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } from "../figure/still/browser";
 import { sameAs } from "./read";
@@ -48,7 +50,8 @@ const pageOf = (picture: string) => `<!doctype html>
 <script>window.keys = 0; addEventListener("keydown", () => { window.keys += 1; });</script>
 <script type="module" src="/meno/meno-structure.js"></script></body></html>`;
 
-async function checked(page: Page, url: string, asked: string[]): Promise<void> {
+/** All that is held of the element on the page at `url`; the picture it made there of the SMILES. */
+async function checked(page: Page, url: string, asked: string[]): Promise<string> {
   const went: string[] = [];
   page.on("Network.requestWillBeSent", (p) => went.push((p as { request: { url: string } }).request.url));
   await page.send("Network.enable");
@@ -86,7 +89,8 @@ async function checked(page: Page, url: string, asked: string[]): Promise<void> 
   held("a file that gives places takes no layout", parts().includes("picture") && !parts().some((p) => /^layout/.test(p)));
 
   const aspirin = await made(ASPIRIN);
-  heldSame("a SMILES's picture", await put("smiles", { smiles: ASPIRIN }), aspirin);
+  const own = await put("smiles", { smiles: ASPIRIN });
+  heldSame("a SMILES's picture", own, aspirin);
   await sized("smiles", aspirin);
   held("it is laid out off the page's thread", parts().includes("layoutWorker"));
   held("its letters are in Meno's typeface, there before it is shown", await page.evaluate<boolean>(`[...document.fonts].some((f) => /IBM Plex Sans"?$/.test(f.family) && f.weight === "400" && f.style === "normal" && f.status === "loaded")`));
@@ -103,6 +107,27 @@ async function checked(page: Page, url: string, asked: string[]): Promise<void> 
     el.remove();
     return ok;
   })()`));
+  const called = async (): Promise<string[]> => {
+    await page.send("Accessibility.enable");
+    const { nodes } = (await page.send("Accessibility.getFullAXTree")) as { nodes: { role?: { value?: string }; name?: { value?: string } }[] };
+    await page.send("Accessibility.disable");
+    return nodes.flatMap((n) => (/^(img|image)$/.test(n.role?.value ?? "") ? [n.name?.value ?? ""] : []));
+  };
+  const names = await called();
+  held(`each is a picture called by its formula (${names.join("; ")})`, ["Chemical structure", "C4H6, C4H2O3 and C8H8O3", "C9H8O4"].every((n) => names.includes(n)));
+
+  const inNode = async (text: string) => {
+    const shown = await shownFrom(text, {});
+    if (shown.svg === null) throw new Error(shown.why);
+    return (kind: DrawnTextKind) => drawnText(shown.drawn, kind);
+  };
+  const given = (id: string, kind: string) => page.evaluate<string>(`document.getElementById("${id}").get("${kind}").catch((e) => "refused: " + e.message)`);
+  const [asAspirin, asReaction] = [await inNode(ASPIRIN), await inNode(reaction)];
+  for (const kind of ["smiles", "molfile", "sdf"] as const) held(`the ${kind} it gives is Node's`, sameAs(await given("smiles", kind), asAspirin(kind)).same);
+  held("a reaction's file gives it as an RXN file and as a reaction SMILES", sameAs(await given("file", "rxn"), asReaction("rxn")).same && (await given("file", "smiles")) === asReaction("smiles"));
+  held("smiles and molfile give the same as get", await page.evaluate<boolean>(`(async (el) => (await el.smiles) === (await el.get("smiles")) && (await el.molfile) === (await el.get("molfile")))(document.getElementById("smiles"))`));
+  held("what is no reaction has no RXN file, and says so", (await given("smiles", "rxn")).startsWith("refused: An RXN file holds a reaction"));
+  held("a picture alone has no structure to give, and says so", (await given("made", "smiles")).startsWith("refused: Only a picture is written here"));
   held("a new SMILES takes the place of the one shown", (await page.evaluate<string>(`(() => { const el = document.getElementById("smiles"); el.setAttribute("smiles", "CCO"); return el.get("svg"); })()`)) === (await made("CCO")));
   await until("the picture before it to be gone", () => page.evaluate<boolean>(`document.getElementById("smiles").shadowRoot.querySelectorAll("svg").length === 1`));
 
@@ -113,6 +138,29 @@ async function checked(page: Page, url: string, asked: string[]): Promise<void> 
   }
   held("what is typed goes to the page's field and its own handler, and to no element", await page.evaluate<boolean>(`(async () => document.getElementById("field").value === "a2" && window.keys === 2 && (await document.getElementById("smiles").get("svg")) === ${JSON.stringify(await made("CCO"))})()`));
 
+  const focused = await box("smiles");
+  const middle = { x: focused.x + focused.width / 2, y: focused.y + focused.height / 2, button: "left", clickCount: 1 };
+  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...middle });
+  await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...middle });
+  held("a click gives it the focus", await page.evaluate<boolean>(`document.activeElement.id === "smiles"`));
+  await until("the hairline in the highlight's blue", () => page.evaluate<boolean>(`(({ outlineColor, outlineWidth }) => outlineColor === "rgb(30, 144, 255)" && outlineWidth === "1px")(getComputedStyle(document.activeElement))`));
+  await page.evaluate(`addEventListener("keydown", (e) => { window.taken = e.defaultPrevented; })`);
+  for (const key of ["a", "2"]) {
+    await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, text: key, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0) });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", key });
+  }
+  held("a key pressed while it has the focus is the page's still, and changes nothing", await page.evaluate<boolean>(`(async () => window.keys === 4 && window.taken === false && (await document.activeElement.get("smiles")) === "CCO")()`));
+  held("the focus is given by script, and by autofocus", await page.evaluate<boolean>(`(() => {
+    document.getElementById("file").focus();
+    const byScript = document.activeElement.id === "file";
+    document.activeElement.blur();
+    const el = Object.assign(document.createElement("${NAME}"), { id: "auto", autofocus: true });
+    document.getElementById("more").append(el);
+    const byItself = document.activeElement === el;
+    el.remove();
+    return byScript && byItself;
+  })()`));
+
   const at = await box("file");
   await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: at.x + at.width / 2, y: at.y + at.height / 2, deltaX: 0, deltaY: 300 });
   await until("the wheel over an element to scroll the page", () => page.evaluate<boolean>("scrollY > 0"));
@@ -120,6 +168,53 @@ async function checked(page: Page, url: string, asked: string[]): Promise<void> 
   const { origin } = new URL(url);
   const away = [...went.filter((w) => !w.startsWith(`${origin}/`) && !w.startsWith("data:")), ...asked.filter((a) => !/^\/(meno\/|files\/a\.rxn$|$)/.test(a))];
   held(`nothing but the element's own files and the file named was asked for${away.length ? `: ${away.join(", ")}` : ""}`, away.length === 0);
+  return own ?? "";
+}
+
+/** A page with one SMILES in it, which takes the element from the site `files`. */
+const smallPage = (files: string) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
+<body><${NAME} id="smiles" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-structure.js"></script></body></html>`;
+
+/** The pages that do not let the layout's worker start as the app's does: the same drawing in each, and a fault said only where the layout itself is not to be had. */
+async function laidOutAnyway(page: Page, out: string, own: string, errors: string[]): Promise<void> {
+  const servers: Server[] = [];
+  const at = async (dir: string, asked: string[], headers?: Record<string, string>) => {
+    const s = await served(dir, asked, headers);
+    servers.push(s.server);
+    return s.url;
+  };
+  /** What the element gives on a page of `files`' that is served with `policy`, and what was fetched of its files. */
+  const shown = async (name: string, dir: string, policy: (files: string) => string | null) => {
+    const asked: string[] = [];
+    const files = await at(dir, asked, { "access-control-allow-origin": "*" });
+    const folder = join(out, name);
+    mkdirSync(folder);
+    writeFileSync(join(folder, "index.html"), smallPage(files));
+    const says = policy(files);
+    const before = errors.length;
+    await page.send("Page.navigate", { url: await at(folder, [], says ? { "content-security-policy": says } : {}) });
+    await until(`the element on the page "${name}"`, () => page.evaluate<boolean>(`location.pathname === "/" && !!customElements.get("${NAME}") && !!document.getElementById("smiles").shadowRoot`));
+    const is = await page.evaluate<{ svg: string | null; said: string }>(`(async (el) => ({ svg: await el.get("svg"), said: el.shadowRoot.querySelector(".tip").textContent }))(document.getElementById("smiles"))`);
+    // (a browser says in its console what a policy refused and what was not there: that is what is tried here, and no error of the element's)
+    errors.push(...errors.splice(before).filter((e) => !/Content Security Policy|status of 404/.test(e)));
+    return { ...is, worker: asked.some((a) => a.includes("/layoutWorker-")) };
+  };
+  try {
+    const site = await shown("files-elsewhere", out, () => null);
+    held("with its files on another site a SMILES is laid out, to the byte, by a worker the page makes", site.svg === own && site.worker);
+    const strict = await shown("no-worker-of-the-page's", out, (files) => `script-src ${files}; worker-src 'self'`);
+    held("where the page's policy forbids that worker too it is laid out, to the byte, on the page's own thread", strict.svg === own && !strict.worker);
+    const lacking = join(out, "lacking");
+    cpSync(join(out, "meno"), join(lacking, "meno"), { recursive: true, filter: (file) => !/layout-[\w-]+\.js$/.test(file) });
+    const none = await shown("no-layout", lacking, () => null);
+    held("only where the layout is not to be had at all is it said, and nothing drawn", none.svg === null && none.said.startsWith("A part of Meno could not be loaded"));
+  } finally {
+    for (const s of servers) {
+      s.closeAllConnections();
+      s.close();
+    }
+  }
 }
 
 async function main(): Promise<number> {
@@ -145,7 +240,8 @@ async function main(): Promise<number> {
       "true",
       async (page) => {
         await errorsHeard(page, errors);
-        await checked(page, at.url, asked);
+        const own = await checked(page, at.url, asked);
+        await laidOutAnyway(page, out, own, errors);
       },
       browserOptions(),
     );

@@ -131,6 +131,15 @@ show structures: a custom element, its name held in one constant
 beforehand by `renderStructure`, which it keeps as it is. It shows and does not
 edit: `edit` is read and kept, and no more.
 
+To a screen reader it is a picture called by its formula, or by the author's
+`label`; of several structures, each one's formula, as the app names structures
+in a sentence (`Workspace/chem/formulasWritten.ts`: "C2H6O and H2O"). It takes the
+focus as a field does and shows it by a hairline in the highlight's blue; a key
+pressed then is the page's still. `get` gives the picture, or the structure as
+SMILES, a molfile, an SD file or an RXN file, in the words of Export and Copy as
+SMILES (`Workspace/chem/drawnText.ts`, which both call); `smiles` and `molfile`
+are the same, each a promise. What has none of a kind says why.
+
 `npm run build-web` (`vite.web.config.ts`) builds it into `dist-web/`, apart from
 the app's build: ES modules, with the typefaces beside them, each found from where
 the module is. It comes in parts, each fetched when something given needs it:
@@ -139,9 +148,16 @@ the module is. It comes in parts, each fetched when something given needs it:
   sentence. No chemistry and no drawing.
 - the picture (`picture.ts`): a file whose atoms have their places, drawn. Nothing
   that lays a structure out.
-- the layout (`layout.ts`): a SMILES, or a file with no places. The engine runs in
-  the app's own layout worker (`Workspace/chem/layOut.ts`); a browser starts one
-  only from the page's own site, so the built files stand there.
+- the layout (`layout.ts`): a SMILES, or a file with no places; and the structure
+  as text, whose writers read labels by the layout.
+
+The engine runs in the app's own layout worker (`Workspace/chem/layOut.ts`). A
+browser starts one only from the page's own site, and a page's policy may forbid
+it, so before its first layout the element looks for a way that is let be
+(`lib/work/workerWays.ts`): the worker from its address; a worker made in the page
+that imports that address (`worker-src blob:`); and, where neither starts, the
+page's own thread. The drawing is the same in all three. The app does not look:
+it starts its workers as it always did.
 
 `tiers.test.ts` follows the imports of each part and holds what it may reach; none
 reaches the app's page, a store, React or 3D. `npm run web-sizes` builds them and

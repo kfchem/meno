@@ -1,13 +1,15 @@
 /**
  * An element that shows a structure in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure shown in any page*): the drawing the
- * app makes, like a picture - the page scrolls over it, no key is heard and nothing of the page's is changed. By itself it reads its
+ * app makes, like a picture - the page scrolls over it, no key is taken and nothing of the page's is changed. By itself it reads its
  * attributes and keeps a picture written into it beforehand; what draws one (./picture) and what lays one out (./layout) are fetched when
  * something given needs them. Nothing here touches a page as the module loads, so that it may be imported where there is none.
  */
 import { COLORS } from "../../ui/theme/colors";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { facesInPlace } from "./faces";
-import type { StructureShown } from "./picture";
+import type { DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
+import type { Drawn } from "../../ui/features/Workspace/store/types";
+import type { Pictured } from "./picture";
 
 /** What the element is called in a page. A working name, held here alone. */
 export const STRUCTURE_ELEMENT = "meno-structure";
@@ -24,12 +26,28 @@ export interface StructureElement extends HTMLElement {
   readonly empty: boolean;
   /** Settled once what was given last is shown, its typeface in place, or its fault is said. Never refused. */
   readonly ready: Promise<void>;
-  /** The picture as it is shown, once `ready`; null where there is none. */
-  get(kind: "svg"): Promise<string | null>;
+  /**
+   * What is shown, once `ready`: its picture, or its structure as text, as Meno's Export and Copy as SMILES write it; null where nothing is
+   * shown. Refused, saying why, where it has none of that kind: an RXN file of what is no reaction.
+   */
+  get(kind: "svg" | DrawnTextKind): Promise<string | null>;
+  /** `get("smiles")`: a promise, since what writes it is fetched only when it is asked for. */
+  readonly smiles: Promise<string | null>;
+  /** `get("molfile")`. */
+  readonly molfile: Promise<string | null>;
 }
+
+/** What is shown; of a picture made beforehand, nothing but the picture. */
+type Shown = { svg: string; drawn?: Drawn; named?: string };
 
 /** The attributes that change what is drawn. */
 const DRAWN_BY = ["smiles", "src", "zoom", "ink", "drawing-style"];
+
+/** The kinds of text and picture it gives. */
+const GIVEN_AS: readonly string[] = ["svg", "smiles", "molfile", "sdf", "rxn"];
+
+/** What a screen reader says of a picture whose structure is not read: one made beforehand. */
+const UNNAMED = "Chemical structure";
 
 const PART_NOT_HAD = "A part of Meno could not be loaded, so the structure is not shown.";
 
@@ -38,7 +56,9 @@ const easing = `cubic-bezier(${EASE.join()})`;
 /** The element's own look: Meno's colours held on it, and nothing on the page. */
 const LOOK = `
 :host { --meno-attention: ${COLORS.attention}; --meno-highlight: ${COLORS.highlight}; --meno-paper: ${COLORS.background}; --meno-ink: ${COLORS.ink};
-  display: inline-block; position: relative; box-sizing: border-box; max-width: 100%; vertical-align: middle; line-height: normal; }
+  display: inline-block; position: relative; box-sizing: border-box; max-width: 100%; vertical-align: middle; line-height: normal;
+  outline: 1px solid transparent; outline-offset: 1px; transition: outline-color ${DURATION.base}s ${easing}; }
+:host(:focus) { outline-color: var(--meno-highlight); }
 :host([hidden]) { display: none; }
 .frame { position: relative; width: 100%; height: 100%; }
 .frame > svg, ::slotted(svg) { display: block; max-width: 100%; max-height: 100%; }
@@ -94,11 +114,11 @@ function part<T>(loading: Promise<T>): Promise<T> {
 }
 
 /** `text` drawn, with only the parts it needs loaded. */
-export async function shownFrom(text: string, options: Parameters<typeof import("./picture").pictured>[1]): Promise<StructureShown> {
+export async function shownFrom(text: string, options: Parameters<typeof import("./picture").pictured>[1]): Promise<Pictured> {
   let missed: unknown = null;
   const { pictured } = await part(import("./picture"));
   const shown = await pictured(text, options, () =>
-    part(import("./layout")).catch((e: unknown) => {
+    part(import("./layout").then((layout) => layout.layoutWorkersFound().then(() => layout))).catch((e: unknown) => {
       missed = e;
       throw e;
     }),
@@ -120,7 +140,8 @@ function made(): CustomElementConstructor {
     #inside = this.attachInternals();
     /** What `value` was set to, till an attribute gives another. */
     #set: string | null = null;
-    #svg: string | null = null;
+    /** What is shown: its picture, and the drawing and what it is called where they are known. */
+    #now: Shown | null = null;
     #beganWith = false;
     #saidReady = false;
     #asked = false;
@@ -145,7 +166,12 @@ function made(): CustomElementConstructor {
     }
 
     connectedCallback(): void {
-      if (!this.#beganWith) this.#ask();
+      if (this.#beganWith) return;
+      // (the focus taken as a field takes it, but where the page says otherwise; an element made one after the page was read has missed
+      //  the browser's own turn at `autofocus`)
+      if (!this.hasAttribute("tabindex")) this.tabIndex = 0;
+      if (this.autofocus && document.activeElement === document.body) this.focus();
+      this.#ask();
     }
 
     disconnectedCallback(): void {
@@ -180,17 +206,37 @@ function made(): CustomElementConstructor {
     }
 
     get empty(): boolean {
-      return this.#svg === null;
+      return this.#now === null;
     }
 
     get ready(): Promise<void> {
       return this.#settled;
     }
 
-    async get(kind: "svg"): Promise<string | null> {
-      if (kind !== "svg") throw new Error(`There is no "${String(kind)}" to be had. There is: svg.`);
+    get smiles(): Promise<string | null> {
+      return this.get("smiles");
+    }
+
+    get molfile(): Promise<string | null> {
+      return this.get("molfile");
+    }
+
+    async get(kind: "svg" | DrawnTextKind): Promise<string | null> {
+      if (!GIVEN_AS.includes(kind)) throw new Error(`There is no "${String(kind)}" to be had. There are: ${GIVEN_AS.join(", ")}.`);
       await this.ready;
-      return this.#svg;
+      if (!this.#now || kind === "svg") return this.#now && this.#now.svg;
+      const drawn = this.#now.drawn ?? (await this.#drawnBeside());
+      return (await part(import("./layout"))).drawnText(drawn, kind);
+    }
+
+    /** The drawing of what the attributes give beside a picture made beforehand, which is kept as it is. */
+    async #drawnBeside(): Promise<Drawn> {
+      const { signal } = this.#turn;
+      const given = await this.#asGiven(signal);
+      if (!given) throw new Error("Only a picture is written here, with no structure beside it to be given.");
+      const shown = await shownFrom(given.text, { name: given.name, signal });
+      if (shown.svg === null) throw new Error(shown.why);
+      return shown.drawn;
     }
 
     /** What is given now, drawn once however many attributes a page's script sets together. */
@@ -221,7 +267,7 @@ function made(): CustomElementConstructor {
         if (first && before && this.#set === null) {
           await facesInPlace(before);
           if (signal.aborted) return;
-          this.#svg = before.outerHTML;
+          this.#now = { svg: before.outerHTML };
           return this.#shown([]);
         }
         const given = await this.#asGiven(signal);
@@ -239,7 +285,7 @@ function made(): CustomElementConstructor {
         if (shown.svg === null) return await this.#fault({ code: "structure", said: shown.why }, signal);
         const picture = document.importNode(new DOMParser().parseFromString(shown.svg, "image/svg+xml").documentElement, true);
         if (zoom === "fit") for (const size of ["width", "height"]) picture.removeAttribute(size);
-        await this.#put(shown.svg, picture, signal);
+        await this.#put(shown, picture, signal);
         if (!signal.aborted) this.#shown(shown.said);
       } catch (e) {
         if (signal.aborted) return;
@@ -268,7 +314,7 @@ function made(): CustomElementConstructor {
     }
 
     /** `picture` put in place of what is shown, once its typeface is there: the one fades into the other, and the element goes to its size. */
-    async #put(svg: string | null, picture: Element | null, signal: AbortSignal): Promise<void> {
+    async #put(shown: Shown | null, picture: Element | null, signal: AbortSignal): Promise<void> {
       const frame = this.#frame;
       if (picture) {
         picture.classList.add("waiting");
@@ -278,7 +324,7 @@ function made(): CustomElementConstructor {
       }
       const from = frame.getBoundingClientRect();
       const timing = { duration: DURATION.move * 1000, easing };
-      this.#svg = svg;
+      this.#now = shown;
       for (const old of [...frame.children]) {
         if (old === picture || old.classList.contains("leaving")) continue;
         old.classList.add("leaving");
@@ -317,9 +363,9 @@ function made(): CustomElementConstructor {
       this.#named();
     }
 
-    /** What a screen reader says: the author's words, and what the mark says. */
+    /** What a screen reader says: the author's words or the formula, and what the mark says. */
     #named(): void {
-      this.#inside.ariaLabel = [this.getAttribute("label") ?? "Chemical structure", this.#tip.textContent].filter(Boolean).join(". ");
+      this.#inside.ariaLabel = [this.getAttribute("label") ?? (this.#now?.named || UNNAMED), this.#tip.textContent].filter(Boolean).join(". ");
     }
   };
 }

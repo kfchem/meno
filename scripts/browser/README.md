@@ -35,7 +35,9 @@ in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure shown in any
 page*): a tall page with a field, a key handler and styles of its own is given
 a picture made beforehand, a file and a SMILES in turn. Each is held to the
 picture Node makes, to its size and to the parts fetched for it, and the page
-to scrolling and typing as before.
+to scrolling and typing as before; each to its formula, the texts it gives and the
+focus. Then the files are served from another site, and a page's policy forbids
+workers: the SMILES is laid out all the same, to the byte.
 
 The browser is found as the still script finds it
 (`scripts/figure/still/README.md`: `STILL_BROWSER`, else the usual places);

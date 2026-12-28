@@ -8,6 +8,7 @@ import { STYLE_PRESETS } from "../../lib/chem/style";
 import { kindAmong, MENO_KINDS } from "../../lib/io/kindTold";
 import { laidOutAsRead } from "../../lib/io/places";
 import { COLORS } from "../../ui/theme/colors";
+import { drawingNamed } from "../../ui/features/Workspace/chem/formulasWritten";
 import { emptyWorkspaceDocument } from "../../ui/features/Workspace/emptyDocument";
 import { flatSvg } from "../../ui/features/Workspace/flatLayout";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
@@ -32,6 +33,9 @@ export type StructureOptions = {
  */
 export type StructureShown = { svg: string; said: string[] } | { svg: null; why: string; at?: number; length?: number };
 
+/** The picture with the drawing it is of, and what that is called where it cannot be seen: its structures' formulas. */
+export type Pictured = (Extract<StructureShown, { svg: string }> & { drawn: Drawn; named: string }) | Extract<StructureShown, { svg: null }>;
+
 /** What lays out what has no places: a SMILES, and a file's molecules given none (./layout). */
 export type LaysOut = Pick<typeof import("./layout"), "smilesLaidOut" | "laidOutWhereUnplaced">;
 
@@ -55,7 +59,7 @@ async function fileDrawn(text: string, kind: "mol" | "rxn", name: string, layOut
 }
 
 /** `input` - a SMILES, a molfile or an RXN file, told by what it holds as Open tells it - drawn whole, or why it is not. */
-export async function pictured(input: string, { style = "meno", zoom = 1, ink = "paper", name = "the text", signal }: StructureOptions, layOut: () => Promise<LaysOut>): Promise<StructureShown> {
+export async function pictured(input: string, { style = "meno", zoom = 1, ink = "paper", name = "the text", signal }: StructureOptions, layOut: () => Promise<LaysOut>): Promise<Pictured> {
   const preset = STYLE_PRESETS.find((p) => p.id === style);
   if (!preset) return { svg: null, why: `There is no drawing style "${style}". There are: ${STYLE_PRESETS.map((p) => p.id).join(", ")}.` };
   if (!(zoom > 0 && Number.isFinite(zoom))) return { svg: null, why: "The zoom is not a number above 0." };
@@ -66,7 +70,7 @@ export async function pictured(input: string, { style = "meno", zoom = 1, ink = 
       ? await fileDrawn(input, kind === MENO_KINDS.rxn.id ? "rxn" : "mol", name, layOut)
       : await (await layOut()).smilesLaidOut(input, preset.style, "refuse", signal);
     const svg = flatSvg(drawn, emptyWorkspaceDocument(), ink === "page" ? inSurroundingInk(preset.style) : preset.style);
-    return { svg: shownSvg(svg, zoom, ink === "page" ? undefined : COLORS.background), said: unshown };
+    return { svg: shownSvg(svg, zoom, ink === "page" ? undefined : COLORS.background), said: unshown, drawn, named: drawingNamed(drawn) };
   } catch (e) {
     if (signal?.aborted) throw e;
     const { message, at, length } = e as Error & { at?: number; length?: number };

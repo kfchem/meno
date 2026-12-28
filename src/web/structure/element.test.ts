@@ -29,7 +29,7 @@ const NO_PLACES = "\n\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n" + ["C", "C",
 it.each([...PICTURED.slice(0, 6).map((p) => [p.name, p.smiles]), ["a molfile", PLACED_MOL], ["a reaction's file", sampleRxn], ["a molfile with no places", NO_PLACES], ["a SMILES that does not read", "C1CC"]])(
   "draws %s as the function that makes a picture by itself does",
   async (_, text) => {
-    for (const options of [{}, { ink: "page" as const, zoom: 2 }]) expect(await shownFrom(text, options)).toEqual(await renderStructure(text, options));
+    for (const options of [{}, { ink: "page" as const, zoom: 2 }]) expect(await shownFrom(text, options)).toMatchObject(await renderStructure(text, options));
   },
   measured(2_000),
 );
@@ -38,3 +38,14 @@ it("draws a molfile with no places laid out, not in a pile", async () => {
   const shown = await shownFrom(NO_PLACES, {});
   expect(shown.svg).toMatch(/<line [^>]*x1="(?!0")/);
 });
+
+it.each([
+  ["CC(=O)Oc1ccccc1C(=O)O", "C9H8O4"],
+  ["O", "H2O"],
+  ["CCO.O", "C2H6O and H2O"],
+  ["[Na+].CC(=O)[O-]", "Na+ and C2H3O2-"],
+  [PLACED_MOL, "C4H10O"],
+  [sampleRxn, "C4H6, C4H2O3 and C8H8O3"],
+])("says what a picture shows by its formulas: %j", async (text, named) => {
+  expect(await shownFrom(text, {})).toMatchObject({ named });
+}, measured(1_000));

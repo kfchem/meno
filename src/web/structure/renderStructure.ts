@@ -10,4 +10,7 @@ import { pictured, type StructureOptions, type StructureShown } from "./picture"
 export type { StructureOptions, StructureShown } from "./picture";
 
 /** `input` - a SMILES, a molfile or an RXN file, told by what it holds as Open tells it - drawn whole, or why it is not. */
-export const renderStructure = (input: string, options: StructureOptions = {}): Promise<StructureShown> => pictured(input, options, async () => layout);
+export async function renderStructure(input: string, options: StructureOptions = {}): Promise<StructureShown> {
+  const shown = await pictured(input, options, async () => layout);
+  return shown.svg === null ? shown : { svg: shown.svg, said: shown.said };
+}

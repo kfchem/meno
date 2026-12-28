@@ -7,8 +7,8 @@ import { consoleError } from "./read";
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf" };
 
-/** The folder `dir` served on the loopback, at a port of its own; each path asked for noted in `asked`. */
-export async function served(dir: string, asked: string[] = []): Promise<{ server: Server; url: string }> {
+/** The folder `dir` served on the loopback, at a port of its own, which is a site of its own to a browser; each path asked for noted in `asked`, each answer with `headers`. */
+export async function served(dir: string, asked: string[] = [], headers: Readonly<Record<string, string>> = {}): Promise<{ server: Server; url: string }> {
   const server = createServer((req, res) => {
     asked.push(req.url ?? "/");
     const path = decodeURIComponent(new URL(req.url ?? "/", "http://127.0.0.1").pathname);
@@ -16,9 +16,9 @@ export async function served(dir: string, asked: string[] = []): Promise<{ serve
     try {
       if (!file.startsWith(dir + sep)) throw new Error("outside");
       const body = readFileSync(file);
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);
+      res.writeHead(200, { ...headers, "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);
     } catch {
-      res.writeHead(404).end();
+      res.writeHead(404, headers).end();
     }
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
