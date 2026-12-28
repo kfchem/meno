@@ -9,6 +9,7 @@ import { sayOfWorkspace } from "../../../notices";
 import type { Held } from "./guiding";
 import { sameStereo } from "../chem/engineLayout";
 import { newmanTurn, newmansIn, turnOf } from "../projections/newman";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -28,6 +29,7 @@ export function newmanTurnGesture(
   done: (ev: PointerEvent | null) => void,
   copy?: { asked: (k: Held) => boolean; from: { clientX: number; clientY: number }; over: (now: { clientX: number; clientY: number } & Held) => void },
 ): void {
+  const host = hostOf(store);
   const start = store.getState().model;
   const gesture = `newman-turn-${performance.now()}`;
   let letGo = false;
@@ -49,7 +51,7 @@ export function newmanTurnGesture(
   const off = () => {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp, true);
-    window.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
   };
   const onKey = (ev: KeyboardEvent) => {
     if (ev.key !== "Escape") return void copied(ev);
@@ -70,5 +72,5 @@ export function newmanTurnGesture(
   };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
+  host.addEventListener("keydown", onKey, true);
 }

@@ -1,4 +1,5 @@
 import type { EditorState } from "./types";
+import type { Hears } from "../../../../lib/page/host";
 
 /**
  * Whether a gesture is under way on the page - a bond or a chain drawn,
@@ -97,9 +98,10 @@ export function onceFree(page: { getState(): EditorState; subscribe(told: (now: 
  * last seen (`release`: `releaseHeldPresses`), so that no drag goes on
  * listening for a button that comes up in another window: a box let go by
  * its Escape selects nothing, and nothing follows the pointer when it comes
- * back. What it gives takes the listening away.
+ * back. `host`: where the window is heard left, `target` where none is
+ * given. What it gives takes the listening away.
  */
-export function letLostGesturesGo(target: EventTarget, get: () => EditorState, escape: () => void, release: () => void = releaseHeldPresses): () => void {
+export function letLostGesturesGo(target: EventTarget, get: () => EditorState, escape: () => void, release: () => void = releaseHeldPresses, host: Hears = target): () => void {
   const lose = (e: Event) => {
     if (gestureUnderWay(get())) {
       escape();
@@ -107,10 +109,10 @@ export function letLostGesturesGo(target: EventTarget, get: () => EditorState, e
     }
     if (e.type === "blur") release();
   };
-  target.addEventListener("blur", lose);
+  host.addEventListener("blur", lose);
   target.addEventListener("pointercancel", lose, { capture: true });
   return () => {
-    target.removeEventListener("blur", lose);
+    host.removeEventListener("blur", lose);
     target.removeEventListener("pointercancel", lose, { capture: true });
   };
 }
