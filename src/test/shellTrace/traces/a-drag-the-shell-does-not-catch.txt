@@ -1,0 +1,10 @@
+plugin:event|listen {"event":"native-drag","target":{"kind":"Any"},"handler":1}
+# a drag comes over: asked once, and dropped on the page
+# the zone: a drag over it
+drop_catch {"x":10,"y":20,"width":300,"height":200}
+# the zone: dropped at 30, 40, 0 files
+drag_read {"flavors":["meno","png"]}
+# the next: not asked again
+# the zone: a drag over it
+# the zone: dropped at 30, 40, 0 files
+drag_read {"flavors":["meno","png"]}

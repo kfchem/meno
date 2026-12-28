@@ -18,7 +18,7 @@ export const page = (): Platform => ({
   // (./typefaces)
   typefaces,
   // (./clipboard)
-  clipboard,
+  clipboard: clipboard(),
   // (./drops)
   drops,
   // (./office)

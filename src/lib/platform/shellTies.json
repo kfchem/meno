@@ -6,11 +6,9 @@
   },
   "files": {
     "src/lib/calc/asks.ts": 3,
-    "src/lib/clipboard.ts": 1,
     "src/lib/defaultApps.ts": 1,
     "src/lib/doc/editMenu.ts": 2,
     "src/lib/doc/unsavedWork.ts": 1,
-    "src/lib/drop.ts": 2,
     "src/lib/io/truePath.ts": 1,
     "src/lib/io/writeDocument.ts": 1,
     "src/lib/jobs.ts": 1,

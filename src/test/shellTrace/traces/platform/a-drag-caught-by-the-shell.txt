@@ -1,0 +1,12 @@
+listen native-drag
+drag_read {"flavors":["meno","png"]}
+drop_catch {"x":10,"y":20,"width":300,"height":200}
+drop_takes {"takes":true}
+drop_takes {"takes":false}
+drop_takes {"takes":true}
+drag_read {"flavors":["meno","png"]}
+drop_catch {"x":10,"y":20,"width":300,"height":200}
+drop_takes {"takes":true}
+drop_catch {"x":10,"y":20,"width":300,"height":200}
+drop_release {}
+drag_read {"flavors":["meno","png"]}
