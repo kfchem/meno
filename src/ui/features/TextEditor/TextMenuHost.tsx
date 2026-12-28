@@ -21,6 +21,7 @@ import { useMenuAt } from "../Workspace/useMenuAt";
 import { swallowPress } from "../Workspace/utils/press";
 import MenuChoice from "../Workspace/MenuChoice";
 import { clipboardHasText, letterMenuItems, menuInWindow, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, typefaceChoice, typefaceGroups, useTextMenu, type TextTypeface } from "./textMenu";
+import { useHost } from "../../../lib/page/host";
 
 export default function TextMenuHost() {
   const at = useTextMenu((s) => s.at);
@@ -29,6 +30,7 @@ export default function TextMenuHost() {
 
 /** The menu itself, where it was asked for, on what (`TextMenuHost`). */
 export function TextMenu({ x, y, target, onPage }: NonNullable<ReturnType<typeof useTextMenu.getState>["at"]>) {
+  const host = useHost();
   const close = useTextMenu((s) => s.close);
   const ref = useRef<HTMLDivElement>(null);
   // (Paste as the clipboard is found to hold text: not to be pressed till then)
@@ -78,17 +80,17 @@ export function TextMenu({ x, y, target, onPage }: NonNullable<ReturnType<typeof
       if (ref.current?.contains(e.target as Node)) return;
       close();
     };
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("wheel", onWheel, true);
-    window.addEventListener("blur", close);
+    host.addEventListener("wheel", onWheel, true);
+    host.addEventListener("blur", close);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("wheel", onWheel, true);
-      window.removeEventListener("blur", close);
+      host.removeEventListener("wheel", onWheel, true);
+      host.removeEventListener("blur", close);
     };
-  }, [close]);
+  }, [close, host]);
   const items = textMenuItems(target, pasteable);
   // (how the letters are set, on words being written on the page: as they are as it opens)
   const [letters] = useState(() => letterMenuItems(target));

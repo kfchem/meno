@@ -2,6 +2,8 @@ import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInFront } from "../../layouts/inFront";
 import { askPress } from "./askPress";
+import { useHost } from "../../../lib/page/host";
+import { typesInto } from "../../../lib/page/typesInto";
 
 /** An answer's button: highlighted, or not - eased from one to the other. */
 const answer = (picked: boolean) => `rounded-md border px-3 py-1.5 transition duration-150 ease-meno ${picked ? "border-accel-base bg-accel-lightbase hover:brightness-95" : "border-gh-line bg-white hover:bg-gh-base"}`;
@@ -35,6 +37,7 @@ export default function AskCard({
   onLetGo: () => void;
   at?: { left: number; top: number };
 }) {
+  const host = useHost();
   const box = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLButtonElement>(null);
   const plainRef = useRef<HTMLButtonElement>(null);
@@ -48,8 +51,7 @@ export default function AskCard({
   useEffect(() => {
     if (!inFront) return;
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) && !box.current?.contains(t);
+      const typing = typesInto(e.target) && !box.current?.contains(e.target as Node);
       const does = askPress(e, picked, typing);
       if (!does) return;
       e.preventDefault();
@@ -61,13 +63,13 @@ export default function AskCard({
     const onPress = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) onLetGo();
     };
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onPress, true);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onPress, true);
     };
-  }, [onLetGo, onPicked, picked, inFront]);
+  }, [onLetGo, onPicked, picked, inFront, host]);
   return (
     <motion.div
       ref={box}

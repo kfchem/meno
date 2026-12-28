@@ -7,6 +7,7 @@ import { wordsFontPx } from "../../../../lib/chem/captions";
 import { editorLayoutOptions } from "../layoutOptions";
 import { guideMove } from "../utils/guiding";
 import { traceEndedBy } from "../utils/press";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 type Keys = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean };
@@ -27,6 +28,7 @@ export function tableFrom(
   /** Where a point in the window is on the page; null off the canvas. */
   toPage: (clientX: number, clientY: number) => Pt | null,
 ): void {
+  const host = hostOf(store);
   const from = { x: press.clientX, y: press.clientY };
   const gone = (ev: { clientX: number; clientY: number }, p: Pt) => Math.hypot(ev.clientX - p.x, ev.clientY - p.y) >= MOV_PX;
   let phase: "led" | "carried" | "put" = "led";
@@ -71,8 +73,8 @@ export function tableFrom(
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("pointerdown", onDown, true);
-    window.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("keyup", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keyup", onKey, true);
   };
   const finish = (keep: boolean) => {
     stop();
@@ -149,6 +151,6 @@ export function tableFrom(
   };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
-  window.addEventListener("keyup", onKey, true);
+  host.addEventListener("keydown", onKey, true);
+  host.addEventListener("keyup", onKey, true);
 }

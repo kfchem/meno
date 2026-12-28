@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useInFront } from "../layouts/inFront";
 import { escapeLeft } from "./keys";
+import { useHost } from "../../lib/page/host";
 
 /**
  * A card over the canvas answering Escape (`answer`) while its tab is in
@@ -13,6 +14,7 @@ import { escapeLeft } from "./keys";
  * would come after the key had gone by, and the card would stay.
  */
 export function useCardEscape(answer: () => void): void {
+  const host = useHost();
   const inFront = useInFront();
   const now = useRef(answer);
   useLayoutEffect(() => {
@@ -25,7 +27,7 @@ export function useCardEscape(answer: () => void): void {
       e.preventDefault();
       now.current();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [inFront]);
+    host.addEventListener("keydown", onKey);
+    return () => host.removeEventListener("keydown", onKey);
+  }, [inFront, host]);
 }

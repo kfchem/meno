@@ -24,10 +24,12 @@ import { labelReach } from "../workflow/selectionSet";
 import { atomLitAt, setLabelReach } from "../utils/labelHits";
 import { hapticStars } from "../chem/eta";
 import { atomLevels } from "../utils/pageOrder";
+import { useHost } from "../../../../lib/page/host";
 
 // The hit area is world-fixed, the size of the hover ring
 // (ATOM_PICK_RADIUS_RATIO), so what lights up is what can be picked.
 export function Atoms2D() {
+  const host = useHost();
   const {
     model,
     connectAtoms,
@@ -107,13 +109,13 @@ export function Atoms2D() {
       if (keyEndsLabelWait(e)) forgetLabelWait();
     };
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       forgetLabelWait();
     };
-  }, []);
+  }, [host]);
   const holdTimer = useRef<number | null>(null);
   const clearHold = () => {
     if (holdTimer.current != null) {

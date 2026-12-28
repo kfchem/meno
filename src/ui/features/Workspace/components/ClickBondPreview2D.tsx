@@ -7,6 +7,7 @@ import { pageAt } from "../utils/page";
 import { newBondFrom } from "../utils/geometry";
 import { bondLengthFrom } from "../utils/magnified";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { useHost } from "../../../../lib/page/host";
 
 /**
  * Where a click with Option (Alt) held would draw its bond (docs/EDITOR-2D.md, *A bond by one click*): while the key is
@@ -15,6 +16,7 @@ import { useDrawnLayout } from "./drawnLayoutContext";
  * pointer leaves the atom. Not while a label is typed, a button is held or a bond is being drawn.
  */
 export default function ClickBondPreview2D() {
+  const host = useHost();
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const lineWidthWorld = useDrawnLayout().opts.lineWidthPx;
@@ -38,21 +40,21 @@ export default function ClickBondPreview2D() {
       held.current.alt = false;
       invalidate();
     };
-    window.addEventListener("keydown", keys, true);
-    window.addEventListener("keyup", keys, true);
+    host.addEventListener("keydown", keys, true);
+    host.addEventListener("keyup", keys, true);
     window.addEventListener("pointermove", pointer, true);
     window.addEventListener("pointerdown", pointer, true);
     window.addEventListener("pointerup", pointer, true);
-    window.addEventListener("blur", blur);
+    host.addEventListener("blur", blur);
     return () => {
-      window.removeEventListener("keydown", keys, true);
-      window.removeEventListener("keyup", keys, true);
+      host.removeEventListener("keydown", keys, true);
+      host.removeEventListener("keyup", keys, true);
       window.removeEventListener("pointermove", pointer, true);
       window.removeEventListener("pointerdown", pointer, true);
       window.removeEventListener("pointerup", pointer, true);
-      window.removeEventListener("blur", blur);
+      host.removeEventListener("blur", blur);
     };
-  }, [invalidate, marks]);
+  }, [invalidate, marks, host]);
 
   useFrame((_, dt) => {
     const st = store.getState();

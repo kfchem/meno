@@ -36,6 +36,7 @@ import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { drawnBack } from "../utils/arrowsClear";
 import { glidden, poseOf, type Pose } from "../utils/arrowGlide";
 import { ThingGroup } from "../presenting/AwayGroup";
+import { useHost } from "../../../../lib/page/host";
 
 /** An end handle's radius on the page, in page pixels; and how far round it a press takes it, as a share of that radius on the screen at the page's own scale. */
 const HANDLE_PX = 6;
@@ -83,6 +84,7 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
  * line, and one taken away is drawn back into it.
  */
 export default function Arrows2D() {
+  const host = useHost();
   // (the words' sizes, as they are drawn: whether they are still within an arrow's reach where it is put)
   const { opts } = useDrawnLayout();
   const wayWith = useWayWith();
@@ -307,8 +309,8 @@ export default function Arrows2D() {
       stopHold();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keyup", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keyup", onKey, true);
     };
     // (the keys during it, the pointer still or not: Shift and the guides held off from the moment they are pressed or let go;
     //  the copy key, a copy of it dragged on instead, it gliding back - a selection drag from here on: utils/dragCopy)
@@ -364,8 +366,8 @@ export default function Arrows2D() {
     );
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("keyup", onKey, true);
+    host.addEventListener("keydown", onKey, true);
+    host.addEventListener("keyup", onKey, true);
   };
 
   /** Which of its heads each of an arrow's words goes by as it is taken hold of, by id (null, the shaft's), as it lies: kept to while it is dragged, whatever its lines pass over. None for an arrow with one head. */

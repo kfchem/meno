@@ -93,6 +93,7 @@ import { greatest } from "../../../../lib/chem/lists";
 import { keyedClick, selectsOnPdf } from "./pdfPress";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { atLevel, OVER_ALL } from "../pageGl/levels";
+import { useHost } from "../../../../lib/page/host";
 
 /** Eased in and out, cubic: what is lifted rises and settles. */
 export const ease = (u: number) => {
@@ -140,6 +141,7 @@ type Pointerish = { button?: number; clientX: number; clientY: number; pointerId
 const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).nativeEvent ?? (e as Pointerish));
 
 export default function Pdfs2D() {
+  const host = useHost();
   const pdfs = useEditor((s) => s.pdfs);
   // (those that could not be had: each page crossed, until it is had again or taken away)
   const notHad = useNotHad((s) => s.shas);
@@ -457,15 +459,15 @@ export default function Pdfs2D() {
       keys.current = { altKey: e.altKey };
       if (e.altKey !== alt && hovering.current.p) hoverNow.current(hovering.current.p, hovering.current.q);
     };
-    window.addEventListener("keydown", note, true);
-    window.addEventListener("keyup", note, true);
+    host.addEventListener("keydown", note, true);
+    host.addEventListener("keyup", note, true);
     window.addEventListener("pointermove", note, true);
     return () => {
-      window.removeEventListener("keydown", note, true);
-      window.removeEventListener("keyup", note, true);
+      host.removeEventListener("keydown", note, true);
+      host.removeEventListener("keyup", note, true);
       window.removeEventListener("pointermove", note, true);
     };
-  }, []);
+  }, [host]);
   const hoverAt = (p: PdfItem | null, q?: { x: number; y: number }) => {
     hovering.current = { p, q };
     // (over a link: what its right-click menu does, said - the pointer as anywhere on the page, nothing drawn over the PDF; no click follows it)
@@ -529,17 +531,17 @@ export default function Pdfs2D() {
       selectHeld.current = false;
       cursorNow.current(hovering.current.p, hovering.current.q);
     };
-    window.addEventListener("keydown", note, true);
-    window.addEventListener("keyup", note, true);
+    host.addEventListener("keydown", note, true);
+    host.addEventListener("keyup", note, true);
     window.addEventListener("pointermove", note, true);
-    window.addEventListener("blur", left);
+    host.addEventListener("blur", left);
     return () => {
-      window.removeEventListener("keydown", note, true);
-      window.removeEventListener("keyup", note, true);
+      host.removeEventListener("keydown", note, true);
+      host.removeEventListener("keyup", note, true);
       window.removeEventListener("pointermove", note, true);
-      window.removeEventListener("blur", left);
+      host.removeEventListener("blur", left);
     };
-  }, []);
+  }, [host]);
 
   /** A point of the page on the screen, in the window's pixels. */
   const toScreen = (x: number, y: number) => {
@@ -757,8 +759,8 @@ export default function Pdfs2D() {
         // (the selection dragged from here on: its own gesture)
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp, true);
-        window.removeEventListener("keydown", onKey, true);
-        window.removeEventListener("keyup", onKey, true);
+        host.removeEventListener("keydown", onKey, true);
+        host.removeEventListener("keyup", onKey, true);
         letHoldGo();
         letLightGo();
         dragSelection(store, toWorld, { x: ev.clientX, y: ev.clientY }, (u) => {
@@ -801,8 +803,8 @@ export default function Pdfs2D() {
     const onUp = (u: PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keyup", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keyup", onKey, true);
       guide?.end();
       dragged.current = null;
       letHoldGo();
@@ -845,8 +847,8 @@ export default function Pdfs2D() {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("keyup", onKey, true);
+    host.addEventListener("keydown", onKey, true);
+    host.addEventListener("keyup", onKey, true);
   };
 
   const now = performance.now();

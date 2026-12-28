@@ -5,6 +5,7 @@ import { drawnShape } from "../../../../lib/chem/shapes";
 import { bracketsPlaces, freeBox, linesOf, type BracketsPlace } from "../utils/bracketsSnap";
 import { markKey } from "../utils/markPlaces";
 import { traceEndedBy } from "../utils/press";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -26,6 +27,7 @@ export function bracketsFrom(
   /** What was selected until Quick Add was opened (store `quickAdd.had`). */
   had?: Pick<Sel, "atoms" | "bonds">,
 ): void {
+  const host = hostOf(store);
   const now = store.getState();
   const placeAt = bracketsPlaces(had && !now.sel.atoms.size && !now.sel.bonds.size ? { ...now, sel: had } : now);
   let last = { x: press.clientX, y: press.clientY };
@@ -67,7 +69,7 @@ export function bracketsFrom(
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("pointercancel", onCancel, true);
     window.removeEventListener("pointerdown", onDown, true);
-    window.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
   };
   const finish = (keep: boolean) => {
     stop();
@@ -151,5 +153,5 @@ export function bracketsFrom(
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("pointercancel", onCancel, true);
-  window.addEventListener("keydown", onKey, true);
+  host.addEventListener("keydown", onKey, true);
 }

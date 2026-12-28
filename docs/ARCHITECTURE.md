@@ -201,6 +201,37 @@ the page is given the faces itself. `npm run browser-page` puts a few of Meno's
 parts in the app's page and in such a root in a page that is not Meno's, and
 holds every value the browser works out for them to be the same.
 
+### Where a page hears its keys
+
+A page's keys, the wheel, and the focus lost and come back are heard through
+its **host** (`src/lib/page/host.ts`), not on the window by name. In the app
+the host is the window (`windowHost`), so a listener is put on the window as it
+always was, with its own flags and in its own turn. For an element in a site's
+page the host is the element (`elementHost`): it hears only while the focus is
+inside it, and `blur` and `focus` are the focus going out of it and coming in.
+Nothing in the app makes such a host yet.
+
+- **A part drawn on the page** asks `useHost()`; what goes by the page's store
+  instead - a drag, a guide, the view's pan and zoom, a talk being given - asks
+  `hostOf(store)`. Whoever mounts a page in an
+  element gives it its host both ways, `HostGiven` and `giveHost`, before the
+  page is drawn.
+- **The host puts the listener itself** where it is heard. Nothing is sent on
+  from one listener to another, so no key and no turn of the wheel waits.
+- **`inner`** is one step further in, the document in the app: a key comes there
+  after all that hear it first on the window, and on its way back before them
+  (a question's keys, `ui/layouts/asking.ts`; a press's own Escape,
+  `store/pressStep.ts`).
+- **The pointer stays on the window**: its press, moves and release, and the
+  click or the menu that come of them. A drag that leaves the element must end.
+- **The app's own stay on the window** too: the tabs, the top bar's menus, the
+  settings, the window given to a talk's notes, the save and open keys.
+- **Whether a key is typed into something** is asked of `typesInto`
+  (`src/lib/page/typesInto.ts`): a field, a text area, words edited in place. A
+  place that counts more as typing says so beside it (`typedIntoField`: a list,
+  and the elements words on the page are typed through); the shortcuts have a
+  question of their own (`lib/doc/shortcuts.ts` `isTextTarget`).
+
 ## Directory map
 
 ```
@@ -219,6 +250,8 @@ src/
   test/plainOnly.ts       a platform held to plain data, for its parts' tests
   test/appsPdf.ts         the app's reader of PDFs as the platform, for tests that stand in for its commands
   test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
+  lib/page/               host.ts: where a page hears its keys, the wheel and the focus (*Where a page hears
+                          its keys*); typesInto.ts: whether a key is typed into something
   web/                    what shows Meno's drawings in a page, calling Meno's modules alone (*Meno in a browser page*):
                           structure/renderStructure.ts, a structure given as text, as the app's SVG
   lib/net/                network.ts: the network's record, consent, offline mode

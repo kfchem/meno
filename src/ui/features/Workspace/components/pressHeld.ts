@@ -1,4 +1,5 @@
 import { movedByKeys } from "./buttonHeld";
+import { typesInto } from "../../../../lib/page/typesInto";
 
 /** Whether a pointer button is held anywhere in the window, for what moves the drawing as it is; and how many presses and keys the window has had. */
 const held = { buttons: 0, acts: 0, scrolls: 0 };
@@ -29,9 +30,5 @@ export const actsSoFar = (): number => held.acts;
 /** How often the chemist has scrolled or pinched in the window, which moves the view with no press: compared with `actsSoFar`, before and after. */
 export const scrollsSoFar = (): number => held.scrolls;
 
-/** Whether a text is being written: a field, a text box or editable words (`el`, the one with the keys) have the keys. */
-export const typing = (el: Element | null = typeof document !== "undefined" ? document.activeElement : null): boolean => {
-  if (!el) return false;
-  const tag = el.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || (el as HTMLElement).isContentEditable === true;
-};
+/** Whether a text is being written: a field, a text box or editable words (`el`, what has the keys: a host's `active`) have the keys. */
+export const typing = (el: Element | null): boolean => typesInto(el);
