@@ -5,18 +5,14 @@ import { pastedOver } from "./utils/wordsTyped";
 import type { Box } from "./utils/extent";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
-import { notStatedIn } from "./chem/make3d";
-import { structuresIn } from "./chem/cleanUp";
-import { repeatsWhy } from "./chem/repeatUnits";
 import { clipboardFiles, copyBeingMade, copyMadeFor, copying, onCopyMade, openWorkspacesFrom, readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
 import { readCoordinates, type CoordinateStructure } from "../../../lib/io/coordinates";
 import { quotedTables } from "../../../lib/io/kinds";
 import { isWorkspaceFile } from "./utils/workspace";
 import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
-import { notInReaction, reactionForSmiles } from "./chem/reactionFile";
-import { metalsWhy, smilesToCopy } from "./chem/drawnSmiles";
+import { notInReaction } from "./chem/reactionFile";
+import { smilesText } from "./chem/drawnText";
 import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
 import { sayOfWorkspace } from "../../notices";
@@ -556,41 +552,18 @@ export function useClipboardActions(
         if (!p?.atoms.length) return;
         try {
           // (a reaction as a reaction SMILES - never its molecules as one mixture; one it cannot be, said why)
-          // (a metal whose ligands are not stated has no composition a SMILES could write: said, nothing written for it - lib/chem/ligandsNotStated)
-          const unstated = notStatedIn(p);
-          if (unstated.length) {
-            onError(`Copy as SMILES: ${[...new Set(unstated.map((a) => a.el))].join(", ")}: ${NOT_STATED_WHY}.`);
+          // (the text Meno writes of the drawing, the structures table's, or why there is none - never a copy of nothing: chem/drawnText)
+          const written = smilesText(p);
+          if ("why" in written) {
+            onError(`Copy as SMILES: ${written.why}.`);
             return;
           }
-          // (nor has a structure whose repeat unit has a letter for its count, or cannot be written out: chem/repeatUnits)
-          const why = structuresIn(p, p.atoms.map((a) => a.id)).map((s) => repeatsWhy(s)).find((w) => w);
-          if (why) {
-            onError(`Copy as SMILES: ${why}.`);
-            return;
-          }
-          // (nor has a label whose formula does not say which ligands hold its metals together, Pd2(dba)3: chem/drawnSmiles)
-          const untold = metalsWhy(p);
-          if (untold) {
-            onError(`Copy as SMILES: ${untold}.`);
-            return;
-          }
-          const reaction = reactionForSmiles(p);
-          if (reaction && "why" in reaction) {
-            onError(`Copy as SMILES: ${reaction.why}.`);
-            return;
-          }
-          // (the text Meno writes of the drawing, the structures table's: chem/drawnSmiles)
-          const { smiles, left, why: none } = reaction ? { ...reaction, why: undefined } : smilesToCopy(p);
-          // (nor has a bond to some one of several atoms, or to the middle of a ring that no metal is on: chem/etaLines - never a copy of nothing)
-          if (none) {
-            onError(`Copy as SMILES: ${none}.`);
-            return;
-          }
+          const { smiles, left, reaction } = written;
           // (begun only now that there is something to write: one refused above takes the clipboard from no copy begun before it)
           // (one that is a reagent's formula too - methanol's CO - said to be a SMILES, for a paste in Meno: chem/fromClipboard)
           await putNow([...(compoundBeforeSmiles(smiles) ? [markedSmiles(smiles)] : []), { flavor: "text", text: smiles }]);
           // (what stands apart from the reaction's arrow, and stereo drawn that the SMILES does not write: copied without it, and said, about the atoms it is at)
-          const apart = reaction && notInReaction(p);
+          const apart = reaction ? notInReaction(p) : null;
           if (apart || left?.length) onError(`Copy as SMILES: ${[apart?.said, left?.length ? `${STEREO_NOT_WRITTEN}.` : ""].filter(Boolean).join(" ")}`, [...(apart?.atoms ?? []), ...(left ?? [])]);
         } catch (e) {
           onError(`Copy as SMILES failed: ${e instanceof Error ? e.message : String(e)}`);

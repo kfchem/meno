@@ -20,6 +20,7 @@ import type { Atom, EditorState, Model, Sel } from "../store/types";
 import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
+import { partFormula } from "./formulasWritten";
 import { sameAtomsHeld } from "./atomsHeld";
 import { laidApart, unitsApart } from "./complexesApart";
 import { alike, fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
@@ -46,13 +47,13 @@ import { HELD_NAME } from "../../../../lib/layout/names";
 import { facesGiven, facesHeld, facesShown } from "./facesDrawn";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { cisTransOfGiven, givenAtoms, tetraOfGiven, type Given } from "./givenConfiguration";
-import { movingCN, type ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
+import { movingCN } from "../../../../lib/chem/perception/stereo/movingCN";
+import type { ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { writtenAlong } from "../../../../lib/chem/arrowSides";
 import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
-import { formulaOf } from "../../../../lib/io/coordinates";
 import { constitutionKey } from "../../../../lib/chem/identity";
 import { elementBeside } from "../../../../lib/chem/labelOnBonds";
 import { metal as anyMetal } from "../../../../lib/chem/perception/elements";
@@ -82,6 +83,7 @@ import { guestsIn, guestsKept } from "./guestsKept";
 import { CleanUpStopped, CleanUpSuperseded, laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
 import { ALIKE_NOT_SHAPED, cameNoNearer, DoesNotFold, laidToShape, NOT_SHAPED, shapeLostBy } from "./toShape";
 
+export { partFormula } from "./formulasWritten";
 export { fragmentOf, fragmentsHolding, fragmentsOf } from "./pieces";
 
 /**
@@ -2009,25 +2011,6 @@ export class CleanUpRefused extends Error {
     this.atoms = refused.flatMap((r) => r.part?.atoms.map((a) => a.id) ?? []);
     this.refused = refused.map(({ formula, why }) => ({ formula, why }));
   }
-}
-
-/** A structure's formula as Hill writes one, its H carried counted as the page counts them (`undrawnHydrogens`); a label not an element written as it is. */
-export function partFormula(part: Model): string {
-  // (each atom's undrawn H as the page counts them - chem/drawing `undrawnHydrogens`: a dative, coordination or hydrogen bond as a
-  //  drawing counts it, a valence a file sets first - so the formula said is the compound's: H3N->BH3 is BH6N; the chemistry check's
-  //  ruling)
-  const hs = undrawnHydrogens(part);
-  const atoms: { el: string }[] = [];
-  for (const a of part.atoms) {
-    if (a.el === "*") continue;
-    // (a held group's label written as it reads - the reader's mark stays out of a text a person sees; counted as the name it is)
-    atoms.push({ el: a.el });
-    // (a label not an element - an abbreviation - carries none counted here)
-    for (let k = 0; k < (hs.get(a.id) ?? 0); k++) atoms.push({ el: "H" });
-  }
-  // (and its charge, as a formula writes one: NH4+, SO4 2-)
-  const charge = part.atoms.reduce((t, a) => t + (a.charge ?? 0), 0);
-  return formulaOf(atoms) + (charge ? `${Math.abs(charge) > 1 ? ` ${Math.abs(charge)}` : ""}${charge > 0 ? "+" : "-"}` : "");
 }
 
 /** Whether `given`'s atom indices are the job's: none of the drawing's atoms folded into another's. (The stars the engine is given for rings bound atom by atom come after them.) */

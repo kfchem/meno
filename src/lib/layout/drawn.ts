@@ -20,7 +20,7 @@ import { bridgedRings, isCage } from "../chem/perception/cages";
 import { key, perceive, type LayoutInput } from "./perceive";
 import { symmetryOrbits } from "./canonical";
 import { huckelBonds } from "../chem/huckel";
-import { movingCN } from "../chem/stereoOpen";
+import { movingCN } from "../chem/perception/stereo/movingCN";
 import { factsOf, OPEN_RING } from "../chem/perception/facts";
 import { runsOf } from "../chem/perception/stereo/runs";
 import { trigonalEnd } from "../chem/perception/stereo/lonePairs";

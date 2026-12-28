@@ -17,7 +17,7 @@
  * Of the ways a piece is grown, only those that lay each such ring so go on - or, where none lays every one so, those that breach it
  * least: the frame is chosen by the ester before the score orders the rest (`lactonesLaid`).
  */
-import { lactoneNamedFrom } from "../chem/perception/macrolactones";
+import { lactoneNamedFrom } from "../chem/perception/lactoneNamed";
 import type { Grown } from "./assemble";
 import type { Point } from "./geometry";
 import type { Molecule } from "./perceive";

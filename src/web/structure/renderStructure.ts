@@ -4,53 +4,14 @@
  * wherever it runs. No chemistry and no drawing is defined here: a SMILES is laid out through the app's one door, a molfile's or an RXN
  * file's atoms stay where they are, and the picture is the one the app exports (./boundary.test.ts, ./reach.test.ts).
  */
-import { shownSvg, inSurroundingInk } from "../../lib/chem/shownSvg";
-import { STYLE_PRESETS } from "../../lib/chem/style";
-import { kindAmong, MENO_KINDS } from "../../lib/io/kindTold";
-import { laidOutWhereUnplaced } from "../../lib/io/unplaced";
-import { COLORS } from "../../ui/theme/colors";
-import { smilesLaidOut } from "../../ui/features/Workspace/chem/smilesLaidOut";
-import { emptyWorkspaceDocument } from "../../ui/features/Workspace/emptyDocument";
-import { flatSvg } from "../../ui/features/Workspace/flatLayout";
-import type { Drawn } from "../../ui/features/Workspace/store/types";
-import { ctfileDrawn } from "../../ui/features/Workspace/utils/ctfileDrawn";
+import * as layout from "./layout";
+import { pictured, type StructureOptions, type StructureShown } from "./picture";
+import * as reader from "./reader";
 
-export type StructureOptions = {
-  /** The drawing style, by its name in Meno's list (lib/chem/style `STYLE_PRESETS`): "meno", the default, "acs1996" and the others. */
-  style?: string;
-  /** How many times the style's own size it is shown at: 1, the default, a bond of 14.4 pt in Meno's. */
-  zoom?: number;
-  /** Drawn on Meno's white page ("paper", the default), or on none, in the colour of the text round it ("page"). */
-  ink?: "paper" | "page";
-  /** What the text is called where it cannot be shown: its file's name. */
-  name?: string;
-  /** Ends a layout nobody waits for any more. */
-  signal?: AbortSignal;
-};
-
-/**
- * The picture, with what is to be said of it - what the text states that a drawing does not show, a sentence each - or why there is none,
- * in a sentence: and where in a SMILES the fault is.
- */
-export type StructureShown = { svg: string; said: string[] } | { svg: null; why: string; at?: number; length?: number };
-
-/** The kinds of file a text is told among: Meno's own (lib/io/kinds), no plugin's. */
-const KINDS = Object.values(MENO_KINDS);
+export type { StructureOptions, StructureShown } from "./picture";
 
 /** `input` - a SMILES, a molfile or an RXN file, told by what it holds as Open tells it - drawn whole, or why it is not. */
-export async function renderStructure(input: string, { style = "meno", zoom = 1, ink = "paper", name = "the text", signal }: StructureOptions = {}): Promise<StructureShown> {
-  const preset = STYLE_PRESETS.find((p) => p.id === style);
-  if (!preset) return { svg: null, why: `There is no drawing style "${style}". There are: ${STYLE_PRESETS.map((p) => p.id).join(", ")}.` };
-  if (!(zoom > 0 && Number.isFinite(zoom))) return { svg: null, why: "The zoom is not a number above 0." };
-  const kind = kindAmong("", input, KINDS)?.id;
-  if (!input.trim() || (kind && kind !== MENO_KINDS.mol.id && kind !== MENO_KINDS.rxn.id)) return { svg: null, why: `No molecules found in ${name}. Supported formats: SMILES, MOL, RXN.` };
-  try {
-    const { unshown = [], ...drawn }: Drawn & { unshown?: string[] } = kind ? ctfileDrawn(input, kind === MENO_KINDS.rxn.id ? "rxn" : "mol", name, laidOutWhereUnplaced) : await smilesLaidOut(input, preset.style, "refuse", signal);
-    const svg = flatSvg(drawn, emptyWorkspaceDocument(), ink === "page" ? inSurroundingInk(preset.style) : preset.style);
-    return { svg: shownSvg(svg, zoom, ink === "page" ? undefined : COLORS.background), said: unshown };
-  } catch (e) {
-    if (signal?.aborted) throw e;
-    const { message, at, length } = e as Error & { at?: number; length?: number };
-    return { svg: null, why: message, ...(at != null ? { at, length } : {}) };
-  }
+export async function renderStructure(input: string, options: StructureOptions = {}): Promise<StructureShown> {
+  const shown = await pictured(input, options, { layOut: async () => layout, reader: async () => reader });
+  return shown.svg === null ? shown : { svg: shown.svg, said: shown.said };
 }
