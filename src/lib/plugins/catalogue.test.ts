@@ -177,7 +177,7 @@ describe("a catalogue of plugins online, read", () => {
 });
 
 describe("what Settings offers of each plugin online", () => {
-  const listed = (read(catalogue([entry(), entry({ id: "lens", version: "1.0.0", systems: [] }), entry({ id: "winonly", systems: ["windows"] }), entry({ id: "future", contract: 2 })])) as { catalogue: Catalogue }).catalogue;
+  const listed = (read(catalogue([entry(), entry({ id: "lens", version: "1.0.0", systems: [] }), entry({ id: "winonly", systems: ["windows"] }), entry({ id: "future", contract: 3 })])) as { catalogue: Catalogue }).catalogue;
 
   it("adds one not here, updates one older here, and leaves one as new or newer here", () => {
     const offers = (here: [string, string][]) => offersOf(listed, new Map(here), "macos").map((o) => [o.entry.id, o.offer]);
@@ -192,13 +192,24 @@ describe("what Settings offers of each plugin online", () => {
     expect(why()).toEqual(["For Windows only", "It is for a newer Meno"]);
     expect(why([["future", "0.1.0"]])[1]).toBe("Its newer versions are for a newer Meno");
     // (a Meno that speaks its contract offers it; a system not known, every one)
-    expect(offersOf(listed, new Map(), null, [1, 2]).map((o) => o.offer)).toEqual(["add", "add", "add", "add"]);
+    expect(offersOf(listed, new Map(), null, [1, 2, 3]).map((o) => o.offer)).toEqual(["add", "add", "add", "add"]);
+  });
+
+  it("a plugin of the second contract, to a Meno that speaks only the first: listed as for a newer Meno, the rest of the list as ever", () => {
+    const kind = { id: "sketch-page", name: "Sketch page", extensions: [".skp"], marks: [{ text: "SKETCH PAGE" }], gives: "drawing" };
+    const list = (read(catalogue([entry(), entry({ id: "drawn", contract: 2, reads: ["sketch-page"], fileKinds: [kind] })])) as { catalogue: Catalogue }).catalogue;
+    expect(offersOf(list, new Map(), "macos", [1])).toMatchObject([{ offer: "add" }, { offer: "not-here", why: "It is for a newer Meno" }]);
+    expect(offersOf(list, new Map(), "macos").map((o) => o.offer)).toEqual(["add", "add"]);
+    // (its kind gives a drawing, by its contract; an entry of the first says nothing by it)
+    expect(list.plugins[1].fileKinds).toEqual([kind]);
+    const { gives: _g, ...first } = kind;
+    expect((read(catalogue([entry({ reads: ["sketch-page"], fileKinds: [kind] })])) as { catalogue: Catalogue }).catalogue.plugins[0].fileKinds).toEqual([first]);
   });
 });
 
 describe("what is offered for a role no plugin here fills", () => {
   it("the plugins online that fill it, not here yet, for this system and this Meno", () => {
-    const listed = (acceptCatalogue(catalogue([entry(), entry({ id: "other", roles: ["pictures"] }), entry({ id: "winonly", systems: ["windows"] }), entry({ id: "future", contract: 2 })])) as { catalogue: Catalogue }).catalogue;
+    const listed = (acceptCatalogue(catalogue([entry(), entry({ id: "other", roles: ["pictures"] }), entry({ id: "winonly", systems: ["windows"] }), entry({ id: "future", contract: 3 })])) as { catalogue: Catalogue }).catalogue;
     const offers = offersOf(listed, new Map(), "macos");
     expect(offeredFor("smiles", offers).map((e) => e.id)).toEqual(["sketch"]);
     expect(offeredFor("pictures", offers).map((e) => e.id)).toEqual(["other"]);

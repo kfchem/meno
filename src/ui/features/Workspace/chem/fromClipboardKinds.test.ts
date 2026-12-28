@@ -4,7 +4,10 @@ import { registerKinds } from "../../../../lib/io/kinds";
 import { MANIFESTS } from "../../../../lib/plugins/known";
 import { structureInOutput, structureOnClipboard } from "./fromClipboard";
 import { outputKindIn } from "../../../../lib/calc/probe";
+import * as calc from "../../../../lib/calc/read";
 import { NotRead } from "../../../../lib/calc/read";
+import { acceptManifest } from "../../../../lib/plugins/manifest";
+import { useNotices } from "../../../notices";
 
 // (no plugin's worker in tests: Meno's own reader alone added - or, where a test says, the Quanta interface too, its reading a stand-in)
 const added = vi.hoisted(() => ({ ids: new Set(["meno"]) }));
@@ -33,6 +36,25 @@ describe("text pasted that is a calculation's output", () => {
     registerKinds([], MANIFESTS);
     await writeClipboard([{ flavor: "text", text: QUANTA }]);
     await expect(structureOnClipboard()).rejects.toThrow(/Quanta output\): Quanta interface or Manyread would read it/);
+  });
+});
+
+describe("text pasted of a kind whose reader gives a drawing", () => {
+  afterEach(() => registerKinds([]));
+
+  it("is that drawing, and what the text held besides is said of the text pasted", async () => {
+    const kind = { id: "doodle-page", name: "Doodle page", extensions: [".doodle"], marks: [{ text: "DOODLE PAGE" }], gives: "drawing" };
+    registerKinds([acceptManifest({ id: "doodle", name: "Doodle files", version: "0.1.0", contract: 2, environment: "uv", kinds: [kind], reads: ["doodle-page"] })!]);
+    const asked = vi.spyOn(calc, "readDrawingFile").mockResolvedValue({
+      record: { format: "meno-structure", version: 6, bondPt: 20, atoms: [{ id: 1, x: 0, y: 0, el: "C" }], bonds: [] },
+      dropped: { things: {}, details: 0, foreign: 0 },
+      notCarried: { list: [{ what: "spectra", count: 2, how: "left-out" }], more: 0 },
+    });
+    await writeClipboard([{ flavor: "text", text: "DOODLE PAGE\n" }]);
+    expect((await structureOnClipboard())?.atoms).toMatchObject([{ el: "C" }]);
+    expect(asked.mock.calls[0].slice(0, 2)).toEqual(["Pasted text", "DOODLE PAGE\n"]);
+    expect(useNotices.getState().notices.map((n) => n.text)).toContain("Left out: 2 spectra. The rest of Pasted text opened.");
+    asked.mockRestore();
   });
 });
 
