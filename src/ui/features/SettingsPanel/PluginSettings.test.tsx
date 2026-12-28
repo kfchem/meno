@@ -1,4 +1,5 @@
 import { renderToString } from "react-dom/server";
+import { CONTRACTS } from "../../../lib/plugins/manifest";
 import { describe, expect, it, vi } from "vitest";
 import { ALL_PLUGINS } from "../../../lib/calc/catalog";
 import type { Online } from "../../../lib/plugins/online";
@@ -78,7 +79,7 @@ describe("Plugins in Settings, with the list online", () => {
       catalogue: {
         schema: 1,
         issued: "2026-11-10T00:00:00Z",
-        plugins: [entry({ id: HERE.id, name: HERE.name, version: "99.0.0" }), entry({ id: "winonly", name: "Windows thing", systems: ["windows"] }), entry({ id: "future", name: "Future thing", contract: 2 })] as never,
+        plugins: [entry({ id: HERE.id, name: HERE.name, version: "99.0.0" }), entry({ id: "winonly", name: "Windows thing", systems: ["windows"] }), entry({ id: "future", name: "Future thing", contract: Math.max(...CONTRACTS) + 1 })] as never,
       },
     });
     expect(html).toMatch(/>Update to 99\.0\.0</);
