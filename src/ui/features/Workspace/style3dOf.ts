@@ -5,7 +5,7 @@
  */
 import type { Style3D } from "../../../lib/chem/style3d";
 import { DEFAULT_WORKSPACE_3D, style3dIn } from "../../../lib/chem/workspaceStyle3d";
-import { useAppSettings } from "../../../lib/settings/appSettings";
+import { drawnBy } from "../../../lib/settings/drawnBy";
 import type { EditorState } from "./store/types";
 import type { WorkspaceDocument } from "./document";
 import type { RunWith } from "./workflow/run";
@@ -18,7 +18,7 @@ import { reachOverFrames } from "./utils/molecule3d";
  */
 export function style3dOf(st: Partial<Pick<EditorState, "docStyle3d">>): Style3D {
   // (a page that is no workspace's - an abbreviation's picture: Meno's own)
-  return style3dIn(st.docStyle3d ?? DEFAULT_WORKSPACE_3D, useAppSettings.getState().style3d);
+  return style3dIn(st.docStyle3d ?? DEFAULT_WORKSPACE_3D, drawnBy().style3d);
 }
 
 /**
