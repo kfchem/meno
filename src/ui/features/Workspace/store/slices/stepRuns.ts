@@ -4,7 +4,7 @@ import { REPEATS_WHY } from "../../../../../lib/chem/repeatCount";
 import type { StoreApi } from "zustand";
 import { join } from "@tauri-apps/api/path";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { showFolderOf } from "../../../../../lib/io/chosen";
 import type { DocumentStore } from "../../../../../lib/doc";
 import { anyKindById, neededWhy, pluginById, stepFiles, stoppedOf, type PythonPlugin } from "../../../../../lib/calc/catalog";
 import type { CalcSource, ReaderOutput } from "../../../../../lib/calc/output";
@@ -2889,7 +2889,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const job = step?.running?.jobs[0]?.id ?? step?.ran?.jobs?.[0];
       if (!step || !job) return;
       const there = await jobFolder(job).catch(() => null);
-      if (there) return void (await revealItemInDir(there));
+      if (there) return void (await showFolderOf(there));
       // (its folder not on this computer - a workspace saved elsewhere: what the file kept of it written back out, and shown)
       const kept = recordOf(step, job);
       let work: string | null = null;
@@ -2906,7 +2906,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         if (back.differs) differs.push(f.name);
       }
       if (!work) throw new Error("Its files are not on this computer, and the workspace's file keeps none of them.");
-      await revealItemInDir(work);
+      await showFolderOf(work);
       return showFilesSaid(differs, notHad);
     },
     lookAtJobs,

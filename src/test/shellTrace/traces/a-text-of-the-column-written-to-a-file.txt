@@ -1,0 +1,5 @@
+# Export, beside the file it was opened from
+plugin:fs|exists {"path":"/work/notes-2.txt"}
+plugin:fs|exists {"path":"/work/notes-3.txt"}
+plugin:dialog|save {"options":{"title":"Export","defaultPath":"/work/notes-3.txt"}}
+write_document {"bytes":17,"text":"Dried over MgSO4."} {"headers":{"path":"%2Fout%2Fnotes"}}

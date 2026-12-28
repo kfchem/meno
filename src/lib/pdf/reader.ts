@@ -15,7 +15,7 @@ import { markHad, markNotHad } from "../doc/notHad";
 import { sha256Hex } from "../binary/sha256";
 import { keptWorker } from "../work/keptWorker";
 import { platform } from "../platform";
-import type { Target } from "../platform/types";
+import { targetOf } from "../io/chosen";
 import { pdfHost } from "./host";
 
 /**
@@ -49,8 +49,8 @@ export async function unlockPdf(sha256: string, password: string): Promise<HeldP
   return held;
 }
 
-/** A PDF on the disk, held. (Its path as the app's dialog gives it, and so a `Target` of the app's; one is handed in here once files are chosen through the platform.) */
-export const holdPdfPath = async (path: string) => had(await pdfHost().hold(path as unknown as Target));
+/** A PDF on the disk, held. (Its path, as the app's dialog gives it or as it was opened from outside: lib/io/chosen.) */
+export const holdPdfPath = async (path: string) => had(await pdfHost().hold(targetOf(path)));
 
 /** A PDF's bytes held - dropped, pasted, or kept in a workspace's file. */
 export const holdPdfBytes = async (bytes: Uint8Array) => had(await pdfHost().holdBytes(bytes));

@@ -43,4 +43,10 @@ describe("a platform held to plain data", () => {
     await new Promise((done) => setTimeout(done, 5));
     expect(heard).toEqual([{ a: 1 }]);
   });
+
+  it("gives a listener's end as it is where it is promised, and no function in any other answer", async () => {
+    const end = () => undefined;
+    expect(await (held({ watch: async () => end }).watch(() => undefined) as Promise<unknown>)).toBe(end);
+    await expect(held({ read: async () => end }).read()).rejects.toThrow("storage.read, answer is no plain data");
+  });
 });

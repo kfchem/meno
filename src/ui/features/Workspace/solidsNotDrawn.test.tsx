@@ -17,6 +17,8 @@ import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE } from "./picture";
 import { WRITERS } from "../../../lib/io/writers";
 import { readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
 
+await (await import("../../../test/appsFiles")).appsFiles();
+
 // (the clipboard as it is outside the app, but where a test has it take no picture: as clipboard.rs refuses a copy none of whose pictures it took)
 const board = vi.hoisted(() => ({ noPictures: false }));
 vi.mock("../../../lib/clipboard", async (real) => {

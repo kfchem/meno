@@ -1,0 +1,12 @@
+page_came_back {}
+listen page-came-back
+page_came_back_later {}
+page_hold_opens {"paths":["/work/a.meno","/work/b.meno"]}
+page_files {"paths":[],"tried":["/work/a.meno"],"told":1,"page":"k4ujaio0-i"}
+page_saving {"name":"a.meno"}
+page_saved {"token":41}
+page_came_back_later {}
+page_came_back_later {}
+true_path_of {"path":"/link"}
+true_path_of {"path":"/gone"}
+file_now {"path":"/work/a.meno"}

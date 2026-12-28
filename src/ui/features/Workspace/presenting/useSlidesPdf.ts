@@ -14,7 +14,7 @@ import type { PageImage, PagesDeps } from "../../../../lib/pdf/drawnPages";
 import { plainJpeg } from "../../../../lib/picture/jpegParts";
 import { cutName, cutRead, FALLBACK_TYPEFACE, readFont, typefaceRead, useLabelFonts } from "../../../fonts/typefaces";
 import { BOLD, ITALIC_SLANT } from "../components/textBatch";
-import { exists, saveDialog } from "../fileActions";
+import { askWhere, isThere } from "../../../../lib/io/chosen";
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import type { PageDeps } from "./printPage";
@@ -90,10 +90,9 @@ export function useSlidesPdf(store: EditorStore, say: (words: string) => void, w
     busy.current = true;
     try {
       const st = store.getState();
-      const taken = st.openedName ? await takenBeside(withEnding(st.openedName, "pdf"), (p) => exists(p)) : undefined;
-      const picked = await saveDialog({ title: "Slides as PDF", defaultPath: suggestedPdfPath(st, taken), filters: [{ name: "PDF", extensions: ["pdf"] }] });
-      if (!picked) return;
-      const path = picked.toLowerCase().endsWith(".pdf") ? picked : `${picked}.pdf`;
+      const taken = st.openedName ? await takenBeside(withEnding(st.openedName, "pdf"), isThere) : undefined;
+      const path = await askWhere({ title: "Slides as PDF", name: suggestedPdfPath(st, taken), kinds: [{ name: "PDF", extensions: ["pdf"] }] });
+      if (!path) return;
       working("Making the PDF…");
       // (the page as it is once the place is chosen)
       const now = store.getState();

@@ -1,7 +1,6 @@
 import { carriedDrawing, recordDrawings, seenDrawing, seenOnly } from "./utils/stacks";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { askWhere, isThere } from "../../../lib/io/chosen";
 import { withLinkGroups } from "../../../lib/chem/linkSgroups";
-import { exists } from "@tauri-apps/plugin-fs";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
 import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierUnsaved, jobFilesNoRoomUnsaved, jobsNotFoundUnsaved, jobsToKeep, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
@@ -73,9 +72,6 @@ import { seenLayout, type PictureState } from "./drawingLayout";
 
 /** A drawing laid out and written as a picture, for those that take it from here. */
 export { drawingLayout, drawingSvg, exportPxPerWorld, type PictureState } from "./drawingLayout";
-
-/** Where to write a file, asked, and whether one is there already, for what else writes one (presenting/useSlidesPdf): the shell is reached here (docs/ARCHITECTURE.md, *Meno in a browser page*). */
-export { exists, saveDialog };
 
 /** A file's name without its folder. */
 export function fileNameOf(path: string): string {
@@ -907,14 +903,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
   const saveAsNow = useCallback(
     async () =>
       (await attempt("Save", async () => {
-        const picked = await saveDialog({
+        const path = await askWhere({
           title: "Save workspace",
-          defaultPath: suggestedSavePath(store.getState()),
-          filters: [{ name: "Meno workspace", extensions: ["meno"] }],
+          name: suggestedSavePath(store.getState()),
+          kinds: [{ name: "Meno workspace", extensions: ["meno"] }],
         });
-        if (!picked) return false;
-        // (a workspace, whatever it was called)
-        const path = isWorkspaceFile(picked) ? picked : `${picked}.meno`;
+        if (!path) return false;
         return written(path);
       })) === true,
     [attempt, store, written],
@@ -943,14 +937,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
       attempt("Export", async () => {
         const state = store.getState();
         const ext = extensionOf(writer);
-        const picked = await saveDialog({
+        const path = await askWhere({
           title: "Export",
-          defaultPath: suggestedExportPath(state, part ? holdsOfDrawn(part) : holdsOf(state), ext, state.openedName ? await takenBeside(withExtension(state.openedName, ext), (p) => exists(p)) : undefined),
-          filters: [{ name: writer.name, extensions: writer.extensions.map((e) => e.slice(1)) }],
+          name: suggestedExportPath(state, part ? holdsOfDrawn(part) : holdsOf(state), ext, state.openedName ? await takenBeside(withExtension(state.openedName, ext), isThere) : undefined),
+          kinds: [{ name: writer.name, extensions: writer.extensions.map((e) => e.slice(1)) }],
         });
-        if (!picked) return;
-        // (that kind, whatever it was called)
-        const path = writer.extensions.some((e) => picked.toLowerCase().endsWith(e)) ? picked : `${picked}.${ext}`;
+        if (!path) return;
         if (writer.by !== "meno") {
           const plugin = pluginById(writer.by);
           if (!plugin) throw new Error(`${writer.name} is written by a plugin Meno does not know of.`);
@@ -1052,13 +1044,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         const numbers = schemeOfMap(pageSchemes(state), "arrow" in of ? { arrow: of.arrow } : { structureMap: of.structureMap })?.file.before;
         const paired = map.pairs ? pairedSdf(map, state.molecules3d, state.model, name, numbers) : null;
         if (map.pairs && paired == null) throw new Error("The conformers paired have changed since they were paired: pair them again.");
-        const picked = await saveDialog({
+        const path = await askWhere({
           title: "Export reaction in 3D",
-          defaultPath: from ? `${base}-reaction.sdf` : "reaction.sdf",
-          filters: [{ name: "SD file", extensions: ["sdf"] }],
+          name: from ? `${base}-reaction.sdf` : "reaction.sdf",
+          kinds: [{ name: "SD file", extensions: ["sdf"] }],
         });
-        if (!picked) return;
-        const path = picked.toLowerCase().endsWith(".sdf") ? picked : `${picked}.sdf`;
+        if (!path) return;
         await writeDocument(path, paired ?? mappedPairSdf(map, name, numbers));
         quadrupleNoticed(path, quadrupleSaid({ atoms: [], bonds: [], molecules3d: [map.reactant, map.product] }, true), tabId, store);
       }),

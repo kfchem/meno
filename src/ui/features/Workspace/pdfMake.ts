@@ -3,7 +3,7 @@
  * *A new PDF from pages*; lib/pdf/make): put it on the page beside them,
  * make several one, and write a PDF held to a file.
  */
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { askWhere } from "../../../lib/io/chosen";
 import { writeDocument } from "../../../lib/io/writeDocument";
 import { COMBINED_NAME, allPages, makePdf, readingOrder, unusedName } from "../../../lib/pdf/make";
 import { pdfRoom } from "../../../lib/pdf/layout";
@@ -31,8 +31,7 @@ export async function combined(pdfs: readonly PdfItem[]): Promise<{ held: HeldPd
 
 /** A PDF held written to a file the user picks: its bytes as they are. */
 export async function savePdfFile(p: Pick<PdfItem, "name" | "sha256">): Promise<void> {
-  const picked = await saveDialog({ title: "Save as PDF", defaultPath: p.name, filters: [{ name: "PDF", extensions: ["pdf"] }] });
-  if (!picked) return;
-  const path = picked.toLowerCase().endsWith(".pdf") ? picked : `${picked}.pdf`;
+  const path = await askWhere({ title: "Save as PDF", name: p.name, kinds: [{ name: "PDF", extensions: ["pdf"] }] });
+  if (!path) return;
   await writeDocument(path, await pdfBytes(p.sha256));
 }

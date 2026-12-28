@@ -28,6 +28,8 @@ import { SAVING_SAID_AFTER_MS, SAVING_SAID_FOR_MS, savingSaid } from "../../../l
 import type { KeptJob, WorkflowStep } from "./store/types";
 import { measured } from "../../../testing/timeouts";
 
+await (await import("../../../test/appsFiles")).appsFiles();
+
 // (the disk, as the backend has it: each file's bytes, and when it was written; and every byte counted)
 const io = vi.hoisted(() => ({
   disk: new Map<string, { bytes: Uint8Array; mtime: number }>(),

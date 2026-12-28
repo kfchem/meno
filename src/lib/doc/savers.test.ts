@@ -13,6 +13,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
+(await import("../../test/appsFiles")).appsDocuments();
 const { heldElsewhere, openEachOnce, savedPaths, setSavedPathOf, setTabsListed, tabHolding, writingTo } = await import("./savers");
 const { truePath } = await import("../io/truePath");
 

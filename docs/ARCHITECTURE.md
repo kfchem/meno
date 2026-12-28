@@ -56,7 +56,7 @@ that fails when pressed. A single ability a shell lacks is a method that is not
 there, never a flag that names a shell.
 
 What is asked can cross to any shell: a method answers by a promise, or is told
-a listener and gives its end; what goes in and comes out is plain data (text,
+a listener and gives its end (or a promise of it, given once it listens); what goes in and comes out is plain data (text,
 numbers, lists, records, bytes). A file is a `Target` the platform gave out,
 which only its maker reads: no caller takes it for a path. `src/test/plainOnly`
 wraps a platform and refuses anything else; each part's tests run once through
@@ -101,8 +101,21 @@ PDFs (`pdf`, asked by `lib/pdf` and by what reads a page's figures,
 `utils/readFigure` and `utils/pdfStructures`): the app's reader, and null in a
 page: `lib/pdf/host.ts` says in words that there is none, where one is needed.
 A web page or a mail a link goes to (`open.link`): the system's own browser in
-the app, a tab of the browser's in a page. The save dialog for a PDF, and a
-folder shown, are still asked of the shell by their files.
+the app, a tab of the browser's in a page. The folder a file is in, shown
+(`open.folderOf`): the app's alone.
+
+Files the chemist chooses (`files`): where to write one, asked (`askSave`, the
+file ending as its kind does, whatever it was called) and written whole or not
+at all (`write`); one to read (`askOpen`, `read`); in the app besides, whether a
+file is there, its size and time, the one target a file has however it was
+reached, and what the app is told of the window's files and answers after a page
+that stopped (`lib/pageBack`). A page has the browser's own: its picker, or a
+download where there is none to save with; it has no paths, cannot tell whether a
+file is there, and shows no folder. `lib/io/chosen.ts` asks, and is where a
+`Target` goes to the text the store and the steps' job files know a file by
+(`savedPath`) and back: that text is still a path in the app, and the names
+suggested beside a file are still made from it (`lib/io/beside.ts`). Files
+opened, by Open's dialog or from outside Meno, are still read by `App.tsx`.
 
 The clipboard (`clipboard`) and what is dragged in from other programs
 (`drops`), both asked for by `lib/clipboard` and `lib/drop` in Meno's own
@@ -309,6 +322,7 @@ src/
                           for themselves
   test/plainOnly.ts       a platform held to plain data, for its parts' tests
   test/appsPdf.ts         the app's reader of PDFs as the platform, for tests that stand in for its commands
+  test/appsFiles.ts       the app's files likewise
   test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
   lib/page/               host.ts: where a page hears its keys, the wheel and the focus (*Where a page hears
                           its keys*); typesInto.ts: whether a key is typed into something
@@ -2327,7 +2341,7 @@ closing quits Meno once they have been asked to stop.
 | `pdf_figure` | `lib/platform/app/pdf.ts` | What a figure within a box is drawn with: its paths' steps, its letters, its pictures' boxes. |
 | `pdf_figure_raw` | `lib/platform/app/pdf.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
 | `kept_apart` | `lib/defaultApps.ts` | Whether what this Meno writes in its folders is kept in another app's, which it was started from (Windows; `apart.rs`). |
-| `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
+| `write_document` | `lib/platform/app/documents.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `leave_at_once` | `lib/doc/unsavedWork.ts` | `yes`: *Leave at once* pressed as Meno closes: the documents still being written are given up as it goes, not waited for; else that was called off (`underway.rs`; docs/FILE-IO.md, *Not closed on a file being written*). |
 | `opened_kept` | `lib/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |

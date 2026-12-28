@@ -13,6 +13,8 @@ import { createWorkspaceDocument } from "./document";
 import { useFileActions, type FileActions } from "./fileActions";
 import { SAVING_SAID_AFTER_MS, savingSaid } from "../../../lib/doc/saving";
 
+await (await import("../../../test/appsFiles")).appsFiles();
+
 // (each file's writing, held until the test lets it end)
 const io = vi.hoisted(() => ({ writing: new Map<string, { done: () => void; fail: (e: Error) => void }>(), picked: null as string | null }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: async () => io.picked }));
