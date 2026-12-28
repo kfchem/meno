@@ -164,7 +164,7 @@ export function useStructureEvents(
       try {
         // (a drawing its reader gives: where the document starts, as a structure's below)
         if (kind?.drawing) {
-          openGiven(store, await drawingOfFile(initialFilename || "", initialPayload, kind));
+          openGiven(store, await drawingOfFile(initialFilename || "", initialPayload, kind, store));
           if (openedFile && initialFilename) store.getState().markOpenedOver(initialPath ?? initialFilename);
           setImportError(null);
           return;

@@ -14,14 +14,14 @@ import type { Drawn } from "../store/types";
 import { readRecord } from "./copyPaste";
 import { leftOutList, leftOutSaid, leftTogether, type LeftOut } from "./readNotes";
 
-/** What file `name` holds, as its reader's drawing: what is not on the page as the file has it said. */
-export async function drawingOfFile(name: string, text: string, kind: Kind): Promise<Drawn> {
+/** What file `name` holds, as its reader's drawing: what is not on the page as the file has it said, on the page of the workspace it is read for (`on`, its store: ./io `processFileContent`). */
+export async function drawingOfFile(name: string, text: string, kind: Kind, on?: object): Promise<Drawn> {
   const { record, dropped, notCarried } = await readDrawingFile(name, text, kind);
   const read = readRecord(JSON.stringify(record));
   if (!read) throw new Error(`${name || "The file"} could not be read.`);
   const { leftOut, ...drawn } = read;
   const said = notAsInFile(name || "the file", dropped, notCarried, leftOut);
-  if (said) useNotices.getState().show({ id: `left-out ${name}`, ...said });
+  if (said) useNotices.on(on).getState().show({ id: `left-out ${name}`, ...said });
   return drawn;
 }
 

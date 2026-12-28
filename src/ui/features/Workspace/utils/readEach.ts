@@ -62,7 +62,7 @@ export async function readOne(f: File, path?: string, on?: object): Promise<File
     return drawn ? { kind: "record", name: f.name, drawn } : { kind: "failed", name: f.name, error: new Error(`${f.name} could not be read.`) };
   }
   try {
-    if (kind?.drawing) return { kind: "record", name: f.name, drawn: await drawingOfFile(f.name, text, kind), given: true };
+    if (kind?.drawing) return { kind: "record", name: f.name, drawn: await drawingOfFile(f.name, text, kind, on), given: true };
     return { kind: "structure", name: f.name, result: await processFileContent(f.name, text, kind, path, on) };
   } catch (error) {
     return { kind: "failed", name: f.name, error };
