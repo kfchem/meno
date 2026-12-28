@@ -355,7 +355,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
       if (!waiting.length) return "none";
       const sets = waiting.filter((w) => onPageYet(doc, w)).reverse();
       const [was, gesture] = [doc.getState(), `discard:${id}:${doc.editsMade()}`];
-      const together = sets.length > 1 ? { coalesceKey: gesture, coalesceWithinMs: Infinity, evenIfAlike: true } : undefined;
+      const together: EditMeta | undefined = sets.length > 1 ? { coalesceKey: gesture, coalesceWithinMs: Infinity, evenIfAlike: true } : undefined;
       const stay: Waiting[] = [];
       const taken: Waiting[] = [];
       for (const set of sets) {
