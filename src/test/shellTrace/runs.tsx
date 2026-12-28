@@ -788,7 +788,7 @@ export const RUNS: Record<string, Run> = {
       const { connectStoreToDocument, storeOf } = await import("../../ui/features/Workspace/store");
       const { startRender } = await import("../../ui/features/Workspace/render/renders");
       const doc = createWorkspaceDocument();
-      doc.edit("water", (d) => addMolecule3d(d, { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0, y: 0.76, z: 0.59 }], bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 0, y: 0 } }));
+      doc.edit("make 3D structure", (d) => addMolecule3d(d, { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0, y: 0.76, z: 0.59 }], bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 0, y: 0 } }));
       const store = storeOf(doc);
       connectStoreToDocument(store, doc);
       const on = () => void lines.push(`# on the page: ${store.getState().pictures.map((p) => `${p.name} ${p.media}${p.forSlides ? ", another for slides" : ""}`).join("; ")}`);
