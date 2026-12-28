@@ -5,6 +5,7 @@
  * moves. Each has every module fresh. A run is changed only on its own,
  * never together with a move.
  */
+import { vi } from "vitest";
 import type { Answers, StandIn } from "./shell";
 
 export type Run = { answers?: Answers; go: (shell: StandIn) => Promise<void> };
@@ -15,6 +16,23 @@ const SAVED = 600;
 const SHA = "a".repeat(64);
 /** What is held of a PDF of one sheet. */
 const HELD = { sha256: SHA, size: 12, pages: [[595, 842]] };
+/** A part of a page as the reader draws it: one pixel, packed, its picture four bytes. */
+function drawnPart(): ArrayBuffer {
+  const out = new DataView(new ArrayBuffer(20));
+  [1, 1, 0, 1, 0x474e5089].forEach((v, i) => out.setUint32(i * 4, v, true));
+  return out.buffer;
+}
+/** A chain of bonds across a page, as wide as its words. */
+const CHAIN = Array.from({ length: 40 }, (_, i) => [60 + i * 12.47, 260 + (i % 2 ? 7.2 : 0)]);
+const FIGURE = { paths: [{ fill: null, stroke: "#000000ff", width: 0.6, d: CHAIN.map(([x, y], i) => [i ? "L" : "M", x, y]) }], letters: [], pictures: [] };
+const PICTURE = { paths: [], letters: [], pictures: [[10, 20, 110, 70]] };
+/** What that page is made of, 20 bytes a thing: three lines of words, and the chain. */
+function pageThings(): ArrayBuffer {
+  const things = [...[50, 62, 74].map((y) => [1, 60, y, 530, y + 9]), [2, 60, 260, 60 + 39 * 12.47, 267.2]];
+  const out = new DataView(new ArrayBuffer(things.length * 20));
+  things.forEach(([kind, ...box], i) => (out.setUint32(i * 20, kind, true), box.forEach((v, k) => out.setFloat32(i * 20 + 4 + k * 4, v, true))));
+  return out.buffer;
+}
 
 async function started(): Promise<void> {
   const { installLog } = await import("../../lib/log");
@@ -168,6 +186,62 @@ export const RUNS: Record<string, Run> = {
       await print.printingOf(SHA);
       await print.askWindowToPrint();
       await print.askWindowToPrint([595, 842]);
+    },
+  },
+  "the pages of a PDF drawn": {
+    answers: { pdf_hold_bytes: HELD, pdf_bytes: new ArrayBuffer(4), pdf_render: () => drawnPart() },
+    go: async ({ step }) => {
+      vi.stubGlobal("createImageBitmap", async () => ({ close: () => undefined }));
+      const { boxPicture, drawPart, holdPdfsOf } = await import("../../lib/pdf/reader");
+      step("a workspace's own PDFs held as it opens, one of them not whole in its file");
+      const [whole, not] = ["b".repeat(64), "c".repeat(64)];
+      const refused: string[] = [];
+      holdPdfsOf({ files: [{ sha256: whole, media: "application/pdf" }, { sha256: not, media: "application/pdf", name: "b.pdf" }], data: (sha) => (sha === whole ? new Uint8Array([37, 80, 68, 70]) : null) }, (name) => refused.push(name));
+      step("a page of it, and a part of a page");
+      await drawPart({ sha256: whole, page: 0, scale: 0.5 });
+      await drawPart({ sha256: whole, page: 1, scale: 2, x: 10.4, y: 20.6, w: 300.5, h: 200 });
+      step("a box of a page as a picture; one lowered to the most pixels");
+      const shot = await boxPicture(SHA, 0, [10, 20, 110, 70], 300);
+      if (shot.png.length !== 4 || shot.width !== 1) throw new Error("The picture was not read");
+      await boxPicture(SHA, 0, [0, 0, 5950, 8420], 600);
+      if (refused.join() !== "b.pdf") throw new Error(`Refused: ${refused}`);
+    },
+  },
+  "the figures of a PDF read": {
+    answers: { pdf_render: () => drawnPart(), pdf_text: new ArrayBuffer(0), pdf_objects: () => pageThings(), pdf_figure: FIGURE, pdf_figure_raw: (a: { page: number }) => new TextEncoder().encode(JSON.stringify(a.page === 2 ? PICTURE : FIGURE)).buffer },
+    go: async ({ step }) => {
+      const { readBox } = await import("../../ui/features/Workspace/utils/readFigure");
+      const { figuresOn } = await import("../../lib/pdf/figures");
+      const { figureStructuresHad, figureStructuresOn, pdfPageLabels } = await import("../../ui/features/Workspace/utils/pdfStructures");
+      step("a box read as a structure");
+      await readBox(SHA, 0, [10, 20, 110, 70]);
+      step("a figure the pointer comes to");
+      await figuresOn(SHA, 0);
+      await new Promise<void>((came) => void figureStructuresHad(SHA, 0, [[10, 20, 110, 70]], 0, came));
+      step("a page read for its compounds' numbers, a drawing as wide as the page on it");
+      await pdfPageLabels(SHA)(1);
+      step("a figure that is a picture: drawn, and read again with it");
+      await figuresOn(SHA, 2);
+      await figureStructuresOn(SHA, 2, [[10, 20, 110, 70]], 0);
+    },
+  },
+  "links opened and a PDF saved": {
+    answers: { "plugin:dialog|save": "/work/copy", pdf_bytes: new ArrayBuffer(4), true_path_of: (a: { path: string }) => a.path, write_document: { kept: null, now: { size: 4, mtime: 1 } } },
+    go: async ({ step }) => {
+      const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
+      const { storeOf } = await import("../../ui/features/Workspace/store");
+      const { followLink } = await import("../../ui/features/Workspace/components/pdfColumnReader");
+      const { followMarkdownLink } = await import("../../ui/features/TextEditor/markdownLinks");
+      const { savePdfFile } = await import("../../ui/features/Workspace/pdfMake");
+      const store = storeOf(createWorkspaceDocument());
+      step("a PDF's link to a web page, and one of no kind that is opened");
+      followLink(store, { id: 1, page: 0 }, { rect: [0, 0, 1, 1], uri: " https://example.com/a " });
+      followLink(store, { id: 1, page: 0 }, { rect: [0, 0, 1, 1], uri: "file:///etc/passwd" });
+      step("a text's link to a mail");
+      followMarkdownLink("mailto:someone@example.com", { goToHeading: () => false });
+      await pause(0);
+      step("a PDF written to a file");
+      await savePdfFile({ name: "a.pdf", sha256: SHA });
     },
   },
   "the window": {
