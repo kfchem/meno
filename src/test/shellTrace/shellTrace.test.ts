@@ -66,6 +66,19 @@ describe("the stand-in shell", () => {
     expect(JSON.parse(said(new Uint8Array(5000).fill(65)))).toMatchObject({ bytes: 5000, sha256: expect.any(String) });
   });
 
+  it("reads the fixed moment the same in every time zone, and gives the machine's own clock back", () => {
+    const own = Object.getOwnPropertyNames(Date.prototype).length;
+    standInShell();
+    const now = new Date();
+    expect([now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes(), now.getTimezoneOffset()]).toEqual([2020, 0, 1, 0, 0, 0]);
+    // a moment in the middle of a year, where zones that change their clocks differ from themselves in January
+    const july = new Date(Date.UTC(2020, 6, 1, 13, 30));
+    expect([july.getDate(), july.getHours(), july.getMinutes(), july.getDay()]).toEqual([1, 13, 30, july.getUTCDay()]);
+    takenAway();
+    expect(Object.getOwnPropertyNames(Date.prototype).length).toBe(own);
+    expect(new Date(2020, 0, 1, 5).getHours()).toBe(5);
+  });
+
   it("tells an event to who listens for it, and to nobody who has stopped", async () => {
     const shell = standInShell();
     const heard: unknown[] = [];
