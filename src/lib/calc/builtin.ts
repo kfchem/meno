@@ -11,6 +11,7 @@ import { pack, unpack } from "./packed";
 import type { MenoQuestion } from "./menoReads";
 import type { GridPlace } from "./grids";
 import { keptWorker } from "../work/keptWorker";
+import { xyzWays } from "../io/kinds";
 
 /** The longest one question may take, in ms: an output of hundreds of megabytes is read in minutes. */
 const MOST_MS = 600_000;
@@ -31,7 +32,7 @@ export const drawOrbital = (expansion: unknown, k: number, block: number[], grid
 export function menoReader(): Reader {
   return {
     version: "",
-    read: (kind, name, text) => ask({ kind, op: "read", name, text }) as Promise<ReaderOutput>,
+    read: (kind, name, text) => ask({ kind, op: "read", name, text, ways: xyzWays() }) as Promise<ReaderOutput>,
     ask: (kind, key, name, text) => ask({ kind, op: "ask", key, name, text }),
     probe: async () => false,
     // (Meno writes its own kinds itself, on the page: lib/io/writers)
