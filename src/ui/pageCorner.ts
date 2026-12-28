@@ -9,7 +9,7 @@
  * so again, so what keeps to the corner moves with them. What stands there
  * stands in one stack (./CornerStack).
  */
-import { create } from "zustand";
+import { perPage } from "./page";
 
 /** How far the notices sit from the window's right and bottom edges, in CSS pixels (Tailwind's `3`). */
 export const CORNER_GAP = 12;
@@ -43,7 +43,7 @@ type PageCorner = {
   letGo: (of: string) => void;
 };
 
-export const usePageCorner = create<PageCorner>((set, get) => ({
+export const usePageCorner = perPage<PageCorner>((set, get) => ({
   right: CORNER_GAP,
   of: null,
   under: null,
