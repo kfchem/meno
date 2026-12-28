@@ -67,8 +67,10 @@ it.
   `shellTies.json`; asking for it does not compile. The change that moves its
   calls takes the mark off.
 - `app/`: the desktop app's, a file a part: the calls as they were, moved. Each
-  command goes through one `call`, each event through one `listen`
-  (`transport.ts`), handed in to the maker.
+  of Meno's own commands goes through one `call`, each event through one
+  `listen` (`transport.ts`), handed in to the maker; what a package of the
+  shell's asks for itself stays inside this folder, by the package's own
+  functions.
   `page/`: a browser page's, what a browser has of its own. `none/`: nothing at
   all, for scripts, tests and workers, and what holds until a shell has said
   which it is.

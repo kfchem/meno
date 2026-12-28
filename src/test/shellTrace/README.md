@@ -12,8 +12,12 @@ page*), leaves the trace as it was, to the byte.
 
 What goes through the platform's own way to the shell
 (`lib/platform/app/transport.ts`) is written down there as well, into
-`traces/platform/`, and is the same commands with the same arguments: moved
-calls are added there, and nowhere else.
+`traces/platform/`, and is the same commands with the same arguments, none sent
+past it: moved calls are added there, and nowhere else. What a package of the
+shell's asks for itself, a command whose name begins `plugin:`, is not in it:
+that is the package's business, and only the files that may import such a
+package can ask for it (`lib/platform/shellTies.test.ts`). It is in `traces/`
+as everything is.
 
 ```
 npx vitest run src/test/shellTrace      # compared with traces/

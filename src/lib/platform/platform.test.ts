@@ -37,12 +37,6 @@ describe("the platform (docs/ARCHITECTURE.md, The platform)", () => {
     expect(held.size).toBe(0);
   });
 
-  it("reads the app's file where its bytes come as a list of numbers too", async () => {
-    standInShell({ "plugin:fs|exists": true, "plugin:fs|read_text_file": [...new TextEncoder().encode('{ "a": "\u03b1" }')] });
-    const { app } = await import("./app");
-    expect(await app().storage!.read("settings")).toBe('{ "a": "\u03b1" }');
-  });
-
   it("is, in the app with no file there yet, asked for none", async () => {
     const shell = standInShell({ "plugin:fs|exists": false });
     await import("./start");
