@@ -25,6 +25,9 @@ import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { doubleEndsAmong, stereocentresAmong } from "../configuration/centres";
 import { readAs } from "../chem/drawing";
 import { withTheirStars } from "../chem/eta";
+import { cornersOf } from "./corners";
+
+export { cornersOf };
 
 type Pt = { x: number; y: number };
 
@@ -305,22 +308,6 @@ function segmentDistance(p: Pt, a: Pt, b: Pt): number {
   const len2 = dx * dx + dy * dy;
   const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0;
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
-
-/** A picture's corners on the page, as it is turned: lower left, lower right, upper right, upper left, before it is. */
-export function cornersOf(p: { x: number; y: number; w: number; h: number; turn?: number }): Pt[] {
-  const c = Math.cos(p.turn ?? 0);
-  const s = Math.sin(p.turn ?? 0);
-  return [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].map(([i, j]) => {
-    const dx = (i * p.w) / 2;
-    const dy = (j * p.h) / 2;
-    return { x: p.x + dx * c - dy * s, y: p.y + dx * s + dy * c };
-  });
 }
 
 /**

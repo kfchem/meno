@@ -9,7 +9,7 @@ import { chemistry, setAtLabel, takenByLine } from "../../../../lib/chem/molecul
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { DrawingModel } from "../../../../lib/layout/drawingOf";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { coordinatesDrawnOut } from "../document";
+import { coordinatesDrawnOut } from "./coordinatesDrawnOut";
 import type { Model } from "../store/types";
 import { readAs, undrawnHydrogens } from "./drawing";
 

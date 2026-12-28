@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { atomColour, ballCircles, bondRadiusOf, KEY_LIGHT_FROM, linedBall, LINE_LEAST_PX, lineWidth, type MoleculeLook, type Style3D } from "../../../lib/chem/style3d";
-import { solidsBounds, type MeasureMark, type SolidMark } from "../../../lib/chem/layout2d";
+import { solidsBounds, type MeasureMark } from "../../../lib/chem/layout2d";
 import { plainSize, type SolidsPicture } from "../../../lib/chem/emf";
 import { EYE_HEIGHT } from "./utils/page";
 import { ballsDrawn, drawnBonds, drawnLines, bondLines, towardEye, bondsAt, frameOf, heightOf, lookOf, magnifiedOf, pictureMarks, solidOf, WORLD_PER_ANGSTROM } from "./utils/molecule3d";
@@ -22,9 +22,12 @@ import { breath } from "./utils/breath";
 import { inPictureTurn, pictureGl, type PictureGl } from "./utils/pictureRenderer";
 import { bentStickGeometry, stickBends } from "./utils/stickBend";
 import { fitShadow, lightBoxOf } from "./utils/shadows3d";
+import { solidReach, unionOf, type Bounds } from "./utils/solidReach";
 import { ScreenShade, shadeMarginPx, shadeWith } from "./utils/screenShade";
 import { ValueChipsGl } from "./pageGl/valueChips";
 import { valueChipReach } from "./pageGl/valueChip";
+
+export { solidReach };
 
 /** How smooth a ball and a stick are in a picture: finer than on the canvas, a picture being looked at closely - a ball finer still where it is large in it (`ballSegmentsFor`). */
 const BALL_SEGMENTS = 48;
@@ -51,23 +54,6 @@ export function ballSegmentsFor(radiusPx: number, atoms: number): number {
   const budget = Math.sqrt(MOST_TRIANGLES / Math.max(atoms, 1));
   const n = Math.ceil(Math.min(fine, budget, MOST_SEGMENTS) / 2) * 2;
   return Math.max(BALL_SEGMENTS, n);
-}
-
-type Bounds = { min: { x: number; y: number }; max: { x: number; y: number } };
-
-/**
- * How far a molecule in 3D reaches in a picture, seen straight from above:
- * its balls and sticks (`marks`, its `pictureMarks`, where they are made
- * already) and the surface it shows - none where it draws nothing.
- */
-export function solidReach(m: Carried3D, style: Style3D, marks?: readonly SolidMark[]): Bounds | null {
-  return unionOf(solidsBounds(marks ?? pictureMarks(m, style)), pictureSurface(m, style)?.bounds ?? null);
-}
-
-/** Two boxes as one, either of which may be none. */
-function unionOf(a: Bounds | null, b: Bounds | null): Bounds | null {
-  if (!a || !b) return a ?? b;
-  return { min: { x: Math.min(a.min.x, b.min.x), y: Math.min(a.min.y, b.min.y) }, max: { x: Math.max(a.max.x, b.max.x), y: Math.max(a.max.y, b.max.y) } };
 }
 
 /**
