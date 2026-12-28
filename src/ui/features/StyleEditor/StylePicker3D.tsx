@@ -16,6 +16,7 @@ import {
   type Style3DChoice,
 } from "../../../lib/chem/style3d";
 import Takes from "../../controls/Takes";
+import { useHost } from "../../../lib/page/host";
 import { DURATION, EASE } from "../../theme/motion";
 import CardMenu from "./CardMenu";
 import { givenRole, styleMenuItems3d } from "./styleMenus";
@@ -67,6 +68,7 @@ export default function StylePicker3D({
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const host = useHost();
   const pressed = useRef<{ id: string; from: Role3D | "list"; x: number; y: number; box: DOMRect } | null>(null);
   const listed = styles3d(choice).filter((s) => s.id !== choice.primary && s.id !== choice.secondary);
 
@@ -129,7 +131,7 @@ export default function StylePicker3D({
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
-    const ends = carryEnds(window, () => pressed.current != null, putBack);
+    const ends = carryEnds(host, () => pressed.current != null, putBack);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);

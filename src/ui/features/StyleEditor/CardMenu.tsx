@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { withRules } from "../Workspace/menuRules";
+import { useHost } from "../../../lib/page/host";
 
 /** An item of a card's menu: what it is called, what it does, whether it can be done, and a line above it. */
 export type CardMenuItem = { name: string; run: () => void; disabled?: boolean; divider?: boolean };
@@ -22,6 +23,7 @@ export default function CardMenu({
   items: CardMenuItem[];
   onClose: () => void;
 }) {
+  const host = useHost();
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState({ left: at.x, top: at.y });
   useLayoutEffect(() => {
@@ -48,15 +50,15 @@ export default function CardMenu({
     const onPress = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose();
     };
-    window.addEventListener("keydown", onKey);
+    host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("wheel", onClose, true);
+    host.addEventListener("wheel", onClose, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      host.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("wheel", onClose, true);
+      host.removeEventListener("wheel", onClose, true);
     };
-  }, [onClose]);
+  }, [onClose, host]);
   return createPortal(
     <div
       ref={ref}
