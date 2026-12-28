@@ -5,6 +5,7 @@
  * moves. Each has every module fresh. A run is changed only on its own,
  * never together with a move.
  */
+import { vi } from "vitest";
 import type { Answers, StandIn } from "./shell";
 
 export type Run = { answers?: Answers; go: (shell: StandIn) => Promise<void> };
@@ -52,6 +53,55 @@ async function workspace() {
     done: async (what: (files: ReturnType<typeof useFileActions>) => Promise<unknown>) => {
       await act(async () => void (await what(held.files!)));
       if (held.files!.error) throw new Error(held.files!.error);
+    },
+    gone: () => act(async () => root.unmount()),
+  };
+}
+
+/** A part of the page that takes drops of anything (lib/drop), what is dropped on it read at once, and the page's own drag events told to it by name; `off` is a place beside it. */
+async function dropZone(lines: string[]) {
+  const { act } = await import("react");
+  const { createRoot } = await import("@react-three/fiber");
+  const { useDropZone } = await import("../../lib/drop");
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const off = { parentElement: null };
+  const zone = { parentElement: null, getBoundingClientRect: () => ({ x: 10, y: 20, width: 300, height: 200 }) } as unknown as Element;
+  const heard: [string, (e: unknown) => void][] = [];
+  vi.stubGlobal("document", {
+    addEventListener: (name: string, l: (e: unknown) => void) => void heard.push([name, l]),
+    removeEventListener: () => undefined,
+    // (the zone is all that is right of 10)
+    elementFromPoint: (x: number) => (x >= 10 ? zone : off),
+  });
+  const ref = { current: zone };
+  const said = (what: string) => void lines.push(`# the zone: ${what}`);
+  function Zone() {
+    useDropZone(ref, {
+      takes: () => true,
+      enter: () => said("a drag over it"),
+      leave: () => said("gone off it"),
+      drop: (d) => {
+        said(`dropped at ${d.x}, ${d.y}, ${d.files.length} files`);
+        void d.read(["meno", "png"]);
+      },
+    });
+    return null;
+  }
+  const none = () => undefined;
+  const events = { addEventListener: none, removeEventListener: none };
+  const canvas = { style: {}, width: 10, height: 10, ...events } as unknown as HTMLCanvasElement;
+  const gl = new Proxy({ render: none, getPixelRatio: () => 1, domElement: { style: {}, ...events }, xr: { enabled: false, ...events } } as Record<string | symbol, unknown>, {
+    get: (t, k) => (k in t ? t[k] : k === "then" ? undefined : none),
+  });
+  const root = createRoot(canvas);
+  await root.configure({ gl: gl as never, size: { width: 10, height: 10, top: 0, left: 0 }, frameloop: "never" });
+  await act(async () => root.render(<Zone />));
+  return {
+    /** The page's own event `name`, of a drag that carries `types`. */
+    event: async (name: string, types: string[]) => {
+      const e = { target: zone, relatedTarget: null, clientX: 30, clientY: 40, defaultPrevented: false, preventDefault: none, dataTransfer: { types, files: types.includes("Files") ? [new File(["CCO"], "a.smi")] : [], dropEffect: "none" } };
+      for (const [n, l] of heard) if (n === name) l(e);
+      await pause(0);
     },
     gone: () => act(async () => root.unmount()),
   };
@@ -121,6 +171,48 @@ export const RUNS: Record<string, Run> = {
       step("a drop");
       await c.openWorkspacesFrom("drag");
       await c.readDrop(["meno", "png"]);
+    },
+  },
+  "a drag caught by the shell": {
+    answers: { drop_catch: true, drag_read: null },
+    go: async ({ step, tell, lines }) => {
+      const page = await dropZone(lines);
+      step("files come over the page and are dropped: the page's own");
+      await page.event("dragenter", ["Files"]);
+      await page.event("dragover", ["Files"]);
+      await page.event("drop", ["Files"]);
+      step("a drag the page cannot read comes over: caught, once");
+      await page.event("dragenter", []);
+      await page.event("dragover", []);
+      await page.event("dragover", []);
+      step("the shell tells where it goes: over the zone, off it, over it again, and dropped");
+      for (const [phase, x] of [["enter", 30], ["over", 31], ["over", 5], ["over", 6], ["over", 32], ["drop", 33]] as const) {
+        tell("native-drag", { phase, x, y: 40 });
+        await pause(0);
+      }
+      step("another, that leaves");
+      await page.event("dragenter", []);
+      tell("native-drag", { phase: "enter", x: 30, y: 40 });
+      tell("native-drag", { phase: "leave", x: 0, y: 0 });
+      await pause(0);
+      step("another, dropped on the page itself all the same: let go");
+      await page.event("dragenter", []);
+      await page.event("drop", []);
+      await page.gone();
+    },
+  },
+  "a drag the shell does not catch": {
+    answers: { drop_catch: false, drag_read: null },
+    go: async ({ step, lines }) => {
+      const page = await dropZone(lines);
+      step("a drag comes over: asked once, and dropped on the page");
+      await page.event("dragenter", []);
+      await page.event("dragover", []);
+      await page.event("drop", []);
+      step("the next: not asked again");
+      await page.event("dragenter", []);
+      await page.event("drop", []);
+      await page.gone();
     },
   },
   office: {
