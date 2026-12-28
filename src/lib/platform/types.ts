@@ -51,20 +51,35 @@ export type TypefacesPart = NotYet<Typefaces | null>;
 // ---- The clipboard, and what is dragged in (lib/clipboard, lib/drop)
 
 export type Clipboard = {
+  /** `items` put there, in place of whatever was. */
   write(items: ClipItem[]): Promise<void>;
+  /** The first of `flavors` it holds. */
   read(flavors: Flavor[]): Promise<ClipItem | null>;
   /** The kinds a copy may put there; null: every kind. */
   takes(): Promise<Flavor[] | null>;
-  files(): Promise<File[]>;
+  /** The files on it, copied from a folder, each read; not there where it never holds any. */
+  files?(): Promise<File[]>;
 };
-export type ClipboardPart = NotYet<Clipboard>;
+export type ClipboardPart = Clipboard;
 
 export type Drops = {
+  /** The first of `flavors` in what was just dropped. */
   read(flavors: Flavor[]): Promise<ClipItem | null>;
   /** The workspace files on the clipboard or in the drop, opened by their paths: how many. */
   openWorkspaces(from: "clipboard" | "drag"): Promise<number>;
+  /** A drag the page cannot read, over this part of it (in the page's coordinates), caught by the shell, which tells from then on where it goes (`onCaught`): whether this shell does so. */
+  catchOver(part: { x: number; y: number; width: number; height: number }): Promise<boolean>;
+  /** Whether the page takes the caught drag where it is now. */
+  taken(takes: boolean): Promise<void>;
+  /** The caught drag let go: the page has it after all. */
+  letGo(): Promise<void>;
+  /** `heard` told where the caught drag goes; the function given back stops it. */
+  onCaught(heard: (drag: CaughtDrag) => void): () => void;
 };
-export type DropsPart = NotYet<Drops | null>;
+/** A drag the shell caught: what it does, and where, in the page's coordinates. */
+export type CaughtDrag = { phase: "enter" | "over" | "drop" | "leave" | "gone"; x: number; y: number };
+/** Null where nothing comes but by the page's own drag events. */
+export type DropsPart = Drops | null;
 
 // ---- Structures in Office documents (lib/ole)
 

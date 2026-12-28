@@ -1,0 +1,4 @@
+listen native-drag
+drop_catch {"x":10,"y":20,"width":300,"height":200}
+drag_read {"flavors":["meno","png"]}
+drag_read {"flavors":["meno","png"]}

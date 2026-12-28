@@ -20,9 +20,9 @@ export const app = (shell: Transport = desktop): Platform => ({
   // (./typefaces)
   typefaces,
   // (./clipboard)
-  clipboard,
+  clipboard: clipboard(shell),
   // (./drops)
-  drops,
+  drops: drops(shell),
   // (./office)
   office,
   // (./pdf)

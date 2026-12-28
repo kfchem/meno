@@ -3,9 +3,7 @@
   "files": {
     "src/App.tsx": 19,
     "src/lib/calc/asks.ts": 2,
-    "src/lib/clipboard.ts": 7,
     "src/lib/defaultApps.ts": 3,
-    "src/lib/drop.ts": 3,
     "src/lib/jobs.ts": 2,
     "src/lib/log.ts": 2,
     "src/lib/net/components.ts": 2,
