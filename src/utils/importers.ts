@@ -1,4 +1,4 @@
-import { standingBeside } from "../lib/chem/abbreviationPlace";
+import { standingBeside } from "../lib/chem/labelRead";
 import { NOMINAL_BOND_LENGTH } from "../lib/chem/acs";
 import { kekulized } from "../lib/chem/kekulize";
 import { isRepeated } from "../lib/chem/repeatCount";

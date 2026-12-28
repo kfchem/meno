@@ -3,15 +3,15 @@
  * *Expand abbreviation* draws it out as. What a layout of a whole structure is held to (./cleanUp `drawnAfresh`): it moves atoms and
  * writes groups by name, and the compound stays the one it was - as its stereochemistry does (./engineLayout `relayoutFrom`).
  */
-import { drawnAsSaid, labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { drawnAsSaid, labelRead, standingBeside } from "../../../../lib/chem/labelRead";
 import { elementBeside } from "../../../../lib/chem/labelOnBonds";
 import { chemistry, setAtLabel, takenByLine } from "../../../../lib/chem/molecule";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { DrawingModel } from "../../../../lib/layout/drawingOf";
-import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { isElementSymbol } from "../../../../lib/chem/elements";
 import { coordinatesDrawnOut } from "./coordinatesDrawnOut";
 import type { Model } from "../store/types";
-import { readAs, undrawnHydrogens } from "./drawing";
+import { readAs, undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 
 type Drawing = Pick<Model, "atoms" | "bonds">;
 

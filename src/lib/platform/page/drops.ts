@@ -1,4 +1,4 @@
-import { NOT_YET, type DropsPart } from "../types";
+import type { DropsPart } from "../types";
 
-/** What a page has of it is still told by lib/drop. */
-export const drops: DropsPart = NOT_YET;
+/** A page has what its own drag events carry (lib/drop), and nothing beyond. */
+export const drops: DropsPart = null;

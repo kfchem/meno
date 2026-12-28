@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hydrogensWhereUnread, readStereo, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
+import { readStereo, type DrawnAtom, type DrawnBond } from "./drawn";
+import { hydrogensWhereUnread, wedgesForFlat } from "./wedgesForFlat";
 import { readSmiles } from "../chem/smiles";
 import { kekuleOrders } from "../chem/kekulize";
 import { implicitHydrogens } from "../chem/molecule";

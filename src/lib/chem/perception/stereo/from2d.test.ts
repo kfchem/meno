@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fitsRead, readStereo as core, unreadWhy as whyCore, unsureStereo as unsureCore, type CageFitter, type Vec3 } from "./from2d";
-import { readStereo, sameConfiguration, straightEnds, unreadWhy, unsureStereo, wedgesForFlat, type DrawnAtom, type DrawnBond } from "../../../layout/drawn";
+import { readStereo, sameConfiguration, straightEnds, unreadWhy, unsureStereo, type DrawnAtom, type DrawnBond } from "../../../layout/drawn";
+import { wedgesForFlat } from "../../../layout/wedgesForFlat";
 import { readSmiles } from "../../smiles";
 import { cipLabels } from "../../cip";
 import { kekuleOrders } from "../../kekulize";

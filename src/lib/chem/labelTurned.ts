@@ -12,7 +12,7 @@
 import { abbreviationOf, abbreviationStructure, alkylsNamed, LEFT_OF_BOND, labelUnits, readsAsResidue, readsInward, reversedLabel, smilesGroup, writtenFromBond } from "./abbreviations";
 import { signWritten } from "./labelOnBonds";
 import { sameStructure } from "./ligands";
-import { isElementSymbol } from "../roles/molblock";
+import { isElementSymbol } from "./elements";
 import { residueWays } from "./residueTable";
 import { transitionMetal } from "./perception/elements";
 

@@ -62,7 +62,8 @@ import { formFaults, formsView, LABEL_MARGIN, LABELS_NEAR, planarRingIn, seenFor
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
-import { groupDepths as drawnGroupDepths, hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
+import { groupDepths as drawnGroupDepths, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
+import { hydrogensWhereUnread, wedgesForFlat } from "./wedgesForFlat";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
 import { facesKept, facesOf } from "./facesKept";
 import { etaSpins, lanternOrder, PAIR_DEPTH, placeEta, placeUnit, twiceOrder, unitVariants } from "./hapto";
@@ -2875,7 +2876,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const final = new Map(x.map((v, i) => [i, { x: v, y: y[i] }]));
   // and an axis of chirality, by a wedge at an end of it
   // (a centre its wedge does not say as Meno reads wedges - left unread, or read only by luck - its
-  // H drawn in the widest gap and wedged instead: drawn.ts hydrogensWhereUnread)
+  // H drawn in the widest gap and wedged instead: ./wedgesForFlat hydrogensWhereUnread)
   const drawnAtoms: DrawnAtom[] = input.atoms.map((a, i) => ({ x: x[i], y: y[i], el: a.el, hs: mol.hs[i], ...(a.charge ? { charge: a.charge } : {}) }));
   // (and of a bridge drawn inside its ring, the bridgeheads marked on their bonds into it first: bridgeInside.ts)
   const insideHeads = new Set([...bridgedFlat].flatMap((i) => (bridged.has(mol.systems[i].atoms[0]) ? insideUnits(mol, mol.systems[i]).flatMap((u) => u.heads) : [])));
@@ -7428,7 +7429,7 @@ function ruleFaults(input: LayoutInput, out: Layout2D, ruled: readonly { atoms: 
 
 /**
  * The stereocentres a drawing does not show as given to a reader of the page flat, its depth dropped: the drawing as written for such a
- * reader (drawn `wedgesForFlat`: a wedge, or an H wedged, at each centre shown by its depth), read with no depth - each mark read
+ * reader (./wedgesForFlat: a wedge, or an H wedged, at each centre shown by its depth), read with no depth - each mark read
  * flat, as a reader of wedges alone reads it.
  */
 function misreadFlat(input: LayoutInput, out: Layout2D): string[] {

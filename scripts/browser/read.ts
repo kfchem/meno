@@ -22,3 +22,15 @@ export function consoleError(kind: "exception" | "console" | "log", params: unkn
     return p.type === "error" || p.type === "assert" ? `console.${p.type}: ${(p.args ?? []).map((a) => a.description ?? String(a.value)).join(" ")}` : "";
   return p.entry?.level === "error" ? `browser: ${p.entry.text ?? ""} ${p.entry.url ?? ""}`.trim() : "";
 }
+
+/** One element's values as the browser worked them out, by property, and which element it is (page/parts.tsx). */
+type Values = { of: string; values: Record<string, string> };
+
+/** Each value that is not the same in `there` as in `here`, said with its element and both; one line where the elements themselves are not the same. */
+export function differing(here: readonly Values[], there: readonly Values[]): string[] {
+  if (here.map((e) => e.of).join("\n") !== there.map((e) => e.of).join("\n")) return [`not the same elements: ${here.length} and ${there.length}`];
+  return here.flatMap(({ of, values }, i) => {
+    const other = there[i].values;
+    return [...new Set([...Object.keys(values), ...Object.keys(other)])].filter((name) => values[name] !== other[name]).map((name) => `${of}: ${name} is ${values[name]}, and ${other[name]}`);
+  });
+}

@@ -811,7 +811,7 @@ would not say it read flat, two of the centre's bonds lying in one line
 as the projection left them (epibatidine's C2, its pyridyl straight on
 from a bridgehead) - on an explicit H atom added to the file for it, in
 the widest gap round the centre, after every atom there is
-(`chem/drawing.ts#forFlatReaders`, lib/layout/drawn `wedgesForFlat`;
+(`chem/drawing.ts#forFlatReaders`, lib/layout/wedgesForFlat;
 docs/EDITOR-2D.md). A label whose group Meno draws so - a sugar's chair, a
 cage - is written with that group's wedges too, none on its bond out. Each such wedge is checked by Meno's own reader to say
 the configuration the drawing shows; a ring atom's two groups take a wedge

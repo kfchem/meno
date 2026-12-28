@@ -1,0 +1,27 @@
+plugin:event|listen {"event":"native-drag","target":{"kind":"Any"},"handler":1}
+# files come over the page and are dropped: the page's own
+# the zone: a drag over it
+# the zone: dropped at 30, 40, 1 files
+drag_read {"flavors":["meno","png"]}
+# a drag the page cannot read comes over: caught, once
+# the zone: a drag over it
+drop_catch {"x":10,"y":20,"width":300,"height":200}
+# the shell tells where it goes: over the zone, off it, over it again, and dropped
+drop_takes {"takes":true}
+# the zone: gone off it
+drop_takes {"takes":false}
+# the zone: a drag over it
+drop_takes {"takes":true}
+# the zone: dropped at 33, 40, 0 files
+drag_read {"flavors":["meno","png"]}
+# another, that leaves
+# the zone: a drag over it
+drop_catch {"x":10,"y":20,"width":300,"height":200}
+drop_takes {"takes":true}
+# the zone: gone off it
+# another, dropped on the page itself all the same: let go
+# the zone: a drag over it
+drop_catch {"x":10,"y":20,"width":300,"height":200}
+drop_release {}
+# the zone: dropped at 30, 40, 0 files
+drag_read {"flavors":["meno","png"]}
