@@ -15,7 +15,7 @@ const HOOKS = "useNotices|usePageCorner|useTextMenu|useProtonationMark|useDropSa
 
 const files = PAGES.flatMap((dir) =>
   readdirSync(join(process.cwd(), dir), { recursive: true, encoding: "utf8" })
-    .map((f) => `${dir}/${f.replaceAll("\\", "/")}`)
+    .map((f) => `${dir}/${f.replace(/\\/g, "/")}`)
     .filter((f) => /\.tsx?$/.test(f) && !/\.(test|fixture)\.tsx?$/.test(f)),
 );
 

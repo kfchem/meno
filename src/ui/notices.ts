@@ -8,7 +8,7 @@
  * has its own: the app's window one for all its tabs, and an element in a
  * site's page one of its own.
  */
-import { pageOf, perPage } from "./page";
+import { perPage } from "./page";
 import { usePresentingWindow } from "./presenting";
 import { triedNow } from "./tried";
 
@@ -74,7 +74,7 @@ export const useNotices = perPage<Notices>((set, get) => {
  * document or its store, said on the page that stands on (./page `pageOf`).
  */
 export function sayOfWorkspace(n: Omit<Notice, "of">, tab?: string | null, on?: object): void {
-  const { front, show } = useNotices.on(pageOf(on)).getState();
+  const { front, show } = useNotices.on(on).getState();
   const of = tab === undefined ? front : tab;
   show(of ? { ...n, id: `${n.id} ${of}`, of } : n);
 }
