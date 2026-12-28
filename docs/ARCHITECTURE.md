@@ -47,8 +47,10 @@ inside it, and `blur` and `focus` are the focus going out of it and coming in.
 Nothing in the app makes such a host yet.
 
 - **A part drawn on the page** asks `useHost()`; what goes by the page's store
-  instead - a drag, a guide - asks `hostOf(store)`. Whoever mounts a page in an
-  element gives it its host both ways: `HostGiven` and `giveHost`.
+  instead - a drag, a guide, the view's pan and zoom, a talk being given - asks
+  `hostOf(store)`. Whoever mounts a page in an
+  element gives it its host both ways, `HostGiven` and `giveHost`, before the
+  page is drawn.
 - **The host puts the listener itself** where it is heard. Nothing is sent on
   from one listener to another, so no key and no turn of the wheel waits.
 - **`inner`** is one step further in, the document in the app: a key comes there

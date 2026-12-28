@@ -64,7 +64,7 @@ import { changeBetween, doneOn, thereNow } from "./talk";
 import { talkFadesOf } from "./talkFades";
 import { dropTurnsOnce, startTurnOnce, turnsBeforeOnce } from "../utils/turnOnce";
 import { TAU, follow } from "../../../theme/motion";
-import { useHost } from "../../../../lib/page/host";
+import { hostOf } from "../../../../lib/page/host";
 
 type ViewNow = { x: number; y: number; zoom: number };
 
@@ -118,8 +118,8 @@ type Run = {
 };
 
 export default function Presenter() {
-  const host = useHost();
   const store = useEditorStore();
+  const host = hostOf(store);
   const { camera, gl, invalidate, size } = useThree();
   const run = useRef<Run | null>(null);
   // (the molecules turning back as they were, once a talk has ended)

@@ -18,7 +18,7 @@ import { MOV_PX } from "../constants";
 import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { useHost } from "../../../../lib/page/host";
+import { hostOf } from "../../../../lib/page/host";
 
 /** WebKit's pinch on a trackpad, which it gives as gestures, not wheels. */
 type GestureLike = Event & { scale: number; clientX: number; clientY: number };
@@ -58,12 +58,12 @@ const ZOOM_GLIDE_MOST = 4;
 const PINCH_END_MS = 80;
 
 export function PanZoom2D() {
-  const host = useHost();
   const { camera, gl, invalidate, events } = useThree();
   const dom = gl.domElement as HTMLCanvasElement;
   const { extend } = useEditor();
   const fitNonce = useEditor((s) => s.fitNonce);
   const store = useEditorStore();
+  const host = hostOf(store);
   // (the layer what is on the page in HTML is laid in: coverLayer)
   const layer = useContext(PageHtmlLayer);
   const extendRef = useRef(extend.active);

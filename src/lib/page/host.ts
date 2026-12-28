@@ -115,7 +115,7 @@ export function useHost(): Host {
 
 const hosts = new WeakMap<object, Host>();
 
-/** Gives a page's store its host, for what goes by the store and not by where it is drawn: a drag, a guide. */
+/** Gives a page's store its host, before the page is drawn, for what goes by the store and not by where it is drawn: a drag, a guide, the view's pan and zoom, a talk. */
 export function giveHost(store: object, host: Host): void {
   hosts.set(store, host);
 }
