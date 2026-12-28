@@ -36,6 +36,29 @@ does not. Two checks keep it so:
   a browser without a window, draws, edits, undoes and writes an SVG; any error
   in the console fails it. The repository's checks run it on Linux and Windows.
 
+### The two style sheets
+
+What the app's page is and how Meno looks are written apart:
+
+- `src/window.css` holds what is true of the app's own windows alone, whose
+  whole page is Meno's: it never scrolls, bounces nor is pinched. The entries
+  of the app's two pages (`main.tsx`, `presenter.tsx`) load it, and nothing
+  else does.
+- `src/App.css` is Meno's look: the framework, the typefaces, the theme's
+  variables and the parts' own rules. It names neither `html`, `body` nor
+  `#root` (`ui/theme/sheets.test.ts`), and what it writes on `:root` it writes
+  on `:host` too, as the framework writes its own variables and reset, so that
+  it holds in an element that keeps its inside in a shadow root as well.
+
+Two things a shadow root does not take from a sheet, whoever gives it one. A
+property registered there (`@property`, by which the framework gives a border
+its style and a shadow its layers their first values) is not registered:
+`sheetInRoot` (`ui/theme/sheetInRoot.ts`) makes the sheet for such a root, with
+those first values said by a rule. And a typeface declared there is not loaded:
+the page is given the faces itself. `npm run browser-page` puts a few of Meno's
+parts in the app's page and in such a root in a page that is not Meno's, and
+holds every value the browser works out for them to be the same.
+
 ## Directory map
 
 ```
