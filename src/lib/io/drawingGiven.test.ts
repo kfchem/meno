@@ -228,6 +228,35 @@ describe("a drawing a reader gives, held to its fields", () => {
     }
   });
 
+  it("drops what goes with another field, where that is not so", () => {
+    const list = { not: false, symbols: ["N", "O"] };
+    const corners = [{ along: 0.5, across: 1 }];
+    const cases: [string, Json, Json][] = [
+      ["atoms", { id: 5, x: 9, y: 9, el: "O" }, { list }],
+      ["atoms", { id: 5, x: 9, y: 9, el: "O" }, { rgroups: [1] }],
+      ["bonds", { id: 14, a: 1, b: 4, order: 1 }, { endpoints: [2, 3] }],
+      ["bonds", { id: 14, a: 1, b: 4, order: 1 }, { attach: "any" }],
+      ["arrows", { id: 1, x: 0, y: 5, angle: 0, length: 6, heads: 2 }, { branches: [{ leaves: 0.5, to: corners[0] }] }],
+    ];
+    for (const [name, base, more] of cases) {
+      const got = read(withThing(name, { ...base, ...more }));
+      expect(thingOf(got.record, name, base.id), JSON.stringify(more)).toEqual(base);
+      expect(got.dropped, JSON.stringify(more)).toEqual({ things: {}, details: 1, foreign: 0 });
+    }
+  });
+
+  it("counts what is dropped inside a field: with the field where it reads, as the one field where it does not", () => {
+    const group = { atoms: [{ el: "C", x: 0, y: 0, level: 4 }], bonds: [], attach: [0] };
+    const inside = read(withThing("atoms", { id: 5, x: 9, y: 9, el: "Abc", abbrev: group }));
+    expect(inside.dropped.details).toBe(1);
+    expect((thingOf(inside.record, "atoms", 5)!.abbrev as Json).atoms).toEqual([{ el: "C", x: 0, y: 0 }]);
+    const arrow = { id: 1, x: 0, y: 5, angle: 0, length: 6 };
+    expect(read(withThing("arrows", { ...arrow, corners: [{ along: 0.5, across: 1, level: 4 }, { along: 1 }] })).dropped.details).toBe(1);
+    // (a stroke of points that are not three numbers each, the ink's other kept)
+    const ink = read(withThing("inks", { id: 1, pen: "pen", strokes: [{ points: [0, 0, 0.5] }, { points: [0, 0, 0.5, 1] }] }));
+    expect([thingOf(ink.record, "inks", 1)!.strokes, ink.dropped.details]).toEqual([[{ points: [0, 0, 0.5] }], 1]);
+  });
+
   it("drops marks past the text or over one another, and a table of too many cells", () => {
     const of = (more: Json) => read({ ...plain(), captions: [{ id: 1, x: 0, y: 0, text: "abcdef", ...more }] });
     const got = of({ marks: [{ from: 0, to: 3, bold: true }, { from: 2, to: 5, italic: true }, { from: 4, to: 9, bold: true }, { from: 3, to: 4 }] });
