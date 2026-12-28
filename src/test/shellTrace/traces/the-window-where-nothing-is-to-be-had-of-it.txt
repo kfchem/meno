@@ -1,0 +1,7 @@
+plugin:event|listen {"event":"window:seen","target":{"kind":"Any"},"handler":1}
+window_seen {}
+# said: whether the window is seen not heard: not known
+# a talk given in the window as it is
+present_window {"on":true}
+present_swap {}
+# [{"made":false,"top":0,"presenter":false},null]
