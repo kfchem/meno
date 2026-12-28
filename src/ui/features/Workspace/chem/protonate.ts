@@ -10,7 +10,7 @@
  * where every atom then has the hydrogens its form gives it: else nothing
  * is changed, and why is said. Nothing is asked of a plugin.
  */
-import { create } from "zustand";
+import { perPage } from "../../../page";
 import { withAdded } from "../../../../lib/chem/biopolymer";
 import { standardName } from "../../../../lib/chem/chainResidues";
 import { chargeText, COORDINATION_BOND, mostBonds } from "../../../../lib/chem/molecule";
@@ -448,7 +448,7 @@ export async function addHydrogensFromDictionary(store: EditorStore, p: Protonat
 }
 
 /** The atoms the protonation card points at - a site's, as the pointer is over its row - lit on their molecule. */
-export const useProtonationMark = create<{ marked: { id: number; atoms: number[] } | null; mark: (marked: { id: number; atoms: number[] } | null) => void }>((set) => ({
+export const useProtonationMark = perPage<{ marked: { id: number; atoms: number[] } | null; mark: (marked: { id: number; atoms: number[] } | null) => void }>((set) => ({
   marked: null,
   mark: (marked) => set({ marked }),
 }));

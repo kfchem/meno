@@ -12,6 +12,7 @@ import type { ColumnTextEntry } from "./columnText";
 import { FONT, LINE_PX, TAB } from "./linePictures";
 import { hasEditContext, typingField, type TypingField } from "./typingField";
 import { fieldTarget, useTextMenu } from "./textMenu";
+import { usePage } from "../../page";
 import { selFrom, selTo } from "../../../lib/text/editing";
 import { BAR_HIT_PX, scrollOfThumb } from "./editor";
 import { fingerScroll } from "../Workspace/components/fingerScroll";
@@ -22,6 +23,7 @@ type Props = { entry: ColumnTextEntry; value: string; onChange: (v: string) => v
 export default function TextBody({ entry, value, onChange, write = false, onWrite, name = "Text" }: Props) {
   const ed = entry.ed;
   const boxRef = useRef<HTMLDivElement>(null);
+  const textMenu = useTextMenu.on(usePage());
   // (typed through an EditContext on the text's own element, where the webview has one; else a textarea)
   const ec = useMemo(hasEditContext, []);
   const fieldRef = useRef<HTMLTextAreaElement & HTMLDivElement>(null);
@@ -171,7 +173,7 @@ export default function TextBody({ entry, value, onChange, write = false, onWrit
       ed.pressAt(e.clientX - box.left, e.clientY - box.top, 1, false);
       field.current?.sync();
     }
-    useTextMenu.getState().open(e.clientX, e.clientY, { ...fieldTarget(ed, () => field.current), text: { whole: () => ed.text, name } });
+    textMenu.getState().open(e.clientX, e.clientY, { ...fieldTarget(ed, () => field.current), text: { whole: () => ed.text, name } });
   };
 
   return (

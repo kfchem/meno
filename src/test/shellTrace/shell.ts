@@ -96,7 +96,7 @@ export function standInShell(answers: Answers = {}): StandIn {
 }
 
 /**
- * `to`, with each command and each event listened for that goes through it
+ * `to`, with each command, each event listened for and each told that goes through it
  * written into `lines`, as the stand-in writes a command: what the
  * platform's own parts ask of the shell (lib/platform/app/transport).
  */
@@ -109,6 +109,10 @@ export function recorded(to: Transport, lines: string[]): Transport {
     listen: (name, heard) => {
       lines.push(`listen ${name}`);
       return to.listen(name, heard);
+    },
+    tell: (window, name, payload) => {
+      lines.push(`tell ${window} ${name} ${said(payload)}`);
+      return to.tell(window, name, payload);
     },
   };
 }

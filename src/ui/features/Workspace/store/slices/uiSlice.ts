@@ -73,7 +73,7 @@ export function createUiSlice(
         if (!base) return prev;
         // (the two atoms of a Newman pair are drawn at one place: neither has room for a label of its own, and both are carbon - said)
         if (newmansIn(prev.model).some((p) => p.front === atomId || p.back === atomId)) {
-          sayOfWorkspace({ id: "newman-label", title: "Newman projection", text: "The two atoms of a Newman projection are drawn at one place and have no room for a label of their own: both are carbon." });
+          sayOfWorkspace({ id: "newman-label", title: "Newman projection", text: "The two atoms of a Newman projection are drawn at one place and have no room for a label of their own: both are carbon." }, undefined, doc);
           return prev;
         }
         // (with its charge and mass number, as they are typed: N+, 13C - or the letter it is begun with, as typed)
@@ -210,7 +210,7 @@ export function createUiSlice(
               el === "C"
                 ? `${value} was typed on a carbon whose bonds leave it ${left}: it is drawn ${drawn}, as its bonds have it.`
                 : `${value} was typed where the bonds leave ${NAMES.get(el) ?? el} ${left}: it is drawn ${drawn}, as its bonds have it.`,
-          });
+          }, undefined, doc);
         }
       }
       // (letters that read as nothing - CH2CH2 - are kept as typed, as words: typed over an atom that was an element or a group, the
@@ -220,9 +220,9 @@ export function createUiSlice(
       // (a label that is two compounds, each as usual - Ph2PO, (EtO)2PO -: read as neither, and both ways to write it said)
       const both = changed && read.kind === "text" ? twoWays(value) : null;
       if (both) {
-        sayOfWorkspace({ id: "label-two-ways", title: "Kept as words", text: `${value} may be ${both[0]} or ${both[1]}. Type the one you mean; until then the label is words.` });
+        sayOfWorkspace({ id: "label-two-ways", title: "Kept as words", text: `${value} may be ${both[0]} or ${both[1]}. Type the one you mean; until then the label is words.` }, undefined, doc);
       } else if (changed && read.kind === "text" && labelRefused(value)) {
-        sayOfWorkspace({ id: "label-refused", title: "Not read", text: `${value} is not read as written. Draw it to give it its structure; the label is kept as words.` });
+        sayOfWorkspace({ id: "label-refused", title: "Not read", text: `${value} is not read as written. Draw it to give it its structure; the label is kept as words.` }, undefined, doc);
       } else if (changed && !named) {
         // (or a compound's name or formula on an atom of a structure - MeOH, THF, NH3 on a carbon -, which it is no part of)
         const model = get().model;
