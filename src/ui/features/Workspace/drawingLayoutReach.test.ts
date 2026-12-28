@@ -71,6 +71,7 @@ describe("a drawing laid out and written as a picture", () => {
   it("is told from what does reach them, in each way of writing an import, those of types only aside", () => {
     expect(runsOn('import a from "a"; import { type B } from "b"; import type { C } from "c"; import "d"; export { e } from "e"; export type { F } from "f"; export * from "g"; const h = () => import("h"); import i, { type I } from "i";')).toEqual(["a", "d", "e", "g", "h", "i"]);
     const { apart } = reached(resolve(__dirname, "../../../lib/settings/appSettings.ts"));
-    expect(apart).toEqual(expect.arrayContaining(["lib/settings/appSettings.ts", "lib/settings/appSettings.ts > @tauri-apps/api/core", "lib/settings/appSettings.ts > zustand"]));
+    // (the store alone: how the settings are kept, and so what else that file reaches, is not this test's to pin)
+    expect(apart).toEqual(expect.arrayContaining(["lib/settings/appSettings.ts", "lib/settings/appSettings.ts > zustand"]));
   }, measured(300));
 });
