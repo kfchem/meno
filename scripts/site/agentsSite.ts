@@ -151,7 +151,7 @@ export function htmlMade(manualPage: string): string {
       <li>On a conversation, the person presses <i>Join a session</i>, and Meno shows a code.</li>
       <li>The person gives the code to the session, which calls <code>join</code> with it and gets a key for its later calls.</li>
     </ol>
-    <p>A join never comes back by itself. On Windows, a program outside Meno cannot connect yet.</p>
+    <p>A join never comes back by itself.</p>
   </section>
 
   <section aria-labelledby="tools-h">

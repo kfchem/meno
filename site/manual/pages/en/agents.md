@@ -18,7 +18,7 @@ Where the person turns *Sees the whole page* while a session is joined, a cautio
 4. In the column of the conversation you want the session in, press *Join a session*. Meno shows a code, such as `K7Q2-M9XD`, and what it gives: the conversation's frame, or the whole page.
 5. Press *Copy*, and paste the line into the session you choose. The session joins with the code.
 
-Joined, the conversation's row shows the program's name, the folder it was started in, since when, and the code; *End* ends the join. Settings, *Conversations*, lists every session joined now, each with *End*. On Windows, a program outside Meno cannot connect yet.
+Joined, the conversation's row shows the program's name, the folder it was started in, since when, and the code; *End* ends the join. Settings, *Conversations*, lists every session joined now, each with *End*.
 
 ## Joining {#joining}
 
