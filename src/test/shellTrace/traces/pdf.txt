@@ -1,0 +1,14 @@
+# opened by its path, by its bytes, and one with a password
+pdf_hold_path {"path":"/papers/a.pdf"}
+pdf_hold_bytes {"bytes":4,"text":"%PDF"}
+pdf_unlock {"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","password":"open"}
+pdf_bytes {"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+# a page's links, its text and its figures
+pdf_links {"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","page":0}
+pdf_text {"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","page":0}
+pdf_objects {"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","page":0}
+# made of its pages, and printed
+pdf_make {"plan":{"pages":[{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","page":0,"turn":90}],"numbers":{"prefix":"S","start":1,"at":"centre"}}}
+pdf_printing {"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+pdf_print_window {}
+pdf_print_window {"paper":[595,842]}

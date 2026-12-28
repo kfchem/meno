@@ -7,13 +7,15 @@ import { measured } from "../../testing/timeouts";
 
 const SAVED = JSON.stringify({ drawingStyle: { preset: "rsc", changes: {} } });
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetModules();
   const held = new Map<string, string>([["meno.settings", SAVED]]);
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => held.get(k) ?? null,
     setItem: (k: string, v: string) => void held.set(k, v),
   });
+  // (a browser page's shell, as its entry says it)
+  await import("../platform/start");
 });
 afterEach(() => vi.unstubAllGlobals());
 
