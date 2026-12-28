@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { showFolderOf } from "../../../lib/io/chosen";
 
 /**
  * Meno's log, shown where it is kept (docs/ARCHITECTURE.md, *Meno's log*):
@@ -12,7 +12,7 @@ export default function LogSettings() {
   const open = async () => {
     try {
       setFailed(false);
-      await revealItemInDir(await invoke<string>("log_spot"));
+      await showFolderOf(await invoke<string>("log_spot"));
     } catch (e) {
       console.warn("the log's folder could not be shown", e);
       setFailed(true);

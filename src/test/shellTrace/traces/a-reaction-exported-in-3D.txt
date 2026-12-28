@@ -1,0 +1,6 @@
+# of a page with no file
+plugin:dialog|save {"options":{"title":"Export reaction in 3D","defaultPath":"reaction.sdf","filters":[{"name":"SD file","extensions":["sdf"]}]}}
+write_document {"bytes":14,"text":"reaction\n$$$$\n"} {"headers":{"path":"reaction.sdf"}}
+# of a page saved
+plugin:dialog|save {"options":{"title":"Export reaction in 3D","defaultPath":"/work/route-reaction.sdf","filters":[{"name":"SD file","extensions":["sdf"]}]}}
+write_document {"bytes":11,"text":"route\n$$$$\n"} {"headers":{"path":"%2Fwork%2Froute-reaction.sdf"}}

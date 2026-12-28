@@ -6,11 +6,12 @@
  * Every such file is written through here; and Meno's own files, kept in
  * its folders - its settings - through `writeAppFile`, the same way.
  */
-import { invoke } from "@tauri-apps/api/core";
 import { beingWritten } from "../doc/beingWritten";
 import { saveTokenFor } from "../pageBack";
+import { platform } from "../platform";
 import { writeAppFile as write } from "../platform/app/appFile";
 import { desktop } from "../platform/app/transport";
+import { targetOf } from "./chosen";
 
 /** A file to be added to a workspace's file from the disk as it is written (src-tauri keptjobs.rs `Appended`) - a job's, or the workspace's own (`media`): from its job's folder, from a workspace's file that holds it (`from`), from an output's own file (`at`), from the PDFs Meno holds (`pdf`), or from where Meno set it down as the page sent it for this save (`staged`). */
 export type Appended = {
@@ -52,23 +53,14 @@ export type FileNow = { size: number; mtime: number | null };
  * save wrote, never one written over it since.
  */
 export async function writeDocumentNow(path: string, content: Uint8Array | string, keepOld = false, appended: readonly Appended[] = []): Promise<{ kept: string | null; now: FileNow | null }> {
-  let bytes = typeof content === "string" ? new TextEncoder().encode(content) : content;
-  const headers: Record<string, string> = { path: encodeURIComponent(path) };
-  if (keepOld) headers["keep-old"] = "1";
+  const files = platform().files;
+  if (!files) throw new Error("Files are not written here.");
+  const bytes = typeof content === "string" ? new TextEncoder().encode(content) : content;
   // (a workspace's save under way: sent with its token, so that the app follows its write - lib/pageBack)
   const save = saveTokenFor(path);
-  if (save !== undefined) headers.save = String(save);
-  if (appended.length) {
-    const list = new TextEncoder().encode(JSON.stringify(appended));
-    const both = new Uint8Array(bytes.length + list.length);
-    both.set(bytes);
-    both.set(list, bytes.length);
-    headers.appended = String(bytes.length);
-    bytes = both;
-  }
+  const how = { ...(keepOld ? { keepOld } : {}), ...(save !== undefined ? { save } : {}), ...(appended.length ? { appended: [...appended] } : {}) };
   // (noted as being written, so that Meno is not closed on it unsaid: lib/doc/closing)
-  const written = await beingWritten(path, () => invoke<{ kept?: string | null; now?: FileNow | null } | null>("write_document", bytes, { headers }));
-  return { kept: written?.kept ?? null, now: written?.now ?? null };
+  return beingWritten(path, () => files.write(targetOf(path), bytes, how));
 }
 
 /** One of Meno's own files, in its data folder (`data`) or its local one (`local`), written whole or not at all (lib/platform/app/appFile). */

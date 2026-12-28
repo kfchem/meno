@@ -1,0 +1,6 @@
+# the log's
+log_spot {}
+plugin:opener|reveal_item_in_dir {"paths":["/logs/meno.log"]}
+# a step's
+job_folder {"id":"j"}
+plugin:opener|reveal_item_in_dir {"paths":["/jobs/j"]}

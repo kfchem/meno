@@ -8,7 +8,7 @@ import { isPictureName } from "../../../../lib/picture/image";
 import { isMenoFile } from "../../../../lib/doc/menoFile";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { MARK_REACH, MENO_KINDS } from "../../../../lib/io/kinds";
-import { headOfFile, textOfFile } from "../../../../lib/io/text";
+import { startOfFile, textOfFile } from "../../../../lib/io/text";
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorModelOf, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
@@ -49,20 +49,21 @@ export type FileRead =
  * `on`: the store of the workspace it is read for (./io `processFileContent`).
  */
 export async function readOne(f: File, path?: string, on?: object): Promise<FileRead> {
-  const head = await headOfFile(f, MARK_REACH);
-  const kind = await kindOfFile(f.name, head);
+  const { bytes, text: head } = await startOfFile(f, MARK_REACH);
+  const kind = await kindOfFile(f.name, head, bytes);
   if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return { kind: "pdf", file: f };
   if (isPictureName(f.name) || f.type === "image/png" || f.type === "image/jpeg") return { kind: "picture", file: f };
   // (the maintainer, 2026-10-12: a workspace file opened as Open opens it, in a tab of its own - not pasted in part)
   if (opensAsWorkspace(isMenoFile(new Uint8Array(await f.slice(0, 128).arrayBuffer())), kind?.id, MENO_KINDS.workspace.id)) return { kind: "workspace", file: f };
   if (!kind && opensAsText(f.name, head)) return { kind: "text", file: f, head, text: await textOfFile(f), ...(isMarkdown(f.name) ? { markdown: true as const } : {}) };
-  const text = await textOfFile(f);
+  // (a kind that is bytes: the file's bytes, never made a text)
+  const text = kind?.bytes ? "" : await textOfFile(f);
   if (kind?.id === MENO_KINDS.record.id) {
     const drawn = readRecord(text);
     return drawn ? { kind: "record", name: f.name, drawn } : { kind: "failed", name: f.name, error: new Error(`${f.name} could not be read.`) };
   }
   try {
-    if (kind?.drawing) return { kind: "record", name: f.name, drawn: await drawingOfFile(f.name, text, kind, on), given: true };
+    if (kind?.drawing) return { kind: "record", name: f.name, drawn: await drawingOfFile(f.name, kind.bytes ? new Uint8Array(await f.arrayBuffer()) : text, kind, on), given: true };
     return { kind: "structure", name: f.name, result: await processFileContent(f.name, text, kind, path, on) };
   } catch (error) {
     return { kind: "failed", name: f.name, error };

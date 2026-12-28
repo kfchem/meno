@@ -216,13 +216,16 @@ export type DrawingOfFile = { record: Record<string, unknown>; dropped: Dropped;
  * the plugin's answer, held to what a drawing may be (lib/io/drawingGiven)
  * before anything else is done with it. Anything of a calculation's in the
  * answer besides is not looked at. Its reader reads it alone: drawings are
- * not put together.
+ * not put together. `held` is the file's text, or, of a kind that is
+ * bytes, its bytes.
  */
-export async function readDrawingFile(name: string, text: string, kind: Kind): Promise<DrawingOfFile> {
+export async function readDrawingFile(name: string, held: string | Uint8Array, kind: Kind): Promise<DrawingOfFile> {
   const called = name || "the file";
+  // (its text, put back into bytes, would not be the file's)
+  if (kind.bytes && typeof held === "string") throw new Error(`${called} (${kind.name}) is read from a file, not from a text.`);
   const who = whoReads(kind, called, await addedReaders(), useAppSettings.getState().files);
   if (who instanceof Error) throw who;
-  const out = await (await readerClient(who.reader)).read(kind.id, name, text);
+  const out = await (await readerClient(who.reader)).read(kind.id, name, held);
   if (out?.drawing == null) throw new Error(`${who.reader.name} found no drawing in ${called}.`);
   const read = drawingGiven(out.drawing);
   if ("problem" in read) throw new Error(`${called}: ${who.reader.name} gave a drawing ${read.problem === "large" ? `too large for Meno: more than ${read.most}` : "this Meno does not read"}.`);

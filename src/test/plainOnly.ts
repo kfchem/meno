@@ -42,7 +42,9 @@ export function plainOnly(p: Platform): Platform {
             const answer = run.apply(of, sent);
             if (typeof answer === "function") return answer;
             if (!(answer instanceof Promise)) throw new Error(`${where} answers at once`);
-            return answer.then(async (a) => (await tick(), crossed(a, `${where}, answer`)));
+            // (what is told a listener may say when it has begun to listen: then a promise of its end)
+            const listens = args.some((x) => typeof x === "function");
+            return answer.then(async (a) => (await tick(), listens && typeof a === "function" ? a : crossed(a, `${where}, answer`)));
           },
         ];
       }),

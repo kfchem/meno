@@ -21,7 +21,7 @@ export const none: Platform = {
   // (ui/presenting, pageGl/windowSeen)
   window: { fullScreen: async () => ({ made: false, top: 0, presenter: false }) },
   // (ui/features/Workspace/fileActions, lib/io)
-  files: NOT_YET,
+  files: null,
   // (TextColumn, TextEditor/markdownLinks)
   open: null,
   // (lib/log)

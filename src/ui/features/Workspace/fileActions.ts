@@ -1,7 +1,6 @@
 import { carriedDrawing, recordDrawings, seenDrawing, seenOnly } from "./utils/stacks";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { askWhere, isThere } from "../../../lib/io/chosen";
 import { withLinkGroups } from "../../../lib/chem/linkSgroups";
-import { exists } from "@tauri-apps/plugin-fs";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
 import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierUnsaved, jobFilesNoRoomUnsaved, jobsNotFoundUnsaved, jobsToKeep, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
@@ -19,9 +18,10 @@ import { SolidsNotDrawn, svgSize, textSize, type SvgLetters } from "../../../lib
 import { breath } from "./utils/breath";
 import { typefacesNamed, withLetters } from "./utils/withLetters";
 import { levelParts, pictureSvg, svgOfLevels } from "../../../lib/chem/levelledPicture";
-import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
+import { withRingStars, writeMolfile, writeMolfile3d, type Atom3D } from "../../../lib/chem/molWriter";
 import { forFlatReaders } from "./chem/drawing";
-import { notInReaction, reactionArrows, reactionFileText } from "./chem/reactionFile";
+import { molfileText, rxnText, sdfText } from "./chem/drawnText";
+import { notInReaction, reactionArrows } from "./chem/reactionFile";
 import { inPoints, styleOf, type DrawingStyle } from "../../../lib/chem/style";
 import { factorFor, mmOfPx, sizedSvg, svgInPoints, widthAsked, type PictureDrawn } from "../../../lib/picture/askedWidth";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
@@ -72,9 +72,6 @@ import { seenLayout, type PictureState } from "./drawingLayout";
 
 /** A drawing laid out and written as a picture, for those that take it from here. */
 export { drawingLayout, drawingSvg, exportPxPerWorld, type PictureState } from "./drawingLayout";
-
-/** Where to write a file, asked, and whether one is there already, for what else writes one (presenting/useSlidesPdf): the shell is reached here (docs/ARCHITECTURE.md, *Meno in a browser page*). */
-export { exists, saveDialog };
 
 /** A file's name without its folder. */
 export function fileNameOf(path: string): string {
@@ -242,10 +239,10 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
   const drawn = /\.(rxn|pdb|xyz)$/i.test(path) ? given : withLinkGroups(given, given.relations);
   const version = options.version === "V3000" ? "V3000" : "auto";
   // (of a stack of drawings, the record it shows - but in an SD file, every record: utils/stacks)
-  if (/\.rxn$/i.test(path)) return reactionFileText(seenDrawing(drawn), title, version);
+  if (/\.rxn$/i.test(path)) return rxnText(drawn, { title, version });
   if (/\.pdb$/i.test(path)) return pdbFileText(drawn.molecules3d ?? [], options, style3d);
   if (/\.xyz$/i.test(path)) return xyzFileText(drawn.molecules3d ?? [], title, options);
-  if (!/\.sdf$/i.test(path)) return writeMolfile(forFlatReaders(seenDrawing(drawn)), { title, version });
+  if (!/\.sdf$/i.test(path)) return molfileText(drawn, { title, version });
   // an SD file: the drawing, each record of a stack of drawings a record of
   // its own, titled as its file titled it, and each molecule in 3D a record of its own,
   // titled with its name - any record with no name of its own by its place in the file - in 3D - the frame it shows, where its file had it, or each of its
@@ -314,10 +311,10 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
   });
   const ofOwn = own.map((ids): Written => ({ as: (title) => writeMolfile(forFlatReaders({ ...rest, atoms: rest.atoms.filter((a) => ids.has(a.id)), bonds: rest.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }), { title, version }) + captionAmong(ids) + "$$$$\n" }));
   const all: Written[] = [
-    ...(others.atoms.length ? [{ as: (title: string) => writeSdf(forFlatReaders(others), { title, version }) }] : []),
+    ...(others.atoms.length ? [{ as: (title: string) => sdfText(others, { title, version }) }] : []),
     ...ofOwn,
     ...ofSets,
-    ...stacked.map((r): Written => ({ own: r.title, as: (title) => writeSdf(forFlatReaders(r.model), { title, version }) })),
+    ...stacked.map((r): Written => ({ own: r.title, as: (title) => sdfText(r.model, { title, version }) })),
     ...records,
   ];
   const titles = recordTitles(title, all.map((r) => r.own));
@@ -906,14 +903,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
   const saveAsNow = useCallback(
     async () =>
       (await attempt("Save", async () => {
-        const picked = await saveDialog({
+        const path = await askWhere({
           title: "Save workspace",
-          defaultPath: suggestedSavePath(store.getState()),
-          filters: [{ name: "Meno workspace", extensions: ["meno"] }],
+          name: suggestedSavePath(store.getState()),
+          kinds: [{ name: "Meno workspace", extensions: ["meno"] }],
         });
-        if (!picked) return false;
-        // (a workspace, whatever it was called)
-        const path = isWorkspaceFile(picked) ? picked : `${picked}.meno`;
+        if (!path) return false;
         return written(path);
       })) === true,
     [attempt, store, written],
@@ -942,14 +937,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
       attempt("Export", async () => {
         const state = store.getState();
         const ext = extensionOf(writer);
-        const picked = await saveDialog({
+        const path = await askWhere({
           title: "Export",
-          defaultPath: suggestedExportPath(state, part ? holdsOfDrawn(part) : holdsOf(state), ext, state.openedName ? await takenBeside(withExtension(state.openedName, ext), (p) => exists(p)) : undefined),
-          filters: [{ name: writer.name, extensions: writer.extensions.map((e) => e.slice(1)) }],
+          name: suggestedExportPath(state, part ? holdsOfDrawn(part) : holdsOf(state), ext, state.openedName ? await takenBeside(withExtension(state.openedName, ext), isThere) : undefined),
+          kinds: [{ name: writer.name, extensions: writer.extensions.map((e) => e.slice(1)) }],
         });
-        if (!picked) return;
-        // (that kind, whatever it was called)
-        const path = writer.extensions.some((e) => picked.toLowerCase().endsWith(e)) ? picked : `${picked}.${ext}`;
+        if (!path) return;
         if (writer.by !== "meno") {
           const plugin = pluginById(writer.by);
           if (!plugin) throw new Error(`${writer.name} is written by a plugin Meno does not know of.`);
@@ -1051,13 +1044,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         const numbers = schemeOfMap(pageSchemes(state), "arrow" in of ? { arrow: of.arrow } : { structureMap: of.structureMap })?.file.before;
         const paired = map.pairs ? pairedSdf(map, state.molecules3d, state.model, name, numbers) : null;
         if (map.pairs && paired == null) throw new Error("The conformers paired have changed since they were paired: pair them again.");
-        const picked = await saveDialog({
+        const path = await askWhere({
           title: "Export reaction in 3D",
-          defaultPath: from ? `${base}-reaction.sdf` : "reaction.sdf",
-          filters: [{ name: "SD file", extensions: ["sdf"] }],
+          name: from ? `${base}-reaction.sdf` : "reaction.sdf",
+          kinds: [{ name: "SD file", extensions: ["sdf"] }],
         });
-        if (!picked) return;
-        const path = picked.toLowerCase().endsWith(".sdf") ? picked : `${picked}.sdf`;
+        if (!path) return;
         await writeDocument(path, paired ?? mappedPairSdf(map, name, numbers));
         quadrupleNoticed(path, quadrupleSaid({ atoms: [], bonds: [], molecules3d: [map.reactant, map.product] }, true), tabId, store);
       }),

@@ -24,6 +24,8 @@ import { WAYS_OUT, type PageKind, type WayOut } from "./presenting/notDrawn";
 import { slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
 
+await (await import("../../../test/appsFiles")).appsFiles();
+
 const out = vi.hoisted(() => ({ files: new Map<string, string | Uint8Array>(), printed: [] as string[], copied: [] as { flavor: string; text?: string }[] }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: async () => "/pages/page" }));
 vi.mock("@tauri-apps/plugin-fs", () => ({ exists: async () => false }));

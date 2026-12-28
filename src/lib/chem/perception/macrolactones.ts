@@ -3,13 +3,12 @@
  * carbon and the O on that carbon both atoms of the ring, a lactone's O-C(=O) - with the ring numbered as a macrolide's ring is: C-1 the
  * carbonyl carbon, C-2 its other neighbour on the ring, and on round the ring away from the O, the O last. A name's numbering of the
  * oxacycle (the O 1, the carbonyl carbon 2) runs round the ring the same way. A ring with several esters (a macrodiolide's) is given
- * numbered from each, and the one the ring's own numbering starts from is read where the core's locants give it (`lactoneNamedFrom`).
+ * numbered from each, and the one the ring's own numbering starts from is read where the core's locants give it (./lactoneNamed).
  * Read from the graph alone - the ester as the acyl carbons have it (./acyls), never a name; an amide in the ring as well (a
  * pipecolate's) leaves the ester the lactone. Asked by the layout, which judges which way round the ring lies.
  */
 import type { ChemGraph } from "./graph";
 import type { Facts } from "./facts";
-import { locants } from "./locants";
 
 /** The fewest atoms of a ring that is a macrolactone's: a ring of twelve or more. */
 export const MACROLACTONE = 12;
@@ -49,19 +48,4 @@ export function macrolactonesOf(g: ChemGraph, f: Facts): Macrolactone[] {
     if (lactones.length) out.push({ ring, lactones });
   }
   return out;
-}
-
-/**
- * Of a macrolactone's lactones, the one its ring is numbered from: the only one, or of several (a macrodiolide's) the one whose ring O
- * the core's locants number 1 and its carbonyl carbon 2 - as the oxacycle's name numbers it, its heteroatoms the lowest locants (P-22.2,
- * P-31.1.4). None where the locants number no one of them so - the ring not the parent, or a tie no rule breaks (./locants `own`) - and
- * the caller then chooses by its own order. The locants are worked out only where there are several.
- */
-export function lactoneNamedFrom(g: ChemGraph, m: Macrolactone): RingLactone | undefined {
-  if (m.lactones.length === 1) return m.lactones[0];
-  const { locant, own } = locants({ atoms: g.atoms, bonds: g.bonds });
-  const unsure = new Set(own.map((o) => o.atom));
-  const at = (a: number, base: string) => locant[a]?.base === base && !locant[a]?.sup && !unsure.has(a);
-  const named = m.lactones.filter((l) => at(l.oxygen, "1") && at(l.carbonyl, "2"));
-  return named.length === 1 ? named[0] : undefined;
 }

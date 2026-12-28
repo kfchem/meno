@@ -21,6 +21,8 @@ import { EditorProvider, storeOf } from "./store";
 import type { Drawn, PdfItem, PictureItem } from "./store/types";
 import { notInSvg, picturesNotHad } from "./utils/pictureShown";
 
+await (await import("../../../test/appsFiles")).appsFiles();
+
 // (the dialog and the writing, as Tauri would have them: each file written kept)
 const io = vi.hoisted(() => ({ written: new Map<string, string>() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: async () => "/pages/page.svg" }));

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { factsOf } from "./facts";
-import { lactoneNamedFrom, macrolactonesOf } from "./macrolactones";
+import { lactoneNamedFrom } from "./lactoneNamed";
+import { macrolactonesOf } from "./macrolactones";
 
 // The macrolactones and their numbering (./macrolactones): known answers worked out by hand from the SMILES - a ring of twelve or more
 // with an ester in it, numbered from the ester's carbonyl carbon as C-1 away from its ring O - atoms by their place in the SMILES.

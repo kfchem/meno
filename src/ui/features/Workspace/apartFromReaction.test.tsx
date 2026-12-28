@@ -15,6 +15,8 @@ import { readRxnfile } from "../../../lib/chem/ctfile";
 import { readClipboard } from "../../../lib/clipboard";
 import { useNotices } from "../../notices";
 
+await (await import("../../../test/appsFiles")).appsFiles();
+
 // (the dialog and the writing, as Tauri would have them: each file written kept)
 const io = vi.hoisted(() => ({ written: [] as string[] }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: async () => "/work/page.rxn" }));
