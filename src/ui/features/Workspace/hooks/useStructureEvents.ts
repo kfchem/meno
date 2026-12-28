@@ -164,7 +164,7 @@ export function useStructureEvents(
       try {
         // (a drawing its reader gives: where the document starts, as a structure's below)
         if (kind?.drawing) {
-          openGiven(store, await drawingOfFile(initialFilename || "", initialPayload, kind));
+          openGiven(store, await drawingOfFile(initialFilename || "", initialPayload, kind, store));
           if (openedFile && initialFilename) store.getState().markOpenedOver(initialPath ?? initialFilename);
           setImportError(null);
           return;
@@ -174,6 +174,7 @@ export function useStructureEvents(
           initialPayload,
           kind,
           initialPath,
+          store,
         );
         const st = store.getState();
         const { add, dx, dy } = openedPlace(isBlankDocument(st as unknown as WorkspaceDocument), st.model.atoms, result);
@@ -466,8 +467,8 @@ export function useStructureEvents(
    */
   const openFilesAt = async (files: File[], at: { x: number; y: number }, again?: () => void, opened?: { path?: string; free?: boolean; asked?: { x: number; y: number } }): Promise<boolean> => {
     if (!files.length) return false;
-    if (files.length === 1) return openOneAt(await readOne(files[0], opened?.path), at, again, opened?.free);
-    return openSeveralAt(await Promise.all(files.map((f) => readOne(f, opened?.path))), at, again, opened?.asked ?? pointerRef.current);
+    if (files.length === 1) return openOneAt(await readOne(files[0], opened?.path, store), at, again, opened?.free);
+    return openSeveralAt(await Promise.all(files.map((f) => readOne(f, opened?.path, store))), at, again, opened?.asked ?? pointerRef.current);
   };
 
   /** One file, as Open puts it: alone, it is said why it could not be read - and where a plugin added would read it, with those that would. */

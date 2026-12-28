@@ -1,4 +1,3 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import plexSans from "../../assets/fonts/IBMPlexSans-Regular.ttf?url";
@@ -20,6 +19,7 @@ import {
 } from "../../lib/chem/labelFonts";
 import { readKerning } from "../../lib/chem/kerning";
 import { isTypefaceName } from "../../lib/chem/styleFields";
+import { platform } from "../../lib/platform";
 
 /**
  * The font files atom labels are drawn from, and the letters the layout
@@ -177,11 +177,10 @@ const foundAs = new Map<string, string>();
 async function typefaceBytes(family: string): Promise<ArrayBuffer | null> {
   const bundled = BUNDLED_TYPEFACES[family];
   if (bundled) return fetched(bundled);
-  if (!isTauri()) return null;
+  const own = platform().typefaces;
+  if (!own) return null;
   for (const name of [family, ...(STAND_INS[family.toLowerCase()] ?? [])]) {
-    const bytes = await invoke<ArrayBuffer>("font_file", {
-      family: name,
-    }).catch(() => null);
+    const bytes = await own.file(name);
     if (!bytes) continue;
     foundAs.set(family, name);
     return bytes;
@@ -197,7 +196,7 @@ async function cutBytes(family: string, as: Cut): Promise<ArrayBuffer | null> {
   }
   const name = foundAs.get(family);
   if (!name) return null;
-  return invoke<ArrayBuffer>("font_file", { family: name, bold: !!as.bold, italic: !!as.italic }).catch(() => null);
+  return platform().typefaces?.file(name, { bold: !!as.bold, italic: !!as.italic }) ?? null;
 }
 
 /** One of Meno's own files, read from the app itself; null where it cannot be had - refused, nothing given, or broken off. */
@@ -355,14 +354,12 @@ export function useCutUrls(asked: readonly { family: string; as: Cut }[]): Reado
 let systemFamilies: Promise<string[]> | undefined;
 
 /**
- * The typefaces installed on this computer; none outside the app. Only
+ * The typefaces installed on this computer; none where the shell has none. Only
  * those a style keeps (`isTypefaceName`): one picked is read back from the
  * settings and from files.
  */
 export function systemTypefaces(): Promise<string[]> {
-  systemFamilies ??= isTauri()
-    ? invoke<string[]>("font_families").then((names) => names.filter(isTypefaceName)).catch(() => [])
-    : Promise.resolve([]);
+  systemFamilies ??= platform().typefaces?.families().then((names) => names.filter(isTypefaceName)).catch(() => []) ?? Promise.resolve([]);
   return systemFamilies;
 }
 

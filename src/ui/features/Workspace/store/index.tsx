@@ -53,6 +53,7 @@ import { isFilling } from "../utils/compoundFills";
 import { talkOf } from "../presenting/printFrames";
 import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
 import { sayOfWorkspace } from "../../../notices";
+import { standsOn, usePage } from "../../../page";
 
 // Re-export types for backward compatibility
 export * from "./types";
@@ -400,7 +401,7 @@ export function connectStoreToDocument(
       const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
       return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
     });
-    if (lost) sayOfWorkspace({ id: "slide-steps-lost", ...stepsLostSaid(lost) });
+    if (lost) sayOfWorkspace({ id: "slide-steps-lost", ...stepsLostSaid(lost) }, undefined, doc);
   };
   sync();
   return doc.subscribe(sync);
@@ -689,7 +690,15 @@ export function EditorProvider({
   // be unique (a canvas embedded in another view may share one with
   // another), and a provider made again for the same document - its canvas
   // reloaded after it failed - finds the store as it was.
-  const store = useMemo(() => storeOf(doc), [doc]);
+  // The document and its store know the page they stand on (ui/page), for
+  // what acts for them outside React.
+  const page = usePage();
+  const store = useMemo(() => {
+    const made = storeOf(doc);
+    standsOn(doc, page);
+    standsOn(made, page);
+    return made;
+  }, [doc, page]);
   useEffect(() => connectStoreToDocument(store, doc), [store, doc]);
   return (
     <EditorStoreContext.Provider value={store}>

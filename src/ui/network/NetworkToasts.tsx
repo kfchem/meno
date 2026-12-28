@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CornerStack } from "../CornerStack";
 import { Elapsed } from "../controls/Elapsed";
 import { usePageCorner } from "../pageCorner";
+import { usePage } from "../page";
 import { formatBytes, purposeName, useNetwork } from "../../lib/net/network";
 import { useAppSettings } from "../../lib/settings/appSettings";
 import { noticeShown, useUpdate, useUpdateDownloads } from "../../lib/update";
@@ -33,7 +34,8 @@ import { taskLook, wentTo } from "./taskLook";
  */
 export default function NetworkToasts({ onOpen, front = null }: { onOpen: () => void; front?: string | null }) {
   // (what is said of a page by its workspace alone: ../features/Workspace/presenting/notInSaid)
-  useEffect(() => useNotices.setState({ front }), [front]);
+  const page = usePage();
+  useEffect(() => useNotices.on(page).setState({ front }), [page, front]);
   // (none over a talk given in the window: what it would show comes when it ends - ../presenting)
   const talk = usePresentingWindow();
   const notices = useNotices((s) => s.notices);

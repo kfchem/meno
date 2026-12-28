@@ -1,0 +1,5 @@
+plugin:event|listen {"event":"talk:told","target":{"kind":"Any"},"handler":1}
+plugin:event|emit_to {"target":{"kind":"AnyLabel","label":"main"},"event":"talk:asked","payload":{"is":"here"}}
+# told {"is":"image","talk":"t","name":"held:1","url":"data:,"}
+# closed
+plugin:event|unlisten {"event":"talk:told","eventId":1}

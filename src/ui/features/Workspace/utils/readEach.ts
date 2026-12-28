@@ -46,8 +46,9 @@ export type FileRead =
  * that record is (./drawingFiles); else a structure's file or a
  * calculation's output, read by its reader (`path`, where Open said it is) -
  * or why it could not be.
+ * `on`: the store of the workspace it is read for (./io `processFileContent`).
  */
-export async function readOne(f: File, path?: string): Promise<FileRead> {
+export async function readOne(f: File, path?: string, on?: object): Promise<FileRead> {
   const { bytes, text: head } = await startOfFile(f, MARK_REACH);
   const kind = await kindOfFile(f.name, head, bytes);
   if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return { kind: "pdf", file: f };
@@ -62,8 +63,8 @@ export async function readOne(f: File, path?: string): Promise<FileRead> {
     return drawn ? { kind: "record", name: f.name, drawn } : { kind: "failed", name: f.name, error: new Error(`${f.name} could not be read.`) };
   }
   try {
-    if (kind?.drawing) return { kind: "record", name: f.name, drawn: await drawingOfFile(f.name, kind.bytes ? new Uint8Array(await f.arrayBuffer()) : text, kind), given: true };
-    return { kind: "structure", name: f.name, result: await processFileContent(f.name, text, kind, path) };
+    if (kind?.drawing) return { kind: "record", name: f.name, drawn: await drawingOfFile(f.name, kind.bytes ? new Uint8Array(await f.arrayBuffer()) : text, kind, on), given: true };
+    return { kind: "structure", name: f.name, result: await processFileContent(f.name, text, kind, path, on) };
   } catch (error) {
     return { kind: "failed", name: f.name, error };
   }
