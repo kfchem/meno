@@ -12,6 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { writeClipboard } from "../../../lib/clipboard";
 import { useTextMenu } from "./textMenu";
+import { usePage } from "../../page";
 import { followMarkdownLink, markdownLinkHint, markdownLinkRow } from "./markdownLinks";
 import type { ColumnTextEntry } from "./columnText";
 import type { MarkdownReader } from "./markdownReader";
@@ -28,6 +29,7 @@ type Props = { entry: ColumnTextEntry; reader: MarkdownReader; value: string; na
 
 export default function MarkdownBody({ entry, reader, value, name = "Text" }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const textMenu = useTextMenu.on(usePage());
   // (anything drawn changed: the canvas asked to draw it again)
   useEffect(() => {
     reader.onChange = () => entry.redraw();
@@ -151,7 +153,7 @@ export default function MarkdownBody({ entry, reader, value, name = "Text" }: Pr
         const p = point(e);
         const link = reader.linkAt(p.x, p.y);
         const row = link ? markdownLinkRow(link, headingNamed) : null;
-        useTextMenu.getState().open(e.clientX, e.clientY, {
+        textMenu.getState().open(e.clientX, e.clientY, {
           ...(link && row ? { link: { ...row, run: () => followMarkdownLink(link, reader) } } : {}),
           selected: () => reader.selected,
           hasText: () => value.length > 0,

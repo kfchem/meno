@@ -30,7 +30,7 @@ export function pageSeenRight(canvas: Edges, cover: number): number {
  * told instead.
  */
 export function followPageEdge(tabId: string, canvas: Element, store: Pick<StoreApi<{ cover: number }>, "getState" | "subscribe">): () => void {
-  const { say, letGo } = usePageCorner.getState();
+  const { say, letGo } = usePageCorner.on(store).getState();
   const tell = () => {
     const across = window.innerWidth;
     say(tabId, cornerRight(across - pageSeenRight(canvas.getBoundingClientRect(), store.getState().cover), across));

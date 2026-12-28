@@ -653,7 +653,7 @@ function WorkspaceContent({
   // (a drag let go on this page and refused - a pair of chairs' junction that cannot be redrawn: said here, as a menu's refusal is)
   //  (only one refused since this page was shown: an older one is not said again)
   const dropSaid = useDropSaid();
-  const dropSeen = useRef(useDropSaid.getState().asked);
+  const dropSeen = useRef(dropSaid.asked);
   useEffect(() => {
     if (dropSaid.asked <= dropSeen.current) return;
     dropSeen.current = dropSaid.asked;
@@ -829,7 +829,7 @@ function WorkspaceContent({
   useEffect(() => {
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
-  const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [protonating]);
+  const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [store, protonating]);
   // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
   const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
   // (while they are being worked out and none is on the page yet: how it is ended - by an undo, which takes nothing else, or by the card let go)
@@ -838,7 +838,7 @@ function WorkspaceContent({
     landingChains.current?.();
     setAskingChains(null);
   }, []);
-  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [askingChains]);
+  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [store, askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
     async (id: number) => {
@@ -1352,11 +1352,12 @@ function WorkspaceContent({
   // (3D structures, from the menu on a text in the column: shown here, while this workspace is in front)
   useEffect(() => {
     if (!active) return;
-    useTextMenu.getState().takeStructures((structures, source) => setCoords({ structures, at: viewMiddle(), source, named: source }));
-    useTextMenu.getState().takeOutput((text, source) => void putOutput(text, source, viewMiddle()));
+    const textMenu = useTextMenu.on(store).getState();
+    textMenu.takeStructures((structures, source) => setCoords({ structures, at: viewMiddle(), source, named: source }));
+    textMenu.takeOutput((text, source) => void putOutput(text, source, viewMiddle()));
     return () => {
-      useTextMenu.getState().takeStructures(null);
-      useTextMenu.getState().takeOutput(null);
+      textMenu.takeStructures(null);
+      textMenu.takeOutput(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
@@ -2343,9 +2344,10 @@ function WorkspaceContent({
   // (the menu of words being written stands on the page as its other menus do)
   useEffect(() => {
     if (!active) return;
-    useTextMenu.getState().takePage({ anchor: menuAnchor, canvas: () => domRef.current });
-    return () => useTextMenu.getState().takePage(null);
-  }, [active, menuAnchor, domRef]);
+    const { takePage } = useTextMenu.on(store).getState();
+    takePage({ anchor: menuAnchor, canvas: () => domRef.current });
+    return () => takePage(null);
+  }, [active, store, menuAnchor, domRef]);
   // (a talk begun shuts Export's card and Render's: nothing over a talk, its keys the talk's)
   useEffect(() => {
     if (!talking) return;
