@@ -92,6 +92,7 @@ describe("a wire's ribbon", () => {
   it("is whole where it passes behind nothing: two points to each of the wire's, a pair of triangles between", () => {
     const r = wireRibbon(bent, [{ x0: 1, x1: 3, y0: 0.5, y1: 3 }]);
     expect(r).toEqual(wireRibbon(bent));
+    expect(behindNames(bent, [{ x0: 1, x1: 3, y0: 0.5, y1: 3 }, { x0: 3, x1: 5, y0: 1, y1: 2 }])).toEqual([{ x0: 3, x1: 5, y0: 1, y1: 2 }]);
     expect(r.along).toEqual([0, 0, 4, 4, 8, 8]);
     expect(r.index).toEqual([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4]);
     expect(stretches(r)).toEqual([[0, 8]]);
