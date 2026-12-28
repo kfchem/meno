@@ -1,0 +1,30 @@
+# What reaches the desktop shell
+
+A fixed set of runs (`runs.tsx`) - Meno starting and its settings changed, a
+first start, typefaces, the clipboard, Office, PDFs, the window, a workspace
+saved and exported - each done through the functions the interface calls,
+against a stand-in for the desktop shell (`shell.ts`). The stand-in writes down
+each command that reaches it, with its arguments and headers, in order. It
+stands at the one door the shell's packages share
+(`window.__TAURI_INTERNALS__`), so a call moved from one file to another, as
+calls move behind the platform (docs/ARCHITECTURE.md, *Meno in a browser
+page*), leaves the trace as it was, to the byte.
+
+```
+npx vitest run src/test/shellTrace      # compared with traces/
+npx vitest run src/test/shellTrace -u   # recorded anew
+```
+
+- `traces/` holds one file a run. A pull request that moves calls changes none
+  of them: `git diff origin/main -- src/test/shellTrace` is empty for it, the
+  runs included.
+- A run for calls that have none yet is added, and its trace recorded, in a
+  commit before the one that moves them.
+- A trace is recorded anew only by a change that means to send something else:
+  what the settings file or a workspace's file holds, or how ethane is drawn.
+- Bytes that are a short text are written out; others by their length and
+  SHA-256. The machine, the time and the chance numbers are the same each run.
+
+Not in it: what the app's window itself does at the start (`src/App.tsx`: files
+opened with Meno, updates, the menus), a file opened from a dialog, and drags
+that come through the shell.
