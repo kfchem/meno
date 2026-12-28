@@ -8,6 +8,7 @@ import { orbitalCatch, orbitalSizeSnapped, orbitalTurnStops } from "../utils/orb
 import { orbitalPageOf, wayOf, type OrbitalDrawn, type OrbitalPut } from "../utils/orbitals";
 import { turnSnapped } from "../utils/selection";
 import { JOIN_REACH } from "../utils/stroke";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -27,6 +28,7 @@ export type InHand = { ids: ReadonlySet<number>; free: boolean; dropped: boolean
  * ends. What it gives is told the pointer's moves from the first on.
  */
 export function orbitalDrag(store: EditorStore, toPage: (cx: number, cy: number) => Pt, d: OrbitalDrawn, from: Pt, grip: boolean, hand: (h: InHand, over: boolean) => void): (m: PointerEvent) => void {
+  const host = hostOf(store);
   const st = store.getState();
   const page = orbitalPageOf(st.model);
   const { orbital } = d;
@@ -136,8 +138,8 @@ export function orbitalDrag(store: EditorStore, toPage: (cx: number, cy: number)
     unguided();
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", quit, true);
-    window.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("keyup", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keyup", onKey, true);
     hand(held, true);
   };
   const onKey = (k: KeyboardEvent) => {
@@ -152,7 +154,7 @@ export function orbitalDrag(store: EditorStore, toPage: (cx: number, cy: number)
   };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", quit, true);
-  window.addEventListener("keydown", onKey, true);
-  window.addEventListener("keyup", onKey, true);
+  host.addEventListener("keydown", onKey, true);
+  host.addEventListener("keyup", onKey, true);
   return onMove;
 }

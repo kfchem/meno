@@ -10,6 +10,7 @@ import { addsToSelection, IS_MAC } from "../../../lib/doc/shortcuts";
 import { DURATION, EASE, RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 import type { PdfItem } from "./store/types";
+import { useHost } from "../../../lib/page/host";
 
 /** A page number's size and how far it is from the page's foot, and a corner's from its side, in points (src-tauri/src/pdfmake.rs). */
 const NUMBER_PT = 9;
@@ -79,6 +80,7 @@ function PageThumb({ pdf, page, height, turn = 0, children }: { pdf: PdfItem; pa
 
 /** A card's frame: where a right-click's menu was, kept on screen; closed on Escape, a press elsewhere and a turn of the wheel. */
 function Card({ label, width, height, at, onClose, children }: { label: string; width: number; height: number; at: Placed; onClose: () => void; children: ReactNode }) {
+  const host = useHost();
   const ref = useRef<HTMLDivElement>(null);
   const { leaving, held } = useLeaving();
   useEffect(() => {
@@ -92,13 +94,13 @@ function Card({ label, width, height, at, onClose, children }: { label: string; 
     const onPress = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose();
     };
-    window.addEventListener("keydown", onKey);
+    host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      host.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPress, true);
     };
-  }, [onClose, leaving]);
+  }, [onClose, leaving, host]);
   return (
     <motion.div
       ref={ref}

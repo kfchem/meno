@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useInFront } from "../../layouts/inFront";
 import { ordersRefused } from "./chem/bondOrders";
 import { faultInField } from "./quickAddSmiles";
+import { useHost } from "../../../lib/page/host";
 
 /**
  * A ligand's bond orders, which its file does not give and its shape cannot
@@ -15,6 +16,7 @@ import { faultInField } from "./quickAddSmiles";
  * nearly flat), says that first, until Done, Enter or Escape.
  */
 export default function OrdersCard({ onGive, onDone }: { onGive: (smiles: string) => Promise<string | null>; onDone: () => void }) {
+  const host = useHost();
   const [smiles, setSmiles] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,9 +37,9 @@ export default function OrdersCard({ onGive, onDone }: { onGive: (smiles: string
       e.preventDefault();
       onDone();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onDone, inFront]);
+    host.addEventListener("keydown", onKey);
+    return () => host.removeEventListener("keydown", onKey);
+  }, [onDone, inFront, host]);
   const give = async () => {
     if (!smiles.trim() || busy) return;
     setBusy(true);

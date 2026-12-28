@@ -7,6 +7,7 @@ import { samePage } from "../utils/samePage";
 import { framesAcross } from "./frameJournal";
 import { releaseHeldPresses } from "./gesture";
 import { turnsAcross } from "./turnJournal";
+import type { HearsEvents } from "../../../../lib/page/host";
 
 /**
  * The step a press on the page makes, whatever it is on: a drag goes back
@@ -33,14 +34,16 @@ type Pressed = { id: number; state: WorkspaceDocument };
 /**
  * The presses on the page watched, for `doc`. `win`: the window; `page`,
  * its document, where a press is noted and Escape heard after all that hear
- * them on the window, and before anything on the page. `quiet`: while it
+ * them on the window, and before anything on the page - on `keys`, where it
+ * is given (a host's `inner`), Escape. `quiet`: while it
  * says so - in a talk, where Escape ends the talk - Escape is let be.
  */
 export function watchPressSteps(
   doc: DocumentStore<WorkspaceDocument>,
-  { win = window, page = document, quiet = () => false, onPage = beganOnPage, release = releaseHeldPresses }: {
+  { win = window, page = document, keys = page, quiet = () => false, onPage = beganOnPage, release = releaseHeldPresses }: {
     win?: EventTarget;
     page?: EventTarget;
+    keys?: HearsEvents;
     quiet?: () => boolean;
     onPage?: (target: EventTarget | null) => boolean;
     release?: () => void;
@@ -91,14 +94,14 @@ export function watchPressSteps(
     e.stopPropagation();
   };
   page.addEventListener("pointerdown", onDown, { capture: true });
-  page.addEventListener("keydown", onKey, { capture: true });
+  keys.addEventListener("keydown", onKey, { capture: true });
   win.addEventListener("pointerup", onEnd, { capture: true });
   win.addEventListener("pointercancel", onEnd, { capture: true });
   return {
     letGo,
     off: () => {
       page.removeEventListener("pointerdown", onDown, { capture: true });
-      page.removeEventListener("keydown", onKey, { capture: true });
+      keys.removeEventListener("keydown", onKey, { capture: true });
       win.removeEventListener("pointerup", onEnd, { capture: true });
       win.removeEventListener("pointercancel", onEnd, { capture: true });
     },

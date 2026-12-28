@@ -4,6 +4,7 @@ import { takesSaid } from "../../controls/number";
 import Takes from "../../controls/Takes";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
+import { useHost } from "../../../lib/page/host";
 
 /**
  * A card of corners where a right-click's menu was, for a rectangle
@@ -36,6 +37,7 @@ export default function CornersCard({
   within: { width: number; height: number };
   onClose: () => void;
 }) {
+  const host = useHost();
   const ref = useRef<HTMLDivElement>(null);
   // (going, it does nothing more as it fades - theme/leaving)
   const { leaving, held } = useLeaving();
@@ -51,15 +53,15 @@ export default function CornersCard({
     const onPress = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose();
     };
-    window.addEventListener("keydown", onKey);
+    host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("wheel", onClose, true);
+    host.addEventListener("wheel", onClose, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      host.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("wheel", onClose, true);
+      host.removeEventListener("wheel", onClose, true);
     };
-  }, [onClose, leaving]);
+  }, [onClose, leaving, host]);
   const give = (pt: number) => {
     onCorners(pt);
     onClose();
