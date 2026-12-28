@@ -11,8 +11,6 @@
     "src/lib/doc/unsavedWork.ts": 1,
     "src/lib/jobs.ts": 1,
     "src/lib/log.ts": 1,
-    "src/lib/net/components.ts": 1,
-    "src/lib/net/network.ts": 2,
     "src/lib/openedFiles.ts": 2,
     "src/lib/plugins/awake.ts": 1,
     "src/lib/plugins/firstSetUp.ts": 1,

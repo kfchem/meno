@@ -131,6 +131,14 @@ which conversation, what it may do there and what the person is told are
 `conversation/outside.ts`'s and the back end's (CONVERSATIONS.md, *The outside
 entrance, as built*).
 
+The network (`network`, asked by `lib/net`): the app's record of it, read as
+Meno starts and kept up with, offline mode, a purpose's leave given and
+withdrawn, and the components fetched from the wwPDB's dictionary. The app's
+alone, and null in a page: nothing is asked there, and a component is not looked
+up, which is said. Whether a purpose may use the network is asked of the chemist
+on the page, before anything is asked of the app (`lib/net/network.ts`
+`askToConnect`), and the app lets nothing through that was not allowed.
+
 The clipboard (`clipboard`) and what is dragged in from other programs
 (`drops`), both asked for by `lib/clipboard` and `lib/drop` in Meno's own
 terms, `ClipItem` and `Flavor`: in the app the system's clipboard and the
@@ -2317,10 +2325,10 @@ closing quits Meno once they have been asked to stop.
 | `drop_catch`, `drop_release`, `drop_takes` | `lib/platform/app/drops.ts` | Windows: a drag from another program, not of files, over a part of the page that takes such drags, taken from the webview by a window of Meno's laid over it (`native-drag` tells the page where it is); that window taken away once the page can read the drag; whether the page takes it where it now is. `drop_catch` says whether this platform does so - a Mac's page reads drags as they are. |
 | `ole_started_for_office`, `ole_in_use` | `lib/platform/app/office.ts` | Windows: whether Windows started this Meno for Office, and whether Office still holds any of its structures (`ole.rs`); elsewhere, no. |
 | `ole_take_pending`, `ole_update`, `ole_close` | `lib/platform/app/office.ts` | Windows: the structures Office has asked to have opened since the page last looked; one drawn afresh, given back to its document; one done with, its tab closed. |
-| `net_state` | `lib/net/network.ts` | Offline or not, what is allowed, tasks under way, recent connections. |
-| `net_set_offline`, `net_grant`, `net_revoke` | `lib/net/network.ts` | Offline mode; a purpose's leave to use the network, given or withdrawn. |
-| `net_note_blocked` | `lib/net/network.ts` | Records a connection the window was kept from making. |
-| `ccd_components` | `lib/net/components.ts` | Chemical components by id: those kept, and - asked to - the rest fetched from the wwPDB under the purpose `ccd` and kept, else listed as missing (`ccd.rs`). |
+| `net_state` | `lib/platform/app/network.ts` | Offline or not, what is allowed, tasks under way, recent connections. |
+| `net_set_offline`, `net_grant`, `net_revoke` | `lib/platform/app/network.ts` | Offline mode; a purpose's leave to use the network, given or withdrawn. |
+| `net_note_blocked` | `lib/platform/app/network.ts` | Records a connection the window was kept from making. |
+| `ccd_components` | `lib/platform/app/network.ts` | Chemical components by id: those kept, and - asked to - the rest fetched from the wwPDB under the purpose `ccd` and kept, else listed as missing (`ccd.rs`). |
 | `present_window` | `lib/platform/app/window.ts` | The window made to cover its screen for a talk, or back; whether that changed it, how far down from the top a slide keeps clear of, and whether the presenter has a view on another screen (`present.rs`). |
 | `present_swap` | `lib/platform/app/window.ts` | The talk's window and the presenter's view each put on the other's screen, and so again the next time these screens are there (`present.rs`, `screens.rs`). |
 | `opened_files` | `lib/openedFiles.ts` | The workspace files opened from outside Meno that the page has not taken yet, taken (`opened.rs`; `opened-files` as one comes). |

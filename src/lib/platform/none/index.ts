@@ -33,7 +33,7 @@ export const none: Platform = {
   // (conversation/outside)
   entrance: null,
   // (lib/net)
-  network: NOT_YET,
+  network: null,
   // (lib/update)
   update: NOT_YET,
 };

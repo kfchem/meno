@@ -20,6 +20,7 @@ import type { FigureDrawn } from "../figure/drawn";
 import type { Appended, FileNow } from "../io/writeDocument";
 import type { OfficeStructure } from "../ole";
 import type { Back } from "../pageBack";
+import type { NetConnection, NetTask } from "../net/network";
 import type { MakePlan } from "../pdf/make";
 import type { Printing } from "../pdf/print";
 import type { HeldPdf, PdfLink } from "../pdf/reader";
@@ -253,6 +254,32 @@ export type Entrance = {
 /** Null where no program outside Meno can reach it. */
 export type EntrancePart = Entrance | null;
 
+// ---- The network: what goes out of Meno, and whether it may (lib/net)
+
+/** What the shell knows as Meno starts: offline or not, the purposes allowed, the tasks under way, the recent connections. */
+export type NetworkRecord = { offline: boolean; granted: string[]; tasks: NetTask[]; connections: NetConnection[] };
+/** Components of the wwPDB's dictionary, each its file's text by its name; those it has none of; and those not kept here, not asked of it. */
+export type ComponentsFound = { found: Record<string, string>; absent: string[]; missing: string[] };
+
+/** The shell lets connections through or not and keeps the record; whether a purpose may is asked of the person before, on the page (lib/net/network). */
+export type Network = {
+  record(): Promise<NetworkRecord>;
+  /** Told of each task and each connection as it begins, changes and ends, from when this is answered until what it gives is called. */
+  watch(onTask: (task: NetTask) => void, onConnection: (connection: NetConnection) => void): Promise<() => void>;
+  /** A connection the page was kept from, put on the record. */
+  noteBlocked(host: string, reason: string): Promise<void>;
+  setOffline(offline: boolean): Promise<void>;
+  /** A purpose the person allowed; and one allowed no more. */
+  grant(purpose: string): Promise<void>;
+  revoke(purpose: string): Promise<void>;
+  /** The components of these names kept on this computer: nothing fetched. */
+  componentsKept(ids: string[]): Promise<ComponentsFound>;
+  /** These fetched, from `hosts` alone, and kept: refused where the person has not allowed it. */
+  fetchComponents(ids: string[], hosts: readonly string[]): Promise<ComponentsFound>;
+};
+/** Null where Meno has no network of its own to answer for. */
+export type NetworkPart = Network | null;
+
 // ---- Meno's log
 
 export type Log = { say(level: "error" | "warn", text: string): void };
@@ -264,8 +291,6 @@ export type LogPart = NotYet<Log>;
 export type PluginsPart = NotYet<object | null>;
 /** Jobs of a workflow's steps: each known by its id, its state asked of the shell, its files reached through it. */
 export type JobsPart = NotYet<object | null>;
-/** The network's record, consent and offline mode. */
-export type NetworkPart = NotYet<object | null>;
 /** Meno kept up to date. */
 export type UpdatePart = NotYet<object | null>;
 

@@ -40,8 +40,8 @@ export const page = (): Platform => ({
   jobs: NOT_YET,
   // (conversation/outside: a program outside Meno reaches no page of a browser's)
   entrance: null,
-  // (lib/net)
-  network: NOT_YET,
+  // (lib/net: a page fetches nothing for Meno, and asks for no leave to)
+  network: null,
   // (lib/update)
   update: NOT_YET,
 });

@@ -6,8 +6,6 @@
     "src/lib/defaultApps.ts": 3,
     "src/lib/jobs.ts": 2,
     "src/lib/log.ts": 2,
-    "src/lib/net/components.ts": 2,
-    "src/lib/net/network.ts": 6,
     "src/lib/update.ts": 3,
     "src/main.tsx": 2,
     "src/ui/features/SettingsPanel/JobSettings.tsx": 4,
