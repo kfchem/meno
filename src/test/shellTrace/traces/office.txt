@@ -1,0 +1,15 @@
+ole_started_for_office {}
+ole_in_use {}
+plugin:event|listen {"event":"ole-open","target":{"kind":"Any"},"handler":1}
+plugin:event|listen {"event":"ole-close","target":{"kind":"Any"},"handler":2}
+plugin:event|listen {"event":"ole-idle","target":{"kind":"Any"},"handler":3}
+# asked to open one
+ole_take_pending {}
+# a structure sent back, and let go
+ole_update {"id":7,"record":"record","emf":"AQAAAA=="}
+ole_close {"id":7}
+# done with 7
+# none held any more
+plugin:event|unlisten {"event":"ole-open","eventId":1}
+plugin:event|unlisten {"event":"ole-close","eventId":2}
+plugin:event|unlisten {"event":"ole-idle","eventId":3}

@@ -1,0 +1,5 @@
+# the computer's typefaces listed, twice
+font_families {}
+# one asked for, and its bold
+font_file {"family":"Georgia"}
+font_file {"family":"Georgia","bold":true,"italic":false}
