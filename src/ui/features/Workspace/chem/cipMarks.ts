@@ -16,7 +16,7 @@ import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perce
 import type { IdentityInput } from "../../../../lib/chem/identity";
 import { protonatedAmineHeld } from "../../../../lib/chem/lonePairCentres";
 import type { Model } from "../store/types";
-import { endpointsHeld } from "../document";
+import { endpointsHeld } from "./endpointsHeld";
 import { boundAt, faceOnSystems } from "../../../../lib/chem/perception/faceOn";
 import { readAs, undrawnHydrogens } from "./drawing";
 import { linesToMiddles } from "./etaLines";
