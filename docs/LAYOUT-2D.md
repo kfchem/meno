@@ -2829,12 +2829,16 @@ O-O-N=O, and the atom says it may be a nitrate (written on that side, a
 nitrate is O2NO). A file's alias is a name, not its display,
 and is read as written on either side. An atom written with what it
 carries - CHPh, CMe2, NBoc, SO2 - between bonds on both sides of it, whose
-row would lie over a bond of the atoms beside it, is drawn in two lines, as
-a CH2's H are (IUPAC GR-2.1.7): the symbol on its atom, the rest under it
-in a valley and over it at a peak (`lib/chem/layout2d` `offTheBonds`),
-measured by the letters of the style it is drawn in. Its atom and its bonds
-stay where they are, and a row that lies on none stays a row, as NMe does
-in a chain and NBoc at a ring's foot. The layout reckons the row where it
+row would lie over a bond of the atoms beside it, or as near to one as a
+charge is kept from it, is drawn in two lines, as a CH2's H are (IUPAC
+GR-2.1.7): the symbol on its atom, the rest under it in a valley and over
+it at a peak - on the other side where only that one is clear, as over a
+bond that rises steeply to the right the rest would run along it
+(`lib/chem/layout2d` `offTheBonds`) -, measured by the letters of the style
+it is drawn in. Its atom and its bonds stay where they are, and a row that
+lies on none stays a row, as CO does in a chain and NBoc at a ring's foot;
+so NMe in a chain is a row in Meno's own style and two lines in the ACS's,
+whose letters are wider. The layout reckons the row where it
 lays such a label; Clean-up draws most of them out. A piece of a chain,
 OCH2O or CONH, is always a row: its last atom has the bond at the row's
 end, so that only its two neighbours moved apart, or the piece drawn out,
