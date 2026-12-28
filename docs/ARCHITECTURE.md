@@ -36,6 +36,31 @@ does not. Two checks keep it so:
   a browser without a window, draws, edits, undoes and writes an SVG; any error
   in the console fails it. The repository's checks run it on Linux and Windows.
 
+### One page's own state
+
+A page of Meno (`ui/page.ts` `Page`) is what shows one corner, one menu for
+words, one set of notices. The app's window is one page, every tab in it. An
+element in a site's page is one of its own, so two of them side by side share
+nothing a person sees.
+
+- A store that belongs to a page is made by `perPage`, not by zustand's
+  `create`, and the page keeps it: made the first time that page asks for it,
+  gone with the page. So far `useNotices`, `usePageCorner`, `useTextMenu`,
+  `useProtonationMark` and `useDropSaid`. Timers and what else such a store
+  keeps to itself are made inside it, never as its module loads.
+- In React the hook gives the store of the page round it (`PageContext`; with
+  none, the app's window). Outside React the page is reached from what the code
+  acts for: `useNotices.on(doc)`, of a workspace's document or its store.
+  `EditorProvider` puts both on the page it is drawn in (`standsOn`). No
+  variable holds "the page now": two pages would fight over it.
+- `useNotices.getState()`, with no page named, is the app's window's, and is
+  for the window's own parts: `App.tsx`, `ui/network`, a file being opened in
+  a tab. In a page's own files it is a fault that `ui/page.test.ts` finds, as
+  is a `sayOfWorkspace` that names no page.
+- What is the app's stays one for all: settings, plugins, the network, updates;
+  whether a talk has the screen (`usePresentingWindow`); and what is known of
+  a file by its contents (`useLocked`, `useNotHad`, `useReadings`).
+
 ## Directory map
 
 ```

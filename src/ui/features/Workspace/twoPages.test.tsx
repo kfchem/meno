@@ -3,35 +3,41 @@
  * for words, the atoms its card points at and what was refused on it are not the other's, nor the app's window's.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NOTICE_MS, useNotices } from "../../notices";
 import { CORNER_GAP, usePageCorner } from "../../pageCorner";
+import { usePresentingWindow } from "../../presenting";
 import { Page, PageContext, pageOf, perPage, usePage } from "../../page";
 import { useTextMenu, type TextMenuTarget } from "../TextEditor/textMenu";
 import { useProtonationMark } from "./chem/protonate";
 import { mountedOn } from "./components/pageMounted.fixture";
 import { createWorkspaceDocument } from "./document";
 import { followPageEdge } from "./followPageEdge";
-import { documentOf, EditorProvider, storeOf } from "./store";
+import { sayNotIn } from "./presenting/notInSaid";
+import { connectStoreToDocument, documentOf, EditorProvider, storeOf } from "./store";
 import { sayDropRefused, useDropSaid } from "./utils/dropSaid";
 
 /** What each part drawn read last, by who it is. */
-let read: Record<string, { corner: number; menu: number | null; mark: number | null; refused: string }>;
+let read: Record<string, { corner: number; menu: number | null; mark: number | null; refused: string; said: string[] }>;
 function Reads({ who }: { who: string }) {
   read[who] = {
     corner: usePageCorner((s) => s.right),
     menu: useTextMenu((s) => s.at?.x ?? null),
     mark: useProtonationMark((s) => s.marked?.id ?? null),
     refused: useDropSaid().said,
+    said: useNotices((s) => s.notices).map((n) => n.title),
   };
   return null;
 }
-const NOTHING = { corner: CORNER_GAP, menu: null, mark: null, refused: "" };
+const NOTHING = { corner: CORNER_GAP, menu: null, mark: null, refused: "", said: [] as string[] };
 
 /** Two pages, a workspace on each - both of the same tab's name, as two elements know nothing of each other - beside the window's own. */
 async function twoPages() {
   read = {};
   const made = [0, 1].map(() => {
     const doc = createWorkspaceDocument();
-    return { page: new Page(), doc, store: storeOf(doc) };
+    const store = storeOf(doc);
+    connectStoreToDocument(store, doc);
+    return { page: new Page(), doc, store };
   });
   const mounted = await mountedOn(() => (
     <>
@@ -50,8 +56,18 @@ async function twoPages() {
   return { ...mounted, one: made[0], two: made[1] };
 }
 
+/** Types a label that is refused on an atom of its own in a workspace: said of it (store/slices/uiSlice). */
+function refusedLabel(store: ReturnType<typeof storeOf>) {
+  const st = store.getState();
+  const id = st.addAtom(0, 0, "C");
+  st.beginLabelEdit(id, "");
+  st.setLabelEditValue("CrO5");
+  st.commitLabelEdit("CrO5");
+}
+
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
+  usePresentingWindow.setState({ on: false });
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -68,17 +84,65 @@ describe("two pages in one window", () => {
       useProtonationMark.on(store).getState().mark({ id: 5, atoms: [1] });
       sayDropRefused(store, "Refused.");
     });
-    expect(read).toEqual({ window: NOTHING, "page 1": { corner: 292, menu: 7, mark: 5, refused: "Refused." }, "page 2": NOTHING });
+    expect(read).toEqual({ window: NOTHING, "page 1": { corner: 292, menu: 7, mark: 5, refused: "Refused.", said: [] }, "page 2": NOTHING });
     // (and the other's put nothing of the first's away)
     await p.does(() => {
       useTextMenu.on(p.two.doc).getState().open(9, 9, {} as TextMenuTarget);
       sayDropRefused(p.two.store, "Not here.");
       useTextMenu.on(store).getState().close();
     });
-    expect(read["page 1"]).toEqual({ corner: 292, menu: null, mark: 5, refused: "Refused." });
+    expect(read["page 1"]).toEqual({ corner: 292, menu: null, mark: 5, refused: "Refused.", said: [] });
     expect(read["page 2"]).toEqual({ ...NOTHING, menu: 9, refused: "Not here." });
     await p.does(() => letGo());
     expect(read["page 1"].corner).toBe(CORNER_GAP);
+    await p.unmount();
+  });
+
+  it("each say what is said of their own workspace, for its own while", async () => {
+    const p = await twoPages();
+    const said = () => [read.window.said, read["page 1"].said, read["page 2"].said];
+    await p.does(() => refusedLabel(p.one.store));
+    expect(said()).toEqual([[], ["Not read"], []]);
+    // (the same said on the other a while later: neither in the first's place, nor its while the first's)
+    await p.does(() => vi.advanceTimersByTime(NOTICE_MS / 2));
+    await p.does(() => refusedLabel(p.two.store));
+    expect(said()).toEqual([[], ["Not read"], ["Not read"]]);
+    await p.does(() => vi.advanceTimersByTime(NOTICE_MS / 2));
+    expect(said()).toEqual([[], [], ["Not read"]]);
+    await p.does(() => vi.advanceTimersByTime(NOTICE_MS / 2));
+    expect(said()).toEqual([[], [], []]);
+    await p.unmount();
+  });
+
+  it("each look after what stays till it is mended, though both say it by one name", async () => {
+    const p = await twoPages();
+    const said = () => [read["page 1"].said, read["page 2"].said];
+    await p.does(() => {
+      for (const { store } of [p.one, p.two]) {
+        store.getState().addAtom(0, 0, "N");
+        sayNotIn("Not in the print", "An atom.", { stays: true, on: store, while: { store, there: (st) => st.model.atoms.length > 0 } });
+      }
+    });
+    expect(said()).toEqual([["Not in the print"], ["Not in the print"]]);
+    // (mended on the first alone, then on the other)
+    await p.does(() => p.one.doc.undo());
+    expect(said()).toEqual([[], ["Not in the print"]]);
+    await p.does(() => p.two.doc.undo());
+    expect(said()).toEqual([[], []]);
+    await p.unmount();
+  });
+
+  it("each hold what they would say while a talk has the window, and say their own once it ends", async () => {
+    const p = await twoPages();
+    const said = () => [read.window.said, read["page 1"].said, read["page 2"].said];
+    await p.does(() => {
+      usePresentingWindow.setState({ on: true });
+      refusedLabel(p.one.store);
+      sayNotIn("Not in the SVG", "A text on the page.", { on: p.two.store });
+    });
+    expect(said()).toEqual([[], [], []]);
+    await p.does(() => usePresentingWindow.setState({ on: false }));
+    expect(said()).toEqual([[], ["Not read"], ["Not in the SVG"]]);
     await p.unmount();
   });
 

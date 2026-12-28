@@ -471,7 +471,7 @@ export const createModelSlice = (
     const one = oneAtomOrBond(get());
     const turning = one == null ? taken : fragmentOf(model, one);
     const heldBy = turnOverIn(doc, { ...get(), sel: { atoms: turning, bonds: one == null ? sel.bonds : new Set(model.bonds.filter((b) => turning.has(b.a)).map((b) => b.id)) } }, turning, axis);
-    if (heldBy.length) sayOfWorkspace(notMade(heldBy, "turned over"));
+    if (heldBy.length) sayOfWorkspace(notMade(heldBy, "turned over"), undefined, doc);
   },
 
   turnOver: (atoms: ReadonlySet<number>, axis: "vertical" | "horizontal") => {
@@ -604,7 +604,7 @@ export const createModelSlice = (
     const atom = done ? undefined : model.atoms.find((a) => a.id === id);
     if (!atom || (atom.x === x && atom.y === y)) return;
     const heldBy = heldFrom(model, ops.placeAtoms(doc.getState(), [{ id, x, y }, ...(along ?? [])]).model);
-    if (heldBy.length) sayOfWorkspace(notMade(heldBy, "moved there"));
+    if (heldBy.length) sayOfWorkspace(notMade(heldBy, "moved there"), undefined, doc);
   },
 
   setAtomNumbers: (of: Parameters<typeof ops.setAtomNumbers>[1], show: boolean, drawn: readonly number[] = []) => {
@@ -1320,7 +1320,7 @@ export const createModelSlice = (
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);
     if (!pasted) return;
     cutHere.forEach((was, i) => was && (was.now = startSlide + i));
-    if (without) sayOfWorkspace({ id: "slide-steps-lost", ...stepsNotPastedSaid(without) });
+    if (without) sayOfWorkspace({ id: "slide-steps-lost", ...stepsNotPastedSaid(without) }, undefined, doc);
     // (a label cut from one of its two bonds - CHOH, NMe - said, as it is where that bond is deleted: chem/keptAsWords)
     const cut = next.atoms.length ? cutShort(doc.getState().model, idOf.values()) : null;
     if (cut) sayWords(doc, cut.atom, cut.as, wordsSaid(cut.label, cut.as));

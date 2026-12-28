@@ -401,7 +401,7 @@ export function connectStoreToDocument(
       const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
       return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
     });
-    if (lost) sayOfWorkspace({ id: "slide-steps-lost", ...stepsLostSaid(lost) });
+    if (lost) sayOfWorkspace({ id: "slide-steps-lost", ...stepsLostSaid(lost) }, undefined, doc);
   };
   sync();
   return doc.subscribe(sync);

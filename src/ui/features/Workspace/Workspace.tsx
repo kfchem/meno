@@ -616,7 +616,7 @@ function WorkspaceContent({
       await compoundsAsked(store.getState(), of);
       store.getState().numberCompounds(of, from);
       const said = notNumberedInScheme(store.getState(), of);
-      if (said) sayOfWorkspace({ id: "number-compounds", title: "Number compounds", text: said }, tabId);
+      if (said) sayOfWorkspace({ id: "number-compounds", title: "Number compounds", text: said }, tabId, store);
     },
     [store, tabId],
   );
@@ -1058,10 +1058,10 @@ function WorkspaceContent({
         return;
       }
       setChemError(null);
-      if (bare.length) sayOfWorkspace({ id: "bare-3d", title: "3D structure", text: bareWords(bare, true) }, tabId);
+      if (bare.length) sayOfWorkspace({ id: "bare-3d", title: "3D structure", text: bareWords(bare, true) }, tabId, store);
       // (a projection drawn as a conformation: its configuration is taken, the conformation is not - the maintainer's ruling)
       // (not Meno's own chair of a sugar, in the chair it draws: a standard drawing, no conformation chosen)
-      if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) sayOfWorkspace({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." }, tabId);
+      if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) sayOfWorkspace({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." }, tabId, store);
       try {
         // (the plugin for stereoisomers asked only of a drawing that leaves a configuration open: chem/asked3d)
         const chem = stereoAsked();
@@ -3083,7 +3083,7 @@ function WorkspaceContent({
               ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)
-                      .then((said) => said && sayOfWorkspace({ id: `show-files:${s.id}`, title: "Some files were not written out", text: said }, tabId))
+                      .then((said) => said && sayOfWorkspace({ id: `show-files:${s.id}`, title: "Some files were not written out", text: said }, tabId, store))
                       .catch(() => {}) } : {}),
               // (a step a plugin does runs jobs, whose files the workspace's file keeps: workflow/keptJobs)
               ...(byOf(s) !== MENO.id ? { keepRaw: { kept: s.keepRaw !== false, set: (keep: boolean) => st.keepRawOutputs(s.id, keep) } } : {}),
@@ -3104,7 +3104,7 @@ function WorkspaceContent({
             return () => {
               const made = store.getState().repeatSteps(chosen);
               // (one that cannot be made round them: why, said where the page's notices are)
-              if (made && typeof made === "object") sayOfWorkspace({ id: "repeat-steps", title: "Repeat these steps", text: made.why }, tabId);
+              if (made && typeof made === "object") sayOfWorkspace({ id: "repeat-steps", title: "Repeat these steps", text: made.why }, tabId, store);
             };
           })()}
           onSaveProcedure={(menu.kind === "step" || menu.kind === "set") && menu.id != null ? () => {
