@@ -1,14 +1,9 @@
 import { writeMolfile, type WriterModel } from "../chem/molWriter";
-import { labelRead, standingBeside } from "../chem/abbreviationPlace";
-import { ELEMENTS } from "../chem/elements";
+import { labelRead, standingBeside } from "../chem/labelRead";
+import { isElementSymbol } from "../chem/elements";
 import { groupSymbols } from "../chem/symbolOnBonds";
 
-const SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
-
-/** Whether a label is an element's symbol, as written: C, Cl - not cl, Me or R. */
-export function isElementSymbol(label: string): boolean {
-  return SYMBOLS.has(label);
-}
+export { isElementSymbol };
 
 /**
  * The structure as a plugin is asked about it: a V3000 MOL block, with every

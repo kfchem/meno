@@ -1,7 +1,7 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { chargeText } from "../../../../lib/chem/molecule";
-import { chargesWritten } from "../../../../lib/chem/molWriter";
+import { chargesWritten } from "../../../../lib/chem/writtenOut";
 import { chargeSaid } from "../../../../lib/chem/shapeWords";
 import { isRepeated } from "../../../../lib/chem/repeatCount";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib/chem/style";

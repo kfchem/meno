@@ -6,7 +6,7 @@
  * held as one opened is, and put on the page beside them
  * (src-tauri/src/pdfmake.rs).
  */
-import { invoke } from "@tauri-apps/api/core";
+import { pdfHost } from "./host";
 import type { HeldPdf } from "./reader";
 
 /** A page taken: which, of which PDF, and how far it is turned on, clockwise, in degrees. */
@@ -19,7 +19,7 @@ export type PageNumbers = { prefix: "" | "S"; start: number; at: "left" | "centr
 export type MakePlan = { pages: PageTake[]; numbers?: PageNumbers };
 
 /** The PDF a plan makes, held. */
-export const makePdf = (plan: MakePlan) => invoke<HeldPdf>("pdf_make", { plan });
+export const makePdf = async (plan: MakePlan): Promise<HeldPdf> => pdfHost().make(plan);
 
 /** A page's number as it is written: "7", or "S7". */
 export const numberText = (n: PageNumbers, index: number) => `${n.prefix}${n.start + index}`;

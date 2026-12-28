@@ -16,6 +16,7 @@
  * `NotYet` off, and fits the type to them.
  */
 import type { ClipItem, Flavor } from "../clipboard";
+import type { FigureDrawn } from "../figure/drawn";
 import type { OfficeStructure } from "../ole";
 import type { MakePlan } from "../pdf/make";
 import type { Printing } from "../pdf/print";
@@ -52,47 +53,85 @@ export type TypefacesPart = Typefaces | null;
 // ---- The clipboard, and what is dragged in (lib/clipboard, lib/drop)
 
 export type Clipboard = {
+  /** `items` put there, in place of whatever was. */
   write(items: ClipItem[]): Promise<void>;
+  /** The first of `flavors` it holds. */
   read(flavors: Flavor[]): Promise<ClipItem | null>;
   /** The kinds a copy may put there; null: every kind. */
   takes(): Promise<Flavor[] | null>;
-  files(): Promise<File[]>;
+  /** The files on it, copied from a folder, each read; not there where it never holds any. */
+  files?(): Promise<File[]>;
 };
-export type ClipboardPart = NotYet<Clipboard>;
+export type ClipboardPart = Clipboard;
 
 export type Drops = {
+  /** The first of `flavors` in what was just dropped. */
   read(flavors: Flavor[]): Promise<ClipItem | null>;
   /** The workspace files on the clipboard or in the drop, opened by their paths: how many. */
   openWorkspaces(from: "clipboard" | "drag"): Promise<number>;
+  /** A drag the page cannot read, over this part of it (in the page's coordinates), caught by the shell, which tells from then on where it goes (`onCaught`): whether this shell does so. */
+  catchOver(part: { x: number; y: number; width: number; height: number }): Promise<boolean>;
+  /** Whether the page takes the caught drag where it is now. */
+  taken(takes: boolean): Promise<void>;
+  /** The caught drag let go: the page has it after all. */
+  letGo(): Promise<void>;
+  /** `heard` told where the caught drag goes; the function given back stops it. */
+  onCaught(heard: (drag: CaughtDrag) => void): () => void;
 };
-export type DropsPart = NotYet<Drops | null>;
+/** A drag the shell caught: what it does, and where, in the page's coordinates. */
+export type CaughtDrag = { phase: "enter" | "over" | "drop" | "leave" | "gone"; x: number; y: number };
+/** Null where nothing comes but by the page's own drag events. */
+export type DropsPart = Drops | null;
 
 // ---- Structures in Office documents (lib/ole)
 
 export type Office = {
+  /** Whether Meno was started for a document. */
   startedFor(): Promise<boolean>;
+  /** Whether a document still holds any of this Meno's structures. */
   inUse(): Promise<boolean>;
+  /** The structures asked for since the last look. */
   take(): Promise<OfficeStructure[]>;
+  /** Told as one is asked for, as a document is done with one, and as none is held any more; the function given back stops it. */
   watch(onOpen: () => void, onClose: (id: number) => void, onIdle: () => void): () => void;
+  /** A structure drawn afresh, given to its document: its record and its picture. */
   send(id: number, record: string, emf: Uint8Array): Promise<void>;
   letGo(id: number): Promise<void>;
 };
-export type OfficePart = NotYet<Office | null>;
+/** Null where no document hands Meno one. */
+export type OfficePart = Office | null;
 
 // ---- PDFs (lib/pdf)
 
 export type Pdf = {
+  /** A PDF the person chose, or its bytes, held: known from then on by its SHA-256. */
   hold(file: Target): Promise<HeldPdf>;
   holdBytes(bytes: Uint8Array): Promise<HeldPdf>;
+  /** One locked with a password, opened with it; a wrong one refused in words. */
   unlock(sha256: string, password: string): Promise<HeldPdf>;
   bytes(sha256: string): Promise<ArrayBuffer>;
+  /** A part of a page drawn: 16 bytes of what it is, then its picture (lib/pdf/reader reads them). */
+  draw(part: DrawnPiece): Promise<ArrayBuffer>;
+  /** A page's letters, 24 bytes each (lib/pdf/text). */
   text(sha256: string, page: number): Promise<ArrayBuffer>;
+  /** What a page is made of, 20 bytes a thing (lib/pdf/figures). */
   objects(sha256: string, page: number): Promise<ArrayBuffer>;
+  /** What is drawn in a box of a page; `figureBytes`: the same as the bytes of its JSON, for a worker to read. */
+  figure(sha256: string, page: number, box: PageBox): Promise<FigureDrawn>;
+  figureBytes(sha256: string, page: number, box: PageBox): Promise<ArrayBuffer>;
   links(sha256: string, page: number): Promise<PdfLink[]>;
   make(plan: MakePlan): Promise<HeldPdf>;
+  /** What its author allows of printing it. */
   printing(sha256: string): Promise<Printing>;
+  /** The window asked to print what it shows, its dialog opening on `paper`: wide and high, in points. */
+  printWindow(paper?: readonly [number, number]): Promise<void>;
 };
-export type PdfPart = NotYet<Pdf | null>;
+/** Left, top, right, bottom, in points from a page's top left. */
+export type PageBox = readonly [number, number, number, number];
+/** A part of a page to be drawn, in pixels at `scale` pixels a point; `w` and `h` null: all of it. */
+export type DrawnPiece = { sha256: string; page: number; scale: number; x: number; y: number; w: number | null; h: number | null };
+/** Null where there is no reader of PDFs. */
+export type PdfPart = Pdf | null;
 
 // ---- The window, or the part of a page, Meno is in (ui/presenting, pageGl/windowSeen)
 
@@ -145,11 +184,13 @@ export type FilesPart = NotYet<Files | null>;
 // ---- Something opened outside Meno
 
 export type Open = {
+  /** A web page or a mail. */
   link(href: string): Promise<void>;
-  /** The folder a file is in, shown; not there where there are none to show. */
+  /** The folder a file is in, shown; not there where there are none to show. (Its calls are still made straight to the shell.) */
   folderOf?(file: Target): Promise<void>;
 };
-export type OpenPart = NotYet<Open>;
+/** Null where nothing can be opened. */
+export type OpenPart = Open | null;
 
 // ---- Meno's log
 

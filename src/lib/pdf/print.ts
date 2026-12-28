@@ -11,7 +11,7 @@
  * an SVG the paper's size (`showPageToPrinter`), printed the same way, the
  * dialog opening on that paper.
  */
-import { invoke } from "@tauri-apps/api/core";
+import { pdfHost } from "./host";
 import { boxPicture } from "./reader";
 
 /** What an author allows of printing a PDF: any quality, only a low one, or none (src-tauri/src/pdf.rs `printing_of`). */
@@ -31,7 +31,7 @@ export const NOT_ALLOWED = "Its author does not allow printing";
 export const printTip = (printing: Printing | undefined, key: string): string => (printing === "no" ? `${NOT_ALLOWED}.` : `Print… (${key})`);
 
 /** What the PDF's author allows of printing it. */
-export const printingOf = (sha256: string) => invoke<Printing>("pdf_printing", { sha: sha256 });
+export const printingOf = async (sha256: string): Promise<Printing> => pdfHost().printing(sha256);
 
 /** What each PDF held was found to allow, once asked: what the menu and the column show before anyone presses Print. */
 const known = new Map<string, Printing>();
@@ -178,7 +178,7 @@ export async function printed(sha256: string, pages: readonly (readonly [number,
  * The window asked to print what it shows: its own print dialog, as WebKit's `window.print()` shows none in the app
  * (src-tauri/src/pdf.rs `pdf_print_window`) - with a `paper`, its width and height in points, opening on that paper.
  */
-export const askWindowToPrint = (paper?: PageSize) => (paper ? invoke<void>("pdf_print_window", { paper: [paper[0], paper[1]] }) : invoke<void>("pdf_print_window"));
+export const askWindowToPrint = async (paper?: PageSize): Promise<void> => pdfHost("Printing is done in the app.").printWindow(paper && [paper[0], paper[1]]);
 
 /** Takes the print document away, and lets go of its pictures: the one on the window, if there is one. */
 let retire: (() => void) | null = null;

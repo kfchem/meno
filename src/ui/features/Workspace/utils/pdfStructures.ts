@@ -5,9 +5,10 @@
  * all of its page outside it beside it (./pageStructures) - and kept, so
  * that each later point is found at once.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Box } from "../../../../lib/figure/drawn";
 import { whenCalm } from "../../../../lib/core/calm";
+import { platform } from "../../../../lib/platform";
+import { pdfHost } from "../../../../lib/pdf/host";
 import { figuresHad, figuresOn, objectsHad, shapesAcross } from "../../../../lib/pdf/figures";
 import type { PdfStructurePick } from "../store/types";
 import { textHad } from "../../../../lib/pdf/text";
@@ -57,7 +58,8 @@ export function figureStructuresHad(sha256: string, page: number, figures: reado
     }
     return null;
   }
-  if (!objects || !isTauri()) return null;
+  const pdf = platform().pdf;
+  if (!objects || !pdf) return null;
   had.set(key, "asked");
   let begun = false;
   const begin = (now: boolean) => {
@@ -66,7 +68,8 @@ export function figureStructuresHad(sha256: string, page: number, figures: reado
     hurried.delete(key);
     // (with the system's letters, drawn here by the window: a worker has nothing to draw them on, and a figure whose labels are outlines is read against them)
     const job = (drawn: ArrayBuffer): FigurePngJob => ({ objects, text: textHad(sha256, page), figures: [...figures], k, drawn, sha256, page, known: systemGlyphs() });
-    invoke<ArrayBuffer>("pdf_figure_raw", { sha: sha256, page, box: figures[k] })
+    pdf
+      .figureBytes(sha256, page, figures[k])
       .then((drawn) => figureReadOff(job(drawn), now))
       // (a figure that is a picture: drawn by the PDF's reader as finely as the worker said, and read again, traced)
       .then((figure) => (figure.picture ? pictureAgain(job, sha256, page, figures[k], figure.picture.dpi, now).then((t): FigureStructures => ({ ...t, traced: true })) : figure))
@@ -106,7 +109,7 @@ async function pictureAgain(job: (drawn: ArrayBuffer) => FigurePngJob, sha256: s
   if (!now) await new Promise<void>((calm) => whenCalm(calm));
   const k = 72 / shot.dpi;
   const at = { scale: k, x: Math.floor(box[0] / k) * k, y: Math.floor(box[1] / k) * k };
-  const drawn = await invoke<ArrayBuffer>("pdf_figure_raw", { sha: sha256, page, box });
+  const drawn = await pdfHost().figureBytes(sha256, page, box);
   return figureReadOff({ ...job(drawn), picture: { png: pngBuffer(shot.png), at, known: systemGlyphs() } }, now);
 }
 
@@ -137,7 +140,7 @@ export function figureStructuresOn(sha256: string, page: number, figures: readon
   const now = figureStructuresHad(sha256, page, figures, k, undefined, false);
   if (now) return Promise.resolve(now);
   // (none to wait for: its page's objects not known, or out of the app)
-  if (!objectsHad(sha256, page) || !isTauri()) return Promise.resolve(null);
+  if (!objectsHad(sha256, page) || !platform().pdf) return Promise.resolve(null);
   // (being read - asked for now, or before by the pointer on it: told when it has been, or could not be)
   const key = `${sha256}:${page}:${k}`;
   return new Promise((done) => (waiting.get(key) ?? waiting.set(key, []).get(key)!).push(done));
@@ -150,11 +153,13 @@ const BOND_MOST = 0.1;
 /** How many shapes left out of a page's `figures` as grounds across it (lib/pdf/figures `shapesAcross`) are drawings: read as a structure from edge to edge, of many short bonds. */
 async function wideDrawings(sha256: string, page: number, figures: readonly Box[]): Promise<number> {
   const objects = objectsHad(sha256, page);
-  if (!objects || !isTauri()) return 0;
+  const pdf = platform().pdf;
+  if (!objects || !pdf) return 0;
   let n = 0;
   for (const box of shapesAcross(objects, figures)) {
     const wide = box[2] - box[0];
-    const read = await invoke<ArrayBuffer>("pdf_figure_raw", { sha: sha256, page, box })
+    const read = await pdf
+      .figureBytes(sha256, page, box)
       .then((drawn) => figureReadOff({ objects, text: textHad(sha256, page), figures: [box], k: 0, drawn, sha256, page, known: systemGlyphs() }, false))
       .catch(() => null);
     if (read?.structures.some((s) => "model" in s.read && s.box[2] - s.box[0] >= SPANS * wide && s.bonds.every(([p, q]) => Math.hypot(p.x - q.x, p.y - q.y) <= BOND_MOST * wide))) n++;

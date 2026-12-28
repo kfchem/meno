@@ -12,6 +12,7 @@ vi.mock("../../../../lib/pdf/figures", async (real) => ({ ...(await real<object>
 vi.mock("../../../../lib/pdf/text", () => ({ textHad: () => null }));
 
 const { figureStructuresHad, figureStructuresOn, pdfPageLabels } = await import("./pdfStructures");
+(await import("../../../../test/appsPdf")).appsPdf();
 const { noteBusy, CALM_MS } = await import("../../../../lib/core/calm");
 const { readFileSync } = await import("node:fs");
 const { join } = await import("node:path");
@@ -124,7 +125,7 @@ describe("where a figure is read", () => {
     const here = readFileSync(join(process.cwd(), "src/ui/features/Workspace/utils/pdfStructures.ts"), "utf8");
     expect(here).not.toMatch(/\bpageStructuresOf\b|JSON\.parse/);
     expect(here).toContain("figureReadOff");
-    expect(here).toContain('"pdf_figure_raw"');
+    expect(here).toContain(".figureBytes(");
   });
 });
 

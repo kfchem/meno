@@ -5,7 +5,7 @@
  * it - and comes to rest beside it, tied to it atom by atom
  * (docs/WORKSPACE.md, stage 2).
  */
-import { LIGANDS_NOT_STATED, metalNotStated, notStatedAt, NOT_STATED_WHY } from "../../../../lib/chem/ligandsNotStated";
+import { LIGANDS_NOT_STATED, metalNotStated, NOT_STATED_WHY } from "../../../../lib/chem/ligandsNotStated";
 import { repeatState } from "../../../../lib/chem/repeatCount";
 import { repeatsWhy, unitsWritten, WRITTEN_MOST, WRITTEN_MOST_3D } from "./repeatUnits";
 import { placesOf } from "../utils/edit3d";
@@ -71,6 +71,9 @@ import { groupName, sentOf, type ConfiguredAxis } from "../../../../lib/chem/per
 import { keptMade, madeChecksOf, metalHoldsOf } from "../../../../lib/chem/metalHolds";
 import { partsOf, partsSideBySide } from "./partsApart";
 import { GAP, placeBeside } from "./besideDrawings";
+import { notStatedIn } from "./notStatedIn";
+
+export { notStatedIn } from "./notStatedIn";
 
 export { linkOf, signatureOf } from "../utils/drawnLink";
 
@@ -169,22 +172,6 @@ export function bareAtomsOf(model: Model, atoms: Iterable<number>): Model["atoms
 
 /** The atoms `bareAtomsOf` gave for a structure left out because its composition is not stated, not for one atom alone: why, and whether for its repeat units, which no one atom of it names. */
 const leftNotStated = new WeakMap<Model["atoms"][number], { why: string; unit?: true }>();
-
-/**
- * The atoms of a structure that are a metal whose ligands are not stated (lib/chem/ligandsNotStated): LnPd, MgX, or a metal an L
- * or an X is bonded to. Such a structure has no composition to make in 3D, so none is made: it is left out as a bare atom is, by
- * the same path, and the chemist told why. An atom list (its `list`) is no ligand token.
- */
-export function notStatedIn(part: Model): Model["atoms"] {
-  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
-  const labels = part.atoms.map((a) => (a.list ? "" : a.el));
-  const bonds = part.bonds.flatMap((b) => {
-    const p = index.get(b.a);
-    const q = index.get(b.b);
-    return p == null || q == null ? [] : [[p, q] as const];
-  });
-  return notStatedAt(labels, bonds).map((i) => part.atoms[i]);
-}
 
 /** Why the structure an atom left out of a 3D structure (`bareAtomsOf`) stands for was left out, where its composition is not stated. */
 export const leftWhy = (a: Model["atoms"][number]): string | null => leftNotStated.get(a)?.why ?? (isNotStated(a) ? NOT_STATED_WHY : null);

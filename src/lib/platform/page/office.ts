@@ -1,4 +1,4 @@
-import { NOT_YET, type OfficePart } from "../types";
+import type { OfficePart } from "../types";
 
-/** What a page has of it is still told by lib/ole. */
-export const office: OfficePart = NOT_YET;
+/** No document hands a page a structure. */
+export const office: OfficePart = null;
