@@ -66,7 +66,7 @@ export function newmanTurnGesture(
     off();
     if (!letGo && !sameStereo(start, store.getState().model)) {
       store.getState().dropMoveAtoms(gesture);
-      sayOfWorkspace({ id: "newman-turn", title: "Newman projection", text: "Turning the groups would have changed the compound, so nothing was moved. That is a fault in Meno, not in the drawing." });
+      sayOfWorkspace({ id: "newman-turn", title: "Newman projection", text: "Turning the groups would have changed the compound, so nothing was moved. That is a fault in Meno, not in the drawing." }, undefined, store);
     }
     done(ev);
   };

@@ -1,0 +1,5 @@
+present_window {"on":true}
+listen talk:asked
+tell presenter talk:told {"is":"image","talk":"t","name":"held:1","url":"data:,"}
+present_swap {}
+present_window {"on":false}

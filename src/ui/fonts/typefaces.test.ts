@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * What a letter set bold or italic asks for: the typeface's own file of it, from Meno's own or the system's, read as the first letter
  * is set so and never before.
  */
-const app = vi.hoisted(() => ({ tauri: true, asked: [] as { family: string; bold?: boolean; italic?: boolean }[], fetched: [] as string[], preloaded: [] as string[], has: new Map<string, ArrayBuffer>() }));
+const app = vi.hoisted(() => ({ asked: [] as { family: string; bold?: boolean; italic?: boolean }[], fetched: [] as string[], preloaded: [] as string[], has: new Map<string, ArrayBuffer>() }));
 vi.mock("troika-three-text", () => ({
   configureTextBuilder: () => undefined,
   preloadFont: ({ font }: { font: string }, done: () => void) => {
@@ -14,7 +14,6 @@ vi.mock("troika-three-text", () => ({
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({
-  isTauri: () => app.tauri,
   invoke: async (_: string, of: { family: string; bold?: boolean; italic?: boolean }) => {
     app.asked.push(of);
     const bytes = app.has.get(`${of.family}${of.bold ? " bold" : ""}${of.italic ? " italic" : ""}`);
@@ -34,7 +33,7 @@ const ITALIC = bytesOf("../../../src-tauri/resources/fonts/IBMPlexSans-Italic.tt
 let typefaces: typeof import("./typefaces");
 let letters: typeof import("../../lib/chem/labelFonts");
 beforeEach(async () => {
-  Object.assign(app, { tauri: true, asked: [], fetched: [], preloaded: [], has: new Map() });
+  Object.assign(app, { asked: [], fetched: [], preloaded: [], has: new Map() });
   vi.stubGlobal("fetch", async (url: string) => {
     app.fetched.push(url);
     const bytes = /Bold\.ttf/.test(url) ? BOLD : /-Italic\.ttf/.test(url) ? ITALIC : PLEX;
@@ -43,6 +42,8 @@ beforeEach(async () => {
   let n = 0;
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => `blob:${n++}` }));
   vi.resetModules();
+  const [{ setPlatform }, { none }, own, { desktop }] = await Promise.all([import("../../lib/platform"), import("../../lib/platform/none"), import("../../lib/platform/app/typefaces"), import("../../lib/platform/app/transport")]);
+  setPlatform({ ...none, typefaces: own.typefaces(desktop) });
   typefaces = await import("./typefaces");
   letters = await import("../../lib/chem/labelFonts");
 });

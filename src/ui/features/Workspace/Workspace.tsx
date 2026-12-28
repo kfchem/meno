@@ -618,7 +618,7 @@ function WorkspaceContent({
       await compoundsAsked(store.getState(), of);
       store.getState().numberCompounds(of, from);
       const said = notNumberedInScheme(store.getState(), of);
-      if (said) sayOfWorkspace({ id: "number-compounds", title: "Number compounds", text: said }, tabId);
+      if (said) sayOfWorkspace({ id: "number-compounds", title: "Number compounds", text: said }, tabId, store);
     },
     [store, tabId],
   );
@@ -655,7 +655,7 @@ function WorkspaceContent({
   // (a drag let go on this page and refused - a pair of chairs' junction that cannot be redrawn: said here, as a menu's refusal is)
   //  (only one refused since this page was shown: an older one is not said again)
   const dropSaid = useDropSaid();
-  const dropSeen = useRef(useDropSaid.getState().asked);
+  const dropSeen = useRef(dropSaid.asked);
   useEffect(() => {
     if (dropSaid.asked <= dropSeen.current) return;
     dropSeen.current = dropSaid.asked;
@@ -831,7 +831,7 @@ function WorkspaceContent({
   useEffect(() => {
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
-  const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [protonating]);
+  const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [store, protonating]);
   // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
   const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
   // (while they are being worked out and none is on the page yet: how it is ended - by an undo, which takes nothing else, or by the card let go)
@@ -840,7 +840,7 @@ function WorkspaceContent({
     landingChains.current?.();
     setAskingChains(null);
   }, []);
-  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [askingChains]);
+  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [store, askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
     async (id: number) => {
@@ -1060,10 +1060,10 @@ function WorkspaceContent({
         return;
       }
       setChemError(null);
-      if (bare.length) sayOfWorkspace({ id: "bare-3d", title: "3D structure", text: bareWords(bare, true) }, tabId);
+      if (bare.length) sayOfWorkspace({ id: "bare-3d", title: "3D structure", text: bareWords(bare, true) }, tabId, store);
       // (a projection drawn as a conformation: its configuration is taken, the conformation is not - the maintainer's ruling)
       // (not Meno's own chair of a sugar, in the chair it draws: a standard drawing, no conformation chosen)
-      if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) sayOfWorkspace({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." }, tabId);
+      if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) sayOfWorkspace({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." }, tabId, store);
       try {
         // (the plugin for stereoisomers asked only of a drawing that leaves a configuration open: chem/asked3d)
         const chem = stereoAsked();
@@ -1354,11 +1354,12 @@ function WorkspaceContent({
   // (3D structures, from the menu on a text in the column: shown here, while this workspace is in front)
   useEffect(() => {
     if (!active) return;
-    useTextMenu.getState().takeStructures((structures, source) => setCoords({ structures, at: viewMiddle(), source, named: source }));
-    useTextMenu.getState().takeOutput((text, source) => void putOutput(text, source, viewMiddle()));
+    const textMenu = useTextMenu.on(store).getState();
+    textMenu.takeStructures((structures, source) => setCoords({ structures, at: viewMiddle(), source, named: source }));
+    textMenu.takeOutput((text, source) => void putOutput(text, source, viewMiddle()));
     return () => {
-      useTextMenu.getState().takeStructures(null);
-      useTextMenu.getState().takeOutput(null);
+      textMenu.takeStructures(null);
+      textMenu.takeOutput(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
@@ -2345,9 +2346,10 @@ function WorkspaceContent({
   // (the menu of words being written stands on the page as its other menus do)
   useEffect(() => {
     if (!active) return;
-    useTextMenu.getState().takePage({ anchor: menuAnchor, canvas: () => domRef.current });
-    return () => useTextMenu.getState().takePage(null);
-  }, [active, menuAnchor, domRef]);
+    const { takePage } = useTextMenu.on(store).getState();
+    takePage({ anchor: menuAnchor, canvas: () => domRef.current });
+    return () => takePage(null);
+  }, [active, store, menuAnchor, domRef]);
   // (a talk begun shuts Export's card and Render's: nothing over a talk, its keys the talk's)
   useEffect(() => {
     if (!talking) return;
@@ -3083,7 +3085,7 @@ function WorkspaceContent({
               ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)
-                      .then((said) => said && sayOfWorkspace({ id: `show-files:${s.id}`, title: "Some files were not written out", text: said }, tabId))
+                      .then((said) => said && sayOfWorkspace({ id: `show-files:${s.id}`, title: "Some files were not written out", text: said }, tabId, store))
                       .catch(() => {}) } : {}),
               // (a step a plugin does runs jobs, whose files the workspace's file keeps: workflow/keptJobs)
               ...(byOf(s) !== MENO.id ? { keepRaw: { kept: s.keepRaw !== false, set: (keep: boolean) => st.keepRawOutputs(s.id, keep) } } : {}),
@@ -3104,7 +3106,7 @@ function WorkspaceContent({
             return () => {
               const made = store.getState().repeatSteps(chosen);
               // (one that cannot be made round them: why, said where the page's notices are)
-              if (made && typeof made === "object") sayOfWorkspace({ id: "repeat-steps", title: "Repeat these steps", text: made.why }, tabId);
+              if (made && typeof made === "object") sayOfWorkspace({ id: "repeat-steps", title: "Repeat these steps", text: made.why }, tabId, store);
             };
           })()}
           onSaveProcedure={(menu.kind === "step" || menu.kind === "set") && menu.id != null ? () => {

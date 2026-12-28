@@ -994,8 +994,8 @@ The talk to send round, hand in, or give from a machine without Meno.
   drives the view (`viewGoal.ts` `setViewDriven`), and takes it up again
   from where the talk left it.
 - `ui/presenting.ts`: the title bar's way made (App), and the window full
-  screen by the app's own command `present_window` (`src-tauri/src/present.rs`),
-  which needs no window permission. On a Mac it moves the window's content
+  screen by the app's own command `present_window` (`src-tauri/src/present.rs`,
+  asked by `lib/platform/app/window.ts`), which needs no window permission. On a Mac it moves the window's content
   view - wry's, the one WKWebView in it - into a borderless window of the
   talk's own (`MenoTalkWindow`, one that can take the keys) over the whole
   screen, and back as the talk ends: the main window's look is never
@@ -1197,9 +1197,10 @@ The talk to send round, hand in, or give from a machine without Meno.
   the workspace: it shows what it is told, and sends back what its keys and
   buttons ask for. `ui/presenter/talk.ts`, pure: what the two say to each
   other. Each thing asked for has a number and names its talk, and is done
-  once (`actsHeard`). `ui/presenter/link.ts`: the app's own events from one
-  window to the other (`talk:told`, `talk:asked`); in a page in a browser, a
-  channel, and a second browser window where there is a second screen.
+  once (`actsHeard`). `ui/presenter/link.ts`, by the platform's `window`:
+  the app's own events from one window to the other (`talk:told`,
+  `talk:asked`); in a page in a browser, a channel, and a second browser window
+  where there is a second screen.
 - **A key pressed is one window's**, the one that has the keys: the
   presenter's page takes every key before anything in it does and asks the
   talk for what it means (`presentAct`, the same as in the talk's window).

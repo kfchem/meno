@@ -3,6 +3,8 @@
  * presenter's screen, while the talk is given in Meno's own. It holds nothing of the workspace: what it shows it is told, and what its
  * keys and buttons ask for it sends back, numbered, to be done there once.
  */
+// Which shell this is, said before anything asks for what it has (lib/platform): the talk is heard through it
+import "./lib/platform/start";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { createStore } from "zustand/vanilla";
