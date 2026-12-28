@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePage } from "../../../page";
 import { TIP_GAP_PX } from "./markTip";
 
 /** How long the pointer rests on an icon before its name is shown, in ms: long enough that passing over a row of icons shows none. */
@@ -30,6 +31,7 @@ export default function IconTips() {
   const [tip, setTip] = useState<{ text: string; box: DOMRect } | null>(null);
   const timer = useRef<number | null>(null);
   const over = useRef<Element | null>(null);
+  const page = usePage();
   useEffect(() => {
     const clear = () => {
       if (timer.current != null) window.clearTimeout(timer.current);
@@ -58,22 +60,24 @@ export default function IconTips() {
       const to = (e.relatedTarget as Element | null)?.closest?.("[data-tip]") ?? null;
       if (to !== over.current) hide();
     };
-    window.addEventListener("pointerover", onOver, true);
-    window.addEventListener("pointerout", onOut, true);
+    // (in a root of the page's own, the pointer going from one part to another is heard there alone)
+    const { within } = page;
+    within.addEventListener("pointerover", onOver as EventListener, true);
+    within.addEventListener("pointerout", onOut as EventListener, true);
     window.addEventListener("pointerdown", hide, true);
     window.addEventListener("keydown", hide, true);
     window.addEventListener("wheel", hide, true);
     window.addEventListener("blur", hide);
     return () => {
       clear();
-      window.removeEventListener("pointerover", onOver, true);
-      window.removeEventListener("pointerout", onOut, true);
+      within.removeEventListener("pointerover", onOver as EventListener, true);
+      within.removeEventListener("pointerout", onOut as EventListener, true);
       window.removeEventListener("pointerdown", hide, true);
       window.removeEventListener("keydown", hide, true);
       window.removeEventListener("wheel", hide, true);
       window.removeEventListener("blur", hide);
     };
-  }, []);
+  }, [page]);
   // (an icon taken away under a resting pointer sends no pointerout: its name goes with it, looked for while it is up)
   useEffect(() => {
     if (!tip) return;
@@ -86,7 +90,7 @@ export default function IconTips() {
     return () => window.clearInterval(look);
   }, [tip]);
   if (!tip || typeof document === "undefined") return null;
-  return createPortal(<Name key={`${tip.text}:${tip.box.left},${tip.box.top}`} text={tip.text} box={tip.box} />, document.body);
+  return createPortal(<Name key={`${tip.text}:${tip.box.left},${tip.box.top}`} text={tip.text} box={tip.box} />, page.layer);
 }
 
 /** The name, placed once it is measured (`iconTipPlace`). */
