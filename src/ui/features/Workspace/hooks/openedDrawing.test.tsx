@@ -77,7 +77,7 @@ async function canvas(f: { name: string; text: string; kind: string } | null, th
   const doc = createWorkspaceDocument();
   const store = (onPage = storeOf(doc));
   connectStoreToDocument(store, doc);
-  if (draws) store.getState().pasteModel({ atoms: [{ id: 1, x: 0, y: 0, el: "N" }], bonds: [] });
+  if (draws) store.getState().pasteModel({ atoms: [{ id: 1, x: 0, y: 0, r: 0.3, el: "N" }], bonds: [] });
   if (draws) doc.markSaved();
   const depth = doc.history().undoDepth;
   let events!: ReturnType<typeof useStructureEvents>;
@@ -171,7 +171,7 @@ describe("a new canvas opened with a drawing its reader gives", () => {
   });
 
   it("drawn on while the file was read: beside what was drawn, one step to undo", async () => {
-    meanwhile = (store) => store.getState().pasteModel({ atoms: [{ id: 1, x: 0, y: 0, el: "N" }], bonds: [] });
+    meanwhile = (store) => store.getState().pasteModel({ atoms: [{ id: 1, x: 0, y: 0, r: 0.3, el: "N" }], bonds: [] });
     const got = await opened();
     expect([got.atoms(), got.steps(), got.unsaved()]).toEqual([["N", "C", "O"], 2, true]);
     got.doc.undo();
