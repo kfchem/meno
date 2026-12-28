@@ -994,8 +994,8 @@ The talk to send round, hand in, or give from a machine without Meno.
   drives the view (`viewGoal.ts` `setViewDriven`), and takes it up again
   from where the talk left it.
 - `ui/presenting.ts`: the title bar's way made (App), and the window full
-  screen by the app's own command `present_window` (`src-tauri/src/present.rs`),
-  which needs no window permission. On a Mac it moves the window's content
+  screen by the app's own command `present_window` (`src-tauri/src/present.rs`,
+  asked by `lib/platform/app/window.ts`), which needs no window permission. On a Mac it moves the window's content
   view - wry's, the one WKWebView in it - into a borderless window of the
   talk's own (`MenoTalkWindow`, one that can take the keys) over the whole
   screen, and back as the talk ends: the main window's look is never

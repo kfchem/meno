@@ -58,8 +58,6 @@
     "src/ui/features/Workspace/utils/readFigure.ts": 1,
     "src/ui/features/Workspace/utils/workspace.ts": 1,
     "src/ui/features/Workspace/workflow/keptJobs.ts": 1,
-    "src/ui/fonts/typefaces.ts": 1,
-    "src/ui/layouts/WindowButtons.tsx": 2,
-    "src/ui/presenting.ts": 1
+    "src/ui/layouts/WindowButtons.tsx": 2
   }
 }

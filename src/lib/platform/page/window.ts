@@ -1,4 +1,29 @@
-import { NOT_YET, type WindowPart } from "../types";
+import type { Presented, WindowPart } from "../types";
 
-/** What a page has of it is still told by ui/presenting, pageGl/windowSeen. */
-export const window: WindowPart = NOT_YET;
+const NONE: Presented = { made: false, top: 0, presenter: false };
+
+/** The page's own full screen, or, where there is a second screen, a second window of it beside it: the presenter's view. */
+export function window(): WindowPart {
+  let second: Window | null = null;
+  const secondWindow = (): boolean => {
+    const own = globalThis.window;
+    if (!(own.screen as Screen & { isExtended?: boolean }).isExtended) return false;
+    second = own.open("/presenter.html", "meno-presenter", "popup,width=1280,height=760");
+    return !!second;
+  };
+  return {
+    async fullScreen(on) {
+      if (typeof document === "undefined") return NONE;
+      if (on) {
+        if (secondWindow()) return { ...NONE, presenter: true };
+        if (document.fullscreenElement || !document.documentElement.requestFullscreen) return NONE;
+        await document.documentElement.requestFullscreen();
+        return { ...NONE, made: true };
+      }
+      second?.close();
+      second = null;
+      if (document.fullscreenElement) await document.exitFullscreen();
+      return { ...NONE, made: true };
+    },
+  };
+}
