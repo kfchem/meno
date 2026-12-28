@@ -84,6 +84,10 @@ export type KindDecl = {
   lines: string[];
   /** Told by its plugin, asked, where no mark tells it. */
   probe?: true;
+  /** What its reader gives of such a file, where that is a drawing (contract 2; lib/io/drawingGiven); unsaid, what a calculation's output is read as. */
+  gives?: "drawing";
+  /** Its files are bytes, not texts: its reader is given them in base64 (contract 2, and only with `gives`: a calculation's output is kept, and asked about again, as a text). */
+  bytes?: true;
   /** How a text of it is coloured. */
   grammar?: GrammarDecl;
 };
@@ -417,10 +421,10 @@ export type UsesDecl = { name: string; version: string };
 
 /**
  * The plugin contracts this Meno speaks: a manifest says which it is written to (`contract`, unsaid: 1, the contract
- * as docs/PLUGINS.md has it); one of a contract Meno does not speak is refused, as a catalogue's entry of one is not
- * offered.
+ * as docs/PLUGINS.md has it; 2, the same with kinds of file whose reader gives a drawing, `gives`, and may be bytes, `bytes`); one of a contract Meno
+ * does not speak is refused, as a catalogue's entry of one is not offered.
  */
-export const CONTRACTS: readonly number[] = [1];
+export const CONTRACTS: readonly number[] = [1, 2];
 
 /** A plugin's manifest, as Meno reads it. */
 export type Manifest = {
@@ -517,7 +521,7 @@ function grammarOf(v: unknown): { grammar?: GrammarDecl } {
   return Object.keys(tones).length ? { grammar: { file, tones } } : {};
 }
 
-function kindOf(v: unknown): KindDecl | null {
+function kindOf(v: unknown, contract: number): KindDecl | null {
   const k = v as Record<string, unknown> | null;
   const id = isId(k?.id) ? k.id : null;
   const name = text(k?.name, 80);
@@ -537,6 +541,8 @@ function kindOf(v: unknown): KindDecl | null {
     marks: marksOf(k?.marks),
     lines,
     ...(k?.probe === true ? { probe: true as const } : {}),
+    // (contract 2's: an earlier one's manifest says nothing by it)
+    ...(contract >= 2 && k?.gives === "drawing" ? { gives: "drawing" as const, ...(k.bytes === true ? { bytes: true as const } : {}) } : {}),
     ...grammarOf(k?.grammar),
   };
 }
@@ -1155,7 +1161,7 @@ export function acceptManifest(raw: unknown): Manifest | null {
   if (typeof contract !== "number" || !CONTRACTS.includes(contract)) return null;
   if (m.environment !== undefined && m.environment !== "uv" && m.environment !== "pixi") return null;
   const environment = m.environment as Maker | undefined;
-  const kinds = read(m.kinds, kindOf, (k) => k.id);
+  const kinds = read(m.kinds, (v) => kindOf(v, contract), (k) => k.id);
   const own = (kind: string) => kinds.find((k) => k.id === kind);
   // (what it does, where it runs something to do it)
   const reads = environment ? ids(m.reads) : [];

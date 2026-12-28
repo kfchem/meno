@@ -19,6 +19,7 @@ import { readResults, type Result } from "./results";
 import { addedReaders, readerClient, useReaders } from "./workers";
 import { publishReading } from "./readings";
 import { checkedStructures, type StructureRead } from "../io/structures";
+import { drawingGiven, notCarriedGiven, type Dropped, type NotCarried } from "../io/drawingGiven";
 
 /**
  * Why a file is not read: no plugin added reads it. `suggest` holds the
@@ -205,4 +206,28 @@ export async function readStructureFile(name: string, text: string, kind: Kind):
   const out = await (await readerClient(who.reader)).read(kind.id, name, text);
   if (!out?.structures) throw new Error(`${who.reader.name} found no structure in ${called}.`);
   return checkedStructures(out.structures, called);
+}
+
+/** A drawing read from a file: a record made of what a drawing may hold and no more, what of the answer was dropped, and what the reader says it did not carry. */
+export type DrawingOfFile = { record: Record<string, unknown>; dropped: Dropped; notCarried: { list: NotCarried[]; more: number } };
+
+/**
+ * Reads a file of a kind whose reader gives a drawing (`Kind.drawing`):
+ * the plugin's answer, held to what a drawing may be (lib/io/drawingGiven)
+ * before anything else is done with it. Anything of a calculation's in the
+ * answer besides is not looked at. Its reader reads it alone: drawings are
+ * not put together. `held` is the file's text, or, of a kind that is
+ * bytes, its bytes.
+ */
+export async function readDrawingFile(name: string, held: string | Uint8Array, kind: Kind): Promise<DrawingOfFile> {
+  const called = name || "the file";
+  // (its text, put back into bytes, would not be the file's)
+  if (kind.bytes && typeof held === "string") throw new Error(`${called} (${kind.name}) is read from a file, not from a text.`);
+  const who = whoReads(kind, called, await addedReaders(), useAppSettings.getState().files);
+  if (who instanceof Error) throw who;
+  const out = await (await readerClient(who.reader)).read(kind.id, name, held);
+  if (out?.drawing == null) throw new Error(`${who.reader.name} found no drawing in ${called}.`);
+  const read = drawingGiven(out.drawing);
+  if ("problem" in read) throw new Error(`${called}: ${who.reader.name} gave a drawing ${read.problem === "large" ? `too large for Meno: more than ${read.most}` : "this Meno does not read"}.`);
+  return { ...read, notCarried: notCarriedGiven(out.notCarried) };
 }

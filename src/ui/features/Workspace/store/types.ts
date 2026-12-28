@@ -2772,6 +2772,8 @@ export type EditorState = {
   arrows: Arrow[];
   pluses: Plus[];
   fitNonce: number;
+  /** The fit, by its `fitNonce`, whose middle the view keeps though it is the first the canvas comes to (`keepFit`); none, null. Not the document's. */
+  fitKept: number | null;
   /** The atoms a put-down brought into view lately, each by when (utils/appear): the drawing grows each structure of them from its middle, till its time is up. Not the document's. */
   appeared: Appeared;
   /** What came onto the page in one step with a structure lately - arrows, "+" signs, words (utils/appear `broughtWith`): each comes into view as that structure does. Not the document's. */
@@ -3334,6 +3336,8 @@ export type EditorState = {
    */
   setArrowLook: (id: number, look: ArrowLook, coalesceKey?: string) => void;
   requestFit: () => void;
+  /** The fit asked for last is kept whole, its middle too, where it is the canvas's first: for a drawing's file, whose words may reach far to one side (components/FitToContent2D). */
+  keepFit: () => void;
   beginAutoFitSuspend: () => void;
   endAutoFitSuspend: () => void;
   findAtomNear: (

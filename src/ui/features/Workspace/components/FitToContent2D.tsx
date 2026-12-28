@@ -13,7 +13,7 @@ import { chemistry } from "../../../../lib/chem/molecule";
 import { style3dOf } from "../style3dOf";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { eyeOf, middleAfterPan } from "../utils/page";
-import { besideColumn, setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
+import { besideColumn, setViewGoal, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
 import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
 import { viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
@@ -285,6 +285,9 @@ export default function FitToContent2D({
       cam.zoom = z;
       cam.updateProjectionMatrix();
       cam.position.set(cx, cy, cam.position.z);
+      // (PanZoom2D hears of a fit from the store, before this canvas is told of it: it has the view's middle as it was, and would set it back
+      //  there at its next frame, the zoom kept - what reaches further to one side than the other then cut off. A drawing's file: taken up from here)
+      if (store.getState().fitKept === trigger) setViewRelaid(cam);
       fitted.current = true;
     }
     invalidate();

@@ -868,7 +868,8 @@ Each point is resolved by the plan below (see *Every point resolved*).
 - **One reader reads a kind**, as assigned for that kind in a single
   table. Readers can still read together: others added for a kind read
   as well, and their results are combined.
-- **A plugin's drawing comes in the record's form.** A writer's options
+- **A plugin's drawing comes in the record's form**, held to a table of
+  fields before it is read (*A drawing a reader gives*). A writer's options
   are declared in a general form and drawn by Meno.
 - **Save and Save As write `.meno` only.** Everything else is Export.
 - **Meno's own readers sit behind the contract, all in a web worker.**
@@ -903,8 +904,8 @@ PLUGINS.md's contract, with three requests for files:
     the calculation was, with bonds where the file says them (an SDF's
     bond block, a PDB's `CONECT`). Where it does not, Meno finds the
     bonds as for an XYZ file;
-  - **a drawing**, in the record's form, read by Meno's own record reader
-    with its checks;
+  - **a drawing**, in the record's form, of a kind that says its reader
+    gives one (*A drawing a reader gives*, below);
   - **results** in the general form, any of them a promise;
   - of a file of several jobs one after another - Gaussian's Link1,
     ORCA's `$new_job` - **one output for each job**, in order (`jobs`),
@@ -936,6 +937,51 @@ In each:
 - **Each reader and writer is known by its id.** Names kept by
   workspaces saved before are not read as ids: no reading of what was
   saved before, for now (the maintainer, 2026-10-06).
+
+### A drawing a reader gives
+
+A plugin that reads another drawing program's files gives what it read as
+a drawing. Its kind says so in the plugin's manifest (`gives: "drawing"`,
+contract 2: PLUGINS.md, *A reader that gives a drawing*), and from then on
+such a file is a drawing wherever Meno takes a file in.
+
+- **How it is used.** The file is opened, dropped on the page, or its text
+  pasted, as any file is. The drawing comes onto the page as a pasted copy
+  does: selected, in free space where the page has something on it, laid out as the
+  file has it - no Clean-up is run on it -, in the workspace's style, one step to undo. A canvas
+  of its own that starts with the file (`openPayload`) shows it whole, and has it as it
+  has a structure's file: where the document starts, nothing to undo and
+  nothing unsaved. Opened or dropped onto a page already there, an empty
+  one too, either file is one step to undo.
+- **Its size.** The drawing says how long its usual bond is printed
+  (`bondPt`), and how large its labels are (`labelPt`). What it holds is
+  scaled by them as a copy from a workspace of another style is, so words
+  keep their size beside the bonds.
+- **It is never trusted.** `drawingGiven` (`lib/io/drawingGiven.ts`) makes
+  a new record of the fields its table lists and no others, before the
+  record's reader sees any of it. What does not read is dropped and
+  counted: a field alone, or the arrow, the words, the shape it is of.
+  - An atom or a bond that does not read refuses the whole: without it,
+    it is another drawing. So does a drawing that does not say `bondPt`,
+    or one of a newer form of the record than this Meno writes.
+  - One of an earlier form is brought to this Meno's by the record's own
+    converters (*Files saved by earlier builds*). It is checked before
+    they run, so they never meet what was not checked.
+  - A wedge that does not say its narrow end is dropped, not guessed:
+    which end it is says which compound it is.
+- **It has limits** (`DRAWING_LIMITS`), and past one the whole is refused,
+  saying which. They are set by what the page takes in a second or two:
+  20,000 atoms are down in one to two seconds, 100,000 took 25.
+- **What is not on the page as the file has it is said once**, in the
+  corner: what the reader says it left out, drew as something near it, or
+  found damaged (`notCarried`), and what Meno dropped of its answer. Five
+  things are named, then the rest counted. Only the names are the
+  plugin's: on one line, cut to 60 letters, shown as text. Nothing is
+  marked on the drawing, and where all of the file came, nothing is said.
+
+A geometry in the same answer is not looked at, and such a kind has one
+reader: drawings are not put together, so Settings offers no other beside
+it.
 
 ### Who reads and writes each kind
 
@@ -1003,7 +1049,7 @@ How these behave:
     those new to Meno). The kinds of the plugins on offer are looked at
     for this only.
 - **Marks are data.** A mark is text that a file's first 64 KiB holds,
-  anywhere or at a line's start, with runs of spaces counted as one.
+  anywhere or at a line's start, with runs of spaces counted as one. A kind may say its files are bytes, not texts: its marks are tried on those 64 KiB with each byte one letter, and its reader is given the bytes (PLUGINS.md, *A kind that is bytes*).
   - No code, and no regular expression, is taken from a plugin: a pattern
     can be written so that matching it never ends, and holds the page up.
   - **A kind told only by how it is laid out** is told by its plugin when

@@ -28,11 +28,12 @@ import { create } from "zustand";
 import { holdsMark, type KindDecl, type Manifest, type Mark, type QuotedEnergyDecl, type XyzEnergyDecl, type XyzStepsDecl } from "../plugins/manifest";
 import type { CatalogueEntry } from "../plugins/catalogue";
 import type { QuotedTables } from "./coordinates";
+import { lettersOf } from "./text";
 import sampleSdf from "../../samples/cholesterol.sdf?raw";
 import sampleXyz from "../../samples/cholesterol.xyz?raw";
 import sampleRxn from "../../samples/diels-alder.rxn?raw";
 import samplePdb from "../../samples/cholesterol.pdb?raw";
-import { type Kind, type PluginGrammar, MENO_KINDS, headOf, kindAmong, extensionOf } from "./kindTold";
+import { MARK_REACH, type Kind, type PluginGrammar, MENO_KINDS, headOf, kindAmong, extensionOf } from "./kindTold";
 
 export { MARK_REACH, type Kind, type PluginGrammar, MENO_KINDS, headOf, kindAmong, extensionOf } from "./kindTold";
 
@@ -141,7 +142,7 @@ const kindFrom = (k: KindDecl, marks: Mark[], plugin: string): Kind => ({
   id: k.id,
   name: k.name,
   extensions: k.extensions,
-  output: k.program ? { program: k.program } : {},
+  ...(k.gives === "drawing" ? { drawing: true as const, ...(k.bytes ? { bytes: true as const } : {}) } : { output: k.program ? { program: k.program } : {} }),
   ...(marks.length ? { marks } : {}),
   ...(k.probe ? { probe: true as const } : {}),
   ...(k.grammar ? { grammar: { plugin, decl: k.grammar } } : {}),
@@ -234,9 +235,10 @@ export function kindById(id: string, among: readonly Kind[] = kinds()): Kind | u
   return among.find((k) => k.id === id);
 }
 
-/** What a file is, from what it holds and then its name, among the kinds registered or `among`; null where neither says - text, say, a kind no plugin added brings, or one only its plugin tells (`probeCandidates`). */
-export function kindOf(name: string, text: string, among: readonly Kind[] = kinds()): Kind | null {
-  return kindAmong(name, text, among);
+/** What a file is, from what it holds and then its name, among the kinds registered or `among`; null where neither says - text, say, a kind no plugin added brings, or one only its plugin tells (`probeCandidates`). `bytes` are the file's, or its first: a kind that is bytes is told by them alone, so never where what is asked about is a text pasted. */
+export function kindOf(name: string, text: string, among: readonly Kind[] = kinds(), bytes?: Uint8Array): Kind | null {
+  const letters = bytes && among.some((k) => k.bytes) ? headOf(lettersOf(bytes.subarray(0, MARK_REACH))) : null;
+  return kindAmong(name, text, among, letters);
 }
 
 /** The kinds a plugin could tell a file to be, asked: those told by asking, whose files go by its name's extension. */

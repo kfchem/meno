@@ -42,7 +42,8 @@ import { readInkPiece } from "./inkRecord";
 import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperNumber, PaperSize } from "../store/types";
 import { COLUMN_LEAST, COLUMN_MOST, PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
-import { restyled } from "../restyle";
+import { bondPtOf, labelPtOf, restyled, wordsBy } from "../restyle";
+import type { StyleChoice } from "../../../../lib/chem/style";
 import { asSeen, bondsAt } from "./molecule3d";
 import { frameUntold } from "./firstTurn";
 import { imaginaryOf, readCalc, UNMARKED, type Unmarked } from "../../../../lib/calc/output";
@@ -1457,6 +1458,21 @@ export function restyledDrawn(drawn: Drawn, k: number): Drawn {
     ...(parts.relations ? { relations: parts.relations } : {}),
     ...(drawn.flow ? { flow: { ...drawn.flow, sets: parts.sets ?? drawn.flow.sets, steps: parts.steps ?? drawn.flow.steps } } : {}),
   };
+}
+
+/**
+ * What a copy, or a file's drawing, carries as a workspace of `style` has
+ * it. From a workspace in another style: converted by its bond over this
+ * one's, about its middle (`restyledDrawn`) - a record that says none, as it
+ * is. And its words' sizes by the same ratio: those given none from the
+ * labels' size it was copied in - a record that says none, they stay at the
+ * labels'.
+ */
+export function drawnInStyle(drawn: Drawn, style: StyleChoice): Drawn {
+  const ratio = drawn.bondPt ? drawn.bondPt / bondPtOf(style) : 1;
+  const converted = restyledDrawn(drawn, ratio);
+  const label = labelPtOf(style);
+  return converted.captions?.length ? { ...converted, captions: wordsBy(converted.captions, ratio, converted.labelPt ?? label * ratio, label) } : converted;
 }
 
 export function centredAt<D extends Drawn>(drawn: D, p: Pt): D {

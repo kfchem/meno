@@ -13,7 +13,6 @@ import { isBlankDocument, schemeOf, type ImportedScheme, type WorkspaceDocument 
 import { structureInDrop } from "../chem/fromClipboard";
 import { putPointed } from "../utils/arrivalView";
 import { putPdfs, putPictures, putSheets } from "../utils/putRows";
-import { centredAt } from "../utils/copyPaste";
 import { isWorkspaceFile, readKept, readWorkspace } from "../utils/workspace";
 import { openWorkspacesFrom } from "../../../../lib/clipboard";
 import { askToOpenFiles } from "../../../layouts/commands";
@@ -23,16 +22,16 @@ import type { DropZone, Dropped } from "../../../../lib/drop";
 
 import { readRecord } from "../utils/copyPaste";
 import { kindOf, MARK_REACH, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
-import { headOfFile } from "../../../../lib/io/text";
+import { startOfFile } from "../../../../lib/io/text";
 import { NotRead } from "../../../../lib/calc/read";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { sayNoneTold } from "../../../views/openFile";
 import { anyKindById } from "../../../../lib/calc/catalog";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
-import { styleOf } from "../../../../lib/chem/style";
-import { drawnFoot, freeRoomFor, importedScheme as importedSchemeOf } from "../utils/freePlace";
-import { putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
+import { importedScheme as importedSchemeOf } from "../utils/freePlace";
+import { drawingOfFile } from "../utils/drawingFiles";
+import { openGiven, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
 
@@ -163,6 +162,13 @@ export function useStructureEvents(
   const openPayload = async (kind: Kind | null) => {
       if (!initialPayload) return;
       try {
+        // (a drawing its reader gives: where the document starts, as a structure's below)
+        if (kind?.drawing) {
+          openGiven(store, await drawingOfFile(initialFilename || "", initialPayload, kind, store));
+          if (openedFile && initialFilename) store.getState().markOpenedOver(initialPath ?? initialFilename);
+          setImportError(null);
+          return;
+        }
         const result = await processFileContent(
           initialFilename || "",
           initialPayload,
@@ -402,7 +408,10 @@ export function useStructureEvents(
     const at = clientToWorld(x, y) || { x: 0, y: 0 };
     // What each file dropped is, from its start (lib/io/kinds): nothing need be
     // read of a large picture to know it is none of Meno's kinds
-    const kinds = await Promise.all(files.map(async (f) => kindOfFile(f.name, await headOfFile(f, MARK_REACH))));
+    const kinds = await Promise.all(files.map(async (f) => {
+      const start = await startOfFile(f, MARK_REACH);
+      return kindOfFile(f.name, start.text, start.bytes);
+    }));
     // None of them: a picture or an object dragged out of Word or
     // PowerPoint, perhaps, whose structure goes where it was dropped,
     // selected - as a paste would
@@ -500,10 +509,8 @@ export function useStructureEvents(
     // a record dropped: what it holds, beside what is drawn, selected
     if (read.kind === "record") {
       // (opened rather than dropped: in free space near the middle of the view, never in a conversation's frame)
-      const st = store.getState();
-      const style = styleOf(st.docStyle);
-      if (free) st.pasteModel(centredAt(read.drawn, freeRoomFor(st, drawnFoot(centredAt(read.drawn, at), at, style), at, style)), "add structure");
-      else putPointed(store, read.drawn, at, "add structure");
+      if (free) putOpened(store, read.drawn, at, read.given);
+      else putPointed(store, read.drawn, at, "add structure", read.given);
       setImportError(null);
       return true;
     }
@@ -530,7 +537,10 @@ export function useStructureEvents(
     setImportError(null);
     // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
     const headOf = (name: string) => texts.find((t) => t.file.name === name)?.head ?? "";
-    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, headOf(name)), headOf);
+    if (again) sayNoneTold(texts.map((t) => t.file.name), again, async (name) => {
+      const file = texts.find((t) => t.file.name === name)?.file;
+      return kindOfFile(name, headOf(name), file && (await startOfFile(file, MARK_REACH)).bytes);
+    }, headOf);
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */

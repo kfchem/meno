@@ -290,7 +290,7 @@ them by the same rules (`src-tauri/src/jobs.rs`, `lib.rs`).
 | `packageBytes` | list of `{system, arch?, bytes}` | About how much its packages are to download on each system, in bytes: the sizes, added up, of the files its lock's set-up fetches there, at least 1, `arch` (`aarch64`, `x86_64`) where they differ by processor. Asking to set it up says it ("about 62 MB to download"), and while its packages come Meno says the share of it that has come; unsaid for a system, the question says no size and Meno says how much has come. One that is wrong is left out. Only for a plugin with an `environment`. |
 | `environment` | `"uv"` or `"pixi"` | What makes its environment, from its `requirements.lock` (uv, PyPI) or its `pixi.toml` and `pixi.lock` (pixi, conda-forge), into `plugin-<id>`; its worker is its `worker.py` - or, for the outside entrance, which runs no worker, the Python its `bridge.py` is started with. None, and it runs nothing: `reads`, `writes`, `roles` and `steps` are then left out. |
 | `systems` | `["macos", "windows", "linux"]`, some | The systems it can be added on; none said, every one. |
-| `kinds` | list of `{id, name, program?, writtenBy?, extensions, marks?, lines?, probe?, grammar?}` | Every kind of file it knows. A kind it reads is told by its `marks` - text a file's start holds, at least six letters, anywhere or at a line's start (`at: "line-start"`), in any case (`anyCase`) - each tried on Meno's own sample files as the kind is registered (`lib/io/kinds.ts`), and not taken where one holds it; or, where it says `probe`, by asking it, for files of its `extensions`. A kind it only colours - a program's input, written by hand - is told by its files' names, and among those that share them by what its lines begin with (`lines`, as short as a letter: they claim no file). `program` names the program that writes it, as a molecule read from it names it. `writtenBy` (2026-10-31) says which of the plugin's own programs writes it - one its `steps` or `roles` run, by that name, else it is left out: the kind is that program's output, and the plugin is its own reader, which reads it unless the chemist chooses another (*Several plugins, one role*). Its `grammar` colours the kind's texts, before another plugin's of the same kind. `grammar` is `{file, tones}`: a grammar in its folder, and the tone of each of its parts. |
+| `kinds` | list of `{id, name, program?, writtenBy?, extensions, marks?, lines?, probe?, gives?, bytes?, grammar?}` | Every kind of file it knows. A kind it reads is told by its `marks` - text a file's start holds, at least six letters, anywhere or at a line's start (`at: "line-start"`), in any case (`anyCase`) - each tried on Meno's own sample files as the kind is registered (`lib/io/kinds.ts`), and not taken where one holds it; or, where it says `probe`, by asking it, for files of its `extensions`. A kind it only colours - a program's input, written by hand - is told by its files' names, and among those that share them by what its lines begin with (`lines`, as short as a letter: they claim no file). `program` names the program that writes it, as a molecule read from it names it. `writtenBy` (2026-10-31) says which of the plugin's own programs writes it - one its `steps` or `roles` run, by that name, else it is left out: the kind is that program's output, and the plugin is its own reader, which reads it unless the chemist chooses another (*Several plugins, one role*). Its `grammar` colours the kind's texts, before another plugin's of the same kind. `gives: "drawing"` (contract 2) says the kind's reader gives a drawing, not a calculation's output (*A reader that gives a drawing*); in a manifest of contract 1 it says nothing. `bytes: true`, beside it, says the kind's files are bytes, not texts (*A kind that is bytes*); without `gives`, or in a manifest of contract 1, it says nothing. `grammar` is `{file, tones}`: a grammar in its folder, and the tone of each of its parts. |
 | `reads` | ids | The kinds it reads: its own, or Meno's; one that is neither is left out as the plugin is taken in (`lib/calc/catalog.ts`). |
 | `writes` | list of `{kind, options?}` | The kinds of its own it writes, each given one molecule - one system of molecules in 3D - and its options; its name and files' names are the kind's, the first the one Export gives. |
 | `xyzEnergies` | list of `{id, pattern, unit?}` | How the program writes a frame's energy on an XYZ file's comment line, from its documentation: `pattern` a regular expression (case-insensitive) with one capture group holding the number; `unit` its number's - `hartree` (the default), `eV`, `kcal/mol` or `kJ/mol` - which Meno converts to hartrees. Meno reads a frame's energy only by the patterns of the plugins added (docs/FILE-IO.md); where two find different numbers on a line, none. |
@@ -1293,7 +1293,9 @@ The same for every plugin and for Meno's own parts:
     lays no grid of its own - WORKSPACE.md, *Surfaces*), `write
     {kind, name, molecules, options}` (answered `{text}`) - the file
     roles - and `probe {kind, name, head}` (answered `{yes}`) - whether a
-    file is of a kind it registered (FILE-IO.md);
+    file is of a kind it registered (FILE-IO.md); of a kind that is
+    bytes, `read {kind, name, bytes}` and `probe {kind, name, bytes}`
+    (*A kind that is bytes*);
   - for *Talking with a model*, `converse {told, said, tools, options,
     stream, key}` (answered `{text, calls?, keep?}`: its words, plain text;
     the tools it calls, `{tool, args?}`; and what it keeps of the reply -
@@ -1779,6 +1781,69 @@ The same for every plugin and for Meno's own parts:
     *Response*). Meno's own writers run on the page: an SVG picture of
     molecules in 3D needs the page's WebGL.
 
+### A kind that is bytes
+
+A file's text is made of its bytes (FILE-IO.md, *Open, drop, paste*), and
+the bytes of a file that is no text cannot be had back from it. A kind whose
+reader gives a drawing (`gives: "drawing"`, below) may say `bytes: true`
+(contract 2). Then its reader is sent bytes, and no text:
+
+- `read {kind, name, bytes}`: the whole file, in base64 (RFC 4648, with
+  its padding, no line breaks);
+- `probe {kind, name, bytes}`: its first 64 KiB, the same way, in place
+  of `head`.
+
+Its `marks` are text as any kind's, at least six letters, tried on the
+file's first 64 KiB with each byte one letter (Latin-1), and on Meno's own
+samples as any mark is. A text pasted is never such a kind. Meno sets no
+limit to the size of the file, as it sets none for a text's. A
+calculation's output is kept, and asked about again, as a text, so a kind
+that does not say `gives` is never bytes.
+
+### A reader that gives a drawing
+
+**Contract 2** is contract 1 with this. A plugin needs it only for a kind
+that says `gives: "drawing"`; one written to contract 1 works as it did. A
+Meno that speaks only contract 1 lists a plugin of contract 2 as *for a
+newer Meno*, and never gets it.
+
+Asked to `read` a file of such a kind, the worker answers:
+
+- **`drawing`**: the drawing, in the form of Meno's own record -
+  `{format: "meno-structure", version, bondPt, labelPt?, atoms, bonds, captions?,
+  arrows?, pluses?, shapes?, inks?, relations?, aromaticRings?,
+  ringFills?}`. `version` is the form of the record it is written in: Meno
+  converts an earlier one, and refuses a newer.
+- **`notCarried`**, where the file holds what the drawing does not: a list
+  of `{what, count, how, as?, on?}`.
+  - `what` is what it is, in words, written for its count ("2 spectra": `what`
+    is "spectra"), of 60 letters at most.
+  - `how` is `left-out`, `nearly` (drawn as something near it, `as` saying
+    what) or `damaged` (it could not be read, and is left out).
+  - `on` may say which things of the drawing it is of. Meno does not
+    show it yet.
+  - The first 200 are read, and the others counted.
+
+**Every field, with its kind and its range, is in one table**:
+`DRAWING_FIELDS` in `lib/io/drawingGiven.ts`, written out as data in
+`src/lib/io/testdata/drawingContract.json` with the limits, and with the rules between
+fields in words. A test keeps the two the same. The plugins' repository
+holds a copy of that file for its own tests.
+
+**Who checks what:**
+
+| Checked | By | What does not pass |
+| --- | --- | --- |
+| The file is of the kind | Meno, by the kind's marks, before the plugin is asked | another kind's file |
+| What the file says, and what Meno has no place for | the plugin | said in `notCarried` |
+| The answer is the record, of a form Meno reads; `bondPt`; every atom's `id`, `x`, `y`, `el` and every bond's `id`, `a`, `b`, `order`; the limits | Meno | the whole is refused, in words |
+| Every other field, and each arrow, plus sign, caption, shape, piece of handwriting and relation | Meno | dropped alone, and counted |
+| A field no table lists; a list a drawing does not hold (pictures, molecules in 3D, a workflow) | Meno | dropped, and counted |
+| Whether the compound is the file's | the plugin's own tests | Meno cannot tell |
+
+What Meno drops of an answer is a fault of the plugin: it is said beside
+what the plugin itself says it left out.
+
 ### Path search
 
 A plugin filling *Path search* is sent pairs: each entry is the start, as
@@ -2064,7 +2129,7 @@ comes in its own pull request.
   - its id, version (three numbers), name, licence, and - where its program asks - its terms and what to cite; a description and home page where it has them;
   - the plugin contract it is made for (`contract`): Meno lists one made for a contract it does not speak as *for a newer Meno*, and never gets it;
   - the systems it is made for, the roles it fills, the kinds of step it adds and the kinds of file it reads: what an offer of it is made for;
-  - the kinds of file it reads that marks tell (`fileKinds`), as its manifest says them - each one's id, name, file names and marks, and, where its own program writes it, that program (`writtenBy`) - so that a file only it would read is told before it is got (*A plugin to suggest for a file*). None said, none. Read as strictly as the rest: a mark with any key but its text, `at` (`line-start`) and `anyCase` (true), or one a manifest's mark could not be, refuses the whole;
+  - the kinds of file it reads that marks tell (`fileKinds`), as its manifest says them - each one's id, name, file names and marks, and, where its own program writes it, that program (`writtenBy`), and `gives` where its reader gives a drawing, with `bytes` where its files are bytes - so that a file only it would read is told before it is got (*A plugin to suggest for a file*). None said, none. Read as strictly as the rest: a mark with any key but its text, `at` (`line-start`) and `anyCase` (true), or one a manifest's mark could not be, refuses the whole;
   - the tables of atoms its program prints, as papers quote them (`quotedTables`), as its manifest keeps them - four at most, each one a manifest's could be, exactly - so that such a table is said to be its to read before it is got (FILE-IO.md, *Coordinates in a text*). None said, none;
   - its files: one archive, where it is - on https, at the hosts the plugins' releases are at, and nowhere else - its fingerprint (SHA-256) and size; and its manifest's fingerprint;
   - where it brings presets for another plugin, that one's id (`presetsFor`, its manifest's `presets.for`): offered with it where that one is added again (*Plugins used before*).

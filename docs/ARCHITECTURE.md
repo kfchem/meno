@@ -240,7 +240,8 @@ src/
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
                           kindTold.ts: what a file is among kinds given, without those registered;
                           structures.ts: Meno's own reading of MOL, SD, RXN, XYZ and PDB files, run in
-                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); writers.ts: who
+                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); drawingGiven.ts: the
+                          fields a drawing a plugin's reader gives may hold, and its check; writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
                           plugin's writer is given (`WrittenMolecule`, `knownOf`)
   lib/settings/           appSettings.ts: the app's settings and their text (kept by lib/platform `storage`); drawnBy.ts: what a drawing takes of them, without the store
@@ -1744,6 +1745,16 @@ the kinds the plugins here or on offer online (their catalogue entries'
   value it is drawn at first is Meno's. Its tests
   (`meno-plugins/tests/test_reader_pyscf.py`) run by hand in an environment made
   from its lock.
+- A plugin's reader may give a drawing (docs/PLUGINS.md, *A reader that
+  gives a drawing*): its kind is a `Kind` with `drawing` and no `output`,
+  so nothing that handles a calculation's output meets it. `readDrawingFile`
+  (`lib/calc/read.ts`) asks the reader and holds the answer to
+  `drawingGiven`; `drawingOfFile` (`utils/drawingFiles.ts`) reads the clean
+  record as a pasted copy is read, and says what is not on the page as the
+  file has it. Opening, dropping and pasting all go through it, and what
+  it gives is put down by `pasteModel` - or, where a canvas starts with
+  the file, by `openModel`, as a structure's file is (`openGiven`,
+  `utils/readEach.ts`).
 - Meno's own reading under the same contract (`MENO` in the catalog,
   `lib/calc/menoReads.ts`, the one list of what it reads so) is asked as a
   plugin's worker is - the same `Reader`: what it makes of a file, and a

@@ -8,11 +8,12 @@ import { isPictureName } from "../../../../lib/picture/image";
 import { isMenoFile } from "../../../../lib/doc/menoFile";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { MARK_REACH, MENO_KINDS } from "../../../../lib/io/kinds";
-import { headOfFile, textOfFile } from "../../../../lib/io/text";
+import { startOfFile, textOfFile } from "../../../../lib/io/text";
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorModelOf, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
 import { readRecord } from "./copyPaste";
+import { drawingOfFile } from "./drawingFiles";
 import { putAndShown } from "./arrivalView";
 import { putPdfs, putPictures } from "./putRows";
 import { drawnFoot, footOf, freeRoomFor, importedScheme, placeOpened, pointedPlace } from "./freePlace";
@@ -23,7 +24,8 @@ import { holdPdfBytes } from "../../../../lib/pdf/reader";
 import { pictureToAdd } from "./pictures";
 import { heldEach } from "./heldEach";
 import { askToOpenFiles, opensAsWorkspace } from "../../../layouts/commands";
-import { centredAt } from "./copyPaste";
+import { centredAt, drawnInStyle } from "./copyPaste";
+import { isBlankDocument, schemeOf } from "../document";
 import type { Drawn, EditorState, Molecule3D } from "../store/types";
 
 /** One file, read as what it is - as Open reads it - not yet on the page. */
@@ -32,7 +34,7 @@ export type FileRead =
   | { kind: "picture"; file: File }
   | { kind: "workspace"; file: File }
   | { kind: "text"; file: File; head: string; text: string; markdown?: true }
-  | { kind: "record"; name: string; drawn: Drawn }
+  | { kind: "record"; name: string; drawn: Drawn; given?: true }
   | { kind: "structure"; name: string; result: ProcessedFileResult }
   | { kind: "failed"; name: string; error: unknown };
 
@@ -40,24 +42,28 @@ export type FileRead =
  * One file read: a PDF or a picture, by its name or type, to be held; a
  * workspace's, by its bytes or what Meno reads it as, to open in a tab of
  * its own; a text Meno has no reader for, held as a text; Meno's own record
- * of a structure; else a structure's file or a calculation's output, read
- * by its reader (`path`, where Open said it is) - or why it could not be.
+ * of a structure, or a drawing a plugin's reader gives of its file, taken as
+ * that record is (./drawingFiles); else a structure's file or a
+ * calculation's output, read by its reader (`path`, where Open said it is) -
+ * or why it could not be.
  * `on`: the store of the workspace it is read for (./io `processFileContent`).
  */
 export async function readOne(f: File, path?: string, on?: object): Promise<FileRead> {
-  const head = await headOfFile(f, MARK_REACH);
-  const kind = await kindOfFile(f.name, head);
+  const { bytes, text: head } = await startOfFile(f, MARK_REACH);
+  const kind = await kindOfFile(f.name, head, bytes);
   if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return { kind: "pdf", file: f };
   if (isPictureName(f.name) || f.type === "image/png" || f.type === "image/jpeg") return { kind: "picture", file: f };
   // (the maintainer, 2026-10-12: a workspace file opened as Open opens it, in a tab of its own - not pasted in part)
   if (opensAsWorkspace(isMenoFile(new Uint8Array(await f.slice(0, 128).arrayBuffer())), kind?.id, MENO_KINDS.workspace.id)) return { kind: "workspace", file: f };
   if (!kind && opensAsText(f.name, head)) return { kind: "text", file: f, head, text: await textOfFile(f), ...(isMarkdown(f.name) ? { markdown: true as const } : {}) };
-  const text = await textOfFile(f);
+  // (a kind that is bytes: the file's bytes, never made a text)
+  const text = kind?.bytes ? "" : await textOfFile(f);
   if (kind?.id === MENO_KINDS.record.id) {
     const drawn = readRecord(text);
     return drawn ? { kind: "record", name: f.name, drawn } : { kind: "failed", name: f.name, error: new Error(`${f.name} could not be read.`) };
   }
   try {
+    if (kind?.drawing) return { kind: "record", name: f.name, drawn: await drawingOfFile(f.name, kind.bytes ? new Uint8Array(await f.arrayBuffer()) : text, kind, on), given: true };
     return { kind: "structure", name: f.name, result: await processFileContent(f.name, text, kind, path, on) };
   } catch (error) {
     return { kind: "failed", name: f.name, error };
@@ -87,6 +93,29 @@ export function putStructure(st: EditorState, result: ProcessedFileResult, at: P
   const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
   // (put past the edge of a page wider than the view: the view goes to show it, eased - modelSlice `appendModel`)
   st.appendModel(editorModelOf(shifted), importedScheme(result, dx, dy, style, place));
+}
+
+/** A drawing opened, a record's or one read from a file: in free space near `at`, never in a conversation's frame, selected, one step to undo - and one a reader gave of its file (`given`), seen, as a structure's file opened there is: whole on a page with nothing on it, else the view eased to it (./arrivalView). */
+export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, at: Pt, given = false): void {
+  const st = store.getState();
+  const whole = given && isBlankDocument(st.writing());
+  const style = styleOf(st.docStyle);
+  const put = () => st.pasteModel(centredAt(drawn, freeRoomFor(st, drawnFoot(centredAt(drawn, at), at, style), at, style)), "add structure");
+  if (given && !whole) return putAndShown(store, put);
+  put();
+  if (!whole) return;
+  store.getState().requestFit();
+  store.getState().keepFit();
+}
+
+/** The drawing a reader gave of the file a canvas is opened with: where its document starts, as a structure's file is (store `openModel`) - nothing to undo, nothing unsaved -, in the workspace's style, its middle at the page's, seen whole; on a canvas drawn on as it was read, put beside that (`putOpened`). */
+export function openGiven(store: { getState: () => EditorState }, drawn: Drawn): void {
+  const st = store.getState();
+  const middle = { x: 0, y: 0 };
+  if (!isBlankDocument(st.writing())) return putOpened(store, drawn, middle, true);
+  const placed = drawnInStyle(centredAt(drawn, middle), st.docStyle);
+  st.openModel(placed, schemeOf(placed));
+  store.getState().keepFit();
 }
 
 /**
@@ -163,7 +192,8 @@ export async function putSeveral(
       const style = styleOf(st.docStyle);
       const place = freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style, [at]);
       const put = () => st.pasteModel(centredAt(r.drawn, place), "add structure");
-      if (place === at) put();
+      // (one a reader gave of its file: shown where it was dropped too, as a structure's file is)
+      if (place === at && !r.given) put();
       else putAndShown({ getState: get }, put);
     }
     // structures' files that are no group: each in free space, one beside the other

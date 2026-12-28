@@ -15,6 +15,10 @@ export type Kind = {
   extensions: readonly string[];
   /** A calculation's output, read by the readers (lib/calc): the program that writes it, as a molecule read from it names it, where it is one program's. Unset for a kind Meno reads on the page. */
   output?: { program?: string };
+  /** A kind whose reader, a plugin's, gives a drawing (./drawingGiven): put on the page as a copy of one is. No calculation's output. */
+  drawing?: true;
+  /** A kind that is bytes, not a text: told by its marks in the file's first bytes, one letter each, and its reader given the bytes. */
+  bytes?: true;
   /** What the start of such a file says - a program's banner - one of them at least. */
   marks?: readonly Mark[];
   /** How such a file is laid out: Meno's own kinds only, a pattern being Meno's to trust. */
@@ -57,8 +61,8 @@ export function headOf(text: string): string {
   return folded(text.slice(0, MARK_REACH).replace(/\r\n?/g, "\n"));
 }
 
-/** What a file is, from what it holds and then its name, among the kinds `among` (./kinds `kindOf`). */
-export function kindAmong(name: string, text: string, among: readonly Kind[]): Kind | null {
+/** What a file is, from what it holds and then its name, among the kinds `among` (./kinds `kindOf`). `letters` are its first bytes, one letter each, as marks are tried on them (`headOf`): a kind that is bytes is told by them alone. */
+export function kindAmong(name: string, text: string, among: readonly Kind[], letters: string | null = null): Kind | null {
   const raw = text.slice(0, MARK_REACH).replace(/\r\n?/g, "\n");
   const head = folded(raw);
   const ext = extensionOf(name);
@@ -71,8 +75,10 @@ export function kindAmong(name: string, text: string, among: readonly Kind[]): K
   // 2. a program's banner: the first in the file
   let banner: { kind: Kind; at: number } | null = null;
   for (const kind of among) {
+    const start = kind.bytes ? letters : head;
+    if (start == null) continue;
     for (const mark of kind.marks ?? []) {
-      const at = markAt(head, mark);
+      const at = markAt(start, mark);
       if (at >= 0 && (!banner || at < banner.at)) banner = { kind, at };
     }
   }
