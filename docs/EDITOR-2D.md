@@ -6041,7 +6041,9 @@ All hover-based, as above.
     middle alone, or one its line crosses, does not; its arrows coming in
     and going out are not counted - as an arrow is taken only standing
     wholly in one (`cyclesIn`, `utils/selection`). A press on its line is
-    its own, never the start of a box. Option+drag (Ctrl+drag on Windows)
+    its own, never the start of a box; two clicks on it open Quick Add
+    there, as on empty space, and what is put down goes onto the line.
+    Option+drag (Ctrl+drag on Windows)
     from its line drags a copy, as from anything (*Selecting*): of it, the
     structures and words on it and the words of its arrows, where it is
     not selected; of the selection, where it is. The copy is carried with

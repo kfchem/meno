@@ -185,6 +185,63 @@ describe("a print frame and the box", () => {
   });
 });
 
+describe("two clicks on a catalytic cycle's line", () => {
+  /** Clicks on the line of `id`, one after another as a double-click's are, with `keys` held. */
+  const twice = async (p: Awaited<ReturnType<typeof page>>, id: number, deg: number, keys: Record<string, unknown> = {}) => {
+    for (let k = 0; k < 2; k++) {
+      const s = await p.pressOnLine(id, deg, keys);
+      await p.send("pointerup", s.x, s.y, keys);
+      p.win.wait(100);
+    }
+  };
+
+  it("open Quick Add there, as on nothing, the cycle chosen - let go of before or chosen already; one click, or two apart, none", async () => {
+    const p = await page();
+    const { store, st, cycle, clickLine, win } = p;
+    await clickLine(cycle, 270);
+    await clickLine(cycle, 270);
+    expect(st().quickAdd).toBeNull();
+    for (const chosen of [false, true]) {
+      await act(async () => (store.setState({ quickAdd: null }), chosen ? st().selectCycles([cycle]) : st().clearSel()));
+      win.wait(1000);
+      await twice(p, cycle, 270);
+      expect(st().quickAdd!.at.x).toBeCloseTo(0, 6);
+      expect(st().quickAdd!.at.y).toBeCloseTo(-2 * B, 6);
+      expect([...st().selCycles]).toEqual([cycle]);
+    }
+  });
+
+  it("open nothing with a key held, nor where the second is dragged: the cycle goes with it", async () => {
+    const p = await page();
+    const { st, cycle, pressOnLine, send, win } = p;
+    for (const keys of [ADD, { shiftKey: true }]) {
+      await twice(p, cycle, 0, keys);
+      expect(st().quickAdd).toBeNull();
+      win.wait(1000);
+    }
+    await act(async () => st().clearSel());
+    const s = await pressOnLine(cycle, 0);
+    await send("pointerup", s.x, s.y);
+    win.wait(100);
+    await pressOnLine(cycle, 0);
+    await send("pointermove", s.x + 40, s.y);
+    await send("pointermove", s.x + 60, s.y);
+    await send("pointerup", s.x + 60, s.y);
+    expect(st().quickAdd).toBeNull();
+    expect(st().cycles[0].x).toBeGreaterThan(1);
+  });
+
+  it("begin no box from the line where the press is held", async () => {
+    const { st, cycle, pressOnLine, send, win } = await page();
+    const s = await pressOnLine(cycle, 0);
+    await act(() => win.runTimers());
+    await send("pointermove", 200, 100);
+    await send("pointerup", s.x, s.y);
+    expect(st().quickAdd).toBeNull();
+    expect([...st().selCycles]).toEqual([cycle]);
+  });
+});
+
 describe("a catalytic cycle and the box", () => {
   it("is taken by a box round its whole circle; not by one round its middle alone, nor by one cutting across its line", async () => {
     const { st, cycle, box } = await page();
