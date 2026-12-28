@@ -46,7 +46,8 @@ export type Typefaces = {
   /** A typeface's file, or its bold, italic or both; null where the computer has none. */
   file(family: string, cut?: { bold: boolean; italic: boolean }): Promise<ArrayBuffer | null>;
 };
-export type TypefacesPart = NotYet<Typefaces | null>;
+/** Null where the computer's own are not to be had. */
+export type TypefacesPart = Typefaces | null;
 
 // ---- The clipboard, and what is dragged in (lib/clipboard, lib/drop)
 
@@ -110,12 +111,30 @@ export type PdfPart = NotYet<Pdf | null>;
 
 // ---- The window, or the part of a page, Meno is in (ui/presenting, pageGl/windowSeen)
 
+/**
+ * What a window given over to a talk was given: whether it was made full
+ * screen - so that only one the talk made full screen is put back - and
+ * how far down from the screen's top a slide keeps clear of what the
+ * screen holds there, a Mac's notch, in pixels of the page. And whether the
+ * presenter has a view of their own, on another screen (ui/presenter).
+ */
+export type Presented = { made: boolean; top: number; presenter: boolean };
+
 export type Window = {
-  fullScreen(on: boolean): Promise<{ made: boolean; top: number; presenter: boolean }>;
-  /** `heard` told whether the window can be seen, at each change; the function given back stops it. */
-  onSeen(heard: (seen: boolean) => void): () => void;
+  /** The window over the whole of its screen for a talk, or back as it was. */
+  fullScreen(on: boolean): Promise<Presented>;
+  /** The talk and the presenter's view each on the other's screen; not there where the two are not the shell's to place. */
+  swapScreens?(): Promise<Presented>;
+  /** `heard` told whether the window can be seen, now - before this is answered - and at each change, until what it gives is called; not there where the shell has no word on it. */
+  onSeen?(heard: (seen: boolean) => void): Promise<() => void>;
+  /** `what`, plain data, said to one of a talk's two windows from the other; not there where one cannot reach the other. */
+  say?(to: TalkSide, what: unknown): Promise<void>;
+  /** `heard` told what is said to this window, the `as` of the two, from when this is answered until what it gives is called; there where `say` is. */
+  onSaid?(as: TalkSide, heard: (what: unknown) => void): Promise<() => void>;
 };
-export type WindowPart = NotYet<Window>;
+/** The window a talk is given in, and the presenter's view of it (ui/presenter). */
+export type TalkSide = "talk" | "presenter";
+export type WindowPart = Window;
 
 // ---- Files the person chooses
 

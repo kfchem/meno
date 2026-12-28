@@ -18,7 +18,7 @@
  */
 import type { MenuAnchor } from "../Workspace/useMenuAt";
 import type { NumberRow } from "../Workspace/utils/mentions";
-import { create } from "zustand";
+import { perPage } from "../../page";
 import { IS_MAC } from "../../../lib/doc/shortcuts";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { plainLines } from "../../../lib/text/editing";
@@ -207,7 +207,7 @@ export function menuInWindow(at: { x: number; y: number }, size: { width: number
 }
 
 /** The menu, open where it was asked for, on what - words on the page (`onPage`), or a column's; or none. And what 3D Structures does with what it found, where the workspace takes them (`structures`). */
-export const useTextMenu = create<{
+export const useTextMenu = perPage<{
   at: { x: number; y: number; target: TextMenuTarget; onPage?: boolean } | null;
   open: (x: number, y: number, target: TextMenuTarget, onPage?: boolean) => void;
   /** The page a menu on its words stands on, as its other menus do (useMenuAt), and its canvas. */

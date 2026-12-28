@@ -9,7 +9,7 @@ export const none: Platform = {
   // (Settings: the defaults, and nothing written)
   storage: null,
   // (ui/fonts/typefaces)
-  typefaces: NOT_YET,
+  typefaces: null,
   // (a clipboard of its own, as a page has)
   clipboard: clipboard(),
   // (nothing dragged in from other programs)
@@ -19,7 +19,7 @@ export const none: Platform = {
   // (lib/pdf)
   pdf: NOT_YET,
   // (ui/presenting, pageGl/windowSeen)
-  window: NOT_YET,
+  window: { fullScreen: async () => ({ made: false, top: 0, presenter: false }) },
   // (ui/features/Workspace/fileActions, lib/io)
   files: NOT_YET,
   // (TextColumn, TextEditor/markdownLinks)

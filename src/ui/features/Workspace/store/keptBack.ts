@@ -31,5 +31,5 @@ export const nextFrame = (doc: DocumentStore<WorkspaceDocument>) => void keptBac
 export function sayKeptBack(doc: DocumentStore<WorkspaceDocument>, gesture: string, byHand = true): void {
   const kept = keptBack.get(doc);
   keptBack.delete(doc);
-  if (byHand && kept?.gesture === gesture) sayOfWorkspace(notMade(heldFrom(kept.from, kept.to), gesture.startsWith("turn") ? "turned so far" : "moved there"));
+  if (byHand && kept?.gesture === gesture) sayOfWorkspace(notMade(heldFrom(kept.from, kept.to), gesture.startsWith("turn") ? "turned so far" : "moved there"), undefined, doc);
 }

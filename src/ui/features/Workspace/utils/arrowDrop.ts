@@ -256,7 +256,7 @@ export function arrowDrop(store: EditorStore) {
         { of: own, by: { x: compound[side].x0 - box.x0, y: compound[side].y0 - box.y0 } },
       ];
       goTogether(store, gesture, numbersRunOn(store, gesture, place.arrow.id, from, steps), framed);
-      sayStep(st, { parted }, said[side]);
+      sayStep(store, st, { parted }, said[side]);
       return true;
     },
     /** The drag taken back: nothing lit. */

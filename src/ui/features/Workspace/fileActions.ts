@@ -413,8 +413,8 @@ export function heldNotWritten(drawn: Drawn): string | null {
 }
 
 /** What the file at `path` says of its quadruple bonds (chem/quadrupleWritten), shown; nothing where it says none. */
-function quadrupleNoticed(path: string, text: string | null, tabId: string | undefined): void {
-  if (text) sayOfWorkspace({ id: `quadruple-said ${path}`, title: "Quadruple bond in the file", text }, tabId);
+function quadrupleNoticed(path: string, text: string | null, tabId: string | undefined, on: object): void {
+  if (text) sayOfWorkspace({ id: `quadruple-said ${path}`, title: "Quadruple bond in the file", text }, tabId, on);
 }
 
 /** A data item's name as an SD file can hold it: on one line, no angle brackets (CTfile Formats, the SDfile's data header). */
@@ -977,7 +977,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
             });
             await writeDocument(path, made);
-            sayNotIn(`Not in the ${kind.toUpperCase()}`, said, { of: tabId });
+            sayNotIn(`Not in the ${kind.toUpperCase()}`, said, { of: tabId, on: store });
             return;
           }
           const wide = widthAsked(options);
@@ -991,7 +991,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
             });
             await writeDocument(path, bytes);
-            sayNotIn("Not in the PDF", said, { of: tabId });
+            sayNotIn("Not in the PDF", said, { of: tabId, on: store });
             return;
           }
           // (the picture made before anything is written: where its molecules in 3D cannot be drawn, no file)
@@ -1007,7 +1007,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           await writeDocument(path, made);
           // (what lies there and is not in it: said)
           const left = notInSvg({ left: leftOutOf(part ?? { ...drawn, pdfs: state.pdfs }, kind), missing });
-          sayNotIn(`Not in the ${kind.toUpperCase()}`, left, { of: tabId });
+          sayNotIn(`Not in the ${kind.toUpperCase()}`, left, { of: tabId, on: store });
           return;
         }
         // (and of each set - those selected, or every one on the canvas - what it holds off the page too: every structure it holds is written)
@@ -1016,15 +1016,15 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         await writeDocument(path, structureFileText(drawn, path, options, style3dOf(state)));
         // (a MOL or RXN file - one molfile - cannot hold a set's records: what it holds off the page, said not written)
         const notWritten = kind === "mol" || kind === "rxn" ? heldNotWritten(drawn) : null;
-        if (notWritten) sayOfWorkspace({ id: `held-not-written ${path}`, title: "Part of the set not written", text: notWritten }, tabId);
+        if (notWritten) sayOfWorkspace({ id: `held-not-written ${path}`, title: "Part of the set not written", text: notWritten }, tabId, store);
         // (what stands apart from the reaction's arrow, which is no part of the reaction: said not written - of a part, Export's card has said it)
         const apart = kind === "rxn" && !part ? notInReaction(seenDrawing(drawn)) : null;
-        sayNotIn("Not in the RXN file", apart?.said ?? null, { of: tabId });
+        sayNotIn("Not in the RXN file", apart?.said ?? null, { of: tabId, on: store });
         // (a quadruple bond, which none of these kinds of file has: how it is written, said)
-        if (kind === "mol" || kind === "rxn" || kind === "sdf") quadrupleNoticed(path, quadrupleSaid(drawn, kind === "sdf"), tabId);
+        if (kind === "mol" || kind === "rxn" || kind === "sdf") quadrupleNoticed(path, quadrupleSaid(drawn, kind === "sdf"), tabId, store);
         // (an SD file: the properties it could not write, or wrote under another name, said)
         const properties = kind === "sdf" ? propertiesSaid(drawn) : [];
-        if (properties.length) sayOfWorkspace({ id: `properties-said ${path}`, title: "Properties in the SD file", text: properties.join(" ") }, tabId);
+        if (properties.length) sayOfWorkspace({ id: `properties-said ${path}`, title: "Properties in the SD file", text: properties.join(" ") }, tabId, store);
       }),
     [attempt, store, tabId],
   );
@@ -1059,7 +1059,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (!picked) return;
         const path = picked.toLowerCase().endsWith(".sdf") ? picked : `${picked}.sdf`;
         await writeDocument(path, paired ?? mappedPairSdf(map, name, numbers));
-        quadrupleNoticed(path, quadrupleSaid({ atoms: [], bonds: [], molecules3d: [map.reactant, map.product] }, true), tabId);
+        quadrupleNoticed(path, quadrupleSaid({ atoms: [], bonds: [], molecules3d: [map.reactant, map.product] }, true), tabId, store);
       }),
     [attempt, store, tabId],
   );

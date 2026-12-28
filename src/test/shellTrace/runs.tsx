@@ -157,6 +157,27 @@ export const RUNS: Record<string, Run> = {
       await cutRead("Georgia", { bold: true });
     },
   },
+  "typefaces, those the computer has not": {
+    answers: {
+      font_families: () => Promise.reject(new Error("not listed")),
+      font_file: (of: { family: string; bold?: boolean }) => (of.family === "Liberation Sans" && !of.bold ? new ArrayBuffer(4) : Promise.reject(new Error("no such face"))),
+    },
+    go: async ({ step, lines }) => {
+      const { cutRead, systemTypefaces, typefaceRead, useLabelFonts } = await import("../../ui/fonts/typefaces");
+      const how = (name: string) => void lines.push(`# ${name}: ${useLabelFonts.getState().state[name]}`);
+      step("a list that is refused");
+      lines.push(`# listed: ${(await systemTypefaces()).length}`);
+      step("one there is nothing like");
+      await typefaceRead("Some Sans");
+      how("Some Sans");
+      step("one with others drawn to its widths, and its bold and italic, asked for by the name it was found under");
+      await typefaceRead("Arial");
+      // (its file here is no font: taken as one that was read, as a cut is asked for only then)
+      useLabelFonts.setState((s) => ({ state: { ...s.state, Arial: "ready" } }));
+      await cutRead("Arial", { bold: true, italic: true });
+      how("Arial|bolditalic");
+    },
+  },
   clipboard: {
     answers: { clipboard_takes: ["meno", "text", "png"], clipboard_read: { flavor: "text", text: "CCO" }, clipboard_file_names: ["a.mol", "b.png"], clipboard_file: new ArrayBuffer(3), open_workspaces_from: 1, drag_read: null },
     go: async ({ step }) => {
@@ -275,6 +296,59 @@ export const RUNS: Record<string, Run> = {
       await p.windowFullScreen(true);
       await p.screensSwapped();
       await p.windowFullScreen(false);
+    },
+  },
+  "a talk with a view for the presenter on another screen": {
+    answers: { present_window: { made: true, top: 32, presenter: true }, present_swap: { made: true, top: 0, presenter: true } },
+    go: async ({ step, tell, lines }) => {
+      const p = await import("../../ui/presenting");
+      const { toPresenter } = await import("../../ui/presenter/link");
+      const say = (what: string, now: unknown) => void lines.push(`# ${what} ${JSON.stringify(now)}`);
+      step("begun, as the talk begins it (Workspace/presenting/Presenter): the title bar out of the way, the window over the screen, the other window heard");
+      p.setPresentingWindow(true);
+      say("given", await p.windowFullScreen(true));
+      const link = toPresenter((a) => say("asked", a));
+      await link.ready;
+      step("told where the talk is, and asked to go on");
+      link.send({ is: "image", talk: "t", name: "held:1", url: "data:," });
+      tell("talk:asked", { is: "here" });
+      tell("talk:asked", { is: "act", talk: "t", n: 1, act: { go: "next" } });
+      step("the screens changed over");
+      say("given", await p.screensSwapped());
+      step("ended: nothing said or heard after");
+      link.close();
+      link.send({ is: "image", talk: "t", name: "held:2", url: "data:," });
+      tell("talk:asked", { is: "here" });
+      p.setPresentingWindow(false);
+      await p.windowFullScreen(false);
+      await pause(0);
+    },
+  },
+  "the view for the presenter, in its own window": {
+    go: async ({ step, tell, lines }) => {
+      const { toTalk } = await import("../../ui/presenter/link");
+      const link = toTalk((t) => void lines.push(`# told ${JSON.stringify(t)}`));
+      await link.ready;
+      link.send({ is: "here" });
+      tell("talk:told", { is: "image", talk: "t", name: "held:1", url: "data:," });
+      step("closed");
+      link.close();
+      await pause(0);
+    },
+  },
+  "the window, where nothing is to be had of it": {
+    answers: {
+      present_window: () => Promise.reject(new Error("no screen")),
+      present_swap: () => Promise.reject(new Error("no two")),
+      window_seen: () => Promise.reject(new Error("not known")),
+    },
+    go: async ({ step, lines }) => {
+      const { hearWindowSeen } = await import("../../ui/features/Workspace/pageGl/windowSeen");
+      const p = await import("../../ui/presenting");
+      vi.spyOn(console, "warn").mockImplementation((what: string) => void lines.push(`# said: ${what}`));
+      await hearWindowSeen();
+      step("a talk given in the window as it is");
+      lines.push(`# ${JSON.stringify([await p.windowFullScreen(true), await p.screensSwapped()])}`);
     },
   },
   "a workspace saved and exported": {
