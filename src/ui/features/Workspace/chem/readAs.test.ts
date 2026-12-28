@@ -74,9 +74,9 @@ const LABEL_AS_TEXT: Record<string, number> = {
   "ui/features/Workspace/chem/engineLayout.ts": 3,
   // (the atoms of a label's group, each an element: the label drawn out - labelsAsAtoms)
   "ui/features/Workspace/chem/atomsHeld.ts": 1,
-  // (a formula written for a person, the label as it reads - partFormula; the drawing read, `drawingOf`, made through readAs - runsOpenOf;
-  //  identity's input, made so, a label with no group kept as a name - sameOnMetal)
-  "ui/features/Workspace/chem/cleanUp.ts": 3,
+  // (the drawing read, `drawingOf`, made through readAs - runsOpenOf; identity's input, made so, a label with no group kept as a name -
+  //  sameOnMetal)
+  "ui/features/Workspace/chem/cleanUp.ts": 2,
   // (the element read out of a label of one element and its H - OH as O - in place of the label: labelsDrawnOut)
   "ui/features/Workspace/chem/identityOf.ts": 1,
   // (the drawing read, `drawingOf`, made through readAs: what a ring's groups are, for its two faces - facesDrawn)

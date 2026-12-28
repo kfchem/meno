@@ -11,11 +11,13 @@ import { signatureOf, signedStill } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
-import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { heavyAtomsKept } from "./heavyAtoms";
-import { partFormula, structuresIn } from "./cleanUp";
+import { structuresIn } from "./cleanUp";
+import { structuresNamed } from "./formulasWritten";
 import { notStatedIn } from "./notStatedIn";
 import { aloneNumbers, schemeNumbers } from "./schemeNumbers";
+
+export { structuresNamed } from "./formulasWritten";
 
 /**
  * A drawn reaction's atom map (docs/ATOM-MAPPING.md, *On a drawn scheme*):
@@ -39,25 +41,6 @@ export const reactionsRead = (model: Model, arrow: Arrow, pluses: readonly Plus[
 
 /** The compounds on an arrow's sides, past each of its heads, in reading order (lib/chem/arrowSides `headSides`). */
 export const headSides = (model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[], cycles?: readonly Cycle[]): read.HeadSides => read.headSides(model, arrow, pluses, arrows, counted, cycles);
-
-/** Atoms whose hydrogens are written before them where they stand alone: H2O, HCl. */
-const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "F", "Cl", "Br", "I"]);
-
-/** Structures named in a sentence, each by its formula: "HCl", "H2O and CH4O", "2 HCl". */
-export function structuresNamed(model: Model, structures: readonly (readonly number[])[]): string {
-  const named = structures.map((ids) => {
-    const part = { atoms: model.atoms.filter((a) => ids.includes(a.id)), bonds: model.bonds.filter((b) => ids.includes(b.a) && ids.includes(b.b)) } as Model;
-    const formula = partFormula(part);
-    const [only, ...more] = part.atoms;
-    // (an atom alone as its label is written: the hydrogens a formula in Hill's order writes by the alphabet)
-    const written = !more.length && isElementSymbol(only.el) ? new RegExp(`^(?:(${only.el})(H\\d*)|(H\\d*)(${only.el}))(?![a-z])(.*)$`).exec(formula) : null;
-    if (!written) return formula;
-    const [hydrogens, charge] = [written[2] ?? written[3], written[5]];
-    return `${HYDROGENS_FIRST.has(only.el) ? hydrogens + only.el : only.el + hydrogens}${charge}`;
-  });
-  const each = [...new Set(named)].map((name) => ({ name, n: named.filter((of) => of === name).length })).map(({ name, n }) => (n > 1 ? `${n} ${name}` : name));
-  return each.length > 1 ? `${each.slice(0, -1).join(", ")} and ${each[each.length - 1]}` : (each[0] ?? "");
-}
 
 /** How each structure of an arrow's `either` is drawn where this step makes it, in sentences: those drawn alike in one, and nothing of one that no drawing gives it. */
 function howSaid(model: Model, either: readonly number[][], how: readonly (HowTaken | null)[]): string {
