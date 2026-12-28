@@ -1,5 +1,5 @@
-// What a page fetches to show a structure comes in three parts, each without the next (docs/ARCHITECTURE.md, *A structure shown in any
-// page*): the element, what draws a picture, what lays a structure out. What each loads with it is held here.
+// What a page fetches to show a structure comes in parts, each without the next (docs/ARCHITECTURE.md, *A structure shown in any
+// page*): the element, what draws a picture, what reads a file, what lays a structure out. What each loads with it is held here.
 import { expect, it } from "vitest";
 import { reached, shellOrStore } from "../../testing/importsReached";
 import { measured } from "../../testing/timeouts";
@@ -14,16 +14,24 @@ it("the element by itself holds no chemistry and no drawing: every module it loa
   expect(modules.sort()).toEqual(["ui/theme/colors.ts", "ui/theme/motion.ts", "web/structure/element.ts", "web/structure/faces.ts", "web/structure/meno-structure.ts"]);
 });
 
-it("what draws a picture loads nothing that lays one out, and nothing of the app's page", () => {
-  const { apart, lost } = reached("web/structure/picture.ts", (m) => APP(m) || LAYS_OUT(m));
+/** What reads a file of a structure, and the numbering only a layout asks for. */
+const READS = (module: string) => /^(lib\/chem\/(ctfile|perception\/locants)|lib\/io\/ctfiles|utils\/(importers|structureParsers))\.ts$/.test(module);
+
+it("what draws a picture loads nothing that lays one out or reads a file, and nothing of the app's page", () => {
+  const { apart, lost } = reached("web/structure/picture.ts", (m) => APP(m) || LAYS_OUT(m) || READS(m));
   expect(apart.slice(0, 1)).toEqual([]);
   expect(lost).toEqual([]);
+}, measured(1_500));
+
+it("what lays a structure out loads nothing that reads a file, and what reads one nothing that lays out", () => {
+  expect(reached("web/structure/layout.ts", (m) => READS(m) && !m.endsWith("locants.ts")).apart).toEqual([]);
+  expect(reached("web/structure/reader.ts", (m) => APP(m) || LAYS_OUT(m)).apart).toEqual([]);
 }, measured(1_500));
 
 it("nothing it ever loads, whatever is given, is of the app's page", () => {
   const { apart, modules, lost } = reached("web/structure/meno-structure.ts", APP);
   expect(apart).toEqual([]);
   expect(lost).toEqual([]);
-  // (all three parts followed)
-  expect(modules).toEqual(expect.arrayContaining(["web/structure/picture.ts", "web/structure/layout.ts", "lib/layout/engine.ts"]));
+  // (every part followed)
+  expect(modules).toEqual(expect.arrayContaining(["web/structure/picture.ts", "web/structure/reader.ts", "web/structure/layout.ts", "lib/layout/engine.ts"]));
 }, measured(1_500));

@@ -6,11 +6,12 @@
  */
 import * as layout from "./layout";
 import { pictured, type StructureOptions, type StructureShown } from "./picture";
+import * as reader from "./reader";
 
 export type { StructureOptions, StructureShown } from "./picture";
 
 /** `input` - a SMILES, a molfile or an RXN file, told by what it holds as Open tells it - drawn whole, or why it is not. */
 export async function renderStructure(input: string, options: StructureOptions = {}): Promise<StructureShown> {
-  const shown = await pictured(input, options, async () => layout);
+  const shown = await pictured(input, options, { layOut: async () => layout, reader: async () => reader });
   return shown.svg === null ? shown : { svg: shown.svg, said: shown.said };
 }

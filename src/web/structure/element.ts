@@ -1,8 +1,8 @@
 /**
  * An element that shows a structure in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure shown in any page*): the drawing the
  * app makes, like a picture - the page scrolls over it, no key is taken and nothing of the page's is changed. By itself it reads its
- * attributes and keeps a picture written into it beforehand; what draws one (./picture) and what lays one out (./layout) are fetched when
- * something given needs them. Nothing here touches a page as the module loads, so that it may be imported where there is none.
+ * attributes and keeps a picture written into it beforehand; what draws one (./picture), what reads a file (./reader) and what lays
+ * one out (./layout) are fetched when something given needs them. Nothing here touches a page as the module loads, so that it may be imported where there is none.
  */
 import { COLORS } from "../../ui/theme/colors";
 import { DURATION, EASE } from "../../ui/theme/motion";
@@ -113,12 +113,16 @@ function part<T>(loading: Promise<T>): Promise<T> {
 export async function shownFrom(text: string, options: Parameters<typeof import("./picture").pictured>[1]): Promise<Pictured> {
   let missed: unknown = null;
   const { pictured } = await part(import("./picture"));
-  const shown = await pictured(text, options, () =>
-    part(import("./layout").then((layout) => layout.layoutWorkersFound().then(() => layout))).catch((e: unknown) => {
+  function asked<T>(loading: Promise<T>): Promise<T> {
+    return part(loading).catch((e: unknown) => {
       missed = e;
       throw e;
-    }),
-  );
+    });
+  }
+  const shown = await pictured(text, options, {
+    layOut: () => asked(import("./layout").then((layout) => layout.layoutWorkersFound().then(() => layout))),
+    reader: () => asked(import("./reader")),
+  });
   if (missed) throw missed;
   return shown;
 }

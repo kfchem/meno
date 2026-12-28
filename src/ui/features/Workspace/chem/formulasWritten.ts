@@ -3,7 +3,7 @@
  * page that shows a drawing says of it. It counts, and lays nothing out, so that it is had without the layout (src/web/structure/picture).
  */
 import { isElementSymbol } from "../../../../lib/chem/elements";
-import { formulaOf } from "../../../../lib/io/coordinates";
+import { formulaOf } from "../../../../lib/chem/hill";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 import type { Model } from "../store/types";
 import { structuresApart } from "./pieces";

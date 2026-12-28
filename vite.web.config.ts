@@ -47,7 +47,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "element", test: /src\/web\/structure\/meno-structure\.ts$|vite\/(preload-helper|modulepreload)/, priority: 3 },
-            { name: "picture", test: /src\/web\/structure\/picture\.ts$/, priority: 2 },
+            // (with what the reader and the layout both take, so that neither fetches the other for it)
+            { name: "picture", test: /src\/web\/structure\/picture\.ts$|Workspace\/utils\/(renumbered|arrangementInFiles)\.ts$|lib\/chem\/(tableMass|frontEdgeSgroup|quadrupleSgroup)\.ts$/, priority: 2 },
             { name: "engine", test: /src\/lib\/layout\/(engine|many|around|foldToward)\.ts$/, priority: 1 },
           ],
         },
