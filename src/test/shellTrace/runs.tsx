@@ -807,4 +807,74 @@ export const RUNS: Record<string, Run> = {
       for (const m of ["../../lib/jobs", "../../lib/plugins/installed", "../../lib/calc/workers"]) vi.doUnmock(m);
     },
   },
+  "the network asked for, allowed, refused and worked without": {
+    answers: {
+      net_state: {
+        offline: false,
+        granted: ["app-update"],
+        tasks: [{ id: "t1", purpose: "app-update", label: "Meno", started: 1 }],
+        connections: [{ id: 1, taskId: "t1", host: "example.org", port: 443, started: 1, sent: 0, received: 0, outcome: "open" }],
+      },
+      ccd_components: (a: { ids: string[]; fetch: boolean }) => (a.fetch ? { found: { ATP: "no component" }, absent: ["ZZZ"], missing: [] } : { found: { HOH: "no component" }, absent: [], missing: a.ids.filter((id) => id !== "HOH") }),
+    },
+    go: async ({ step, lines, tell }) => {
+      const heard: ((e: unknown) => void)[] = [];
+      vi.stubGlobal("document", { addEventListener: (_: string, l: (e: unknown) => void) => void heard.push(l), removeEventListener: () => undefined });
+      const { allowAnswered, applyNetworkSettings, askToConnect, askToConnectAll, revoke, setOffline, startNetwork, useNetwork } = await import("../../lib/net/network");
+      const { componentsNamed } = await import("../../lib/net/components");
+      const now = () => {
+        const s = useNetwork.getState();
+        lines.push(`# offline ${s.offline}; allowed: ${s.granted.join(", ")}; tasks: ${Object.values(s.tasks).map((t) => `${t.id} ${t.outcome ?? "under way"}`).join(", ")}; connections: ${s.connections.map((c) => `${c.host} ${c.outcome}`).join(", ")}`);
+      };
+      /** `what` done, each question it asks answered `yes`. */
+      const answering = async <T,>(yes: boolean, what: () => Promise<T>): Promise<T> => {
+        const stop = useNetwork.subscribe((s) => {
+          if (!s.asking) return;
+          lines.push(`# ${s.asking.title} ${yes ? "Yes" : "No"}`);
+          s.asking.answer(yes);
+        });
+        return what().finally(stop);
+      };
+      const looked = async (names: string[]) => {
+        const got = await componentsNamed(names);
+        lines.push(`# ${got ? `${got.components.size} read, absent: ${got.absent.join(", ")}` : "not looked up"}`);
+      };
+      step("the record read, twice asked for, and kept up with");
+      await startNetwork();
+      await startNetwork();
+      now();
+      tell("net:task", { id: "t1", purpose: "app-update", label: "Meno", started: 1, ended: 2, outcome: "done" });
+      tell("net:connection", { id: 1, taskId: "t1", host: "example.org", port: 443, started: 1, ended: 2, sent: 1, received: 1, outcome: "done" });
+      tell("net:connection", { id: 2, host: "example.net", port: 443, started: 3, sent: 0, received: 0, outcome: "blocked" });
+      now();
+      step("the window kept from an address, and from no address");
+      for (const l of heard) for (const blockedURI of ["https://example.com/a", "inline"]) l({ blockedURI });
+      await pause(5);
+      step("Settings: two purposes allowed");
+      await applyNetworkSettings({ offline: false, granted: ["app-update", "plugin-catalogue"] });
+      now();
+      step("components Meno keeps, asking nothing");
+      await looked(["HOH", "HOH", "no name"]);
+      step("components to be fetched: no");
+      await answering(false, () => looked(["HOH", "ATP", "ZZZ"]));
+      now();
+      step("components to be fetched: yes, and not asked again");
+      await answering(true, () => looked(["HOH", "ATP", "ZZZ"]));
+      await answering(true, () => looked(["ATP"]));
+      now();
+      step("allowed no more, then offline: fetched none, and asked nothing");
+      await revoke("ccd");
+      await setOffline(true);
+      await answering(true, () => looked(["ATP"]));
+      lines.push(`# allowed on a card: ${await allowAnswered(["ccd"])}`);
+      now();
+      step("back, one question for two purposes, and a yes given on a card");
+      await setOffline(false);
+      const two = ["python-env:a", "python-env:b"].map((purpose) => ({ name: purpose, request: { purpose, title: purpose, detail: "", sources: [], hosts: ["example.org"] } }));
+      await answering(true, () => askToConnectAll("Set up two?", "", two));
+      await answering(true, () => askToConnect(two[0].request));
+      lines.push(`# allowed on a card: ${await allowAnswered(["plugin-catalogue"])}`);
+      now();
+    },
+  },
 };
