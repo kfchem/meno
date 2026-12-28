@@ -72,7 +72,7 @@ export function usePrintFrame(store: EditorStore, tab: string, say: (words: stri
         const page = await printPage(frameContents(st, f, style), f, pageDeps(st, style, held));
         const undrawn = notDrawnOn(st, f);
         const left = leftOutOfPrint({ ...page, undrawn });
-        sayNotIn("Not in the print", left, { stays: true, of: tab, while: { store, there: stillThere(id, undrawn.length > 0, new Set(page.without)) } });
+        sayNotIn("Not in the print", left, { stays: true, of: tab, on: store, while: { store, there: stillThere(id, undrawn.length > 0, new Set(page.without)) } });
         await showPageToPrinter(page.svg, framePt({ ...f, paper: f.paper }));
         works?.();
       } catch (e) {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ErrorBoundary } from "../../../layouts/ErrorBoundary";
 import { useNotices } from "../../../notices";
+import { usePage } from "../../../page";
 import { useEditor } from "../store";
 
 /** What of the page can fail by itself, as the log names it (lib/log), and as a notice does. */
@@ -22,12 +23,13 @@ export default function DrawnAlone({ part, of, children }: { part: keyof typeof 
 }
 
 function NotShown({ part, of, again }: { part: keyof typeof PARTS; of: string; again: () => void }) {
+  const page = usePage();
   const model = useEditor((s) => s.model);
   const sel = useEditor((s) => s.sel);
   const failed = useRef({ model, sel });
   useEffect(() => {
-    useNotices.getState().show({ id: `not-shown:${part}:${of}`, title: `${PARTS[part]} cannot be shown`, text: "Everything on the page is kept.", of });
-  }, [part, of]);
+    useNotices.on(page).getState().show({ id: `not-shown:${part}:${of}`, title: `${PARTS[part]} cannot be shown`, text: "Everything on the page is kept.", of });
+  }, [page, part, of]);
   useEffect(() => {
     if (failed.current.model !== model || failed.current.sel !== sel) again();
   }, [model, sel, again]);

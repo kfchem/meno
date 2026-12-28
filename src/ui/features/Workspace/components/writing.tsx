@@ -23,6 +23,7 @@ import { pageLength } from "../utils/pageScale";
 import { viewToWriteIn } from "../utils/writingRoom";
 import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
 import { useEditorStore } from "../store";
+import { usePage } from "../../../page";
 import { setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
 
 type Pt = { x: number; y: number };
@@ -239,6 +240,7 @@ export function usePressAmong(o: {
   number?: () => NumberRow | null;
 }): void {
   const { gl } = useThree();
+  const textMenu = useTextMenu.on(usePage());
   useEffect(() => {
     if (o.off) return;
     const { ed, field } = o;
@@ -294,7 +296,7 @@ export function usePressAmong(o: {
       }
       const target = (o.letters ? wordsTarget : fieldTarget)(ed, () => field.current);
       const typeface = o.typeface?.current;
-      useTextMenu.getState().open(e.clientX, e.clientY, { ...target, ...(typeface ? { typeface } : {}), ...(o.number ? { number: o.number() } : {}) }, true);
+      textMenu.getState().open(e.clientX, e.clientY, { ...target, ...(typeface ? { typeface } : {}), ...(o.number ? { number: o.number() } : {}) }, true);
     };
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("dblclick", swallow, true);

@@ -1,0 +1,11 @@
+# a list that is refused
+font_families {}
+# listed: 0
+# one there is nothing like
+font_file {"family":"Some Sans"}
+# Some Sans: missing
+# one with others drawn to its widths, and its bold and italic, asked for by the name it was found under
+font_file {"family":"Arial"}
+font_file {"family":"Liberation Sans"}
+font_file {"family":"Liberation Sans","bold":true,"italic":true}
+# Arial|bolditalic: missing
