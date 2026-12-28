@@ -1,5 +1,6 @@
 /** What closes Quick Add (./QuickAdd), plain, to be tested without a page. */
 import { questionAsked } from "../../layouts/asking";
+import { heardAt } from "../../page";
 import { swallowPress } from "./utils/press";
 
 /**
@@ -13,12 +14,14 @@ import { swallowPress } from "./utils/press";
  * it and the SMILES typed lost. `close` is told which: Escape lets a
  * look-up Quick Add waits for go; a press elsewhere or the wheel only
  * closes it, the look-up going on (./quickAddSmiles `sendLookUp`).
+ * `onPage`: whether a press is on Meno's page at all - on a site's own
+ * thing beside it, it closes Quick Add and is that thing's all the same.
  */
-export function quickAddLeaves(inside: (target: EventTarget | null) => boolean, close: (by: "escape" | "elsewhere") => void, asked: () => boolean = questionAsked) {
+export function quickAddLeaves(inside: (target: EventTarget | null) => boolean, close: (by: "escape" | "elsewhere") => void, asked: () => boolean = questionAsked, onPage: (e: Event) => boolean = () => true) {
   return {
     outside: (e: Event) => {
-      if (inside(e.target) || asked()) return;
-      if (e.type === "pointerdown") swallowPress(e);
+      if (inside(heardAt(e)) || asked()) return;
+      if (e.type === "pointerdown" && onPage(e)) swallowPress(e);
       close("elsewhere");
     },
     key: (e: KeyboardEvent) => {

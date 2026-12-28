@@ -15,6 +15,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckIcon } from "@heroicons/react/24/outline";
+import { heardAt, usePage } from "../../page";
 import { RISE } from "../../theme/motion";
 import { useSystemTypefaces } from "../../fonts/typefaces";
 import { useMenuAt } from "../Workspace/useMenuAt";
@@ -31,6 +32,7 @@ export default function TextMenuHost() {
 export function TextMenu({ x, y, target, onPage }: NonNullable<ReturnType<typeof useTextMenu.getState>["at"]>) {
   const close = useTextMenu((s) => s.close);
   const ref = useRef<HTMLDivElement>(null);
+  const on = usePage();
   // (Paste as the clipboard is found to hold text: not to be pressed till then)
   const [pasteable, setPasteable] = useState(false);
   useEffect(() => {
@@ -69,13 +71,13 @@ export function TextMenu({ x, y, target, onPage }: NonNullable<ReturnType<typeof
       close();
     };
     const onPress = (e: PointerEvent) => {
-      if (ref.current?.contains(e.target as Node)) return;
-      swallowPress(e);
+      if (ref.current?.contains(heardAt(e) as Node)) return;
+      if (on.has(e)) swallowPress(e);
       close();
     };
     // (the view turned elsewhere: closed - but for the list of typefaces scrolled in it)
     const onWheel = (e: WheelEvent) => {
-      if (ref.current?.contains(e.target as Node)) return;
+      if (ref.current?.contains(heardAt(e) as Node)) return;
       close();
     };
     window.addEventListener("keydown", onKey, true);
@@ -88,7 +90,7 @@ export function TextMenu({ x, y, target, onPage }: NonNullable<ReturnType<typeof
       window.removeEventListener("wheel", onWheel, true);
       window.removeEventListener("blur", close);
     };
-  }, [close]);
+  }, [close, on]);
   const items = textMenuItems(target, pasteable);
   // (how the letters are set, on words being written on the page: as they are as it opens)
   const [letters] = useState(() => letterMenuItems(target));

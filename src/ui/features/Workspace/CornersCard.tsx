@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { takesSaid } from "../../controls/number";
 import Takes from "../../controls/Takes";
+import { heardAt } from "../../page";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 
@@ -49,7 +50,7 @@ export default function CornersCard({
       onClose();
     };
     const onPress = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
+      if (!ref.current?.contains(heardAt(e) as Node)) onClose();
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);

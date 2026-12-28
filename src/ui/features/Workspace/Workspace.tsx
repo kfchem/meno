@@ -66,6 +66,7 @@ import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "
 import WarmShaders2D from "./components/WarmShaders2D";
 import { labelReachOf, partUnder } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
+import { usePage } from "../../page";
 import { DURATION, EASE_SLIDE, LEAVE, RISE } from "../../theme/motion";
 import { pageEvents } from "./utils/pageEvents";
 import DocumentStylePanel from "./DocumentStylePanel";
@@ -1394,6 +1395,8 @@ function WorkspaceContent({
     },
     [store],
   );
+  // (a menu open is looked for on this page alone, wherever its overlays are put)
+  const thisPage = usePage();
   // The selection moved by the arrow keys, as a drag moves it (utils/arrowMove): a press, or arrows held until the last comes up, one step
   const toWorldNow = useRef(clientToWorld);
   toWorldNow.current = clientToWorld;
@@ -1431,7 +1434,7 @@ function WorkspaceContent({
         ? arrowMoveOf(e, {
             selected: arrowsSelected(st),
             busy: busy || buttonHeld() || selectionMoving.active,
-            menuOpen: !!menu || document.querySelector('[role="menu"]') != null,
+            menuOpen: !!menu || thisPage.root.querySelector('[role="menu"]') != null,
             presenting: !!st.presenting,
             pdfUnderPointer: st.hoveredPdf != null,
             pdfSelected: st.hoveredPdf != null && (st.selPdfs.has(st.hoveredPdf) || st.selPdfPage?.id === st.hoveredPdf),
@@ -1527,7 +1530,7 @@ function WorkspaceContent({
         e.preventDefault();
         // (with the charges, R and S, E and Z shown: utils/markPlaces)
         st.selectAll(marksShown(store).keys());
-      } else if (stepEnterOpens(e, st) != null && !busy && !st.presenting && !menu && document.querySelector('[role="menu"]') == null) {
+      } else if (stepEnterOpens(e, st) != null && !busy && !st.presenting && !menu && thisPage.root.querySelector('[role="menu"]') == null) {
         // Enter on a step selected alone: opened to its options, as a click again on it opens it (workflow/clickAgain)
         e.preventDefault();
         st.setWorkflowView({ openStep: stepEnterOpens(e, st) });
@@ -1550,7 +1553,7 @@ function WorkspaceContent({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, store, runCleanUp, hoveredPart, structureAt, chargeAtom, menu, clip, pasteTarget, requestFit, openFind, copyWords, presentHere, arrows]);
+  }, [active, store, runCleanUp, hoveredPart, structureAt, chargeAtom, menu, clip, pasteTarget, requestFit, openFind, copyWords, presentHere, arrows, thisPage]);
   // The same, from the mouse alone: a menu at the pointer on a right-click.
   const closeMenu = useCallback(() => setMenu(null), []);
   // (nor a card a menu opened - a colour's, a size's - left over it, nor a

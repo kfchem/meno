@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInFront } from "../../layouts/inFront";
+import { heardAt } from "../../page";
 import { askPress } from "./askPress";
 
 /** An answer's button: highlighted, or not - eased from one to the other. */
@@ -59,7 +60,7 @@ export default function AskCard({
       else (does === "plain" ? plainRef : mainRef).current?.focus();
     };
     const onPress = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) onLetGo();
+      if (!box.current?.contains(heardAt(e) as Node)) onLetGo();
     };
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onPress, true);
