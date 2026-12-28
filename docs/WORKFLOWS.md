@@ -4617,8 +4617,10 @@ page could not be read after one run.
     or down in the room there is, 12 px at least (`WORD_TURN`), as one
     past an exit's name does, not round the card. From nearer still it
     turns in that much beside where it leaves, and passes behind a name
-    that stands there: a piece of the page as long as its letters lies
-    under each input's name, over the wires alone (`inputBacks`).
+    that stands there: no wire is drawn in a piece of the page as long as
+    its letters, under each input's name (`inputBacks`, `wireRibbon`). That
+    is so of the wires alone: nothing is painted there, and a drawing, a set
+    or words under a name are seen whole.
   - **A lane of its own** (look `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
     they share - they are one run, a bus, moved together and never put in

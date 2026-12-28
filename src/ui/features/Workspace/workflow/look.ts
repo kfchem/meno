@@ -308,26 +308,26 @@ function routeKey(p: Pt, q: Pt, ends: WireEnds | undefined, around: readonly Sid
 /** The least room a wire is turned in, up or down, between a word beside the port it leaves and what it goes into. */
 export const WORD_TURN = 12 * PX;
 
+/** The stretch of the straight line from `a` (0) to `b` (1) that lies in `f`, between both pairs of its sides: null where none does. */
+export function stretchWithin(a: Pt, b: Pt, f: Side): [number, number] | null {
+  let [t0, t1] = [0, 1];
+  for (const [from, by, lo, hi] of [
+    [a.x, b.x - a.x, f.x0, f.x1],
+    [a.y, b.y - a.y, f.y0, f.y1],
+  ]) {
+    if (Math.abs(by) < 1e-12) {
+      if (from <= lo || from >= hi) return null;
+      continue;
+    }
+    const [u, v] = [(lo - from) / by, (hi - from) / by];
+    [t0, t1] = [Math.max(t0, Math.min(u, v)), Math.min(t1, Math.max(u, v))];
+  }
+  return t1 - t0 > 1e-9 ? [t0, t1] : null;
+}
+
 /** Whether the line through `pts` runs through `f` anywhere. */
 export function lineCrosses(pts: readonly Pt[], f: Side): boolean {
-  return pts.some((b, i) => {
-    if (!i) return within(f, b);
-    const a = pts[i - 1];
-    // (the stretch of it, from `t0` to `t1`, between both pairs of sides)
-    let [t0, t1] = [0, 1];
-    for (const [from, by, lo, hi] of [
-      [a.x, b.x - a.x, f.x0, f.x1],
-      [a.y, b.y - a.y, f.y0, f.y1],
-    ]) {
-      if (Math.abs(by) < 1e-12) {
-        if (from <= lo || from >= hi) return false;
-        continue;
-      }
-      const [u, v] = [(lo - from) / by, (hi - from) / by];
-      [t0, t1] = [Math.max(t0, Math.min(u, v)), Math.min(t1, Math.max(u, v))];
-    }
-    return t1 - t0 > 1e-9;
-  });
+  return pts.some((b, i) => (i ? stretchWithin(pts[i - 1], b, f) !== null : within(f, b)));
 }
 
 /** How much further up a set is taken to reach for a wire that passes under it (`underGiven`): further than any set is tall. */
