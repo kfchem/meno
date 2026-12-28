@@ -69,14 +69,20 @@ export type DropsPart = NotYet<Drops | null>;
 // ---- Structures in Office documents (lib/ole)
 
 export type Office = {
+  /** Whether Meno was started for a document. */
   startedFor(): Promise<boolean>;
+  /** Whether a document still holds any of this Meno's structures. */
   inUse(): Promise<boolean>;
+  /** The structures asked for since the last look. */
   take(): Promise<OfficeStructure[]>;
+  /** Told as one is asked for, as a document is done with one, and as none is held any more; the function given back stops it. */
   watch(onOpen: () => void, onClose: (id: number) => void, onIdle: () => void): () => void;
+  /** A structure drawn afresh, given to its document: its record and its picture. */
   send(id: number, record: string, emf: Uint8Array): Promise<void>;
   letGo(id: number): Promise<void>;
 };
-export type OfficePart = NotYet<Office | null>;
+/** Null where no document hands Meno one. */
+export type OfficePart = Office | null;
 
 // ---- PDFs (lib/pdf)
 

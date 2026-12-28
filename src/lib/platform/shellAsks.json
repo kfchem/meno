@@ -10,7 +10,6 @@
     "src/lib/log.ts": 2,
     "src/lib/net/components.ts": 2,
     "src/lib/net/network.ts": 6,
-    "src/lib/ole.ts": 7,
     "src/lib/pdf/figures.ts": 4,
     "src/lib/pdf/reader.ts": 3,
     "src/lib/pdf/text.ts": 2,

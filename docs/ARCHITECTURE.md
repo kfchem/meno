@@ -82,6 +82,9 @@ data folder, `meno.settings` in the browser's storage in a page, and none where
 the browser keeps nothing for the page: Settings are then the defaults, and a
 change lasts while the page is open.
 
+Structures in Office documents (`office`, asked by `lib/ole.ts`): the app's
+alone, and null in a page, which no document hands one.
+
 ## Directory map
 
 ```
@@ -2109,8 +2112,8 @@ closing quits Meno once they have been asked to stop.
 | `clipboard_file_names`, `clipboard_file` | `lib/clipboard.ts` | The files copied in the Finder or Explorer: their names, in order, and one's bytes by its place - the page names no path. |
 | `drag_read` | `lib/clipboard.ts` | The first of the kinds asked for in what was just dropped - a picture or an object dragged out of Word or PowerPoint - read as the clipboard is: on a Mac the drag pasteboard, on Windows what Meno's window over the page read (`drop.rs`). |
 | `drop_catch`, `drop_release`, `drop_takes` | `lib/drop.ts` | Windows: a drag from another program, not of files, over a part of the page that takes such drags, taken from the webview by a window of Meno's laid over it (`native-drag` tells the page where it is); that window taken away once the page can read the drag; whether the page takes it where it now is. `drop_catch` says whether this platform does so - a Mac's page reads drags as they are. |
-| `ole_started_for_office`, `ole_in_use` | `lib/ole.ts` | Windows: whether Windows started this Meno for Office, and whether Office still holds any of its structures (`ole.rs`); elsewhere, no. |
-| `ole_take_pending`, `ole_update`, `ole_close` | `lib/ole.ts` | Windows: the structures Office has asked to have opened since the page last looked; one drawn afresh, given back to its document; one done with, its tab closed. |
+| `ole_started_for_office`, `ole_in_use` | `lib/platform/app/office.ts` | Windows: whether Windows started this Meno for Office, and whether Office still holds any of its structures (`ole.rs`); elsewhere, no. |
+| `ole_take_pending`, `ole_update`, `ole_close` | `lib/platform/app/office.ts` | Windows: the structures Office has asked to have opened since the page last looked; one drawn afresh, given back to its document; one done with, its tab closed. |
 | `net_state` | `lib/net/network.ts` | Offline or not, what is allowed, tasks under way, recent connections. |
 | `net_set_offline`, `net_grant`, `net_revoke` | `lib/net/network.ts` | Offline mode; a purpose's leave to use the network, given or withdrawn. |
 | `net_note_blocked` | `lib/net/network.ts` | Records a connection the window was kept from making. |

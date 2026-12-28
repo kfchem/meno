@@ -24,7 +24,7 @@ export const app = (shell: Transport = desktop): Platform => ({
   // (./drops)
   drops,
   // (./office)
-  office,
+  office: office(shell),
   // (./pdf)
   pdf,
   // (./window)

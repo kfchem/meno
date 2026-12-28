@@ -14,7 +14,7 @@ export const none: Platform = {
   // (lib/drop)
   drops: NOT_YET,
   // (lib/ole)
-  office: NOT_YET,
+  office: null,
   // (lib/pdf)
   pdf: NOT_YET,
   // (ui/presenting, pageGl/windowSeen)

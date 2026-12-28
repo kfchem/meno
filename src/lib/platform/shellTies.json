@@ -17,7 +17,6 @@
     "src/lib/log.ts": 1,
     "src/lib/net/components.ts": 1,
     "src/lib/net/network.ts": 2,
-    "src/lib/ole.ts": 2,
     "src/lib/openedFiles.ts": 2,
     "src/lib/pageBack.ts": 2,
     "src/lib/pdf/figures.ts": 1,

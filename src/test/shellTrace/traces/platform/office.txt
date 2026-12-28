@@ -1,0 +1,8 @@
+ole_started_for_office {}
+ole_in_use {}
+listen ole-open
+listen ole-close
+listen ole-idle
+ole_take_pending {}
+ole_update {"id":7,"record":"record","emf":"AQAAAA=="}
+ole_close {"id":7}
