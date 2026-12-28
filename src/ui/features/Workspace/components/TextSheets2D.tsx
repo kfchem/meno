@@ -40,7 +40,7 @@ import { heldShows, type Held } from "./held";
 import { GRAY } from "./pdfPictures";
 import { ease } from "./Pdfs2D";
 import { MarkdownRows } from "./MarkdownRows";
-import { useMarkdownType } from "../../TextEditor/markdownType";
+import { useMarkdownType } from "../../TextEditor/useMarkdownType";
 import { pictureKey, sheetDrawing } from "../utils/sheetPicture";
 import { pictureMaterial, useSheetPicture, useViewStill } from "./sheetPictures";
 import plexMono from "../../../../assets/fonts/IBMPlexMono-Regular.ttf?url";

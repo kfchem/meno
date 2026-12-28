@@ -41,7 +41,8 @@ import { arrangementNotGiven, donorsRead, donorValence, viewOf } from "./arrange
 import { allylCurve } from "../../../../lib/chem/allylArc";
 import { allylChain } from "./eta";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
-import { relayout, emptyWorkspaceDocument, type Relayout } from "../document";
+import { emptyWorkspaceDocument } from "../emptyDocument";
+import { relayout, type Relayout } from "./relayout";
 import { lying, onEachOther } from "../utils/onEachOther";
 import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";

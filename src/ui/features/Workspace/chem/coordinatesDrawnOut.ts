@@ -1,5 +1,5 @@
 import type { GroupStructure } from "../../../../lib/chem/ligands";
-import { takesLabelPair } from "../../../../lib/chem/molWriter";
+import { takesLabelPair } from "../../../../lib/chem/writtenOut";
 import type { Atom, Bond } from "../store/types";
 
 /**
