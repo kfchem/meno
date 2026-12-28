@@ -2129,7 +2129,8 @@ quarters of the canvas (`utils/texts` `columnWidthFor`, told by
 while it is read; past that they go on to the right, a fade saying so:
 - A row for each entry, in the step's order: its place; in a conformer
   set its compound's letter and its number among that compound's
-  conformers; its name; its energy in hartrees; in a conformer set its
+  conformers; its name, where any has one - its own, or the one a list
+  pasted or a file gave its compound; its energy in hartrees; in a conformer set its
   energy above its compound's lowest, in kcal/mol, as its chip tells it
   (*One lowest*, above; the line at the top says which where it is none of
   the rows'); how many equal forms it
@@ -2177,7 +2178,7 @@ while it is read; past that they go on to the right, a fade saying so:
   Shift for those between, as sorted). *Put on the page*, where the set is
   held off the page, puts those chosen beside the set as a set of their own,
   "From" the set's name, in the set's order: each one geometry with its
-  energy and what worked it out, and of its calculation only what is of
+  name, its energy and what worked it out, and of its calculation only what is of
   that frame. A compound's
   conformers chosen stay one conformer set, so that the new set counts
   them as the step's did ("5 conformers of 2 compounds"). Where some of the
@@ -4617,8 +4618,10 @@ page could not be read after one run.
     or down in the room there is, 12 px at least (`WORD_TURN`), as one
     past an exit's name does, not round the card. From nearer still it
     turns in that much beside where it leaves, and passes behind a name
-    that stands there: a piece of the page as long as its letters lies
-    under each input's name, over the wires alone (`inputBacks`).
+    that stands there: no wire is drawn in a piece of the page as long as
+    its letters, under each input's name (`inputBacks`, `wireRibbon`). That
+    is so of the wires alone: nothing is painted there, and a drawing, a set
+    or words under a name are seen whole.
   - **A lane of its own** (look `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
     they share - they are one run, a bus, moved together and never put in

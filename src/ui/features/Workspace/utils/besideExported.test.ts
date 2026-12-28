@@ -42,6 +42,15 @@ describe("Export's card over the page", () => {
     expect(over(450, 100, 550, 600, 300).at!.left + EXPORT_CARD.width).toBeLessThan(450);
   });
 
+  it("is whole in view where what is written lies partly or wholly over the window's edge, as a long menu may leave it", () => {
+    for (const thing of [[250, -300, 750, -40], [250, -120, 750, 90], [250, 760, 750, 990], [250, 600, 750, 900]] as [number, number, number, number][]) {
+      const { at, covers } = over(...thing);
+      expect(covers, String(thing)).toBe(false);
+      expect(at!.top, String(thing)).toBeGreaterThanOrEqual(8);
+      expect(at!.top + Math.min(EXPORT_CARD.height, at!.maxHeight), String(thing)).toBeLessThanOrEqual(692);
+    }
+  });
+
   it("has no place of its own where there is none beside it, with nothing selected, or before the canvas is drawn", () => {
     expect(over(200, 100, 800, 600).at).toBeUndefined();
     const st = page().getState();

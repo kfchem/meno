@@ -49,6 +49,27 @@ describe("a set as a table", () => {
     expect(aboveSaid(tableRows([water(1, 0, 1, [-76, -77], { made: { how: [], energies: "Field X" } })], "conformers"))).toBeNull();
   });
 
+  it("names each entry by the name given with its compound, carried among its properties - its own, a title's or a file's before it - and none where none was given", () => {
+    const given = (name: string): Record<string, Property> => ({ name: { value: name, unit: "none", status: "computed" } });
+    const aspirin = water(1, 0, 1, [-76, -75.9], { conformerSet: true, properties: [given("aspirin"), given("aspirin")] });
+    const caffeine = water(2, 5, 0, [-80], { conformerSet: true, properties: [given("caffeine")] });
+    const rows = tableRows([aspirin, caffeine, water(3, 9, 0, [-81], { conformerSet: true })], "conformers");
+    // (the letters as they are: a compound without a name has none)
+    expect(rows.map((r) => [r.compound, r.name])).toEqual([
+      ["a", "aspirin"],
+      ["a", "aspirin"],
+      ["b", "caffeine"],
+      ["c", undefined],
+    ]);
+    // (said once: no column of its own beside the names)
+    expect(foundColumns(rows).columns.map((c) => c.key)).toEqual([]);
+    expect(tableRows([{ ...caffeine, title: "its title" }, { ...caffeine, frameNames: ["its own"] }], "conformers").map((r) => r.name)).toEqual(["its title", "its own"]);
+    // (one a step marked as another structure's is not its name)
+    expect(tableRows([water(4, 0, 0, undefined, { properties: [{ name: { value: "aspirin", unit: "none", status: { notApplicable: "of the structure it was made from" } } }] })], "molecules")[0].name).toBeUndefined();
+    // (put on the page from the table: named there too, in its set's table)
+    expect(tableRows([{ id: 9, at: { x: 0, y: 0 }, ...chosenMolecules(rows, new Set([1]))[0] }], "conformers").map((r) => r.name)).toEqual(["aspirin"]);
+  });
+
   it("is a row for each entry - each conformer of each compound - in the step's order, with its energy above its compound's lowest", () => {
     // (1 Eh = 627.5094740631 kcal/mol, CODATA 2018: 0.0015936014 Eh above is 1.000000 kcal/mol)
     const rows = tableRows([water(1, 0, 1, [-76, -76.0015936014], { made: { how: [], energies: "Field X" } }), water(2, 5, 0, [-80])], "conformers");

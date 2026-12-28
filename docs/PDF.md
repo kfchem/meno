@@ -327,7 +327,8 @@ stops being part of the work.
     and settles where it is let go.
   - Its right-click menu has *Put picture on the page*, which places it
     beside what is in view, clear of what is there, as a new molecule in
-    3D is placed, and *Copy picture*.
+    3D is placed - the view easing to it where the column or the view's
+    edge hides it - and *Copy picture*.
   - Esc, or a click elsewhere, lets the box go.
 - **A picture taken out is drawn from the PDF itself**, not from the
   screen, at the resolution Settings, *Files*, sets for copied pictures
@@ -1450,7 +1451,7 @@ Built:
   - Let go on the canvas, it settles there and is a picture on the page, just where it was let go, selected, as one step.
   - Let go anywhere else, it goes back down onto the box.
   - Pressed and let go where it was - a click on it - the box is let go, as words selected are (2026-10-14: kept, a page boxed whole held every click on it).
-- **Its menu.** With a box on it, the PDF's right-click menu starts with *Copy picture* and *Put picture on the page* - beside what is in view, clear of what is there, as a picture opened is.
+- **Its menu.** With a box on it, the PDF's right-click menu starts with *Copy picture* and *Put picture on the page* - beside what is in view, clear of what is there, as a picture opened is, and shown as one is: the view eases to it where it is not all in view beside the column (docs/WORKSPACE.md, *Putting things down*).
 - **Drawn from the PDF itself**, by PDFium, at the resolution Settings, *Files*, sets for copied pictures (600 dpi by default), lowered where the picture would come to more than 48 million pixels. On the page, it is the size the figure is printed.
 - **Where it came from.** The picture is named after the PDF and its page (*figures, page 2.png*), and keeps the PDF's SHA-256, the page and the box (`from` in `workspace.json`'s `pictures`, and in what a copy carries). *Show in the PDF*, in its menu, reads that PDF in the column, goes to the box and marks it for a moment.
 
@@ -2803,7 +2804,7 @@ words are: by itself, not by a box drawn round it.
 - **When it comes**: once the structure has landed, not while it is carried out of the PDF, fading in.
 - **Copied**: a noted structure copied and pasted in Meno keeps its mark - it is still from the figure - and one said to be checked stays checked (`seen` goes with its atoms in Meno's own record); pasted into another program, it carries neither.
 - **Its cost**: the notes are worked out again only when what they depend on changes - which atoms each bond joins, which atoms were read from a figure and which of those are checked, and whether each marked part is still as it was read (as its dashed ring is) - and where each stands only for a structure that moved or changed: dragging one structure moves only its own mark, never at each frame for all.
-- **Never in a picture**: a picture of the drawing - copied as one, exported or printed - has no mark, as R and S marks are Meno's.
+- **Never in a picture**: a picture of the drawing - copied as one, exported or printed - has no mark, as R and S marks are Meno's. Nor has a talk (docs/PRESENTING.md).
 
 **In the column, as built** (`TextColumn`, `utils/pdfStructures`, `components/structureDrag`, `components/StructureFlight`):
 - a page's letters and figures, for a press on them, are read once it is shown - the column still, its tiles come - once the hands rest, one page at a time, and its figures worked out once its parts have come (`lib/core/calm`; *Never in the way of a frame*): never with its turn, and never while it is scrolled. A figure under the pointer, pressed, or looked for is asked for at once and worked out at once - one read ahead and waiting for idle time is hurried - and a page whose reading failed, or a PDF gone from the column and come back, is read again;

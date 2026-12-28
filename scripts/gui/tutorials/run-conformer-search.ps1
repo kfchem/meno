@@ -127,9 +127,9 @@ Rest-Pointer
 # Remove duplicates is to ask for nothing: a card that asks for a value is the reader's to read, not made up here
 if ((Get-MenoPartsLike -Role TextField -Like "*").Count) { throw "the Remove duplicates card asks for a value: stopped" }
 # the card asks for nothing and has no options to close; its first exit, what it kept (read off a shot of this layout)
-$kx = 1760; $ky = 232
+$kx = 1760; $ky = 416
 Move-MenoPointer -X $kx -Y $ky; Start-Sleep -Milliseconds 300
-Step wire-on Drag -At (Point $kx $ky) -Path @(@(1730, 400), @(1700, 640))
+Step wire-on Drag -At (Point $kx $ky) -Path @(@(1730, 520), @(1700, 640))
 Start-Sleep -Seconds 1
 Open-Meno-Step "Energy window"
 Step energy-window Click -At (Part Button "Energy window $($Sign.Dot) Meno")
@@ -146,14 +146,17 @@ Start-Sleep -Seconds 1
 Rest-Pointer
 Step run-menu RightClick -At (Point 500 740)
 Step run-all Click -At (Part MenuItem "Run all")
-$until = (Get-Date).AddSeconds(900)
-while ((Get-Date) -lt $until) {
-    Start-Sleep -Seconds 5
+# (the cards are drawn on the page, out of Accessibility's sight; while one runs its sign turns, so the run has ended once RDKit has
+# started and the window stays still, three looks in a row)
+$until = (Get-Date).AddSeconds(900); $still = 0
+while ((Get-Date) -lt $until -and $still -lt 3) {
+    Start-Sleep -Seconds 3
     Stop-IfAsked "while the steps run"
-    $busy = 0
-    foreach ($like in "*Running*", "*Waiting*", "Setting up*", "*Ready*") { $busy += (Get-MenoPartsLike -Role StaticText -Like $like).Count }
-    if (-not $busy) { break }
+    $starting = 0
+    foreach ($r in "StaticText", "Group", "Button") { $starting += (Get-MenoPartsLike -Role $r -Like "Starting RDKit*").Count + (Get-MenoPartsLike -Role $r -Like "Setting up*").Count }
+    if ($starting) { $still = 0 } elseif (Wait-MenoSettled -TimeoutMs 5000 -QuietMs 2000) { $still++ } else { $still = 0 }
 }
+if ($still -lt 3) { Save-MenoShot -Path (Join-Path $Out "not-ended.png") | Out-Null; throw "the steps had not ended fifteen minutes after Run all" }
 Start-Sleep -Seconds 3
 Rest-Pointer
 Rest-Pointer

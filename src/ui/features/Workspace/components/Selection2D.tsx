@@ -233,11 +233,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       // (a right press, and on a Mac a Ctrl-press, the system's right-click, is the menu's, or the view's to move: no box, no click)
       if (e.button !== 0 || asksForMenu(e, IS_MAC) || e.target !== gl.domElement) return;
       const st = store.getState();
-      // (on an arrow - a reaction arrow, or an electron-pushing one, on its line or its middle - a "+", words, a workflow's wire, a PDF, a picture, a text's sheet, a measurement's value, a slide's edge
-      //  or a catalytic cycle's line: theirs)
+      // (on an arrow - a reaction arrow, or an electron-pushing one, on its line or its middle - a "+", words, a workflow's wire, a PDF, a picture, a text's sheet, a measurement's value or a slide's edge: theirs)
       const onMark =
         st.hoveredArrow != null ||
-        st.hoveredCycle != null ||
         st.hoveredPush != null ||
         st.hoveredPlus != null ||
         st.hoveredCaption != null ||
@@ -257,6 +255,13 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       // (nor on the 3D button: its press)
       if (onMake3dButton(store, toWorld(e.clientX, e.clientY))) return;
       const add = addsToSelection(e);
+      // (on a catalytic cycle's line a press is the cycle's own, no box from it; but two clicks there with no key held are Quick Add's, as on
+      //  nothing: what is put down from it goes onto the line)
+      const onCycle = st.hoveredCycle != null;
+      if (onCycle && (add || e.altKey || e.shiftKey)) {
+        lastEmpty = none;
+        return;
+      }
       const count = pressOnEmpty(lastEmpty, { t: e.timeStamp, x: e.clientX, y: e.clientY }, DOUBLE_CLICK_MS);
       const sx = e.clientX;
       const sy = e.clientY;
@@ -297,13 +302,13 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       // selection go; held still, a box begins where it is, a ring
       // spreading there as it is held (HoldProgress2D).
       lastEmpty = { t: e.timeStamp, x: sx, y: sy, count: 1 };
-      st.setPressHold({ at: toWorld(sx, sy), start: performance.now() });
+      // (on a cycle's line the ring and what is held are the cycle's: Cycles2D)
+      if (!onCycle) st.setPressHold({ at: toWorld(sx, sy), start: performance.now() });
       const hold = window.setTimeout(() => {
         cleanUp();
-        store.getState().setPressHold(null);
         lastEmpty = none;
         // (no box where the view has moved under the press: viewGoal)
-        if (!pressMovedUnder(camera)) box(e, sx, sy, kind, false);
+        if (!onCycle && !pressMovedUnder(camera)) box(e, sx, sy, kind, false);
       }, longPressMs());
       const onFirstMove = (ev: PointerEvent) => {
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX) return;
@@ -314,7 +319,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       const onFirstUp = () => cleanUp();
       const cleanUp = () => {
         window.clearTimeout(hold);
-        store.getState().setPressHold(null);
+        if (!onCycle) store.getState().setPressHold(null);
         window.removeEventListener("pointermove", onFirstMove);
         window.removeEventListener("pointerup", onFirstUp, true);
       };

@@ -16,6 +16,7 @@ import { withDpi } from "../../../../lib/binary/png";
 import { copying, writeClipboard } from "../../../../lib/clipboard";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { pointOfStyle } from "../restyle";
+import { putAndShown } from "../utils/arrivalView";
 import { carriedTo } from "../utils/putRows";
 import { overCanvasAt, putDownAt, type OnScreen } from "./wordsDrag";
 
@@ -38,10 +39,10 @@ export async function boxToAdd(pdf: Pick<PdfItem, "name" | "sha256">, box: PdfBo
   return { name: boxName(pdf, box.page), sha256: held.sha256, media: "image/png", width: drawn.width, height: drawn.height, dpi: drawn.dpi, from: { sha256: pdf.sha256, page: box.page, box: box.box } };
 }
 
-/** A box of a PDF, as a picture, put on the page where `at` is - clear of what lies there - selected (its menu's *Put on the page*). */
+/** A box of a PDF, as a picture, put on the page where `at` is - clear of what lies there - selected, and the view eased to it where the column or the view's edge hides it (its menu's *Put picture on the page*). */
 export async function putBox(store: EditorStore, pdf: Pick<PdfItem, "name" | "sha256">, box: PdfBox, at: { x: number; y: number }): Promise<void> {
   const picture = await boxToAdd(pdf, box);
-  if (picture) store.getState().addPictures([picture], at);
+  if (picture) putAndShown(store, () => store.getState().addPictures([picture], at));
 }
 
 /** A box of a PDF copied as a picture, for other programs (its menu's *Copy picture*). */

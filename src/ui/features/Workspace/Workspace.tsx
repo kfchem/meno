@@ -372,6 +372,7 @@ import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD } from
 import { atomLabelOffered } from "./chem/wordsAsLabel";
 import { drawWordsOffered } from "./utils/drawWords";
 import { putAndShown } from "./utils/arrivalView";
+import { putFound } from "./utils/putRows";
 import { putIcon } from "./utils/quickAddPut";
 import { conversationRooms, drawnFoot, freeOutside, freeRoomFor, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
@@ -2595,7 +2596,7 @@ function WorkspaceContent({
             structures={coords.structures}
             onPlace={(chosen) => {
               setCoords(null);
-              store.getState().placeAsSet(coordinateMolecules(chosen, coords.source), coords.at, coords.named);
+              putFound(store, coordinateMolecules(chosen, coords.source), coords.at, coords.named);
             }}
             onText={
               coords.asText &&
@@ -2761,6 +2762,8 @@ function WorkspaceContent({
             what={exporting.what}
             selected={exporting.selected}
             beside={exporting.beside}
+            // (under a table's button in the column it stands over the column)
+            cover={exporting.overWords ? 0 : cover}
             overWords={exporting.overWords}
             known={(ids) => {
               const state = store.getState();

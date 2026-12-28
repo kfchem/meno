@@ -92,9 +92,6 @@ export const MENO_KINDS = {
   molden: { id: "molden", name: "Molden file", extensions: [".molden", ".mld"], output: {}, marks: [{ text: "[Molden Format]", at: "line-start", anyCase: true }] },
 } as const satisfies Record<string, Kind>;
 
-/** The kinds Meno writes itself: the workspace by Save, the rest by Export (Workspace/fileActions). */
-export const MENO_WRITES: readonly string[] = [MENO_KINDS.workspace.id, MENO_KINDS.mol.id, MENO_KINDS.sdf.id, MENO_KINDS.rxn.id, MENO_KINDS.pdb.id];
-
 /** Files of Meno's own kinds a plugin's marks are tried on: a mark one of them holds is not the plugin's to claim. */
 const MENO_SAMPLES: readonly string[] = [
   sampleSdf,
@@ -258,14 +255,16 @@ export function quotedTables(): QuotedTables {
   return useKinds.getState().quotedTables;
 }
 
-/** The XYZ files the programs of the plugins added write whose frames are an optimisation's steps: none, where none is added. */
-export function xyzSteps(): readonly XyzStepsDecl[] {
-  return useKinds.getState().xyzSteps;
-}
+/** How programs write XYZ files, as their plugins say: a frame's energy on its comment line, and which files' frames are an optimisation's steps. */
+export type XyzWays = { energies: readonly XyzEnergyDecl[]; steps: readonly XyzStepsDecl[] };
 
-/** How the programs of the plugins added write a frame's energy on an XYZ comment line: none, where none is added. */
-export function xyzEnergies(): readonly XyzEnergyDecl[] {
-  return useKinds.getState().xyzEnergies;
+/**
+ * How the programs of the plugins added write XYZ files: nothing said, where none is added. Known on the page alone, where the
+ * plugins are registered: a file read off it is read by what its question brings along (lib/calc/builtin).
+ */
+export function xyzWays(): XyzWays {
+  const { xyzEnergies, xyzSteps } = useKinds.getState();
+  return { energies: xyzEnergies, steps: xyzSteps };
 }
 
 /** The kinds only plugins not added read, each with those plugins (`offeredKinds`): what a file no plugin added reads is told as, to suggest a plugin that would. */

@@ -10,17 +10,18 @@ import { readStructures, type StructureKind } from "../io/structures";
 import { cubeGrid, readCube } from "./cube";
 import { readWfx, wfxGrid } from "./wfx";
 import { drawnOrbital, expansionOf } from "./expansion";
+import type { XyzWays } from "../io/kinds";
 import type { GridPlace } from "./grids";
 import type { ReaderOutput } from "./output";
 
 export type MenoRead = {
-  read(name: string, text: string): ReaderOutput;
+  read(name: string, text: string, ways?: XyzWays): ReaderOutput;
   ask(key: string, name: string, text: string): unknown;
 };
 
 /** A structure's file, read for the structures it holds: it promises nothing. */
 const structures = (kind: StructureKind): MenoRead => ({
-  read: (name, text) => ({ atoms: [], frames: [], structures: readStructures(kind, name, text) }),
+  read: (name, text, ways) => ({ atoms: [], frames: [], structures: readStructures(kind, name, text, ways) }),
   ask: () => {
     throw new Error(`a ${kind} file promises nothing`);
   },
@@ -43,6 +44,8 @@ export type MenoQuestion = {
   name: string;
   text: string;
   key?: string;
+  /** How the programs of the plugins added write XYZ files: known on the page, not in the worker, so a file to read brings it along. */
+  ways?: XyzWays;
   expansion?: unknown;
   k?: number;
   block?: number[];
@@ -58,5 +61,5 @@ export function menoAnswer(q: MenoQuestion): unknown {
   }
   const reads = MENO_READS[q.kind];
   if (!reads) throw new Error(`Meno does not read ${q.kind} itself`);
-  return q.op === "read" ? reads.read(q.name, q.text) : reads.ask(q.key ?? "", q.name, q.text);
+  return q.op === "read" ? reads.read(q.name, q.text, q.ways) : reads.ask(q.key ?? "", q.name, q.text);
 }

@@ -948,7 +948,9 @@ Meno knows of:
   under its name, as #147 keeps them. Example: a Gaussian output read by
   the Gaussian interface, with cclib's reading beside it where it is
   chosen.
-- **Written by:** one, where anything writes the kind.
+- **Written by:** one, where anything writes the kind: Meno for the
+  workspace and for each kind Export offers of its own - MOL, SD, RXN, PDB
+  and XYZ files -, else the plugin added that writes it.
 
 How these behave:
 
@@ -1378,7 +1380,11 @@ As this part of step 5 was built (#155, from main beside step 3):
   - It opens beside what is written - at its right, its left, under it or
     over it, the first with room - so that it covers none of it, and stays
     there (`utils/besideExported`); where no side has room, over the middle
-    of the canvas. A table's button opens it under itself.
+    of the canvas. A table's button opens it under itself. It is whole in
+    the window whatever part of what is written is in view, and moves only
+    as far as it must to stay so: the window made smaller, or the column at
+    the right opened. A window smaller than the card it fills, and scrolls
+    (`exportCardStyle`).
   - The kinds offered are those the canvas can be written as. The first
     is the kind of the file it came from, else the one chosen last time.
   - Each kind's options are declared by its writer in the general form
@@ -3387,6 +3393,10 @@ As step 4 was built:
 - **Every file Meno reads itself is read in its worker**, under the
   contract: MOL, SD, RXN and XYZ files (`lib/io/structures.ts`) beside the
   cube, in the one list (`lib/calc/menoReads.ts`).
+  - The worker has no plugins: they are registered on the page alone. How
+    the programs of the plugins added write XYZ files (`xyzEnergies`,
+    `xyzSteps`) goes along with each file to read (`xyzWays`,
+    `lib/io/kinds.ts`).
   - What a structure's file holds comes back as `structures` in the
     reader's answer: the drawing, laid out, a reaction's arrow and "+"
     signs, and the molecules in 3D with their frames and energies.

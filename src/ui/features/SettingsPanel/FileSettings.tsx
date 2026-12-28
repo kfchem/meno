@@ -1,11 +1,14 @@
 import { useEffect } from "react";
 import { alsoReadersFor, READERS, readerFor, readersOf, WRITER_PLUGINS } from "../../../lib/calc/catalog";
 import { addedReaders, useReaders } from "../../../lib/calc/workers";
-import { MENO_KINDS, MENO_WRITES, useKinds } from "../../../lib/io/kinds";
-import { pluginWriters } from "../../../lib/io/writers";
+import { MENO_KINDS, useKinds } from "../../../lib/io/kinds";
+import { pluginWriters, WRITERS } from "../../../lib/io/writers";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import Checkbox from "../../controls/Checkbox";
 import Select from "../../controls/Select";
+
+/** Whether Meno writes a kind itself: the workspace, by Save, and what Export offers of Meno's own (lib/io/writers) - asked there, never listed again. */
+const writtenByMeno = (id: string) => id === MENO_KINDS.workspace.id || Object.prototype.hasOwnProperty.call(WRITERS, id);
 
 /**
  * Files in Settings: every kind of file Meno reads - its own, and those the
@@ -78,7 +81,7 @@ export default function FileSettings() {
                 <span className="text-xs text-gh-gray">-</span>
               )}
             </span>
-            <span className="text-xs text-gh-black">{MENO_WRITES.includes(k.id) ? "Meno" : (writerName(k.id) ?? <span className="text-gh-gray">-</span>)}</span>
+            <span className="text-xs text-gh-black">{writtenByMeno(k.id) ? "Meno" : (writerName(k.id) ?? <span className="text-gh-gray">-</span>)}</span>
           </div>
         );
       })}

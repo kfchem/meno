@@ -21,7 +21,7 @@ import { sharesOnceKnown } from "../utils/molecule3d";
 import { heldList, rowAtSaid } from "./converged";
 import { formsShown, symmetryToAsk } from "./forms";
 import { copiesOf } from "./copies";
-import { calcFrame, compoundLetter, foundOf, frameMarks, frameXyz, framesOf, marksOf, nameOf, numberingOf } from "./entries";
+import { calcFrame, compoundLetter, foundOf, frameMarks, frameXyz, framesOf, marksOf, nameGiven, nameOf, numberingOf } from "./entries";
 import { FAILURE_WORDS, UNREAD_STATE } from "./failures";
 import { headOf } from "./tableText";
 
@@ -96,11 +96,12 @@ export function tableRows(molecules: readonly Molecule3D[], holds: "molecules" |
     const shares = withheld ? undefined : given;
     for (let f = m.path ? n - 1 : 0; f < n; f++) {
       const failed = unfinished(f);
+      const name = m.frameNames?.[f] || nameOf(m) || nameGiven(m, f);
       rows.push({
         at: rows.length,
         ...(holds === "conformers" ? { compound: compoundLetter(i), number: m.numbers?.[f] ?? f + 1 } : {}),
-        // (its frame's own name, where it has one; a frame its file gave no energy, none)
-        ...(m.frameNames?.[f] || nameOf(m) ? { name: m.frameNames?.[f] || nameOf(m) } : {}),
+        // (its frame's own name, where it has one; a frame its file gave no energy, none - else the one given with its compound)
+        ...(name ? { name } : {}),
         ...(energies && Number.isFinite(energies[f]) ? { energy: energies[f] } : {}),
         from,
         ...(above?.[f] != null ? { above: above[f]! } : {}),
@@ -271,6 +272,7 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
   const xyz = frameXyz(m, frames[0]);
   const energies = each(m.energies);
   const frameNames = each(m.frameNames);
+  const given = frames.map((f) => nameGiven(m, f));
   const numbers = each(m.numbers) ?? (m.conformerSet ? frames.map((f) => f + 1) : undefined);
   const degeneracies = each(m.degeneracies);
   const part = m.partOf || frames.length < n;
@@ -299,6 +301,8 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
     ...(m.calc ? { calc: calcOfFrames(m.calc, frames, n, calcFrame(m, n)) } : {}),
     ...(m.made ? { made: m.made } : {}),
     ...(nameOf(m) ? { name: nameOf(m) } : {}),
+    // (and the name given with its compound, as it carried it: among its properties, of which it keeps no other)
+    ...(given.some(Boolean) ? { properties: given.map((name): Record<string, Property> => (name ? { name: { value: name, unit: "none", status: "computed" } } : {})) } : {}),
     ...(m.madeOf?.length ? { madeOf: [...m.madeOf] } : {}),
     ...(m.drawnFrom ? { drawnFrom: m.drawnFrom } : {}),
     ...(m.drawnAs ? { drawnAs: m.drawnAs } : {}),

@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { WRITERS } from "../../../lib/io/writers";
 import type { OptionValues } from "../../../lib/options";
+import { exportCardStyle } from "./components/cardBeside";
 import ExportCard from "./ExportCard";
 
 // Vitest runs in Node, with no page to mount on: the card as the server's
@@ -28,6 +30,21 @@ describe("the card that asks what a file is written as", () => {
   });
   it("says it of the kind as its options are set: an SD file's records, of the frame shown until every frame is chosen", () => {
     expect(card("sdf", (id, values) => [`${id}: ${values.frames}`])).toContain("<p>sdf: shown</p>");
+  });
+  it("stands where it is kept in the window and clear of the column, as either changes, its buttons in view", () => {
+    const beside = { left: 506, top: 200, maxHeight: 492 };
+    const html = (cover?: number, at?: typeof beside) =>
+      renderToString(<ExportCard writers={Object.values(WRITERS)} what={{ solid: true, reaction: false, drawn: false }} selected={[1]} known={() => ({})} skeletons={() => 0} bare={() => null} beside={at} cover={cover} onExport={() => {}} onCancel={() => {}} />);
+    for (const [cover, at] of [[undefined, beside], [300, beside], [300, undefined]] as const) {
+      const style = html(cover, at).match(/role="dialog"[^>]*style="([^"]*)"/)![1];
+      const s = exportCardStyle(at, cover ?? 0);
+      for (const said of [`width:${s.width}`, `left:${s.left}`, `top:${s.top}`, `max-height:${s.maxHeight}`]) expect(style).toContain(said);
+    }
+    expect(html()).toMatch(/role="dialog"[^>]*class="absolute [^"]*overflow-y-auto/);
+    expect(html()).toMatch(/class="sticky -bottom-3 [^"]*"><button[^>]*>Cancel/);
+    // (a button of a table in the column opens it over the column)
+    const page = readFileSync(new URL("./Workspace.tsx", import.meta.url), "utf8");
+    expect(page).toContain("cover={exporting.overWords ? 0 : cover}");
   });
   it("has no such place where there is nothing to say", () => {
     expect(card("sdf", (id) => (id === "pdb" ? ["said of a PDB file"] : []))).not.toContain('role="note"');

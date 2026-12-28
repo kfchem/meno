@@ -36,15 +36,37 @@ export function cardBesideThing(thing: Thing, within: Size, card: Size): CardBes
   return at(right >= left ? within.width : EDGE_PX, level);
 }
 
-/** `cardBesideThing`'s place clear of the thing, or none where there is no room for the card beside it. */
+/** `cardBesideThing`'s place clear of the thing, or none where there is no room for the card beside it. Whole in view, however far out of it the thing lies. */
 export function cardClearOf(thing: Thing, within: Size, card: Size): CardBeside | undefined {
   const { at, level, right, left, height } = roomRound(thing, within, card);
   if (right >= card.width) return at(thing.right + GAP_PX, level);
   if (left >= card.width) return at(thing.left - GAP_PX - card.width, level);
   const middle = (thing.left + thing.right - card.width) / 2;
-  if (within.height - EDGE_PX - (thing.bottom + GAP_PX) >= height) return at(middle, thing.bottom + GAP_PX);
-  const over = thing.top - GAP_PX - height;
+  if (within.height - EDGE_PX - (thing.bottom + GAP_PX) >= height) return at(middle, Math.max(EDGE_PX, thing.bottom + GAP_PX));
+  const over = Math.min(thing.top - GAP_PX, within.height - EDGE_PX) - height;
   return over >= EDGE_PX ? { ...at(middle, over), maxHeight: height } : undefined;
+}
+
+/** How far down Export's card stands with no place of its own. */
+const MIDDLE_TOP_PX = 12;
+
+/**
+ * Export's card as it is styled: `beside`, or with no place of its own over the middle of what the column at the right, `cover` px wide,
+ * leaves in view - and kept whole in the canvas, clear of the column where there is room for both, as the window is made smaller or the
+ * column opens while it is open. In a canvas smaller than itself it fills that, and scrolls. Said in the canvas's own size (100%), so that
+ * it holds at any.
+ */
+export function exportCardStyle(beside: CardBeside | undefined, cover: number): { width: string; left: string; top: string; maxHeight: string } {
+  const { width, height } = EXPORT_CARD;
+  const left = beside ? `${beside.left}px` : `(100% - ${cover + width}px) / 2`;
+  const top = `max(${EDGE_PX}px, min(${beside?.top ?? MIDDLE_TOP_PX}px, 100% - ${height + EDGE_PX}px))`;
+  const down = `100% - ${EDGE_PX}px - ${top}`;
+  return {
+    width: `min(${width}px, 100% - ${2 * EDGE_PX}px)`,
+    left: `max(${EDGE_PX}px, min(${left}, 100% - ${cover + width + EDGE_PX}px))`,
+    top,
+    maxHeight: beside ? `min(${Math.max(height, beside.maxHeight)}px, ${down})` : `calc(${down})`,
+  };
 }
 
 type Size = { width: number; height: number };

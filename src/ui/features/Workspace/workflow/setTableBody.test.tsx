@@ -112,6 +112,25 @@ describe("a set's table in the column", () => {
     expect(readAsTable(doc.getState(), { id: 99, x0: 900, y0: 900, x1: 901, y1: 901 } as WorkflowSet)).toBe(false);
   });
 
+  it("has a column of names where a list gave its structures theirs, beside the letters of its compounds", () => {
+    const doc = createWorkspaceDocument();
+    const named = (name: string) => ({ ...conformers(1), properties: [{ name: { value: name, unit: "none", status: "computed" } satisfies Property }] });
+    doc.edit("run", (d) => {
+      const s = addStep(d, "conformers", 0, 0, {}, "rdkit");
+      return placeResults(s, s.steps![0], { molecules: [named("aspirin"), named("(S)-ibuprofen")], rest: [], holds: "conformers" }, { extentOf });
+    });
+    const html = renderToString(
+      <EditorProvider tabId="t" document={doc}>
+        <SetTableBody set={doc.getState().sets![0]} />
+      </EditorProvider>,
+    );
+    expect(headsOf(html).slice(0, 4)).toEqual(["#", "Compound", "Conformer", "Name"]);
+    expect(rowsOf(html).map((r) => [r[1], r[3]])).toEqual([
+      ["a", "aspirin"],
+      ["b", "(S)-ibuprofen"],
+    ]);
+  });
+
   it("puts rows chosen on the page as a set of their own, named for the set they are from", () => {
     const { store, set } = large(60);
     const before = store.getState().molecules3d.length;

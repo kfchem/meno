@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
+import { useEditor } from "../store";
 import { signLift } from "../utils/cornerMarks";
 import { INFO_SIGN, NOTES_HIT_PX, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN_PX, noticeOf } from "../utils/molecule3d";
 import { PAGE_PX, pagePx } from "../utils/pageScale";
@@ -48,7 +49,7 @@ const NONE: readonly string[] = [];
  * of that ("150 %") at the same corner - the sign stands in that mark's
  * row, before it (utils/cornerMarks), eased there and back. `onMenu`: its
  * menu, where it has one, the mark right-clicked. `onPress`: what a click on
- * the mark does, where its words say so.
+ * the mark does, where its words say so. Not in a talk, whatever it is of.
  */
 export default function NotesMark3D({
   notes,
@@ -63,7 +64,9 @@ export default function NotesMark3D({
   onMenu?: (e: MouseEvent) => void;
   onPress?: () => void;
 }) {
-  const notice = noticeOf(notes, info);
+  // (none while a talk is given: it is Meno's word to the chemist, not the page's - docs/PRESENTING.md)
+  const talking = useEditor((s) => s.presenting != null);
+  const notice = talking ? null : noticeOf(notes, info);
   const words = notice?.words ?? null;
   // (kept while the sign fades out: its words for a screen reader, and its room, till it has gone)
   const shown = usePresence(words ? [words] : [], () => "notes", FADE_MS);

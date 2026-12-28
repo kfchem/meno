@@ -43,7 +43,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { resultsFrom } from "../workflow/earlierRuns";
-import { nameOf, setMembers } from "../workflow/entries";
+import { nameGiven, nameOf, setMembers } from "../workflow/entries";
 import { exitsOf, kindInfo } from "../workflow/kinds";
 import { STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
 import { inputsFor, setName } from "../workflow/doers";
@@ -122,7 +122,7 @@ export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
     const m = d.molecules3d!.find((x) => x.id === id)!;
     const frames = framesIn(m);
     const level = m.calc ? levelOf(m.calc) : "";
-    add("molecule", id, [`a molecule in 3D: ${formulaOf(m.atoms)}`, nameOf(m), frames > 1 ? plural(frames, "frame") : "", level].filter(Boolean).join(" · "));
+    add("molecule", id, [`a molecule in 3D: ${formulaOf(m.atoms)}`, nameOf(m) ?? nameGiven(m), frames > 1 ? plural(frames, "frame") : "", level].filter(Boolean).join(" · "));
   }
   for (const id of s.picture) add("picture", id, `a picture: ${d.pictures!.find((x) => x.id === id)!.name}`);
   for (const id of s.text) add("text", id, `a text: ${d.texts!.find((x) => x.id === id)!.name}`);
@@ -529,10 +529,12 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
     case "molecule": {
       const m = d.molecules3d!.find((x) => x.id === id)!;
       const whole = m.atoms.length <= ATOMS_MOST;
+      const name = nameOf(m) ?? nameGiven(m, frameShownOf(m, view));
       return {
         ref,
         formula: formulaOf(m.atoms),
-        ...(nameOf(m) ? { name: nameOf(m) } : {}),
+        // (as its set's table names it)
+        ...(name ? { name } : {}),
         ...(whole ? { atoms: m.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, z: a.z })) } : { atoms: `${m.atoms.length} atoms, more than are given (${ATOMS_MOST})` }),
         // (as the page shows it: how it is turned, the frame it shows, counted from 1 as its chip counts, and its measurements there)
         turn: turnRead(view?.turns3d[id]),

@@ -12,9 +12,11 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { PdfSelection } from "../store/types";
 import { arrivedRoom } from "../utils/arrivalView";
 import { captionBox, type Box } from "../utils/extent";
+import { putFound } from "../utils/putRows";
 import { around } from "../utils/guiding";
 import type { PageStructure } from "../utils/pageStructures";
-import { dragBox } from "./boxDrag";
+import { viewToShow } from "../utils/viewShow";
+import { dragBox, putBox } from "./boxDrag";
 import { dragStructure } from "./structureDrag";
 import { dragWords, setCanvasPlace } from "./wordsDrag";
 
@@ -169,5 +171,53 @@ describe("carried out of a PDF, let go by a conversation's frame", () => {
     const q = page(140, 60);
     const out = await boxTo(q, 120, 60, { x: q.frame().x0 - B, y: 0 }, { x: 0.05, y: 0.5 });
     expect(apart(q.frame(), out.room)).toBe(true);
+  });
+});
+
+describe("put on the page by a menu of a PDF read in the column", () => {
+  /** What is seen beside the open column: the view's middle, where a menu in the column puts things. */
+  const SCREEN = { w: 800, h: 536, cover: 600 };
+  const VIEW = { x: 0, y: 0, zoom: 20 };
+  const seen = (r: Box, v = VIEW) => {
+    const at = (x: number, y: number) => [(x - v.x) * v.zoom + SCREEN.w / 2, SCREEN.h / 2 - (y - v.y) * v.zoom];
+    const [[l, b], [rr, t]] = [at(r.x0, r.y0), at(r.x1, r.y1)];
+    return l >= 0 && rr <= SCREEN.w - SCREEN.cover && t >= 0 && b <= SCREEN.h;
+  };
+  const middle = { x: -SCREEN.cover / 2 / VIEW.zoom, y: 0 };
+  const blank = () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    return { doc, store, st: () => store.getState() };
+  };
+  /** The view after what was put down, and that it takes in the whole of it. */
+  const eased = (p: ReturnType<typeof blank>, was: ReturnType<typeof p.st>) => {
+    const room = arrivedRoom(was, p.st())!;
+    expect(seen(room)).toBe(false);
+    const box = p.st().showRequest?.box;
+    expect(box).toEqual(room);
+    expect(seen(room, viewToShow(VIEW, SCREEN, box!)!)).toBe(true);
+  };
+
+  it("a box's picture, moved clear of the PDF and so under the column: the view eases to it; one step to undo", async () => {
+    const p = blank();
+    p.st().addPdfs([{ name: "paper.pdf", sha256: "a".repeat(64), pages: [[100, 140]] }], middle);
+    const was = p.st();
+    await putBox(p.store, was.pdfs[0], { id: was.pdfs[0].id, page: 0, box: [10, 10, 80, 60] }, middle);
+    expect(p.st().pictures).toHaveLength(1);
+    eased(p, was);
+    p.doc.undo();
+    expect(p.st().pictures).toHaveLength(0);
+  });
+
+  it("structures of the coordinates in it, likewise", () => {
+    const p = blank();
+    p.st().addPdfs([{ name: "paper.pdf", sha256: "a".repeat(64), pages: [[595, 842]] }], middle);
+    // (its page as large as it is, not an icon: past the edge of what is seen on every side)
+    p.st().iconPdfs([p.st().pdfs[0].id], false);
+    const was = p.st();
+    putFound(p.store, [{ atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0.96, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }] }], middle, "paper, p. 1");
+    expect(p.st().sets.map((b) => b.name)).toEqual(["paper, p. 1"]);
+    eased(p, was);
   });
 });
