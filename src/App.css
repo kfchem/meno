@@ -1,18 +1,5 @@
 @import "tailwindcss";
 
-/* The page itself never scrolls - not by the wheel, nor by an element
-   scrolled into view - and does not bounce: only what is inside it does.
-   Nor is it zoomed by two fingers on a touch screen: what is inside it may
-   be moved by a finger, but no pinch is the page's (the canvas takes its
-   own, components/PanZoom2D). */
-html,
-body {
-  height: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
-  touch-action: pan-x pan-y;
-}
-
 /*
  * IBM Plex Sans, Meno's typeface, with Plex Sans JP for Japanese and Plex
  * Mono for code, from Meno's own files - nothing is fetched - under the SIL
@@ -137,8 +124,10 @@ body {
    or words in flight - stands off the page by this shadow, as
    `filter: drop-shadow(var(--meno-lift))` (docs/LOOK.md, *Sizes, room and
    corners*). Set here rather than in @theme so that it is always there for
-   an inline style to name. */
-:root {
+   an inline style to name - on the root Meno is in, as @theme sets its own:
+   the page's, or an element's (docs/ARCHITECTURE.md, *The two style sheets*). */
+:root,
+:host {
   --meno-lift: 0 6px 10px rgb(0 0 0 / 0.18);
 }
 
