@@ -18,7 +18,7 @@ describe("what a turn's changes leave to say", () => {
 
   it("says why Discard left the changes as they were - a step running, the page changed since - and nothing where it dropped them", () => {
     expect(discardedSaid("running")).toBe("A step it added is running: stop it first.");
-    expect(discardedSaid("since")).toBe("The page has changed since: undo is yours, step by step.");
+    expect(discardedSaid("since")).toBe("Something there has changed since, or is now tied to it. Undo that first, or keep this.");
     expect(discardedSaid("dropped")).toBeNull();
     expect(discardedSaid("none")).toBeNull();
   });

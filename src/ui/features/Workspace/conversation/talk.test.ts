@@ -71,11 +71,12 @@ describe("a conversation, talked to from the page", () => {
     expect(doc.getState().conversations![0].said.length).toBe(4);
   });
 
-  it("will not discard a turn's changes over the person's since: undo is theirs", async () => {
+  it("will not discard a turn's changes over the person's in its frame since; over one elsewhere it does", async () => {
     const { store, doc, id } = page([{ text: "", calls: [{ tool: "put", args: { what: "arrow" } }] }, { text: "." }]);
     store.getState().updateConversation(id, { rights: { propose: true } });
     await store.getState().sendToConversation(id, "An arrow");
-    store.getState().addPlus(100, 100);
+    const { x0, y0, x1, y1 } = doc.getState().conversations![0];
+    store.getState().addPlus((x0 + x1) / 2, (y0 + y1) / 2);
     expect(store.getState().discardConversationChanges(id)).toBe("since");
     expect(doc.getState().arrows).toHaveLength(1);
     store.getState().keepConversationChanges(id);

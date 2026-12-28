@@ -628,7 +628,7 @@ describe("the one table of commands, swept", () => {
     expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"] } } });
     expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow", "answer"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
-    expect(TOLD.split("\n")).toHaveLength(4);
+    expect(TOLD.split("\n")).toHaveLength(5);
     expect(TOLD).toContain("keep or discard");
   });
 
@@ -712,12 +712,12 @@ describe("the one table of commands, swept", () => {
       const p = pageFor(k, reads ? { read: false, propose: true } : { read: true, propose: false });
       const before = p.doc.getState();
       await readTurn(p, k.entry, k.args(p));
-      expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"]]);
+      expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, reads ? "This conversation may not read the page" : "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens"]]);
       expect(pageMoved(before, p.doc.getState(), p.id), k.entry).toBe(false);
       // (its line, the card's and the column's: not done, and why - never what it would have done, which reads as done)
       const [row] = exchangeRows(p.conversation().said).filter((r) => r.kind === "call");
       if (row.kind !== "call") throw new Error(k.entry);
-      expect(callLine(row.call, row.answer), k.entry).toBe(`Not done: ${reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"}`);
+      expect(callLine(row.call, row.answer), k.entry).toBe(`Not done: ${reads ? "This conversation may not read the page" : "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens"}`);
       expect(callLine(row.call, row.answer), k.entry).not.toContain(callSaid(row.call));
     }
   }, measured(600));

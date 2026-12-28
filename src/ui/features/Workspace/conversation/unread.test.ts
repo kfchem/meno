@@ -72,7 +72,7 @@ describe("a change refused, to one who may not read", () => {
 
   it("the turn's own words, as they are: a call it stopped, before or part way, and one it may not make", () => {
     const rights = { read: false, propose: true };
-    for (const why of [stoppedBefore("change"), "Stopped part way: some of it may have been made", "This conversation may not propose changes: the person has not let it"])
+    for (const why of [stoppedBefore("change"), "Stopped part way: some of it may have been made", "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens"])
       expect(toldOf(REWRITE, { ok: false, answer: why }, rights)).toBe(why);
     expect(toldOf(REWRITE, { ok: false, answer: "The Br at atom:4 would be lost" }, rights)).toBe(NOT_SAID);
   });

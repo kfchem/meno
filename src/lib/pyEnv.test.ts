@@ -56,6 +56,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
   },
 }));
+const offline = vi.hoisted(() => ({ now: false }));
 vi.mock("./net/network", () => ({
   // (a purpose allowed is not asked again - unless the request says to, as Meno's does: lib/net/network)
   askToConnect: async (r: ConsentRequest) => {
@@ -65,7 +66,7 @@ vi.mock("./net/network", () => ({
     return state.allowed;
   },
   // (nothing comes: how far a set-up has come is pyEnvStop.test's)
-  useNetwork: { getState: () => ({ connections: [] }), subscribe: () => () => {} },
+  useNetwork: { getState: () => ({ connections: [], offline: offline.now }), subscribe: () => () => {} },
 }));
 
 const { ensurePyEnv, pyEnvReady, setUpFiles, setUpQuestions, useCheckingFiles } = await import("./pyEnv");
@@ -304,7 +305,7 @@ describe("setting a plugin up, with what it downloads besides", () => {
     commands.length = 0;
     state.granted.clear();
     state.allowed = false;
-    await expect(ensurePyEnv("plugin-lumen", { asked: gathered })).rejects.toThrow(/was not allowed it/);
+    await expect(ensurePyEnv("plugin-lumen", { asked: gathered })).rejects.toThrow(/and the download was declined\. Do this again, and allow it\./);
     expect(asked).toHaveLength(1);
     expect(commands.map((c) => c.cmd)).not.toContain("py_env_setup_uv");
     // (a question not among those asked with others - its words changed since: a file found changed, say - asked as ever)
@@ -317,7 +318,7 @@ describe("setting a plugin up, with what it downloads besides", () => {
 
   it("fetches nothing where the user says no", async () => {
     state.allowed = false;
-    await expect(ensurePyEnv("plugin-lumen")).rejects.toThrow(/was not allowed it/);
+    await expect(ensurePyEnv("plugin-lumen")).rejects.toThrow(/and the download was declined\. Do this again, and allow it\./);
     expect(commands.map((c) => c.cmd)).not.toContain("py_env_setup_uv");
     expect(fetched()).toBe(false);
     expect(files.has(STAMP)).toBe(false);
@@ -359,10 +360,21 @@ describe("setting a plugin up out of what is on this computer already", () => {
     expect(await pyEnvReady(plain.profile)).toBe(true);
   });
 
+  it("says that Meno is offline where it is, and where to turn that off", async () => {
+    state.here = false;
+    state.allowed = false;
+    offline.now = true;
+    try {
+      await expect(ensurePyEnv(plain.profile, { fromHere: true })).rejects.toThrow(/and Meno is offline\. Turn off Work offline in Settings, Network, then do this again\./);
+    } finally {
+      offline.now = false;
+    }
+  });
+
   it("asks as ever where they are not - and sets nothing up on a no", async () => {
     state.here = false;
     state.allowed = false;
-    await expect(ensurePyEnv(plain.profile, { fromHere: true })).rejects.toThrow(/was not allowed it/);
+    await expect(ensurePyEnv(plain.profile, { fromHere: true })).rejects.toThrow(/and the download was declined\. Do this again, and allow it\./);
     expect(asked).toHaveLength(1);
     expect(given()).toEqual(["py_env_setup_uv_here"]);
     expect(files.has(RECORD)).toBe(false);

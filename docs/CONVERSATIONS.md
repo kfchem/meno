@@ -188,7 +188,10 @@ The same holds for the exchange as it is saved and opened again.
   the column, eased - and its tab says where it may go: *May be sent to*
   the hosts its model plugin's manifest names - those its consent names
   and Meno holds it to - *Stays on this computer* for Meno's scripted
-  test model, run here, or *Sends nothing* without one; its icon a cloud with an arrow
+  test model, run here, or *Sends nothing: no model plugin* without one -
+  *Sends nothing yet* where a session outside Meno can be joined, nothing
+  being missing then: the card's field and the column say the two ways to
+  begin; its icon a cloud with an arrow
   out of it, or a computer - or, while a session outside Meno waits for its
   code or is joined, that alone (*A session outside Meno, on the page*). What
   it says, changed, fades in over what it said, never swapped at once.
@@ -386,11 +389,15 @@ model could ask the person instead.
   set, and one step of the page's history, kept under a key of its own.
   It never joins the person's edits, before or after.
 - **Who made it.** Every edit says who made it, and the history keeps it,
-  so that an undo says *Undo: the conversation's 3 structures and a step*.
+  and its step is called by what the set did, as the card counts it: the
+  menu says *Undo Put down 3 structures and a step*, the history's list and
+  the button's tip whose it is besides (*Put down a structure, by a session
+  outside Meno*). One session or conversation is called as another is.
 - **Kept or discarded.** The change set is shown on the page and in the
-  column, with *Keep* and *Discard*. *Discard* takes it back through the
-  same guards as an undo: where a step in it is running, the person is
-  asked, and its jobs are stopped only on their yes. A tool never undoes
+  column, with *Keep* and *Discard*. *Discard* takes it back, whatever was
+  done since outside its conversation's own frame (*Keep and Discard*);
+  where a step it added is running, not till the person has stopped it. A
+  tool never undoes
   anything itself. Confirming each change one by one is stage 2, on the
   same change sets.
 - **What a change makes run again is said before it is kept.** An option
@@ -553,11 +560,19 @@ reply says that it was not made.
 
 A conversation's exchange, send log and rights are saved in the .meno with
 its object, by default. *Clear* on the card empties the exchange and the
-send log. A .meno shared carries them, so *Save as* warns of that once, saying what
+send log. What a session outside Meno only read, and what it was sent,
+is kept with the rest but leaves a saved page saved: closed without a
+save, that is gone unasked. What it changed is asked about, as any
+change is. A .meno shared carries them, so *Save as* warns of that once, saying what
 the file will hold: what was said, the model's words, and where they
 were sent.
 Deleting the object deletes them. Its connection is saved by name, never
-with its key. A picture a look made is not saved: the send log keeps its
+with its key. Nor is anything of a session outside Meno joined to it
+but its calls and their answers: not the folder its program was started
+in, its code, its key or its program's name - `joined`'s answer, which
+gives the session the first two, is kept without them from the start, so
+that no file, recovery or copy has them; the row shows them while the
+session is joined. A picture a look made is not saved: the send log keeps its
 line, and the conversation, opened again, tells the model to look again.
 A file saved before the seven tools (its form 3) is converted as it opens
 (docs/FILE-IO.md, *Files saved by earlier builds*): each call a model made
@@ -593,7 +608,10 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - known answers for a workflow's editing (`conversation/workflowEdits.test.ts`): a step's read gives its card's box, its input with the wire into it by name and its two exits' sets by the page's names, a wire from a set outside the frame not given; a wire deleted unwires the set from the step, both left, the card saying *Unwired a set from a step*; a step deleted takes its wire and its two exits' empty sets, named, and is refused while a wire into it comes from outside the frame; a set deleted takes its wire, what it holds staying; a running step, a set holding its molecules itself and a wire from outside are refused, the page as it was; a step moved by (10, 4) is there, its wires and the set it takes from as they were; a set moved takes its ethanol once, named with it or not, its frame fitted as the person's drag fits it (a structure alone in its set, one of two, one moved out of it, one put half over it, one whose frame pushes a neighbour or another set aside, by how far and by places; two sets moved in one call each keep what they hold: `conversation/deleteMoveTurn.test.ts`, the frame each time the one a drag's calls give); a Repeat moved takes the step it holds and that step's sets, each once; a move past the frame is refused with the room there is; *Screen* put down by its name in another case keeps its match, leaves its conditions to the person and named so, all of it inside the frame and the selection as it was; one not saved, one of two by a name, one needing a plugin not added, and one with no room are each refused, the page as it was;
   - `put` of a structure names its atoms in the SMILES's order; a question by that structure returns the atom picked by that name, and none on Escape; one by a structure outside the frame is refused; the pick leaves the drawing's history as it was;
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
-  - *Discard* of a change set with a running step asks the person;
+  - *Discard* of a change set with a running step of its own asks the person;
+  - a structure put beside a label (`conversation/putClear.test.ts`): NH2, OH, CO2Me, Boc and NMe3+ at either end of a chain, in each of the five styles, are kept clear of by a gap from their letters; fluoroethane beside an NH2, as it was once put against it;
+  - *Discard* where the page has changed since (`conversation/takenBack.test.ts`): two conversations at once, their sets made in either order, the first discarded, the second, or both in either order - what the other did stays to the byte, and both discarded give the page as it was; one undo brings a set back, one redo takes it again; an atom taken away, words, an arrow, a step with its wire and a table's words put back; refused, the page untouched and the set still offered, where its things were moved, something was put in its frame, an atom outside was bonded to it, words were tied to it, or the other conversation built on it; and a refused set told along with the next;
+  - what waits while the page changes otherwise (`conversation/waiting.test.ts`): two sessions and the person, in the orders A B A, A B A B, A person A, and A, the person inside A's frame, A - all of A's waits, lit and counted; *Discard* takes it back as one step, undone and redone as one, and both discarded give the page as it was, to the byte; *Keep* keeps it all; after the person's change inside the frame the older is refused, with why, and still offered; one undone waits no more; one whose step a full history has let go waits on; a molecule in 3D turned twice turns back, and with undo and redo; several counted together;
   - on a page of a conformer and transition-state search:
     - after a *Frequencies* that is done, the conversation adds *Rank* and *Ensemble* and wires them, and nothing runs until the person clicks *Run*;
     - it places an *Optimise* with valid options and nothing runs; an option out of range or unknown is refused in words;
@@ -890,7 +908,10 @@ Given only where the person has let the conversation propose changes
   lies wholly inside the frame and on no PDF; else clear of what is there
   (`clearSpot`); else - the frame full - nothing: it is refused, saying the
   frame has no room left (`NO_ROOM`). Nothing is ever put over what lies
-  there (a piece over another reads as a mistake), nor outside the frame. A
+  there (a piece over another reads as a mistake), nor outside the frame.
+  What is there reaches as far as its letters do: a label as the page
+  draws it - NH2, CO2Me, NMe3+ (`utils/labelBoxes`, as Quick Add keeps
+  clear of it) - and words over all their lines (`lettersCover`). A
   PDF is kept clear of by all it covers - a stack, each page of one spread
   out, an icon with its name (`pdfsCover`, `onPdf`) - by everything put
   down: a structure drawn, made in 3D or read, an arrow, a plus, a text,
@@ -1758,6 +1779,45 @@ on its card:
   takes every change back - each thing deleted back by its own name, an
   arrow between atoms with it - and they go with it. Kept, one undo does the
   same. Talking, lit and drawn faint are the view's, never saved.
+- **Discard, where the page has changed since**
+  (`conversation/takenBack`). Where the change set is the newest step, it
+  is dropped from the history. Where others came after it - another
+  conversation's changes, the person's elsewhere on the page - it is taken
+  back by an edit of its own, one step to undo: what the set made goes,
+  what it changed or took away is back as it was, and what others did
+  stays as it is. That is so as long as its own frame is as the set left
+  it. Refused, with nothing changed: where anything the set made or
+  changed, or anything in its frame, is otherwise now; where something
+  made since hangs on what it made - a bond, a wire, words tied to it, a
+  slide's step; and where a step the set itself added is running. A
+  conversation of the whole page has the page for its frame.
+- **Refused, it stays offered**: lit, with *Keep* and *Discard* and why -
+  *Something there has changed since, or is now tied to it. Undo that
+  first, or keep this.*
+- **What waits, waits on** (the maintainer, 2026-12-28;
+  `conversation/waiting`). Where the page changes otherwise after a
+  conversation's change - another conversation's, the person's elsewhere on
+  the page or inside its frame, another's changes taken back by an edit -
+  what the conversation changes next is a set of its own, and the one
+  before waits along with it: nobody's change keeps another's. Every set
+  that waits is lit, and what it deleted is drawn faint. The card says what
+  the last did, then those before it: *Put down an arrow, as one undo step.
+  Waiting from before: Put down a structure, as one undo step.* Two and
+  more before it are counted together, not a sentence for each: *Waiting
+  from before: Put down 3 structures and an arrow, as 4 undo steps.*
+  - *Keep* keeps all that waits.
+  - *Discard* takes back the newest, then each older one as long as the
+    frame is as that one left it - all it takes back is one step to undo,
+    where several wait. What it cannot take back stays offered, with why:
+    after a change of the person's inside the frame, the sets from before
+    it.
+  - A set the person undid waits no more, and is not refused: there is
+    nothing of it to take back. Put back by redo, it waits as before.
+  - **A new message** the person sends the conversation takes what waits as
+    kept, as *Keep* does, whatever came between - as it was before this
+    rule, which is of changes only. A set whose *Discard* was refused waits
+    on through that too. A session outside Meno is sent no message in Meno,
+    so what it changed waits till *Keep* or *Discard*.
 
 How it is used: the chemist asks, in a frame round cyclohexane with two
 H's drawn and an arrow between them, for one H to go. The conversation
@@ -1923,13 +1983,13 @@ which its card and its column are built:
   wait is over. A session outside Meno whose pair ends while its call waits
   is stopped the same way.
 - **A turn's changes** are one step, marked: *Keep* lets the mark go;
-  *Discard* undoes that step - refused, and why, where a step it added is
-  running, or where the page has changed since: then undo is the
-  person's, step by step. Where the page changes otherwise between two of
+  *Discard* takes it back - refused, and why, where a step it added is
+  running, or where its own frame has changed since (*Keep and Discard*).
+  Where the page changes otherwise between two of
   a turn's changes - *Sees the whole page* is switched, the person draws -
-  the changes after it are a step of their own: they are what the card
-  counts, what is lit and what *Discard* takes back; those before it are
-  taken as kept, and are undo's. The steps done before whose options it changed
+  the changes after it are a step of their own, and those before it wait
+  along with them (*Keep and Discard*, *What waits, waits on*). The steps
+  done before whose options it changed
   are named, as those that will run again when next run.
 - **What was said, as rows** (`conversation/said`): each person's and
   model's words, each tool called with what came of it on its line - what
@@ -2051,7 +2111,8 @@ selected - its structures, molecules in 3D, arrows, "+" signs and words -
 drawn on Export's own path (fileActions `seenDrawingSvg`), so that, its
 names left off, it is Export's drawing, its letters shapes in place of
 text (docs/FILE-IO.md, *A copy's PNG*), and then drawn as a PNG as a
-copied picture is (picture `rasterized`), at the resolution
+copied picture is (picture `rasterized`), but on a white ground, so that
+it is read on a black one too, at the resolution
 Settings gives copied pictures, lowered so that no side passes 1600
 pixels (conversation/look). What lies inside that Export does not draw -
 a text sheet, a PDF, a picture on the page, a set, a step - is named in
@@ -2237,9 +2298,9 @@ every live code, with no early return. It is never on disk.
    key). The answer: *Joined with the code K7Q2-M9XD to a conversation
    that works inside its frame.* - or *over the whole page* - then *This
    session's key is pair-7H2Q-X9DN. Give it as "key" in every call to
-   Meno's tools from now on. Keep it to this session; a helper working
-   for this session may use it. Call joined to see what this session may
-   do here.*
+   Meno's tools from now on. It is for this session's own calls and is
+   not to be told to the person; a helper working for this session may
+   use it. Call joined to see what this session may do here.*
 
 **Wrong codes.** A program may hold one connection for several of its
 chats, and no line says which chat it is from; so a chat's wrong codes
@@ -2326,8 +2387,9 @@ any page starts loading) or its window closes; and as Meno quits. Each
 end tells the window `ended` once, saying why (`left`, `ended`,
 `closed`, `reset`, `window`, `quit`). Each of the pair's calls still
 waiting for the page's answer is answered then, not done, saying why:
-ended from Meno's side, *The person ended this session's join in Meno.*
-or *The conversation this session was joined to is gone.*; left, *This
+ended from Meno's side, *The person ended this session's join in Meno.*,
+*The page this session was joined to was closed in Meno.* (`entrance_end`
+with `closed`) or *The conversation this session was joined to is gone.*; left, *This
 session left this conversation before the call was answered.*; none
 where the connection is gone. Ended from Meno's side, the session's next
 line with that key is told so once too. An answer for a pair that is
@@ -2433,13 +2495,13 @@ Joined, the row says the program's name (*A session* where it said none), the la
 
 On the page, the conversation's tab alone says it (the maintainer, 2026-12-16: the state is gathered into the tab), a card's and a whole-page conversation's alike: its icon the computer, and its words *Waiting for a session* while a code waits, then *Joined to <name>* - the program's name, cut to 40 characters, *a session* where it said none - in place of where what lies inside may go. Nothing else on the page says it. Each change of what a conversation's tab says - this, or a model's *Talking…* - fades in over Meno's base time where it said what it said before, which fades out as it does; an icon still the same stays whole, and a whole-page conversation's tab, a box of its own, widens or narrows with its words, never jumping (`pageGl/frameParts`: `tabSaidAt`, `tabSaidOf`, `tabCrossed`). While a session is joined nothing typed in the conversation is asked, so its ask field, the card's and the column's, eases away with its room - the card's history taking the whole card, the hairline over the field going with it - and back as the pair ends (`askFieldShown`); while a code only waits, the field is there.
 
-Several conversations may each hold a pair at once, on one connection or several. A call is taken only for a pair the page itself holds live, by the backend's number for it, for its own workspace and conversation; any other is dropped unanswered. Each call is answered by the same `answer` a model's call goes through (`turn.ts`), with the conversation's rights and reach read at that call, and each change tried first on a copy of the page (`tryOn`, required there): what a model in the frame may not move, stretch or take away, a session may not either, and nothing it is given moves, sizes or rights a frame. Its changes go into a change set of the conversation's, `conversation:<id>:outside:<n>`, open while its key is the one the card shows and the step on top of the history is its own: *Keep*, *Discard*, the person's own edit and the person's undo each close it. The call and its answer are kept in what was said, marked, and never sent to a model; the log counts them apart: *12 calls from a session outside Meno*.
+Several conversations may each hold a pair at once, on one connection or several. A call is taken only for a pair the page itself holds live, by the backend's number for it, for its own workspace and conversation; any other is dropped unanswered. Each call is answered by the same `answer` a model's call goes through (`turn.ts`), with the conversation's rights and reach read at that call, and each change tried first on a copy of the page (`tryOn`, required there): what a model in the frame may not move, stretch or take away, a session may not either, and nothing it is given moves, sizes or rights a frame. Its changes go into a change set of the conversation's, `conversation:<id>:outside:<n>`, open while its key is the one the card shows and the step on top of the history is its own: *Keep*, *Discard*, the person's own edit, their undo and another conversation's change each close it; closed by a change, it waits along with the next (*Keep and Discard*). The call and its answer are kept in what was said, marked, and never sent to a model; the log counts them apart: *12 calls from a session outside Meno*.
 
-*End* and *Cancel* act at the press: a call of an ended pair come after is dropped. A pair also ends where the session leaves, its program closes the connection (each pair on it), the conversation is deleted or its making undone, the page loads again, the window closes or Meno quits; the row comes back, saying why where the session left or its program closed, and a question put to the person by that session is answered none. A code not used in 5 minutes takes the row back with *The code was not used in 5 minutes.* What a session changed stays waiting for *Keep* or *Discard* after its pair ends: the set is the conversation's, never the pair's.
+*End* and *Cancel* act at the press: a call of an ended pair come after is dropped. A pair also ends where the session leaves, its program closes the connection (each pair on it), the conversation is deleted or its making undone, the page loads again, the window closes or Meno quits; the row comes back, saying why where the session left or its program closed, and a question put to the person by that session is answered none. A code not used in 5 minutes takes the row back with *The code was not used in 5 minutes.* A change of a session's that waits is said to it to wait, after the answer, for it to tell the person; nothing is said where nothing waits. Refused, *May propose changes there* being off, it is told that switch by its name and where it is. What a session changed stays waiting for *Keep* or *Discard* after its pair ends: the set is the conversation's, never the pair's.
 
 *Sees the whole page* may be turned while a code waits or a session is joined. A caution eases open under it first, saying what the session will reach from its next call; *Change it* turns it, *Leave it* leaves it. The pair, or the code, goes on, and the backend is told (`entrance_scope`), so that `joined` says the new scope. A call under way keeps the reach it began with; the next call has the new one, and its answer begins by telling the session so, once. An undo or a redo of the switch turns it without the caution, with the same effect.
 
-Settings, Conversations, copies (the button saying *Copied* for a moment) the command for the program's tools - `"<python>" -I "<bridge>" "<root>"`, each path in double quotes, no secret, no conversation and no code in it - to be pasted once into the program's own settings; Meno registers nothing in any program. The plugin needs a Python and nothing besides: where uv and that Python are here already, from another plugin's environment, it is made of them (`py_env_setup_uv_here`), nothing is downloaded and nothing is asked; where either is not, its download is asked for as any plugin's is. Under it, each session joined now in this window, where, its joined line and what it reaches, with *End*.
+Settings, Conversations, copies (the button saying *Copied* for a moment) the command for the program's tools - `"<python>" -I "<bridge>" "<root>"`, each path in double quotes, no secret, no conversation and no code in it - to be pasted once into the program's own settings (where nothing could be fetched it says which: Meno offline, or the download declined, and what to do); Meno registers nothing in any program. The plugin needs a Python and nothing besides: where uv and that Python are here already, from another plugin's environment, it is made of them (`py_env_setup_uv_here`), nothing is downloaded and nothing is asked; where either is not, its download is asked for as any plugin's is. Under it, each session joined now in this window, where, its joined line and what it reaches, with *End*.
 
 The tools a program is given (`outsideTools()`: `join`, `joined`, `leave`, then the table's seven, each with `key`) and the backend's answers given in place of one are in the manual's page for agents, made from this code and never typed there (MANUAL.md, *Sections made from the code*).
 

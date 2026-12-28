@@ -18,9 +18,11 @@ import { callTool, NO_SUCH, LIST_MOST } from "./tools";
 import { callLine, exchangeRows } from "./said";
 import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
+import { workspaceText } from "../utils/workspace";
 import { conversationTabs, statusOf } from "./tabs";
 import { entryOf, TOOL_NAMES, toolsFor, type Args } from "./table";
 import { NOT_SAID } from "./unread";
+import { editMenuState } from "../../../../lib/doc/editMenu";
 import {
   cancelSession,
   callScope,
@@ -39,6 +41,7 @@ import {
   outsideTools,
   OUTSIDE_TO,
   registerOutside,
+  WAITS,
   sentHead,
   setOutsideBackend,
   stateOf,
@@ -99,12 +102,13 @@ async function rig(o: { wholeA?: boolean; refuse?: string; plugin?: string | nul
   doc.edit("placed", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + 30, y: a.y + 20 })) } }))
   doc.edit("arrow", (d) => ({ ...d, arrows: [...d.arrows, { id: 1, x: 10, y: 30, angle: 0, length: 5 }], nextArrowId: 2 }));
   if (o.wholeA) store.getState().updateConversation(A, { wholePage: true });
-  registerOutside(TAB, store, doc);
+  const close = registerOutside(TAB, store, doc);
   let n = 0;
   const conv = (id: number) => doc.getState().conversations!.find((c) => c.id === id)!;
   const structureOf = (id: number) => (conv(id).said.find((s) => s.by === "tool" && s.tool === "put") as { answer: { id: string } }).answer.id;
   return {
     b,
+    close,
     doc,
     store,
     A,
@@ -173,6 +177,9 @@ describe("a session joined to a conversation", () => {
     expect(t.changed).toBe(`conversation:${r.A}:outside:1`);
     expect(r.doc.history()).toMatchObject({ undoDepth: depth + 1, undoBy: "a session outside Meno" });
     expect(t.changes).toMatch(/atoms.*arrow/);
+    // (its step called by what it did, as the card counts it)
+    expect(`${r.doc.history().undoLabel}, as one undo step.`.toLowerCase()).toBe(t.changes!.toLowerCase());
+    expect(editMenuState(r.doc.history(), null).undoName).toMatch(/^(Changed|Added|Removed|Put down) /);
     expect(r.smilesIn(r.A, r.structureOf(r.A))?.smiles).toBe(MESYLATE);
     r.store.getState().discardConversationChanges(r.A);
     expect(r.page()).toBe(was);
@@ -190,19 +197,22 @@ describe("a session joined to a conversation", () => {
     expect(r.page()).toBe(kept);
   });
 
-  it("4. the person's own edit, or their undo, between two changes closes the set: Discard drops the second only", async () => {
+  it("4. the person's own edit elsewhere, or their undo, between two changes closes the set: the first waits along with the second, unless it was undone", async () => {
     for (const between of ["edit", "undo"] as const) {
       const r = await rig();
       const p = await r.join(r.A);
+      const start = r.page();
       await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE });
       expect(r.store.getState().talking[r.A]?.lit).toBeTruthy();
       if (between === "edit") r.doc.edit("the person's", (d) => ({ ...d, pluses: [...d.pluses, { id: 9, x: 400, y: 400 }], nextPlusId: 10 }));
       else r.doc.undo();
-      const mid = r.page();
       await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] });
       expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:2`);
-      r.store.getState().discardConversationChanges(r.A);
-      expect(r.page()).toBe(mid);
+      expect(r.store.getState().talking[r.A]?.earlier?.map((w) => w.changed)).toEqual(between === "edit" ? [`conversation:${r.A}:outside:1`] : undefined);
+      expect(r.store.getState().discardConversationChanges(r.A)).toBe("dropped");
+      // (the person's own stays)
+      if (between === "edit") r.doc.edit("the person's away", (d) => ({ ...d, pluses: d.pluses.filter((x) => x.id !== 9) }));
+      expect(r.page()).toBe(start);
     }
   });
 
@@ -439,7 +449,7 @@ describe("ends", () => {
       spy.mockRestore();
       expect(r.page() === was).toBe(how !== "let be");
       expect(r.b.answers().find((a) => a.n === k)).toEqual(ended ? undefined : expect.objectContaining({ ok: how === "let be" }));
-      const why = ended ? "Stopped before this was put on the page" : "This conversation may not propose changes: the person has not let it";
+      const why = ended ? "Stopped before this was put on the page" : "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens";
       if (how !== "let be") expect(r.conv(r.A).said.slice(-1)[0]).toMatchObject({ by: "tool", ok: false, answer: why });
     }
   });
@@ -705,6 +715,65 @@ describe("the start and the codes", () => {
     expect(back.said.filter((s) => "outside" in s && s.outside)).toHaveLength(4);
   });
 
+  it("what is kept of a session has neither its folder nor its code nor its key: not in the page, nor in its file read as text; the row shows them while it is joined", async () => {
+    const r = await rig();
+    const KEY = "QF7M-3XKD-9T2P-R4WC";
+    const p = await r.join(r.A, { client: "A client", folder: "/a/b/A project not told" });
+    const { code } = r.state(r.A) as Extract<Outside, { kind: "joined" }>;
+    const told = await r.call(p, r.A, "joined");
+    // (the session is told them, as ever)
+    expect(told?.text).toContain("/a/b/A project not told");
+    expect(told?.text).toContain(code);
+    // (a call that gives the code, or a key, where it is not asked for: neither kept)
+    await r.call(p, r.A, "list", { code, key: KEY });
+    await r.call(p, r.A, "read", { id: r.structureOf(r.A), key: KEY });
+    await r.call(p, r.A, "joined");
+    for (const text of [JSON.stringify(r.doc.getState()), workspaceText(r.store.getState())]) {
+      for (const own of ["/a/b", "A project not told", code, KEY, "A client"]) expect(text).not.toContain(own);
+      expect(text).toContain("This session may read and propose changes here.");
+    }
+    expect(joinedLine(r.state(r.A) as Extract<Outside, { kind: "joined" }>)).toContain(`A project not told · since`);
+  });
+
+  it("a change that waits is said to wait, for the person to be told; nothing said of one refused, of a reading, or where none waits", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const change = (o: Record<string, unknown>) => r.call(p, r.A, "change", o);
+    expect((await change({ command: "delete", ids: ["arrow:1"] }))?.text.endsWith(`\n\n${WAITS}`)).toBe(true);
+    expect((await r.call(p, r.A, "list"))?.text).not.toContain(WAITS);
+    expect((await change({ command: "delete", ids: ["arrow:77"] }))?.text).not.toContain(WAITS);
+    r.store.getState().updateConversation(r.A, { rights: { propose: false } });
+    const off = await change({ command: "turn", id: r.structureOf(r.A), angle: 90 });
+    expect(off?.ok).toBe(false);
+    expect(off?.text).toContain('"May propose changes there" is off');
+    expect(off?.text).not.toContain(WAITS);
+    // (none of it is kept with what was said)
+    expect(JSON.stringify(r.conv(r.A).said)).not.toContain(WAITS);
+  });
+
+  it("a session's reading leaves a saved page saved, what it read kept; its change does not", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    r.doc.markSaved();
+    const said = r.conv(r.A).said.length;
+    await r.call(p, r.A, "list");
+    await r.call(p, r.A, "joined");
+    expect(r.conv(r.A).said.length).toBe(said + 4);
+    expect(r.doc.history().dirty).toBe(false);
+    await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] });
+    expect(r.doc.history().dirty).toBe(true);
+    // (a reading does not make an unsaved page a saved one)
+    await r.call(p, r.A, "list");
+    expect(r.doc.history().dirty).toBe(true);
+  });
+
+  it("a page closed tells the backend so: its session is not told that the person ended the join", async () => {
+    const r = await rig();
+    await r.join(r.A);
+    r.close();
+    expect(r.b.of("entrance_end")).toEqual([{ workspace: TAB, conversation: r.A, closed: true }]);
+  });
+
   it("the log names what each call held: a list's first things alone, though more lie there, and what a change told", async () => {
     const r = await rig();
     const p = await r.join(r.A);
@@ -723,7 +792,7 @@ describe("the start and the codes", () => {
     r.doc.edit("few", (d) => ({ ...d, pluses: [] }));
     const turned = await r.call(p, r.A, "change", { command: "turn", id, angle: 90 });
     expect(turned?.ok).toBe(true);
-    expect(r.conv(r.A).sent.slice(-1)[0].things).toEqual([{ id, chars: turned!.text.length }]);
+    expect(r.conv(r.A).sent.slice(-1)[0].things).toEqual([{ id, chars: turned!.text.split("\n\n")[0].length }]);
     // (May read off: what it is told of a change is what it asked, and nothing of the page)
     r.store.getState().updateConversation(r.A, { rights: { read: false } });
     const rewritten = await r.call(p, r.A, "change", { command: "rewrite", id, smiles: TO_MESYLATE });

@@ -13,9 +13,13 @@ import { create } from "zustand";
 import { arch, platform } from "@tauri-apps/plugin-os";
 import { pixiDownload, pixiPlatform } from "./pixiLock";
 import { watchComing } from "./net/coming";
-import { askToConnect, type ConsentRequest } from "./net/network";
+import { askToConnect, useNetwork, type ConsentRequest } from "./net/network";
 import { PLUGINS, type PythonPlugin } from "./calc/catalog";
 import { systemHere } from "./plugins/here";
+
+/** Why nothing was fetched - Meno works offline, or the person said no to the download - and what to do then. */
+const notFetched = (label: string) =>
+  useNetwork.getState().offline ? `${label} needs the network, and Meno is offline. Turn off Work offline in Settings, Network, then do this again.` : `${label} needs the network, and the download was declined. Do this again, and allow it.`;
 
 async function sha256(s: string) {
   const buf = await crypto.subtle.digest(
@@ -483,7 +487,7 @@ async function madeReady(profile: PyProfile, opts: EnvOptions | undefined, goOn:
       ...setUp,
     });
     if (!allowed) {
-      throw new Error(`${info.label} needs the network, and was not allowed it (Meno is offline, or the download was declined).`);
+      throw new Error(notFetched(info.label));
     }
     if (gather) return venvPy as string;
     await unmade();
@@ -518,10 +522,7 @@ async function madeReady(profile: PyProfile, opts: EnvOptions | undefined, goOn:
       ...setUp,
     });
     if (!allowed) {
-      throw new Error(
-        `${info.label} needs the network, and was not allowed it` +
-          " (Meno is offline, or the download was declined).",
-      );
+      throw new Error(notFetched(info.label));
     }
     if (gather) return venvPy as string;
     await unmade();
@@ -544,7 +545,7 @@ async function madeReady(profile: PyProfile, opts: EnvOptions | undefined, goOn:
       sources: extra.sources,
       hosts: extra.hosts,
     });
-    if (!allowed) throw new Error(`${unlike}${info.label} needs the network, and was not allowed it (Meno is offline, or the download was declined).`);
+    if (!allowed) throw new Error(`${unlike}${notFetched(info.label)}`);
     if (gather) return venvPy as string;
     if (untold && !needSetup) await stampNow();
     goOn();

@@ -3362,10 +3362,10 @@ export function buildTextLabels(
     if (readBetween(a, here.map((w) => ({ ...w.dir, order: w.order, to: atoms[w.to] })))) return row;
     bondsAt ??= bondsByAtom(bonds);
     const at = bondsAt;
-    // (the bonds that go on from the atoms its own lead to; of its own, whose ends may touch its letters, the far half of what is always seen)
+    // (the bonds that go on from the atoms its own lead to; of its own, whose ends may touch its letters, the far part of what is always seen)
     const lines = here.flatMap((w): OtherBond[] => {
       const to = atoms[w.to];
-      const seen = (w.len * BOND_SEEN_LEAST) / 2;
+      const seen = w.len * BOND_SEEN_LEAST * 0.6;
       const on = at.get(w.to)!.filter((b) => b.a1 !== i && b.a2 !== i && atoms[b.a1] && atoms[b.a2]);
       return [
         { p: { x: to.x - w.dir.x * seen, y: to.y - w.dir.y * seen }, q: to, order: w.order, bold: false },
@@ -3377,13 +3377,17 @@ export function buildTextLabels(
       const hulls = labelHulls(t, opts.fontPx, set, false);
       // (a row alike at a peak and in a valley, though a count hangs lower than its letters rise: the CF2 of a chain)
       const letters = (t.stack ? [1] : [1, -1]).flatMap((up) => hulls.map((hull) => hull.map((p) => ({ x: t.x + p.x, y: t.y + up * p.y }))));
-      return lines.filter((l) => letters.some((hull) => lineOnLetter(l.p, l.q, hull, lineReach(opts, l)))).length;
+      return lines.filter((l) => letters.some((hull) => lineOnLetter(l.p, l.q, hull, chargeRoom(opts, l)))).length;
     };
     const onRow = met(row);
     if (!onRow) return row;
     const rest = first.text.slice(symbol.length);
-    const stacked: TextItem = { ...row, runs: [...runs.slice(0, k), { ...first, text: symbol }, ...(rest ? [{ ...first, text: rest }] : []), ...runs.slice(k + 1)], stack: lineBetween(i), ...centred };
-    return met(stacked) < onRow ? stacked : row;
+    const stacked = (stack: "above" | "below"): TextItem => ({ ...row, runs: [...runs.slice(0, k), { ...first, text: symbol }, ...(rest ? [{ ...first, text: rest }] : []), ...runs.slice(k + 1)], stack, ...centred });
+    // (on the side its bonds lean from; on the other where only that one is clear, its letters going on to the right along a bond that rises there)
+    const side = lineBetween(i);
+    const [near, far] = [stacked(side), stacked(side === "above" ? "below" : "above")];
+    const [onNear, onFar] = [met(near), met(far)];
+    return Math.min(onNear, onFar) >= onRow ? row : onFar < onNear ? far : near;
   };
   let out: TextItem[] = [];
   const charged: Charged[] = [];

@@ -41,6 +41,19 @@ it("says Copied on the button for a moment, and then what it does again", async 
   expect(read(button())).toBe("Copy the command");
 });
 
+it("says Copied after a first download too, however long it took: once the line is on the clipboard", async () => {
+  let written!: () => void;
+  vi.mocked(writeClipboard).mockImplementationOnce(() => new Promise<never>((done) => (written = done as () => void)));
+  await mount();
+  await press();
+  await act(async () => void vi.advanceTimersByTime(60000));
+  expect(read(button())).toBe("Copy the command");
+  await act(async () => written());
+  expect(read(button())).toBe("Copied");
+  await act(async () => void vi.advanceTimersByTime(1900));
+  expect(read(button())).toBe("Copied");
+});
+
 it("says nothing of the kind where the copy failed: why, under it", async () => {
   vi.mocked(writeClipboard).mockRejectedValueOnce(new Error("no clipboard"));
   await mount();

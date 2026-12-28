@@ -67,7 +67,7 @@ export function OutsideRows({ plugin }: { plugin: PythonPlugin }) {
       <div className="mt-2 rounded-lg border border-gh-line bg-white px-3 py-2.5 text-sm flex flex-col gap-2">
         <p className="text-gh-gray">A session is joined to one conversation, by a code you give it there.</p>
         <div className="flex items-center gap-3">
-          <span className="flex-1 text-gh-gray">Paste it once into the program&apos;s settings, as the command for its tools.</span>
+          <span className="flex-1 text-gh-gray">Paste the command once into the program&apos;s settings, as the command for its tools.</span>
           <button type="button" className={`${BUTTON} min-w-[9.5rem]`} disabled={busy} onClick={() => void copy()}>
             {copied ? "Copied" : "Copy the command"}
           </button>
