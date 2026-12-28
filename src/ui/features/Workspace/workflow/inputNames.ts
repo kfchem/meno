@@ -1,11 +1,9 @@
 /**
  * The names of a step's inputs beside its card, where it takes more than one (pageGl/cardFace, StepCard), as its wires know them: how far
  * a wire comes in level under its own (look `inputLead`), the room each takes, which no wire into the card runs through where it can
- * turn short of it, and what lies under each, over the wires, where one cannot (docs/WORKFLOWS.md, *A wire goes round*).
+ * turn short of it, and behind which it passes where it cannot (docs/WORKFLOWS.md, *A wire goes round*).
  */
 import { textWidth } from "../render/frameWords";
-import { COLORS } from "../../../theme/colors";
-import type { Box } from "../pageGl/shapes";
 import type { WorkflowStep } from "../store/types";
 import { NAME_CLEAR } from "./exitNames";
 import { inputsOf } from "./kinds";
@@ -33,6 +31,5 @@ export function intoNamed(s: Named, port: string, wires: (port: string) => numbe
   return name ? { lead: inputLead(name, wires(port)), names } : {};
 }
 
-/** What lies under each input's name, over the wires alone (Workflow2D `NAMES_ORDER`): a box of the page's own colour, as under an exit's name (exitNames `nameBacks`). */
-export const inputBacks = (steps: readonly Named[], wires: (step: number, port: string) => number): Box[] =>
-  steps.flatMap((s) => inputRoomsOf(s, (port) => wires(s.id, port)).map((room, k): Box => ({ kind: "box", key: `input-back:${s.id}:${k}`, ...room, radiusPx: 0, fill: COLORS.background, fillAlpha: 1 })));
+/** The piece of the page under each input's name of `steps`, where no wire is drawn (./wireRibbon). Nothing is painted there: all else under a name is seen whole. */
+export const inputBacks = (steps: readonly Named[], wires: (step: number, port: string) => number): Room[] => steps.flatMap((s) => inputRoomsOf(s, (port) => wires(s.id, port)));

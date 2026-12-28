@@ -1378,7 +1378,11 @@ As this part of step 5 was built (#155, from main beside step 3):
   - It opens beside what is written - at its right, its left, under it or
     over it, the first with room - so that it covers none of it, and stays
     there (`utils/besideExported`); where no side has room, over the middle
-    of the canvas. A table's button opens it under itself.
+    of the canvas. A table's button opens it under itself. It is whole in
+    the window whatever part of what is written is in view, and moves only
+    as far as it must to stay so: the window made smaller, or the column at
+    the right opened. A window smaller than the card it fills, and scrolls
+    (`exportCardStyle`).
   - The kinds offered are those the canvas can be written as. The first
     is the kind of the file it came from, else the one chosen last time.
   - Each kind's options are declared by its writer in the general form

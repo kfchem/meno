@@ -8,6 +8,7 @@ import type { EditorState, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "..
 import { pageAt } from "../utils/page";
 import { pressSelects } from "../utils/pressSelects";
 import { wireRaycast } from "../workflow/wireTaken";
+import { behindNames, wireRibbon } from "../workflow/wireRibbon";
 import { COLORS } from "../../../theme/colors";
 import { MOV_PX } from "../constants";
 import { useStyle3D } from "../style3d";
@@ -298,30 +299,15 @@ const zoomStep = (zoom: number) => 2 ** (Math.round(Math.log2(zoom) * 4) / 4);
  * A wire through `pts` as a ribbon on its line: each point twice, one to
  * either side of it by a unit normal (`normal`, signed), the ribbon's width
  * given when it is drawn (`widened`) - so that a zoom, which changes how wide
- * it is in the page's units, makes no geometry again.
+ * it is in the page's units, makes no geometry again. What lies in `behind`
+ * is left out of it (workflow/wireRibbon).
  */
-function ribbon(pts: readonly Pt[]): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const index: number[] = [];
-  // (how far along it each point is, for a dash)
-  const along: number[] = [];
-  let run = 0;
-  pts.forEach((pt, i) => {
-    if (i > 0) run += Math.hypot(pt.x - pts[i - 1].x, pt.y - pts[i - 1].y);
-    along.push(run, run);
-    const a = pts[Math.max(0, i - 1)];
-    const b = pts[Math.min(pts.length - 1, i + 1)];
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const nx = -(b.y - a.y) / len;
-    const ny = (b.x - a.x) / len;
-    positions.push(pt.x, pt.y, 0, pt.x, pt.y, 0);
-    normals.push(nx, ny, -nx, -ny);
-    if (i < pts.length - 1) index.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
-  });
+function ribbon(pts: readonly Pt[], behind?: ReturnType<typeof behindNames>): THREE.BufferGeometry {
+  const { positions, normals, along, index } = wireRibbon(pts, behind);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute("ribbonNormal", new THREE.Float32BufferAttribute(normals, 2));
+  // (how far along it each point is, for a dash)
   g.setAttribute("along", new THREE.Float32BufferAttribute(along, 1));
   g.setIndex(index);
   return g;
@@ -369,11 +355,13 @@ function useFade(material: React.RefObject<THREE.Material | null>, leaving: bool
  * A wire drawn from `p` to `q`; where it can be pointed at, a wider band round it that the pointer takes. It fades in as it
  * comes, and out as it goes (`leaving`). Into a running step (`running`), dashed, its dashes moving slowly towards the step -
  * a frame drawn thirty times a second - pointed at and selected too; it comes to be dashed, and solid again, in a quick ease.
+ * It is not drawn where it passes behind one of the names of cards' inputs (`behind`, the rooms of them all).
  */
-function WireLine({ target, color, zoom, onHover, onPress, leaving = false, running = false }: { target: Pt[]; color: string; zoom: number; onHover?: (on: boolean) => void; onPress?: (ev: PointerEvent) => void; leaving?: boolean; running?: boolean }) {
+function WireLine({ target, color, zoom, behind, onHover, onPress, leaving = false, running = false }: { target: Pt[]; color: string; zoom: number; behind: ReturnType<typeof inputBacks>; onHover?: (on: boolean) => void; onPress?: (ev: PointerEvent) => void; leaving?: boolean; running?: boolean }) {
   // (as wide as the page draws it, fainter where thinner than a device pixel - `wireWidth`; taken by the pointer as wide on the screen at any zoom)
   const pts = useEasedPoints(target, zoom);
-  const line = useMemo(() => ribbon(pts), [pts]);
+  const names = behindNames(pts, behind);
+  const line = useMemo(() => ribbon(pts, names), [pts, JSON.stringify(names)]); // eslint-disable-line react-hooks/exhaustive-deps
   const hit = useMemo(() => (onHover && !leaving ? ribbon(pts) : null), [pts, !!onHover, leaving]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => line.dispose(), [line]);
   useEffect(() => () => hit?.dispose(), [hit]);
@@ -540,9 +528,8 @@ const CARDS_ORDER = PAGE_GL_ORDER - 6;
 const ASKED_ORDER = CARDS_ORDER + 2;
 /** How close two presses on a set's tab come to name it anew, in ms: a double-click's. */
 const DOUBLE_MS = 400;
-/** Where the wires are drawn, and just over them, under all else, the piece of the page each input's name has (workflow/inputNames `inputBacks`). */
+/** Where the wires are drawn. */
 const WIRES_ORDER = 4;
-const NAMES_ORDER = WIRES_ORDER + 0.5;
 /** Where a workflow's small marks are drawn: under the sets' frames (FrameTabs `FRAMES_ORDER`), as their HTML lay before the sets. */
 const MARKS_ORDER = FRAMES_ORDER - 0.9;
 /** Where the ports are drawn: over the molecules' chips (PAGE_GL_ORDER, their words + 1), under a chip opened over the rest (pageGl/PagePlaced RAISED_ORDER). */
@@ -1834,6 +1821,8 @@ export default function Workflow2D() {
     }),
   ];
   const shownWires = usePresence(wireParts, (w) => w.key);
+  // (the piece of the page under each input's name, left out of the wires alone: one with no room to turn short of it passes behind it)
+  const behind = inputBacks(steps, wiresAt);
   const wirePoints = useWirePoints([...wireParts, ...(drawn ? [{ key: "drawn", p: drawn.p, q: drawn.q }] : [])], around, zoom, shownWires.map((w) => w.key), moving);
 
   return (
@@ -1846,11 +1835,9 @@ export default function Workflow2D() {
       {shownWires.map(({ key, item, leaving }) => {
         const target = wirePoints.get(item.key);
         if (!target) return null;
-        return <WireLine key={key} target={target} color={item.color} zoom={zoom} running={item.moving} onHover={leaving ? undefined : item.onHover} onPress={leaving ? undefined : item.onPress} leaving={leaving} />;
+        return <WireLine key={key} target={target} color={item.color} zoom={zoom} behind={behind} running={item.moving} onHover={leaving ? undefined : item.onHover} onPress={leaving ? undefined : item.onPress} leaving={leaving} />;
       })}
-      {drawn && wirePoints.get("drawn") && <WireLine target={wirePoints.get("drawn")!} color={ACCENT} zoom={zoom} />}
-      {/* a piece of the page under each input's name, over the wires alone: one with no room to turn short of it passes behind it */}
-      <PageLayer shapes={inputBacks(steps, wiresAt)} texts={[]} order={NAMES_ORDER} />
+      {drawn && wirePoints.get("drawn") && <WireLine target={wirePoints.get("drawn")!} color={ACCENT} zoom={zoom} behind={behind} />}
 
       {/* the marks of what joined a set or left it, positions numbered, structures numbered: by WebGL, under the frames (MARKS_ORDER) */}
       <PageLayer shapes={marks.shapes} texts={marks.texts} regions={marks.regions} on={onMarks} tip={marks.tip} order={MARKS_ORDER} />
