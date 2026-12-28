@@ -58,6 +58,12 @@ that shows it has the style's typeface itself, or the reader's nearest stands in
   code it may have.
 - `src/web/structure/reach.test.ts` follows its imports: no file, no store,
   nothing of the shell, no React and nothing drawn in 3D.
+- A structure whose atoms have their places is read and drawn with nothing that
+  lays one out reached, and the same test holds it: what a label stands for is read
+  in `lib/chem/labelRead.ts` (`abbreviationPlace.ts` lays it out), a drawing is
+  counted with its labels written out in `lib/chem/writtenOut.ts` (`molWriter.ts`
+  writes the file, its groups laid out), and what lays out a file with no places
+  (`lib/io/unplaced.ts`) is handed to its reader.
 - What it draws is held to the app's own pictures: both are held to the same
   prints (`Workspace/testdata/picturedStructures.ts`).
 
@@ -1046,7 +1052,7 @@ What is left before the editor counts as finished, and in what order, is in
   its answer held to the structure's own atoms (`chem/atomsHeld.ts`) and
   to the configurations it said (`chem/stereoOf.ts`), a group held under a
   label among them (`chem/heldGroup.ts`; how such a group lies now, for
-  every reader of it, `lib/chem/abbreviationPlace.ts#heldAsItLies`, by
+  every reader of it, `lib/chem/labelRead.ts#heldAsItLies`, by
   where the label's neighbours stand, `#standingBeside`; what a label
   reads as on the bonds it is drawn on, `#labelRead` there, by the rules
   of `lib/chem/labelOnBonds.ts`; what is said of one that is only words,

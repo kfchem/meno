@@ -5,7 +5,8 @@
  * trigonal bipyramid's or an octahedron's donors by their corners (`shapedBy`), which the drawing does not show whole yet. The classes'
  * tables are the specification's, entered here from its text. Nothing here is any program's.
  */
-import { torsionSense, type Axial } from "../layout/stereo";
+import { torsionSense } from "./perception/stereo/senses";
+import type { Axial } from "./perception/stereo/types";
 import { CHELATE_RING } from "./chelateRing";
 import { implicitHydrogens } from "./molecule";
 import { comparedTo, mirrored, rotationsOf, type Polyhedral } from "./perception/polyhedral";

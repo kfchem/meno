@@ -17,6 +17,7 @@ const ENTRIES = [
   "lib/layout/many.ts",
   "lib/layout/around.ts",
   "lib/chem/abbreviationPlace.ts",
+  "lib/chem/labelRead.ts",
   "lib/chem/arrangement.ts",
   "lib/chem/perception/projection/chairDrawn.ts",
   // what the interface takes from src/lib besides on its way: a structure read from coordinates (3D to 2D), regularised, morphed

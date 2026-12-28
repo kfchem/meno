@@ -13,7 +13,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { wedgesForFlat, type DrawnAtom, type DrawnBond } from "../../src/lib/layout/drawn";
+import type { DrawnAtom, DrawnBond } from "../../src/lib/layout/drawn";
+import { wedgesForFlat } from "../../src/lib/layout/wedgesForFlat";
 import { layout2D, type LayoutInput } from "../../src/lib/layout/engine";
 
 const here = dirname(fileURLToPath(import.meta.url));

@@ -161,6 +161,7 @@ function sameEverywhere() {
       "src/lib/chem/doubleSides.ts",
       "src/lib/chem/glyphHull.ts",
       "src/lib/chem/identity.ts",
+      "src/lib/chem/labelRead.ts",
       "src/lib/chem/layout2d.ts",
       "src/lib/chem/lonePairsIn3d.ts",
       "src/lib/chem/perception/projection/chairDrawn.ts",

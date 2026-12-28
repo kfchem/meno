@@ -9,9 +9,9 @@
  * Meno wrote reads back as it was drawn.
  */
 import { NOMINAL_BOND_LENGTH } from "./acs";
-import { placedStructure, type WayOut } from "./abbreviationPlace";
-import { drawnLent, ligandWith, type Labelled } from "./labelOnBonds";
-import { ligandAsBound, namedLigand } from "./ligands";
+import { placedStructure } from "./abbreviationPlace";
+import type { Labelled } from "./labelOnBonds";
+import { boundLigandRead, type WayOut } from "./labelRead";
 import type { AbbreviationStructure } from "./molecule";
 
 /**
@@ -23,9 +23,6 @@ import type { AbbreviationStructure } from "./molecule";
  * set at the label (an atom given, with it) is on the atom it is bound by.
  */
 export function boundLigandStructure(label: Labelled, toMetal: WayOut): AbbreviationStructure | null {
-  const { el, charge = 0 } = typeof label === "string" ? { el: label } : label;
-  const named = namedLigand(el.trim(), true);
-  if (!named?.ligand.inComplex) return null;
-  const bound = ligandWith(ligandAsBound(named), charge, drawnLent(toMetal));
+  const bound = boundLigandRead(label, toMetal);
   return bound && placedStructure(bound, toMetal, NOMINAL_BOND_LENGTH);
 }

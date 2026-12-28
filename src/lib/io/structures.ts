@@ -20,6 +20,7 @@ import { biopolymerOf, entryResidues, namedWater, withLinkedWaters, type Biopoly
 import { withUnseen } from "../chem/chainEnds";
 import { bondsOfEntry } from "../chem/residueBonds";
 import { readCtfile, noMolecules } from "./ctfiles";
+import { laidOutWhereUnplaced } from "./unplaced";
 
 export { readCtfile } from "./ctfiles";
 
@@ -201,7 +202,7 @@ export function readStructures(kind: StructureKind, filename: string, content: s
       ],
     };
   }
-  return readCtfile(kind, filename, content);
+  return readCtfile(kind, filename, content, laidOutWhereUnplaced);
 }
 
 /**

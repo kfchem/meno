@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { forgetLaidOut, laidOutWithoutForms, layout2D, layout2DAfterForms, layout2DFirst, layout2DWithoutForms, type Layout2D } from "./engine";
-import { groupDepths, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
+import { groupDepths, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
+import { wedgesForFlat } from "./wedgesForFlat";
 import { misreadCentres } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { asSeen, shuffled } from "./testdata/shuffled";

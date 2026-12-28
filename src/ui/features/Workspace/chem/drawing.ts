@@ -15,7 +15,8 @@ import { labelRead, placedAbbreviation, standingBeside } from "../../../../lib/c
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { AbbreviationStructure } from "../../../../lib/chem/molecule";
 import type { WriterModel } from "../../../../lib/chem/molWriter";
-import { readStereo, unsureStereo, wedgesForFlat, wedgesRead } from "../../../../lib/layout/drawn";
+import { readStereo, unsureStereo, wedgesRead } from "../../../../lib/layout/drawn";
+import { wedgesForFlat } from "../../../../lib/layout/wedgesForFlat";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
 import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";

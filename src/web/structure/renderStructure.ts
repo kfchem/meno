@@ -7,6 +7,7 @@
 import { shownSvg, inSurroundingInk } from "../../lib/chem/shownSvg";
 import { STYLE_PRESETS } from "../../lib/chem/style";
 import { kindAmong, MENO_KINDS } from "../../lib/io/kindTold";
+import { laidOutWhereUnplaced } from "../../lib/io/unplaced";
 import { COLORS } from "../../ui/theme/colors";
 import { smilesLaidOut } from "../../ui/features/Workspace/chem/smilesLaidOut";
 import { emptyWorkspaceDocument } from "../../ui/features/Workspace/emptyDocument";
@@ -44,7 +45,7 @@ export async function renderStructure(input: string, { style = "meno", zoom = 1,
   const kind = kindAmong("", input, KINDS)?.id;
   if (!input.trim() || (kind && kind !== MENO_KINDS.mol.id && kind !== MENO_KINDS.rxn.id)) return { svg: null, why: `No molecules found in ${name}. Supported formats: SMILES, MOL, RXN.` };
   try {
-    const { unshown = [], ...drawn }: Drawn & { unshown?: string[] } = kind ? ctfileDrawn(input, kind === MENO_KINDS.rxn.id ? "rxn" : "mol", name) : await smilesLaidOut(input, preset.style, "refuse", signal);
+    const { unshown = [], ...drawn }: Drawn & { unshown?: string[] } = kind ? ctfileDrawn(input, kind === MENO_KINDS.rxn.id ? "rxn" : "mol", name, laidOutWhereUnplaced) : await smilesLaidOut(input, preset.style, "refuse", signal);
     const svg = flatSvg(drawn, emptyWorkspaceDocument(), ink === "page" ? inSurroundingInk(preset.style) : preset.style);
     return { svg: shownSvg(svg, zoom, ink === "page" ? undefined : COLORS.background), said: unshown };
   } catch (e) {

@@ -10,7 +10,7 @@ import { ringsFaceOn, senseDrawn } from "../chem/perception/faceHands";
 import { boundAt } from "../chem/perception/faceOn";
 import { groupSymbols, type SymbolAtom, type SymbolBond } from "../chem/symbolOnBonds";
 import { hydrogenCounts } from "../chem/perception/hydrogens";
-import { isElementSymbol } from "../roles/molblock";
+import { isElementSymbol } from "../chem/elements";
 import { linesOpen, readStereo, type DrawnAtom, type DrawnBond } from "./drawn";
 import { heldName } from "./names";
 

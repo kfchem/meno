@@ -3,7 +3,7 @@ import { buildEditorModelFromRXN, moleculesToEditorModel, readMoleculesFromText 
 import { SD_CAPTION, SD_CHARGE, SD_ENERGY, SD_MULTIPLICITY, speciesProblem } from "./writers";
 import type { Molecule, ParsedAtom } from "../chem/molecule";
 import { readRxnfile } from "../chem/ctfile";
-import { laidOutAsRead, laidOutWhereUnplaced } from "./unplaced";
+import { laidOutAsRead } from "./places";
 import type { FileMolecule3D, StructureRead } from "./structures";
 
 /**
@@ -162,8 +162,11 @@ const unread = (name: string, why: string, what = "it") => new Error(`${name} co
 const recordProblem = (m: Molecule): string | null =>
   m.ct?.cut ? "ends before the atoms and bonds it says it has" : m.ct?.damaged ? `has ${m.ct.damaged}` : (m.ct?.unread ?? null);
 
-/** What a MOL, SD or RXN file holds, as `readStructures` says of each. */
-export function readCtfile(kind: "mol" | "sdf" | "rxn", filename: string, content: string): StructureRead {
+/**
+ * What a MOL, SD or RXN file holds, as `readStructures` says of each. `laidOutWhereUnplaced`: its molecules, each it gives no coordinates
+ * laid out (./unplaced) - handed in, so that what reads files with places alone runs without the layout engine.
+ */
+export function readCtfile(kind: "mol" | "sdf" | "rxn", filename: string, content: string, laidOutWhereUnplaced: (mols: readonly Molecule[]) => Molecule[]): StructureRead {
   const name = filename || "the file";
   if (kind === "rxn") {
     const reaction = readRxnfile(content);
