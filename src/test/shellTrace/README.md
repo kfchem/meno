@@ -32,7 +32,9 @@ npx vitest run src/test/shellTrace -u   # recorded anew
   what the settings file or a workspace's file holds, or how ethane is drawn.
 - Bytes that are a short text are written out; others by their length and
   SHA-256. The machine, the time and the chance numbers are the same each run,
-  whatever order the modules load in.
+  whatever order the modules load in. The time is also read the same in every
+  time zone (a workspace's file holds the hour each of its entries was written,
+  in the machine's own zone), so a trace recorded on one machine holds on any.
 
 Not in it: what the app's window itself does at the start (`src/App.tsx`: files
 opened with Meno, updates, the menus), and a file opened from a dialog.
