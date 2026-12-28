@@ -2129,7 +2129,8 @@ quarters of the canvas (`utils/texts` `columnWidthFor`, told by
 while it is read; past that they go on to the right, a fade saying so:
 - A row for each entry, in the step's order: its place; in a conformer
   set its compound's letter and its number among that compound's
-  conformers; its name; its energy in hartrees; in a conformer set its
+  conformers; its name, where any has one - its own, or the one a list
+  pasted or a file gave its compound; its energy in hartrees; in a conformer set its
   energy above its compound's lowest, in kcal/mol, as its chip tells it
   (*One lowest*, above; the line at the top says which where it is none of
   the rows'); how many equal forms it
@@ -2177,7 +2178,7 @@ while it is read; past that they go on to the right, a fade saying so:
   Shift for those between, as sorted). *Put on the page*, where the set is
   held off the page, puts those chosen beside the set as a set of their own,
   "From" the set's name, in the set's order: each one geometry with its
-  energy and what worked it out, and of its calculation only what is of
+  name, its energy and what worked it out, and of its calculation only what is of
   that frame. A compound's
   conformers chosen stay one conformer set, so that the new set counts
   them as the step's did ("5 conformers of 2 compounds"). Where some of the

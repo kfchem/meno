@@ -181,6 +181,13 @@ describe("what a conversation sees: what lies inside its frame", () => {
     }
   });
 
+  it("names a molecule in 3D by the name given with its compound, as its set's table does", () => {
+    const { doc, call } = page();
+    doc.edit("named", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m) => ({ ...m, properties: [{ name: { value: "water, as pasted", unit: "none" as const, status: "computed" as const } }] })) }));
+    expect(listOf(call({ tool: "list" })).things.find((t) => t.id === "molecule:1")!.line).toContain("H2O \u00b7 water, as pasted");
+    expect(call({ tool: "read", args: { id: "molecule:1" } })).toMatchObject({ ok: true, value: { formula: "H2O", name: "water, as pasted" } });
+  });
+
   it("reads a thing in full - and answers one outside, or one with no sheet, as one that is not there, in the same words", () => {
     const { call, step } = page();
     const water = call({ tool: "read", args: { id: "molecule:1" } });

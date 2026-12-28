@@ -4,7 +4,7 @@ import { clearOfPdfs, clearOfPictures, pdfsInRow, picturesInRow } from "../docum
 import { editorLayoutOptions } from "../layoutOptions";
 import { pointOfStyle } from "../restyle";
 import type { EditorStore } from "../store";
-import type { Caption, PictureItem, PictureToAdd } from "../store/types";
+import type { Caption, Molecule3D, PictureItem, PictureToAdd } from "../store/types";
 import { unpointedPaste } from "./arrivalPlace";
 import { putAndShown } from "./arrivalView";
 import { captionBox, type Box } from "./extent";
@@ -89,4 +89,9 @@ export function putSheets(store: Store, texts: Parameters<ReturnType<Store["getS
   const put = () => void store.getState().addTexts(texts, to);
   if (opened || to === at) put();
   else putAndShown(store, put);
+}
+
+/** Structures of coordinates found in a text or a PDF (./coordinates), as a set `named` in clear room nearest `at`: seen, wherever that is. */
+export function putFound(store: Store, found: Omit<Molecule3D, "id" | "at">[], at: Pt, named?: string): void {
+  putAndShown(store, () => store.getState().placeAsSet(found, at, named));
 }

@@ -137,7 +137,11 @@ page; a talk is a way through it.
   wheel and a pinch move and zoom the view freely - for a question; the veil
   goes meanwhile, and the next key goes on from there. What works a
   molecule - its frames - is not shown; what it says - a measurement's
-  value - is.
+  value - is. Meno's own marks for the chemist are not either: the sign
+  beside a thing (docs/WORKSPACE.md, *A thing's notice*) and the rings of
+  what was read unsurely, can be read either way, is left open or has too
+  many bonds. They come back as the talk ends. What is chemistry - a
+  charge, a lone pair, a wavy bond, R and S asked for - stays.
 - **On and back go by a slide's steps** (*Steps*): on brings the slide's next
   step and, with the last of them done, the next slide; back takes the last
   step back and, with none done, goes to the slide before, all of its steps

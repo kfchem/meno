@@ -948,7 +948,9 @@ Meno knows of:
   under its name, as #147 keeps them. Example: a Gaussian output read by
   the Gaussian interface, with cclib's reading beside it where it is
   chosen.
-- **Written by:** one, where anything writes the kind.
+- **Written by:** one, where anything writes the kind: Meno for the
+  workspace and for each kind Export offers of its own - MOL, SD, RXN, PDB
+  and XYZ files -, else the plugin added that writes it.
 
 How these behave:
 

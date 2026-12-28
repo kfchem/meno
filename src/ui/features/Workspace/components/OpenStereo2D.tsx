@@ -21,7 +21,9 @@ export default function OpenStereo2D({ atoms, bonds }: { atoms: number[]; bonds:
   const invalidate = useThree((s) => s.invalidate);
   const group = useRef<THREE.Group>(null!);
   const level = useRef(0);
-  const shown = atoms.length + bonds.length > 0;
+  // (not while a talk is given: docs/PRESENTING.md)
+  const talking = useEditor((s) => s.presenting != null);
+  const shown = !talking && atoms.length + bonds.length > 0;
   useEffect(() => invalidate(), [shown, atoms, bonds, invalidate]);
   useFrame((_, dt) => {
     const to = shown ? 1 : 0;
