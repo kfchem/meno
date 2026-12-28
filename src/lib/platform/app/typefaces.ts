@@ -1,4 +1,9 @@
-import { NOT_YET, type TypefacesPart } from "../types";
+import type { TypefacesPart } from "../types";
+import type { Transport } from "./transport";
 
-/** Its calls are still made by ui/fonts/typefaces. */
-export const typefaces: TypefacesPart = NOT_YET;
+/** The typefaces installed on this computer (src-tauri fonts.rs). */
+export const typefaces = (shell: Transport): TypefacesPart => ({
+  families: () => shell.call<string[]>("font_families"),
+  // (refused where there is none)
+  file: (family, cut) => shell.call<ArrayBuffer>("font_file", cut ? { family, bold: cut.bold, italic: cut.italic } : { family }).catch(() => null),
+});

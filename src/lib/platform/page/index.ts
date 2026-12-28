@@ -26,7 +26,7 @@ export const page = (): Platform => ({
   // (./pdf)
   pdf,
   // (./window)
-  window,
+  window: window(),
   // (ui/features/Workspace/fileActions, lib/io)
   files: NOT_YET,
   // (./open)
