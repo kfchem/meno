@@ -1,0 +1,17 @@
+# Save, where it has no file yet
+plugin:dialog|save {"options":{"title":"Save workspace","defaultPath":"workspace.meno","filters":[{"name":"Meno workspace","extensions":["meno"]}]}}
+page_saving {"name":"ethane.meno"}
+file_now {"path":"/work/ethane.meno"}
+true_path_of {"path":"/work/ethane.meno"}
+write_document {"bytes":1768,"sha256":"124b3ec68e6b2a8147ff1f37f8d125f8061dfddca7429c5dc153cfcd16b6fa0f"} {"headers":{"path":"%2Fwork%2Fethane.meno"}}
+true_path_of {"path":"/work/ethane.meno"}
+page_files {"paths":[],"tried":[],"told":1,"page":"k4ujaio0-i"}
+# Save again
+page_saving {"name":"ethane.meno"}
+file_now {"path":"/work/ethane.meno"}
+true_path_of {"path":"/work/ethane.meno"}
+write_document {"bytes":1768,"sha256":"124b3ec68e6b2a8147ff1f37f8d125f8061dfddca7429c5dc153cfcd16b6fa0f"} {"headers":{"path":"%2Fwork%2Fethane.meno"}}
+true_path_of {"path":"/work/ethane.meno"}
+# Export as SVG
+plugin:dialog|save {"options":{"title":"Export","defaultPath":"/work/ethane.svg","filters":[{"name":"SVG picture","extensions":["svg"]}]}}
+write_document {"bytes":295,"text":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-1.4125 -0.4124999999999999 2.825 0.8249999999999998\" width=\"22.6pt\" height=\"6.6pt\" fill=\"none\"><line x1=\"-1\" y1=\"0\" x2=\"1\" y2=\"0\" stroke=\"#141414\" stroke-width=\"0.075\" stroke-linecap=\"round\" stroke-linejoin=\"miter\" stroke-miterlimit=\"2\" /></svg>"} {"headers":{"path":"%2Fwork%2Fethane.svg"}}

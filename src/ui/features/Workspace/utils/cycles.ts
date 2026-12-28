@@ -14,9 +14,9 @@ import { styleOf } from "../../../../lib/chem/style";
 import { DURATION, follow, TAU } from "../../../theme/motion";
 import type { EditorStore } from "../store";
 import { editorLayoutOptions } from "../layoutOptions";
-import { labelBoxes, labelledPart } from "./freePlace";
+import { labelBoxes, labelledPart } from "./labelBoxes";
 import type { Caption, CaptionBranch, Model } from "../store/types";
-import { structuresOf } from "../workflow/entries";
+import { structuresOf } from "../chem/pieces";
 
 /** What may lie on a cycle: a structure, by its atoms, or words, by their id - the box round it, and what is drawn of it (`ink`), for the circle to stop short of. */
 export type CycleThing = { atoms?: number[]; caption?: number; branch?: Caption["branch"]; box: CycleBox; ink?: CycleInk };

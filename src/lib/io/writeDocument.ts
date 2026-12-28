@@ -9,6 +9,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { beingWritten } from "../doc/beingWritten";
 import { saveTokenFor } from "../pageBack";
+import { writeAppFile as write } from "../platform/app/appFile";
+import { desktop } from "../platform/app/transport";
 
 /** A file to be added to a workspace's file from the disk as it is written (src-tauri keptjobs.rs `Appended`) - a job's, or the workspace's own (`media`): from its job's folder, from a workspace's file that holds it (`from`), from an output's own file (`at`), from the PDFs Meno holds (`pdf`), or from where Meno set it down as the page sent it for this save (`staged`). */
 export type Appended = {
@@ -69,11 +71,5 @@ export async function writeDocumentNow(path: string, content: Uint8Array | strin
   return { kept: written?.kept ?? null, now: written?.now ?? null };
 }
 
-/**
- * One of Meno's own files - `text` at `rel`, a path inside its data folder
- * (`data`) or its local data folder (`local`) - written whole, or not at
- * all: a settings file never left half written, every setting lost.
- */
-export async function writeAppFile(rel: string, text: string, folder: "data" | "local" = "data"): Promise<void> {
-  await invoke("write_app_file", new TextEncoder().encode(text), { headers: { rel: encodeURIComponent(rel), base: folder } });
-}
+/** One of Meno's own files, in its data folder (`data`) or its local one (`local`), written whole or not at all (lib/platform/app/appFile). */
+export const writeAppFile = (rel: string, text: string, folder: "data" | "local" = "data"): Promise<void> => write(desktop, rel, text, folder);

@@ -1,0 +1,7 @@
+# whether it is seen, asked twice and told once
+plugin:event|listen {"event":"window:seen","target":{"kind":"Any"},"handler":1}
+window_seen {}
+# a talk given, its screens changed over, and ended
+present_window {"on":true}
+present_swap {}
+present_window {"on":false}

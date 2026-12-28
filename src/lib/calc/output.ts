@@ -13,6 +13,8 @@ import { standardWeight } from "../chem/isotopes";
 import { readerIdOfLine } from "./catalog";
 import type { StructureRead } from "../io/structures";
 
+export { imaginaryWords } from "./imaginary";
+
 /** The form of a plugin's answer this Meno reads. */
 export const OUTPUT_SCHEMA = 1;
 
@@ -140,11 +142,6 @@ export type CalcInfo = {
 /** A program's imaginary frequencies as Meno keeps them: each a number below 0, in cm-1 - none judged (`[]`) as well as some, which is not "not judged"; nothing, where they are not that. */
 export function imaginaryOf(v: unknown): number[] | undefined {
   return Array.isArray(v) && v.length <= 300 && v.every((f) => isNum(f) && f < 0) ? [...(v as number[])] : undefined;
-}
-
-/** Imaginary frequencies in plain words, as a molecule is marked with them: "1 imaginary frequency, 391.3i cm⁻¹". */
-export function imaginaryWords(cm: readonly number[]): string {
-  return `${cm.length} imaginary frequenc${cm.length === 1 ? "y" : "ies"}, ${cm.map((f) => `${Math.abs(f).toFixed(1)}i`).join(", ")} cm⁻¹`;
 }
 
 /**

@@ -1,0 +1,207 @@
+/**
+ * The runs the trace is taken of (./README.md): what a person does, done
+ * through the functions the interface calls, never by a command of the
+ * shell's own name - so that a run stays as it is when the call behind it
+ * moves. Each has every module fresh. A run is changed only on its own,
+ * never together with a move.
+ */
+import type { Answers, StandIn } from "./shell";
+
+export type Run = { answers?: Answers; go: (shell: StandIn) => Promise<void> };
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** Longer than Settings wait before they are written (appSettings `SAVE_DELAY_MS`). */
+const SAVED = 600;
+const SHA = "a".repeat(64);
+/** What is held of a PDF of one sheet. */
+const HELD = { sha256: SHA, size: 12, pages: [[595, 842]] };
+
+async function started(): Promise<void> {
+  const { installLog } = await import("../../lib/log");
+  installLog();
+  const { refreshPlugins } = await import("../../lib/plugins/known");
+  const { beforeFirstDraw } = await import("../../startUp");
+  await beforeFirstDraw(() => refreshPlugins());
+}
+
+/** A workspace with ethane drawn on it, and its Save and Export as its page has them. */
+async function workspace() {
+  const { act } = await import("react");
+  const { createRoot } = await import("@react-three/fiber");
+  const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
+  const { EditorProvider, storeOf } = await import("../../ui/features/Workspace/store");
+  const { useFileActions } = await import("../../ui/features/Workspace/fileActions");
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const doc = createWorkspaceDocument();
+  storeOf(doc).getState().addBondedPair({ x: -1, y: 0 }, { x: 1, y: 0 });
+  const held: { files?: ReturnType<typeof useFileActions> } = {};
+  function Probe() {
+    held.files = useFileActions(undefined, "t");
+    return null;
+  }
+  const none = () => undefined;
+  const events = { addEventListener: none, removeEventListener: none };
+  const canvas = { style: {}, width: 10, height: 10, ...events } as unknown as HTMLCanvasElement;
+  const gl = new Proxy({ render: none, getPixelRatio: () => 1, domElement: { style: {}, ...events }, xr: { enabled: false, ...events } } as Record<string | symbol, unknown>, {
+    get: (t, k) => (k in t ? t[k] : k === "then" ? undefined : none),
+  });
+  const root = createRoot(canvas);
+  await root.configure({ gl: gl as never, size: { width: 10, height: 10, top: 0, left: 0 }, frameloop: "never" });
+  await act(async () => root.render(<EditorProvider tabId="t" document={doc}><Probe /></EditorProvider>));
+  return {
+    done: async (what: (files: ReturnType<typeof useFileActions>) => Promise<unknown>) => {
+      await act(async () => void (await what(held.files!)));
+      if (held.files!.error) throw new Error(held.files!.error);
+    },
+    gone: () => act(async () => root.unmount()),
+  };
+}
+
+export const RUNS: Record<string, Run> = {
+  "start and settings": {
+    answers: { "plugin:fs|exists": true, "plugin:fs|read_text_file": () => new TextEncoder().encode('{ "format": 1, "drawingStyle": { "preset": "rsc", "changes": {} } }').buffer, plugins_installed: [], net_state: { offline: false, granted: [], tasks: [], connections: [] } },
+    go: async ({ step }) => {
+      step("Meno starts");
+      await started();
+      const { useAppSettings } = await import("../../lib/settings/appSettings");
+      const { startNetwork, applyNetworkSettings } = await import("../../lib/net/network");
+      const s = useAppSettings.getState();
+      if (s.error || s.drawingStyle.preset !== "rsc") throw new Error(`Settings not read: ${s.error}`);
+      step("the network brought into line with Settings");
+      // (after its listeners it looks for the page's document, which there is none of here)
+      await startNetwork().catch(() => undefined);
+      await applyNetworkSettings(s.network);
+      step("two settings changed one after the other: written once");
+      s.setPictures({ dpi: 1200 });
+      s.setCanvas({ resolution: 2 });
+      await pause(SAVED);
+      step("a setting put back");
+      s.setCanvas({ resolution: "display" });
+      await pause(SAVED);
+    },
+  },
+  "a first start, without a settings file": {
+    answers: { "plugin:fs|exists": false, plugins_installed: [] },
+    go: async ({ step }) => {
+      await started();
+      const { useAppSettings } = await import("../../lib/settings/appSettings");
+      if (!useAppSettings.getState().loaded || useAppSettings.getState().error) throw new Error("Settings not read");
+      step("a setting changed");
+      useAppSettings.getState().setPictures({ dpi: 1200 });
+      await pause(SAVED);
+    },
+  },
+  typefaces: {
+    answers: { font_families: ["Arial", "Georgia"], font_file: new ArrayBuffer(4) },
+    go: async ({ step }) => {
+      const { cutRead, requestCut, requestTypeface, systemTypefaces, typefaceRead, useLabelFonts } = await import("../../ui/fonts/typefaces");
+      step("the computer's typefaces listed, twice");
+      await systemTypefaces();
+      await systemTypefaces();
+      step("one asked for, and its bold");
+      requestTypeface("Georgia");
+      await typefaceRead("Georgia");
+      // (its file here is no font: taken as one that was read, as a cut is asked for only then)
+      useLabelFonts.setState((s) => ({ state: { ...s.state, Georgia: "ready" } }));
+      requestCut("Georgia", { bold: true });
+      await cutRead("Georgia", { bold: true });
+    },
+  },
+  clipboard: {
+    answers: { clipboard_takes: ["meno", "text", "png"], clipboard_read: { flavor: "text", text: "CCO" }, clipboard_file_names: ["a.mol", "b.png"], clipboard_file: new ArrayBuffer(3), open_workspaces_from: 1, drag_read: null },
+    go: async ({ step }) => {
+      const c = await import("../../lib/clipboard");
+      step("a copy: a text and a picture");
+      await c.clipboardTakes();
+      await c.writeClipboard([{ flavor: "text", text: "CCO" }, { flavor: "png", bytes: new Uint8Array([137, 80, 78, 71]) }]);
+      step("a paste");
+      await c.readClipboard(["meno", "text"]);
+      await c.clipboardFiles();
+      await c.openWorkspacesFrom("clipboard");
+      step("a drop");
+      await c.openWorkspacesFrom("drag");
+      await c.readDrop(["meno", "png"]);
+    },
+  },
+  office: {
+    answers: { ole_started_for_office: true, ole_in_use: true, ole_take_pending: [] },
+    go: async ({ step, tell, lines }) => {
+      const o = await import("../../lib/ole");
+      await o.startedForOffice();
+      await o.officeInUse();
+      const stop = o.watchOffice(
+        () => void lines.push("# asked to open one"),
+        (id) => void lines.push(`# done with ${id}`),
+        () => void lines.push("# none held any more"),
+      );
+      await pause(0);
+      tell("ole-open", null);
+      await o.takeOfficeStructures();
+      step("a structure sent back, and let go");
+      await o.sendToOffice(7, "record", new Uint8Array([1, 0, 0, 0]));
+      await o.letOfficeGo(7);
+      tell("ole-close", 7);
+      tell("ole-idle", null);
+      stop();
+      await pause(0);
+    },
+  },
+  pdf: {
+    answers: { pdf_hold_path: HELD, pdf_hold_bytes: HELD, pdf_unlock: HELD, pdf_make: HELD, pdf_bytes: new ArrayBuffer(4), pdf_links: [], pdf_printing: "full" },
+    go: async ({ step }) => {
+      const reader = await import("../../lib/pdf/reader");
+      const { makePdf } = await import("../../lib/pdf/make");
+      const print = await import("../../lib/pdf/print");
+      const { textOf } = await import("../../lib/pdf/text");
+      const { figuresOn } = await import("../../lib/pdf/figures");
+      step("opened by its path, by its bytes, and one with a password");
+      await reader.holdPdfPath("/papers/a.pdf");
+      await reader.holdPdfBytes(new Uint8Array([37, 80, 68, 70]));
+      await reader.unlockPdf(SHA, "open");
+      await reader.pdfBytes(SHA);
+      step("a page's links, its text and its figures");
+      await new Promise<void>((came) => void (reader.linksOf(SHA, 0, came) && came()));
+      await textOf(SHA, 0).catch(() => undefined);
+      await figuresOn(SHA, 0).catch(() => undefined);
+      step("made of its pages, and printed");
+      await makePdf({ pages: [{ sha: SHA, page: 0, turn: 90 }], numbers: { prefix: "S", start: 1, at: "centre" } });
+      await print.printingOf(SHA);
+      await print.askWindowToPrint();
+      await print.askWindowToPrint([595, 842]);
+    },
+  },
+  "the window": {
+    answers: { present_window: { made: true, top: 0, presenter: false }, present_swap: { made: true, top: 0, presenter: true }, window_seen: true },
+    go: async ({ step, tell }) => {
+      const { hearWindowSeen } = await import("../../ui/features/Workspace/pageGl/windowSeen");
+      const p = await import("../../ui/presenting");
+      step("whether it is seen, asked twice and told once");
+      await hearWindowSeen();
+      await hearWindowSeen();
+      tell("window:seen", false);
+      step("a talk given, its screens changed over, and ended");
+      await p.windowFullScreen(true);
+      await p.screensSwapped();
+      await p.windowFullScreen(false);
+    },
+  },
+  "a workspace saved and exported": {
+    answers: {
+      "plugin:dialog|save": (a: { options: { defaultPath: string } }) => (a.options.defaultPath.endsWith(".svg") ? "/work/ethane.svg" : "/work/ethane.meno"),
+      true_path_of: (a: { path: string }) => a.path,
+      write_document: { kept: null, now: { size: 1, mtime: 1 } },
+      "plugin:fs|exists": false,
+    },
+    go: async ({ step }) => {
+      const { WRITERS } = await import("../../lib/io/writers");
+      const page = await workspace();
+      step("Save, where it has no file yet");
+      await page.done((f) => f.save());
+      step("Save again");
+      await page.done((f) => f.save());
+      step("Export as SVG");
+      await page.done((f) => f.exportAs(WRITERS.svg, {}));
+      await page.gone();
+    },
+  },
+};
