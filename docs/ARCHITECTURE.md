@@ -68,7 +68,7 @@ it.
   calls takes the mark off.
 - `app/`: the desktop app's, a file a part: the calls as they were, moved. Each
   of Meno's own commands goes through one `call`, each event through one
-  `listen`, what one window says to another through one `tell`
+  `listen` (`listenHere`: those told to this window alone), what one window says to another through one `tell`
   (`transport.ts`), handed in to the maker; what a package of the
   shell's asks for itself stays inside this folder, by the package's own
   functions.
@@ -116,6 +116,20 @@ file is there, and shows no folder. `lib/io/chosen.ts` asks, and is where a
 (`savedPath`) and back: that text is still a path in the app, and the names
 suggested beside a file are still made from it (`lib/io/beside.ts`). Files
 opened, by Open's dialog or from outside Meno, are still read by `App.tsx`.
+
+A file in a folder the app keeps - what a job made, for a render or a step - is
+read by its folder and its name (`files.readIn`, asked through
+`lib/io/chosen.ts`): the app's alone, as jobs are.
+
+Programs outside Meno (`entrance`, asked by `conversation/outside.ts`): a code
+for one conversation, changed in what it reaches or taken away; what the app
+tells this window alone - a session joined, a call of it, a pair or a code
+ended - and the answers given back; and the bridge a program starts
+(`command`). The app's alone, and null in a page, which no such program reaches:
+nothing is asked there, and no code can be had. Which session is paired with
+which conversation, what it may do there and what the person is told are
+`conversation/outside.ts`'s and the back end's (CONVERSATIONS.md, *The outside
+entrance, as built*).
 
 The clipboard (`clipboard`) and what is dragged in from other programs
 (`drops`), both asked for by `lib/clipboard` and `lib/drop` in Meno's own
@@ -2275,12 +2289,12 @@ closing quits Meno once they have been asked to stop.
 | `ext_kill` | `lib/plugins/process.ts` | Kill a sidecar and emit `ext:exit`; `takenBack`: because the person took back what it was on. |
 | `ext_converse` | `lib/plugins/process.ts` | A converse request to a model plugin's worker, the person's key added from the keychain; the one way such a request reaches it (`model.rs`). |
 | `model_key_set`, `model_key_forget`, `model_key_held` | `lib/roles/modelKey.ts` | A model plugin's key kept in the system's keychain, forgotten, or whether one is kept - never read back (`model.rs`). |
-| `entrance_command` | `conversation/outside.ts` | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and where Meno listens - the folder, or on Windows the pipe's name - given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
-| `entrance_code` | `conversation/outside.ts` | A code for one conversation of the asking window's, its scope `frame` or `page`: its signs, shown as `K7Q2-M9XD`, and its end (ms); refused, said why, where no plugin in place fills the role, where the conversation holds a pair, or where another Meno is taking sessions. |
-| `entrance_cancel`, `entrance_end` | `conversation/outside.ts` | A conversation's live code taken away; its pair ended by the person. |
-| `entrance_scope` | `conversation/outside.ts` | What a conversation reaches, `frame` or `page`, changed by the person while its code waits or its pair holds: the code and the pair go on, saying it from then on; nothing is told. |
-| `entrance_answer` | `conversation/outside.ts` | The page's answer to a pair's call, `{n, ok, text, picture?}`, written to that pair's connection; dropped where the pair is gone or the call never asked. |
-| `entrance_reset` | `conversation/outside.ts` | The asking window's codes and pairs ended, as its page loads (the backend does so too as any page starts loading, and as a window closes). |
+| `entrance_command` | `lib/platform/app/entrance.ts` | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and where Meno listens - the folder, or on Windows the pipe's name - given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
+| `entrance_code` | `lib/platform/app/entrance.ts` | A code for one conversation of the asking window's, its scope `frame` or `page`: its signs, shown as `K7Q2-M9XD`, and its end (ms); refused, said why, where no plugin in place fills the role, where the conversation holds a pair, or where another Meno is taking sessions. |
+| `entrance_cancel`, `entrance_end` | `lib/platform/app/entrance.ts` | A conversation's live code taken away; its pair ended by the person. |
+| `entrance_scope` | `lib/platform/app/entrance.ts` | What a conversation reaches, `frame` or `page`, changed by the person while its code waits or its pair holds: the code and the pair go on, saying it from then on; nothing is told. |
+| `entrance_answer` | `lib/platform/app/entrance.ts` | The page's answer to a pair's call, `{n, ok, text, picture?}`, written to that pair's connection; dropped where the pair is gone or the call never asked. |
+| `entrance_reset` | `lib/platform/app/entrance.ts` | The asking window's codes and pairs ended, as its page loads (the backend does so too as any page starts loading, and as a window closes). |
 | `pdf_hold_path`, `pdf_hold_bytes` | `lib/platform/app/pdf.ts` | A PDF held in Meno's cache by its SHA-256; its pages' sizes (`pdf.rs`). |
 | `pdf_bytes` | `lib/platform/app/pdf.ts` | A PDF held, as its bytes, for a workspace's file. |
 | `pdf_render` | `lib/platform/app/pdf.ts` | A part of a page drawn by PDFium, as a PNG. |

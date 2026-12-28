@@ -2,9 +2,7 @@ import type { JobState } from "../../../../../lib/jobs";
 import { NOT_STATED_WHY } from "../../../../../lib/chem/ligandsNotStated";
 import { REPEATS_WHY } from "../../../../../lib/chem/repeatCount";
 import type { StoreApi } from "zustand";
-import { join } from "@tauri-apps/api/path";
-import { readFile } from "@tauri-apps/plugin-fs";
-import { showFolderOf } from "../../../../../lib/io/chosen";
+import { readIn, showFolderOf } from "../../../../../lib/io/chosen";
 import type { DocumentStore } from "../../../../../lib/doc";
 import { anyKindById, neededWhy, pluginById, stepFiles, stoppedOf, type PythonPlugin } from "../../../../../lib/calc/catalog";
 import type { CalcSource, ReaderOutput } from "../../../../../lib/calc/output";
@@ -2235,7 +2233,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         const name = `Render ${id}.${k + 1}.png`;
         const entry = came[j.entries[0]];
         // (held as it is: a render's PNG, no camera's turn to read)
-        const held = await holdPicture(await readFile(await join(await jobFolder(j.id), file)));
+        const held = await holdPicture(await readIn(await jobFolder(j.id), file));
         if (!held) {
           whys.push("What it made cannot be shown");
           continue;

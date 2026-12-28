@@ -12,7 +12,6 @@
     "src/main.tsx": 2,
     "src/ui/features/SettingsPanel/JobSettings.tsx": 4,
     "src/ui/features/SettingsPanel/PictureSettings.tsx": 2,
-    "src/ui/features/Workspace/conversation/outside.ts": 1,
     "src/ui/features/Workspace/utils/readFigure.ts": 2,
     "src/ui/features/Workspace/utils/workspace.ts": 2,
     "src/ui/layouts/WindowButtons.tsx": 3

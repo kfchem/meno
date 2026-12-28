@@ -16,6 +16,8 @@ import type { WorkspaceDocument } from "../document";
 import type { EditorState } from "../store/types";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import { ensurePyEnv } from "../../../../lib/pyEnv";
+import { platform } from "../../../../lib/platform";
+import type { CallFromOutside, CodeEnded, Entrance, PairEnded, Reach, SessionJoined } from "../../../../lib/platform/types";
 import { rolePlugin } from "../../../../lib/roles/worker";
 import { styleOf } from "../../../../lib/chem/style";
 import { pageBoxes } from "../utils/freePlace";
@@ -29,7 +31,7 @@ import type { Sent as SentLine } from "./types";
 import { pictureBytes, type Conversation, type Said, type Sent, type ToolCall } from "./types";
 
 /** What a conversation reaches, as the backend names it: inside its frame, or the whole page. */
-export type OutsideScope = "frame" | "page";
+export type OutsideScope = Reach;
 
 /** Why the row came back by itself, said there till it is next pressed: the session left, its program closed, the code ran out. */
 export type Last = "left" | "closed" | "timed out";
@@ -58,10 +60,8 @@ export const OUTSIDE_TO = "a session outside Meno, on this computer";
 /** The role a plugin fills to bring what a program outside Meno starts (lib/plugins/roles). */
 const ROLE = "outside-entrance";
 
-/** What Meno's backend is asked and tells: Tauri's, on this window alone; a scripted one in a test. `now`, the wall's clock. */
-export type Backend = {
-  invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
-  listen: (event: string, heard: (payload: unknown) => void) => Promise<() => void>;
+/** What Meno's backend is asked and tells: the platform's `entrance`; a scripted one in a test. `now`, the wall's clock. */
+export type Backend = Entrance & {
   now?: () => number;
   /** The plugin that fills the role, by its id: the app's choice (lib/roles/worker `rolePlugin`), unless a test gives one. */
   plugin?: () => string | undefined;
@@ -110,7 +110,7 @@ let presses = 0;
 
 let backend: Backend | null = null;
 let started: Promise<Backend | null> | null = null;
-let unlisten: (() => void)[] = [];
+let unlisten: (() => void) | null = null;
 
 const now = () => (backend?.now ?? Date.now)();
 
@@ -119,27 +119,14 @@ export function setTrial(doc: DocumentStore<WorkspaceDocument>, tryOn: () => Tri
   trials.set(doc, tryOn);
 }
 
-async function tauriBackend(): Promise<Backend | null> {
-  const core = await import("@tauri-apps/api/core");
-  if (!core.isTauri()) return null;
-  const { getCurrentWindow } = await import("@tauri-apps/api/window");
-  const w = getCurrentWindow();
-  return { invoke: (cmd, args) => core.invoke(cmd, args), listen: (event, heard) => w.listen(event, (e) => heard(e.payload)) };
-}
-
-/** Meno's backend, once: this window's codes and pairs of an earlier page ended (`entrance_reset`), then its four events heard on this window alone. */
+/** Meno's backend, once, where the platform has an entrance: this window's codes and pairs of an earlier page ended, then what it tells this window heard. */
 function start(given?: Backend): Promise<Backend | null> {
   started ??= (async () => {
-    const b = given ?? (await tauriBackend().catch(() => null));
+    const b: Backend | null = given ?? platform().entrance;
     if (!b) return null;
     backend = b;
-    await b.invoke("entrance_reset").catch(() => {});
-    unlisten = await Promise.all([
-      b.listen("entrance:joined", heardJoined),
-      b.listen("entrance:call", heardCall),
-      b.listen("entrance:ended", heardEnded),
-      b.listen("entrance:code_ended", heardCodeEnded),
-    ]);
+    await b.reset().catch(() => {});
+    unlisten = await b.watch(heardJoined, heardCall, heardEnded, heardCodeEnded);
     return b;
   })();
   return started;
@@ -147,8 +134,8 @@ function start(given?: Backend): Promise<Backend | null> {
 
 /** For a test: Meno's backend scripted, everything this module held let go of first. */
 export async function setOutsideBackend(b: Backend | null): Promise<void> {
-  for (const u of unlisten) u();
-  unlisten = [];
+  unlisten?.();
+  unlisten = null;
   for (const ws of workspaces.values()) ws.stop();
   workspaces.clear();
   byStore.clear();
@@ -158,9 +145,9 @@ export async function setOutsideBackend(b: Backend | null): Promise<void> {
   if (b) await start(b);
 }
 
-const ask = (cmd: string, args?: Record<string, unknown>) => (backend ? backend.invoke(cmd, args) : Promise.reject(new Error("Meno's backend is not there")));
+const ask = <T>(what: (b: Backend) => Promise<T>): Promise<T> => (backend ? what(backend) : Promise.reject(new Error("Meno's backend is not there")));
 /** Asked, its answer not waited on: taking away and ending need nothing back. */
-const tell = (cmd: string, args?: Record<string, unknown>) => void ask(cmd, args).catch(() => {});
+const tell = (what: (b: Backend) => Promise<void>) => void ask(what).catch(() => {});
 
 /** The plugin that fills the role, by its id; none, and *Join a session* is not offered. */
 export const outsidePlugin = (): string | undefined => (backend?.plugin ? backend.plugin() : rolePlugin(ROLE)?.id);
@@ -207,8 +194,8 @@ export function registerOutside(tab: string, store: Ws["store"], doc: DocumentSt
     off();
     for (const [id, s] of Object.entries(useOutside.getState().tabs[tab] ?? {})) {
       // (its session told that the page was closed, not that the person ended the join)
-      if (s.kind === "joined") tell("entrance_end", { workspace: tab, conversation: Number(id), closed: true });
-      else if (s.kind === "waiting") tell("entrance_cancel", { workspace: tab, conversation: Number(id) });
+      if (s.kind === "joined") tell((b) => b.end({ workspace: tab, conversation: Number(id) }, true));
+      else if (s.kind === "waiting") tell((b) => b.cancel({ workspace: tab, conversation: Number(id) }));
     }
     for (const id of [...ws.pairs.keys()]) endHere(ws, id);
     workspaces.delete(tab);
@@ -234,14 +221,14 @@ function watched(ws: Ws) {
       if (s.kind === "joined") endPair(ws, id);
       else {
         put(ws, id, NONE);
-        tell("entrance_cancel", { workspace: ws.tab, conversation: id });
+        tell((b) => b.cancel({ workspace: ws.tab, conversation: id }));
       }
       continue;
     }
     const scope = kindOf(c);
     if (scope !== s.scope) {
       put(ws, id, { ...s, scope });
-      tell("entrance_scope", { workspace: ws.tab, conversation: id, scope });
+      tell((b) => b.scope({ workspace: ws.tab, conversation: id }, scope));
     }
   }
 }
@@ -262,13 +249,13 @@ export async function joinSession(store: unknown, id: number): Promise<void> {
   ws.asking.set(id, press);
   const scope = kindOf(c);
   try {
-    await ask("entrance_command", { plugin, tools: outsideTools() });
-    const got = (await ask("entrance_code", { workspace: ws.tab, conversation: id, scope })) as { code: string; until: number };
+    await ask((b) => b.command(plugin, outsideTools()));
+    const got = await ask((b) => b.code({ workspace: ws.tab, conversation: id }, scope));
     if (ws.asking.get(id) !== press || workspaces.get(ws.tab) !== ws) return;
     ws.asking.delete(id);
     // (the scope it gives, as it is now: changed while the code was asked for, the backend is told so)
     const nowScope = conversationOf(ws, id) ? kindOf(conversationOf(ws, id)!) : scope;
-    if (nowScope !== scope) tell("entrance_scope", { workspace: ws.tab, conversation: id, scope: nowScope });
+    if (nowScope !== scope) tell((b) => b.scope({ workspace: ws.tab, conversation: id }, nowScope));
     put(ws, id, { kind: "waiting", code: String(got.code), until: Number(got.until), scope: nowScope });
   } catch (e) {
     if (ws.asking.get(id) !== press) return;
@@ -285,7 +272,7 @@ export function cancelSession(store: unknown, id: number): void {
   const s = stateOf(ws.tab, id);
   if (s.kind === "joined") return;
   put(ws, id, NONE);
-  tell("entrance_cancel", { workspace: ws.tab, conversation: id });
+  tell((b) => b.cancel({ workspace: ws.tab, conversation: id }));
 }
 
 /** *End*: this conversation's pair alone ended, from the press - a call of it on its way after is dropped. */
@@ -297,7 +284,7 @@ export function endSession(store: unknown, id: number): void {
 /** The pair of conversation `id` ended here, then in the backend. */
 function endPair(ws: Ws, id: number) {
   endHere(ws, id);
-  tell("entrance_end", { workspace: ws.tab, conversation: id });
+  tell((b) => b.end({ workspace: ws.tab, conversation: id }));
 }
 
 /**
@@ -314,13 +301,12 @@ function endHere(ws: Ws, id: number, last?: Last) {
   if (st.asked?.conversation === id) st.answerAsk(null);
 }
 
-function heardJoined(payload: unknown) {
-  const p = payload as { pair: number; workspace: string; conversation: number; scope: string; client: unknown; folder: unknown; code: string; at: number };
+function heardJoined(p: SessionJoined) {
   const ws = workspaces.get(String(p?.workspace));
   const s = ws ? stateOf(ws.tab, p.conversation) : NONE;
   // (only a code this page asked for, as it waits here, for what it gives: else the pair is ended at once)
   if (!ws || s.kind !== "waiting" || s.scope !== p.scope || s.code !== p.code || ws.pairs.has(p.conversation)) {
-    tell("entrance_end", { workspace: p?.workspace, conversation: p?.conversation });
+    tell((b) => b.end({ workspace: p?.workspace, conversation: p?.conversation }));
     return;
   }
   const label = (v: unknown) => (typeof v === "string" ? v : "");
@@ -335,8 +321,7 @@ function liveOf(p: { pair: number; workspace: string; conversation: number }): {
   return ws && live && live.pair === p.pair ? { ws, live } : null;
 }
 
-function heardCall(payload: unknown) {
-  const p = payload as { pair: number; workspace: string; conversation: number; n: number; tool: string; args?: Record<string, unknown> };
+function heardCall(p: CallFromOutside) {
   const held = liveOf(p);
   // (a call for a pair this page does not hold live - ended here at the press, or never its own: dropped, nothing said)
   if (!held) return;
@@ -355,14 +340,12 @@ export async function outsideIdle(): Promise<void> {
   for (let k = 0; serving.size && k < 1000; k++) await Promise.all([...serving]);
 }
 
-function heardEnded(payload: unknown) {
-  const p = payload as { pair: number; workspace: string; conversation: number; why: string };
+function heardEnded(p: PairEnded) {
   const held = liveOf(p);
   if (held) endHere(held.ws, p.conversation, p.why === "left" || p.why === "closed" ? p.why : undefined);
 }
 
-function heardCodeEnded(payload: unknown) {
-  const p = payload as { workspace: string; conversation: number; why: string };
+function heardCodeEnded(p: CodeEnded) {
   const ws = workspaces.get(String(p?.workspace));
   if (!ws || p.why !== "timed out") return;
   const s = stateOf(ws.tab, p.conversation);
@@ -514,7 +497,7 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
       : [],
   );
   if (!answered) return;
-  await ask("entrance_answer", { pair: live.pair, n, ok: got.ok, text, ...(got.picture ? { picture: { mime: "image/png", base64: got.picture.data } } : {}) }).catch(() => {});
+  await ask((b) => b.answer({ pair: live.pair, n, ok: got.ok, text, ...(got.picture ? { picture: { mime: "image/png", base64: got.picture!.data } } : {}) })).catch(() => {});
 }
 
 function working(ws: Ws, id: number, what: string | null) {
@@ -607,12 +590,12 @@ const quoted = (path: string) => `"${path.replace(/[\\"$`]/g, (ch) => `\\${ch}`)
 /** The command a program outside Meno is given once, in its own settings, as the command for its tools: no secret, no conversation, no chat, no code. */
 export const commandLine = (python: string, bridge: string, root: string) => `${quoted(python)} -I ${quoted(bridge)} ${quoted(root)}`;
 
-/** The bridge and where Meno listens, as `entrance_command` gives them for the plugin that fills the role, its tools written beside it. */
+/** The bridge and where Meno listens, as Meno's backend gives them for the plugin that fills the role, its tools written beside it. */
 export async function entranceCommand(): Promise<{ bridge: string; root: string }> {
   await start();
   const plugin = outsidePlugin();
   if (!plugin) throw new Error("No plugin for a program outside Meno is added");
-  const got = (await ask("entrance_command", { plugin, tools: outsideTools() })) as { bridge: string; root: string };
+  const got = await ask((b) => b.command(plugin, outsideTools()));
   return { bridge: String(got.bridge), root: String(got.root) };
 }
 

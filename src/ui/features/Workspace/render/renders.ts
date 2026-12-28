@@ -12,8 +12,6 @@
  * - so a workspace closing stops its renders (`stopRenders`, as its tab
  * closes: App's `closeTab`).
  */
-import { join } from "@tauri-apps/api/path";
-import { readFile } from "@tauri-apps/plugin-fs";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { pluginsFilling, presetsFor, type PythonPlugin } from "../../../../lib/calc/catalog";
@@ -36,6 +34,7 @@ import { style3dOf } from "../style3dOf";
 import type { EditorStore } from "../store";
 import type { Molecule3D, PictureItem } from "../store/types";
 import { withEnding } from "../../../../lib/io/beside";
+import { readIn } from "../../../../lib/io/chosen";
 import { pictureToAdd } from "../utils/pictures";
 import { conversationRooms, freeOutside, pageBoxes } from "../utils/freePlace";
 import { PX } from "../workflow/look";
@@ -332,7 +331,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
     const { page: made, forSlides } = madeOf(said?.made);
     const file = made?.file ?? null;
     if (!made || !file) return fail("It said it made nothing Meno can show");
-    const bytes = await readFile(await join(await jobFolder(job), file));
+    const bytes = await readIn(await jobFolder(job), file);
     const name = renderName(store, ids, made.media === "video/mp4" ? "mp4" : "png");
     // (where its frame stands now - moved since, as anything on the page is: what it made lands there)
     const there = renders.getState().list.find((r) => r.key === key)?.at ?? at;
@@ -343,7 +342,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
     } else {
       const held = await holdFilm(bytes);
       // (a film on a transparent background: where its alpha lies, and its film with transparency, held beside it)
-      const slides = made.matte && forSlides ? await holdFilm(await readFile(await join(await jobFolder(job), forSlides))) : null;
+      const slides = made.matte && forSlides ? await holdFilm(await readIn(await jobFolder(job), forSlides)) : null;
       if (made.matte && !slides) return fail("It made a film on a transparent background, but not its film with transparency");
       if (held) picture = { name, sha256: held.sha256, media: "video/mp4", px: [rendered.width, rendered.height], ...there, ...(made.matte && slides ? { matte: made.matte, forSlides: slides.sha256 } : {}) };
     }

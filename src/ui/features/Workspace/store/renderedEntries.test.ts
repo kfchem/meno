@@ -44,6 +44,9 @@ import { createWorkspaceDocument } from "../document";
 import { thingsNamed } from "../presenting/slideSteps";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import type { Molecule3D } from "./types";
+import { appsFiles } from "../../../../test/appsFiles";
+
+await appsFiles();
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 const RENDERER = PLUGINS.find((p) => p.steps.some((s) => s.kind === "render"))!.id;

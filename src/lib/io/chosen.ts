@@ -21,6 +21,13 @@ export async function askWhere(what: { title: string; name: string; kinds?: Kind
 /** Whether a file is there already; not, where that cannot be known. */
 export const isThere = async (file: string): Promise<boolean> => (await platform().files?.exists?.(targetOf(file))) ?? false;
 
+/** The file `name` in a job's `folder`, read. */
+export async function readIn(folder: string, name: string): Promise<Uint8Array> {
+  const read = platform().files?.readIn;
+  if (!read) throw new Error("There is no folder to read from here.");
+  return read(targetOf(folder), name);
+}
+
 /** The folder `file` is in, shown. */
 export async function showFolderOf(file: string): Promise<void> {
   const show = platform().open?.folderOf;
