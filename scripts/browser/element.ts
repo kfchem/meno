@@ -30,6 +30,12 @@ const made = async (text: string, options?: StructureOptions): Promise<string> =
   return shown.svg;
 };
 
+/** Every file may be kept, as a site lets a page's scripts be: the layout's worker takes the files the page has. */
+const KEPT = { "cache-control": "max-age=3600" };
+
+/** The files among `asked` that were asked for more than once. */
+const twice = (asked: readonly string[]) => [...new Set(asked.filter((a, i) => asked.indexOf(a) !== i))];
+
 const failed: string[] = [];
 
 function held(what: string, holds: boolean): void {
@@ -93,6 +99,7 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   heldSame("a SMILES's picture", own, aspirin);
   await sized("smiles", aspirin);
   held("it is laid out off the page's thread", parts().includes("layoutWorker"));
+  held(`the worker takes the engine the page has, each file being fetched once${twice(asked).map((t) => `, but ${t}`).join("")}`, parts().includes("engine") && twice(asked).length === 0);
   held("its letters are in Meno's typeface, there before it is shown", await page.evaluate<boolean>(`[...document.fonts].some((f) => /IBM Plex Sans"?$/.test(f.family) && f.weight === "400" && f.style === "normal" && f.status === "loaded")`));
   held("the italic and the Japanese faces were not fetched", !parts().some((p) => /Italic|JP/.test(p)));
 
@@ -187,7 +194,7 @@ async function laidOutAnyway(page: Page, out: string, own: string, errors: strin
   /** What the element gives on a page of `files`' that is served with `policy`, and what was fetched of its files. */
   const shown = async (name: string, dir: string, policy: (files: string) => string | null) => {
     const asked: string[] = [];
-    const files = await at(dir, asked, { "access-control-allow-origin": "*" });
+    const files = await at(dir, asked, { ...KEPT, "access-control-allow-origin": "*" });
     const folder = join(out, name);
     mkdirSync(folder);
     writeFileSync(join(folder, "index.html"), smallPage(files));
@@ -198,11 +205,11 @@ async function laidOutAnyway(page: Page, out: string, own: string, errors: strin
     const is = await page.evaluate<{ svg: string | null; said: string }>(`(async (el) => ({ svg: await el.get("svg"), said: el.shadowRoot.querySelector(".tip").textContent }))(document.getElementById("smiles"))`);
     // (a browser says in its console what a policy refused and what was not there: that is what is tried here, and no error of the element's)
     errors.push(...errors.splice(before).filter((e) => !/Content Security Policy|status of 404/.test(e)));
-    return { ...is, worker: asked.some((a) => a.includes("/layoutWorker-")) };
+    return { ...is, worker: asked.some((a) => a.includes("/layoutWorker-")), once: twice(asked).length === 0 };
   };
   try {
     const site = await shown("files-elsewhere", out, () => null);
-    held("with its files on another site a SMILES is laid out, to the byte, by a worker the page makes", site.svg === own && site.worker);
+    held("with its files on another site a SMILES is laid out, to the byte, by a worker the page makes, each file fetched once", site.svg === own && site.worker && site.once);
     const strict = await shown("no-worker-of-the-page's", out, (files) => `script-src ${files}; worker-src 'self'`);
     held("where the page's policy forbids that worker too it is laid out, to the byte, on the page's own thread", strict.svg === own && !strict.worker);
     const lacking = join(out, "lacking");
@@ -232,7 +239,7 @@ async function main(): Promise<number> {
     cpSync(join(ROOT, "src/samples/diels-alder.rxn"), join(out, "files/a.rxn"));
     writeFileSync(join(out, "index.html"), pageOf(await made(ALANINE)));
     const asked: string[] = [];
-    const at = await served(out, asked);
+    const at = await served(out, asked, KEPT);
     server = at.server;
     await withBrowserPage(
       browser,

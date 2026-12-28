@@ -1,4 +1,26 @@
-import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
+import { defineConfig, type Plugin } from "vite";
+
+/** How `chem/layOut.ts` writes the address of its worker: what the app's build takes for a worker to be bundled whole, by itself. */
+const WORKER_WRITTEN = 'new URL("./layoutWorker.ts", import.meta.url)';
+
+/**
+ * The layout's worker built as one more entry of these modules rather than apart from them, so that it imports the files the page has
+ * fetched, and the engine is one file for both.
+ */
+const workerOfTheseModules: Plugin = {
+  name: "meno:worker-of-these-modules",
+  enforce: "pre",
+  transform: {
+    filter: { id: /\/chem\/layOut\.ts$/ },
+    handler(code) {
+      if (!code.includes(WORKER_WRITTEN)) this.error(`layOut.ts no longer writes its worker's address as ${WORKER_WRITTEN}`);
+      const id = fileURLToPath(new URL("src/ui/features/Workspace/chem/layoutWorker.ts", import.meta.url));
+      const worker = this.emitFile({ type: "chunk", id, name: "layoutWorker", preserveSignature: false });
+      return { code: code.replace(WORKER_WRITTEN, `new URL(import.meta.ROLLUP_FILE_URL_${worker})`), map: null };
+    },
+  },
+};
 
 /**
  * The elements a page that is not Meno's shows structures by, built apart from the app (docs/ARCHITECTURE.md, *A structure shown in any
@@ -8,7 +30,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   base: "./",
   publicDir: false,
-  worker: { format: "es", rolldownOptions: { output: { entryFileNames: "parts/[name]-[hash].js", chunkFileNames: "parts/[name]-[hash].js" } } },
+  plugins: [workerOfTheseModules],
   build: {
     outDir: "dist-web",
     emptyOutDir: true,
@@ -20,12 +42,13 @@ export default defineConfig({
       input: { "meno-structure": "src/web/structure/meno-structure.ts" },
       preserveEntrySignatures: "exports-only",
       output: {
-        entryFileNames: "[name].js",
-        // (one part for each tier: what the element takes itself, what draws, what lays out)
+        entryFileNames: (chunk) => (chunk.name === "meno-structure" ? "[name].js" : "parts/[name]-[hash].js"),
+        // (one part for each tier: what the element takes itself, what draws, what lays out - and of that the engine, which the worker takes too)
         codeSplitting: {
           groups: [
-            { name: "element", test: /src\/web\/structure\/meno-structure\.ts$|vite\/(preload-helper|modulepreload)/, priority: 2 },
-            { name: "picture", test: /src\/web\/structure\/picture\.ts$/, priority: 1 },
+            { name: "element", test: /src\/web\/structure\/meno-structure\.ts$|vite\/(preload-helper|modulepreload)/, priority: 3 },
+            { name: "picture", test: /src\/web\/structure\/picture\.ts$/, priority: 2 },
+            { name: "engine", test: /src\/lib\/layout\/(engine|many|around|foldToward)\.ts$/, priority: 1 },
           ],
         },
         chunkFileNames: "parts/[name]-[hash].js",

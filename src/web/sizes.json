@@ -1,7 +1,8 @@
 {
   "element": 4470,
   "picture": 315500,
-  "layout": 300400,
-  "layoutWorker": 391500,
+  "layout": 111000,
+  "engine": 188000,
+  "layoutWorker": 456,
   "complexesKept": 70000
 }
