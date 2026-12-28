@@ -533,6 +533,8 @@ export const RUNS: Record<string, Run> = {
     },
     go: async ({ step }) => {
       const { WRITERS } = await import("../../lib/io/writers");
+      // (a PDF packed by Meno's own code: packed by the machine's, its bytes would differ from one machine to another)
+      vi.stubGlobal("CompressionStream", undefined);
       const page = await workspace();
       page.store.setState({ openedName: "/work/ethane.mol" });
       for (const kind of ["mol", "sdf", "rxn", "svg", "pdf"] as const) {
@@ -643,7 +645,7 @@ export const RUNS: Record<string, Run> = {
       const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
       const { storeOf } = await import("../../ui/features/Workspace/store");
       const doc = createWorkspaceDocument();
-      doc.edit("a step", (d) => ({ ...d, steps: [{ id: 1, does: "", ran: { jobs: ["j"] } }] }) as never);
+      doc.edit("add step", (d) => ({ ...d, steps: [{ id: 1, does: "", ran: { jobs: ["j"] } }] }) as never);
       await storeOf(doc).getState().showStepFiles(1);
     },
   },

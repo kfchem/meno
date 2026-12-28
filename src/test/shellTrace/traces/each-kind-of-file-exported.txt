@@ -19,4 +19,4 @@ write_document {"bytes":295,"text":"<svg xmlns=\"http://www.w3.org/2000/svg\" vi
 # Export as PDF, of what was opened from a file, under a name with no ending
 plugin:fs|exists {"path":"/work/ethane-2.pdf"}
 plugin:dialog|save {"options":{"title":"Export","defaultPath":"/work/ethane.pdf","filters":[{"name":"PDF","extensions":["pdf"]}]}}
-write_document {"bytes":684,"sha256":"c3c6064d35a01932ee21c70929e0186f75b45bf78846fdef3a0dbcc9b48d3750"} {"headers":{"path":"%2Fout%2Fethane.pdf"}}
+write_document {"bytes":682,"sha256":"036af82695fec1d8e38bf4d51eec666c9b0f489e4e6dbd018e89f2e6b6b11d37"} {"headers":{"path":"%2Fout%2Fethane.pdf"}}
