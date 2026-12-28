@@ -23,7 +23,7 @@ import { laidByArms, type Lines, type ToLay } from "./arrowArms";
 import { labelBoxesIn, labelledPart } from "./labelBoxes";
 import { magnifiedOf, solidOf, standingHeight } from "./molecule3d";
 import { style3dOf } from "../style3dOf";
-import { cornersOf } from "./selection";
+import { cornersOf } from "./corners";
 import { sheetRoom } from "./textSheets";
 
 type Pt = { x: number; y: number };

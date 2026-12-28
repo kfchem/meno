@@ -20,7 +20,6 @@ import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 import { pairKept } from "../../../lib/chem/perception/lentBond";
 import { chainRuns, chainsChanged, type ChainsChange } from "../../../lib/chem/biopolymer";
-import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn, turnsHeld } from "./utils/expandPlace";
@@ -28,13 +27,14 @@ import { chainBefore, onInZigzag } from "./utils/zigzag";
 import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementAs, arrangementMarked, arrangementSaid } from "./utils/arrangement";
 import { labelsMarked } from "./chem/arrangementsMarked";
+import { coordinatesDrawnOut } from "./chem/coordinatesDrawnOut";
 import { atomAs } from "./utils/atomAs";
 import { doubtsOf, labelMarksKept } from "./utils/labelMarks";
 import { besideInLine, H_KEPT, hKeptMark, inLineMark, onAnotherMark, UNWEDGED, unwedgedMark } from "./utils/layoutMarks";
 import { bondAs, readMarks } from "./utils/readMarks";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
-import { formingKey, isForming } from "./utils/molecule3d";
+import { formingKey, isForming, stereoShownOf } from "./utils/molecule3d";
 import { magnifiedTo, oneMagnificationEach, structuresOf } from "../../../lib/chem/magnified2d";
 import { DEFAULT_WORKSPACE_3D, type Workspace3D } from "../../../lib/chem/workspaceStyle3d";
 import { branchable, pathLength, pointAlong, type ArrowForm, type ArrowLook } from "../../../lib/chem/reactionArrow";
@@ -103,6 +103,8 @@ import { sameRef } from "../../../lib/chem/reference";
 import { freeOrbitals } from "../../../lib/chem/relation";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
+
+export { stereoShownOf };
 
 export type WorkspaceDocument = {
   model: Model;
@@ -1299,15 +1301,6 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   return { ...doc, nextId, model: labelsMarked(opened, untold), expanded: ids };
 }
 
-/**
- * Whether a label's bond `b`, its `k`-th, is a coordination bond once its group `s` is drawn out: to a pi system's star, a haptic bond, to
- * all its atoms; and of a donor that lends its pair to an atom that takes one (`other`), drawn as it was. Any other is the bond as drawn.
- */
-export function coordinatesDrawnOut(s: Pick<GroupStructure, "attach" | "haptic" | "lends">, k: number, b: Pick<Bond, "dative">, other: Pick<Atom, "el" | "abbrev"> | undefined): boolean {
-  const at = s.attach[k] ?? s.attach[0] ?? 0;
-  return !!s.haptic?.some((h) => h.star === at) || (!!s.lends?.[k] && !b.dative && takesLabelPair(other));
-}
-
 /** A label drawn out by a Clean-up before it judges it (chem/cleanUp `drawnAfresh`): the label's atom, and the first id its atoms and bonds took. */
 export type LabelDrawnOut = { at: number; from: number };
 
@@ -2147,11 +2140,6 @@ export function setForming3d(doc: WorkspaceDocument, id: number, atoms: readonly
     const left = forming!.filter(([p, q]) => formingKey(p, q) !== formingKey(a, b));
     return left.length ? { ...rest, forming: left } : rest;
   });
-}
-
-/** The stereocentres and double bonds a molecule in 3D shows the labels of: those asked for on it, or - none asked for - those its drawing left open. */
-export function stereoShownOf(m: Pick<Molecule3D, "stereo">): { atoms: number[]; bonds: number[] } | null {
-  return m.stereo?.shown ?? m.stereo?.chosen ?? null;
 }
 
 /**
