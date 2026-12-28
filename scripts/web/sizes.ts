@@ -1,29 +1,33 @@
 /**
- * The elements for a page that is not Meno's built (vite.web.config.ts), and the size of each part as a page fetches it, gzipped, held
- * under its ceiling in src/web/sizes.json (docs/ARCHITECTURE.md, *A structure shown in any page*). Ends with status 0 only where every
- * part is under its own and none is there without one.
+ * The elements for a page that is not Meno's built (vite.web.config.ts), and the size of each part, and of all that a page fetches by
+ * what is in it, gzipped, held under their ceilings in src/web/sizes.json (docs/ARCHITECTURE.md, *A structure shown in any page*). Ends
+ * with status 0 only where each is under its own and none is there without one. That a page fetches these files, each once, is held in a
+ * browser (scripts/browser/element.ts).
  *
  *   npm run web-sizes
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { build } from "vite";
-import { overCeilings, partOf } from "./parts";
+import { fetchedFor, overCeilings, PAGES, partOf } from "./parts";
+import { builtModules } from "./built";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const OUT = join(ROOT, "dist-web");
 
-await build({ configFile: join(ROOT, "vite.web.config.ts"), root: ROOT, logLevel: "error" });
-const sizes: Record<string, number> = {};
-for (const file of readdirSync(OUT, { recursive: true, encoding: "utf8" })) {
-  if (!file.endsWith(".js")) continue;
-  const part = partOf(file);
-  sizes[part] = (sizes[part] ?? 0) + gzipSync(readFileSync(join(OUT, file)), { level: 9 }).length;
+const built = await builtModules(ROOT, OUT);
+const sizeOf = new Map(built.map(({ fileName }) => [fileName, gzipSync(readFileSync(join(OUT, fileName)), { level: 9 }).length]));
+const summed = (files: readonly string[]) => files.reduce((sum, f) => sum + sizeOf.get(f)!, 0);
+const parts: Record<string, number> = {};
+for (const [file, size] of sizeOf) parts[partOf(file)] = (parts[partOf(file)] ?? 0) + size;
+const pages = Object.fromEntries(Object.entries(PAGES).map(([page, asked]) => [page, summed(fetchedFor(asked, built))]));
+
+const ceilings = JSON.parse(readFileSync(join(ROOT, "src/web/sizes.json"), "utf8")) as Record<"parts" | "pages", Record<string, number>>;
+const over: string[] = [];
+for (const [kind, sizes] of Object.entries({ parts, pages }) as ["parts" | "pages", Record<string, number>][]) {
+  for (const [name, size] of Object.entries(sizes)) console.log(`${name}: ${size} bytes gzipped, ceiling ${ceilings[kind][name] ?? "none"}`);
+  over.push(...overCeilings(sizes, ceilings[kind]));
 }
-const ceilings = JSON.parse(readFileSync(join(ROOT, "src/web/sizes.json"), "utf8")) as Record<string, number>;
-for (const [part, size] of Object.entries(sizes)) console.log(`${part}: ${size} bytes gzipped, ceiling ${ceilings[part] ?? "none"}`);
-const over = overCeilings(sizes, ceilings);
 for (const said of over) console.error(said);
 process.exit(over.length ? 1 : 0);

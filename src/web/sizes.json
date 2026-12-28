@@ -1,9 +1,18 @@
 {
-  "element": 4470,
-  "picture": 294000,
-  "reader": 16400,
-  "layout": 111000,
-  "engine": 198500,
-  "layoutWorker": 453,
-  "complexesKept": 70000
+  "parts": {
+    "element": 4490,
+    "picture": 295000,
+    "reader": 16450,
+    "layout": 111300,
+    "engine": 199500,
+    "layoutWorker": 455,
+    "complexesKept": 70000
+  },
+  "pages": {
+    "a picture made beforehand": 4490,
+    "a molfile": 316000,
+    "a SMILES": 611000,
+    "a SMILES, no worker let start": 610500,
+    "a SMILES, and its molfile taken": 611000
+  }
 }

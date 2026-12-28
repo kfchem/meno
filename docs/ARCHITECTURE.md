@@ -146,10 +146,12 @@ the module is. It comes in parts, each fetched when something given needs it:
 
 - the element (`element.ts`, `faces.ts`): attributes, what is shown, faults in a
   sentence. No chemistry and no drawing.
-- the picture (`picture.ts`): a file whose atoms have their places, drawn. Nothing
-  that lays a structure out.
+- the picture (`picture.ts`): what draws. Nothing that reads a file or lays a
+  structure out.
+- the reader (`reader.ts`): a molfile or an RXN file, read.
 - the layout (`layout.ts`): a SMILES, or a file with no places; and the structure
-  as text, whose writers read labels by the layout.
+  as text, whose writers read labels by the layout. The engine is a file of its
+  own beside it, which the layout's worker takes too.
 
 The engine runs in the app's own layout worker (`Workspace/chem/layOut.ts`). A
 browser starts one only from the page's own site, and a page's policy may forbid
@@ -159,9 +161,18 @@ that imports that address (`worker-src blob:`); and, where neither starts, the
 page's own thread. The drawing is the same in all three. The app does not look:
 it starts its workers as it always did.
 
+The app's build bundles each worker whole, by itself. Here the worker is one more
+entry of the same modules (`vite.web.config.ts`): a module worker imports as a page
+does, from the site its files are on, so it takes the picture's and the engine's
+files the page has already fetched, and each is fetched once. That is the browser's
+cache at work: a site that forbids its files to be kept (`no-store`) has them
+fetched again for the worker. Their names change with what they hold, so they may
+be kept for good.
+
 `tiers.test.ts` follows the imports of each part and holds what it may reach; none
 reaches the app's page, a store, React or 3D. `npm run web-sizes` builds them and
-fails where a part, gzipped, is over its ceiling in `src/web/sizes.json`, or has
+fails where a part, or all that a page of one kind fetches (`scripts/web/parts.ts`
+`PAGES`), gzipped, is over its ceiling in `src/web/sizes.json`, or has
 none. `npm run browser-element` works the built element in a page that is not
 Meno's (`scripts/browser/README.md`).
 

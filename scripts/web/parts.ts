@@ -6,11 +6,31 @@ export function partOf(file: string): string {
   return name === "meno-structure" ? "element" : name.replace(/-[\w-]{8}$/, "");
 }
 
+/** A built module: its file, and those it imports as it loads, both under the build's folder. */
+export type Built = { fileName: string; imports: readonly string[] };
+
+/** The parts a page asks for, by what is in it; each brings what it imports. The worker takes its files from the page's. */
+export const PAGES: Readonly<Record<string, readonly string[]>> = {
+  "a picture made beforehand": ["element"],
+  "a molfile": ["element", "picture", "reader"],
+  "a SMILES": ["element", "picture", "layout", "layoutWorker"],
+  "a SMILES, no worker let start": ["element", "picture", "layout"],
+  "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker"],
+};
+
+/** The files a page of `asked` parts fetches of `built`, each once. */
+export function fetchedFor(asked: readonly string[], built: readonly Built[]): string[] {
+  const files = new Set(built.filter((b) => asked.includes(partOf(b.fileName))).map((b) => b.fileName));
+  // (a set gone through gives what is added to it meanwhile)
+  for (const file of files) for (const next of built.find((b) => b.fileName === file)?.imports ?? []) files.add(next);
+  return [...files].sort();
+}
+
 /** What is wrong with `sizes`, a sentence each: a part over its ceiling, one with none, a ceiling of no part. */
 export function overCeilings(sizes: Readonly<Record<string, number>>, ceilings: Readonly<Record<string, number>>): string[] {
   return [
     ...Object.entries(sizes).flatMap(([part, size]) =>
-      !(part in ceilings) ? [`${part} has no ceiling in src/web/sizes.json: a new part is a decision.`] : size > ceilings[part] ? [`${part} is ${size} bytes gzipped, over its ceiling of ${ceilings[part]}.`] : [],
+      !(part in ceilings) ? [`${part} has no ceiling in src/web/sizes.json: a new one is a decision.`] : size > ceilings[part] ? [`${part} is ${size} bytes gzipped, over its ceiling of ${ceilings[part]}.`] : [],
     ),
     ...Object.keys(ceilings).flatMap((part) => (part in sizes ? [] : [`${part} has a ceiling and was not built.`])),
   ];

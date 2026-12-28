@@ -12,11 +12,12 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "vite";
 import { drawnText, type DrawnTextKind } from "../../src/ui/features/Workspace/chem/drawnText";
 import { shownFrom, STRUCTURE_ELEMENT as NAME } from "../../src/web/structure/element";
 import { renderStructure, type StructureOptions } from "../../src/web/structure/renderStructure";
 import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } from "../figure/still/browser";
+import { builtModules } from "../web/built";
+import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
 
@@ -183,7 +184,7 @@ const smallPage = (files: string) => `<!doctype html>
 <body><${NAME} id="smiles" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-structure.js"></script></body></html>`;
 
 /** The pages that do not let the layout's worker start as the app's does: the same drawing in each, and a fault said only where the layout itself is not to be had. */
-async function laidOutAnyway(page: Page, out: string, own: string, errors: string[]): Promise<void> {
+async function laidOutAnyway(page: Page, out: string, own: string, errors: string[], built: readonly Built[]): Promise<void> {
   const servers: Server[] = [];
   const at = async (dir: string, asked: string[], headers?: Record<string, string>) => {
     const s = await served(dir, asked, headers);
@@ -204,13 +205,20 @@ async function laidOutAnyway(page: Page, out: string, own: string, errors: strin
     const is = await page.evaluate<{ svg: string | null; said: string }>(`(async (el) => ({ svg: await el.get("svg"), said: el.shadowRoot.querySelector(".tip").textContent }))(document.getElementById("smiles"))`);
     // (a browser says in its console what a policy refused and what was not there: that is what is tried here, and no error of the element's)
     errors.push(...errors.splice(before).filter((e) => !/Content Security Policy|status of 404/.test(e)));
-    return { ...is, worker: asked.some((a) => a.includes("/layoutWorker-")), once: twice(asked).length === 0 };
+    return { ...is, worker: asked.some((a) => a.includes("/layoutWorker-")), once: twice(asked).length === 0, scripts: asked.filter((a) => a.endsWith(".js")).map((a) => a.replace("/meno/", "")).sort() };
+  };
+  /** That a page fetched the files its size is reckoned from (scripts/web/sizes.ts). */
+  const heldFetched = (what: string, scripts: readonly string[]) => {
+    const reckoned = fetchedFor(PAGES[what], built);
+    held(`a page of ${what} fetches the ${reckoned.length} files its size is reckoned from`, scripts.join() === reckoned.join());
   };
   try {
     const site = await shown("files-elsewhere", out, () => null);
     held("with its files on another site a SMILES is laid out, to the byte, by a worker the page makes, each file fetched once", site.svg === own && site.worker && site.once);
+    heldFetched("a SMILES", site.scripts);
     const strict = await shown("no-worker-of-the-page's", out, (files) => `script-src ${files}; worker-src 'self'`);
     held("where the page's policy forbids that worker too it is laid out, to the byte, on the page's own thread", strict.svg === own && !strict.worker);
+    heldFetched("a SMILES, no worker let start", strict.scripts);
     const lacking = join(out, "lacking");
     cpSync(join(out, "meno"), join(lacking, "meno"), { recursive: true, filter: (file) => !/layout-[\w-]+\.js$/.test(file) });
     const none = await shown("no-layout", lacking, () => null);
@@ -233,7 +241,7 @@ async function main(): Promise<number> {
   const errors: string[] = [];
   let server: Server | undefined;
   try {
-    await build({ configFile: join(ROOT, "vite.web.config.ts"), root: ROOT, logLevel: "error", build: { outDir: join(out, "meno") } });
+    const built = await builtModules(ROOT, join(out, "meno"));
     mkdirSync(join(out, "files"));
     cpSync(join(ROOT, "src/samples/diels-alder.rxn"), join(out, "files/a.rxn"));
     writeFileSync(join(out, "index.html"), pageOf(await made(ALANINE)));
@@ -247,7 +255,7 @@ async function main(): Promise<number> {
       async (page) => {
         await errorsHeard(page, errors);
         const own = await checked(page, at.url, asked);
-        await laidOutAnyway(page, out, own, errors);
+        await laidOutAnyway(page, out, own, errors, built);
       },
       browserOptions(),
     );
