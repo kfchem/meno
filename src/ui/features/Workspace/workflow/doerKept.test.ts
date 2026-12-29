@@ -12,11 +12,15 @@ import { useReaders } from "../../../../lib/calc/workers";
 import type { Option } from "../../../../lib/options";
 import { setInstalled } from "../../../../lib/plugins/known";
 import sketchkit from "../../../../test/plugins/sketchkit/manifest.json?raw";
-import { createWorkspaceDocument } from "../document";
+import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { StepRan, WorkflowStep } from "../store/types";
 import { doerNamed, howKept, nameKept } from "./doerKept";
-import { absentSaid } from "./doers";
+import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { absentSaid, byOf, stepRole, stepValues } from "./doers";
+import { inputKey, resultOf } from "./flow";
+import { addSet, addStep, connect, setRan } from "./model";
+import { placeResults } from "./run";
 import { saysPlace, withDoer } from "./doneBy";
 import { runRows } from "./runRows";
 import { readWorkflow } from "./saved";
@@ -63,6 +67,51 @@ describe("who did a run, kept with it", () => {
     expect(of(menos).doer).toBeUndefined();
   });
 
+  it("keeps with a run that failed before any job began, and with one stopped, every option it began with, its plugin's defaults as they were then", async () => {
+    for (const stopped of [false, true]) {
+      const doc = createWorkspaceDocument();
+      doc.edit("draw", (d) => ({ ...d, model: { atoms: ["C", "O"].map((el, k) => ({ id: 100 + k, el, x: 1.3 * k, y: 0, r: 0.9 })), bonds: [{ id: 200, a: 100, b: 101, order: 1 as const }] }, nextId: 1000 }));
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      const set = store.getState().addSet({ x0: -5, y0: -5, x1: 8, y1: 5 });
+      const id = store.getState().addStep("conformers", "sketchkit", 20, 0);
+      doc.edit("no values of its own", (d) => ({ ...d, steps: d.steps!.map(({ options: _own, ...s }) => s as WorkflowStep) }));
+      store.getState().connect({ set }, id);
+      const now = () => store.getState().steps.find((s) => s.id === id)!;
+      const began = stepValues(now());
+      const run = store.getState().runStep(id);
+      const settings = useAppSettings.getState().options;
+      useAppSettings.setState({ options: { ...settings, [stepRole("conformers", "sketchkit")]: { seed: 99 } } });
+      if (stopped) store.getState().stopStep(id);
+      await run;
+      useAppSettings.setState({ options: settings });
+      expect(now().options).toBeUndefined();
+      expect(now().ran).toMatchObject({ ok: false, doer: { name: "Sketchkit" }, options: began });
+      expect([!!now().ran!.stopped, began.seed]).toEqual([stopped, 4242]);
+    }
+  });
+
+  it("keeps them with a run ended at once, on a step before that gave nothing, too", async () => {
+    const empty = emptyWorkspaceDocument();
+    let made = addSet({ ...empty, model: { ...empty.model, atoms: [{ id: 1, el: "C", x: 0, y: 0, r: 0.9 }] }, nextId: 10 }, { x0: -3, y0: -3, x1: 3, y1: 3 });
+    made = addStep(made, "check-structures", 10, 0);
+    const [first] = made.steps!;
+    made = connect(made, { set: made.sets![0].id }, first.id);
+    made = placeResults(made, first, { molecules: [], rest: [], holds: "structures", drawn: { made: [], rest: [] } }, { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf, now: 1 });
+    made = setRan(made, first.id, { at: 1, ok: true, said: "none", input: inputKey(made, first, "meno"), kind: first.kind });
+    made = addStep(made, "conformers", 20, 0, undefined, "sketchkit");
+    const id = made.steps![1].id;
+    made = connect(made, { set: resultOf(made, first.id)!.id }, id);
+    const doc = createWorkspaceDocument();
+    doc.edit("steps", (d) => ({ ...d, ...made }));
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    await store.getState().runStep(id);
+    const step = doc.getState().steps!.find((s) => s.id === id)!;
+    expect(step.ran).toMatchObject({ ok: true, doer: { name: "Sketchkit" }, options: stepValues(step) });
+    expect(step.ran!.jobs).toBeUndefined();
+  });
+
   it("says the options as its card did, those of the run where the step's were changed since", () => {
     expect(withDoer(inDoc(step()).getState(), 1, ran()).doer).toEqual({ name: "Sketchkit", how: NEEDED });
     expect(withDoer(inDoc(step({ options: { seed: 7 } })).getState(), 1, ran()).doer!.how).toBe(NEEDED);
@@ -72,8 +121,21 @@ describe("who did a run, kept with it", () => {
 
   it("leaves out an option that says a place on this computer or a network, or a person's at one, and nothing a chemist types with the same signs", () => {
     const places = ["/data/someone/model.pt", "~/models/a", "C:\\models\\a.pt", "\\\\share\\a", "https://a.example/b", "file:model", "192.0.2.12", "someone@lab.example", "login someone@cluster", "-I /opt/tools"];
+    places.push("node1.cluster.example.org", "gpu.example.org:22", "gpu.lab:2222", "example.org", "localhost:8080", "$HOME/models/a.pt", "${HOME}/models", "%USERPROFILE%\\models", "someone/models/a.pt", "someone\\models\\a.ckpt", "someone/models/", "../someone/a.pt", "./a", "/d/models/a.pt", "/d/models", "/\u30c7\u30fc\u30bf/a", "~/\u30e2\u30c7\u30eb", "\u7814\u7a76/\u6c34.pt", "/\u6c34/a", "restart=models/a.h5");
+    places.push("key-abc123def456ghi789jkl0", "token_9f8e7d6c5b4a39281706f5e4d3c2b1a0", "0a1b2c3d-1111-2222-3333-0123456789ab");
     expect(places.filter((p) => !saysPlace(p))).toEqual([]);
     expect(["B3LYP/def2-SVP", "/C=C/C", "C/C=C\\C", "[C@@H](N)C", "[Co@OH5]", "1.5", "D3(BJ) 6-31G(d,p)", "a: b", 3, true].filter(saysPlace)).toEqual([]);
+    const typed = [
+      // (methods, basis sets and keywords)
+      "CCSD(T)/cc-pVTZ//B3LYP/6-31G(d)", "def2-TZVP/C def2/J", "\u03c9B97X-D/def2-SVP", "RHF/STO-3G/Auto", "aug-cc-pwCVQZ-DK-decontracted", "SARC2-DKH-QZVP-decontracted", "RIJCOSX-DLPNO-CCSD-T1", "6-311++G(2df,2p)", "tight/loose/verytight",
+      "opt=(calcfc,ts,noeigentest) scf=(xqc,maxcycle=200)", "SCRF=(SMD,Solvent=Water)", "iop(3/76=1000002000,3/77=0720008000)", "%mem=4GB %nprocshared=8", "%pal nprocs 4 end", "$rem", "$SCF / $DFT", "int=grid=ultrafine", "integral(grid=99590)", "0 / 1",
+      // (memory, ratios, numbers, units)
+      "4GB", "4000 MB", "1:1", "10:1:0.5", "1.5:1", "THF:water 10:1", "EtOH/H2O 1/1", "hexane/EtOAc", "1.2.3", "1e-8", "0.25/0.75", "kJ/mol", "kcal/mol/\u00c5", "5 mol%/L", "\u03b1/\u03b2", "e.g. none", "D3.BJ",
+      // (SMILES, InChI, InChIKey, formulas)
+      "CCO.CCN.CC", "C1CC1.Cl", "[Na+].[Cl-]", "F/C=C/F.Cl", "F/C=C\\F", "/C=C/CC.CO", "C/C=C/C.c1ccccc1", "c1ccccc1.c1ccccc1.c1ccncc1", "Cc1ccccc1CCc1ccccc1CCc1ccccc1", "CC(C)Cc1ccc(cc1)C(C)C(=O)O", "C%10CC%11CCC%10/C=C/%11", "[CH3:1][OH:2]>>[CH3:1].[OH2:12]", "[Re]$[Re]",
+      "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3", "LFQSCWFLJHTTHZ-UHFFFAOYSA-N", "C100H150N30O40S2Fe2Zn", "MKTAYIAKQRQISFVKSHFSRQ",
+    ];
+    expect(typed.filter(saysPlace)).toEqual([]);
     withOption({ id: "extra", label: "Extra", type: "text", default: "" }, () => {
       const how = (extra: string) => withDoer(inDoc(step({ options: { extra } })).getState(), 1, ran({ options: { extra } })).doer!.how ?? "";
       expect(how("tight/loose")).toContain("tight/loose");
