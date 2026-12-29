@@ -63,7 +63,7 @@ export const workersOfThesePages = (apart: readonly string[] = []): Plugin => ({
   apply: "build",
   enforce: "pre",
   transform: {
-    filter: { id: { include: /\.tsx?$/, exclude: /\/node_modules\// }, code: /Worker\.ts/ },
+    filter: { id: { include: /\.tsx?(\?first)?$/, exclude: /\/node_modules\// }, code: /Worker\.ts/ },
     handler(code, importer) {
       const written = code.replace(WORKER_WRITTEN, (whole, id: string, name: string) => {
         if (SHARING.includes(name)) return `new URL(import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: "chunk", id, importer, name: `${name}Worker`, preserveSignature: false })})`;
@@ -89,8 +89,8 @@ export const workersOfThesePages = (apart: readonly string[] = []): Plugin => ({
         for (const name of taken) {
           const next = bundle[name];
           if (next?.type !== "chunk") continue;
-          // (not so of the element's own first file, which holds what all its parts take and which its layout's worker reads in)
-          const other = apart.length ? undefined : begun.find((id) => id !== file.facadeModuleId && next.moduleIds.includes(id));
+          // (not so of the element's own first file, which holds what all its parts take and which its workers read in; `?first`: vite.shared.ts)
+          const other = begun.find((id) => id !== file.facadeModuleId && !/\/meno-workspace\.ts$/.test(id) && next.moduleIds.some((held) => held.replace(/\?first$/, "") === id));
           if (other) this.error(`${file.name} imports ${other}, which a page or another worker begins at`);
           for (const imported of next.imports) taken.add(imported);
         }

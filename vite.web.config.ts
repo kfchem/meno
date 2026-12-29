@@ -3,20 +3,19 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin, type Rolldown } from "vite";
+import { sharedFirst } from "./vite.shared.ts";
 import { wholeFile, workersOfThesePages } from "./vite.workers.ts";
 
 /** The parts built apart from those that show: how `element.ts` asks for each, its file, and the folder it is built into. */
 const APART = [
-  { written: 'import("./editor")', name: "editor", from: "src/web/workspace/editor.tsx", folder: "editing" },
   { written: 'import("./copying")', name: "copying", from: "src/web/workspace/copying.ts", folder: "copying" },
 ];
 
 /**
- * The part that edits, the app's page, and the part that copies what is only looked at, each built by itself into a folder of its own, its
- * workers with it, and fetched by the element from there. Built with the parts that show, they would share their modules, and each would
- * carry what only the other calls of them: a page that shows a structure would fetch a quarter more for an editor nobody opened.
+ * The part that copies what is only looked at, built by itself into a folder of its own and fetched by the element from there: few ever
+ * copy, and built with the rest it would have what it shares with the page cut into files of their own, one more to ask for in every page.
  *
- * A plugin added to this build that has something to do in those too brings it by `api.inApart`, told the folder (scripts/licenses/notices.mjs,
+ * A plugin added to this build that has something to do in it too brings it by `api.inApart`, told the folder (scripts/licenses/notices.mjs,
  * which notes what each holds).
  */
 let addedApart: ((folder: string) => Plugin[])[] = [];
@@ -27,7 +26,7 @@ const builtApart: Plugin = {
     addedApart = config.plugins.flatMap((p) => (p.api as { inApart?: (folder: string) => Plugin[] } | undefined)?.inApart ?? []);
   },
   transform: {
-    filter: { id: /\/web\/workspace\/element\.ts$/ },
+    filter: { id: /\/web\/workspace\/element\.ts\?first$/ },
     async handler(code) {
       for (const { written, name, from, folder } of APART) {
         if (!code.includes(written)) this.error(`element.ts no longer asks for a part built apart as ${written}`);
@@ -58,6 +57,28 @@ const builtApart: Plugin = {
     },
   },
 };
+
+const from = (paths: readonly string[], folder: string) => paths.map((path) => fileURLToPath(new URL(`src/${folder}/${path}.ts`, import.meta.url)));
+/**
+ * The parts a picture is shown by (docs/ARCHITECTURE.md, *A structure shown in any page*), each a file: what the element takes itself, what
+ * draws, the layout's engine, which its worker takes too, what reads a file, and of what lays out, what the app's page has from the first
+ * and what it fetches for a Clean-up.
+ */
+const { plugin: picturesShared, partOf } = sharedFirst(
+  [
+    { name: "element", begins: from(["meno-workspace"], "web/workspace") },
+    { name: "picture", begins: from(["picture"], "web/workspace") },
+    { name: "engine", begins: from(["engine", "many", "around", "foldToward"], "lib/layout"), within: true },
+    { name: "reader", begins: from(["reader"], "web/workspace") },
+    { name: "layout", begins: from(["layout"], "web/workspace"), there: "layoutShared" },
+    { name: "writer", begins: from(["writer"], "web/workspace") },
+    { name: "layoutWorker", begins: from(["layoutWorker"], "ui/features/Workspace/chem") },
+  ],
+  { apart: "reader", both: "picture", page: fileURLToPath(new URL("src/web/workspace/editor.tsx", import.meta.url)) },
+);
+/** The files that show, by name: those in `parts/`, one before what imports it, which would take it in. The app's page, all that only it asks for, is in `editing/`. */
+const SHOWS = ["element", "picture", "engine", "reader", "layoutShared", "layout", "writer", "layoutWorker", "complexesKept"];
+const fileOf = ({ name, moduleIds }: { name: string; moduleIds: string[] }) => `${SHOWS.includes(name) && moduleIds.length ? "parts" : "editing"}/[name]-[hash].js`;
 
 /** The line each built script opens with: `!` keeps it where a site's own build makes the script smaller again. */
 const NOTICES_LINE = "/*! Licences: THIRD-PARTY-NOTICES.txt */\n";
@@ -92,7 +113,8 @@ const licencesBeside: Plugin = {
 export default defineConfig({
   base: "./",
   publicDir: false,
-  plugins: [workersOfThesePages(APART.map(({ folder }) => folder)), builtApart, licencesBeside],
+  plugins: [picturesShared, react(), tailwindcss(), workersOfThesePages(APART.map(({ folder }) => folder)), builtApart, licencesBeside],
+  worker: { rolldownOptions: { output: { entryFileNames: wholeFile("editing"), chunkFileNames: "editing/[name]-[hash].js", assetFileNames: "editing/[name]-[hash][extname]" } } },
   build: {
     outDir: "dist-web",
     emptyOutDir: true,
@@ -104,18 +126,14 @@ export default defineConfig({
       input: { "meno-workspace": "src/web/workspace/meno-workspace.ts" },
       preserveEntrySignatures: "exports-only",
       output: {
-        entryFileNames: (chunk) => (chunk.name === "meno-workspace" ? "[name].js" : "parts/[name]-[hash].js"),
-        // (one part for each tier: what the element takes itself, what draws, what lays out - and of that the engine, which the worker takes too)
+        entryFileNames: (chunk) => (chunk.name === "meno-workspace" ? "[name].js" : fileOf(chunk)),
         codeSplitting: {
           groups: [
-            { name: "element", test: /src\/web\/workspace\/meno-workspace\.ts$|vite\/(preload-helper|modulepreload)/, priority: 3 },
-            // (with what the reader and the layout both take, so that neither fetches the other for it)
-            { name: "picture", test: /src\/web\/workspace\/picture\.ts$|Workspace\/utils\/(renumbered|arrangementInFiles)\.ts$|lib\/chem\/(tableMass|frontEdgeSgroup|quadrupleSgroup)\.ts$/, priority: 2 },
-            { name: "engine", test: /src\/lib\/layout\/(engine|many|around|foldToward)\.ts$/, priority: 1 },
+            ...SHOWS.slice(0, 7).map((name, at) => ({ name, test: (id: string) => partOf(id) === name || (name === "element" && /vite\/(preload-helper|modulepreload)/.test(id)), priority: 8 - at })),
           ],
         },
-        chunkFileNames: "parts/[name]-[hash].js",
-        assetFileNames: (file) => (/\.(woff2|ttf)$/.test(file.names[0] ?? "") ? "fonts/[name][extname]" : "parts/[name]-[hash][extname]"),
+        chunkFileNames: fileOf,
+        assetFileNames: (file) => (/\.(woff2|ttf)$/.test(file.names[0] ?? "") ? "fonts/[name][extname]" : "editing/[name]-[hash][extname]"),
       },
     },
   },

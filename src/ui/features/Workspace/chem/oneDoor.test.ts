@@ -35,6 +35,7 @@ import { formulaOf } from "./make3d";
 import { noPlugin, seedIn3d } from "./testdata/flatSeed";
 import { apart, same } from "./testdata/oneDrawing";
 import { measured } from "../../../../testing/timeouts";
+import "../../../../testing/cleaningThere";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemWorker: async () => ({

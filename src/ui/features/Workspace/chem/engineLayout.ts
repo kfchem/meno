@@ -360,7 +360,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
         // (the side its label runs to, where the chemist set it: room left for it there)
         ...(part.atoms[i].labelSide ? { labelSide: part.atoms[i].labelSide } : {}),
         // (the R atoms behind it, whose numbers say how it is written)
-        ...(rNumbersIn(part.atoms[i].el, part.atoms[i].abbrev) ? { behind: part.atoms[i].abbrev } : {}),
+        ...(part.atoms[i].abbrev && rNumbersIn(part.atoms[i].el, part.atoms[i].abbrev) ? { behind: part.atoms[i].abbrev } : {}),
         ...(keptH.has(i) ? { hydrogenDrawn: true as const } : {}),
       };
     }),

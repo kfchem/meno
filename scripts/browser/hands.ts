@@ -44,16 +44,25 @@ export function handsOn(page: Page) {
     if (!(await came(() => page.evaluate<boolean>(`!!${found}`), 10_000))) throw new Error(`${what} is not there in "${id}": ${await said(id)}`);
     // (a menu in a small element is gone through by its own scroll)
     await page.evaluate(`${found}.scrollIntoView({ block: "nearest" })`);
-    // (pressed where it has come to rest, and is what is there)
-    const at = () => page.evaluate<At | null>(`((b) => { if (!b) return null; const { x, y, width, height } = b.getBoundingClientRect(); const at = { x: x + width / 2, y: y + height / 2 }; return b.contains(b.getRootNode().elementFromPoint(at.x, at.y)) ? at : null; })(${found})`);
-    let last = await at();
-    await until(`${what} at rest`, async () => {
-      await rest(150);
-      const [before, now] = [last, await at()];
-      last = now;
-      return !!now && before?.x === now.x && before.y === now.y;
-    });
-    await press(last!, button, clicks);
+    // (pressed where it has come to rest - two frames drawn between looks, however slow the machine draws them - and is what is there)
+    const at = () => page.evaluate<At | null>(`new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go(((b) => { if (!b) return null; const { x, y, width, height } = b.getBoundingClientRect(); const at = { x: x + width / 2, y: y + height / 2 }; return b.contains(b.getRootNode().elementFromPoint(at.x, at.y)) ? at : null; })(${found})))))`);
+    const heard = button === "right" ? "contextmenu" : "click";
+    for (let tries = 1; ; tries++) {
+      let last = await at();
+      await until(`${what} at rest`, async () => {
+        await rest(150);
+        const [before, now] = [last, await at()];
+        last = now;
+        return !!now && before?.x === now.x && before.y === now.y;
+      });
+      // (what goes away as it is pressed hears no more; what stays and heard no whole press was moved from under the pointer between the
+      //  look and the press, and is pressed where it then is - one that heard it and does nothing is not pressed again)
+      await page.evaluate(`void ((b) => { window.pressedHere = { b, heard: false }; b.addEventListener("${heard}", () => (window.pressedHere.heard = true), { capture: true, once: true }); })(${found})`);
+      await press(last!, button, clicks);
+      // (an icon that is put down from under the pointer goes away without a click of its own, a moment after the press)
+      if (await came(() => page.evaluate<boolean>("window.pressedHere.heard || !window.pressedHere.b.isConnected"), 1000)) return;
+      if (tries === 3) throw new Error(`${what} in "${id}" was pressed three times and heard none`);
+    }
   };
   /** What says `words` on its page or over it - `within` a part of that -, pressed. */
   const pressed = (id: string, words: string, within = "") => pressOn(id, `"${words}"`, `[...root.querySelectorAll("${within} :is(button, [role=menuitem])")].filter((b) => b.textContent.trim() === "${words}").at(-1)`);

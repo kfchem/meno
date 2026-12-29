@@ -13,6 +13,7 @@ import { namedArriving } from "./namedArriving";
 import { smilesToCopy } from "./drawnSmiles";
 import { structureOnClipboard } from "./fromClipboard";
 import { keptAsWords } from "./keptAsWords";
+import "../../../../testing/cleaningThere";
 
 // (no plugin at hand: they are Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", async (original) => ({

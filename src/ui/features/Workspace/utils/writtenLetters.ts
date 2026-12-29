@@ -9,7 +9,7 @@
 import { raisedCharge } from "../../../../lib/chem/abbreviations";
 import { captionRuns, wordSpace, type CaptionPlaces, type CaptionSet } from "../../../../lib/chem/captions";
 import { boldLabel, labelBox, runsPlaces, runsWidth, type Atom, type LabelSet, type TextItem, type TextRun, type Writing } from "../../../../lib/chem/layout2d";
-import { labelRunsOver } from "../../../../lib/chem/rNumbers";
+import { labelRunsOver, rAtomTyped } from "../../../../lib/chem/rNumbers";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { letterStarts } from "../../../../lib/text/editing";
 import { DURATION, easeInOut } from "../../../theme/motion";
@@ -32,8 +32,8 @@ function writtenRuns(text: string, over?: LabelledAtom): TextRun[] {
     return [...captionRuns(symbol), ...raisedCharge(text.slice(symbol.length))];
   }
   if (read.kind !== "text") return captionRuns(text);
-  const rgroup = /^R(\d+)$/.exec(text);
-  return rgroup ? [{ text: "R" }, { text: rgroup[1], sup: true }] : labelRunsOver(text, over && labelTextOf(over) === text ? over.abbrev : undefined);
+  const rgroup = rAtomTyped(text);
+  return rgroup ? [{ text: "R" }, { text: rgroup.join(","), sup: true }] : labelRunsOver(text, over && labelTextOf(over) === text ? over.abbrev : undefined);
 }
 
 /**
@@ -60,9 +60,13 @@ export function writtenLetters(text: string, fs: number, set: LabelSet, over?: L
   const starts = new Set([...letterStarts(text), text.length]);
   const along = runsPlaces(runs, fs, set);
   const lead = text.length - text.trimStart().length;
+  // (the ^ that says a number or a charge raised is typed and not drawn: a place before it and one after it, where the letters stand)
+  const drawn = runs.map((r) => r.text).join("");
+  const placeOf = [0];
+  for (const ch of core.split("")) placeOf.push(placeOf[placeOf.length - 1] + (ch === "^" && drawn[placeOf[placeOf.length - 1]] !== "^" ? 0 : 1));
   const at = Array.from({ length: text.length + 1 }, (_, b) => {
     const k = Math.min(Math.max(b - lead, 0), core.length);
-    return { line: 0, x: dx - wide / 2 + along[k] + (b - lead - k) * wordSpace(fs, set), ...(starts.has(b) ? {} : { inside: true as const }) };
+    return { line: 0, x: dx - wide / 2 + along[placeOf[k]] + (b - lead - k) * wordSpace(fs, set), ...(starts.has(b) ? {} : { inside: true as const }) };
   });
   return { laid, dx, items: laid.items.map((t) => ({ ...t, x: t.x + dx })), places: { at, lines: [{ y: 0, x0: dx - wide / 2, x1: dx + wide / 2 }] } };
 }

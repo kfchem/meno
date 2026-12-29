@@ -128,19 +128,21 @@ function npmAuthors(pkg) {
 /** What a build holds, before any of it is noted: its modules, its style sheets, and the files its assets were. */
 const nothingYet = () => ({ modules: new Set(), styles: new Set(), assets: new Set() });
 
-/** Plugins that note in `held` every module each output file of a build holds - the main bundle's and each worker's - and its assets. */
-function recording(held) {
+/** Plugins that note every module each output file of a build holds - the main bundle's and each worker's - and its assets, each in what `heldFor` gives for the file's name, an asset for those of the files that name it. */
+function recording(heldFor) {
   const recorder = (tag) => ({
     name: `meno-notices-${tag}`,
     generateBundle(_options, bundle) {
       for (const file of Object.values(bundle)) {
+        const held = heldFor(file.fileName);
         if (file.type === "chunk") {
           for (const [id, info] of Object.entries(file.modules)) {
             if (/\.css(\?|$)/.test(id)) held.styles.add(id);
             else if (info.renderedLength > 0) held.modules.add(id);
           }
         } else {
-          for (const name of file.originalFileNames ?? []) held.assets.add(name);
+          const by = Object.values(bundle).filter((f) => f.type === "chunk" && f.code.includes(file.fileName.split("/").pop()));
+          for (const to of by.length ? by.map((f) => heldFor(f.fileName)) : [held]) for (const name of file.originalFileNames ?? []) to.assets.add(name);
         }
       }
     },
@@ -178,7 +180,7 @@ async function builtAside(root, configFile, plugins) {
 /** The npm packages whose code is in Meno's window: the app built as `npm run build` builds it, into a folder of its own. */
 export async function bundledNpm(root = ROOT) {
   const held = nothingYet();
-  await builtAside(root, "vite.config.ts", recording(held));
+  await builtAside(root, "vite.config.ts", recording(() => held));
   return packagesIn(held, root);
 }
 
@@ -192,9 +194,9 @@ export async function bundledNpm(root = ROOT) {
 export async function bundledElement(root = ROOT) {
   const shows = nothingYet();
   const edits = nothingYet();
-  // (what edits and what copies are builds within that one: vite.web.config.ts gives each the plugins that `api.inApart` brings)
-  const apart = { name: "meno-notices-apart", api: { inApart: (folder) => recording(folder === "editing" ? edits : shows) } };
-  const { output } = await builtAside(root, "vite.web.config.ts", [...recording(shows), apart]);
+  // (what copies is a build within that one: vite.web.config.ts gives it the plugins that `api.inApart` brings; a worker built whole is the page's)
+  const apart = { name: "meno-notices-apart", api: { inApart: () => recording(() => shows) } };
+  const { output } = await builtAside(root, "vite.web.config.ts", [...recording((name) => (/^(editing\/|\w+Worker)/.test(name) ? edits : shows)), apart]);
   for (const [part, held] of Object.entries({ shows, edits })) if (!held.modules.size) throw new Error(`nothing was noted of the part of the element that ${part}`);
   const part = (held) => ({ npm: packagesIn(held, root), beside: besideOf(held, root) });
   const text = (o) => (o.type === "chunk" ? o.code : Buffer.from(o.source).toString("utf8"));

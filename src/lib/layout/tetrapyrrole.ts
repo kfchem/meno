@@ -2,8 +2,8 @@
  * Tetrapyrroles - porphine, a porphyrin, a chlorin such as chlorophyll's - drawn as their usual drawings have them
  * (docs/LAYOUT-2D.md, *Rings of rings*): the ring of sixteen a square, the four pyrroles at its corners, each N on a diagonal
  * pointing to the middle, and the one atom linking each two pyrroles at the middle of a side. A ring fused on at a link
- * (chlorophyll's ring E) at the bottom, by the lower right corner; with none, the square stood with its groups' weight at the
- * bottom (heme's two propionic acids hang down). A metal given as an ion of its own (chlorophyll's Mg2+, heme's Fe2+) is set at
+ * (chlorophyll's ring E) at the bottom, by the lower right corner; with none, the square stood with its acids, then its groups' weight,
+ * at the bottom (heme's two propionic acids hang down). A metal given as an ion of its own (chlorophyll's Mg2+, heme's Fe2+) is set at
  * the middle of the four N, and no bond is added to it. One bound to the N is there too, on its bonds (./metalInSquare).
  *
  * A corrole and a corrin (vitamin B12's ring), whose ring has fifteen atoms as two of the pyrroles are joined directly, are the same as
@@ -12,7 +12,7 @@
 import type { Point } from "./geometry";
 import { metal as anyMetal } from "../chem/perception/elements";
 import { canonicalText } from "../chem/perception/symmetry";
-import { perceive, type LayoutInput, type Molecule } from "./perceive";
+import { orderOf, perceive, type LayoutInput, type Molecule } from "./perceive";
 import * as ownMath from "../ownMath";
 
 /** The size of a tetrapyrrole's inner ring: four N, eight alpha carbons, four links; and of one with two of its pyrroles joined directly, three links. */
@@ -283,17 +283,25 @@ export function placesRound(mol: Molecule, found: Tetrapyrrole): Place[] {
 /** How much further along its group each atom is than the one before it, on the way from the ring: a zigzag's step. */
 const STEP_OUT = 0.87;
 
+/** An acid's carbon, or an ester's or an amide's: one C=O, and one O or N on a single bond. */
+const acidCarbon = (mol: Molecule, c: number): boolean =>
+  mol.el[c] === "C" &&
+  !mol.ringsOf[c].length &&
+  mol.neighbours[c].some((v) => mol.el[v] === "O" && orderOf(mol, c, v) === 2) &&
+  mol.neighbours[c].some((v) => ["O", "N"].includes(mol.el[v]) && orderOf(mol, c, v) === 1);
+
 /** Two sums over what hangs from a ring that differ by less are the same. */
 const AS_LOW = 1e-6;
 
 /**
- * The ways a square with no ring fused on at a link can stand as it lies, not turned over: four, the best first. `low` is how high all that
- * hangs from it and is in no ring lies, summed over its atoms, each as far out from its place as it is bonds from it: the lowest is
- * best (heme's two acids at the bottom). Then `reads`, what hangs at each place, read clockwise from the left one of the upper left pyrrole:
+ * The ways a square with no ring fused on at a link can stand as it lies, not turned over: four, the best first. `acids` is how high the
+ * acids on chains of carbon from it lie, an ester's or an amide's carbon as an acid's: the lowest is best, whatever else hangs from the ring
+ * (heme's two at the bottom, and so heme c's under its two cysteines, each on by an S, and heme a's under its long chain). Then `low`, the same of all
+ * that hangs from it and is in no ring, summed over its atoms, each as far out from its place as it is bonds from it. Then `reads`, what hangs at each place, read clockwise from the left one of the upper left pyrrole:
  * at the first place where two ways differ, the one with less there - so a porphyrin of nature has its pyrroles A, B, C and D in turn
  * clockwise, a methyl of A at the left, as it is numbered. All of it by the structure, not by how the groups happen to lie.
  */
-function standing(mol: Molecule, found: Tetrapyrrole, at: (a: number) => Point): { turn: number; low: number; reads: Reads[] }[] {
+function standing(mol: Molecule, found: Tetrapyrrole, at: (a: number) => Point): (Standing & { turn: number })[] {
   const { ns } = found;
   const middle = nsMiddle(ns, at);
   const angle = (p: Point) => ownMath.atan2(p.y, p.x);
@@ -309,9 +317,14 @@ function standing(mol: Molecule, found: Tetrapyrrole, at: (a: number) => Point):
     const out = angle(beside.reduce((s, q) => ({ x: s.x + p.x - q.x, y: s.y + p.y - q.y }), { x: 0, y: 0 }));
     const depth = new Map(roots.map((a) => [a, 1]));
     for (const [a, d] of depth) for (const b of mol.neighbours[a]) if (!own.has(b) && !depth.has(b)) depth.set(b, d + 1);
-    const chain = atoms.filter((a) => !mol.ringsOf[a].length).map((a) => depth.get(a)!);
+    const chain = atoms.filter((a) => !mol.ringsOf[a].length);
+    const byCarbon = new Set(roots.filter((a) => mol.el[a] === "C"));
+    for (const a of byCarbon) for (const b of mol.neighbours[a]) if (!own.has(b) && mol.el[b] === "C") byCarbon.add(b);
+    const high = (of: readonly number[], turn: number) => of.reduce((sum, a) => sum + ownMath.hypot(p.x, p.y) * ownMath.sin(angle(p) + turn) + STEP_OUT * depth.get(a)! * ownMath.sin(out + turn), 0);
+    const acids = chain.filter((a) => byCarbon.has(a) && acidCarbon(mol, a));
     return {
-      low: (turn: number) => chain.reduce((sum, d) => sum + ownMath.hypot(p.x, p.y) * ownMath.sin(angle(p) + turn) + STEP_OUT * d * ownMath.sin(out + turn), 0),
+      acids: (turn: number) => high(acids, turn),
+      low: (turn: number) => high(chain, turn),
       reads: { size: atoms.length, said: groupSaid(mol, atom, atoms) },
     };
   });
@@ -321,7 +334,8 @@ function standing(mol: Molecule, found: Tetrapyrrole, at: (a: number) => Point):
       const turn = ownMath.atan2(ownMath.sin(turned), ownMath.cos(turned));
       // (clockwise as it lies: along the ring from the pyrrole's first outer carbon, or back along it from its second)
       const read = seen.map((_, i) => seen[clockwise ? (3 * k + i) % 12 : (3 * k + 1 - i + 12) % 12].reads);
-      return { turn, low: seen.reduce((sum, place) => sum + place.low(turn), 0), reads: read };
+      const over = (what: "acids" | "low") => seen.reduce((sum, place) => sum + place[what](turn), 0);
+      return { turn, acids: over("acids"), low: over("low"), reads: read };
     })
     .sort(byStanding);
 }
@@ -329,8 +343,12 @@ function standing(mol: Molecule, found: Tetrapyrrole, at: (a: number) => Point):
 /** What hangs at a place, as two are told apart: how many atoms, and which group. */
 type Reads = { size: number; said: string };
 
+/** A way of standing, by what tells two apart (`standing`). */
+type Standing = { acids: number; low: number; reads: Reads[] };
+
 /** Two ways of standing (`standing`), the better first. */
-function byStanding(p: { low: number; reads: Reads[] }, q: { low: number; reads: Reads[] }): number {
+function byStanding(p: Standing, q: Standing): number {
+  if (Math.abs(p.acids - q.acids) > AS_LOW) return p.acids - q.acids;
   if (Math.abs(p.low - q.low) > AS_LOW) return p.low - q.low;
   const first = (differ: (a: Reads, b: Reads) => number) => p.reads.reduce((found, a, i) => found || differ(a, q.reads[i]), 0);
   const words = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

@@ -254,7 +254,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     const { text: typed, styles } = !keep && ed instanceof TableEditor ? ed.letGo() : ed;
     // (without the spaces hung at its lines' ends - nothing drawn moves - nor blank lines around it; the letters' marks with what is kept)
     // (a table's rows: those it had as it was opened stay, letters in them or none)
-    const words = grid ? keptTable(typed, styles, cellsOf(caption!.text).length) : keptWords(typed, styles);
+    const words = grid ? keptTable(typed, styles, cellsOf(caption!.text).length) : keptWords(typed, styles, align);
     const text = words.text;
     // (every letter set in one typeface of their own: the words' own instead, as one chosen for them all is - none, the drawing's)
     const one = oneFace(text, words.styles);
