@@ -56,18 +56,33 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
     await put({ sized: { src: "/files/whole.meno" } }, "position: fixed; z-index: 9; left: 20px; top: 20px; width: 700px; height: 400px");
     await shown("sized");
     const boxes: string[] = [];
-    // (each part by itself, where it stands: a molecule in 3D on the page is not drawn the same to the pixel twice)
+    // (each part by itself, where it stands: a molecule in 3D on the page is not drawn the same to the pixel twice; and as it is once at rest,
+    //  however slow the machine draws: nothing in it or around it moving, its letters there, and two pictures of it, frames drawn between, the same)
     const taken = async (part: string) => {
-      const clip = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.getElementById("sized").shadowRoot.querySelector("${part}").getBoundingClientRect())`);
-      boxes.push(JSON.stringify(clip));
-      return (await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } })).data;
+      type Look = { still: boolean; clip: { x: number; y: number; width: number; height: number } };
+      const look = async () => {
+        const { still, clip } = await page.evaluate<Look>(`new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go(((root) => {
+          const part = root.querySelector("${part}");
+          const { x, y, width, height } = part.getBoundingClientRect();
+          const moving = root.getAnimations().some((a) => a.playState !== "finished" && (part.contains(a.effect.target) || a.effect.target.contains(part)));
+          return { still: !moving && document.fonts.status === "loaded", clip: { x, y, width, height } };
+        })(document.getElementById("sized").shadowRoot)))))`);
+        return { still, box: JSON.stringify(clip), data: (await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } })).data };
+      };
+      let last = await look();
+      await until(`${part} at rest`, async () => {
+        const [before, now] = [last, await look()];
+        last = now;
+        return before.still && now.still && before.box === now.box && before.data === now.data;
+      });
+      boxes.push(last.box);
+      return last.data;
     };
     const column = await taken("aside[aria-label=Texts]");
     // (where it has room, and moves no view)
     await press(await at("sized", 40, 120), "right");
     await until("a menu", () => has("sized", `!!root.querySelector("[role=menuitem]")`));
     await mouse("mouseMoved", { x: 2, y: 2 });
-    await rest(1500);
     pictures.push([column, await taken("[role=menu]")]);
     places.push(boxes.join(" "));
   }
