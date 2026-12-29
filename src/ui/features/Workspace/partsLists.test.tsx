@@ -110,5 +110,5 @@ describe("with every part of the page given", () => {
 });
 
 describe("with the drawing alone", () => {
-  it.each(Object.entries(DRAWN))("%s", (_, of) => expect(of(["drawing"])).toMatchSnapshot());
+  it.each(Object.entries(DRAWN))("%s", (_, of) => expect(of("drawing")).toMatchSnapshot());
 });

@@ -478,8 +478,8 @@ table there.
 The app's page is made of parts, each with a name (`Workspace/pageParts.ts`
 `PARTS`): the drawing, molecules, pictures, files, texts, PDFs, slides, steps,
 calculations, results and conversations. A workspace is mounted with "all" - every
-part there is, now and later, as the app is - or with a list of names. The drawing
-is the page itself and always there. A part that is not there is not greyed: nothing
+part there is, now and later, as the app is - or with the names of some, as the
+element is with "drawing". The drawing is the page itself and always there. A part that is not there is not greyed: nothing
 of it is offered, and no key is taken for it.
 
 - **A part's record** says what it brings and what of the platform it cannot be

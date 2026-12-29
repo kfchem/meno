@@ -2,7 +2,7 @@
  * The parts of the app's page, by name (docs/ARCHITECTURE.md, *The parts of the page*), and which of them a workspace is mounted with:
  * said once, by Workspace's `parts`, to all that is drawn in it.
  *
- * "all", the default, is every part there is. ["drawing"] is the 2D page alone, for a page that is not Meno's. What is left out is not
+ * "all", the default, is every part there is. "drawing" is the 2D page alone, for a page that is not Meno's. What is left out is not
  * there: no button is greyed, no key is taken for it.
  *
  * What a list offers - a row of Quick Add, a row of a menu, a kind a paste puts down - says which part it is of, and the list is
@@ -37,8 +37,8 @@ export const PARTS = {
 
 export type PagePart = keyof typeof PARTS;
 
-/** What a workspace is mounted with: every part there is, now and later, or those named. The drawing is always there. */
-export type PageParts = "all" | readonly PagePart[];
+/** What a workspace is mounted with: every part there is, now and later, or the one or those named. The drawing is always there. */
+export type PageParts = "all" | PagePart | readonly PagePart[];
 
 export type PartsGiven = ReadonlySet<PagePart>;
 
@@ -49,8 +49,9 @@ export const EVERY_PART: PartsGiven = new Set(NAMES);
 
 /** Of `parts`, those that are there in the shell Meno runs in. */
 export function partsHere(parts: PageParts, shell: Pick<Platform, Ability> = platform()): PartsGiven {
+  const asked = (part: PagePart) => (typeof parts === "string" ? parts === "all" || parts === part : parts.includes(part));
   const has = (part: PagePart) => (PARTS[part].needs as readonly Ability[]).every((ability) => shell[ability] !== null);
-  return new Set(NAMES.filter((part) => part === "drawing" || ((parts === "all" || parts.includes(part)) && has(part))));
+  return new Set(NAMES.filter((part) => part === "drawing" || (asked(part) && has(part))));
 }
 
 /** An entry of a list the page offers. */

@@ -42,10 +42,6 @@ import { PAGE_ITSELF, pageHasKeys } from "../../ui/features/Workspace/utils/spac
 import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { pictureOf } from "./picture";
-import type { PageParts } from "../../ui/features/Workspace/pageParts";
-
-/** What of the app's page the element has: the drawing alone. */
-const DRAWING: PageParts = ["drawing"];
 
 /** What copies one only looked at, of this part's own modules: nothing is fetched again for it once this is there. */
 export { copied } from "./copying";
@@ -247,7 +243,7 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
     react.render(
       <PageContext.Provider value={page}>
         <HostGiven value={host}>
-          <Workspace tabId="structure" document={doc} active={on} parts={DRAWING} wholeDrawn={wholeDrawn} />
+          <Workspace tabId="structure" document={doc} active={on} parts="drawing" wholeDrawn={wholeDrawn} />
         </HostGiven>
       </PageContext.Provider>,
     );

@@ -4530,7 +4530,7 @@ export default function Workspace({
   document?: DocumentStore<WorkspaceDocument>;
   /** Names the canvas's tab after the file it is saved as. */
   nameTab?: (label: string) => void;
-  /** The parts of the app's page it has, by name: every one, or those named, as in a page that is not Meno's (./pageParts). Always the same list. */
+  /** The parts of the app's page it has, by name: every one, or the one or those named, as in a page that is not Meno's (./pageParts). A list always the same one. */
   parts?: PageParts;
   /** Told once each time it comes in front (`active`), after the first frame drawn whole, its letters too: what stood in its place may go. Always the same function. */
   wholeDrawn?: () => void;

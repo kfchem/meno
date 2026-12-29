@@ -374,7 +374,7 @@ describe("a paste on a page of drawings alone (./pageParts)", () => {
 
   it("takes the drawing out of a copy that holds more, and says that the rest was left out", async () => {
     await writeClipboard(record([carbon]));
-    const p = await pasted(null, [], undefined, ["drawing"]);
+    const p = await pasted(null, [], undefined, "drawing");
     expect(p.atoms).toHaveLength(1);
     expect(p.said).toEqual([ONLY_DRAWN_PASTED]);
   });
@@ -382,10 +382,10 @@ describe("a paste on a page of drawings alone (./pageParts)", () => {
   it("takes nothing of a copy that holds no drawing, nor a picture, and says so", async () => {
     asked.pictures = 0;
     await writeClipboard(record([]));
-    const p = await pasted(null, [], undefined, ["drawing"]);
+    const p = await pasted(null, [], undefined, "drawing");
     expect([p.atoms.length, p.said]).toEqual([0, [NOTHING_DRAWN_TO_PASTE]]);
     await writeClipboard([]);
-    const none = await pasted(null, [], undefined, ["drawing"]);
+    const none = await pasted(null, [], undefined, "drawing");
     expect([none.said, asked.pictures]).toEqual([[NOTHING_DRAWN_TO_PASTE], 0]);
   });
 });

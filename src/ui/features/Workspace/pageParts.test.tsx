@@ -48,7 +48,7 @@ function menu(parts: PageParts): string {
 }
 
 it("Quick Add on the drawing alone has all that draws, and no conversation, calculation or slide", () => {
-  const [all, drawing] = [quickAdd("all"), quickAdd(["drawing"])];
+  const [all, drawing] = [quickAdd("all"), quickAdd("drawing")];
   const left = ["Conversation", "Slide", "Print frame", "Column print frame", "Calculations"];
   expect(all).toEqual(expect.arrayContaining(left));
   expect(drawing).toEqual(all.filter((name) => !left.includes(name)));
@@ -56,18 +56,20 @@ it("Quick Add on the drawing alone has all that draws, and no conversation, calc
 
 it("the menu of the page with the drawing alone cleans up, and makes nothing in 3D", () => {
   expect(menu("all")).toContain("3D structure");
-  expect(menu(["drawing"])).toContain("Clean up these structures");
-  expect(menu(["drawing"])).not.toContain("3D structure");
+  expect(menu("drawing")).toContain("Clean up these structures");
+  expect(menu("drawing")).not.toContain("3D structure");
   // (nor writes a mapped reaction in 3D, its map shown and hidden all the same)
   expect(menu("all")).toContain("Export reaction in 3D");
-  expect(menu(["drawing"])).not.toContain("in 3D");
-  expect(menu(["drawing"])).toContain("Hide atom map");
+  expect(menu("drawing")).not.toContain("in 3D");
+  expect(menu("drawing")).toContain("Hide atom map");
 });
 
 it("every part is named once, with what it brings; all of them are given where the shell has everything, and the drawing always", () => {
   expect(Object.values(PARTS).every((p) => p.brings.endsWith("."))).toBe(true);
   expect(partsHere("all", EVERYTHING)).toEqual(EVERY_PART);
   expect([...partsHere([], EVERYTHING)]).toEqual(["drawing"]);
+  expect([...partsHere("drawing", EVERYTHING)]).toEqual(["drawing"]);
+  expect([...partsHere("slides", EVERYTHING)]).toEqual(["drawing", "slides"]);
   expect([...partsHere(["slides", "drawing"], EVERYTHING)]).toEqual(["drawing", "slides"]);
 });
 
