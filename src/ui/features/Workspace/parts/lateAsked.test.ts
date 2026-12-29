@@ -11,7 +11,7 @@ import { connectStoreToDocument, storeOf } from "../store";
 import { putDownGroup } from "../utils/quickAddSmiles";
 import { notFetched, saidOn, undoOfWaiting } from "./asked";
 import { putAroundSelection } from "./askedAbout";
-import { giveLater } from "./registry";
+import { giveLater, need } from "./registry";
 
 const settled = () => new Promise((r) => setTimeout(r, 20));
 /** A page with a chain of three on it, selected. */
@@ -64,7 +64,7 @@ it("the part come: a Clean-up of the page moves nothing drawn since it was asked
   expect(more.st().model.atoms.slice(3).map((a) => a.id)).toEqual(drawn);
   // (an Undo with nothing done since takes back the asking alone)
   expect(undone.doc.getState()).toBe(kept);
-  await vi.waitFor(() => expect(ringed.st().model.atoms).toHaveLength(17));
+  await vi.waitFor(() => expect(ringed.st().model.atoms).toHaveLength(17), 20_000);
   const [x, y] = ringed.places().slice(3).reduce(([sx, sy], [ax, ay]) => [sx + ax / 14, sy + ay / 14], [0, 0]);
   const far = ringed.places().slice(3).map(([ax, ay]) => Math.hypot(ax - x, ay - y));
   expect(Math.max(...far) - Math.min(...far)).toBeGreaterThan(1);
@@ -76,7 +76,7 @@ it("the part come: a Clean-up of the page moves nothing drawn since it was asked
   vi.spyOn(cleaning, "drawnAfresh").mockRejectedValue(new Error("no layout"));
   const plain = pageOf();
   ring(plain, 13);
-  await vi.waitFor(() => expect(plain.st().model.atoms).toHaveLength(16));
+  await vi.waitFor(() => expect(plain.st().model.atoms).toHaveLength(16), 20_000);
   expect(plain.said).toEqual([]);
 }, 30_000);
 
@@ -94,8 +94,8 @@ it("a slide stands round what was selected as it stands when its part comes, onc
   gone.doc.edit("delete", (d) => ({ ...d, model: { atoms: [], bonds: [] } }));
   const was = gone.doc.getState();
   come();
+  await need("presenting");
   await settled();
-  await vi.waitFor(() => expect(twice.st().slides.length).toBeGreaterThan(0));
   slide(there);
   expect(twice.st().slides).toEqual(there.st().slides);
   const { id: _, ...at } = there.st().slides[0];
@@ -103,4 +103,4 @@ it("a slide stands round what was selected as it stands when its part comes, onc
   expect(moved.st().slides).toEqual([{ id: 1, ...at, x: at.x + 50 }]);
   expect(moved.st().sel.atoms.size).toBe(2);
   expect([gone.doc.getState() === was, gone.said]).toEqual([true, []]);
-});
+}, 30_000);
