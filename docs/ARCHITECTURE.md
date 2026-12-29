@@ -536,7 +536,9 @@ src/
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
                           kindTold.ts: what a file is among kinds given, without those registered;
                           structures.ts: Meno's own reading of MOL, SD, RXN, XYZ and PDB files, run in
-                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); drawingGiven.ts: the
+                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); structures3d.ts: of files
+                          with places in 3D - PDB, XYZ, and a MOL or SD file's records in 3D (ctRecords.ts) - reaching
+                          no layout engine, SMILES reader or drawing's reader (structures3d.test.ts); drawingGiven.ts: the
                           fields a drawing a plugin's reader gives may hold, and its check; picturesGiven.ts: the
                           pictures handed over with it, gathered in parts and checked; writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
@@ -560,8 +562,6 @@ src/
   lib/calc/               readers of calculation output: the catalog, reading, promises, Meno's own reading
   lib/plugins/            plugins' manifests (data), read and checked; the plugins Meno knows of, found in their folders;
                           the roles and kinds of step Meno defines; each plugin's one worker (process.ts), its queue (queue.ts)
-  lib/guide/              Meno's first steps (steps.ts) and the one shown (guide.ts)
-  ui/guide/               the first steps, shown in Meno's own card beside the part each points at (GuideCard)
   lib/jobs.ts             jobs: programs run for a workflow's steps, apart from Meno (src-tauri/src/jobs.rs)
   lib/log.ts              the page's errors and warnings into Meno's log (see *Meno's log*)
   lib/chem/elements.ts    the one element table: symbol, number, name, colour, van der Waals and covalent radii, each column's source cited
@@ -1367,7 +1367,9 @@ What is left before the editor counts as finished, and in what order, is in
   rest, pictures - follows the camera's eye (`utils/page.ts#eyeOf`, none
   for an orthographic camera; `seenAt`), so a view that is to show depth
   can have a perspective camera instead (`PageCamera`, which keeps
-  `camera.zoom`'s meaning on the page). A point of the screen is taken to
+  `camera.zoom`'s meaning on the page). The zoom a box fits a room of the
+  screen at is `utils/page.ts#boxFitted`: the page's fit, and a molecule's
+  shown outside it (`components/Shown3D`). A point of the screen is taken to
   the page with `utils/page.ts#pageAt`, never by unprojecting alone. Page layers keep to the page (z within a few
   thousandths) and are ordered by drawing order. Each visual layer
   is its own component in `components/` (`Bonds2D`, `Atoms2D`, `Wedges2D`,
@@ -1589,6 +1591,19 @@ What is left before the editor counts as finished, and in what order, is in
     cards). `render3d` draws a picture's the same way, instanced, with
     every ball and stick casting, and a screen shade at full resolution
     per tile, each tile drawn with a margin as wide as the shade looks.
+  - Outside the page: `components/Shown3D` shows one molecule on a canvas of
+    its own, drawn by the page's own `Molecule3DView` and turned by a drag at
+    the style's speed, with its coasting. It is given all it shows - the
+    molecule, its style and look, how it is turned at first, its size, which
+    camera sees it - and asks no store for any of it. The camera is a
+    perspective one as far off as the molecule needs however it is turned
+    (`StyleEditor/framing`), or the page's orthographic one at the zoom that
+    fits it so (`utils/page.ts#boxFitted`). Settings' preview
+    (`StyleEditor/Preview3D`) is this with its sample, seen in perspective.
+    However many are shown, the pictures' one renderer draws them. What it
+    draws with still reaches the stores by itself: `KeyLight3D` the
+    settings, for a very large drawing's notice, and `Molecule3DView` the
+    workspace's, for whether a talk is given.
   - The pointer: hovered, its outline lights up faintly and the atom under
     the pointer swells on a spring. A drag on it - its atoms, bonds or
     within its rings - turns it, with inertia; on one selected, it moves
@@ -2076,6 +2091,10 @@ the kinds the plugins here or on offer online (their catalogue entries'
     the drawing, laid out, a reaction's arrow and "+" signs, and the
     molecules in 3D with their frames and energies - as `structures` in its
     answer. The page checks it (`checkedStructures`) as it would a plugin's.
+    What has places in 3D is read by `lib/io/structures3d.ts`, which can be
+    imported without the layout engine, the SMILES reader and the drawing's
+    readers: `readPdbStructures`, `readXyzStructures`, and `readCtRecords`,
+    a MOL or SD file's records, those drawn flat only named (`flatAt`).
   - The cube (`lib/calc/cube.ts`), from the layout Gaussian's documentation
     gives: a cube's molecule, in ångströms, and its grids as a list, each a
     promise, shown as it comes (a list's `shown`, opened by `shownLists` as

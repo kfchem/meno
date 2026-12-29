@@ -87,7 +87,6 @@
       "src/ui/features/Workspace/utils/glyphShapes.ts": 1,
       "src/ui/features/Workspace/utils/occlusionMaterial.ts": 1,
       "src/ui/features/Workspace/utils/ribbon.ts": 11,
-      "src/ui/guide/GuideCard.tsx": 1,
       "src/ui/layouts/ConfirmDiscard.tsx": 3,
       "src/ui/layouts/NameDialog.tsx": 1,
       "src/ui/layouts/TopBar.tsx": 3,

@@ -17,7 +17,7 @@ The drawing style and the 3D styles in Settings are the ones new workspaces star
 - *Read labels as they are meant* and *Write words on the page as they are meant*: labels and words typed in shorthand become what they mean.
 - *Colours*: the palette - *Meno*, *Okabe–Ito*, or a set of your own, made with *New set*.
 - *Say a workspace is large past*: the size at which Meno asks about a large workspace as it saves it.
-- *First steps*, with *Show*, which starts Meno's short tour of drawing; *A long press*, how long a press is held still before it selects a whole structure or begins a box on empty space: *Shorter*, *Normal* or *Longer*.
+- *A long press*, how long a press is held still before it selects a whole structure or begins a box on empty space: *Shorter*, *Normal* or *Longer*.
 - *Meno's log*, with *Open log folder*, and *Licences*.
 
 ## Drawing {#drawing}

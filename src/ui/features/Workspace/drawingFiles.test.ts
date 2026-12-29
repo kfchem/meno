@@ -27,7 +27,8 @@ import { writeMolfile } from "../../../lib/chem/molWriter";
 import { drawingSvg } from "./drawingLayout";
 import { recordText, readRecord } from "./utils/copyPaste";
 import { structureNoteSays, structureNotesOf } from "./utils/layoutNotes";
-import { arrowNow, captionNow, nearlyKey, nearlyOfThing, nearlyOff, nearlySaid, shapeNow } from "./utils/nearlyRead";
+import { nearlyOff } from "../../../lib/doc/nearly";
+import { arrowNow, captionNow, inkNow, nearlyKey, nearlyOfThing, nearlySaid, relationNow, shapeNow } from "./utils/nearlyRead";
 import { partTaken } from "./utils/partTaken";
 import { readWorkspace, workspaceText } from "./utils/workspace";
 
@@ -541,6 +542,68 @@ describe("what a reader drew nearly, on the thing it is of", () => {
     const odd = JSON.parse(recordText(copy)) as Drawn;
     (odd.bonds[0] as { nearly?: unknown }).nearly = [{ from: 3 }, null, "x"];
     expect(readRecord(JSON.stringify(odd))!.bonds[0]).not.toHaveProperty("nearly");
+  });
+
+  describe("an arrow tied for a curved one, and handwriting", () => {
+    const CURVED = "From one.doodle: 1 curved arrow as an electron-pushing arrow tied to what lies under its ends.";
+    const WRITTEN = "From one.doodle: 1 odd line as a plain one.";
+    const open = async () => {
+      const inks = [{ id: 1, pen: "pen", width: 0, strokes: [{ points: [4, 4, 0.5, 5, 5, 0.5, 6, 4, 0.5] }] }];
+      answer = { drawing: drawing({ inks, relations: [], curvedArrows: [{ id: 1, from: { x: 0.9, y: 0 }, to: { x: 2.7, y: -1.56 }, through: { x: 2.4, y: 0.4 } }] }), notCarried: [near("odd line", { inks: [1] })] };
+      const e = editor();
+      putOpened(e.store, await recordOf(), { x: 0, y: 0 }, true);
+      const says = () => [e.st().relations.map((r) => nearlyOfThing(r.nearly, () => relationNow(r))), e.st().inks.map((k) => nearlyOfThing(k.nearly, () => inkNow(k)))];
+      return { ...e, says };
+    };
+
+    it("each says it, and the corner both", async () => {
+      const { says, st } = await open();
+      expect(says()).toEqual([[[CURVED]], [[WRITTEN]]]);
+      expect(st().relations[0]).toMatchObject({ kind: "electrons", ends: [{ bond: st().model.bonds[0].id }, { atom: st().model.atoms[3].id }] });
+      expect(notices()).toEqual([{ title: "Part of the file drawn otherwise", text: "Drawn as the nearest there is: 1 odd line as a plain one and 1 curved arrow as an electron-pushing arrow tied to what lies under its ends. The rest of one.doodle opened." }]);
+    });
+
+    it("goes as the thing is changed, not as it is moved, bent or coloured, and an undo brings it back", async () => {
+      const { says, st, doc } = await open();
+      const [push, ink] = [st().relations[0].id, st().inks[0].id];
+      st().updatePush(push, { bend: { along: 0.5, out: -0.4 } });
+      doc.edit("colour", (d) => ({ ...d, relations: d.relations!.map((r) => ({ ...r, color: "#00ff00" })), inks: d.inks!.map((k) => ({ ...k, color: "#00ff00", strokes: k.strokes.map((s) => ({ ...s, points: s.points.map((p) => p / 2) })) })) }));
+      expect(says()).toEqual([[[CURVED]], [[WRITTEN]]]);
+      // (its head made half; put on another atom, though as much an atom; written on)
+      st().updatePush(push, { half: true });
+      expect(says()).toEqual([[[]], [[WRITTEN]]]);
+      doc.undo();
+      st().updatePush(push, { to: { atom: st().model.atoms[4].id } });
+      expect(says()).toEqual([[[]], [[WRITTEN]]]);
+      doc.undo();
+      doc.edit("write", (d) => ({ ...d, inks: d.inks!.map((k) => (k.id === ink ? { ...k, strokes: [...k.strokes, { points: [0, 0, 1] }] } : k)) }));
+      expect(says()).toEqual([[[CURVED]], [[]]]);
+      doc.undo();
+      expect(says()).toEqual([[[CURVED]], [[WRITTEN]]]);
+    });
+
+    it("said to have been checked, it goes in one step, and an undo brings it back", async () => {
+      const { st, doc } = await open();
+      for (const at of [{ kind: "push", id: st().relations[0].id }, { kind: "ink", id: st().inks[0].id }] as const) {
+        const depth = doc.history().undoDepth;
+        expect(nearlySaid(st(), at)).toBe(true);
+        st().setNearlyChecked(at);
+        expect([nearlySaid(st(), at), doc.history().undoDepth]).toEqual([false, depth + 1]);
+        doc.undo();
+        expect(nearlySaid(st(), at)).toBe(true);
+      }
+    });
+
+    it("is saved with the page and opened with it, and goes with a copy", async () => {
+      const { st, store, says } = await open();
+      const kept = (d: Pick<Drawn, "relations" | "inks">) => [d.relations!.map((r) => nearlyOfThing(r.nearly, () => relationNow(r))), d.inks!.map((k) => nearlyOfThing(k.nearly, () => inkNow(k)))];
+      expect(kept(readWorkspace(workspaceText(st()))!.drawn)).toEqual([[[CURVED]], [[WRITTEN]]]);
+      st().selectAll();
+      const copy = readRecord(recordText(partTaken(st())!.part))!;
+      expect(kept(copy)).toEqual([[[CURVED]], [[WRITTEN]]]);
+      store.getState().pasteModel(copy);
+      expect(says()).toEqual([[[CURVED], [CURVED]], [[WRITTEN], [WRITTEN]]]);
+    });
   });
 
   it("no picture and no structure file holds anything of it", async () => {

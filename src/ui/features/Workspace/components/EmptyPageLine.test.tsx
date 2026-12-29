@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import EmptyPageLine, { EMPTY_PAGE_LINE, EMPTY_PAGE_LINES } from "./EmptyPageLine";
 import { comeInFor, EMPTY_PAGE_MARK, emptyPageMarkMotion, markUnderPointer, pointerInsideMark, pointerRippleMotion } from "../utils/emptyPage";
 
-// The empty page's mark and its two lines (docs/WORKSPACE.md, *First steps*). Vitest runs in Node, with no page to mount on: the mark is
+// The empty page's mark and its two lines (docs/WORKSPACE.md, *An empty page*). Vitest runs in Node, with no page to mount on: the mark is
 // drawn by the server's renderer, and what it is told to do is read from the elements it is made of.
 
 const system = vi.hoisted(() => ({ lessMotion: false }));

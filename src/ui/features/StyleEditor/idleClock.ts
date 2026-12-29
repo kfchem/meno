@@ -1,5 +1,5 @@
 /**
- * The clock a style card's samples take their own turn by (Preview3D): one for every sample turning on its own, so each
+ * The clock a style card's samples take their own turn by (Workspace/components/Shown3D): one for every sample turning on its own, so each
  * steps in the same moment and all are drawn in one frame. It goes by the screen's frames and steps on whole ones -
  * every other frame at 60 Hz, every fourth at 120 - so its steps are evenly spaced; a timer's would fall on frames
  * unevenly, two in one and none in the next.

@@ -12,6 +12,7 @@
  * Pure: no DOM, no Tauri, no network.
  */
 import { levelOf, type Levelled } from "../doc/level";
+import { nearlyKept, type NearlyRead } from "../doc/nearly";
 import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_LEAST, ORBITAL_MOST, pointed, turnWithin, type OrbitalForm } from "./orbitals";
 import type { PushBend } from "./pushArrow";
 import { endsSettled, refAtoms, refOfData, refsCopied, sameRef, type Ref, type RefPage } from "./reference";
@@ -56,9 +57,10 @@ export type RelationShape = {
  * A relation on the page: its id among the page's relations, its kind, its ends - an electron-pushing arrow's two, where it leaves and
  * where it goes; an orbital's one, what it is on - what the chemist chose of its shape, and the colour it is drawn in where it is given
  * one (#rrggbb; else the bonds' ink) - an orbital's, what its filled phase is filled with (else a grey), its lines the bonds' ink.
- * An orbital on nothing, free on the page, has no end, and its middle's place on the page (`at`); no other relation has a place.
+ * An orbital on nothing, free on the page, has no end, and its middle's place on the page (`at`); no other relation has a place. An
+ * arrow Meno tied for one a file draws keeps what of the file it is near to (`nearly`), said by its mark till it is changed.
  */
-export type Relation = Levelled & { id: number; kind: RelationKind; ends: readonly Ref[]; at?: { x: number; y: number }; shape?: RelationShape; color?: string };
+export type Relation = Levelled & { id: number; kind: RelationKind; ends: readonly Ref[]; at?: { x: number; y: number }; shape?: RelationShape; color?: string; nearly?: NearlyRead[] };
 
 /** An orbital free on the page: on no atom and no bond, at a place of its own. */
 export type FreeOrbital = Relation & { at: { x: number; y: number } };
@@ -150,7 +152,7 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
  */
 export function relationRead(v: unknown): Relation | null {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
-  const r = v as { id?: unknown; kind?: unknown; ends?: unknown; at?: { x?: unknown; y?: unknown } | null; shape?: unknown; color?: unknown; level?: unknown };
+  const r = v as { id?: unknown; kind?: unknown; ends?: unknown; at?: { x?: unknown; y?: unknown } | null; shape?: unknown; color?: unknown; level?: unknown; nearly?: unknown };
   // (its id any number: a page numbers what it opens or takes in again, from its own counter)
   if (!isNum(r.id) || (r.kind !== "electrons" && r.kind !== "link" && r.kind !== "orbital") || !Array.isArray(r.ends)) return null;
   const ends = r.ends.map(refOfData);
@@ -201,7 +203,7 @@ export function relationRead(v: unknown): Relation | null {
   }
   // (a level of its own, 0 among them: with none, it lies on its structure's - utils/pageOrder)
   const ownLevel = isNum(r.level) && levelOf(r) === r.level;
-  return { id: r.id, kind: r.kind, ends: ends as Ref[], ...(free ? { at } : {}), ...(Object.keys(shape).length ? { shape } : {}), ...(isColour(r.color) ? { color: r.color } : {}), ...(ownLevel ? { level: levelOf(r) } : {}) };
+  return { id: r.id, kind: r.kind, ends: ends as Ref[], ...(free ? { at } : {}), ...(Object.keys(shape).length ? { shape } : {}), ...(isColour(r.color) ? { color: r.color } : {}), ...(ownLevel ? { level: levelOf(r) } : {}), ...(r.kind === "orbital" ? {} : nearlyKept(r.nearly)) };
 }
 
 const kindsKept: Record<RelationKind, WeakMap<readonly Relation[], readonly Relation[]>> = { electrons: new WeakMap(), link: new WeakMap(), orbital: new WeakMap() };

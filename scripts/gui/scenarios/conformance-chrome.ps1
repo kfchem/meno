@@ -9,8 +9,7 @@
 # them, in the first part's home - which the system may not let come to the
 # front. What each must show:
 #
-# - "first-start": the page alone - no guide opens of itself (Getting
-#   started's is shown only when asked, from Settings, Plugins).
+# - "first-start": the page alone - nothing opens of itself.
 # - "not-asked": still the page alone, a while later: the question about
 #   keeping Meno up to date waits for the user's first action.
 # - "update-asked": Settings opened - a first action - and the question,

@@ -14,7 +14,10 @@ import { arrowsOf } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { handleTakes } from "../utils/pushHandle";
-import { carriedShapes, carriedTo, endPlaces, laidKey, pushShapes, pushTargetAt } from "../utils/pushes";
+import { pushTargetAt, sideOf } from "../../../../lib/chem/relationEnds";
+import { nearlyOfThing, relationNow } from "../utils/nearlyRead";
+import { NearlyMarks, type Said } from "./NearlyNotes2D";
+import { carriedShapes, carriedTo, endPlaces, laidKey, pushShapes } from "../utils/pushes";
 import { drawnHydrogenEnds, linkMiddle, linkShapes, linkTargetAt, linkWords, type LinkLaidOut } from "../utils/links";
 import { useHydrogensSaid } from "../chem/useHydrogensSaid";
 import PageTip from "./PageTip";
@@ -37,6 +40,7 @@ import { useHost } from "../../../../lib/page/host";
 
 type P = { x: number; y: number };
 const NONE_LAID: readonly Laid[] = [];
+const NONE_SAID: readonly Said[] = [];
 /** An arrow as it is laid: an electron-pushing arrow, or an arrow between atoms. */
 type Laid = ReturnType<typeof pushShapes>[number] | LinkLaidOut;
 /** An arrow's handles: at its tail, its middle and its head. */
@@ -200,6 +204,16 @@ export default function PushArrows2D() {
   shownLast.current = shown.now;
   // (as they are drawn, for a box or a lasso to take: utils/pushesShown)
   useEffect(() => showPushes(store, shown.now.map((x) => ({ id: x.push.id, shape: x.shape }))), [store, shown]);
+  // (those tied for a file's curved arrows, near to what it has: their mark at the top right of the curve - NearlyNotes2D)
+  const near = useMemo((): readonly Said[] => {
+    if (!shown.now.some((x) => x.push.nearly)) return NONE_SAID;
+    return shown.now.flatMap(({ push, shape }): Said[] => {
+      const notes = nearlyOfThing(push.nearly, () => relationNow(push));
+      if (!notes.length) return [];
+      const along = Array.from({ length: 17 }, (_, i) => pointAt(shape, i / 16));
+      return [{ kind: "push", id: push.id, at: [Math.max(...along.map((p) => p.x)), Math.max(...along.map((p) => p.y)), 0], notes }];
+    });
+  }, [shown]);
   // (one mesh for each colour they are drawn in: the bonds' ink, unless an arrow is given its own - an arrow between atoms, the
   // style's for them where it sets one - and, settling, one for those fading out and one for those coming in, each as opaque as
   // it has come)
@@ -286,7 +300,7 @@ export default function PushArrows2D() {
         const p = toWorld(mv.clientX, mv.clientY);
         // (an arrow between atoms: on the side of the line between its ends the pointer is on - where an arc can stand there)
         if (link) {
-          const side: 1 | -1 = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) >= 0 ? 1 : -1;
+          const side = sideOf(a, b, p);
           const on = store.getState().relations.find((r) => r.id === id);
           if (on && on.shape?.side !== side && sideStands(on, side)) store.getState().updateLink(id, { side }, gesture);
         } else store.getState().updatePush(id, { bend: bendThrough(a, b, p) }, gesture);
@@ -509,6 +523,7 @@ export default function PushArrows2D() {
           }}
         />
       ))}
+      <NearlyMarks said={near} />
     </group>
   );
 }

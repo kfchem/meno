@@ -1,5 +1,5 @@
 /**
- * The presses a style's sample took to turn it (Preview3D `turnOn`
+ * The presses a style's sample took to turn it (Workspace/components/Shown3D `turnOn`
  * "molecule"): one on its molecule's atoms or bonds. What holds the sample
  * - a style's card, moved by a drag - leaves those to it, and takes the
  * rest.

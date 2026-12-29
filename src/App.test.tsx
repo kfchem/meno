@@ -103,7 +103,6 @@ vi.mock("./ui/network/NetworkToasts", () => ({ default: (p: { front?: string | n
 vi.mock("./ui/network/ConsentDialog", none);
 vi.mock("./ui/network/FirstSetUpCard", none);
 vi.mock("./ui/network/UpdateNotice", none);
-vi.mock("./ui/guide/GuideCard", none);
 vi.mock("./ui/features/TextEditor/TextMenuHost", none);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

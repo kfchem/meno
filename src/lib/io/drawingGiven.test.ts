@@ -130,14 +130,15 @@ describe("a drawing a reader gives, held to its fields", () => {
   it("is made anew of what was given: nothing dropped where every field reads", () => {
     const d = plain();
     const got = read(d);
-    expect(got).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [], starts: [] });
+    expect(got).toEqual({ record: d, dropped: NOTHING, nearly: [], curves: [], chosen: [], starts: [] });
     expect(got.record.atoms[0]).not.toBe(d.atoms[0]);
   });
 
   it("has a row here for every field of the table", () => {
     const may = (s: Spec): string[] => (s.is === "by" ? Object.values(s.of).flatMap(may) : Object.keys((s as Fields).may ?? {}));
     for (const [name, spec] of Object.entries(DRAWING_FIELDS)) {
-      if (spec.is === "rings" || name === "pluses") continue;
+      // (curved arrows, which the record never holds: ./curvesTied.test)
+      if (spec.is === "rings" || name === "pluses" || name === "curvedArrows") continue;
       // (an orbital's place: with the orbitals, below)
       // (where words are, by their middle or their start: below)
       // (the hydrogens stated: ./drawingSettled.test - what is kept of them is the atom's valence, where Meno counts otherwise)
@@ -200,7 +201,7 @@ describe("a drawing a reader gives, held to its fields", () => {
       aromaticRings: { "1-2-3": true },
       ringFills: { "1-2-3": "#ffeeaa" },
     };
-    expect(read(d)).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [], starts: [] });
+    expect(read(d)).toEqual({ record: d, dropped: NOTHING, nearly: [], curves: [], chosen: [], starts: [] });
     const wrong = read({ ...plain(), aromaticRings: { "3-2-1": true, "1-2-4": true, "1-2-99": true, "1-2": true }, ringFills: { "1-2-3": "yellow" } });
     expect(wrong.record).not.toHaveProperty("aromaticRings");
     expect(wrong.record).not.toHaveProperty("ringFills");
