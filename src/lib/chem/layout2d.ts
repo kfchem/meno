@@ -29,6 +29,7 @@ import { chargedBrackets } from "./formula";
 import { lentMore } from "./perception/hydrogens";
 import { plainPairs } from "./perception/plainPair";
 import { readUnits } from "./abbreviations";
+import { raisedRuns, rNumbersIn } from "./rNumbers";
 import { factsOf } from "./perception/facts";
 import { runsOf } from "./perception/stereo/runs";
 import { groupsAlike, identity, type IdentityInput } from "./identity";
@@ -2781,6 +2782,30 @@ export function labelSidesFree(
   return out;
 }
 
+/** A label's runs, and which of them is where (`specialLabel`). */
+type SpecialLabel = { runs: TextRun[]; anchor: number; chargeAt?: number; own?: [number, number] };
+
+/**
+ * An atom's label as `specialLabel` sets it, each number of an R atom behind it raised with its R (./rNumbers): R(2) of R2N one unit,
+ * whichever way the label is turned, and never two R's. Such a label Meno does not read is turned round by what is behind it, NR2 as R(2)N,
+ * where it begins with the one atom it is bonded by and does not end with one alike. `text`: the label as its charge is read from it.
+ */
+function groupLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[]): (SpecialLabel & { text: string }) | null {
+  const r = rNumbersIn(a.el, a.abbrev);
+  if (!r) {
+    const set = specialLabel(a, fromRight, orders, held);
+    return set && { ...set, text: a.el };
+  }
+  const { atoms, attach } = a.abbrev!;
+  const by = attach.length && attach.every((k) => k === attach[0]) ? atoms[attach[0]]?.el : undefined;
+  const units = labelUnits(chargeWritten(r.el)?.body ?? r.el);
+  const fromFirst = !!by && units[0] === by && units[units.length - 1].replace(/\d+$/, "") !== by;
+  const set = specialLabel({ ...a, el: r.el }, fromRight, orders, held, fromFirst);
+  if (!set) return null;
+  const { runs, at } = raisedRuns(set.runs, r.numbers);
+  return { runs, anchor: at(set.anchor), ...(set.chargeAt != null ? { chargeAt: at(set.chargeAt) } : {}), ...(set.own ? { own: [at(set.own[0]), at(set.own[1])] } : {}), text: r.el };
+}
+
 /**
  * How an atom that is not an element is labelled, or nothing for one that
  * is: an Rgroup R with its numbers set superscript (IUPAC GR-9.1: R¹, not
@@ -2790,9 +2815,10 @@ export function labelSidesFree(
  * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom; `chargeAt`,
  * before which of the runs a charge set at the atom goes, where not after them all: at its acid, 0, before all else of the label; at its onium.
  * `held` sets what its parentheses hold. `own`, of ions side by side, the runs from and to which the one at the bond has: its sign alone
- * may stand beside the label.
+ * may stand beside the label. `fromFirst`: a label Meno does not read is known to be written from the atom at its bond, and is turned round as
+ * one it reads is.
  */
-function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[]): { runs: TextRun[]; anchor: number; chargeAt?: number; own?: [number, number] } | null {
+function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[], fromFirst = false): SpecialLabel | null {
   if (a.el === "R#" || (a.rgroups?.length && !ELEMENT_SYMBOLS.has(a.el))) {
     const n = a.rgroups?.join(",") ?? "";
     return { runs: n ? [{ text: "R" }, { text: n, sup: true, part: true }] : [{ text: "R" }], anchor: 0 };
@@ -2841,7 +2867,7 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: 
   // (words Meno does not read - CH2CH2, xyz - are drawn in the order typed, never turned round: one piece, its last letter on the
   // atom where its bond comes in from the right, its counts as they were typed - asked only where a label would be turned round. One
   // that reads on its bonds though it is no name - CO2Ag, PPh3Br, SiMe2 between two - is turned as a name is: the C, the P at the bond)
-  const turned = fromRight && !ringFirst && ((!readsAsNothing(a.el) && !abbreviationOf(a.el)?.ions) || readsFromFirst(a.el, orders, a.charge));
+  const turned = fromRight && !ringFirst && (fromFirst || (!readsAsNothing(a.el) && !abbreviationOf(a.el)?.ions) || readsFromFirst(a.el, orders, a.charge));
   // (a label read as an atom with its H and groups is drawn in the units it is read in, the atom on the bond however typed: PtBu3,
   //  the phosphine, tBu3P at a left end; Ph3P as typed there, PPh3 at a right end)
   const el = a.el.slice(0, a.el.length - signs.length);
@@ -3532,12 +3558,12 @@ export function buildTextLabels(
     const circles = opts.circleCharges !== false;
     const centreSymbol =
       (straightLeft.has(i) && straightRight.has(i)) || linesRight.has(i) ? { centreSymbol: true } : {};
-    const special = specialLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0), circles ? circledRuns : labelRuns);
+    const special = groupLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0), circles ? circledRuns : labelRuns);
     if (special) {
       // (a charge of one written in the label - NMe3+, BF4- - is drawn as one set at its atom: in its circle, or plain where the style has none,
       //  and beside the label where a bond runs through it or a hand put it. Any other raised with it - SO42-'s, the chloride's of NMe3+ Cl- -
       //  is of the label's letters: a bond stops short of it, and no hand moves it)
-      const circled = chargeCircled(special.runs, a.el);
+      const circled = chargeCircled(special.runs, special.text);
       const ofAtom = (k: number) => circled[k] !== special.runs[k] && (!special.own || (k >= special.own[0] && k < special.own[1]));
       const written = (circles ? circled : special.runs).map((r, k) => ((r.sup || r.mark) && !r.part && !ofAtom(k) ? { ...r, part: true } : r));
       const own = written.filter((_, k) => ofAtom(k));

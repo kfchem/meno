@@ -676,7 +676,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const now = writeClock.now();
     const map = writes.current;
     const set = labelSetOf(opts);
-    const letters = (text: string) => writtenLetters(text, opts.fontPx, set).items;
+    const letters = (text: string, on: number) => writtenLetters(text, opts.fontPx, set, drawnAtoms.find((a) => a.id === on)).items;
     const editing = labelEdit.active && labelEdit.atomId != null && labelEdit.n != null ? labelEdit.atomId : null;
     // (begun on the selection's atoms: each it is written on makes room for it, as the one with the caret does)
     const editingIds = editing != null ? [editing, ...(labelEdit.atoms ?? []).filter((x) => x !== editing)] : [];
@@ -693,10 +693,10 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
           const items = last.layout.texts.filter((t) => (t.beside ? t.markOf : t.atom) === at).map((t) => ({ ...t, x: t.x - a.x, y: t.y - a.y }));
           if (items.length) was = { n: nextWriteStep(), items, since: Number.NEGATIVE_INFINITY, hidden: false };
         }
-        map.set(editing, { n: labelEdit.n!, step: { n: nextWriteStep(), text, items: letters(text), since: now, was, hidden: true } });
+        map.set(editing, { n: labelEdit.n!, step: { n: nextWriteStep(), text, items: letters(text, editing), since: now, was, hidden: true } });
       } else if (entry.step.text !== text) {
         // (a letter more, or fewer: on from where it was)
-        map.set(editing, { n: entry.n, step: { n: nextWriteStep(), text, items: letters(text), since: now, was: entry.step, hidden: true } });
+        map.set(editing, { n: entry.n, step: { n: nextWriteStep(), text, items: letters(text, editing), since: now, was: entry.step, hidden: true } });
       }
     }
     for (const [id, entry] of map) {

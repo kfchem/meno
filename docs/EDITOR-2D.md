@@ -3883,6 +3883,14 @@ All hover-based, as above.
   so that an input method's candidates show there - an input method's
   full-width letters are taken as the ordinary ones once it gives them; Cut,
   Copy, Paste and Select All work on its letters as on words.
+  - **A label with an R atom behind it** - R²N, an N with the substituent R²,
+    from a reader or a file (docs/CTFILE.md, the table of what is drawn) - is
+    typed R2N, and says so when it is opened to be edited, its 2 raised while
+    its letters are those. Closed as it was, or typed again, it is kept with
+    what is behind it (`labelKeptOver`, utils/labelTyping): nothing is
+    written, no step. Any other letters are a label of their own, as over any
+    label: R2NH is an N with two R's. With no such atom behind it, R2N is
+    two R's too.
   - **A letter typed goes to the atom under the pointer when it is not
     among those selected, and to a whole structure's atom alone; several
     atoms picked take it together** (the maintainer, 2026-12-02; until then
