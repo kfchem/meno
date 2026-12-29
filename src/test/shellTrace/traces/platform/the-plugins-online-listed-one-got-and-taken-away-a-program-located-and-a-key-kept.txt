@@ -1,3 +1,24 @@
+catalogue_get {"fetch":false}
+catalogue_get {"fetch":false}
 net_grant {"purpose":"plugin-catalogue"}
+catalogue_get {"fetch":true}
+plugin_stage {"id":"manyread","version":"0.3.0"}
+plugin_commit {"stage":"/stage/0.3.0"}
+plugins_installed {}
+plugin_stage {"id":"manyread","version":"9.9.9"}
+plugin_discard {"stage":"/stage/9.9.9"}
+plugin_files_remove {"id":"manyread"}
+plugins_installed {}
+plugins_set_up_before {}
 write_app_file {"bytes":66,"text":"{\n  \"format\": 1,\n  \"plugins\": {\n    \"usedBeforeAsked\": true\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
+plugins_set_up_before {}
+program_where {"plugin":"quanta","name":"quanta","located":null}
+program_where {"plugin":"quanta","name":"gone","located":null}
+program_where {"plugin":"quanta","name":"quanta","located":null}
+program_where {"plugin":"quanta","name":"quanta","located":"/other/quanta","exact":true}
 write_app_file {"bytes":130,"text":"{\n  \"format\": 1,\n  \"plugins\": {\n    \"programs\": {\n      \"quanta:quanta\": \"/other/quanta\"\n    },\n    \"usedBeforeAsked\": true\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
+program_where {"plugin":"quanta","name":"quanta","located":"/other/quanta"}
+model_key_set {"plugin":"talker","key":"made up"}
+model_key_held {"plugin":"talker"}
+model_key_forget {"plugin":"talker"}
+model_key_held {"plugin":"nowhere"}

@@ -43,6 +43,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
+(await import("../test/appsPlugins")).appsPlugins();
 const { ensurePyEnv, packagesToFetch, pyEnvReady, SetUpStopped, stopSetUp, useDownloads, useFetched } = await import("./pyEnv");
 const { useNetwork } = await import("./net/network");
 const { PLUGINS } = await import("./calc/catalog");

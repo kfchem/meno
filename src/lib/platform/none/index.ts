@@ -27,7 +27,7 @@ export const none: Platform = {
   // (lib/log)
   log: NOT_YET,
   // (lib/plugins, lib/pyEnv)
-  plugins: NOT_YET,
+  plugins: null,
   // (lib/jobs, lib/runners)
   jobs: null,
   // (conversation/outside)

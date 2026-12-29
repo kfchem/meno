@@ -5,7 +5,8 @@
  *
  * A part is null where the shell has no such thing, and one ability of a
  * part a method that is not there; what is not there is not offered: no
- * entry drawn for it, never one that fails when pressed. Every method
+ * entry drawn for it, never one that fails when pressed. One plain value is
+ * known at once, `plugins.computer`, and never changes; every method
  * answers by a promise, or is told a listener and gives its end; what goes
  * in and comes out is plain data - text, numbers, lists, records, bytes -
  * and nothing is known by being the same object (src/test/plainOnly holds a
@@ -23,6 +24,8 @@ import type { OfficeStructure } from "../ole";
 import type { Back } from "../pageBack";
 import type { NetConnection, NetTask } from "../net/network";
 import type { MakePlan } from "../pdf/make";
+import type { InstalledPlugin } from "../plugins/known";
+import type { FilesState, PyEnvInfo } from "../pyEnv";
 import type { Printing } from "../pdf/print";
 import type { HeldPdf, PdfLink } from "../pdf/reader";
 
@@ -341,6 +344,76 @@ export type Jobs = {
 /** Null where no program can be run. */
 export type JobsPart = Jobs | null;
 
+// ---- Plugins: their files, their environments, their workers, and the programs they run (lib/plugins, lib/pyEnv)
+
+/** What plugins' files are built for: the system, and the processor, as the shell names them. */
+export type Computer = { system: string; processor: string };
+/** A line a worker wrote, and whose. */
+export type WorkerLine = { id: string; line: string };
+
+/** What a plugin is, what may be fetched for it, and when its worker runs is lib/plugins' and lib/pyEnv's. `at`: a file's place in Meno's own folder of plugins and their environments. */
+export type Plugins = {
+  /** This computer; null where it is not known. No call: it is asked as a list is drawn, and never changes while Meno runs. */
+  readonly computer: Computer | null;
+  /** Those in place, each its manifest as written. */
+  inPlace(): Promise<InstalledPlugin[]>;
+  /** Those whose environments were set up here before, by id. */
+  setUpBefore(): Promise<string[]>;
+  /** The list of those online, fetched now, or the one kept; null where there is none. */
+  listed(fetch: boolean): Promise<{ catalogue: unknown; fetchedAt?: string; kept?: string } | null>;
+  /** One's files fetched and checked, apart from those in use; then taken into use, or thrown away. */
+  stage(id: string, version: string): Promise<{ stage: string; manifest: string }>;
+  commit(stage: string): Promise<void>;
+  discard(stage: string): Promise<void>;
+  removeFiles(id: string): Promise<void>;
+  /** Where the files it downloads stand, each read `through`, or only looked for. */
+  filesOf(plugin: string, through: boolean): Promise<FilesState>;
+  /** The same, those missing fetched first, from `hosts` alone. */
+  fetchFiles(plugin: string, hosts: readonly string[]): Promise<FilesState>;
+  /** Told how far they have come, from when this is answered until what it gives is called; as is every listener here. */
+  onFiles(heard: (come: { plugin: string; done: number; total: number }) => void): Promise<() => void>;
+  isThere(at: string): Promise<boolean>;
+  text(at: string): Promise<string>;
+  makeFolder(at: string): Promise<void>;
+  /** `text` kept at `at`, whole or not at all. */
+  keep(at: string, text: string): Promise<void>;
+  /** Where it is, as a program is told. */
+  pathOf(at: string): Promise<string>;
+  /** Where an environment's Python is, or will be. */
+  pythonOf(env: PyEnvInfo): Promise<string>;
+  /** An environment made, what it needs fetched from `hosts` alone. */
+  setUp(env: PyEnvInfo, hosts: readonly string[]): Promise<void>;
+  /** One made of what is on this computer alone: whether it was. */
+  setUpFromHere(env: PyEnvInfo): Promise<boolean>;
+  /** What is being set up for `purpose` ended. */
+  stopSetUp(purpose: string): Promise<void>;
+  removeEnv(env: PyEnvInfo): Promise<void>;
+  /** A worker started: its id. */
+  start(entry: string, args: readonly string[]): Promise<string>;
+  /** Told each line any worker answers, each it complains with, and each that is gone, by its id. */
+  onSaid(heard: (said: WorkerLine) => void): Promise<() => void>;
+  onComplaint(heard: (said: WorkerLine) => void): Promise<() => void>;
+  onGone(heard: (id: string) => void): Promise<() => void>;
+  /** Text handed to one. */
+  hand(id: string, data: string): Promise<void>;
+  /** A request to converse, the person's key added to it on its way. */
+  converse(id: string, request: string): Promise<void>;
+  /** One stopped; `takenBack`: because the person took back what it was on. */
+  kill(id: string, takenBack: boolean): Promise<void>;
+  /** The computer kept awake for a worker at work, or let go. */
+  keepAwake(held: boolean): Promise<void>;
+  /** Where a program installed separately is: where `located`, and there alone where `exact`, else where the system finds it. */
+  programWhere(program: { plugin: string; name: string; located: string | null; exact?: true }): Promise<unknown>;
+  /** A program's file, asked of the person; null where they chose none. */
+  askProgram(title: string): Promise<string | null>;
+  /** Whether a model plugin's key is kept; one kept; forgotten. It is never given back. */
+  keyHeld(plugin: string): Promise<boolean>;
+  keepKey(plugin: string, key: string): Promise<void>;
+  forgetKey(plugin: string): Promise<void>;
+};
+/** Null where no plugin can be added. */
+export type PluginsPart = Plugins | null;
+
 // ---- Meno's log
 
 export type Log = { say(level: "error" | "warn", text: string): void };
@@ -348,8 +421,6 @@ export type LogPart = NotYet<Log>;
 
 // ---- What not every shell has: each one's type is written by the change that moves it
 
-/** Plugins, their environments and their processes. */
-export type PluginsPart = NotYet<object | null>;
 /** Meno kept up to date. */
 export type UpdatePart = NotYet<object | null>;
 

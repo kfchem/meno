@@ -10,8 +10,8 @@
  * Settings' "Keep the computer awake while calculations run" holds for this too:
  * the backend asks it as it holds (src-tauri/src/jobs.rs `worker_awake`).
  */
-import { invoke } from "@tauri-apps/api/core";
 import type { Watch } from "../calc/client";
+import { ofPlugins } from "./ofPlugins";
 
 /** How long a question goes unanswered before the computer is kept awake for it. */
 export const AWAKE_AFTER_MS = 10_000;
@@ -89,4 +89,4 @@ export function workersAwake(tell: (held: boolean) => void, ms = AWAKE_AFTER_MS,
 }
 
 /** Meno's workers, kept awake through the backend. */
-export const awake = workersAwake((held) => void invoke("worker_awake", { held }).catch(() => {}));
+export const awake = workersAwake((held) => void ofPlugins((p) => p.keepAwake(held)).catch(() => {}));

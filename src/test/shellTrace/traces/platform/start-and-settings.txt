@@ -1,3 +1,4 @@
+plugins_installed {}
 net_state {}
 listen net:task
 listen net:connection

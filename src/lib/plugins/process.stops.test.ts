@@ -49,6 +49,7 @@ vi.mock("../pyEnv", () => ({
 }));
 
 (await import("../../test/appsJobs")).appsJobs();
+(await import("../../test/appsPlugins")).appsPlugins();
 const { workerOf, stopWorker, workerRunning } = await import("./process");
 
 const demo = { id: "demo", name: "Demo", profile: "plugin-demo", worker: "plugins/demo/1.0.0/worker.py", roles: [], reads: [], writes: [] } as unknown as PythonPlugin;

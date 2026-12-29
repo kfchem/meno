@@ -12,6 +12,7 @@ import { network } from "./network";
 import { office } from "./office";
 import { open } from "./open";
 import { pdf } from "./pdf";
+import { plugins } from "./plugins";
 import { storage } from "./storage";
 import { desktop, type Transport } from "./transport";
 import { typefaces } from "./typefaces";
@@ -40,8 +41,8 @@ export const app = (shell: Transport = desktop): Platform => ({
   open,
   // (lib/log)
   log: NOT_YET,
-  // (lib/plugins, lib/pyEnv)
-  plugins: NOT_YET,
+  // (./plugins)
+  plugins: plugins(shell),
   // (./jobs)
   jobs: jobs(shell),
   // (./entrance)

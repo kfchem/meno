@@ -52,6 +52,17 @@ describe("the document (lib/calc/reading)", () => {
     measured(1_500),
   );
 
+  it.each(["ui/features/Workspace/document.ts", "ui/features/Workspace/Workspace.tsx"])(
+    "loads nothing that reaches the desktop shell, and nor does its page: %s",
+    (file) => {
+      const shell = (module: string) => /^@tauri-apps\/|^lib\/platform\/app\//.test(module);
+      expect(reached(file, shell, true).apart).toEqual([]);
+      // (which the entry of the app does)
+      expect(reached("lib/platform/start.ts", shell, true).apart).not.toEqual([]);
+    },
+    measured(3_000),
+  );
+
   it("is told from what the app fills in, which loads them all", () => {
     const ends = reached("lib/platform/startReaders.ts", READS_OR_RUNS, true).apart.map((way) => way.split(" > ").pop());
     expect(ends).toEqual(expect.arrayContaining(["lib/calc/read.ts", "lib/calc/asks.ts", "lib/calc/workers.ts", "lib/plugins/process.ts", "lib/roles/worker.ts", "lib/pyEnv.ts", "lib/jobs.ts"]));

@@ -34,8 +34,8 @@ export const page = (): Platform => ({
   open,
   // (lib/log)
   log: NOT_YET,
-  // (lib/plugins, lib/pyEnv)
-  plugins: NOT_YET,
+  // (lib/plugins, lib/pyEnv: a page runs no plugin)
+  plugins: null,
   // (lib/jobs, lib/runners: a page runs no program)
   jobs: null,
   // (conversation/outside: a program outside Meno reaches no page of a browser's)
