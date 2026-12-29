@@ -606,7 +606,13 @@ kept and done in its order as it comes. Conversations are the first.
 - **The records stay with the page.** What reads, settles, moves, selects, undoes and saves a part's things is the page's own (of
   conversations `conversation/ops`, `saved`, `scope`, `selected` ...), so a document is kept whole, to the byte, with a part never there
   (`parts/keptWithout.test.ts`). A thing whose part is not there is not drawn.
-- **One that does not come** is let go: what was kept for it is told so, once, and never done; the next need asks for it anew.
+- **Nothing comes later than the rest.** `parts/needs.ts` says which parts a document needs to be shown, those that draw what it holds, and
+  the element mounts its page once all of them are there: till then its picture stands. One that does not come is a fault of the element's,
+  `part`, as its file's not coming is, and the page is not shown.
+- **A gesture whose part is still coming is kept** and done as it comes (`parts/asked.ts`: `doWith` for one act, `doorFor` for what waits
+  anyway). `useAhead` asks for a part before the gesture, once, where what is drawn offers something that needs it.
+- **One that does not come** is let go: what was kept for it is never done, and the page says so by its notice mark, one mark for a part
+  however many gestures waited; the next need asks for it anew.
 - **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.

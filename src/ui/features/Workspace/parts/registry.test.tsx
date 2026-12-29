@@ -92,6 +92,48 @@ it("what is drawn has null till the part comes, and is told once, when it comes;
   expect(renderToString(<Drawn />)).toBe("<p>Conversation</p>");
 });
 
+it("one likely to be needed is fetched ahead once, a fetch that failed being said to nobody and left to the next need; one that is there is not asked for", async () => {
+  const asked = fetching();
+  r.ahead("conversations");
+  r.ahead("conversations");
+  expect(asked).toHaveLength(1);
+  asked[0].fail("no file");
+  await new Promise((r) => setTimeout(r));
+  r.ahead("conversations");
+  expect(asked).toHaveLength(1);
+  const needed = r.need("conversations");
+  expect(asked).toHaveLength(2);
+  asked[1].come(DOOR);
+  await needed;
+  r.ahead("conversations");
+  expect(asked).toHaveLength(2);
+});
+
+it("a gesture's part that could not be fetched is said once on the page it was made on, however many gestures waited, and the next gesture is done once it comes", async () => {
+  const asked = fetching();
+  const { doWith, doorFor, NOT_FETCHED } = await import("./asked");
+  const { useNotices } = await import("../../../notices");
+  const page = {};
+  const said = () => useNotices.on(page).getState().notices.map((n) => [n.title, n.text]);
+  const done: string[] = [];
+  doWith("conversations", page, () => done.push("first"));
+  doWith("conversations", page, () => done.push("second"));
+  const waited = doorFor("conversations", page);
+  expect([asked.length, said()]).toEqual([1, []]);
+  asked[0].fail("no file");
+  expect(await waited).toBeNull();
+  expect([done, said()]).toEqual([[], [["Conversation", NOT_FETCHED]]]);
+  doWith("conversations", page, () => done.push("third"));
+  const again = doorFor("conversations", page);
+  expect(asked).toHaveLength(2);
+  asked[1].come(DOOR);
+  expect(await again).toBe(DOOR);
+  expect(done).toEqual(["third"]);
+  // (there: in the same turn)
+  doWith("conversations", page, () => done.push("fourth"));
+  expect(done).toEqual(["third", "fourth"]);
+});
+
 it("the app's list gives every door as it is loaded, with nothing awaited; the other list gives none, and says how each is had", async () => {
   await import("./onNeed");
   const { PART_FILES } = await import("./files");

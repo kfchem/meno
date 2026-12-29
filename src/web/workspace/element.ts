@@ -503,7 +503,7 @@ function made(): CustomElementConstructor {
         this.#editor = editor;
       } catch (e) {
         if (signal.aborted) return await this.#opened();
-        if (this.#file && editing) return await this.#fault({ code: "structure", said: e instanceof Error ? e.message : String(e) }, signal);
+        if (this.#file && editing) return await this.#fault({ code: (e as Partial<WorkspaceFault>).code === "part" ? "part" : "structure", said: e instanceof Error ? e.message : String(e) }, signal);
         if (looked) return console.warn(PAGE_NOT_HAD, e);
         this.#say(EDITING_NOT_HAD, false);
         this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));

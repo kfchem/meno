@@ -25,6 +25,7 @@ import { layerIn, Page, PageContext } from "../../ui/page";
 import { cursorCss } from "../../ui/theme/cursors";
 import { sheetInRoot } from "../../ui/theme/sheetInRoot";
 import "../../ui/features/Workspace/parts/onNeed";
+import { allThere } from "../../ui/features/Workspace/parts/needs";
 import { cleanUp } from "../../ui/features/Workspace/chem/cleanUp";
 import { layoutWorkersFound } from "../../ui/features/Workspace/chem/layOut";
 import { drawnText, structureCount, type DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
@@ -276,6 +277,13 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       unconnect();
     }
   } else unconnect();
+  // (shown once all of what it was given can be: nothing of it comes later)
+  try {
+    await allThere(doc.getState(), partsHere(parts));
+  } catch (e) {
+    for (const own of [inner, layer]) own.remove();
+    throw e;
+  }
   let use: PageUse = "edited";
   const kept = () => use === "looked at";
   /** The Copy key told the page; whether the browser's clipboard has what was copied. */

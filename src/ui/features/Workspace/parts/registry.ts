@@ -84,6 +84,15 @@ export function whenThere<N extends PartName>(name: N, act: (door: Doors[N]) => 
   need(name).catch(() => {});
 }
 
+const askedAhead = new Set<PartName>();
+
+/** A part fetched before it is needed, where a gesture that needs it is likely next: once. One that does not come is said to nobody, and is asked for anew when it is needed. */
+export function ahead(name: PartName): void {
+  if (part(name) || askedAhead.has(name)) return;
+  askedAhead.add(name);
+  need(name).catch(() => {});
+}
+
 /** `hear` called as the part comes; what stops it. */
 export function onGiven(name: PartName, hear: () => void): () => void {
   const { heard } = entry(name);
