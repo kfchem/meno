@@ -11,7 +11,8 @@
 import { whenCalm } from "../../../../lib/core/calm";
 import type { Box } from "../../../../lib/pdf/figures";
 import { downAndAcross } from "./downAndAcross";
-import { familyOf, type CompoundLabel } from "./pageStructures";
+import type { CompoundLabel } from "./pageStructures";
+import { familyOf } from "./compoundWords";
 
 /**
  * Where a structure numbered so lies: its page, its figure's box there, its key in that figure, where its number is set, and the

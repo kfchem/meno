@@ -3595,7 +3595,23 @@ round, as elements either).
   (`NAMES_MEET`). A 1,10-phenanthroline, whose rings hold
   its two donors a set way apart, cannot stand further out: such groups at
   its positions 3 and 8 can lie on each other. A ligand of three donors or more
-  is left as it is. A metal of four bonds with one
+  is left as it is, and so is a chelate ring of four atoms or of seven,
+  unless the drawing still lies on itself (2026-12-30): two atoms nearer than
+  half a bond, two written ones nearer than 0.75, or bonds that cross. Then
+  every chelate of the metal is opened alike, to 1.8 bonds - a dppm's ring of
+  four, a dppb's of seven, both rings of a triphos - and the groups on its
+  donors are turned out from the next ligand: of a donor's two phenyls the one
+  beside the metal's bond up to 120 degrees from that bond, 60 left between
+  the rest, the other halfway from it to the ring; the middle donor of three
+  has its one straight out (`squeezedOpened`). A metal's one chelate, or two
+  across it from each other, then stand level with it, the whole drawing
+  turned by the least there is, and three donors in a row on neighbouring
+  spokes stand with the middle one up on the left (`levelled`); two
+  chlorides across the metal from each other are as near it as the nearer
+  of them was. It is taken only where less
+  lies on itself so. Three donors that close on each other, a
+  triazacyclononane's, stand on no three lines side by side and are left. A
+  metal of four bonds with one
   chelate is laid out square: the chelate's two ends side by side, its
   other two ligands on the right angles left. A tridentate - dien, tacn -
   is set meridional (its two outer donors on one line, its middle one on

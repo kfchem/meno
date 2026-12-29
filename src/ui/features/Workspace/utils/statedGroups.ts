@@ -24,7 +24,7 @@ import { atomAs } from "./atomAs";
 import { mentionAt } from "./compoundMentions";
 import { filledSaid } from "./filledMarks";
 import { readLabel } from "./labelTyping";
-import { captionOf, familyOf, isVariableLabel, labelText } from "./pageStructures";
+import { captionOf, familyOf, isVariableLabel, labelText } from "./compoundWords";
 
 /** The groups a PDF says a number has, by the name of each place for one, as `nameOf` writes it: R -> Me, R1 -> OMe. */
 export type Groups = ReadonlyMap<string, string>;

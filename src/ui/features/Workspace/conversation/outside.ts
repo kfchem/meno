@@ -10,6 +10,7 @@
  * What it holds is the view's, never the document's: nothing of a pair is saved, and a file opened has none.
  */
 import { useSyncExternalStore } from "react";
+import { trialOf } from "./trial";
 import { createStore } from "zustand/vanilla";
 import type { DocumentStore } from "../../../../lib/doc";
 import type { WorkspaceDocument } from "../document";
@@ -24,7 +25,7 @@ import { pageBoxes } from "../utils/freePlace";
 import { changedOver } from "./waiting";
 import { addSaid } from "./ops";
 import { rightOf, toolsFor as tableTools, type Context } from "./table";
-import { answer, changeSetOf, notLet, sameAs, scopeOf, TOLD_REST, toldOf, type Answer, type Trial } from "./turn";
+import { answer, changeSetOf, notLet, sameAs, scopeOf, TOLD_REST, toldOf, type Answer } from "./turn";
 import type { Scope } from "./scope";
 import type { Form } from "./takes";
 import type { Sent as SentLine } from "./types";
@@ -104,8 +105,6 @@ type Ws = {
 
 const workspaces = new Map<string, Ws>();
 const byStore = new Map<unknown, Ws>();
-/** The trial of each document, handed in where its store's conversations are made (store/slices/conversationsSlice): the one a turn uses. */
-const trials = new WeakMap<DocumentStore<WorkspaceDocument>, () => Trial>();
 let presses = 0;
 
 let backend: Backend | null = null;
@@ -113,11 +112,6 @@ let started: Promise<Backend | null> | null = null;
 let unlisten: (() => void) | null = null;
 
 const now = () => (backend?.now ?? Date.now)();
-
-/** The trial a document's turns use, handed to this module where the slice is made: a session's changes are tried on the very same. */
-export function setTrial(doc: DocumentStore<WorkspaceDocument>, tryOn: () => Trial): void {
-  trials.set(doc, tryOn);
-}
 
 /** Meno's backend, once, where the platform has an entrance: this window's codes and pairs of an earlier page ended, then what it tells this window heard. */
 function start(given?: Backend): Promise<Backend | null> {
@@ -459,7 +453,7 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
       view: () => st(),
       passes: () => st().repeatPasses,
     };
-    const tryOn = trials.get(ws.doc);
+    const tryOn = trialOf(ws.doc);
     // (no trial known for this page: nothing is changed in a frame untried - a change is refused, as nothing could be tried)
     if (!tryOn && scope === "frame" && rightOf(call.tool) === "propose") {
       got = { ok: false, answer: "Nothing was changed: this page cannot try a change first. Ask the person to do it.", gave: [] };

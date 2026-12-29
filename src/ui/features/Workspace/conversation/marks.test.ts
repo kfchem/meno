@@ -3,6 +3,7 @@
  * between atoms, an electron arrow, words, a reaction arrow's form, a scheme's numbers and colours - each through the person's own
  * call, each waiting to be kept or discarded as one undo step, the scripted model driving it. Known answers for each.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { arrowLines, headLines, headsOf, wordsHead } from "../../../../lib/chem/arrowBranches";

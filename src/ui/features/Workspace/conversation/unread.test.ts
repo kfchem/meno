@@ -3,6 +3,7 @@
  * the page that the model did not write itself - for every change of the table, in a turn and to a session outside Meno. The
  * person's card keeps the whole answer.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

@@ -5,6 +5,7 @@
  * stereoisomers apart is stood in for here: it leaves the centre of a
  * bromine compound unspecified, and gives every other molecule one key.
  */
+import "../parts/all";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../lib/roles/worker", async (actual) => ({

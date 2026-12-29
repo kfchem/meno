@@ -1,3 +1,4 @@
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));

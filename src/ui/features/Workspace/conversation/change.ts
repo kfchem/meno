@@ -32,7 +32,7 @@ import { freeOrbitals } from "../../../../lib/chem/relation";
 import { pdfRoom, spreadSheets } from "../../../../lib/pdf/layout";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
-import { isMarkdown } from "../../../../lib/text/markdown";
+import { isMarkdown } from "../../../../lib/text/isMarkdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { labelRefused } from "../../../../lib/chem/abbreviations";
 import { hydrogensKept } from "../../../../lib/chem/labelOnBonds";

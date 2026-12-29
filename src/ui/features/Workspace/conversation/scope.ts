@@ -17,8 +17,8 @@ import type { WorkspaceDocument } from "../document";
 import { inside, lyingIn, type Frame } from "../workflow/entries";
 import { setMiddle, stepMiddle } from "../workflow/parts";
 import { sheetMiddle } from "../utils/textSheets";
-import { cardRect } from "../pageGl/conversationCard";
-import { asSentence } from "./said";
+import { cardRect } from "../pageGl/conversationFrame";
+import { asSentence } from "./sentence";
 
 /** A conversation's scope: its frame, or the whole page. */
 export type Scope = { frame: Frame } | { page: true };

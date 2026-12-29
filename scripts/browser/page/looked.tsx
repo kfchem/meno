@@ -19,6 +19,7 @@ import { createWorkspaceDocument, type WorkspaceDocument } from "../../../src/ui
 import { connectStoreToDocument, storeOf } from "../../../src/ui/features/Workspace/store";
 import type { Drawn, Molecule3D } from "../../../src/ui/features/Workspace/store/types";
 import { addSet, addStep, connect } from "../../../src/ui/features/Workspace/workflow/model";
+import "../../../src/ui/features/Workspace/parts/all";
 import Workspace from "../../../src/ui/features/Workspace/Workspace";
 import { useNotices } from "../../../src/ui/notices";
 import { shownFirst } from "./stands";

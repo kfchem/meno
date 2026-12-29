@@ -2,6 +2,7 @@
  * The rows to check of a set of a PDF's compounds handed to a conversation (docs/CONVERSATIONS.md, *A PDF's rows to check*): read and
  * looked at by that one alone, as far as its frame reaches, and answered as proposals the person keeps or discards.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument, setFigureChecked } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

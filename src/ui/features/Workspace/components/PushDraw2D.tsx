@@ -20,6 +20,7 @@ import { useDrawnLayout } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
 import { writeCursor } from "../../../theme/cursors";
 import { useHost } from "../../../../lib/page/host";
+import { heardAt } from "../../../page";
 
 /**
  * An electron-pushing arrow being drawn (docs/EDITOR-2D.md,
@@ -60,7 +61,7 @@ export default function PushDraw2D() {
       const p = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
       return { x: p.x, y: p.y };
     };
-    const over = (e: { target: EventTarget | null }) => e.target === el;
+    const over = (e: Event) => heardAt(e) === el;
     const targetAt = (cx: number, cy: number) => {
       const s = store.getState();
       if (s.pushDraw?.link) return linkTargetAt(toWorld(cx, cy), s.hovered, atoms, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH);

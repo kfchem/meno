@@ -7,6 +7,7 @@
  * page exactly as it is, with no undo step: that way is marked so. For the part to be drawn anew, it is asked of a page on which it is
  * drawn crooked.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS } from "../../../../lib/chem/cleanUpOptions";
 import { elementOf } from "../../../../lib/chem/elements";

@@ -1,8 +1,13 @@
 /** What the check of sizes works out (sizes.ts), without a build, to be tested. */
 
+import { PART_FILES } from "../../src/ui/features/Workspace/parts/files";
+
 /** The part a built file is of, by its name without its mark: the entry and what loads with it are one, the element; all the files of what edits, those it loads later too, are one, the editor, and all of what copies; the workers of each are another. */
 export function partOf(file: string): string {
   const apart = /^(editing|copying)[\\/]/.exec(file)?.[1];
+  // (a part of the app's page with a door of its own, by its door: src/ui/features/Workspace/parts)
+  const door = apart === "editing" && apartName(file)?.slice("editing/".length);
+  if (door && door in PART_FILES) return door;
   if (apart) return (apart === "editing" ? "editor" : apart) + (/worker-[\w-]{8}\.js$/i.test(file) ? "Workers" : "");
   const name = file.split(/[\\/]/).pop()!.replace(/\.js$/, "");
   return name === "meno-workspace" ? "element" : name.replace(/-[\w-]{8}$/, "");
@@ -34,6 +39,7 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a SMILES": ["element", "picture", "layout", "layoutWorker"],
   "a SMILES, no worker let start": ["element", "picture", "layout"],
   "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker"],
+  "the app's page by itself, no part fetched": ["editing/editor"],
   "a structure looked at": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a drawing edited": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/menoAlone"],

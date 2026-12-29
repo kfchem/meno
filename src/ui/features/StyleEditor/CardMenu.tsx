@@ -44,7 +44,7 @@ export default function CardMenu({
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
       const buttons = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-      const now = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const now = buttons.indexOf(host.active() as HTMLButtonElement);
       const step = e.key === "ArrowDown" ? 1 : -1;
       const next = now < 0 ? (step > 0 ? 0 : buttons.length - 1) : (now + step + buttons.length) % buttons.length;
       buttons[next]?.focus();

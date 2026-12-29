@@ -6,7 +6,8 @@ import acetate from "../../../../lib/figure/fixtures/sodium-acetate-rdkit.json";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { schemeDrawn } from "./figures";
 import { figuresOf, type PageObject } from "../../../../lib/pdf/figures";
-import { centreWithin, figureOn, pageStructuresOf, structureAt, structuresOf, type PageStructure } from "./pageStructures";
+import { centreWithin, figureOn, pageStructuresOf, structuresOf, type PageStructure } from "./pageStructures";
+import { structureAt } from "./structureAt";
 
 const read = (s: PageStructure) => {
   if ("none" in s.read) throw new Error(s.read.none);

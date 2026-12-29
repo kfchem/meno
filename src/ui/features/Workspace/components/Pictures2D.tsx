@@ -45,7 +45,7 @@ import { DOUBLE_CLICK_MS } from "../constants";
 import { HeldLight } from "./HeldLight";
 import { heldShows, type Held } from "./held";
 import { spotMoving, spotOn } from "./figureTie";
-import { atomAtSpot } from "../utils/figures";
+import { atomAtSpot } from "../utils/figurePlaces";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { ThingGroup } from "../presenting/AwayGroup";
 import { atLevel } from "../pageGl/levels";

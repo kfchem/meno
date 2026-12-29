@@ -667,7 +667,9 @@ eases along by just what it lies past and 16 px more, never zooming: a menu is
 a screen's size, not the page's. A panel opened in Quick Add, or a row in a
 menu, that makes it larger asks again. A menu taller than the canvas has its
 top brought in and scrolls inside, by a thin rail at its right
-(`controls/ScrollRail`) that takes no width from its rows. Once it has shut - by Escape, a click
+(`controls/ScrollRail`) that takes no width from its rows. One asked for in
+the column - a PDF's, read there - stands over the column by the pointer, whole
+in the window, and nothing of the page moves for it (`standsOverColumn`). Once it has shut - by Escape, a click
 outside or a row chosen - the view eases back to where it was before it
 moved, so what the chemist was working on is where they had put it. A row
 that opens a panel, a card or another menu where the menu was holds the view

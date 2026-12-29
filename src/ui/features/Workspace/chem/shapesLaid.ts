@@ -124,7 +124,7 @@ function turnedOver(laid: Layout2D): Layout2D {
 }
 
 /** `laid` turned about its atom `m` by `deg`, in the page: every wedge on it says what it said. */
-function turnedRound(laid: Layout2D, m: number, deg: number): Layout2D {
+export function turnedRound(laid: Layout2D, m: number, deg: number): Layout2D {
   const [c, s] = [ownMath.cos(deg * RAD), ownMath.sin(deg * RAD)];
   const [ox, oy] = [laid.x[m], laid.y[m]];
   const to = ({ x, y }: Pt) => ({ x: ox + (x - ox) * c - (y - oy) * s, y: oy + (x - ox) * s + (y - oy) * c });

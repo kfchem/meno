@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { MENO } from "../../../../lib/chem/style";
 import { identityText } from "../../../../lib/chem/identity";
+import { CHELATE_OPENED } from "../../../../lib/layout/engine";
 import type { Model } from "../store/types";
 import { smilesUnplaced } from "../utils/smilesDrawn";
 import { laidOut } from "./cleanUp";
 import { smilesDrawing } from "./fromSmiles";
-import { identityOfDrawn } from "./identityOf";
+import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
+import { liesOnItself } from "./namedWhereCrossed";
 
 // The chelates of a metal on three lines, given their room (./chelatesRoom): the rings regular, no ligand on the next, with a hand and without.
 
@@ -115,4 +117,70 @@ describe("an octahedron's hand the drawing does not show", () => {
     const dien = await smilesDrawing("[Co@OH1+3]123456.[NH2]1CC[NH]2CC[NH2]3.[NH2]4CC[NH]5CC[NH2]6", MENO);
     expect(dien.unshown).toEqual(["Its 1st atom, [Co@OH1+3], is marked with the arrangement of an octahedron, which the drawing does not show."]);
   });
+
+  // (two diphosphines of one CH2 or of four, a triphosphine: drawn with the bonds to the metal one long, their phenyls lay on the chlorides, on each other and across the next ring)
+  const diphosphine = (chain: string) => (n: number, m: number) => `P${n}(c7ccccc7)(c7ccccc7)${chain}P${m}(c7ccccc7)c7ccccc7`;
+  const two = (mark: string, chain: string) => `[Ru${mark}]123456.Cl1.Cl6.${diphosphine(chain)(2, 3)}.${diphosphine(chain)(4, 5)}`;
+  const adjacent = (chain: string) => `[Ru@OH1]123456.Cl1.Cl2.${diphosphine(chain)(3, 4)}.${diphosphine(chain)(5, 6)}`;
+  const triphosphine = "Cl[Mo]12(Cl)(Cl)<-P(c3ccccc3)(c3ccccc3)CCP->1(c1ccccc1)CCP->2(c1ccccc1)c1ccccc1";
+  it.each([
+    ["trans, four CH2 between the P", two("@OH1", "CCCC"), 4],
+    ["four CH2 between the P, no arrangement given", two("", "CCCC"), 4],
+    ["cis, one CH2 between the P", adjacent("C"), 4],
+    ["three P in one chain", triphosphine, 3],
+  ] as const)("chelates that lay on themselves are opened, %s: nothing on anything, each P out on its own line, the compound and its arrangement as given", async (_name, smiles, donors) => {
+    const m = await smilesDrawing(smiles, MENO);
+    expect(liesOnItself(m)).toEqual([]);
+    expect(identityOfDrawn(labelsDrawnOut(m)).text).toBe(identityText(smilesUnplaced(smiles).input));
+    const at = new Map(m.atoms.map((a) => [a.id, a]));
+    const metal = m.atoms.find((a) => a.el === "Ru" || a.el === "Mo")!;
+    const out = m.bonds.flatMap((b) => (b.a === metal.id ? [at.get(b.b)!] : b.b === metal.id ? [at.get(b.a)!] : [])).filter((a) => a.el === "P");
+    expect(out).toHaveLength(donors);
+    for (const p of out) {
+      expect(Math.hypot(p.x - metal.x, p.y - metal.y) / NOMINAL_BOND_LENGTH).toBeCloseTo(CHELATE_OPENED, 1);
+      const off = ((Math.atan2(p.y - metal.y, p.x - metal.x) * 180) / Math.PI + 390) % 60;
+      expect(Math.min(off, 60 - off)).toBeLessThan(1);
+      // (its groups and its ring a bond away, a group written by name a little nearer: none drawn out to find room)
+      const others = m.bonds.flatMap((b) => (b.a === p.id ? [at.get(b.b)!] : b.b === p.id ? [at.get(b.a)!] : [])).filter((a) => a !== metal);
+      expect(others).toHaveLength(3);
+      for (const a of others) {
+        const far = Math.hypot(a.x - p.x, a.y - p.y) / NOMINAL_BOND_LENGTH;
+        expect(far).toBeGreaterThan(a.el === "Ph" ? 0.8 : 0.98);
+        expect(far).toBeLessThan(1.02);
+      }
+    }
+  }, 60000);
+
+  it.each([
+    ["one chelate, its phenyls drawn out", "[Mo]123456.[C-]1#[O+].[C-]2#[O+].[C-]3#[O+].[C-]6#[O+]." + diphosphine("CC")(4, 5), 1],
+    ["two across the metal from each other", two("@OH1", "C"), 2],
+  ] as const)("chelates so opened stand level with the metal: %s", async (_name, smiles, chelates) => {
+    const m = await smilesDrawing(smiles, MENO);
+    expect(liesOnItself(m)).toEqual([]);
+    const metal = m.atoms.find((a) => a.el === "Ru" || a.el === "Mo")!;
+    const ps = m.atoms.filter((a) => a.el === "P");
+    expect(ps).toHaveLength(2 * chelates);
+    // (each P with another at its own height's mirror, on its own side)
+    for (const p of ps) expect(ps.some((q) => Math.hypot(q.x - p.x, q.y + p.y - 2 * metal.y) < 0.02 * NOMINAL_BOND_LENGTH)).toBe(true);
+  }, 60000);
+
+  it("opens them with the chlorides across the metal at one length, and three donors in a row in one place whichever way they were drawn", async () => {
+    const spokes = (m: Model) => {
+      const metal = m.atoms.find((a) => a.el === "Ru" || a.el === "Mo")!;
+      const at = (id: number) => m.atoms.find((a) => a.id === id)!;
+      return m.bonds.flatMap((b) => (b.a === metal.id ? [at(b.b)] : b.b === metal.id ? [at(b.a)] : [])).map((a) => ({
+        el: a.el,
+        way: Math.round((Math.atan2(a.y - metal.y, a.x - metal.x) * 180) / Math.PI),
+        long: Math.hypot(a.x - metal.x, a.y - metal.y) / NOMINAL_BOND_LENGTH,
+      }));
+    };
+    const chlorides = spokes(await smilesDrawing(two("", "C"), MENO)).filter((s) => s.el === "Cl");
+    expect(chlorides).toHaveLength(2);
+    expect(chlorides[0].long).toBeCloseTo(chlorides[1].long, 2);
+    expect(chlorides[0].long).toBeLessThan(1.8);
+    for (const smiles of [triphosphine, "Cl[Mo]12(<-P(c3ccccc3)(CCP->1(c1ccccc1)c1ccccc1)CCP->2(c1ccccc1)c1ccccc1)(Cl)Cl"]) {
+      const ps = spokes(await smilesDrawing(smiles, MENO)).filter((s) => s.el === "P");
+      expect(ps.map((p) => p.way).sort((p, q) => p - q)).toEqual([-150, 90, 150]);
+    }
+  }, 60000);
 });

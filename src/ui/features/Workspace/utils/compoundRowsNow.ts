@@ -22,10 +22,10 @@ import { numbersNamed, rowsJoined, sameNumber, type NumberNamed, type PdfRead } 
 import { freeOutside } from "./freePlace";
 import type { Box as PageBox } from "./extent";
 import { pdfNamed } from "./pdfReadingNotice";
-import { familyOf } from "./pageStructures";
+import { familyOf } from "./compoundWords";
 import { pdfPageLabels, pickedStructure, structuresKept } from "./pdfStructures";
 import { statedInCaption, statedOn, withGroupsStated, type StatedAt } from "./statedGroups";
-import { wordsInBox } from "./structuresRead";
+import { wordsInBox } from "./boxWords";
 
 /** Where a set of PDF `p`'s compounds is made, its top left: to the PDF's right and level with its top, where that is clear of `taken` and of the conversations' frames `rooms` - else the clear room nearest. */
 export function compoundSetPlace(taken: readonly PageBox[], p: PdfItem, rooms: readonly PageBox[] = []): { x: number; y: number } {
