@@ -217,6 +217,8 @@ async function inTheMiddle(page: Page, box: (id: string) => Promise<{ x: number;
 
 /** What is held of an element that may be edited: the app's page in it, worked by the pointer and the keys as a visitor works it. */
 async function edited(page: Page, asked: string[]): Promise<void> {
+  // (the pointer off where it was last pressed: the element would come under it, and be reached into)
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
   const el = 'document.getElementById("edited")';
   await page.evaluate(`(async () => {
     document.getElementById("more").replaceChildren();

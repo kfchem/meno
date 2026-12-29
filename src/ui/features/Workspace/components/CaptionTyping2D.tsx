@@ -68,7 +68,7 @@ import { standsWritten } from "../utils/wordsStand";
 import { WholeTexts2D } from "./Labels2D";
 import { usePressAmong, useRoomToWrite, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
 import type { TypingField } from "../../TextEditor/typingField";
-import { useWholePage } from "../pageParts";
+import { useHost, windowHost } from "../../../../lib/page/host";
 import { enterKey, pageField } from "./pageField";
 import { arrowLines } from "../../../../lib/chem/arrowBranches";
 import { itemsOnWay, offNow, roomNow, standing, useWordsWay, type Room } from "./wordsOnWay";
@@ -338,7 +338,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   };
   /** A key the words take besides an editor's: how their letters are set, their size, and their list. */
   const keyed = useRef<(e: KeyboardEvent) => boolean>(() => false);
-  const whole = useWholePage();
+  const appsKeys = useHost() === windowHost;
   keyed.current = (e: KeyboardEvent): boolean => {
     const mod = IS_MAC ? e.metaKey : e.ctrlKey;
     const k = e.key;
@@ -355,7 +355,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     else if (ed instanceof TableEditor && enterKey(e) && !e.shiftKey && !mod && !e.altKey) return ed.down();
     // (Tab: a table's cells one after another, a list's items in or out a level - and elsewhere nothing, the keys kept by the words rather than gone to the window, which would keep them.
     //  In a page that is not Meno's Tab leaves for what is after, as from any field of it: the words are kept)
-    else if (k === "Tab" && whole && !mod && !e.altKey) ed.indent(e.shiftKey ? -1 : 1);
+    else if (k === "Tab" && appsKeys && !mod && !e.altKey) ed.indent(e.shiftKey ? -1 : 1);
     else if (k === "Enter" && e.shiftKey && !mod && !e.altKey) ed.newLine();
     else return false;
     return true;

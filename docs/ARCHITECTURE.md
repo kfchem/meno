@@ -401,13 +401,12 @@ With `edit="on"` the element's drawing can be changed, on the app's own page; an
 other word is "off", the default, looking only. The element draws nothing of its
 own to say which: no icon, no button.
 `src/web/workspace/editor.tsx` mounts `Workspace` in the element's root, over the
-picture. Nothing the app does is written again for it. `Workspace` takes what of
-the app's page it has by one prop, `parts` (`Workspace/pageParts.ts`): "all", the
-app's, or "drawing", the 2D page alone, with no files saved, opened or dropped, no
+picture. Nothing the app does is written again for it. `Workspace` takes the
+parts of the app's page it has by one prop, `parts` (*The parts of the page*,
+below); the element's is the drawing alone: no files saved, opened or dropped, no
 column, no conversation, calculation or slide, nothing made in 3D and nothing kept
 for another time - so no menu offers an export, a render, a slide, a step or a
-table there. A part drawn on the page asks `useWholePage()`; what is left out
-is not there, rather than greyed.
+table there.
 
 - **Fetched when it is reached into.** The pointer over the element, or the focus
   coming to it, fetches the editor by the one import of it there is
@@ -468,12 +467,44 @@ is not there, rather than greyed.
   copy, the words and the record go by a copy event, or stay on this page alone, and
   the app says that there is no picture.
 - **What a paste brings** beyond drawings - molecules in 3D, pictures, PDFs, texts,
-  slides, a workflow's parts - is not put on the page (`copyPaste.ts` `drawnAlone`):
+  slides, a workflow's parts - is not put on the page (`copyPaste.ts` `keptOf`):
   the rest is, and that something was left out is said where the app says what a paste
   could not read; of a copy with no drawing in it, that nothing reads as one. A list of
   SMILES and a text of coordinates, which the app shows first, are words there.
 - **Nothing is kept** in the browser's storage, and no file is asked for: the
   platform it runs on is a browser page's without either.
+
+### The parts of the page
+
+The app's page is made of parts, each with a name (`Workspace/pageParts.ts`
+`PARTS`): the drawing, molecules, pictures, files, texts, PDFs, slides, steps,
+calculations, results and conversations. A workspace is mounted with "all" - every
+part there is, now and later, as the app is - or with the names of some, as the
+element is with "drawing". The drawing is the page itself and always there. A part that is not there is not greyed: nothing
+of it is offered, and no key is taken for it.
+
+- **A part's record** says what it brings and what of the platform it cannot be
+  without (`needs`): where the shell has no PDF reader there is no `pdfs`, whatever
+  was asked for. `partsHere` works out once, as a workspace is mounted, which parts
+  it has; nothing asks which shell this is.
+- **Each entry of a list says its part**: a row of Quick Add, a command of the empty
+  page's menu, a kind a copy may hold (`copyPaste.ts` `COPY_KINDS`). A menu is of the
+  part of what it is on (`PartMenu.tsx` `MENU_PART`), and an item of another part
+  says so - *Export* on a slide is of `files`. An entry of two parts names both, and
+  is there only with both. The types ask for the part, so a new row, command, kind
+  or menu without one does not compile.
+- **The list is filtered once, where it is made**, by one function (`useOffered`). A
+  component handed something to do by the workspace is handed it whatever the parts
+  are; it is the list that leaves it out.
+- **What mounts a whole part** - the column, the drop of files, the save key - asks
+  for that one part at its door (`usePartsGiven`).
+- An entry can say whether it changes what the page holds (`changes`); one that does
+  not say is to be taken as changing it. Nothing reads it yet.
+- `partsLists.test.tsx` keeps every list, entry by entry, with all the parts and with
+  the drawing alone: a new entry is a line there.
+
+Whether Tab sets a list's item in, or leaves the words for what is after them on the
+page, is no matter of parts: it is whose keys they are, asked of the host.
 
 ### What is laid over a page
 
