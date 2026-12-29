@@ -194,6 +194,9 @@ import { heldFile } from "../../../../test/keptFilesHeld";
 import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
 import { ZWITTERION } from "../../../../lib/chem/bondsChanged.fixtures";
 import { bondsChangedMarks } from "../utils/completeness";
+import { appsFiles } from "../../../../test/appsFiles";
+
+await appsFiles();
 
 // (the plugins Meno carries, added: the kinds their outputs are read as registered)
 registerKinds(MANIFESTS);

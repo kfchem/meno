@@ -31,7 +31,7 @@ export const none: Platform = {
   // (lib/jobs)
   jobs: NOT_YET,
   // (conversation/outside)
-  entrance: NOT_YET,
+  entrance: null,
   // (lib/net)
   network: NOT_YET,
   // (lib/update)

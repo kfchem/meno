@@ -15,6 +15,12 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** Longer than Settings wait before they are written (appSettings `SAVE_DELAY_MS`). */
 const SAVED = 600;
 const SHA = "a".repeat(64);
+/** What a render made, by its file's ending: the first box of a film and of one with transparency, and a picture of one pixel. */
+const MADE: Record<string, Uint8Array> = {
+  mp4: new Uint8Array([0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 1]),
+  mov: new Uint8Array([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74, 0x20, 0x20, 0, 0, 2, 0, 0x71, 0x74, 0x20, 0x20]),
+  png: Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0)),
+};
 /** What is held of a PDF of one sheet. */
 const HELD = { sha256: SHA, size: 12, pages: [[595, 842]] };
 /** A part of a page as the reader draws it: one pixel, packed, its picture four bytes. */
@@ -679,6 +685,126 @@ export const RUNS: Record<string, Run> = {
       stop();
       step("a file's one true path, one that has none, and a file as it is now");
       lines.push(`# ${await truePath("/link")} ${await truePath("/gone")} ${JSON.stringify(await fileNow("/work/a.meno"))}`);
+    },
+  },
+  "a session outside joined to a conversation": {
+    answers: {
+      entrance_command: { bridge: "/data/entrance/p/bridge.py", root: "/tmp/meno-entrance" },
+      entrance_code: () => ({ code: "K7Q2-M9XD", until: Date.now() + 300_000 }),
+    },
+    go: async ({ step, lines, tell }) => {
+      // (one tool of the table's, as it is not: what each says is no part of this; a picture of one pixel for one drawn)
+      vi.doMock("../../ui/features/Workspace/conversation/table", async (real) => ({ ...(await real<object>()), toolsFor: () => [{ name: "list", does: "Lists.", takes: { type: "object", properties: {}, required: [] } }] }));
+      vi.doMock("../../ui/features/Workspace/conversation/look", async (real) => ({ ...(await real<object>()), lookAt: async () => ({ ok: true, answer: "A picture.", picture: { type: "image/png", data: "iVBORw==", width: 1, height: 1 }, things: [] }) }));
+      vi.doMock("../../lib/roles/worker", async (real) => ({ ...(await real<object>()), rolePlugin: () => ({ id: "p" }) }));
+      const o = await import("../../ui/features/Workspace/conversation/outside");
+      const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
+      const { storeOf } = await import("../../ui/features/Workspace/store");
+      const doc = createWorkspaceDocument();
+      const store = storeOf(doc);
+      const id = store.getState().addConversation({ x0: 0, y0: 0, x1: 100, y1: 50 })!;
+      store.getState().updateConversation(id, { rights: { read: true, propose: true } });
+      const now = () => void lines.push(`# now: ${JSON.stringify(o.stateOf("t", id))}`);
+      const joined = (pair: number) => tell("entrance:joined", { pair, workspace: "t", conversation: id, scope: "frame", client: "a program", folder: "/work", code: "K7Q2-M9XD", at: Date.now() });
+      step("a workspace shown");
+      const close = o.registerOutside("t", store, doc);
+      // (until its four events are listened for, however long the modules take)
+      for (let k = 0; k < 500 && lines.filter((l) => l.startsWith("plugin:event|listen")).length < 4; k++) await pause(5);
+      await pause(5);
+      step("a code asked for, and taken away");
+      await o.joinSession(store, id);
+      now();
+      o.cancelSession(store, id);
+      now();
+      step("another, not used in time");
+      await o.joinSession(store, id);
+      vi.setSystemTime(Date.now() + 300_000);
+      tell("entrance:code_ended", { workspace: "t", conversation: id, why: "timed out" });
+      now();
+      step("a session none asked for");
+      joined(1);
+      now();
+      step("one joined, and what it reaches changed, and changed back");
+      await o.joinSession(store, id);
+      joined(2);
+      now();
+      store.getState().updateConversation(id, { wholePage: true });
+      store.getState().updateConversation(id, { wholePage: false });
+      step("two calls of it answered, one with a picture");
+      tell("entrance:call", { pair: 2, workspace: "t", conversation: id, n: 1, tool: "joined", args: {} });
+      await o.outsideIdle();
+      tell("entrance:call", { pair: 2, workspace: "t", conversation: id, n: 2, tool: "look", args: {} });
+      await o.outsideIdle();
+      step("it left");
+      tell("entrance:ended", { pair: 2, workspace: "t", conversation: id, why: "left" });
+      now();
+      step("another, ended by the person");
+      await o.joinSession(store, id);
+      joined(3);
+      o.endSession(store, id);
+      now();
+      step("another, its workspace closed");
+      await o.joinSession(store, id);
+      joined(4);
+      close();
+      step("one waited for, its workspace closed");
+      const again = o.registerOutside("t", store, doc);
+      await o.joinSession(store, id);
+      again();
+      step("the command for a program's settings");
+      lines.push(`# ${JSON.stringify(await o.entranceCommand())}`);
+      step("no longer listened for");
+      await o.setOutsideBackend(null);
+      vi.doUnmock("../../ui/features/Workspace/conversation/table");
+      vi.doUnmock("../../ui/features/Workspace/conversation/look");
+      vi.doUnmock("../../lib/roles/worker");
+    },
+  },
+  "what a render made read, and a step of renders": {
+    answers: {
+      "plugin:path|join": (a: { paths: string[] }) => a.paths.join("/"),
+      "plugin:fs|read_file": (a: { path: string }) => MADE[a.path.split(".").pop()!].slice().buffer,
+      job_folder: (a: { id: string }) => `/jobs/${a.id}`,
+      job_state: (a: { id: string }) => ({ id: a.id, plugin: "p", program: "p", state: "done", created: Date.now(), started: Date.now(), ended: Date.now() }),
+      job_log: { text: "", next: 0 },
+      job_files: [],
+      jobs_list: [],
+    },
+    go: async ({ step, lines }) => {
+      // (each job begun is a name alone: the scene handed it is no part of this; the plugin's worker says what it made)
+      let begun = 0;
+      let made: object[] = [];
+      vi.doMock("../../lib/jobs", async (real) => ({ ...(await real<object>()), startJob: async () => `job-${++begun}` }));
+      vi.doMock("../../lib/plugins/installed", async (real) => ({ ...(await real<object>()), lookFor: async () => "/opt/p" }));
+      vi.doMock("../../lib/calc/workers", async (real) => ({
+        ...(await real<object>()),
+        pluginClient: async () => ({ version: "1", prepare: async () => ({ jobs: [{ entries: [0], program: "p", args: [], files: [], reads: [] }] }), collect: async () => ({ made }) }),
+      }));
+      await import("../pluginsInPlace");
+      const { PLUGINS } = await import("../../lib/calc/catalog");
+      const { useReaders } = await import("../../lib/calc/workers");
+      useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
+      const { addMolecule3d, createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
+      const { connectStoreToDocument, storeOf } = await import("../../ui/features/Workspace/store");
+      const { startRender } = await import("../../ui/features/Workspace/render/renders");
+      const doc = createWorkspaceDocument();
+      doc.edit("make 3D structure", (d) => addMolecule3d(d, { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0, y: 0.76, z: 0.59 }], bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 0, y: 0 } }));
+      const store = storeOf(doc);
+      connectStoreToDocument(store, doc);
+      const on = () => void lines.push(`# on the page: ${store.getState().pictures.map((p) => `${p.name} ${p.media}${p.forSlides ? ", another for slides" : ""}`).join("; ")}`);
+      step("a film on a transparent background, and its film with transparency");
+      made = [{ entry: 0, file: "film.mp4", media: "video/mp4", matte: "below" }, { entry: 0, file: "film.mov", media: "video/quicktime" }];
+      await startRender(store, [store.getState().molecules3d[0].id], { kind: "film", width: 320, shape: "16:9", motion: "turn", seconds: 3, fps: 8 }, {});
+      on();
+      step("a step's picture");
+      made = [{ entry: 0, file: "picture.png", media: "image/png" }];
+      const set = store.getState().addSet({ x0: -60, y0: -30, x1: 60, y1: 30 });
+      const at = store.getState().addStep("render", PLUGINS.find((p) => p.steps.some((s) => s.kind === "render"))!.id, 150, 0);
+      store.getState().connect({ set }, at);
+      await store.getState().runStep(at);
+      lines.push(`# done: ${store.getState().steps[0].ran?.ok} ${store.getState().steps[0].ran?.said}`);
+      on();
+      for (const m of ["../../lib/jobs", "../../lib/plugins/installed", "../../lib/calc/workers"]) vi.doUnmock(m);
     },
   },
 };
