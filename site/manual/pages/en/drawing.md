@@ -214,7 +214,7 @@ An orbital can also be typed: choose atoms or bonds, press Space twice and type 
 - Drag a charge, an R or S, or an E or Z to put it where you want it. It snaps onto the place Meno puts it, and level with or straight above or below its atom and the marks of its neighbours; hold ⌘ (Alt on Windows) to move it freely. Double-click it to put it back.
 - A workflow's step, a set and a conversation are chosen by a click as well: a step by its card, a set by its tab, a conversation by its card or its tab. Click a step again, when it alone is chosen, to open its options; Enter does the same. Double-click a conversation's tab or card to read it in the column on the right ([Workflows](workflows#steps), [Conversations](conversations#frame)).
 
-Right-click what is chosen for what acts on all of it: a structure chosen whole, or several, to clean it up, make it in 3D, colour, cut, copy or delete it; several atoms, or several arrows, for what one's menu does, on each. Empty space beside what is chosen gives the same menu, with *Paste* first; for the page's own menu - *New text*, *Fit to content*, *Styles…* - click empty space first, so that nothing is chosen, then right-click it.
+Right-click what is chosen for what acts on all of it: a structure chosen whole, or several, to clean it up, make it in 3D, colour, cut, copy or delete it; several atoms, or several arrows, for what one's menu does, on each. Empty space beside what is chosen gives the same menu, with *Paste* first; for the page's own menu - *New text file*, *Fit to content*, *Styles…* - click empty space first, so that nothing is chosen, then right-click it.
 
 ## Tidying a drawing {#clean-up}
 

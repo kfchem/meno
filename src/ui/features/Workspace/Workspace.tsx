@@ -2428,7 +2428,7 @@ function WorkspaceContent({
     ...(ownTab
       ? [
           // (a text of its own, in the column of texts - Open… and Save As… are the save icon's, at the top right: layouts/SaveButton)
-          ...(officeId == null ? [{ name: "New text", part: "texts" as const, keys: "", run: () => store.getState().newText(at) }] : []),
+          ...(officeId == null ? [{ name: "New text file", part: "texts" as const, keys: "", run: () => store.getState().newText(at) }] : []),
         ]
       : []),
     // (a talk given from the slides on the page: docs/PRESENTING.md)

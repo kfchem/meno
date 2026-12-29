@@ -533,7 +533,7 @@ Taken on 2026-10-07:
 
 - **Texts.** A workspace is a tab, and a tab is a workspace: text no
   longer opens in a tab of its own. A text file opened, or dropped on the
-  canvas, a molecule's output shown and a new text (*New text*, on the
+  canvas, a molecule's output shown and a new text (*New text file*, on the
   menu on empty space) are held in the workspace in front - one
   of its own where none is in front - and shown in a column on the
   canvas's right (the maintainer chose the column over a window inside
@@ -576,7 +576,7 @@ Taken on 2026-10-10 (menus and gestures):
   is Select all and a right-click, as for any selection: *Clean up all*
   and *3D structures* went with the menu. Save is a button in the title
   bar, by Settings (and Ctrl/Cmd+S); Export is the selection's; a SMILES
-  is drawn from Quick Add; Open…, Save As…, New text and what concerns the
+  is drawn from Quick Add; Open…, Save As…, New text file and what concerns the
   view - fitting, R/S and E/Z, the texts, the drawing style - and *Run all*
   are on the right-click menu on empty space, with their keys. (Open… and
   Save As… are on the save icon's menu since: *Saving*, above.)
