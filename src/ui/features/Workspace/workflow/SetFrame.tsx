@@ -59,11 +59,12 @@ export default function SetFrame(p: SetFrameProps) {
         </div>
       )}
       {/* (a table, a number or a chart it holds: what it is, inside it - made smaller to fit a frame sized smaller; a chart's
-          points, axes and words drawn at every zoom, scaled with the page) */}
+          points, axes and words drawn at every zoom, scaled with the page). Nothing in it scrolls: a finger's drag over it is the page's,
+          and moves the view, as over a card; a list in it that did scroll would keep its own - `touch-action` goes no further in */}
       {(p.set.table || p.set.number || p.set.chart) && (
         <div
           className="absolute overflow-hidden"
-          style={{ left: SET_PAD / PX, right: SET_PAD / PX, top: (2 * NAME_DOWN) / PX, bottom: SET_PAD / PX }}
+          style={{ touchAction: "none", left: SET_PAD / PX, right: SET_PAD / PX, top: (2 * NAME_DOWN) / PX, bottom: SET_PAD / PX }}
         >
           {p.set.chart ? (
             <div className="origin-top-left" style={{ width: CHART_PX.w, transform: `scale(${Math.min(1, (w - (2 * SET_PAD) / PX) / CHART_PX.w, (h - (2 * NAME_DOWN + SET_PAD) / PX) / CHART_PX.h)})` }}>
