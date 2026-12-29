@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { cutOut } from "../components/cutOut";
 import { AS_ITS_OWN, atLevel, hitsOnTop, levelOfObject, OVER_ALL, renderPage, solidAt, topLevel, UNDER_INK } from "./levels";
 
 /** A mesh named `name`, at an order of drawing. */
@@ -123,6 +124,27 @@ describe("the page drawn by level", () => {
     expect(faint.blending).toBe(THREE.NormalBlending);
     renderPage(r, s, camera, false);
     expect(calls[calls.length - 1].drawn.slice(-3)).toEqual(["faint over", "solid over", "plain over"]);
+  });
+
+  it("on no paper blends such a mark with what is drawn, how much there is of it kept, then lays it under that, and all else over", () => {
+    const s = page();
+    s.userData.noPaper = true;
+    const solid = cutOut(new THREE.MeshBasicMaterial({ ...UNDER_INK }), new THREE.Color("#aaccff"));
+    const marked = mesh("solid", 0, solid);
+    s.add(marked, mesh("plain", 0));
+    const { r, calls, camera } = recorder((o) => {
+      const m = o.material as THREE.Material;
+      if (o !== marked) return o.name;
+      const how = m.blendSrc === THREE.OneMinusDstAlphaFactor && m.blendDst === THREE.OneFactor ? "under" : m.blendEquation === THREE.MinEquation && m.blendDstAlpha === THREE.OneFactor && m.blendSrcAlpha === THREE.ZeroFactor ? "darker" : "?";
+      return `solid ${how} ${m.userData.cut.value}`;
+    });
+    renderPage(r, s, camera, true);
+    const drawn = calls.map((c) => c.drawn);
+    expect(drawn.slice(-3, -1)).toEqual([["solid darker 0"], ["solid under 1"]]);
+    expect(drawn[drawn.length - 1]).toContain("plain");
+    expect(drawn[drawn.length - 1].join()).not.toMatch(/solid/);
+    expect([solid.blendSrc, solid.blendDst, solid.blendSrcAlpha]).toEqual([THREE.OneFactor, THREE.ZeroFactor, null]);
+    expect(marked.layers.mask).toBe(1);
   });
 });
 
