@@ -31,7 +31,7 @@ const pageWith = (name: string, attributes: string) => `<!doctype html>
 /** That each page fetches what it is reckoned to, once. */
 async function fetchedOnce(page: Page, out: string, name: string, built: readonly Built[], headers: Readonly<Record<string, string>>, held: Held): Promise<void> {
   for (const [what, attributes] of Object.entries(SHOWN)) {
-    const folder = join(out, what.replaceAll(" ", "-"));
+    const folder = join(out, what.replace(/ /g, "-"));
     mkdirSync(join(folder, "files"), { recursive: true });
     cpSync(join(out, "meno"), join(folder, "meno"), { recursive: true });
     cpSync(join(ROOT, "src/samples/cholesterol.pdb"), join(folder, "files/a.pdb"));

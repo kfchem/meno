@@ -37,7 +37,7 @@ import { isosurface } from "../../src/ui/features/Workspace/utils/isosurface";
 import { occlusionOf } from "../../src/ui/features/Workspace/utils/occlusion3d";
 import { drawnFromSmiles } from "../../src/ui/features/Workspace/utils/smilesDrawn";
 import { figureRead } from "../../src/ui/features/Workspace/utils/structuresRead";
-import type { FigureRead } from "../../src/ui/features/Workspace/utils/readFigure";
+import type { FigureRead } from "../../src/lib/figure/read";
 import { measuredOf } from "../../src/ui/features/Workspace/workflow/copies";
 import { sameAs } from "./read";
 
