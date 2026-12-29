@@ -47,6 +47,18 @@ describe("the clipboard of a browser's page", () => {
     expect(browsers.read).not.toHaveBeenCalled();
   });
 
+  it("gives what another part of Meno on the page copied, built apart from this one, and says whether the browser has a copy", async () => {
+    const [looking, editing] = [clipboard(), clipboard()];
+    await editing.write([{ flavor: "meno", text: "an earlier one" }, { flavor: "smiles", text: "CCO" }]);
+    await looking.write([RECORD, { flavor: "smiles", text: "CCO" }]);
+    expect(looking.outside()).toBe(true);
+    editing.given(brings({ "text/plain": "CCO" }));
+    expect(await editing.read(["meno"])).toEqual(RECORD);
+    vi.stubGlobal("navigator", {});
+    await looking.write([RECORD]);
+    expect(looking.outside()).toBe(false);
+  });
+
   it("gives what was copied elsewhere since, and not what was copied here before", async () => {
     const clip = clipboard();
     await clip.write([RECORD, { flavor: "smiles", text: "CCO" }]);

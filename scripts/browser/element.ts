@@ -726,6 +726,70 @@ async function copiedAndPasted(page: Page): Promise<void> {
   await new Promise((go) => setTimeout(go, 600));
   const said = await page.evaluate<string>(`document.getElementById("to").shadowRoot.querySelector(".page").textContent + [...document.getElementById("to").shadowRoot.children].map((c) => c.textContent).join(" ")`);
   held("what is no drawing is not put on the page, and that is said", (await has(`!to.smiles`)) && said.includes("nothing on the clipboard that reads as a drawing"));
+
+  // Only looked at, on a page that has fetched nothing yet: the key after a click, and the page's own button
+  await page.evaluate("location.reload()");
+  await until("the page anew, to look at", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}") && !document.getElementById("to")`));
+  await page.evaluate(`(async () => {
+    const more = document.getElementById("more");
+    const button = Object.assign(document.createElement("button"), { id: "press", textContent: "Copy", onclick: () => { window.copied = undefined; void document.getElementById(window.copies).copy().then((v) => (window.copied = v)); } });
+    button.style.cssText = "display: block; width: 80px; height: 40px";
+    window.copies = "from";
+    more.append(button);
+    for (const id of ["from", "to"]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      if (id === "to") el.setAttribute("edit", "on");
+      el.style.cssText = "width: 300px; height: 240px";
+      if (id === "from") el.value = ${JSON.stringify(turned)};
+      more.append(el);
+      await el.ready;
+    }
+    await navigator.clipboard.writeText("before");
+  })()`);
+  const click = async (id: string) => {
+    const at = await page.evaluate<{ x: number; y: number }>(`((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }))(document.getElementById("${id}").getBoundingClientRect())`);
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at, button: "none" });
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+  };
+  /** What is on the browser's clipboard: its words, how large its picture is, and whether the HTML has Meno's record. */
+  const onIt = () =>
+    page.evaluate<{ text: string; size: string; record: boolean }>(`(async () => {
+      const [item] = await navigator.clipboard.read();
+      const of = async (kind) => (item.types.includes(kind) ? item.getType(kind) : new Blob());
+      const png = new Uint8Array(await (await of("image/png")).arrayBuffer());
+      const html = await (await of("text/html")).text();
+      return { text: await (await of("text/plain")).text(), size: String(png.slice(16, 24)), record: atob(/base64,([\\w+/=]*)/.exec(html)?.[1] ?? "").includes('"atoms"') };
+    })()`);
+  const whole = (c: { text: string; size: string; record: boolean }, smiles: string) => c.text === smiles && c.size !== "" && c.record;
+  const fetched = (folder: string) => page.evaluate<number>(`performance.getEntriesByType("resource").filter((r) => r.name.includes("/meno/${folder}/")).length`);
+  const smiles = await page.evaluate<string>(`document.getElementById("from").get("smiles")`);
+  held("nothing of what copies is fetched before the first copy", (await fetched("copying")) === 0);
+  await click("from");
+  await key("c", "copy");
+  await until("what is only looked at on the clipboard", async () => (await onIt()).text !== "before");
+  const looked = await onIt();
+  held(`a structure only looked at is copied by the key after a click: its SMILES (${looked.text}), a PNG, and HTML with Meno's record`, whole(looked, smiles));
+  held("nothing of what edits is fetched for it, and nothing is shown", (await fetched("editing")) === 0 && (await fetched("copying")) > 0 && (await has(`from.shadowRoot.querySelector(".mark").hidden`)));
+  await page.evaluate(`navigator.clipboard.writeText("before")`);
+  await click("press");
+  await until("the button's copy", () => page.evaluate<boolean>("window.copied !== undefined"));
+  const pressed = await onIt();
+  held("copy() from a button's press puts the same there, and says so", (await page.evaluate<boolean>("window.copied === true")) && JSON.stringify(pressed) === JSON.stringify(looked));
+  await leave("denied");
+  await enter("to");
+  await key("v", "paste");
+  await until("the paste of what was looked at", () => has(`!!to.smiles`));
+  held(`pasted into an element it stands as it was drawn (${(await stands("to")).toFixed(1)} times as high as wide)`, (await stands("to")) > 100);
+  await leave("granted");
+  await key("a", "selectAll");
+  await page.evaluate(`(window.copies = "to", navigator.clipboard.writeText("before"))`);
+  await click("press");
+  await until("the button's copy of what is worked on", () => page.evaluate<boolean>("window.copied !== undefined"));
+  const worked = await onIt();
+  held(`copy() of an element being worked in copies what is selected there, its picture as large as the one looked at (${worked.size})`, (await page.evaluate<boolean>("window.copied === true")) && whole(worked, smiles) && worked.size === looked.size);
+  console.log(`copy() called by no press, where the browser forbids nothing: ${await page.evaluate<boolean>(`document.getElementById("from").copy()`)}`);
+  await page.evaluate(`Object.defineProperty(navigator.clipboard, "write", { value: () => Promise.reject(new DOMException("no press", "NotAllowedError")), configurable: true }), document.execCommand = () => false, 0`);
+  held("where the browser lets nothing be put there copy() says false, and is not refused", (await page.evaluate<string>(`document.getElementById("from").copy().then(String, () => "refused")`)) === "false");
   await page.send("Browser.resetPermissions");
 }
 

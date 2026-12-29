@@ -4,6 +4,7 @@
  * attributes and keeps a picture written into it beforehand; what draws one (./picture), what reads a file (./reader) and what lays
  * one out (./layout) are fetched when something given needs them. Nothing here touches a page as the module loads, so that it may be imported where there is none.
  */
+import { clipboardIntent } from "../../lib/doc/shortcuts";
 import { COLORS } from "../../ui/theme/colors";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { facesInPlace } from "./faces";
@@ -37,6 +38,11 @@ export interface StructureElement extends HTMLElement {
   redo(): void;
   clear(): void;
   cleanUp(): Promise<void>;
+  /**
+   * The drawing copied, whole, as the Copy key copies it while it is only looked at; while a visitor works in it, what that key would copy
+   * there. Whether the browser's clipboard has it: a browser may let a page write there only from a person's press. Never refused.
+   */
+  copy(): Promise<boolean>;
   /** Whether no structure is shown. */
   readonly empty: boolean;
   /** Settled once what was given last is shown, its typeface in place, or its fault is said. Never refused. */
@@ -235,6 +241,11 @@ function made(): CustomElementConstructor {
       this.addEventListener("focusout", () => (this.#keys = false));
       this.addEventListener("click", () => void this.#reach(true));
       this.addEventListener("keydown", (e) => {
+        // (only looked at: the whole of it, but where words of the page's are selected, which are the page's to copy)
+        if (clipboardIntent(e) === "copy" && drawing !== this && this.#now && getSelection()?.isCollapsed !== false) {
+          e.preventDefault();
+          return void this.copy();
+        }
         if (e.key !== "Enter" || this.shadowRoot!.activeElement || !this.#may()) return;
         e.preventDefault();
         void this.#reach(true);
@@ -362,6 +373,19 @@ function made(): CustomElementConstructor {
     async cleanUp(): Promise<void> {
       await this.#editor?.cleanUp();
       if (this.#editor) this.#edited();
+    }
+
+    async copy(): Promise<boolean> {
+      try {
+        if (drawing === this) return await this.#editor!.copy();
+        await this.ready;
+        if (!this.#now) return false;
+        const drawn = this.#now.drawn ?? (await this.#drawnBeside());
+        return await (await import("./copying")).copied(drawn, this.getAttribute("drawing-style") ?? "meno");
+      } catch (e) {
+        console.warn("The structure is not copied.", e);
+        return false;
+      }
     }
 
     focus(options?: FocusOptions): void {

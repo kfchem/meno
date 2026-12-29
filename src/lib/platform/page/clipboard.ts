@@ -2,11 +2,19 @@ import type { ClipItem, Flavor } from "../../clipboard";
 import { pictureHtml } from "../../pictureHtml";
 import type { Clipboard } from "../types";
 
+/** Where the page keeps its last copy. */
+const COPIED: unique symbol = Symbol.for("meno.copied");
+
 /** The browser's clipboard, and what a paste event of the page's brought. */
 export type PageClipboard = Clipboard & {
   /** `data` of a paste event is what is read, till the next press or key: a browser gives it unasked, where reading its clipboard may need the person's leave. */
   given(data: DataTransfer): void;
+  /** Whether the last copy written by it is on the browser's clipboard, its words at least, or is had on this page alone. */
+  outside(): boolean;
 };
+
+/** The page's last copy, whole: one for all of Meno's parts there, each built apart with a module of this of its own. */
+const page = globalThis as { [COPIED]?: ClipItem[] };
 
 /** Meno's own record, as a kind of the page's: what a copy event may put there and a paste event brings back. */
 const OWN_KIND = "application/x-meno-structure";
@@ -26,7 +34,8 @@ const NOT_LET = "the browser let nothing be put on its clipboard.";
  * Where the browser gives none, or refuses, it is this page's alone. There are no files on it.
  */
 export function clipboard(): PageClipboard {
-  let own: ClipItem[] = [];
+  const own = () => page[COPIED] ?? [];
+  let out = false;
   /** What a paste is reading, till the next press or key. */
   let held: Promise<Held | "own"> | null = null;
   const drop = () => void (held = null);
@@ -36,21 +45,23 @@ export function clipboard(): PageClipboard {
   };
   return {
     async write(items) {
-      own = items.slice();
+      page[COPIED] = items.slice();
       // (copied while a paste waited to read: it takes this)
       if (held) held = Promise.resolve("own" as const);
-      if (await written(items)) return;
+      out = await written(items);
+      if (out) return;
       // (without its picture, a browser's older way may do)
       if (items.some((i) => i.flavor === "png")) throw new Error(NOT_LET);
-      if (writtenByEvent(items) || items.some((i) => i.flavor === "meno")) return;
+      out = writtenByEvent(items);
+      if (out || items.some((i) => i.flavor === "meno")) return;
       throw new Error(NOT_LET);
     },
     async read(flavors) {
-      if (!held) hold(readBrowsers().then((there) => (!there || isCopyOf(there, own) ? "own" : there)));
+      if (!held) hold(readBrowsers().then((there) => (!there || isCopyOf(there, own()) ? "own" : there)));
       const there = await held!;
       for (const f of flavors) {
         if (there === "own") {
-          const item = own.find((i) => i.flavor === f);
+          const item = own().find((i) => i.flavor === f);
           if (item) return item;
         } else if (f === "png") {
           if (there.png) return { flavor: f, bytes: there.png };
@@ -62,6 +73,7 @@ export function clipboard(): PageClipboard {
       return null;
     },
     takes: async () => TAKES,
+    outside: () => out,
     given(data) {
       // (read now: once its event is over it holds nothing)
       const [meno, text, html] = [OWN_KIND, "text/plain", "text/html"].map((kind) => data.getData(kind) || undefined);
@@ -70,7 +82,7 @@ export function clipboard(): PageClipboard {
         (async () => {
           const there: Held = { meno, text, html, png: file && (await bytesOf(file)) };
           if (meno) return there;
-          return isCopyOf(there, own) ? "own" : there;
+          return isCopyOf(there, own()) ? "own" : there;
         })(),
       );
     },

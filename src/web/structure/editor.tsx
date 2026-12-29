@@ -12,9 +12,10 @@ import { createRoot } from "react-dom/client";
 import css from "../../App.css?inline";
 import { DEFAULT_WORKSPACE_3D } from "../../lib/chem/workspaceStyle3d";
 import { styleOf } from "../../lib/chem/style";
+import { lastCopy } from "../../lib/clipboard";
 import { stepByKey } from "../../lib/doc/undoKey";
 import { takeSteps } from "../../lib/doc/takeSteps";
-import { clipboardIntent, isTextTarget, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
+import { clipboardIntent, COPY_KEY, isTextTarget, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
 import { closeGuide } from "../../lib/guide/guide";
 import { showStepsOnce } from "../../lib/guide/once";
 import { elementHost, giveHost, HostGiven, type Host } from "../../lib/page/host";
@@ -57,6 +58,8 @@ export type Editor = {
   step(n: 1 | -1): void;
   clear(): void;
   cleanUp(): Promise<void>;
+  /** What the Copy key copies there: whether the browser's clipboard has it. */
+  copy(): Promise<boolean>;
   /** Its page brought in front, every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
   show(frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
   /** Its page put at rest, its document, undo and selection kept: still seen as it was, till the picture given - null where there is nothing on it - is laid over it. */
@@ -261,6 +264,12 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
       store.getState().deleteSelection();
     },
     cleanUp: () => cleanUp(store),
+    async copy() {
+      const before = lastCopy();
+      host.dispatchEvent(new KeyboardEvent("keydown", { ...COPY_KEY, cancelable: true }));
+      const made = lastCopy();
+      return made !== before && (await made) === true && clip.outside();
+    },
     show(frame, shown, zoom) {
       keepSize(root.host as HTMLElement, frame);
       const made = picture(1);

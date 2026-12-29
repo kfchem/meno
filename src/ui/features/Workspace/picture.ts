@@ -24,18 +24,18 @@
 import { seenDrawing, seenOnly } from "./utils/stacks";
 import { clipboardTakes, type ClipItem, type Flavor } from "../../../lib/clipboard";
 import { cfbStreams } from "../../../lib/binary/cfb";
-import { textOf, withDpi, withText } from "../../../lib/binary/png";
+import { textOf, withDpi } from "../../../lib/binary/png";
 import { emfComments, layoutEmf, MOST_EMF_BYTES } from "../../../lib/chem/emf";
 import { createSVG, SolidsNotDrawn, solidsHeld, type Layout, type LayoutOptions } from "../../../lib/chem/layout2d";
 import { levelParts, pictureSvg, type PictureLayout } from "../../../lib/chem/levelledPicture";
 import { style3dOf } from "./style3dOf";
-import { inPoints, type DrawingStyle } from "../../../lib/chem/style";
+import type { DrawingStyle } from "../../../lib/chem/style";
 import { gvmlImages, gvmlPicture } from "../../../lib/office/gvml";
 import { drawingLayout, seenAsDrawn, type PictureState } from "./fileActions";
 import type { PictureLaid } from "./utils/pictureShown";
 import type { Drawn } from "./store/types";
-import { readRecord, recordText } from "./utils/copyPaste";
-import { withoutRuns } from "./workflow/parts";
+import { readRecord } from "./utils/copyPaste";
+import { copiedPng, PNG_KEY, rasterFrame, rasterized, recorded, recordOf } from "./copiedPng";
 import { solidsImageOn, solidsPicture, type SolidsDrawn } from "./render3d";
 import { solidsOnLevels } from "./solidsOnLevels";
 import { plexReady } from "./pageGl/valueChips";
@@ -45,37 +45,15 @@ import { useAppSettings } from "../../../lib/settings/appSettings";
 import { pictureInHtml } from "../../../lib/pictureHtml";
 import { pictureCopiedAt } from "../../../lib/settings/copiedPicture";
 
+export { pictureDpiFor, rasterFrame, rasterized } from "./copiedPng";
+
 /** What a copy says where its molecules in 3D cannot be drawn: no picture of it made, its record and text forms copied. */
 export const PICTURE_NOT_MADE = "No picture was made, as the molecules in 3D could not be drawn: what was copied can still be pasted into Meno.";
 
-/** What a copy says where the clipboard took no picture of it, or none could be made: its record and text forms copied. */
-export const PICTURE_NOT_COPIED = "No picture of what was copied is on the clipboard: it can be pasted into Meno, but not as a picture into another program.";
-
-/** What marks Meno's record in an EMF's comment, and names it in a PNG. */
+/** What marks Meno's record in an EMF's comment. */
 const EMF_MARK = "MENO";
-const PNG_KEY = "meno-structure";
-/** The most pixels a copied picture is made of: past it, its resolution is lowered to fit (a canvas has its limits). */
-const MOST_PIXELS = 48_000_000;
-
 /** The resolution copied pictures are made at, as Settings says. */
 const pictureDpi = () => useAppSettings.getState().pictures.dpi;
-
-/** The longest side of a canvas a picture is drawn on, in pixels. */
-const MOST_SIDE = 32_767;
-
-/**
- * The resolution a picture `width` by `height` CSS pixels is made at:
- * `dpi`, or lower where that would come to more than `MOST_PIXELS`, or a
- * side longer than `MOST_SIDE` - a line of words thousands of letters long,
- * kept at full resolution, was a canvas too wide to draw, and its PNG was
- * left off the clipboard.
- */
-export function pictureDpiFor(width: number, height: number, dpi: number): number {
-  const area = Math.max(width, 1) * Math.max(height, 1) * (dpi / 96) ** 2;
-  const byArea = area <= MOST_PIXELS ? dpi : Math.floor(dpi * Math.sqrt(MOST_PIXELS / area));
-  const bySide = Math.floor((MOST_SIDE * 96) / Math.max(width, height, 1));
-  return Math.max(1, Math.min(byArea, bySide));
-}
 
 const utf8 = new TextEncoder();
 
@@ -84,9 +62,7 @@ const utf8 = new TextEncoder();
  * draws it: its molecules in 3D as seen, and the layout of the rest.
  */
 export function laidOut(part: Drawn, aromatic: PictureState, style: DrawingStyle) {
-  // (the bond's printed length always said: a copy pasted into a workspace of another style is converted; the runs a step carries left to
-  //  the clipboard's own record: a picture in a document is kept with it, read back and drawn again each time it is opened there)
-  const record = recordText({ ...part, ...(part.flow ? { flow: withoutRuns(part.flow) } : {}), bondPt: part.bondPt ?? style.bondLengthPt, labelPt: part.labelPt ?? inPoints(style.fontSize, style) });
+  const record = recordOf(part, style);
   // (the picture, of a stack, the one it shows - of a stack of drawings, the record; the record, all of it: utils/stacks)
   const drawing = seenDrawing(part);
   const seen = drawing.molecules3d ? { ...drawing, molecules3d: seenOnly(drawing.molecules3d) } : drawing;
@@ -174,7 +150,7 @@ export async function pictureItems(
   const pictured = wanted("gvml") || wanted("png") || wanted("dib");
   const own = onlySolids(layout) && pictured ? await solidsPng(layout, opts, drawn, dpi).catch(() => null) : null;
   if (own) {
-    const png = withText(withDpi(own.png, own.dpi), PNG_KEY, record);
+    const png = recorded(own, record);
     if (wanted("emf")) await breath();
     const emf = wanted("emf") ? (await withEmf(record, layout, opts, drawn)).emf : null;
     const items: ClipItem[] = [];
@@ -196,12 +172,8 @@ export async function pictureItems(
   ].filter((i) => wanted(i.flavor as ClipItem["flavor"])) as ClipItem[];
   let rasterAt = Infinity;
   if (wanted("png") || wanted("dib")) {
-    // (its letters drawn, not text: an image is drawn by itself, and the web view reads a typeface it carries too late for the
-    // first drawing, and may be given none the chemist or Meno installed - lib/chem/svgOutlines)
-    const svg = pictureSvg(layout, opts, "drawn");
-    await breath();
-    const raster = await rasterized(svg, dpi).catch(() => null);
-    if (raster) items.push({ flavor: "png", bytes: withText(withDpi(raster.png, raster.dpi), PNG_KEY, record) });
+    const raster = await copiedPng(layout, opts, record, dpi);
+    if (raster) items.push({ flavor: "png", bytes: raster.png });
     if (raster) rasterAt = raster.dpi;
   }
   if (!stale()) pictureCopiedAt(dpi, Math.min(drawnAt, rasterAt, dpi));
@@ -344,75 +316,4 @@ function fromObject(storage: Uint8Array): Drawn | null {
 function fromPng(png: Uint8Array): Drawn | null {
   const text = textOf(png, PNG_KEY);
   return text ? readRecord(text) : null;
-}
-
-/**
- * An SVG of layout2d's `createSVG` made ready to be drawn at `wantedDpi` -
- * or lower where it is large (`pictureDpiFor`): its size whole pixels at
- * that resolution, and its view widened to match, so that the drawing is
- * drawn at its own scale exactly, the part of a pixel left over blank on
- * the right and below. Drawn from the size it said, a browser takes an
- * image's size in whole pixels (WebKit: 278.9 as 278) and the drawing was
- * squeezed to them - its bonds a little short, and not alike across and down.
- * With it, the view (x, y, width, height, in the layout's unit, y down) and
- * the pixels to that unit, where the SVG says them.
- */
-export function rasterFrame(
-  svg: string,
-  wantedDpi: number,
-): { svg: string; width: number; height: number; dpi: number; view?: number[]; perUnit?: number } {
-  const head = /<svg\b[^>]*>/.exec(svg)?.[0] ?? "";
-  const attr = (name: string) => Number(new RegExp(` ${name}="([^"]+)"`).exec(head)?.[1]);
-  const width = attr("width");
-  const height = attr("height");
-  const view = / viewBox="([^"]+)"/.exec(head)?.[1].trim().split(/\s+/).map(Number) ?? [];
-  const dpi = pictureDpiFor(width > 0 ? width : 1, height > 0 ? height : 1, wantedDpi);
-  const scale = dpi / 96;
-  const W = Math.max(1, Math.ceil((width > 0 ? width : 1) * scale));
-  const H = Math.max(1, Math.ceil((height > 0 ? height : 1) * scale));
-  if (!(width > 0 && height > 0) || view.length !== 4 || !view.every(Number.isFinite) || !(view[2] > 0)) return { svg, width: W, height: H, dpi };
-  // (pixels to the view's unit, at that resolution: kept, the view made as much larger as the whole pixels are)
-  const perUnit = (width / view[2]) * scale;
-  const fitted = head
-    .replace(/ width="[^"]+"/, ` width="${W}"`)
-    .replace(/ height="[^"]+"/, ` height="${H}"`)
-    .replace(/ viewBox="[^"]+"/, ` viewBox="${view[0]} ${view[1]} ${W / perUnit} ${H / perUnit}"`);
-  return { svg: svg.replace(head, fitted), width: W, height: H, dpi, view, perUnit };
-}
-
-/**
- * An SVG drawn at `dpi` - its pixels CSS pixels, 96 to the inch - or lower
- * where it is large (`pictureDpiFor`), at its own scale (`rasterFrame`): as
- * a PNG, and the resolution it was drawn at; null where there is no page to
- * draw it in. Its letters are to be drawn ones (`createSVG`'s "drawn"): text
- * in a typeface an SVG carries is drawn only once the web view has read it,
- * which `decode` does not wait for.
- */
-export async function rasterized(
-  svg: string,
-  wantedDpi: number,
-): Promise<{ png: Uint8Array; dpi: number } | null> {
-  if (typeof document === "undefined") return null;
-  const frame = rasterFrame(svg, wantedDpi);
-  const dpi = frame.dpi;
-  const url = URL.createObjectURL(new Blob([frame.svg], { type: "image/svg+xml" }));
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = frame.width;
-    canvas.height = frame.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-    if (!blob) return null;
-    return {
-      png: new Uint8Array(await blob.arrayBuffer()),
-      dpi,
-    };
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }

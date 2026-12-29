@@ -21,7 +21,8 @@ import { smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles"
 import type { useLayingOut } from "./layingOut";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import { leftOutSaid } from "./utils/readNotes";
-import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE, pictureItems } from "./picture";
+import { copyForms, copyWritten, PICTURE_NOT_COPIED } from "./copyForms";
+import { PICTURE_NOT_MADE, pictureItems } from "./picture";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import { begunIn, type Begun } from "../../../lib/doc/begun";
 import { documentOf, type EditorStore } from "./store";
@@ -37,7 +38,7 @@ import { onPageAlone } from "./utils/pictureShown";
 import { leftOutOf, notDrawnSelected } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { selects } from "./utils/pdfSelection";
-import { centredAt, clipItems, drawnAlone, drawsPicture, hasFlow, holdsAnything, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { centredAt, drawnAlone, drawsPicture, hasFlow, holdsAnything, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
 import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
@@ -227,23 +228,12 @@ export function useClipboardActions(
       // (a text's sheet alone: its words too, for other programs)
       const lone = !p.atoms.length && !p.molecules3d?.length && !hasFlow(p) && !p.pictures?.length && !p.pdfs?.length && !p.captions?.length && p.sheets?.length === 1 ? p.sheets[0] : null;
       const words: ClipItem[] = lone ? [{ flavor: "text", text: lone.text }] : [];
-      // (its SMILES, where the platform takes one beside the rest: none for what has none, as Copy as SMILES says of it)
-      const smiles = p.atoms.length && (await clipboardTakes())?.has("smiles") ? smilesText(p) : null;
-      const forms: ClipItem[] = [...clipItems(p), ...(smiles && "smiles" in smiles ? [{ flavor: "smiles" as const, text: smiles.smiles }] : [])];
+      const forms = copyForms(p, p.atoms.length ? await clipboardTakes() : null);
       // (a copy begun since: the clipboard is that one's - where it came to be written)
       if (mine !== begun.current) return last.current;
-      try {
-        await writeClipboard([...forms, ...words, ...pictures]);
-      } catch (e) {
-        // pictures the system took none of are left out, not the structure - and said, as nothing else shows it till a paste
-        // (one of them refused is left out by the app, the others kept: clipboard.rs `put_each`)
-        if (!pictures.length) throw e;
-        // (a copy begun since: the clipboard is that one's, and is not written over)
-        if (mine !== begun.current) return last.current;
-        console.warn("the structure is copied without its pictures", e);
-        await writeClipboard(forms);
-        onError(PICTURE_NOT_COPIED);
-      }
+      const put = await copyWritten(writeClipboard, forms, words, pictures, () => mine !== begun.current);
+      if (put === "passed") return last.current;
+      if (put === "no picture") onError(PICTURE_NOT_COPIED);
       // (a picture for other programs that lacks some of what was copied: said, as of a file exported - the copy itself has it, for Meno)
       const lacks = pictures.length && !alone ? onPageAlone(leftOutOf(p, "copy")) : null;
       sayNotIn("Not in the copied picture", lacks, { of: tab, on: store });

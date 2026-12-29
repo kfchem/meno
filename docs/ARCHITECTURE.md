@@ -314,6 +314,24 @@ SMILES, a molfile, an SD file or an RXN file, in the words of Export and Copy as
 SMILES (`Workspace/chem/drawnText.ts`, which both call): a promise, what writes
 it being fetched when it is asked for. What has none of a kind says why.
 
+While it is only looked at, the Copy key copies the whole drawing once the element has
+the focus, as a click gives it; nothing is shown. It is what the app's Copy puts on a
+page's clipboard (*A structure edited in any page*), by the same code: the forms and
+their writing (`Workspace/copyForms.ts`), the PNG with Meno's record in it
+(`Workspace/copiedPng.ts`) and the clipboard (`lib/platform/page/clipboard.ts`). Where
+words of the page's are selected, the key is the page's. `copying.ts` holds the rest of
+it, fetched with the first copy and built by itself into `dist-web/copying/`, as what
+edits is into a folder of its own; nothing of what edits is fetched for it. A picture
+made beforehand copies the structure written beside it (`smiles`, `src` or a text); with
+none beside it there is no structure to copy, and the clipboard is left as it was.
+
+`copy()` does the same for the page's script, or, while a visitor works in the element,
+what the Copy key would copy there. It is a promise of whether the browser's clipboard
+has the copy, its words at least, and is never refused: what is wrong goes to the
+console. A browser may let a page write its clipboard only from a person's press, so
+call it from one, a button's click; called outside one it gives `false` where the
+browser refuses, the copy then kept for a paste on this page alone.
+
 `npm run build-web` (`vite.web.config.ts`) builds it into `dist-web/`, apart from
 the app's build: ES modules, with the typefaces beside them, each found from where
 the module is. It comes in parts, each fetched when something given needs it:
@@ -400,7 +418,8 @@ is not there, rather than greyed.
 - **`edit="ask"`** has one mark at the top right, a button: a pencil that puts the
   page in the picture's place and gives it the keys, a tick that gives the picture
   back. `editchange` tells either, "on" or "off".
-- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`.
+- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`,
+  its workers with it, which have a ceiling of their own (`editorWorkers`).
   Built with the parts that show, the modules both run on would carry what only the
   editor calls of them, to every page that only shows a structure.
 - **One page drawn at a time.** The app's pages share one renderer (`pageRenderer.ts`),
@@ -436,7 +455,8 @@ is not there, rather than greyed.
   a SMILES in plain text, a PNG, and HTML that holds that PNG whole
   (`lib/pictureHtml.ts`): a browser writes a PNG anew, without the record in it, and
   keeps HTML. The app reads the record out of that HTML too, where the PNG beside it
-  has none. The page keeps its last copy whole besides, known again by its words and
+  has none. The page keeps its last copy whole besides, one for
+  every element whether looked at or edited, known again by its words and
   the size of its picture, so a paste on the same page needs nothing of the browser
   but that. A paste's key is held until the browser's own paste event tells what is
   pasted, for which it asks no leave; one that tells nothing within 300 ms, and the

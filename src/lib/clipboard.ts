@@ -57,6 +57,10 @@ export function toBase64(bytes: Uint8Array): string {
 }
 
 let making: Promise<unknown> = Promise.resolve();
+let latest: Promise<unknown> | null = null;
+
+/** The copy begun last, done or not, with what its making gives; null before the first. */
+export const lastCopy = () => latest;
 
 /**
  * A copy being made: its pictures are drawn, which takes a moment, before
@@ -66,6 +70,7 @@ let making: Promise<unknown> = Promise.resolve();
  */
 export function copying<T>(make: () => Promise<T>): Promise<T> {
   const made = make();
+  latest = made;
   const before = making;
   making = Promise.all([before, made.catch(() => undefined)]);
   const started = { at: now() };
