@@ -28,6 +28,8 @@ declare module "troika-three-text" {
     addText(text: Text): void;
     createDerivedMaterial(base: import("three").Material): import("three").Material;
     removeText(text: Text): void;
+    /** The texts added to it, each with where its letters are among those it draws. */
+    _members: Map<Text, unknown>;
   }
   export function configureTextBuilder(config: {
     defaultFontURL?: string | null;
