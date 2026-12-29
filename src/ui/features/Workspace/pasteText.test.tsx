@@ -9,7 +9,10 @@ import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { SEVERAL_SMILES } from "./chem/fromClipboard";
 import { resolve } from "./chem/resolve";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
+import { styleOf } from "../../../lib/chem/style";
+import { editorLayoutOptions } from "./layoutOptions";
 import { PASTE_STEP, recordText } from "./utils/copyPaste";
+import { captionBox } from "./utils/extent";
 import { tooManyCells, tooManyLetters } from "./utils/textOnPage";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import type { SmilesList } from "./utils/smilesList";
@@ -310,6 +313,21 @@ describe("a structure pasted where another stands", () => {
     // (nothing there: the middle itself)
     await paste(p, { x: 60, y: 40 }, true);
     expect(middle(each(p)[3])).toEqual({ x: expect.closeTo(60, 6), y: expect.closeTo(40, 6) });
+  });
+
+  it("and words with it: clear of it with the pointer off the drawing, and each pasted again clear of the last, one step to undo; where the pointer is, just there", async () => {
+    const p = await pasted("CCO");
+    await writeClipboard([{ flavor: "text", text: "acetic acid, water" }]);
+    for (let n = 0; n < 3; n++) await paste(p, { x: 3, y: 4 }, true);
+    const { captions, model } = p.doc.getState();
+    const sizes = editorLayoutOptions(styleOf(p.store.getState().docStyle));
+    const boxes = [...captions!.map((c) => captionBox(c, sizes)), { x0: Math.min(...model.atoms.map((a) => a.x)), x1: Math.max(...model.atoms.map((a) => a.x)), y0: Math.min(...model.atoms.map((a) => a.y)), y1: Math.max(...model.atoms.map((a) => a.y)) }];
+    expect(boxes).toHaveLength(4);
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0).toBe(true);
+    await act(async () => p.doc.undo());
+    expect(p.doc.getState().captions).toEqual(captions!.slice(0, 2));
+    await paste(p, { x: 3, y: 4.2 });
+    expect(p.doc.getState().captions!.slice(-1)[0]).toMatchObject({ x: 3, y: 4.2 });
   });
 
   it("goes where the pointer is, over what is there too", async () => {

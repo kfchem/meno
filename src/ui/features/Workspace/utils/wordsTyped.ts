@@ -25,6 +25,7 @@ import { bondKeyOf } from "./bondKinds";
 import { wordsKey } from "./labelTyping";
 import { plainlyNoSmiles, UNIT } from "./looksLikeSmiles";
 import { pastedLines } from "./pastedLines";
+import { pointedIn, unpointed } from "./fieldAim";
 import { putWords, type WordsPut } from "./putRows";
 import { readsAsName } from "./readsAsName";
 import { placeOver } from "./stepPutIn";
@@ -99,7 +100,8 @@ export function justOver(a: Arrow, head: number | null = null): Pt {
 
 /**
  * The words `r` typed in the field of Quick Add `asked`, set on the page as one step to undo, and selected: over the arrow they are for,
- * beyond any there already, as words put down by it are - or, no arrow's, where the field is aimed. Written as they are meant, where
+ * beyond any there already, as words put down by it are - or, no arrow's, where the field is aimed, over nothing there where that is at no
+ * place of the person's (./fieldAim `unpointed`). Written as they are meant, where
  * words typed on the page are (Settings). Unless that Quick Add has gone, or its arrow has. Whether they were.
  */
 export function putDownWords(store: Store, asked: EditorState["quickAdd"], r: WordsReading): boolean {
@@ -110,7 +112,8 @@ export function putDownWords(store: Store, asked: EditorState["quickAdd"], r: Wo
   const arrow = st.arrows.find((a) => a.id === asked.arrow);
   if (asked.arrow != null && !arrow) return false;
   st.setQuickAdd(null);
-  const id = arrow ? overArrow(st, arrow, { text }, asked.head) : putWords(store, { text }, asked.aim && "at" in asked.aim ? asked.aim.at : asked.at);
+  const aimed = pointedIn(asked);
+  const id = arrow ? overArrow(st, arrow, { text }, asked.head) : putWords(store, { text }, aimed ?? asked.at, unpointed(asked, aimed));
   const now = store.getState();
   now.clearSel();
   now.selectCaptions([id]);
