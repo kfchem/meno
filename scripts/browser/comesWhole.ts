@@ -11,12 +11,12 @@ const GIVEN = { bare: 'edit="on" smiles="c1ccccc1"', lettered: 'edit="on" smiles
 
 export const comesWholePage = (name: string): string => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Whole</title><link rel="icon" href="data:,"></head>
-<body>${Object.entries(GIVEN).map(([id, given]) => `<${name} id="${id}" ${given} style="display: block; width: 480px; height: 240px"></${name}>`).join("\n")}
+<body><script>document.body.innerHTML = ${JSON.stringify(Object.fromEntries(Object.entries(GIVEN).map(([id, given]) => [id, `<${name} id="${id}" ${given} style="display: block; width: 480px; height: 320px"></${name}>`])))}[location.search.slice(1)];</script>
 <script type="module" src="/meno/meno-workspace.js"></script></body></html>`;
 
 export async function comesWhole(page: Page, url: string, name: string, held: (what: string, is: boolean) => void): Promise<void> {
   for (const id of Object.keys(GIVEN)) {
-    // (each on a page of its own: the first page of all there, its files in the browser's cache)
+    // (each on a page of its own, its files in the browser's cache)
     await page.send("Page.navigate", { url: `${url}?${id}` });
     await until("the elements whose pages come", () => page.evaluate<boolean>(`location.search === "?${id}" && document.readyState === "complete" && !!customElements.get("${name}")`));
     const at = await page.evaluate<{ x: number; y: number }>(`(async () => {

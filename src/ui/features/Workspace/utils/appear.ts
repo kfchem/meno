@@ -670,7 +670,7 @@ export function appearedOnClock(
     let c = seen.get(t);
     const done = c != null && !holding?.has(t) && clock - c >= APPEAR_MS;
     if (made === Infinity) {
-      if (!done) seen.set(t, (c = clock - APPEAR_MS));
+      if (c == null || !done) seen.set(t, (c = clock - APPEAR_MS));
       holding?.delete(t);
     } else if (!done && (held?.has(t) || holding?.has(t))) {
       // (not started while held; started now as it is let go)
