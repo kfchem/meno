@@ -17,13 +17,16 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import { WORDS_SIZE_READ, WORDS_SPACING_RANGE } from "../chem/captions";
+import { isElementSymbol } from "../chem/elements";
 import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_LEAST, ORBITAL_MOST } from "../chem/orbitals";
 import { ARROW_KINDS, ARROW_LONGER, branchable, WEIGHT_SHARE } from "../chem/reactionArrow";
+import { AROMATIC_BOND } from "../chem/perception/kekule";
 import { relationRead } from "../chem/relation";
 import { isTypefaceName } from "../chem/styleFields";
 import { TABLE_LINES } from "../chem/tableWords";
 import { currentForm, RECORD } from "../fileForms";
 import { LABEL_SIDES } from "../layout/names";
+import { drawingSettled } from "./drawingSettled";
 
 /** How much a drawing may hold: more, and none of it is taken. So much is on the page in a second or two; five times the atoms held it for half a minute. */
 export const DRAWING_LIMITS = {
@@ -102,6 +105,7 @@ const ATOM_CHEMISTRY = {
   rgroups: list(whole(1, 999), 64, { least: 1, whole: true }),
   list: object({ not: { is: "boolean" }, symbols: list(text(3), 120, { least: 1, whole: true }) }),
   hCount: whole(0, 20),
+  hydrogens: whole(0, 20),
   invRet: oneOf(["invert", "retain"]),
   exactChange: mark,
   stereoGroup,
@@ -120,7 +124,7 @@ const BOND_CHEMISTRY = {
 const ABBREVIATION = object(
   {
     atoms: list(object({ el: text(200), x: at, y: at }, ATOM_CHEMISTRY), 500, { least: 1, whole: true }),
-    bonds: list(object({ a1: { is: "place" }, a2: { is: "place" }, order: oneOf([1, 2, 3]) }, { ...BOND_CHEMISTRY, stereo: oneOf(["up", "down", "wavy", "either", "none"]), narrow: { is: "place" }, display: oneOf(["bold", "wedge", "dashed"]) }), 1000, { whole: true }),
+    bonds: list(object({ a1: { is: "place" }, a2: { is: "place" }, order: oneOf([1, 2, 3, AROMATIC_BOND]) }, { ...BOND_CHEMISTRY, stereo: oneOf(["up", "down", "wavy", "either", "none"]), narrow: { is: "place" }, display: oneOf(["bold", "wedge", "dashed"]) }), 1000, { whole: true }),
     attach: list({ is: "place" }, 24, { least: 1, whole: true }),
   },
   { toward: object({ x: at, y: at }) },
@@ -144,7 +148,7 @@ export const DRAWING_FIELDS = {
     { ...ATOM_CHEMISTRY, abbrev: ABBREVIATION, labelSide: oneOf(LABEL_SIDES), color: colour, weight: oneOf(["bold"]), chargeAt: markAt, stereoAt: markAt },
   ),
   bonds: object(
-    { id: { is: "id" }, a: { is: "atom" }, b: { is: "atom" }, order: oneOf([1, 2, 3]) },
+    { id: { is: "id" }, a: { is: "atom" }, b: { is: "atom" }, order: oneOf([1, 2, 3, AROMATIC_BOND]) },
     {
       ...BOND_CHEMISTRY,
       stereo: oneOf(["up", "down", "wavy", "either", "none"]),
@@ -221,6 +225,8 @@ export const DRAWING_RULES: readonly string[] = [
   `A usual bond is ${NOMINAL_BOND_LENGTH} units long; x runs to the right and y up.`,
   "No bond joins an atom to itself, and no two bonds join the same two atoms: else the whole is refused.",
   "A wedge (stereo up or down, or display wedge) says the atom it is narrow at, one of its bond's two (narrow): else it is dropped.",
+  "Order 4 is an aromatic bond, one the file does not say single or double: Meno gives its ring single and double bonds, and draws those of a ring that cannot have them single.",
+  "hydrogens is how many the atom carries that are no atoms of the drawing, as the file states it (hCount is a query's least count): given with an element's symbol alone, a group's label writes its own.",
   "Stereo up, down and wavy are a single bond's, either and doubleMode a double bond's, quadruple a bond's of order 3.",
   "endpoints and attach are given together.",
   "list is given with the element L, rgroups with R#.",
@@ -240,8 +246,11 @@ type ListName = keyof typeof DRAWING_FIELDS;
 /** What was dropped of a drawing given: whole things, by their list; fields and rings' marks that did not read (`details`); and what is no drawing's, or no plugin's to give (`foreign`). */
 export type Dropped = { things: Partial<Record<ListName, number>>; details: number; foreign: number };
 
-/** The record made of what was given, and what was dropped of it - or why none of it is taken: it does not read, or it holds more than a drawing may (`most`, in words). */
-export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped } | { problem: "unread" } | { problem: "large"; most: string };
+/** An atom put an H the file does not place, by its id, and those of its ring system that could have carried it. */
+export type HChosen = { atom: number; or: number[] };
+
+/** The record made of what was given, and what was dropped of it, what Meno drew as the nearest there is, and the H it placed itself - or why none of it is taken: it does not read, or it holds more than a drawing may (`most`, in words). */
+export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped; nearly: NotCarried[]; chosen: HChosen[] } | { problem: "unread" } | { problem: "large"; most: string };
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -370,7 +379,7 @@ function without(o: Json, ...keys: string[]): number {
 
 /** An atom's fields that do not go with its element, dropped: how many. */
 function atomHeld(a: Json): number {
-  return (a.el === "L" ? 0 : without(a, "list")) + (a.el === "R#" ? 0 : without(a, "rgroups"));
+  return (a.el === "L" ? 0 : without(a, "list")) + (a.el === "R#" ? 0 : without(a, "rgroups")) + (isElementSymbol(a.el as string) ? 0 : without(a, "hydrogens"));
 }
 
 /** A bond's fields that do not go with its order, or say half of a thing, dropped: how many. `ends`, what it joins. */
@@ -617,6 +626,7 @@ export function drawingGiven(raw: unknown): DrawingRead {
   if (lines > DRAWING_LIMITS.lines) return large(`${said(DRAWING_LIMITS.lines)} units of lines`);
 
   bondsApart(here.atoms, bonds, relations);
+  const { single, chosen } = drawingSettled(atoms, bonds);
 
   // what is no drawing's, or not a plugin's to give: a list by its entries, anything else as one
   for (const key of Object.keys(raw)) {
@@ -625,7 +635,12 @@ export function drawingGiven(raw: unknown): DrawingRead {
     dropped.foreign += Array.isArray(v) ? v.length : v == null ? 0 : 1;
   }
   dropped.details = here.dropped;
-  return { record, dropped };
+  return {
+    record,
+    dropped,
+    nearly: single.length ? [{ what: single.length === 1 ? "aromatic bond" : "aromatic bonds", count: single.length, how: "nearly", as: single.length === 1 ? "a single bond" : "single bonds" }] : [],
+    chosen: chosen.map(({ atom, or }) => ({ atom: atom.id as number, or: or.map((a) => a.id as number) })),
+  };
 }
 
 /**

@@ -130,7 +130,7 @@ describe("a drawing a reader gives, held to its fields", () => {
   it("is made anew of what was given: nothing dropped where every field reads", () => {
     const d = plain();
     const got = read(d);
-    expect(got).toEqual({ record: d, dropped: NOTHING });
+    expect(got).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [] });
     expect(got.record.atoms[0]).not.toBe(d.atoms[0]);
   });
 
@@ -139,7 +139,8 @@ describe("a drawing a reader gives, held to its fields", () => {
     for (const [name, spec] of Object.entries(DRAWING_FIELDS)) {
       if (spec.is === "rings" || name === "pluses") continue;
       // (an orbital's place: with the orbitals, below)
-      expect(new Set(Object.keys(FIELDS[name].fields)), name).toEqual(new Set(may(spec as Spec).filter((k) => !(name === "relations" && k === "at"))));
+      // (the hydrogens stated: ./drawingSettled.test - what is kept of them is the atom's valence, where Meno counts otherwise)
+      expect(new Set(Object.keys(FIELDS[name].fields)), name).toEqual(new Set(may(spec as Spec).filter((k) => !(name === "relations" && k === "at") && k !== "hydrogens")));
     }
   });
 
@@ -198,7 +199,7 @@ describe("a drawing a reader gives, held to its fields", () => {
       aromaticRings: { "1-2-3": true },
       ringFills: { "1-2-3": "#ffeeaa" },
     };
-    expect(read(d)).toEqual({ record: d, dropped: NOTHING });
+    expect(read(d)).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [] });
     const wrong = read({ ...plain(), aromaticRings: { "3-2-1": true, "1-2-4": true, "1-2-99": true, "1-2": true }, ringFills: { "1-2-3": "yellow" } });
     expect(wrong.record).not.toHaveProperty("aromaticRings");
     expect(wrong.record).not.toHaveProperty("ringFills");
@@ -301,7 +302,7 @@ describe("a drawing refused whole", () => {
     const none = plain();
     for (const raw of [
       ...[{ x: NaN }, { x: Infinity }, { y: "9" }, { x: 1e9 }, { el: "" }, { el: 8 }, { el: "a".repeat(201) }, { el: "a\nb" }, { el: "a\u0000" }].map(atom),
-      ...[{ a: 99 }, { a: 4 }, { a: 2, b: 3 }, { b: "4" }, { order: 4 }, { order: 1.5 }].map(bond),
+      ...[{ a: 99 }, { a: 4 }, { a: 2, b: 3 }, { b: "4" }, { order: 5 }, { order: 1.5 }].map(bond),
       { ...none, atoms: [...none.atoms, { id: 1, x: 3, y: 3, el: "C" }] },
       { ...none, atoms: [...none.atoms, { id: 1.5, x: 3, y: 3, el: "C" }] },
       { ...none, atoms: [...none.atoms, null] },

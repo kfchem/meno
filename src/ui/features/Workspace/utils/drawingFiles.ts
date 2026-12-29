@@ -11,15 +11,22 @@ import type { Kind } from "../../../../lib/io/kinds";
 import { readDrawingFile } from "../../../../lib/calc/read";
 import { useNotices } from "../../../notices";
 import type { Drawn } from "../store/types";
+import { atomAs } from "./atomAs";
 import { readRecord } from "./copyPaste";
+import { H_CHOSEN_SAID } from "./fileDrawn";
 import { leftOutList, leftOutSaid, leftTogether, type LeftOut } from "./readNotes";
 
 /** What file `name` holds - `held`, its text, or its bytes where its kind is bytes - as its reader's drawing: what is not on the page as the file has it said, on the page of the workspace it is read for (`on`, its store: ./io `processFileContent`). */
 export async function drawingOfFile(name: string, held: string | Uint8Array, kind: Kind, on?: object): Promise<Drawn> {
-  const { record, dropped, notCarried } = await readDrawingFile(name, held, kind);
+  const { record, dropped, notCarried, chosen } = await readDrawingFile(name, held, kind);
   const read = readRecord(JSON.stringify(record));
   if (!read) throw new Error(`${name || "The file"} could not be read.`);
   const { leftOut, ...drawn } = read;
+  // (an H the file does not place, put where another atom could have carried it: said on the atom, as of any file - ./fileDrawn)
+  for (const { atom, or } of chosen) {
+    const a = drawn.atoms.find((x) => x.id === atom);
+    if (a) a.unsure = { said: [H_CHOSEN_SAID], as: atomAs(a, drawn.bonds), ...(or.length ? { or } : {}) };
+  }
   const said = notAsInFile(name || "the file", dropped, notCarried, leftOut);
   if (said) useNotices.on(on).getState().show({ id: `left-out ${name}`, ...said });
   return drawn;

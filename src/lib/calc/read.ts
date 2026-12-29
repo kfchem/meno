@@ -19,7 +19,7 @@ import { readResults, type Result } from "./results";
 import { addedReaders, readerClient, useReaders } from "./workers";
 import { publishReading } from "./readings";
 import { checkedStructures, type StructureRead } from "../io/structures";
-import { drawingGiven, notCarriedGiven, type Dropped, type NotCarried } from "../io/drawingGiven";
+import { drawingGiven, notCarriedGiven, type Dropped, type HChosen, type NotCarried } from "../io/drawingGiven";
 
 /**
  * Why a file is not read: no plugin added reads it. `suggest` holds the
@@ -208,8 +208,8 @@ export async function readStructureFile(name: string, text: string, kind: Kind):
   return checkedStructures(out.structures, called);
 }
 
-/** A drawing read from a file: a record made of what a drawing may hold and no more, what of the answer was dropped, and what the reader says it did not carry. */
-export type DrawingOfFile = { record: Record<string, unknown>; dropped: Dropped; notCarried: { list: NotCarried[]; more: number } };
+/** A drawing read from a file: a record made of what a drawing may hold and no more, what of the answer was dropped, what the reader says it did not carry - and, with it, what Meno drew as the nearest there is - and the H the file does not place (`chosen`). */
+export type DrawingOfFile = { record: Record<string, unknown>; dropped: Dropped; notCarried: { list: NotCarried[]; more: number }; chosen: HChosen[] };
 
 /**
  * Reads a file of a kind whose reader gives a drawing (`Kind.drawing`):
@@ -229,5 +229,7 @@ export async function readDrawingFile(name: string, held: string | Uint8Array, k
   if (out?.drawing == null) throw new Error(`${who.reader.name} found no drawing in ${called}.`);
   const read = drawingGiven(out.drawing);
   if ("problem" in read) throw new Error(`${called}: ${who.reader.name} gave a drawing ${read.problem === "large" ? `too large for Meno: more than ${read.most}` : "this Meno does not read"}.`);
-  return { ...read, notCarried: notCarriedGiven(out.notCarried) };
+  const { nearly, ...rest } = read;
+  const { list, more } = notCarriedGiven(out.notCarried);
+  return { ...rest, notCarried: { list: [...list, ...nearly], more } };
 }

@@ -15,7 +15,9 @@ import { useNotices } from "../../notices";
 import { putOpened, putSeveral, readOne } from "./utils/readEach";
 import { putPointed } from "./utils/arrivalView";
 import { processFileContent } from "./utils/io";
+import { atomAs } from "./utils/atomAs";
 import { notAsInFile } from "./utils/drawingFiles";
+import { H_CHOSEN_SAID } from "./utils/fileDrawn";
 import type { Drawn } from "./store/types";
 
 const asked: { kind: string; name: string; text: string }[] = [];
@@ -257,6 +259,46 @@ describe("why none of a file is taken, in words", () => {
     answer = { drawing: drawing(), atoms: ["O", "H"], frames: [[0, 0, 0, 0.96, 0, 0]] };
     const read = await readOne(file());
     expect(read).toMatchObject({ kind: "structure", result: { model: { atoms: [] }, molecules3d: [{ atoms: [{ el: "O" }, { el: "H" }] }] } });
+  });
+});
+
+describe("aromatic bonds and stated hydrogens, on the page", () => {
+  /** A ring of aromatic bonds through atoms of these elements. */
+  const ring = (...els: string[]) => ({
+    captions: [],
+    arrows: [],
+    shapes: [],
+    relations: [],
+    atoms: els.map((el, i) => ({ id: i + 1, x: 1.8 * Math.sin((2 * Math.PI * i) / els.length), y: 1.8 * Math.cos((2 * Math.PI * i) / els.length), el })),
+    bonds: els.map((_, i) => ({ id: i + 1, a: i + 1, b: ((i + 1) % els.length) + 1, order: 4 })),
+  });
+  const put = async (d: object) => {
+    answer = { drawing: drawing(d), notCarried: [] };
+    const { store, st } = editor();
+    putOpened(store, await recordOf(), { x: 0, y: 0 }, true);
+    return st().model;
+  };
+
+  it("a ring settled says nothing; one no single and double bonds fit is drawn single, and said in the corner", async () => {
+    expect((await put(ring("C", "C", "C", "C", "C", "C"))).bonds.filter((b) => b.order === 2)).toHaveLength(3);
+    expect(notices()).toEqual([]);
+    expect((await put(ring("C", "C", "C", "C", "C"))).bonds.map((b) => b.order)).toEqual([1, 1, 1, 1, 1]);
+    expect(notices()).toEqual([{ title: "Part of the file drawn otherwise", text: "Drawn as the nearest there is: 5 aromatic bonds as single bonds. The rest of one.doodle opened." }]);
+  });
+
+  it("an imidazole whose H the file does not place: said on the N it is drawn on, with the other, as of a MOL file", async () => {
+    const { atoms, bonds } = await put(ring("N", "C", "N", "C", "C"));
+    const marked = atoms.filter((a) => a.unsure);
+    expect(marked).toHaveLength(1);
+    expect(marked[0].unsure).toEqual({ said: [H_CHOSEN_SAID], as: atomAs(marked[0], bonds), or: atoms.filter((a) => a.el === "N" && a !== marked[0]).map((a) => a.id) });
+    expect(notices()).toEqual([]);
+  });
+
+  it("a carbon of two bonds stated to carry one H keeps it on the page, one stated with two is as any CH2", async () => {
+    const chain = (hydrogens: number) => ({ ...ring(), atoms: [0, 1, 2].map((i) => ({ id: i + 1, x: 1.56 * i, y: 0.9 * (i % 2), el: "C", ...(i === 1 ? { hydrogens } : {}) })), bonds: [1, 2].map((i) => ({ id: i, a: i, b: i + 1, order: 1 })) });
+    expect((await put(chain(1))).atoms.map((a) => a.valence)).toEqual([undefined, 3, undefined]);
+    expect((await put(chain(2))).atoms.map((a) => a.valence)).toEqual([undefined, undefined, undefined]);
+    expect(notices()).toEqual([]);
   });
 });
 
