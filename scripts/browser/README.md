@@ -56,6 +56,17 @@ to, and sent to the site.
 Then the files are served from another site, and a page's policy forbids
 workers: the SMILES is laid out all the same, to the byte.
 
+`npm run browser-looked` mounts the app's page whole, given to be looked at
+(docs/ARCHITECTURE.md, *The parts of the page*), on a document that holds one of
+every kind of thing (`page/looked.tsx`), and walks over it: each kind is clicked,
+every entry of its menu pressed on a menu opened anew, every key sent with it
+selected and the pointer on it, and it is dragged; the frames' chip and the column
+are dragged too; and words, structures and files are pasted and dropped. After each,
+what was given is as it was, to the byte, nothing was thrown and no notice is there.
+It is built as in development, where the document throws at a change it refuses.
+A kind or more named after `--` are walked over alone. It takes about five minutes,
+and the repository's checks do not run it.
+
 The browser is found as the still script finds it
 (`scripts/figure/still/README.md`: `STILL_BROWSER`, else the usual places);
 nothing is downloaded. The repository's checks run it on Linux and on Windows,

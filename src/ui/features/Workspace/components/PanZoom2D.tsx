@@ -5,14 +5,15 @@ import * as THREE from "three";
 import { FRAME_ORDER, pageAt } from "../utils/page";
 import { isPinch, scrollsAlong, wheelReader, zoomTaken } from "../../../../lib/input/wheel";
 import { useEditor, useEditorStore } from "../store";
+import { lookedAt } from "../store/lookedAt";
 import { setViewPanning, letViewGoalGo, stopViewGoal, pressMovedUnder, setPressMovedUnder, tookMovedUnderPointer, tookViewRelaid, viewDriven, viewGoalOf } from "./viewGoal";
 import { PageHtmlLayer } from "./coverLayer";
-import { PAGE_TOUCH, pageTouches, touchBegins } from "./pageTouches";
+import { beganOnPage, PAGE_TOUCH, pageTouches, touchBegins } from "./pageTouches";
 import { TAU, follow } from "../../../theme/motion";
 import { glideSpeed, recentMoves, type Move } from "../../../../lib/input/glide";
 import { fingersStep, makesPinch, pinchedView, type Pt } from "../../../../lib/input/pinch";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { gestureUnderWay, isMadeByMeno, madeByMeno } from "../store/gesture";
+import { boxBegun, gestureUnderWay, isMadeByMeno, madeByMeno, releaseHeldPresses } from "../store/gesture";
 import { movedUnderPress, stillPointer, viewMoved, type View } from "../../../../lib/input/stillPointer";
 import { MOV_PX } from "../constants";
 import { partUnder } from "../utils/labelHits";
@@ -127,7 +128,7 @@ export function PanZoom2D() {
       if (st.moveDrag.active) return;
       if (btn === 0 && st.hovered.atomId != null) return;
       // nor a right drag from an atom or a bond of a drawing: it draws an electron-pushing arrow (utils/rightDrag)
-      if (rightDragPush(st, e, undefined, () => {
+      if (!lookedAt(store) && rightDragPush(st, e, undefined, () => {
         const r = dom.getBoundingClientRect();
         return partUnder(store, pageAt(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1), camera));
       }) != null) return;
@@ -501,6 +502,56 @@ export function PanZoom2D() {
         if (e.type === "pointerup" && pressMovedUnder(camera)) swallowClick();
       }
     };
+    // On a page looked at, a drag moves the view wherever it begins - on an atom, a bond, words, an arrow, a table, a handle - as one on
+    // nothing does; on a molecule in 3D it turns it (Molecules3D). The press goes to what it is on as ever, for the click it may be or
+    // the long press; moved first, it is taken back whole, as a second finger takes back what the first began, and the view has it: no
+    // part of the page hears a move of it. A box, drawn with Ctrl (Cmd) or after a long press on nothing, is the box's.
+    let led: { id: number; x: number; y: number; view: boolean } | null = null;
+    const onLedDown = (e: PointerEvent) => {
+      if (led && led.id !== e.pointerId) return;
+      led = null;
+      boxBegun.by = null;
+      const st = store.getState();
+      if (!lookedAt(store) || e.button !== 0 || !beganOnPage(e.target) || viewDriven(camera) || st.hovered3d != null) return;
+      store.getState().notePress();
+      led = { id: e.pointerId, x: e.clientX, y: e.clientY, view: false };
+    };
+    const onLedMove = (e: PointerEvent) => {
+      if (!led || e.pointerId !== led.id || isMadeByMeno(e)) return;
+      if (!led.view) {
+        const st = store.getState();
+        if (boxBegun.by === led.id || (e.buttons === 0 && e.pointerType !== "touch")) return void (led = null);
+        if (Math.hypot(e.clientX - led.x, e.clientY - led.y) < MOV_PX) return e.stopImmediatePropagation();
+        // (what it began ended by its own Escape and its own release, then the selection as it was)
+        if (gestureUnderWay(st)) sendEscape(host);
+        if (e.pointerType !== "touch") releaseHeldPresses();
+        store.getState().takeBackPress();
+        led.view = true;
+        dragging.current = false;
+        maybe.current = { active: true, x: led.x, y: led.y, id: led.id };
+        last.current = { x: led.x, y: led.y };
+        recent.current = [];
+      }
+      e.stopImmediatePropagation();
+      heard(e);
+      onMove(e);
+    };
+    const onLedUp = (e: PointerEvent) => {
+      if (!led || e.pointerId !== led.id || isMadeByMeno(e)) return;
+      const { view } = led;
+      led = null;
+      if (!view) return;
+      e.stopImmediatePropagation();
+      heard(e);
+      if (e.type === "pointerup") {
+        swallowClick();
+        onUp(e);
+      } else lostPan(e);
+    };
+    window.addEventListener("pointerdown", onLedDown, true);
+    window.addEventListener("pointermove", onLedMove, true);
+    window.addEventListener("pointerup", onLedUp, true);
+    window.addEventListener("pointercancel", onLedUp, true);
     const HEARD = ["pointermove", "pointerdown", "pointerup", "pointerleave", "pointercancel"] as const;
     for (const name of HEARD) dom.addEventListener(name, heard);
     // (a pan lost - the pointer taken, its capture lost, the window left, the view gone: no pan any more, or undo would be taken for it;
@@ -567,6 +618,10 @@ export function PanZoom2D() {
       host.removeEventListener("blur", touchTaken);
       setViewPanning(false);
       for (const name of HEARD) dom.removeEventListener(name, heard);
+      window.removeEventListener("pointerdown", onLedDown, true);
+      window.removeEventListener("pointermove", onLedMove, true);
+      window.removeEventListener("pointerup", onLedUp, true);
+      window.removeEventListener("pointercancel", onLedUp, true);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerup", onUp);

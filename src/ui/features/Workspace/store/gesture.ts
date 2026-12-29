@@ -27,6 +27,12 @@ export function gestureUnderWay(s: EditorState): boolean {
   );
 }
 
+/**
+ * The pointer the last box or lasso was begun with (Selection2D), said as it begins: it shows, and the store knows of it, once it has gone
+ * somewhere. Or the last drag along a chip that goes through frames (useFramesChip). Each stays its own on a page looked at, where a drag else moves the view.
+ */
+export const boxBegun = { by: null as number | null };
+
 const NONE: EditorState["hovered"] = { atomId: null, bondId: null };
 /** The atom or bond lit under the pointer: none while brackets from Quick Add come along over it - they show where they go (components/bracketsFrom). */
 export const hoveredLit = (s: EditorState): EditorState["hovered"] => (s.shapeDraft?.pair ? NONE : s.hovered);

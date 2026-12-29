@@ -4,9 +4,10 @@ import type { ComponentProps } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import PartMenu from "./PartMenu";
+import { offeredWithRules, withRules } from "./menuRules";
 import QuickAdd from "./QuickAdd";
 import { EVERYTHING } from "../../../test/everyAbility";
-import { PagePartsGiven, partsHere, type PageParts } from "./pageParts";
+import { PagePartsGiven, PageUseGiven, partsHere, type PageParts, type PageUse } from "./pageParts";
 
 const none = () => {};
 type Menu = ComponentProps<typeof PartMenu>;
@@ -26,22 +27,22 @@ const listed = (html: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-const quickAdd = (parts: PageParts) =>
+const quickAdd = (parts: PageParts, use: PageUse = "edited") =>
   listed(
     renderToString(
-      <PagePartsGiven.Provider value={partsHere(parts, EVERYTHING)}>
+      <PagePartsGiven.Provider value={partsHere(parts, EVERYTHING)}><PageUseGiven.Provider value={use}>
         <QuickAdd x={10} y={10} within={{ width: 800, height: 600 }} steps={[]} onChoose={none} onChain={none} onArrow={none} onShape={none} onSmiles={async () => {}} onStep={none} onClose={none} />
-      </PagePartsGiven.Provider>,
+      </PageUseGiven.Provider></PagePartsGiven.Provider>,
     ),
   );
 
 /** What a workspace hands its menu for what lies in other parts of the page than the drawing. */
 const BEYOND = { onUseAsInput: none, onSelectionAsTable: none, onSlideAround: none, onStep: none, onMorph: none, onPrintFrameAround: none, onRender: none, onExport: none } as Partial<Menu>;
 
-function menu(parts: PageParts, kind: Menu["target"]["kind"], selection: "none" | "here", more: Partial<Menu> = {}): string[] {
+function menu(parts: PageParts, kind: Menu["target"]["kind"], selection: "none" | "here", more: Partial<Menu> = {}, use: PageUse = "edited"): string[] {
   return listed(
     renderToString(
-      <PagePartsGiven.Provider value={partsHere(parts, EVERYTHING)}>
+      <PagePartsGiven.Provider value={partsHere(parts, EVERYTHING)}><PageUseGiven.Provider value={use}>
         <PartMenu
           target={{ kind, id: kind == null ? null : 1, selection, at: { x: 0, y: 0 }, x: 200, y: 10, within: { width: 480, height: 640 } }}
           onDelete={none}
@@ -66,7 +67,7 @@ function menu(parts: PageParts, kind: Menu["target"]["kind"], selection: "none" 
           {...BEYOND}
           {...more}
         />
-      </PagePartsGiven.Provider>,
+      </PageUseGiven.Provider></PagePartsGiven.Provider>,
     ),
   );
 }
@@ -111,4 +112,38 @@ describe("with every part of the page given", () => {
 
 describe("with the drawing alone", () => {
   it.each(Object.entries(DRAWN))("%s", (_, of) => expect(of("drawing")).toMatchSnapshot());
+});
+
+describe("on a page looked at", () => {
+  const looked = (kind: Menu["target"]["kind"], selection: "none" | "here", more?: Partial<Menu>) => menu("all", kind, selection, more, "looked at").map((line) => line.split(" | ")[0]);
+
+  it("Quick Add has nothing to put down, and what has nothing left in its menu has no menu", () => {
+    expect(quickAdd("all", "looked at")).not.toContain("Conversation");
+    expect(quickAdd("all", "looked at").join()).not.toMatch(/arrow|Slide|Calculations/i);
+    expect([looked("atom", "none"), looked("bond", "none"), looked("plus", "none"), looked("ink", "none"), looked("wire", "none", { shownOnPage: { shown: false, set: none } })]).toEqual([[], [], [], [], []]);
+  });
+
+  it("a selection is copied and exported, the page selected whole, a measurement taken off", () => {
+    expect(looked("atom", "here", { scope: structures })).toEqual(["These structures", "Copy", "Copy as SMILES", "Export…"]);
+    expect(looked(null, "none")).toEqual(["Select all"]);
+    expect(looked("measure3d", "none", { measure3d: { atoms: 2, onSet: none } as never })).toEqual(["Delete measurement"]);
+  });
+
+  it("a molecule in 3D is measured, turned, copied and its lists read; its look and its drawing are left", () => {
+    const lines = looked("molecule3d", "none", { molecule3d: { otherLook: { name: "Space-filling", atoms: "space", run: none }, chosen: 2, onMeasure: none, onSetChosen: none, onTurnOnce: none, onResetTurn: none, onCopy: none, onDrawFormula: none, lists: [{ name: "Energies", open: none }] } as never });
+    expect(lines).toEqual(expect.arrayContaining(["Turn once", "Copy", "Reset orientation", "Energies"]));
+    expect(lines.join()).not.toMatch(/Space-filling|Set distance|Draw as formula|Delete|Cut|Paste/);
+    const ofAtoms = (chosen: number) =>
+      looked("molecule3d", "none", { target: { kind: "molecule3d", id: 1, parts3d: true, selection: "none", at: { x: 0, y: 0 }, x: 200, y: 10, within: { width: 480, height: 640 } }, molecule3d: { otherLook: { name: "Space-filling", atoms: "space", run: none }, chosen, onMeasure: none, onSetChosen: none, onTurnOnce: none, onResetTurn: none, onCopy: none } as never });
+    expect([2, 3, 4].map((n) => ofAtoms(n).filter((line) => /^(Measure|Set) /.test(line)))).toEqual([["Measure distance"], ["Measure angle"], ["Measure torsion angle"]]);
+  });
+
+  it("a rule stands between two groups that both have something left, though what began one is left out, and nowhere else", () => {
+    const rows = (rules: string) => [...rules].map((c, k) => ({ name: String(k), changes: c === "x" || c === "X", divider: c === "X" || c === "O" }));
+    const left = (rules: string) => withRules(offeredWithRules(rows(rules), (i) => !i.changes)).map((i) => (i.divider ? "|" : "") + i.name).join("");
+    // (o kept, x left out; a capital begins a group)
+    expect(["ooOo", "oXo", "xXo", "oXxOo", "oXX", "oxo", "oXxo"].map(left)).toEqual(["01|23", "0|2", "2", "0|34", "0", "02", "0|3"]);
+    const step = menu("all", "step", "none", { step: { onRunFrom: none, onShowLog: none, onShowFiles: none } as never }, "looked at").map((line) => line.split(" | ")[0]);
+    expect(step).toEqual(["Show files"]);
+  });
 });

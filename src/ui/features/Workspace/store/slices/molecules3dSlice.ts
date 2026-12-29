@@ -1,3 +1,4 @@
+import { lookedAt } from "../lookedAt";
 import { appearedNow } from "../../utils/appear";
 import type { StoreApi } from "zustand";
 import { ASK_COPIES } from "../../workflow/copies";
@@ -434,7 +435,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const style = style3dOf(get());
       const { turns3d } = get();
       doc.edit(look === "secondary" ? "use secondary style" : "use primary style", (d) =>
-        fitResultSets(ops.setLook3d(d, ids, look), (m, turn) => reachOverFrames({ ...m, id: 0 }, style, turn), (id) => turns3d[id], new Set(ids)),
+        // (on a page looked at, the frames given stay as wide as they are)
+        lookedAt(doc) ? ops.setLook3d(d, ids, look) : fitResultSets(ops.setLook3d(d, ids, look), (m, turn) => reachOverFrames({ ...m, id: 0 }, style, turn), (id) => turns3d[id], new Set(ids)),
       );
     },
     setMagnified: (atoms: number[], molecules: number[], k: number, gesture?: string) => {
@@ -480,7 +482,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       );
     },
     learnMolecule3d: (id: number, change: (m: Molecule3D) => Molecule3D) => {
-      doc.amend((d) => ops.changeMolecule3d(d, id, change));
+      doc.amend((d) => ops.changeMolecule3d(d, id, change), { learnt: true });
     },
     changeMolecule3d: (label: string, id: number, change: (m: Molecule3D) => Molecule3D) => {
       doc.edit(label, (d) => ops.changeMolecule3d(d, id, change));

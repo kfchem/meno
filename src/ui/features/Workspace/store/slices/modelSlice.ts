@@ -948,7 +948,7 @@ export const createModelSlice = (
   },
 
   joinReadings: () => {
-    doc.amend((d) => ops.withReadings(d, useReadings.getState().bySource));
+    doc.amend((d) => ops.withReadings(d, useReadings.getState().bySource), { learnt: true });
   },
 
   openWorkspace: (ws: Workspace, start = false) => {

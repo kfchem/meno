@@ -163,6 +163,13 @@ export interface DocumentStore<T> {
    */
   actAs(label: string, meta: ChangeSetMeta, act: () => undefined): boolean;
   undo(): boolean;
+  /**
+   * What the document was given is to stay: from now on an edit, an amend or a step gone back or forward to that `same` says changes it is
+   * refused - `null`, none is. An edit refused is a door nobody thought of: in development and in tests it throws, its label told; else
+   * the document stays as it was. An amend says of itself where it is what a reader learns (`learnt`), and goes through; a reset is
+   * something else given, and does. (Asked once per change made, never per frame.)
+   */
+  keepGiven(same: ((next: T, before: T) => boolean) | null): void;
   redo(): boolean;
   /**
    * The steps around the present: `back`, those undo would take back, the
@@ -217,7 +224,7 @@ export interface DocumentStore<T> {
    * `unsaved`: what is to be kept when the document is next saved, a run
    * under way, say, which undo still does not take back.
    */
-  amend(updater: (state: T) => T, meta?: { unsaved?: boolean }): void;
+  amend(updater: (state: T) => T, meta?: { unsaved?: boolean; learnt?: boolean }): void;
   /**
    * Marks the current state as the saved one - or `state`, the one that
    * was written, where the document may have changed while it was: what
@@ -417,6 +424,15 @@ export function createDocument<T>(
     if (drop) forget(drop);
   };
 
+  // (what was given to stay - `keepGiven`)
+  let same: ((next: T, before: T) => boolean) | null = null;
+  const stays = (next: T | undefined) => next === undefined || !same || same(next, present.state);
+  const refused = (next: T, door: string): boolean => {
+    if (stays(next)) return false;
+    if (import.meta.env?.DEV) throw new Error(`"${door}" changes what this page was given to show`);
+    return true;
+  };
+
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of [...listeners]) listener();
@@ -463,6 +479,7 @@ export function createDocument<T>(
       if (Object.is(next, present.state)) return false;
       if (options.settle && !meta.settled) next = options.settle(next, present.state);
       if (meta.coalesceKey != null && meta.by == null && !acting && !meta.evenIfAlike && options.alike?.(next, present.state)) return false;
+      if (refused(next, label)) return false;
       next = lifted(next);
       reached(next);
 
@@ -530,8 +547,13 @@ export function createDocument<T>(
       return edits > before;
     },
 
+    keepGiven(by) {
+      same = by;
+    },
+
     undo() {
       unmoved();
+      if (!stays(past[past.length - 1]?.state)) return false;
       const previous = past.pop();
       if (!previous) return false;
       future.unshift(present);
@@ -623,6 +645,7 @@ export function createDocument<T>(
       unmoved();
       const k = Math.abs(Math.trunc(n));
       if (!k || (n < 0 ? past.length : future.length) < k) return false;
+      if (!stays(n < 0 ? past[past.length - k].state : future[k - 1].state)) return false;
       if (n < 0) {
         const moved = past.splice(past.length - k);
         future = [...moved.slice(1), present, ...future];
@@ -640,6 +663,7 @@ export function createDocument<T>(
 
     redo() {
       unmoved();
+      if (!stays(future[0]?.state)) return false;
       const next = future.shift();
       if (!next) return false;
       past.push(present);
@@ -666,6 +690,7 @@ export function createDocument<T>(
 
     amend(updater, meta = {}) {
       const was = present.state;
+      if (same && !meta.learnt && refused(updater(was), "amend")) return;
       const { next, map } = rewriting(updater, true, !meta.unsaved);
       past = past.map(map);
       future = future.map(map);

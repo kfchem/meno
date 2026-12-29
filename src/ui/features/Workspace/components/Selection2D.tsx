@@ -13,7 +13,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { addsToSelection, asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
-import { wordsUnderWay } from "../store/gesture";
+import { boxBegun, wordsUnderWay } from "../store/gesture";
 import { arrowsIn, atomsTaken, cyclesIn, inBox, inLasso, molecules3dIn, slidesIn, turnStops, turned, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
@@ -135,6 +135,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       let letGo = false;
       let points = [start];
       // the drag is the box's, not the view's
+      boxBegun.by = e.pointerId;
       st.beginPanHold(e.pointerId);
       const onMove = (ev: PointerEvent) => {
         if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX) return;

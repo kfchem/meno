@@ -33,6 +33,7 @@
     "still": "node scripts/figure/run.mjs still",
     "browser-page": "tsx scripts/browser/smoke.ts",
     "browser-element": "tsx scripts/browser/element.ts",
+    "browser-looked": "tsx scripts/browser/looked.ts",
     "web-sizes": "tsx scripts/web/sizes.ts",
     "page-rest": "tsx scripts/page/rest.ts",
     "site-structures": "vitest run --config scripts/site/structures.config.ts",

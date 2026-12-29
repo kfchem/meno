@@ -117,7 +117,7 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
     },
     setPdfPages: (sha256: string, pages: [number, number][]) => {
       const unsaved = (doc.getState().pdfs ?? []).some((p) => p.sha256 === sha256 && !samePages(p.pages, pages));
-      if (unsaved) doc.amend((d) => ops.setPdfPages(d, sha256, pages), { unsaved: true });
+      if (unsaved) doc.amend((d) => ops.setPdfPages(d, sha256, pages), { unsaved: true, learnt: true });
     },
     movePdf: (id: number, x: number, y: number, gesture?: string) =>
       doc.edit("move PDF", (d) => ops.updatePdf(d, id, { x, y }), gesture ? gestureStep(`pdf:${id}:${gesture}`) : {}),

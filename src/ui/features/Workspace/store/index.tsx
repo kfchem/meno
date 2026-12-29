@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   type ReactNode,
 } from "react";
@@ -54,6 +55,8 @@ import { talkOf } from "../presenting/printFrames";
 import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
 import { sayOfWorkspace } from "../../../notices";
 import { standsOn, usePage } from "../../../page";
+import { usePageUse } from "../pageParts";
+import { putToUse } from "./lookedAt";
 
 // Re-export types for backward compatibility
 export * from "./types";
@@ -699,6 +702,9 @@ export function EditorProvider({
     standsOn(made, page);
     return made;
   }, [doc, page]);
+  // (edited, or looked at: said to the store and the document before anything reaches them - ./lookedAt)
+  const use = usePageUse();
+  useLayoutEffect(() => putToUse(store, doc, use), [store, doc, use]);
   useEffect(() => connectStoreToDocument(store, doc), [store, doc]);
   return (
     <EditorStoreContext.Provider value={store}>
