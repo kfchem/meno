@@ -20,7 +20,7 @@ import { isHeld, unseenSets } from "./onPage";
 import { emptyAt, setsAside, TO_CHECK } from "./flow";
 import { gapPast } from "./exitNames";
 import { intoNamed } from "./inputNames";
-import { BETWEEN, CARD_H, CARD_TALL, CARD_W, checkGives, GAP, givesAt, nearWire, PORT_DOWN, setGives, setTakes, stepGives, stepTakes, WORD_TURN, wirePath, type WireEnds } from "./look";
+import { BETWEEN, CARD_H, CARD_TALL, CARD_W, checkGives, GAP, givesAt, nearWire, PORT_DOWN, setGives, setTakes, stepGives, stepTakes, wirePath, type WireEnds } from "./look";
 
 /** A frame `w` by `h`, its top left at (x, y). */
 export const frameAt = (x: number, y: number, w: number, h: number): Frame => ({ x0: x, x1: x + w, y0: y - h, y1: y });
@@ -113,14 +113,16 @@ export const givenAbove = <T extends Frame & Pick<WorkflowSet, "made">>(shown: r
 /**
  * Which lane the line from step `by` to its set `set` turns up or down in, from the left, where the lines to others of its sets `shown`
  * turn in the same room beside the card (look `WireEnds` `lane`): of those going down, the lower exit's further left, of those going up,
- * the higher's - so that none runs on another, through its end, or across it. The room is from the card's right side - from that of what
- * stands under the card and out past it, of `around`, where they go down beside it: its questions. None where no other turns there.
+ * the higher's - so that none runs on another, through its end, or across it. The room is one for them all: from the card's right side -
+ * from that of what stands under the card and out past it, of `around`, where they go down beside it: its questions - to the nearest of the
+ * sets. A set level with its exit, whose line turns nowhere, keeps its lane, so that the others stay where they are as it is dragged past.
+ * None where it is the only one.
  */
 export function exitLane(shown: readonly (Frame & Pick<WorkflowSet, "id" | "made">)[], by: Pick<WorkflowStep, "id" | "x" | "y" | "kind">, set: Pick<WorkflowSet, "id">, around: readonly Frame[]): Pick<WireEnds, "lane"> {
   const turning = shown
     .filter((b) => b.made?.step === by.id)
     .map((b) => ({ id: b.id, k: exitPlace(by.kind, b.made!.exit), p: exitStart(by, b.made!.exit), q: setTakes(b) }))
-    .filter(({ p, q }) => q.x > p.x && Math.abs(q.y - p.y) > WORD_TURN)
+    .filter(({ p, q }) => q.x > p.x)
     .map((l) => ({ ...l, up: l.q.y > l.p.y }))
     .sort((a, b) => Number(b.up) - Number(a.up) || (a.up ? a.k - b.k : b.k - a.k));
   const k = turning.findIndex((l) => l.id === set.id);
@@ -128,7 +130,7 @@ export function exitLane(shown: readonly (Frame & Pick<WorkflowSet, "id" | "made
   const x1 = Math.min(...turning.map((l) => l.q.x));
   const foot = Math.min(...turning.map((l) => l.q.y));
   const beside = around.filter((f) => f.x0 <= by.x + CARD_W && f.x1 > by.x + CARD_W && f.x1 < x1 && f.y1 < by.y - PORT_DOWN && f.y1 > foot);
-  return { lane: { k, of: turning.length, x0: Math.max(by.x + CARD_W, ...beside.map((f) => f.x1)) } };
+  return { lane: { k, of: turning.length, x0: Math.max(by.x + CARD_W, ...beside.map((f) => f.x1)), x1 } };
 }
 
 /** The frame of the Repeat a wire stays in (look `WireEnds` `within`): the one that holds the step it goes into, where what step `from` gives comes from inside it too - *This pass*, or another of its steps. None else. */

@@ -4635,14 +4635,19 @@ page could not be read after one run.
   - **Inside a Repeat** a wire from *This pass*, or from one of its steps to
     another, keeps inside the frame (place `withinRepeat`): where it would
     turn outside it, it turns between the frame's edge and the names beside
-    its input. *Done* is on the card's left side, which is the frame's edge:
+    its input, half a bond in at most, and less where a card or a set lies
+    there. Where every such way would go through one, it runs as it would
+    without the frame. *Done* is on the card's left side, which is the frame's edge:
     a wire into it comes in from the left, as into any input.
   - **The lines to a step's own sets** beside it, one under another, each
     turn up or down in a lane of their own (place `exitLane`): of those going
     down, the lower exit's further left, so that none runs on another,
-    crosses it, or passes through the port it ends at. The lanes are as far
-    from each other as from the card and the sets, half a bond at most;
-    beside the card of the step's questions, which stands half a bond short
+    crosses it, or passes through the port it ends at. They share one room,
+    from the card to the nearest of the sets, wherever the others stand: the
+    lanes are as far from each other as from its sides, half a bond at most.
+    A set level with its exit has its lane too, though its line does not turn:
+    the others stay where they are as it is dragged past that level, or move
+    once to the next lane, never aside and back. Beside the card of the step's questions, which stands half a bond short
     of the sets (askedCard `ASKED_W`), they share that room.
   - **A lane of its own** (wireLanes `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
