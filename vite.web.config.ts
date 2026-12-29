@@ -26,8 +26,8 @@ const workerOfTheseModules: Plugin = {
 
 /** The parts built apart from those that show: how `element.ts` asks for each, its file, and the folder it is built into. */
 const APART = [
-  { written: 'import("./editor")', input: { editor: "src/web/structure/editor.tsx" }, folder: "editing" },
-  { written: 'import("./copying")', input: { copying: "src/web/structure/copying.ts" }, folder: "copying" },
+  { written: 'import("./editor")', input: { editor: "src/web/workspace/editor.tsx" }, folder: "editing" },
+  { written: 'import("./copying")', input: { copying: "src/web/workspace/copying.ts" }, folder: "copying" },
 ];
 
 /**
@@ -40,7 +40,7 @@ const builtApart: Plugin = {
   name: "meno:built-apart",
   enforce: "pre",
   transform: {
-    filter: { id: /\/web\/structure\/element\.ts$/ },
+    filter: { id: /\/web\/workspace\/element\.ts$/ },
     async handler(code) {
       for (const { written, input, folder } of APART) {
         if (!code.includes(written)) this.error(`element.ts no longer asks for a part built apart as ${written}`);
@@ -88,16 +88,16 @@ export default defineConfig({
     reportCompressedSize: false,
     chunkSizeWarningLimit: 100_000,
     rolldownOptions: {
-      input: { "meno-structure": "src/web/structure/meno-structure.ts" },
+      input: { "meno-workspace": "src/web/workspace/meno-workspace.ts" },
       preserveEntrySignatures: "exports-only",
       output: {
-        entryFileNames: (chunk) => (chunk.name === "meno-structure" ? "[name].js" : "parts/[name]-[hash].js"),
+        entryFileNames: (chunk) => (chunk.name === "meno-workspace" ? "[name].js" : "parts/[name]-[hash].js"),
         // (one part for each tier: what the element takes itself, what draws, what lays out - and of that the engine, which the worker takes too)
         codeSplitting: {
           groups: [
-            { name: "element", test: /src\/web\/structure\/meno-structure\.ts$|vite\/(preload-helper|modulepreload)/, priority: 3 },
+            { name: "element", test: /src\/web\/workspace\/meno-workspace\.ts$|vite\/(preload-helper|modulepreload)/, priority: 3 },
             // (with what the reader and the layout both take, so that neither fetches the other for it)
-            { name: "picture", test: /src\/web\/structure\/picture\.ts$|Workspace\/utils\/(renumbered|arrangementInFiles)\.ts$|lib\/chem\/(tableMass|frontEdgeSgroup|quadrupleSgroup)\.ts$/, priority: 2 },
+            { name: "picture", test: /src\/web\/workspace\/picture\.ts$|Workspace\/utils\/(renumbered|arrangementInFiles)\.ts$|lib\/chem\/(tableMass|frontEdgeSgroup|quadrupleSgroup)\.ts$/, priority: 2 },
             { name: "engine", test: /src\/lib\/layout\/(engine|many|around|foldToward)\.ts$/, priority: 1 },
           ],
         },

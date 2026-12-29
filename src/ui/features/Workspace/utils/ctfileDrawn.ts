@@ -1,6 +1,6 @@
 /**
  * A molfile's or an RXN file's drawing as the app opens it on an empty page (hooks/useStructureEvents, ./io), each atom where the file has
- * it, about its middle - read here, where there is no file and no page: for what only shows it (src/web/structure).
+ * it, about its middle - read here, where there is no file and no page: for what only shows it (src/web/workspace).
  */
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { readCtfile } from "../../../../lib/io/ctfiles";

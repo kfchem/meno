@@ -186,7 +186,7 @@ molecules in 3D look - they ask of `src/lib/settings/drawnBy.ts`, which the
 settings' store tells where to read, and which has Meno's own until then.
 
 A structure given as text is drawn for a page by one function, `renderStructure`
-(`src/web/structure/renderStructure.ts`): a SMILES, a molfile or an RXN file, told
+(`src/web/workspace/renderStructure.ts`): a SMILES, a molfile or an RXN file, told
 by what it holds as Open tells it, comes back as the SVG the app exports of it, or
 as a sentence saying why there is none - whole, or not at all. It needs no window
 and fetches nothing; its letters are text, their typeface named only, so a page
@@ -195,7 +195,7 @@ that shows it has the style's typeface itself, or the reader's nearest stands in
 - `src/web` defines no chemistry and no drawing: it calls Meno's modules.
   `src/web/boundary.test.ts` refuses either there, and holds how many lines of
   code it may have.
-- `src/web/structure/reach.test.ts` follows its imports: no file, no store,
+- `src/web/workspace/reach.test.ts` follows its imports: no file, no store,
   nothing of the shell, no React and nothing drawn in 3D.
 - A structure whose atoms have their places is read and drawn with nothing that
   lays one out reached, and the same test holds it: what a label stands for is read
@@ -272,7 +272,7 @@ always was, with its own flags and in its own turn. For an element in a site's
 page the host is the element (`elementHost`): it hears only while the focus is
 inside it, and `blur` and `focus` are the focus going out of it and coming in.
 Nothing in the app makes such a host; an element that edits does
-(`src/web/structure/editor.tsx`).
+(`src/web/workspace/editor.tsx`).
 
 - **A part drawn on the page** asks `useHost()`; what goes by the page's store
   instead - a drag, a guide, the view's pan and zoom, a talk being given - asks
@@ -297,9 +297,9 @@ Nothing in the app makes such a host; an element that edits does
 
 ### A structure shown in any page
 
-`src/web/structure/meno-structure.ts` is what a page that is not Meno's loads to
+`src/web/workspace/meno-workspace.ts` is what a page that is not Meno's loads to
 show structures: a custom element, its name held in one constant
-(`STRUCTURE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
+(`WORKSPACE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
 (`src`), a text written into it (`<script type="text/plain">`) or a picture made
 beforehand by `renderStructure`, which it keeps as it is. By default it shows and
 does not edit (`edit`: *A structure edited in any page*, below).
@@ -399,7 +399,7 @@ changed.
 With `edit="on"` the element's drawing can be changed, on the app's own page; any
 other word is "off", the default, looking only. The element draws nothing of its
 own to say which: no icon, no button.
-`src/web/structure/editor.tsx` mounts `Workspace` in the element's root, over the
+`src/web/workspace/editor.tsx` mounts `Workspace` in the element's root, over the
 picture. Nothing the app does is written again for it. `Workspace` takes what of
 the app's page it has by one prop, `parts` (`Workspace/pageParts.ts`): "all", the
 app's, or "drawing", the 2D page alone, with no files saved, opened or dropped, no
@@ -529,8 +529,8 @@ src/
   lib/page/               host.ts: where a page hears its keys, the wheel and the focus (*Where a page hears
                           its keys*); typesInto.ts: whether a key is typed into something
   web/                    what shows Meno's drawings in a page, calling Meno's modules alone (*Meno in a browser page*):
-                          structure/renderStructure.ts, a structure given as text, as the app's SVG;
-                          structure/meno-structure.ts, the element that shows one in any page; sizes.json, its parts' ceilings
+                          workspace/renderStructure.ts, a structure given as text, as the app's SVG;
+                          workspace/meno-workspace.ts, the element that shows one in any page; sizes.json, its parts' ceilings
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);

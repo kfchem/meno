@@ -3,7 +3,7 @@
  * (docs/ARCHITECTURE.md, *A structure shown in any page*): nothing that does either is reached from here (./tiers.test.ts), so that a page
  * whose files give their atoms places fetches no layout, and one of SMILES no reader of files. No chemistry and no drawing is defined here.
  */
-import { shownSvg, inSurroundingInk } from "../../lib/chem/shownSvg";
+import { shownSvg } from "../../lib/chem/shownSvg";
 import { STYLE_PRESETS, type DrawingStyle } from "../../lib/chem/style";
 import { kindAmong, MENO_KINDS } from "../../lib/io/kindTold";
 import { laidOutAsRead } from "../../lib/io/places";
@@ -18,8 +18,6 @@ export type StructureOptions = {
   style?: string;
   /** How many times the style's own size it is shown at: 1, the default, a bond of 14.4 pt in Meno's. */
   zoom?: number;
-  /** Drawn on Meno's white page ("paper", the default), or on none, in the colour of the text round it ("page"). */
-  ink?: "paper" | "page";
   /** What the text is called where it cannot be shown: its file's name. */
   name?: string;
   /** Ends a layout nobody waits for any more. */
@@ -62,13 +60,13 @@ async function fileDrawn(text: string, kind: "mol" | "rxn", name: string, { layO
 }
 
 /** The picture of `drawn`, a drawing whose atoms have their places, and what it is called. */
-export function pictureOf(drawn: Drawn, style: DrawingStyle, zoom: number, ink: "paper" | "page" = "paper"): { svg: string; drawn: Drawn; named: string } {
-  const svg = flatSvg(drawn, emptyWorkspaceDocument(), ink === "page" ? inSurroundingInk(style) : style);
-  return { svg: shownSvg(svg, zoom, ink === "page" ? undefined : COLORS.background), drawn, named: drawingNamed(drawn) };
+export function pictureOf(drawn: Drawn, style: DrawingStyle, zoom: number): { svg: string; drawn: Drawn; named: string } {
+  const svg = flatSvg(drawn, emptyWorkspaceDocument(), style);
+  return { svg: shownSvg(svg, zoom, COLORS.background), drawn, named: drawingNamed(drawn) };
 }
 
 /** `input` - a SMILES, a molfile or an RXN file, told by what it holds as Open tells it - drawn whole, or why it is not. */
-export async function pictured(input: string, { style = "meno", zoom = 1, ink = "paper", name = "the text", signal }: StructureOptions, parts: PartsAsked): Promise<Pictured> {
+export async function pictured(input: string, { style = "meno", zoom = 1, name = "the text", signal }: StructureOptions, parts: PartsAsked): Promise<Pictured> {
   const preset = STYLE_PRESETS.find((p) => p.id === style);
   if (!preset) return { svg: null, why: `There is no drawing style "${style}". There are: ${STYLE_PRESETS.map((p) => p.id).join(", ")}.` };
   if (!(zoom > 0 && Number.isFinite(zoom))) return { svg: null, why: "The zoom is not a number above 0." };
@@ -78,7 +76,7 @@ export async function pictured(input: string, { style = "meno", zoom = 1, ink = 
     const { unshown = [], ...drawn }: Drawn & { unshown?: string[] } = kind
       ? await fileDrawn(input, kind === MENO_KINDS.rxn.id ? "rxn" : "mol", name, parts)
       : await (await parts.layOut()).smilesLaidOut(input, preset.style, "refuse", signal);
-    return { ...pictureOf(drawn, preset.style, zoom, ink), said: unshown };
+    return { ...pictureOf(drawn, preset.style, zoom), said: unshown };
   } catch (e) {
     if (signal?.aborted) throw e;
     const { message, at, length } = e as Error & { at?: number; length?: number };
