@@ -54,7 +54,7 @@ export const DRAWING_LIMITS = {
 } as const;
 
 /** The highest id a thing has. */
-const ID_MOST = 1_000_000_000;
+export const ID_MOST = 1_000_000_000;
 
 /** What a field may hold, as data. A field given null, or a mark (`true`) given false, is one not said. */
 export type Spec =
@@ -219,6 +219,30 @@ export const DRAWING_FIELDS = {
   ringFills: { is: "rings", of: colour },
 } as const satisfies Record<string, Spec>;
 
+/**
+ * How much Meno takes of the pictures a reader hands over (./picturesGiven); one past any of it is left out alone. Said to the
+ * reader where they are its to keep to (`takes`), and written nowhere else.
+ */
+export const PICTURE_LIMITS = {
+  /** Pictures of a drawing. */
+  count: 200,
+  /** The bytes of one: a full page's at a printer's density. */
+  one: 8 * 1024 * 1024,
+  /** The bytes of all of a file's. */
+  all: 32 * 1024 * 1024,
+  /** The letters of base64 on one line: what the page reads at once. */
+  part: 256 * 1024,
+  /** Pixels along a side, and in all, as its header says them: a small file may say it is vast, and is decoded at the size it says. */
+  side: 16_384,
+  pixels: 64_000_000,
+} as const;
+
+/** What a picture of a drawing says: its middle and its size on the page, what it is, how many bytes its parts come to, and how far it is turned, anticlockwise, in radians. */
+export const PICTURE_FIELDS = object(
+  { id: { is: "id" }, x: at, y: at, w: number(0.01, 2 * FAR), h: number(0.01, 2 * FAR), media: oneOf(["image/png", "image/jpeg"]), bytes: whole(1, PICTURE_LIMITS.one) },
+  { turn: number(-6.3, 6.3) },
+);
+
 /** The printed length, in points, of a bond 1.8 units long; and the labels' size, in points. */
 export const DRAWING_SIZES = { bondPt: number(0.1, 1000), labelPt: number(0.1, 1000) } as const;
 
@@ -242,10 +266,11 @@ export const DRAWING_RULES: readonly string[] = [
   "An orbital on an atom is of an atom's form, on a bond of a bond's; on neither, it has a place (at).",
   "A ring's atoms are joined in it: each to two others of it at least.",
   "An entry of notCarried whose how is nearly may say which things of the drawing it is of, by their ids (on: a list for each kind, of those in notCarried.on): Meno marks them. An id that is none of the drawing's is let go.",
+  "A picture (pictures) is given where the question says Meno takes them (takes), its bytes before the answer, in parts. One that is not as its fields say, or past a limit, is left out alone and counted as damaged.",
 ];
 
 /** The table as data: what the plugins' repository holds a copy of. */
-export const drawingContract = () => ({ format: RECORD, form: currentForm(RECORD), sizes: DRAWING_SIZES, limits: DRAWING_LIMITS, fields: DRAWING_FIELDS, rules: DRAWING_RULES, notCarried: { most: NOT_CARRIED_MOST, name: NAME_MOST, on: NAMED_ON } });
+export const drawingContract = () => ({ format: RECORD, form: currentForm(RECORD), sizes: DRAWING_SIZES, limits: DRAWING_LIMITS, fields: DRAWING_FIELDS, rules: DRAWING_RULES, pictures: { limits: PICTURE_LIMITS, fields: PICTURE_FIELDS }, notCarried: { most: NOT_CARRIED_MOST, name: NAME_MOST, on: NAMED_ON } });
 
 type ListName = keyof typeof DRAWING_FIELDS;
 /** What was dropped of a drawing given: whole things, by their list; fields and rings' marks that did not read (`details`); and what is no drawing's, or no plugin's to give (`foreign`). */
@@ -369,6 +394,13 @@ function readAlone(spec: Spec, v: unknown, here: Here): unknown {
   const read = readAs(spec, v, here);
   if (read === undefined) here.dropped = was;
   return read;
+}
+
+/** `v` read by fields that name nothing of a drawing's - no atom, no bond -, and how many of them were dropped; none, where it does not read. */
+export function fieldsRead(spec: Fields, v: unknown): { read?: Record<string, unknown>; dropped: number } {
+  const here: Here = { atoms: new Set(), bonds: new Set(), places: 0, dropped: 0 };
+  const read = readAlone(spec, v, here) as Json | undefined;
+  return { ...(read ? { read } : {}), dropped: here.dropped };
 }
 
 /** `keys` of `o` taken away, those it has; how many. */
@@ -644,9 +676,9 @@ export function drawingGiven(raw: unknown): DrawingRead {
   const bondIds = bondsApart(here.atoms, bonds, relations);
   const { single, chosen } = drawingSettled(atoms, bonds);
 
-  // what is no drawing's, or not a plugin's to give: a list by its entries, anything else as one
+  // what is no drawing's, or not a plugin's to give: a list by its entries, anything else as one (its pictures are read apart: ./picturesGiven)
   for (const key of Object.keys(raw)) {
-    if (has(DRAWING_FIELDS, key) || ["format", "version", "bondPt", "labelPt"].includes(key)) continue;
+    if (has(DRAWING_FIELDS, key) || ["format", "version", "bondPt", "labelPt", "pictures"].includes(key)) continue;
     const v = raw[key];
     dropped.foreign += Array.isArray(v) ? v.length : v == null ? 0 : 1;
   }

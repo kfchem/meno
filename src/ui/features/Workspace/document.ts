@@ -1252,6 +1252,8 @@ export type ImportedScheme = {
   shapes?: Omit<Shape, "id">[];
   /** Catalytic cycles. */
   cycles?: Omit<Cycle, "id">[];
+  /** Pictures, held already (lib/picture/held): those a reader gave with a file's drawing (utils/readEach `openGiven`). */
+  pictures?: Omit<PictureItem, "id">[];
   /** Words, each over or under an arrow it brings by its place among them (`arrowAt`), where it is - or belonging to a structure: an atom by its id here, a molecule in 3D by its place among those it brings - or the words of an arrow of a cycle it brings, that cycle by its place among them. */
   captions?: (Omit<Caption, "id" | "arrow"> & { arrowAt?: number })[];
   /** The numbers a PDF gives the structures put down from it, each by an atom's place among those that come with it (utils/compoundNumbers `paperNumbered`). */
@@ -1290,6 +1292,7 @@ export function withImportedScheme(
   for (const { x, y, angle, length, ...rest } of scheme?.arrows ?? []) next = addArrow(next, x, y, angle, length, rest);
   for (const p of scheme?.pluses ?? []) next = addPlus(next, p.x, p.y);
   for (const sh of scheme?.shapes ?? []) next = addShape(next, sh);
+  for (const p of scheme?.pictures ?? []) next = addPicture(next, p);
   // (and the words of a cycle's arrow it brings are of that arrow, its cycle as it is numbered here)
   const firstCycle = next.nextCycleId ?? 1;
   for (const cy of scheme?.cycles ?? []) next = addCycle(next, cy);
