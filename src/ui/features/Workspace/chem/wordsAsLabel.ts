@@ -8,6 +8,7 @@
 import { abbreviationOf, labelRefused, readsAsNothing } from "../../../../lib/chem/abbreviations";
 import { hydrogensKept } from "../../../../lib/chem/labelOnBonds";
 import type { AtomChem } from "../../../../lib/chem/molecule";
+import { rAtomTyped } from "../../../../lib/chem/rNumbers";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { addAtom, groupHeldAt, removeCaption, setAtomChemistry, type WorkspaceDocument } from "../document";
@@ -45,7 +46,8 @@ function chemistryOf(d: WorkspaceDocument, id: number, label: string): AtomChem 
   if (hydrogensKept(label, false)) return { el: label };
   if (read.kind === "element" && isElementSymbol(label) && abbreviationOf(label)) return { el: label, abbrev: groupHeldAt(d, id, label) };
   if (read.kind === "element") return { el: read.el, charge: read.charge, isotope: read.isotope, ...(read.el === "C" ? { shown: true as const } : {}) };
-  if (/^R\d+$/.test(label)) return { el: "R#", rgroups: [Number.parseInt(label.slice(1), 10)] };
+  const rgroups = rAtomTyped(label);
+  if (rgroups) return { el: "R#", rgroups };
   return { el: label };
 }
 
