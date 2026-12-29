@@ -251,7 +251,7 @@ SOFTWARE.
 License: MIT
 Repository: https://github.com/pmndrs/react-three-fiber
 --------------------------------------------------------------------------------
-Its build carries React's reconciler (react-reconciler), copyright Meta Platforms, Inc. and affiliates, under the MIT License: the text given for react in Part 1.
+Its build carries React's reconciler (react-reconciler), copyright Meta Platforms, Inc. and affiliates, under the MIT License: the text given for react, below.
 
 No licence file comes with this package. Its licence's text is given as its repository holds it at the commit 9.8.1 was published from (53ec672ac4a7189711766b87ece18889abbb32d4), read on 2026-11-04: https://raw.githubusercontent.com/pmndrs/react-three-fiber/53ec672ac4a7189711766b87ece18889abbb32d4/LICENSE
 

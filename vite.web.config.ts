@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -31,10 +32,17 @@ const EDITOR_WRITTEN = 'import("./editor")';
  * The part that edits, the app's page, built by itself into `editing/` as the app builds its own (its workers whole, beside it), and
  * fetched by the element from there. Built with the parts that show, it would share their modules, and each would carry what only the other
  * calls of them: a page that shows a structure would fetch a quarter more for an editor nobody opened.
+ *
+ * A plugin added to this build that has something to do in that one too brings it by `api.inEditor` (scripts/licenses/notices.mjs, which
+ * notes what each holds).
  */
+let addedInEditor: Plugin[] = [];
 const editorApart: Plugin = {
   name: "meno:editor-apart",
   enforce: "pre",
+  configResolved(config) {
+    addedInEditor = config.plugins.flatMap((p) => (p.api as { inEditor?: () => Plugin[] } | undefined)?.inEditor?.() ?? []);
+  },
   transform: {
     filter: { id: /\/web\/structure\/element\.ts$/ },
     async handler(code) {
@@ -45,7 +53,7 @@ const editorApart: Plugin = {
         base: "./",
         publicDir: false,
         logLevel: "error",
-        plugins: [react(), tailwindcss()],
+        plugins: [react(), tailwindcss(), ...addedInEditor],
         build: {
           write: false,
           assetsInlineLimit: 0,
@@ -66,6 +74,31 @@ const editorApart: Plugin = {
   },
 };
 
+/** The line each built script opens with: `!` keeps it where a site's own build makes the script smaller again. */
+const NOTICES_LINE = "/*! Licences: THIRD-PARTY-NOTICES.txt */\n";
+
+const textAt = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+/**
+ * The licences beside the built files, for whoever serves them (docs/RELEASING.md, *Third-party notices*): Meno's own, the notices of the
+ * packages these files hold, and those kept in files of their own that go with them; and in each script, the line that points there. It is
+ * written once all is made smaller, in the workers and the part that edits as in the rest.
+ */
+const licencesBeside: Plugin = {
+  name: "meno:licences-beside",
+  enforce: "post",
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (!file.fileName.endsWith(".js")) continue;
+      if (file.type === "chunk") file.code = NOTICES_LINE + file.code;
+      else file.source = NOTICES_LINE + (typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source));
+    }
+    const { shows, edits } = JSON.parse(textAt("scripts/licenses/bundledElement.json")) as Record<"shows" | "edits", { beside: string[] }>;
+    const beside = [...new Set([...shows.beside, ...edits.beside])].map((name) => [name, `src-tauri/resources/licenses/${name}`]);
+    for (const [fileName, path] of [["LICENSE", "LICENSE"], ["THIRD-PARTY-NOTICES.txt", "src/web/THIRD-PARTY-NOTICES.txt"], ...beside]) this.emitFile({ type: "asset", fileName, source: textAt(path) });
+  },
+};
+
 /**
  * The elements a page that is not Meno's shows structures by, built apart from the app (docs/ARCHITECTURE.md, *A structure shown in any
  * page*): ES modules with one entry, a chunk for each part fetched when it is needed, the typefaces beside them under their own names,
@@ -74,7 +107,7 @@ const editorApart: Plugin = {
 export default defineConfig({
   base: "./",
   publicDir: false,
-  plugins: [workerOfTheseModules, editorApart],
+  plugins: [workerOfTheseModules, editorApart, licencesBeside],
   build: {
     outDir: "dist-web",
     emptyOutDir: true,

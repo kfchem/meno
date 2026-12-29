@@ -1,16 +1,16 @@
 {
   "parts": {
-    "element": 6180,
+    "element": 6261,
     "editor": 3120000,
     "picture": 295000,
     "reader": 16450,
     "layout": 111300,
     "engine": 199500,
-    "layoutWorker": 455,
+    "layoutWorker": 498,
     "complexesKept": 70000
   },
   "pages": {
-    "a picture made beforehand": 6180,
+    "a picture made beforehand": 6261,
     "a molfile": 316000,
     "a SMILES": 611000,
     "a SMILES, no worker let start": 610500,
