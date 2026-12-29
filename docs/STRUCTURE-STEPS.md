@@ -180,9 +180,9 @@ start of a restrained minimisation towards the product.
   Matched on a property that no entry of an input has at all, the step's line
   says so, of which input, and what gives an entry one (`lib/nodes/match`
   `noneHasSaid`, *Compare bonding*'s line too): "no entry of Geometry or Bonding
-  has species. Put a Tag before each and match on its ID; data items of an SD
-  file are not read". A data item of an SD file (`> <species>`) is no property
-  of its entry (docs/CTFILE.md, *Reading*).
+  has species. Put a Tag before each and match on its ID; of an SD file's
+  data items only energy, charge and multiplicity are read". Any other
+  (`> <species>`) is no property of its entry (docs/CTFILE.md, *Reading*).
 
 - **One numbering.** The two must hold the same atoms in one numbering, atom
   by atom; an *Atom map* step writes its products in the reactants'. Where
