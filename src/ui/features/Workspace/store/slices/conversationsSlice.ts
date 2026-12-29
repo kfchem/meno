@@ -6,7 +6,7 @@ import { addConversation, clearSaid, removeConversations, scrolledConversation, 
 import type { Asked, Picked } from "../../conversation/ask";
 import type { SetPages } from "../../conversation/takenBack";
 import { setTrial } from "../../conversation/trial";
-import type { Connection, runTurn, Trial } from "../../conversation/turn";
+import type { Connection, Trial } from "../../conversation/turn";
 import type { Waiting } from "../../conversation/waiting";
 import { SHOWN_NONE, waitingOf } from "../../conversation/waits";
 import { part, whenThere } from "../../parts/registry";
