@@ -38,12 +38,34 @@ export const BAND = ownMath.sin((10 * Math.PI) / 180);
 /** this, either way, as there is room. */
 const UPRIGHT = ownMath.sin((35 * Math.PI) / 180);
 
+/** How far the line over or under a label's symbol is from it, in bond lengths: its H's, and a group's (NMOM on two lines). */
+const LINE_APART = 0.6;
+
+/**
+ * Where the letters of a name on two lines lie from its atom, in bond lengths: its atom's symbol on the atom - the N of NMOM - and the
+ * rest on the line `above` or `below` it, its first letter over or under the symbol's.
+ */
+export function twoLineBoxes(el: string, line: "above" | "below"): { symbol: Box; rest: Box } {
+  const symbol = ELEMENT_SYMBOLS.has(el.slice(0, 2)) ? 2 : 1;
+  const y = line === "above" ? LINE_APART : -LINE_APART;
+  return {
+    symbol: { x0: -0.25, x1: 0.25 + 0.42 * (symbol - 1), y0: -0.3, y1: 0.3 },
+    // (its letters after the first two of the row's, or the first of them: half a letter of it before the atom)
+    rest: { x0: -0.25, x1: Math.max(0.25, lettersAfter(el) - 0.42 * (symbol - 1) - 0.17), y0: y - 0.3, y1: y + 0.3 },
+  };
+}
+
 /**
  * Where a name's letters lie from its atom, in bond lengths, running
  * `left` or right: its first unit on the atom, the rest after it; a letter
  * about 0.42 of a bond across, a count's digit 0.28, its line 0.6 high.
+ * With a `line` set by hand, the box round both its lines (`twoLineBoxes`).
  */
-export function nameBox(el: string, left: boolean): Box {
+export function nameBox(el: string, left: boolean, line?: "above" | "below"): Box {
+  if (line) {
+    const { symbol, rest: over } = twoLineBoxes(el, line);
+    return { x0: symbol.x0, x1: Math.max(symbol.x1, over.x1), y0: Math.min(symbol.y0, over.y0), y1: Math.max(symbol.y1, over.y1) };
+  }
   const rest = lettersAfter(el);
   return left ? { x0: -0.25 - rest, x1: 0.25, y0: -0.3, y1: 0.3 } : { x0: -0.25, x1: 0.25 + rest, y0: -0.3, y1: 0.3 };
 }
@@ -122,7 +144,8 @@ export type NameGeometry = {
 
 /**
  * The side a label runs to from its atom, set by the chemist: to the left (HO, MeO, HOH2C), to the right (OH, OMe,
- * CH2OH), or - a label's H - on a line above or below its symbol. Unset, the bonds decide.
+ * CH2OH), or - a label's H, or the group of an atom written with what it carries, NMOM - on a line above or below its symbol.
+ * Unset, the bonds decide.
  */
 export type LabelSide = "left" | "right" | "above" | "below";
 
@@ -154,7 +177,7 @@ export function rowSideFree(ways: readonly { x: number; y: number }[], side: Lab
  */
 export function hydrogenSpot(ways: readonly { x: number; y: number }[], side?: LabelSide): { x: number; y: number } {
   // (the side the chemist set: there, whatever the bonds)
-  if (side) return side === "left" ? { x: -0.5, y: 0 } : side === "right" ? { x: 0.5, y: 0 } : { x: 0, y: side === "above" ? 0.6 : -0.6 };
+  if (side) return side === "left" ? { x: -0.5, y: 0 } : side === "right" ? { x: 0.5, y: 0 } : { x: 0, y: side === "above" ? LINE_APART : -LINE_APART };
   const band = ownMath.sin((10 * Math.PI) / 180);
   const sx = ways.reduce((sum, w) => sum + w.x, 0);
   const sy = ways.reduce((sum, w) => sum + w.y, 0);
@@ -242,8 +265,8 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
     next[b].push(a);
   }
   const labelled = (a: number) => g.elements[a] !== "C" && g.elements[a] !== "*";
-  const place = (a: number, left: boolean) => {
-    const b = nameBox(g.elements[a], left);
+  const place = (a: number, left: boolean, line?: "above" | "below") => {
+    const b = nameBox(g.elements[a], left, line);
     return { left, box: { x0: g.x[a] + b.x0 * L, x1: g.x[a] + b.x1 * L, y0: g.y[a] + b.y0 * L, y1: g.y[a] + b.y1 * L } };
   };
   const either: number[] = [];
@@ -259,10 +282,10 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
       const l = ownMath.hypot(w.x, w.y) || 1;
       return { x: w.x / l, y: w.y / l };
     });
-    // (the side the chemist set: left or right, whatever the bonds - a name has no line above or below)
+    // (the side the chemist set, whatever the bonds: left or right, or the group of an atom on a line above or below it)
     const side = g.sides?.[a];
-    if (side === "left" || side === "right") {
-      out.set(a, place(a, side === "left"));
+    if (side) {
+      out.set(a, place(a, side === "left", side === "above" || side === "below" ? side : undefined));
       continue;
     }
     const fromRight = bondsFromRight(ways);

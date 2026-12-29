@@ -331,10 +331,18 @@ and in particular:
   when the bonds are within 10 degrees of vertical (#24).
 - **A label's side, set by hand** (the maintainer, 2026-12-02): the atom's
   menu has *Label side* - *Automatic*, *Left*, *Right*, and, for an
-  element's label with hydrogens to place, *Above* and *Below*. *Left* writes
+  element's label with hydrogens to place and for an atom written with the
+  group it carries, *Above* and *Below*. *Left* writes
   HO, MeO, Ph3P (a group read outward unit by unit, as at a left end);
   *Right* writes OH, OMe, PPh3; *Above* and *Below* put the H on a line of
-  their own over or under the symbol. *Automatic* is the rules above and in
+  their own over or under the symbol, and so the group of NMOM, NBoc or NMe:
+  the N on its atom, the MOM over or under it, as the drawing sets one by
+  itself where the row would lie on a bond (lib/chem/layout2d `overOrUnder`,
+  the one rule of both). Such a label is one that begins with its atom's
+  symbol and goes on, on two bonds or more; one on a single bond (OMe, CO2Et,
+  the NMe of a C=N), a name of its own (Boc), one written to its atom (Ph3P)
+  and a piece of a chain, whose last atom has a bond too (OCH2O), have the
+  row alone, by hand as by themselves. *Automatic* is the rules above and in
   *Placements*. A side is offered, and drawn, only where no bond of the atom
   leaves within 45 degrees of its way, so that the H or the group never sits
   on a bond nor a bond comes out of them (lib/chem/layout2d
@@ -359,7 +367,7 @@ and in particular:
   bonds, turned with it, leave free - an OH set *Right* turned over left to
   right is HO (*Left*), turned a quarter clockwise its H is below; a turn
   under 45 degrees leaves it, and where two are as near (exactly 45
-  degrees, a group's label a quarter turned) it keeps the side it had. In
+  degrees, an OMe a quarter turned) it keeps the side it had. In
   the same undo step as the turn.
 
 ### Pointer and keys, in 2D and 3D
@@ -760,7 +768,7 @@ which looks like no other part of Meno and was not shown in every view).
 
 | Right-clicked | Icons | Listed |
 |---|---|---|
-| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), label weight - regular or bold (one row; a label), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre), brackets around this (an atom that is a structure by itself), and last, greyed, how the donors of a centre of five or six stand as drawn (*How the donors of a centre of five or six stand*, below) |
+| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens, or is an atom on two bonds or more with the group it carries, NMOM; where the label has something to place), label weight - regular or bold (one row; a label), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre), brackets around this (an atom that is a structure by itself), and last, greyed, how the donors of a centre of five or six stand as drawn (*How the donors of a centre of five or six stand*, below) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: quadruple, wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
 | Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, label weight (each one row; the weight where there is a label), R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), add a step (one row; on a slide), print frame around this (these), box around this (these), brackets around this (these), use as input, save as abbreviation, save as template |
 | Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification, brackets around these, label weight (each one row; the weight where there is a label); draw as chair, flip chair, draw flat - on the rings they hold whole |

@@ -134,6 +134,25 @@ describe("a file of a kind whose reader gives a drawing", () => {
     expect(notices()).toEqual([]);
   });
 
+  it("with a group's label set over its atom, NMOM above its N, is drawn so; set where a bond leaves, or on a label that has no line there, OMe, as its bonds give it", async () => {
+    // (each N on bonds at 216 and 324 degrees, 1.8 long; the second with a third, straight up)
+    const [x, y] = [1.8 * Math.cos(Math.PI / 5), -1.8 * Math.sin(Math.PI / 5)];
+    const given = (el: string, up: boolean) => drawing({
+      captions: [], arrows: [], shapes: [], relations: [],
+      atoms: [{ id: 1, x: 0, y: 0, el, labelSide: "above" }, { id: 2, x: -x, y, el: "C" }, ...(el === "OMe" ? [] : [{ id: 3, x, y, el: "C" }]), ...(up ? [{ id: 4, x: 0, y: 1.8, el: "C" }] : [])],
+      bonds: [{ id: 1, a: 1, b: 2, order: 1 }, ...(el === "OMe" ? [] : [{ id: 2, a: 1, b: 3, order: 1 }]), ...(up ? [{ id: 3, a: 1, b: 4, order: 1 }] : [])],
+    });
+    const drawnSide = async (el: string, up: boolean) => {
+      const { store, st } = editor();
+      answer = { drawing: given(el, up) };
+      putOpened(store, await recordOf(), { x: 0, y: 0 }, true);
+      return st().model.atoms.find((a) => a.el === el)!.labelSide;
+    };
+    expect(await drawnSide("NMOM", false)).toBe("above");
+    expect(await drawnSide("NMOM", true)).toBeUndefined();
+    expect(await drawnSide("OMe", false)).toBeUndefined();
+  });
+
   it("opened or dropped, goes on the page as one step, as it was drawn, in the workspace's style", async () => {
     for (const how of ["opened", "dropped", "among several"] as const) {
       const { doc, store, st } = editor();
