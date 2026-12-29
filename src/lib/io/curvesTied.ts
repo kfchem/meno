@@ -9,7 +9,7 @@ import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import { bendThrough, endBase, type PushEndAt } from "../chem/pushArrow";
 import type { Ref } from "../chem/reference";
 import { endsTaken, type Relation, type RelationShape } from "../chem/relation";
-import { atomNear, partAt, pushTargetAt, sideOf } from "../chem/relationEnds";
+import { partAt, pushTargetAt, sideOf } from "../chem/relationEnds";
 import type { NotCarried } from "./drawingGiven";
 
 type P = { x: number; y: number };
