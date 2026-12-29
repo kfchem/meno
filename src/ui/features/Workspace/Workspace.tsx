@@ -73,7 +73,7 @@ import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { useSaveKey } from "./saveKey";
-import { PagePartsGiven, useWholePage, type PageParts } from "./pageParts";
+import { PagePartsGiven, partsHere, usePartsGiven, type PageParts } from "./pageParts";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
@@ -461,7 +461,10 @@ function WorkspaceContent({
   fadeIn?: boolean;
 }) {
   const host = useHost();
-  const whole = useWholePage();
+  const given = usePartsGiven();
+  // (what a tab's own workspace takes of what is opened while it is in front, where the page has the part it is of: ./pageParts)
+  const [takesTexts, takesPdfs, takesPictures, takesFiles] = (["texts", "pdfs", "pictures", "files"] as const).map((part) => ownTab && given.has(part));
+  const givesTalk = ownTab && given.has("slides");
   const fitNonce = useEditor((s) => s.fitNonce);
   const requestFit = useEditor((s) => s.requestFit);
 
@@ -549,30 +552,30 @@ function WorkspaceContent({
   // (a tab's own, unless it is a document's, holds texts opened while it is in front: ui/views/texts)
   useEffect(
     () =>
-      ownTab && officeId == null
+      takesTexts && officeId == null
         ? setTextTaker(tabId, (texts) => store.getState().addTexts(texts, textsPlace(store.getState(), texts, viewMiddleNow.current(), true)))
         : undefined,
-    [ownTab, officeId, tabId, store],
+    [takesTexts, officeId, tabId, store],
   );
   // (and PDFs and pictures opened, on its page where it is looked at: docs/PDF.md)
   useEffect(
-    () => (ownTab && officeId == null ? setPdfTaker(tabId, (pdfs) => putAndShown(store, () => store.getState().addPdfs(pdfs, freeNear.current(pdfsInRow(pdfs, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map(pdfRoom))))) : undefined),
-    [ownTab, officeId, tabId, store],
+    () => (takesPdfs && officeId == null ? setPdfTaker(tabId, (pdfs) => putAndShown(store, () => store.getState().addPdfs(pdfs, freeNear.current(pdfsInRow(pdfs, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map(pdfRoom))))) : undefined),
+    [takesPdfs, officeId, tabId, store],
   );
   useEffect(
     () =>
-      ownTab && officeId == null
+      takesPictures && officeId == null
         ? setPictureTaker(tabId, (pictures) => {
             const rooms = picturesInRow(pictures, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map((p) => ({ x0: p.x - p.w / 2, y0: p.y - p.h / 2, x1: p.x + p.w / 2, y1: p.y + p.h / 2 }));
             void putAndShown(store, () => store.getState().addPictures(pictures, freeNear.current(rooms)));
           })
         : undefined,
-    [ownTab, officeId, tabId, store],
+    [takesPictures, officeId, tabId, store],
   );
   // (and structures' files and calculations' outputs opened, as a drop on it puts them - on their way to it until they are there: ui/views/files)
   useEffect(
-    () => (ownTab && officeId == null ? setFileTaker(tabId, (files) => void whileOnItsWay(tabId, () => openedFiles.current(files))) : undefined),
-    [ownTab, officeId, tabId],
+    () => (takesFiles && officeId == null ? setFileTaker(tabId, (files) => void whileOnItsWay(tabId, () => openedFiles.current(files))) : undefined),
+    [takesFiles, officeId, tabId],
   );
   // What readers reading an output as well find, joined to each molecule
   // read from it as it comes - or as the molecule comes to stand here
@@ -807,7 +810,7 @@ function WorkspaceContent({
   const [working3d, setWorking3d] = useState<string | null>(null);
   // (*Slides as PDF…*, on a slide's menu and on the save icon's: what was left out, or why there is none, said likewise)
   const writeSlides = useSlidesPdf(store, setChemError, setWorking3d, sayFailed, works);
-  useEffect(() => (ownTab ? setSlidesPdf(tabId, () => (talkOf(store.getState().slides).length ? () => void writeSlides() : undefined)) : undefined), [ownTab, tabId, store, writeSlides]);
+  useEffect(() => (givesTalk ? setSlidesPdf(tabId, () => (talkOf(store.getState().slides).length ? () => void writeSlides() : undefined)) : undefined), [givesTalk, tabId, store, writeSlides]);
   // (a large copy being made: said, as the other work in hand is)
   const copyingShown = useCopyingShown();
   // (structures being made in 3D: since when, and how to stop it - what the plugin was asked for it let go of, nothing added)
@@ -1373,7 +1376,7 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), whole ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }) : undefined, !whole ? undefined : (structures, at) =>
+  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), given.has("files") ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }) : undefined, !given.has("molecules") ? undefined : (structures, at) =>
     setCoords({
       structures,
       at,
@@ -1388,8 +1391,9 @@ function WorkspaceContent({
     works,
     tabId,
     viewBox,
-    whole ? (list, at, asText) => setListed((was) => ({ list, at, asText, n: (was?.n ?? 0) + 1 })) : undefined,
-    !whole,
+    // (a list read as a file of one is)
+    given.has("files") ? (list, at, asText) => setListed((was) => ({ list, at, asText, n: (was?.n ?? 0) + 1 })) : undefined,
+    given,
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {
@@ -2332,7 +2336,7 @@ function WorkspaceContent({
   const [startZoom] = useState(() => startingZoom(style));
   // Drops on the drawing: files, and objects and pictures out of Office (lib/drop)
   const dropRef = useRef<HTMLDivElement>(null);
-  useDropZone(dropRef, dropZone, whole);
+  useDropZone(dropRef, dropZone, given.has("files"));
   // (no text of the page's selected on it or over it: Meno's own selection is what selects here)
   useKeepUnselected(dropRef);
   // Render: a picture or a film of molecules in 3D, asked in a card over the canvas (docs/RENDER.md)
@@ -2421,18 +2425,19 @@ function WorkspaceContent({
     ...(ownTab
       ? [
           // (a text of its own, in the column of texts - Open… and Save As… are the save icon's, at the top right: layouts/SaveButton)
-          ...(officeId == null ? [{ name: "New text", keys: "", run: () => store.getState().newText(at) }] : []),
+          ...(officeId == null ? [{ name: "New text", part: "texts" as const, keys: "", run: () => store.getState().newText(at) }] : []),
         ]
       : []),
     // (a talk given from the slides on the page: docs/PRESENTING.md)
-    ...(slideCount ? [{ name: "Present", keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }, { name: "Steps", keys: "", run: () => store.getState().showStepList(true) }] : []),
-    { name: "Fit to content", keys: shortcutLabel("1"), run: requestFit, divider: true },
+    ...(slideCount ? [{ name: "Present", part: "slides" as const, keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }, { name: "Steps", part: "slides" as const, keys: "", run: () => store.getState().showStepList(true) }] : []),
+    { name: "Fit to content", part: "drawing", keys: shortcutLabel("1"), run: requestFit, divider: true },
     ...(texts.length || lostTexts || reading
       ? [
           textsOpen
-            ? { name: "Hide texts", keys: "", run: () => store.getState().closeTexts() }
+            ? { name: "Hide texts", part: "texts" as const, keys: "", run: () => store.getState().closeTexts() }
             : {
                 name: "Show texts",
+                part: "texts" as const,
                 keys: "",
                 run: () => {
                   // (the PDF it showed, rising into it again; or the text)
@@ -2444,13 +2449,13 @@ function WorkspaceContent({
               },
         ]
       : []),
-    ...(pdfsHeld ? [{ name: "Find in PDF…", keys: shortcutLabel("F"), run: openFind }] : []),
-    { name: "Styles…", keys: "", run: () => !styleOpen && toggleStyle(), divider: true },
+    ...(pdfsHeld ? [{ name: "Find in PDF…", part: "pdfs" as const, keys: shortcutLabel("F"), run: openFind }] : []),
+    { name: "Styles…", part: "drawing", keys: "", run: () => !styleOpen && toggleStyle(), divider: true },
     // a workflow's steps on the page: every one that has not run or has changed, run - or all stopped
     ...(steps.length
       ? [
-          { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(wholeFlow(store.getState())) },
-          ...(steps.some((x) => canStop(store.getState(), x.id)) ? [{ name: "Stop all", keys: "", run: () => store.getState().stopAll() }] : []),
+          { name: "Run all", part: "calculations" as const, keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(wholeFlow(store.getState())) },
+          ...(steps.some((x) => canStop(store.getState(), x.id)) ? [{ name: "Stop all", part: "calculations" as const, keys: "", run: () => store.getState().stopAll() }] : []),
         ]
       : []),
   ];
@@ -2537,7 +2542,7 @@ function WorkspaceContent({
       {/* an empty page: one quiet line in the middle of what is seen - not while anything is on its way to it, a card
           says what could not be read, Quick Add or a menu is open, something is dragged over, a talk is given, or something is in hand
           (docs/WORKSPACE.md, *First steps*) */}
-      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} drops={whole} />
+      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} drops={given.has("files")} />
       {/* a file dropped being read: a quiet mark where it was dropped - come after a moment, so that a quick one shows
           none - until what it brings is placed, or the card saying why not takes its place */}
       <AnimatePresence>
@@ -2693,7 +2698,7 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       {/* (a style changed in Settings while it was open, offered to it: a tab's own workspace alone) */}
-      {ownTab && <SettingsStyleAsk active={active} />}
+      {takesFiles && <SettingsStyleAsk active={active} />}
       <AnimatePresence>
         {protonating && (
           <ProtonationCard
@@ -3165,14 +3170,14 @@ function WorkspaceContent({
           onJoinConformers={menu.kind == null ? onJoinConformers : undefined}
           {...(menu.kind == null ? superposeRows : {})}
           joinKnownNot={joinNotNow}
-          onUseAsInput={whole && menu.selection === "here" && selectionAsSet() ? () => {
+          onUseAsInput={menu.selection === "here" && selectionAsSet() ? () => {
             const frame = selectionAsSet();
             if (!frame) return;
             store.getState().addSet(frame);
             store.getState().clearSel();
           } : undefined}
           onSelectionAsTable={(() => {
-            const frame = whole && menu.selection === "here" ? selectionAsSet() : null;
+            const frame = menu.selection === "here" ? selectionAsSet() : null;
             if (!frame || !tableOfFrame(store.getState(), frame)) return undefined;
             // (the set as Use as input makes it, one step to undo, and its own Open as a table)
             return () => {
@@ -3546,7 +3551,7 @@ function WorkspaceContent({
               : undefined
           }
           onSlideAround={
-            whole && menu.selection === "here"
+            menu.selection === "here"
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
@@ -3556,7 +3561,7 @@ function WorkspaceContent({
               : undefined
           }
           onStep={
-            whole && menu.selection === "here" && stepTargets(store.getState(), viewBox()).length
+            menu.selection === "here" && stepTargets(store.getState(), viewBox()).length
               ? (motion) => {
                   // (a step more each time it is chosen: the menu shut, and the step shown where it stands among the others)
                   const st = store.getState();
@@ -3566,7 +3571,7 @@ function WorkspaceContent({
               : undefined
           }
           onMorph={
-            whole && menu.selection === "here" && morphOffered(store.getState(), viewBox())
+            menu.selection === "here" && morphOffered(store.getState(), viewBox())
               ? () => {
                   // (a single thing waits for the one it becomes: the list, shown, says what to press)
                   const st = store.getState();
@@ -3577,7 +3582,7 @@ function WorkspaceContent({
               : undefined
           }
           onPrintFrameAround={
-            whole && menu.selection === "here"
+            menu.selection === "here"
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
@@ -3588,7 +3593,7 @@ function WorkspaceContent({
               : undefined
           }
           onRender={(() => {
-            if (!whole || !renderer()) return undefined;
+            if (!renderer()) return undefined;
             if (menu.kind === "molecule3d" && menu.selection !== "here" && menuMolecule) return () => askRender([menuMolecule.id]);
             if (menu.selection !== "here") return undefined;
             const ids = [...store.getState().sel3d];
@@ -3905,7 +3910,7 @@ function WorkspaceContent({
           canvas={canvasCommands(menu.at)}
           // (Export writes what is drawn: a selection of PDFs and texts' sheets alone has nothing for it)
           // (on a slide that draws nothing itself, what lies on it - and offered where something does: presenting/printPage `slideExport`)
-          onExport={whole && menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
+          onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
             const taken = menu.kind === "slide" ? exportOnSlide(menu.id) : clip.part();
             const st = store.getState();
             if (taken) startExport(taken, undefined, { beside: besideExported(st, styleOf(st.docStyle), menuAnchor) });
@@ -4445,21 +4450,23 @@ function TabFiles({
   // Save and export. Ctrl/Cmd+S belongs to the tab in front, like undo.
   const files = useFileActions(nameTab, tabId);
   const { save, saveAs } = files;
+  const given = usePartsGiven();
+  const saves = ownTab && given.has("files");
+  const joins = ownTab && given.has("conversations");
   // (a tab's own canvas can be saved as its tab is closed)
-  useEffect(() => (ownTab ? setSaver(tabId, save) : undefined), [ownTab, tabId, save]);
+  useEffect(() => (saves ? setSaver(tabId, save) : undefined), [saves, tabId, save]);
   // (and saved under a name asked for, from the save icon's menu at the top right)
-  useEffect(() => (ownTab ? setSaverAs(tabId, saveAs) : undefined), [ownTab, tabId, saveAs]);
+  useEffect(() => (saves ? setSaverAs(tabId, saveAs) : undefined), [saves, tabId, saveAs]);
   const store = useEditorStore();
   // (its conversations may be joined to a session outside Meno while it is shown in its tab; each pair ended, each code taken away, as it goes)
   useEffect(() => {
     const doc = documentOf(store);
-    return ownTab && doc ? registerOutside(tabId, store, doc) : undefined;
-  }, [ownTab, tabId, store]);
+    return joins && doc ? registerOutside(tabId, store, doc) : undefined;
+  }, [joins, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
-  useEffect(() => (ownTab ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [ownTab, tabId, store]);
-  const whole = useWholePage();
-  // (in a page that is not Meno's the save key is that page's)
-  useSaveKey(active && whole, files);
+  useEffect(() => (saves ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [saves, tabId, store]);
+  // (where the page saves no files the save key is not its own)
+  useSaveKey(active && given.has("files"), files);
   return <>{children(files)}</>;
 }
 
@@ -4523,12 +4530,13 @@ export default function Workspace({
   document?: DocumentStore<WorkspaceDocument>;
   /** Names the canvas's tab after the file it is saved as. */
   nameTab?: (label: string) => void;
-  /** What of the app's page it has: all of it, or the drawing alone, as in a page that is not Meno's (./pageParts). */
+  /** The parts of the app's page it has, by name: every one, or those named, as in a page that is not Meno's (./pageParts). Always the same list. */
   parts?: PageParts;
   /** Told once each time it comes in front (`active`), after the first frame drawn whole, its letters too: what stood in its place may go. Always the same function. */
   wholeDrawn?: () => void;
 }) {
-  const ownTab = document != null && parts === "all";
+  const ownTab = document != null;
+  const given = useMemo(() => partsHere(parts), [parts]);
   // The document's drawing style - or one reaction arrow's own - opens in a
   // panel beside the canvas rather than over it, so the drawing stays in
   // view while it changes. One panel at a time.
@@ -4542,7 +4550,7 @@ export default function Workspace({
     if (talking) setPanel(null);
   }, [talking]);
   return (
-    <PagePartsGiven.Provider value={parts}>
+    <PagePartsGiven.Provider value={given}>
     <EditorProvider tabId={tabId} document={document}>
       <div className="w-full h-full flex">
         {/* the canvas, and over its right side the column of texts and PDFs (docs/PDF.md, *One canvas*) */}
@@ -4575,7 +4583,7 @@ export default function Workspace({
           )}
         </TabFiles>
         {/* The texts the workspace holds, in their column */}
-        {parts === "all" && <ColumnBoundary>{(reloaded) => <TextColumn slideIn={reloaded} />}</ColumnBoundary>}
+        {given.has("texts") && <ColumnBoundary>{(reloaded) => <TextColumn slideIn={reloaded} />}</ColumnBoundary>}
         {/* (what is seen of the page, its right edge told to what keeps to its corner - the notices: ../../pageCorner) */}
         <PageEdge tabId={tabId} active={active && document != null} />
         </div>

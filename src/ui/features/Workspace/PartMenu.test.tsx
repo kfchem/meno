@@ -219,7 +219,7 @@ describe("the right-click menu", () => {
   it("on empty space beside a selection of one kind, is the selection's menu with Paste first - nothing of the page's own", () => {
     const here = target({ selection: "here", drawing: true });
     const scope = { menu: "selection" as const, thing: "3 atoms", count: "3 atoms", more: true, ofKind: "", whole: false };
-    const m = menu(here, { onExport: none, onSlideAround: none, onBoxAround: none, canvas: [{ name: "Fit to content", keys: "", run: none }], scope });
+    const m = menu(here, { onExport: none, onSlideAround: none, onBoxAround: none, canvas: [{ name: "Fit to content", part: "drawing", keys: "", run: none }], scope });
     expect(m.lines).toEqual(["3 atoms"]);
     expect(m.icons).toEqual(["Paste"]);
     expect(m.selIcons).toEqual(["Cut", "Copy", "Clean up these structures", "3D structures", "Delete selection"]);
@@ -251,7 +251,7 @@ describe("the right-click menu", () => {
   it("on empty space beside a selection of several kinds, is the menu it was: the page's - Paste, Select all, its commands - and the selection's under it", () => {
     const here = target({ selection: "here", drawing: true });
     const scope = { menu: "mixed" as const, thing: "3 atoms, 1 arrow", count: "3 atoms, 1 arrow", more: true, ofKind: "", whole: false };
-    const m = menu(here, { onExport: none, canvas: [{ name: "Fit to content", keys: "", run: none }], scope });
+    const m = menu(here, { onExport: none, canvas: [{ name: "Fit to content", part: "drawing", keys: "", run: none }], scope });
     expect(m.icons).toEqual(["Paste", "Select all"]);
     expect(m.selIcons).toEqual(["Cut", "Copy", "Clean up these structures", "3D structures", "Delete selection"]);
     expect(m.listed).toEqual(["Fit to content", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…", "Save as template…"]);
@@ -323,7 +323,7 @@ describe("the right-click menu", () => {
   });
 
   it("offers on empty space Paste and Select all, and what the workspace does as a whole - nothing Quick Add puts down", () => {
-    const { icons, listed } = menu(target({}), { canvas: [{ name: "New text", keys: "", run: none }, { name: "Fit to content", keys: "", run: none, divider: true }] });
+    const { icons, listed } = menu(target({}), { canvas: [{ name: "New text", part: "texts", keys: "", run: none }, { name: "Fit to content", part: "drawing", keys: "", run: none, divider: true }] });
     expect(icons).toEqual(["Paste", "Select all"]);
     expect(listed).toEqual(["New text", "Fit to content"]);
   });
@@ -789,7 +789,7 @@ describe("a menu's rules", () => {
 
   it("puts no rule under the row of icons, nor at the top of a menu with none, whatever a menu's first listed item says", () => {
     // (on empty space, a workspace in a document's object: the first command listed begins a group)
-    const m = menu(target({}), { canvas: [{ name: "Fit to content", keys: "", run: none, divider: true }, { name: "Styles…", keys: "", run: none, divider: true }] });
+    const m = menu(target({}), { canvas: [{ name: "Fit to content", part: "drawing", keys: "", run: none, divider: true }, { name: "Styles…", part: "drawing", keys: "", run: none, divider: true }] });
     expect(m.listed).toEqual(["Fit to content", "Styles…"]);
     const rest = m.html.replace(/<div role="group" aria-label="Frequent".*?<\/div>/, "");
     expect(rest.indexOf('role="separator"')).toBeGreaterThan(rest.indexOf("Fit to content"));
@@ -1042,7 +1042,7 @@ describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a righ
 
   it("on the page beside them is the same menu, Paste first - nothing of the page's own", () => {
     const scope = { menu: "structure" as const, thing: "This structure", count: "This structure", more: true, ofKind: "", whole: true };
-    const page = menu(target({ selection: "here", drawing: true }), { ...all, scope, canvas: [{ name: "Fit to content", keys: "", run: none }] });
+    const page = menu(target({ selection: "here", drawing: true }), { ...all, scope, canvas: [{ name: "Fit to content", part: "drawing", keys: "", run: none }] });
     expect(page.lines).toEqual(["This structure"]);
     expect(page.rows).toEqual([["Paste", "Clean up this structure", "3D structure", "Cut", "Copy", "Delete structure"]]);
     expect(page.listed).toEqual(["Add text", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around this", "Box around this", "Use as input", "Save as abbreviation…", "Save as template…"]);

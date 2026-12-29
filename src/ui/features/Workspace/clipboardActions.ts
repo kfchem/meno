@@ -38,7 +38,8 @@ import { onPageAlone } from "./utils/pictureShown";
 import { leftOutOf, notDrawnSelected } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { selects } from "./utils/pdfSelection";
-import { centredAt, clipItems, drawnAlone, drawsPicture, hasFlow, holdsAnything, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, keptOf, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { EVERY_PART, type PartsGiven } from "./pageParts";
 import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
 import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
@@ -161,8 +162,8 @@ export function useClipboardActions(
   seen?: () => Box | null,
   /** A list of SMILES pasted, shown before any of it is placed; `asText` puts it on the page as words, or as a table, instead. */
   onSmilesList?: (list: SmilesList, at: Pt, asText: () => void) => void,
-  /** The page has drawings alone (./pageParts "drawing"): nothing else a copy holds is put on it. */
-  drawings = false,
+  /** The parts the page has (./pageParts): what a copy holds of others is not put on it. */
+  given: PartsGiven = EVERY_PART,
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -393,13 +394,13 @@ export function useClipboardActions(
             return null;
           })
           .finally(() => laid?.());
-        const alone = there && drawings ? drawnAlone(there) : null;
-        const found = alone ? alone.drawn : there;
+        const kept = there && keptOf(there, given);
+        const found = kept && kept.drawn;
         if (found && !signal.aborted) await mine.free();
         if (signal.aborted) return;
         const next = mine.after();
         made();
-        if (alone?.left && !holdsAnything(alone.drawn)) return onError(NOTHING_DRAWN_TO_PASTE);
+        if (kept?.left && !holdsAnything(kept.drawn)) return onError(NOTHING_DRAWN_TO_PASTE);
         if (!found || !holdsAnything(found)) {
           // (text holding coordinates: the structures in it, shown before they are placed)
           const text = (await readClipboard([several ? "smiles" : "text"]))?.text;
@@ -434,7 +435,7 @@ export function useClipboardActions(
           const put = pastePut(text, html);
           if (put && "text" in put && put.grid) return onPage(put);
           // (a picture, and nothing that reads as a structure: a picture on the page)
-          const png = drawings ? null : await pictureOnClipboard();
+          const png = given.has("pictures") ? await pictureOnClipboard() : null;
           const picture = png ? await pictureToAdd(png[0] === 0xff && png[1] === 0xd8 ? "Pasted picture.jpg" : "Pasted picture.png", png) : null;
           if (picture) {
             pastes.current = now;
@@ -442,7 +443,7 @@ export function useClipboardActions(
             return;
           }
           if (put && "text" in put) return onPage(put);
-          onError(put ? put.why : drawings ? NOTHING_DRAWN_TO_PASTE : NOTHING_TO_PASTE);
+          onError(put ? put.why : given.has("pictures") ? NOTHING_TO_PASTE : NOTHING_DRAWN_TO_PASTE);
           return;
         }
         pastes.current = now;
@@ -462,7 +463,7 @@ export function useClipboardActions(
         for (const p of next) p.begun!.here();
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)
-        const said = (open?: OpenTold) => [leftOutSaid(found.leftOut, "copy"), alone?.left ? ONLY_DRAWN_PASTED : null, smilesSaid({ ...found, stereoOpen: open })].filter(Boolean).join(" ");
+        const said = (open?: OpenTold) => [leftOutSaid(found.leftOut, "copy"), kept?.left ? ONLY_DRAWN_PASTED : null, smilesSaid({ ...found, stereoOpen: open })].filter(Boolean).join(" ");
         const came = store.getState().model.atoms.filter((a) => !had.has(a.id));
         // (said about the atoms that came, gone with them; where something of the copy was left out, which holds whatever becomes of them,
         //  about the stereocentres alone)
@@ -479,7 +480,7 @@ export function useClipboardActions(
         made();
       }
     },
-    [busy, store, onError, openFiles, onCoordinates, onSmilesList, laying, seen, beginPaste, drawings],
+    [busy, store, onError, openFiles, onCoordinates, onSmilesList, laying, seen, beginPaste, given],
   );
 
   /**
