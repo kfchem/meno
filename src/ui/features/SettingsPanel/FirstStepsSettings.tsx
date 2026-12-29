@@ -9,7 +9,7 @@ export default function FirstStepsSettings() {
           <div className="text-sm text-gh-black">First steps</div>
           <p className="text-xs leading-snug text-gh-gray mt-0.5 max-w-2xl">A short tour of drawing in Meno, a step at a time, each beside the part of the window it is about.</p>
         </div>
-        <button onClick={showGuide} className="shrink-0 h-7 px-2.5 rounded-md border border-gh-line bg-white text-xs text-gh-black hover:bg-gh-base">
+        <button onClick={() => showGuide()} className="shrink-0 h-7 px-2.5 rounded-md border border-gh-line bg-white text-xs text-gh-black hover:bg-gh-base">
           Show
         </button>
       </div>

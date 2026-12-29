@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeGuide, guideNotice, keyOnGuide, nextStep, NOTICED_MS, showGuide, shownStep, useGuide } from "./guide";
-import { FIRST_STEPS } from "./steps";
+import { DRAWING_STEPS, FIRST_STEPS } from "./steps";
 import { MANIFESTS } from "../plugins/known";
 
 describe("Meno's first steps", () => {
@@ -25,6 +25,17 @@ describe("Meno's first steps", () => {
     showGuide();
     expect(useGuide.getState().open).toBe(0);
     expect(shownStep()?.step.title).toBe("Welcome to Meno");
+  });
+
+  it("on a page that is the drawing alone are those of what is there: nothing of saving, Settings or plugins", () => {
+    showGuide(DRAWING_STEPS);
+    expect(shownStep()).toMatchObject({ at: 0, of: 4 });
+    expect(DRAWING_STEPS.map((s) => s.title)).toEqual(["Welcome to Meno", "Quick Add", "Hold to select", "Right-click"]);
+    for (const s of DRAWING_STEPS) expect(`${s.title} ${s.text}`).not.toMatch(/save|settings|plugin|workspace/i);
+    for (let i = 0; i < 4; i++) nextStep();
+    expect(useGuide.getState().open).toBeNull();
+    showGuide();
+    expect(shownStep()?.of).toBe(FIRST_STEPS.length);
   });
 
   it("go on a step at a time, and once closed - gone through or skipped - nothing opens after them", () => {

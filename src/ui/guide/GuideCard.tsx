@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DURATION, EASE, FADE } from "../theme/motion";
 import { closeGuide, keyOnGuide, nextStep, shownStep, useGuide } from "../../lib/guide/guide";
 import type { GuidePlace } from "../../lib/guide/steps";
+import { useHost } from "../../lib/page/host";
+import { usePage, type Page } from "../page";
 import { placeCard, waitsUnseen, type Box } from "./place";
 
 /**
@@ -15,6 +17,7 @@ import { placeCard, waitsUnseen, type Box } from "./place";
  * goes on by itself.
  */
 export default function GuideCard() {
+  const host = useHost();
   const open = useGuide((s) => s.open);
   const shown = shownStep(open);
   const at = shown?.step.at;
@@ -31,9 +34,9 @@ export default function GuideCard() {
     const onKey = (e: KeyboardEvent) => {
       if (keyOnGuide(e.key, e.defaultPrevented)) e.preventDefault();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isShown]);
+    host.addEventListener("keydown", onKey);
+    return () => host.removeEventListener("keydown", onKey);
+  }, [isShown, host]);
   useLayoutEffect(() => {
     const el = cardRef.current;
     if (!el) return;
@@ -128,6 +131,7 @@ function Notch({ side, at }: { side: "top" | "left" | "right"; at: number }) {
  */
 function usePart(place: GuidePlace | undefined): Box | null {
   const [box, setBox] = useState<Box | null>(null);
+  const page = usePage();
   useEffect(() => {
     if (!place) {
       setBox(null);
@@ -136,7 +140,7 @@ function usePart(place: GuidePlace | undefined): Box | null {
     let frame = 0;
     const look = () => {
       let seen: Box | null = null;
-      for (const el of document.querySelectorAll<HTMLElement>(`[data-guide="${place}"]`)) {
+      for (const el of rootOf(page).querySelectorAll<HTMLElement>(`[data-guide="${place}"]`)) {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) {
           seen = { left: r.left, top: r.top, width: r.width, height: r.height };
@@ -150,6 +154,9 @@ function usePart(place: GuidePlace | undefined): Box | null {
     };
     look();
     return () => cancelAnimationFrame(frame);
-  }, [place]);
+  }, [place, page]);
   return box;
 }
+
+/** What the parts of `page` are looked for in: the document, or the root of its own an element's page is drawn in. */
+const rootOf = (page: Page) => page.layer.getRootNode() as Document | ShadowRoot;

@@ -14,6 +14,13 @@ describe("a guide's card", () => {
     expect(at.notch).toBeUndefined();
   });
 
+  it("sits under a page that ends with room for it below, and in the middle of it across", () => {
+    const small = { left: 100, top: 200, width: 480, height: 320 };
+    expect(placeCard(null, small, card, win)).toEqual({ left: 100 + (480 - 312) / 2, top: 520 + GAP });
+    // (no room under it: low in it, as on the app's)
+    expect(placeCard(null, { ...small, top: 400 }, card, win).top).toBe(720 - card.height - 2 * EDGE);
+  });
+
   it("sits under a part of the title bar, its notch under the part's middle", () => {
     const save = { left: 1190, top: 6, width: 28, height: 28 };
     const at = placeCard(save, page, card, win);

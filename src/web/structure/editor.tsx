@@ -7,6 +7,7 @@
 import "../../ctrlPressFirst";
 import "../../releasesFirst";
 import "../../ui/fonts/textRenderer";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import css from "../../App.css?inline";
 import { DEFAULT_WORKSPACE_3D } from "../../lib/chem/workspaceStyle3d";
@@ -14,12 +15,16 @@ import { styleOf } from "../../lib/chem/style";
 import { stepByKey } from "../../lib/doc/undoKey";
 import { takeSteps } from "../../lib/doc/takeSteps";
 import { clipboardIntent, isTextTarget, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
+import { closeGuide } from "../../lib/guide/guide";
+import { showStepsOnce } from "../../lib/guide/once";
 import { elementHost, giveHost, HostGiven, type Host } from "../../lib/page/host";
 import { noPageZoom } from "../../lib/page/noPageZoom";
 import { setPlatform } from "../../lib/platform";
 import { page as browserPage } from "../../lib/platform/page";
 import { clipboard } from "../../lib/platform/page/clipboard";
+import { storage } from "../../lib/platform/page/storage";
 import { loadAppSettings } from "../../lib/settings/appSettings";
+import GuideCard from "../../ui/guide/GuideCard";
 import { layerIn, Page, PageContext } from "../../ui/page";
 import { cursorCss } from "../../ui/theme/cursors";
 import { sheetInRoot } from "../../ui/theme/sheetInRoot";
@@ -69,7 +74,7 @@ const clip = clipboard();
 /** How long a paste's key waits, in ms, for the browser to say what is pasted: one that tells nothing of it is asked. */
 const PASTE_TOLD_WITHIN = 300;
 
-/** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage, and there are no files. */
+/** What all the elements' pages share, made ready once. Nothing of Meno's settings is kept in the browser's storage, and there are no files. */
 function ready(): Promise<unknown> {
   if (!begun) {
     setPlatform({ ...browserPage(), clipboard: clip, storage: null, files: null });
@@ -182,8 +187,8 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
   return () => off.forEach((done) => done());
 }
 
-/** `drawn` opened in `place`, an element in a root of its own, in the style named; `changed` is told of each step made, taken back or done again, with how many structures there are. */
-export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: string, changed: (structures: number) => void): Promise<Editor> {
+/** `drawn` opened in `place`, an element in a root of its own, in the style named; `changed` is told of each step made, taken back or done again, with how many structures there are; `mayKeep`, whether the site lets one thing be kept in the browser's storage. */
+export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: string, mayKeep: () => boolean, changed: (structures: number) => void): Promise<Editor> {
   await ready();
   const root = place.getRootNode() as ShadowRoot;
   root.adoptedStyleSheets = [...new Set([...looks(), ...root.adoptedStyleSheets])];
@@ -206,6 +211,10 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
   const host = elementHost(place, inner);
   giveHost(store, host);
   const unkeyed = keysOf(place, host, store, (e) => stepByKey(e, doc));
+
+  // (shown to who works in it, and gone as they leave it: they are over the site's page)
+  host.addEventListener("focus", () => void (mayKeep() && showStepsOnce(storage())));
+  host.addEventListener("blur", closeGuide);
 
   const now = () => drawnOf(store.getState());
   // (told once a gesture under way is over: it is one step)
@@ -238,6 +247,7 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
       <PageContext.Provider value={page}>
         <HostGiven value={host}>
           <Workspace tabId="structure" document={doc} active={on} parts="drawing" wholeDrawn={wholeDrawn} />
+          {createPortal(<GuideCard />, layer)}
         </HostGiven>
       </PageContext.Provider>,
     );
@@ -263,6 +273,7 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
     },
     rest(zoom) {
       whole = () => {};
+      closeGuide();
       const made = picture(zoom);
       const from = seenFrom(store);
       draw(false);

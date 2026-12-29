@@ -49,6 +49,8 @@ a bond drawn out of an atom, undone and done again, switched off and on, cleared
 Of two side by side the keys, the wheel and a finger are the site's till one is
 pressed, tapped or entered, then that one's alone, and the site's again by Escape
 or a press elsewhere; and the menus there are read for what the page has not.
+The first steps are shown once to who works in one, and nothing else is kept in the
+browser's storage; nothing at all where the site or the browser says so.
 On a page with a form, elements are its fields: what is sent, before and after a bond
 is drawn, reset, disabled by their fieldset, filled in again as the page is gone back
 to, and sent to the site.

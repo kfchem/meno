@@ -98,7 +98,7 @@ it("tells its form an empty value where nothing is given, and nothing where what
   await el.ready;
   expect(sent.slice(1)).toEqual([[null, "C1CC"]]);
   el.formResetCallback();
-  expect([el.value, sent.at(-1)]).toEqual(["", ["", null]]);
+  expect([el.value, sent[2]]).toEqual(["", ["", null]]);
   await el.ready;
   expect(sent.slice(3)).toEqual([["", null]]);
   // (nothing to put back, and nothing kept by the browser)

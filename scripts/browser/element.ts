@@ -218,7 +218,9 @@ async function inTheMiddle(page: Page, box: (id: string) => Promise<{ x: number;
 /** What is held of an element that may be edited: the app's page in it, worked by the pointer and the keys as a visitor works it. */
 async function edited(page: Page, asked: string[]): Promise<void> {
   const el = 'document.getElementById("edited")';
+  // (a visitor who has been shown the first steps: theirs is `firstSteps`)
   await page.evaluate(`(async () => {
+    localStorage.setItem("meno.first-steps", "seen");
     document.getElementById("more").replaceChildren();
     scrollTo(0, 0);
     const el = Object.assign(document.createElement("${NAME}"), { id: "edited" });
@@ -727,6 +729,66 @@ async function copiedAndPasted(page: Page): Promise<void> {
   await page.send("Browser.resetPermissions");
 }
 
+/** The first steps, shown once in a site to who works in an element, and what is kept of them: nothing where the site or the browser lets nothing be. */
+async function firstSteps(page: Page): Promise<void> {
+  const click = async (x: number, y: number) => {
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none" });
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  };
+  const box = (of: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))((${of}).getBoundingClientRect())`);
+  const el = 'document.getElementById("new")';
+  const card = `${el}.shadowRoot.querySelector("[role=dialog][aria-label='First steps']")`;
+  const kept = () => page.evaluate<string>("JSON.stringify(Object.entries(localStorage))");
+  /** An element put in the page alone, and pressed. */
+  const entered = async (attributes: Record<string, string>) => {
+    await page.evaluate(`(async () => {
+      document.getElementById("more").replaceChildren();
+      scrollTo(0, 0);
+      const el = Object.assign(document.createElement("${NAME}"), { id: "new" });
+      for (const [name, value] of Object.entries(${JSON.stringify(attributes)})) el.setAttribute(name, value);
+      el.style.cssText = "width: 480px; height: 320px";
+      document.getElementById("more").append(el);
+      await el.ready;
+    })()`);
+    const at = await box(el);
+    await click(at.x + 14, at.y + at.height - 14);
+    await until("the keys in it", () => page.evaluate<boolean>(`!!${el}.shadowRoot.activeElement?.className.includes("shown")`));
+    await new Promise((go) => setTimeout(go, 500));
+    return at;
+  };
+  const asked = { smiles: "CC", edit: "on" };
+  await page.evaluate("localStorage.clear()");
+  await entered({ ...asked, storage: "none" });
+  held("with storage=none nothing is kept, no first steps are shown, and the page works", (await kept()) === "[]" && !(await page.evaluate<boolean>(`!!${card}`)) && (await page.evaluate<boolean>(`${el}.clear(), ${el}.undo(), ${el}.smiles === "CC"`)));
+
+  await page.evaluate(`window.own = Object.getOwnPropertyDescriptor(window, "localStorage"); void Object.defineProperty(window, "localStorage", { configurable: true, get() { throw new DOMException("refused", "SecurityError"); } })`);
+  await entered(asked);
+  held("where the browser refuses its storage it is the same", !(await page.evaluate<boolean>(`!!${card}`)) && (await page.evaluate<boolean>(`${el}.smiles === "CC"`)));
+  await page.evaluate(`void Object.defineProperty(window, "localStorage", window.own)`);
+
+  const at = await entered(asked);
+  await until("the first steps", () => page.evaluate<boolean>(`!!${card}`));
+  const shown = await box(card);
+  held(`the first steps are shown to who works in one, under it (its end ${at.y + at.height}, the card from ${shown.y.toFixed(1)})`, shown.y >= at.y + at.height && (await page.evaluate<string>(`${card}.textContent`)).startsWith("Welcome to Meno"));
+  held(`that they were is kept, and nothing else (${await kept()})`, (await kept()) === '[["meno.first-steps","seen"]]');
+  const count = await page.evaluate<string>(`${card}.querySelector("[aria-label^='Step ']").ariaLabel`);
+  held(`they are those of what is there (${count})`, count === "Step 1 of 4");
+  const next = await box(`[...${card}.querySelectorAll("button")].find((b) => b.textContent === "Next")`);
+  await click(next.x + next.width / 2, next.y + next.height / 2);
+  await until("the next step", () => page.evaluate<boolean>(`${card}.querySelector("h2").textContent === "Quick Add"`));
+  for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await until("the card gone", () => page.evaluate<boolean>(`!${card}`));
+  held("Escape shuts them, and the page has the keys still", await page.evaluate<boolean>(`document.activeElement === ${el} && !!${el}.shadowRoot.activeElement`));
+  await entered(asked);
+  held("they are not shown again", !(await page.evaluate<boolean>(`!!${card}`)));
+  await page.evaluate("localStorage.clear()");
+  await entered(asked);
+  await until("the first steps", () => page.evaluate<boolean>(`!!${card}`));
+  await click(900, 60);
+  await until("them gone with the visitor", () => page.evaluate<boolean>(`!${card}`));
+  held("they go as the visitor leaves the element", true);
+}
+
 /** A page whose form has elements for fields, and one that is none. */
 const FORM_PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A form</title><link rel="icon" href="data:,"></head>
@@ -911,6 +973,7 @@ async function main(): Promise<number> {
         await besideEachOther(page);
         await keysAndFingers(page);
         await copiedAndPasted(page);
+        await firstSteps(page);
         await inAForm(page, at.url, asked);
         await laidOutAnyway(page, out, own, errors, built);
       },
