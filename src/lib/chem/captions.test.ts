@@ -590,7 +590,7 @@ describe("where a caret stands in a caption", () => {
     const broken = captionPlaces("  aaa bbb", 0, 0, 1, undefined, undefined, "left", undefined, undefined, [6]).lines.map((l) => l.x0);
     expect(broken[0] - broken[1]).toBeCloseTo(2 * sp, 9);
     // (centred, or to the right, the letters lie as they did: the spaces hung before them)
-    for (const align of ["center", "right"] as const) expect(captionSet(text, 0, 0, 1, undefined, 9, align).items).toEqual(captionSet(text.replace(/ {4}/, ""), 0, 0, 1, undefined, 9, align).items);
+    for (const align of ["center", "right"] as const) expect(captionSet("THF\n    CHI3", 0, 0, 1, undefined, undefined, align)).toEqual(captionSet("THF\nCHI3", 0, 0, 1, undefined, undefined, align));
   });
 
   it("starts where its spaces do: words given by where they start, the first of their lines a space or more in", () => {
