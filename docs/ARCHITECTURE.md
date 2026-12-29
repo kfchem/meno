@@ -621,6 +621,10 @@ another time is not there with any.
   calls and all that is done as the module loads, and the rest, which imports that. Each
   statement is in one of the two, as it was written, so what a module keeps is kept once
   for the picture and the page. The sources, and the app's build, know nothing of it.
+  What the picture calls comes first, so a constant of the rest may be worked out after a
+  statement written below it: where one of the two reads what the other changes, by the
+  names said there, the build stops and names the module and the constant (`outOfOrder`).
+  What a function called there reads or changes is not followed.
   The one helper of the bundler's that the picture's parts call is written into each: in a
   file of its own, which the page asks for too, a picture would wait for one more answer
   from the site. What copies a structure only looked at is still built by itself.
@@ -753,7 +757,8 @@ kept and done in its order as it comes. Those with a door:
   a molecule like any other. In a browser it is asked for as Quick Add, or the menu of the page, of what is drawn or of a molecule in 3D,
   opens, by a SMILES pasted, by the key and by the element's `cleanUp()`; a way to start the layout's workers that the page lets be is
   looked for with it, so a page only looked at starts none. Asked before it has come, a Clean-up is done as it comes, of the structures
-  still as they were: one edited meanwhile, undone or taken away is let go of, as one edited while it is laid out is. The page keeps what
+  still as they were: one edited meanwhile, undone or taken away is let go of, as one edited while it is laid out is, and one drawn since
+  is none of them. The page keeps what
   draws, what reads what a drawing states, and what is asked before: which structures a Clean-up is of (`chem/piecesAsked`,
   `partSelected`, `mappedSteps`), what of a drawing a 3D structure is made of (`chem/blocks3d`), whether two drawings say the same
   (`chem/sameStereo`), and the engine itself where a label's group is placed by it (`lib/chem/abbreviationPlace`);
@@ -783,7 +788,8 @@ kept and done in its order as it comes. Those with a door:
   else it is asked for as the pointer comes onto a selection's port or a selection's menu opens, by a step, a procedure or a table put down,
   or by a copy pasted that holds one. It is no part by name: a workflow is drawn on a page given without `steps` too. The page keeps what a
   set, a step and a wire are, and the port that makes a selection an input, with a wire pulled out of it (`components/SelectionPort2D`,
-  `wireDrawn`): pulled before the part has come, the set is made and the wire let go where it was, as it comes;
+  `wireDrawn`): pulled before the part has come, the set is made and the wire let go where it was, as it comes; Escape, or the window
+  left, ends the wire and not the set;
 - `presenting`, the slides and print frames as they lie on the page, the talk given from them with its fades, morphs and the presenter's
   view, what a slide's steps are worked out by as one is added (`presenting/pairs`, `morphs`, `stepThings`), and what is written for paper:
   a frame's print, the slides' PDF, Export's PDF and columns. In a browser a document that holds a slide is shown once it is there; else it
@@ -818,11 +824,18 @@ How they are kept:
 - **A gesture whose part is still coming is kept** and done as it comes (`parts/asked.ts`: `doWith` for one act, `onceThere` for one
   that only puts down what the part draws, `doorFor` for what waits anyway; `toCome(name)` says that a part is fetched here and not there yet, never so in the app). `useAhead` asks for a part before the
   gesture, once, where what is drawn offers something that needs it.
+- **What is kept so comes out as it would have with the part there** (`onceThere`; of the selection, `onceThereAbout` in
+  `parts/askedAbout.ts`). It is kept with the things it was asked about, by their ids: the place it takes is worked out from them as they
+  stand when the part comes, what is gone of them left out, and with none left nothing is done. The same asked again while it waits is
+  done once. It lets go of the selection, and takes the keys, only where the person has not gone on to something else. It goes on the page
+  between two of their steps, and is one step to undo with the frames it fits and what those move. While it waits, an undo with nothing done
+  since takes back that alone, as it would have with the part there; any other undo or redo lets go of all that waits, since done
+  afterwards it would put out of the history what is to be redone.
 - **One that does not come** is let go: what was kept for it is never done, and the page says so by its notice mark, one mark for a part
   however many gestures waited; the next need asks for it anew. `npm run browser-element` refuses the part of a picture's reading once and
   holds all of this (`scripts/browser/pictureRead.ts`), and holds the styles' panel back to see it slide open whole once it comes
   (`stylesOpened.ts`), and the texts' part, for a new text and for a file that holds one (`textsFetched.ts`), and the workflow's,
-  for a wire pulled out of a selection and for a file that holds a set (`workflowFetched.ts`), and the slides', for one put down from Quick Add and for a file that holds
+  for a wire pulled out of a selection, twice, and for a file that holds a set (`workflowFetched.ts`), and the slides', for one put down from Quick Add and for a file that holds
   some (`slidesFetched.ts`).
 - **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
