@@ -84,7 +84,7 @@ export async function withSteps(): Promise<Uint8Array> {
     const done = step("conformers", 0, -34, drawn, "sketchkit");
     d = ranHere(d, done, { said: "3 conformers", jobs: ["job-1"], took: 12_000 });
     d = addMolecule3d(d, water("found", 14, -36, [-76.4, -76.399, -76.398]));
-    d = markMade(holdMembers(d, out(done), [{ molecule: d.molecules3d.at(-1)!.id }]), out(done), { ...resultOf(d, done)!.made!, holds: "conformers" });
+    d = markMade(holdMembers(d, out(done), [{ molecule: d.molecules3d!.slice(-1)[0].id }]), out(done), { ...resultOf(d, done)!.made!, holds: "conformers" });
     ran(step("rank", 26, -34, out(done)));
     d = withStepRuns(d, done, [{ at: 1_600_000_000_000, ok: true, said: "2 conformers", input: "before", options: {}, kind: "conformers", jobs: ["job-0"] }]);
     const changed = step("conformers", 0, -46, drawn, "sketchkit");
@@ -97,7 +97,7 @@ export async function withSteps(): Promise<Uint8Array> {
     // a picture a Render gave
     const render = step("render", 48, -14, species, "lumen");
     d = ranHere(d, render, { said: "1 picture" });
-    d = markMade(holdMembers(d, out(render), [{ picture: d.pictures!.at(-1)!.id }] as never), out(render), { ...resultOf(d, render)!.made!, holds: "pictures" as never });
+    d = markMade(holdMembers(d, out(render), [{ picture: d.pictures!.slice(-1)[0].id }] as never), out(render), { ...resultOf(d, render)!.made!, holds: "pictures" as never });
     // a Repeat round one of Meno's own, gone round twice
     const inside = step("energy-window", 0, -62, out(done), undefined, { within: "3" } as never);
     d = repeatAround(d, [inside]);
