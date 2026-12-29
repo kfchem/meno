@@ -101,8 +101,9 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   const come = await beside();
   await rest(1200);
   const stood = await beside();
+  // (its first picture is taken as it fades in: the faintest px of an edge may not be ink in it yet)
   const apart = (a: typeof come, b: typeof come) => Math.max(...(["x0", "y0", "x1", "y1", "width"] as const).map((k) => Math.abs(a[k] - b[k])));
-  held(`a file with its column open is seen whole beside it as it comes, and stands there (${[come, stood].map((a) => `${a.x0.toFixed(1)} to ${a.x1.toFixed(1)} of ${a.width}`).join(" | ")})`, come.x0 > 4 && come.x1 < come.width - 4 && apart(come, stood) < 1);
+  held(`a file with its column open is seen whole beside it as it comes, and stands there (${[come, stood].map((a) => `${a.x0.toFixed(1)} to ${a.x1.toFixed(1)} of ${a.width}`).join(" | ")})`, come.x0 > 4 && come.x1 < come.width - 4 && apart(come, stood) <= 1);
   await enter("reads");
   held("looked at, the text it was given with open is read in its column", (await open("reads")) && (await words("reads")) === "What was done.\nWhat was seen.");
   held(`nothing in it is of the site's own look (${await page.evaluate<string>(`((b) => b && getComputedStyle(b).color)(document.getElementById("reads").shadowRoot.querySelector('[aria-label="Hide texts"]'))`)})`, await has("reads", `[...${COLUMN}.querySelectorAll("*")].every((e) => getComputedStyle(e).color !== "${SITE_COLOR}")`));
