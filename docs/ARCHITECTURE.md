@@ -389,10 +389,10 @@ one. Without a `name` it sends nothing and fetches nothing for it; with one, wha
 writes the text is fetched as the page opens. A form's reset puts back what the
 attributes give, as a field's does, not what the page's script set by `value`.
 Disabled, by its own attribute or a `fieldset`'s, it is looked at alone: the page
-goes and the drawing stays. Where the browser fills
-a form in again, a page gone back to, what was drawn comes back as it lay, but not its
-undo: the browser is given a molfile, or an RXN file of a reaction, to keep, and
-nothing of an element that was not changed.
+goes and the drawing stays. Where the browser fills a form in again, a page gone back
+to, what was drawn comes back as it lay, but not its undo: the browser is given a
+molfile, or an RXN file of a reaction, to keep, and nothing of an element that was not
+changed.
 
 ### A structure edited in any page
 
@@ -471,16 +471,8 @@ is not there, rather than greyed.
   the rest is, and that something was left out is said where the app says what a paste
   could not read; of a copy with no drawing in it, that nothing reads as one. A list of
   SMILES and a text of coordinates, which the app shows first, are words there.
-- **The first steps** (WORKSPACE.md, *First steps*) are shown once in a site, to who
-  first works in an element of it, as such a page has no Settings to ask for them in:
-  the app's card (`GuideCard`), with the steps of what is there (`DRAWING_STEPS`),
-  under the element where there is room. It goes as the visitor leaves the element.
-- **One thing is kept** in the browser's storage for the site: that they were shown
-  (`meno.first-steps`, by the shell's `storage`, `lib/guide/once.ts`). With
-  `storage="none"`, or where the browser refuses, nothing is kept and they are not
-  shown, as they would be again on every page; all else is the same. Settings are not
-  kept, and no file is asked for: the platform it runs on is a browser page's without
-  either. Nothing is sent anywhere.
+- **Nothing is kept** in the browser's storage, and no file is asked for: the
+  platform it runs on is a browser page's without either.
 
 ### What is laid over a page
 

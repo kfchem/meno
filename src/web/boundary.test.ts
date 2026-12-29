@@ -11,7 +11,7 @@ import ts from "typescript";
 import { expect, it } from "vitest";
 
 /** The most lines all of src/web may have, comments and blank lines aside: more is a decision, made in a review. */
-const MOST_LINES = 873;
+const MOST_LINES = 864;
 
 const files = readdirSync(__dirname, { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile() && /\.tsx?$/.test(f.name) && !/\.test\.tsx?$/.test(f.name))

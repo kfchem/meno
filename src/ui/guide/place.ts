@@ -3,9 +3,7 @@
  * at - under it, for a part of the title bar; to its right, else to its
  * left, for anything on the page - with a notch towards it; and, where it
  * points at the page itself or at a part not there, low in the middle of
- * the page, out of the way of where the chemist is to work - or under the
- * page, where it ends with room for the card under it, as a small one in a
- * site does.
+ * the page, out of the way of where the chemist is to work.
  */
 
 import type { GuidePlace } from "../../lib/guide/steps";
@@ -37,9 +35,8 @@ export function placeCard(part: Box | null, page: Box, card: { width: number; he
   const maxTop = win.height - card.height - EDGE;
   if (!part) {
     // (low in the middle of the page: where the chemist works stays clear)
-    const under = page.top + page.height + GAP;
     const top = page.top + page.height * 0.64;
-    return { left: clamp(page.left + (page.width - card.width) / 2, EDGE, maxLeft), top: under <= maxTop ? Math.max(under, EDGE) : clamp(Math.min(top, page.top + page.height - card.height - 2 * EDGE), EDGE, maxTop) };
+    return { left: clamp(page.left + (page.width - card.width) / 2, EDGE, maxLeft), top: clamp(Math.min(top, page.top + page.height - card.height - 2 * EDGE), EDGE, maxTop) };
   }
   const middleX = part.left + part.width / 2;
   const middleY = part.top + part.height / 2;

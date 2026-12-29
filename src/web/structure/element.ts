@@ -21,8 +21,7 @@ export type StructureFault = { code: "structure" | "file" | "part"; said: string
 
 /**
  * With a `name` it is a field of the form around it: the form is sent the structure as SMILES, or as a molfile where `form-value` says so, puts
- * it back to what the attributes give when it is reset, and `disabled`, its own or a fieldset's, leaves it to be looked at alone. One thing is
- * kept in the browser's storage for the site, that a visitor has been shown Meno's first steps; with `storage="none"` nothing is, and they are not shown.
+ * it back to what the attributes give when it is reset, and `disabled`, its own or a fieldset's, leaves it to be looked at alone.
  */
 export interface StructureElement extends HTMLElement {
   /** The structure as text, told by what it holds: a SMILES, a molfile, an RXN file. Set, it is shown in place of what the attributes give, until one of them changes. */
@@ -415,7 +414,7 @@ function made(): CustomElementConstructor {
       try {
         editing = await import("./editor");
         const drawn = this.#now ? (this.#now.drawn ?? (await this.#drawnBeside())) : null;
-        this.#editor = await editing.editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", () => this.getAttribute("storage") !== "none", (structures) => {
+        this.#editor = await editing.editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", (structures) => {
           // (changed by the site while its picture is shown: the picture anew)
           if (drawing !== this) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
           this.#edited();
