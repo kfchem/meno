@@ -109,6 +109,7 @@ export const STILL_APART: Copy[] = [
   // a plain hydrogen: each a variant for its own question, named, or onto the core's test in its file's queue
   { concept: "plain hydrogen", file: "lib/chem/substructure.ts", name: "plainH", part: "stays", why: "a match ignores a map number (a named variant); else the core's test: one single bond to an atom neither an H nor a metal of the d or f block" },
   { concept: "plain hydrogen", file: "ui/features/Workspace/workflow/substituents.ts", name: "isPlainH", part: 12, why: "an option typed as H, not a drawn atom: an H, not D or T, with no charge - a question of its own: part 12c" },
+  { concept: "plain hydrogen", file: "ui/features/Workspace/chem/hydrogensFolded.ts", name: "hydrogensFolded", part: "by design", why: "which H a layout counts with the stereocentre it is on: a use of the core's plain hydrogens (./stereoOf `plainHydrogensOf`), by the drawing's bonds, not a rule" },
   // the types for a centre, a double bond, an axis, a whole configuration
   { concept: "stereo types", file: "lib/chem/stereoOpen.ts", name: "StereoElement", part: 14 },
   { concept: "stereo types", file: "lib/chem/smiles.ts", name: "Configuration", part: 14 },
@@ -141,7 +142,7 @@ export const STILL_APART: Copy[] = [
   { concept: "alike groups", file: "lib/nodes/base.ts", name: "alikeIn", part: "stays", why: "another question under the name: whether two values of a step's setting (a method, a basis) are written alike" },
   // which places are open: identity's form of the one answer is an asker of it
   { concept: "open places", file: "lib/chem/identity.ts", name: "placesOpen", part: "by design", why: "the one answer asked of the structure as identity compares it, by the input's atoms: a use of the core's openIn, not a rule" },
-  { concept: "open places", file: "ui/features/Workspace/chem/make3d.ts", name: "openIn", part: "stays", why: "another question under the name: what a block made in 3D leaves open of what its count said, by the drawing's ids" },
+  { concept: "open places", file: "ui/features/Workspace/chem/blocks3d.ts", name: "openIn", part: "stays", why: "another question under the name: what a block made in 3D leaves open of what its count said, by the drawing's ids" },
   // a file's rule over the core's count, by design: what a file states, not a count
   { concept: "stated valence", file: "lib/chem/molWriter.ts", name: "statedValences", part: "by design", why: "a file's rule: which atoms a MOL file states a valence for and what it states - its bonds' orders as written and the core's hydrogenCounts - so that a reader leaves the core's hydrogens; no count of its own, and the one rule the 2D and the 3D writer ask" },
 ];
