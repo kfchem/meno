@@ -260,7 +260,11 @@ property registered there (`@property`, by which the framework gives a border
 its style and a shadow its layers their first values) is not registered:
 `sheetInRoot` (`ui/theme/sheetInRoot.ts`) makes the sheet for such a root, with
 those first values said by a rule. And a typeface declared there is not loaded:
-the page is given the faces itself. `npm run browser-page` puts a few of Meno's
+the page is given the faces itself. One thing it would take from the page: a rem
+is the size of the letters of the site's own `html`. `sheetInRoot` writes the
+sheet's sizes in rem in pixels, 16 to each as in the app's window, and a size
+written on a part itself is in pixels everywhere, app and element alike
+(`sheetInRoot.test.ts`). `npm run browser-page` puts a few of Meno's
 parts in the app's page and in such a root in a page that is not Meno's, and
 holds every value the browser works out for them to be the same.
 
@@ -526,6 +530,7 @@ element's box. A file saved with its column open is given with it open.
 - **None of the site's look comes in.** What a site writes on what is round an element - a
   colour, letters' size and spacing - would come down to what the app draws in HTML, as to
   anything in a page; the element's page begins anew from the browser's first values (`OWN`).
+  Nor does the size of the site's own letters, which a rem follows (*The two style sheets*).
 
 ### A talk in any page
 
