@@ -75,7 +75,7 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   held(`with its words (${JSON.stringify(again)})`, again === "What was done.\nWhat was seen.");
 
   // ---- edited: typed in, its keys its own
-  type Kept = { texts: { name: string }[]; atoms: unknown[]; pictures: unknown[] };
+  type Kept = { texts: { name: string }[]; atoms: unknown[]; pictures: unknown[]; sets: unknown[] };
   const kept = async (id: string) => (await saved(id, read)).holds as unknown as Kept;
   await put({ typed: { src: "/files/whole.meno", edit: "on" } }, "width: 700px; height: 400px");
   await shown("typed");
@@ -106,6 +106,38 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   await key("Escape");
   held("Escape lets its words go, then shuts the column, and the element has the keys still", (await shut("typed")) && (await has("typed", "!!root.activeElement")));
   await rest(900);
+
+  // ---- a thing held and dragged, and Escape with the button still down
+  await enter("typed");
+  await key("1", OF_TEXT);
+  await rest(900);
+  /** The table held at `x`, `y` of the element and dragged 64 px down and across, Escape pressed or not before it is let go. */
+  const dragged = async (x: number, y: number, escape: boolean) => {
+    const from = await at("typed", x, y);
+    await mouse("mouseMoved", from);
+    await mouse("mousePressed", from, { button: "left", buttons: 1, clickCount: 1 });
+    await rest(900);
+    for (let i = 1; i <= 8; i++) await mouse("mouseMoved", { x: from.x + 8 * i, y: from.y + 8 * i }, { button: "left", buttons: 1 });
+    if (escape) await key("Escape");
+    await mouse("mouseReleased", { x: from.x + 64, y: from.y + 64 }, { button: "left", clickCount: 1 });
+    await rest(500);
+    return JSON.stringify((await kept("typed")).sets);
+  };
+  const lay = JSON.stringify((await kept("typed")).sets);
+  const moved = await dragged(110, 222, false);
+  held("a table held is dragged, and Escape takes back a drag under way", moved !== lay && (await dragged(174, 286, true)) === moved);
+
+  // ---- a PDF, which no browser's page reads yet
+  const sheet = read(await page.evaluate<string>(`fetch("/files/with-pdf.meno").then((r) => r.arrayBuffer()).then((b) => btoa([...new Uint8Array(b)].map((x) => String.fromCharCode(x)).join("")))`).then((b) => Buffer.from(b, "base64")));
+  await mouse("mouseMoved", { x: 2, y: 2 });
+  await page.evaluate(`(() => { window.warned = []; const { warn } = console; console.warn = (...of) => (window.warned.push(of.join(" ")), warn.apply(console, of)); })()`);
+  await put({ paper: { src: "/files/with-pdf.meno", edit: "on" }, second: { src: "/files/with-pdf.meno" } }, "width: 340px; height: 300px");
+  for (const id of ["paper", "second"]) await shown(id);
+  await enter("paper");
+  const warned = await page.evaluate<string[]>("window.warned.filter((w) => /PDF/.test(w))");
+  held(`that a PDF is not shown here is said to the console once, whatever number there are (${warned.join(" | ")})`, warned.length === 1 && (await page.evaluate<boolean>(`document.getElementById("paper").shadowRoot.querySelector(".mark").hidden`)));
+  const paper = (await saved("paper", read)).holds;
+  held("its place on the page and all that is kept of it are saved as they were given", !!paper.pdfs && JSON.stringify(paper.pdfs) === JSON.stringify(sheet.pdfs));
 
   // ---- a narrow one
   await put({ narrow: { src: "/files/whole.meno", edit: "on" } }, "width: 240px; height: 300px");

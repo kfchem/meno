@@ -520,6 +520,9 @@ element's box. A file saved with its column open is given with it open.
   the least it is dragged to in the app, it lies over all of the page, and its own button shuts it.
 - **The wheel and a finger over it are the site's** until the element has the keys, as they are
   over the page (`editor.tsx` `keysOf`).
+- **A PDF** is read by no page in a browser yet: its sheet keeps its place on the page, blank
+  with its name, what is kept of it is saved as it was given, and the console says so, once for
+  all of them. Its own bytes are not in a file saved there, and the app says so as it saves.
 - **None of the site's look comes in.** What a site writes on what is round an element - a
   colour, letters' size and spacing - would come down to what the app draws in HTML, as to
   anything in a page; the element's page begins anew from the browser's first values (`OWN`).

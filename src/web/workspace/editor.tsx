@@ -83,6 +83,13 @@ export function partsNamed(written: string | null): PageParts {
   return known;
 }
 
+/** Of PDFs on a page where none can be read: said to the console, once. Each keeps its place there, a blank sheet with its name. */
+function sayPdfs(held: readonly unknown[] = []): void {
+  if (!held.length || said.has("a PDF") || partsHere("all").has("pdfs")) return;
+  said.add("a PDF");
+  console.warn("meno-workspace: a PDF is not shown here, as a page in a browser cannot read one yet. Its place on the page is kept.");
+}
+
 /** A drawing on its page: what it holds now, what the element's methods do to it, and its page shown or put by. */
 export type Editor = {
   /** What is to be said of the file given: what of it could not be read, if anything. */
@@ -309,11 +316,13 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       unconnect();
     }
   } else unconnect();
+  sayPdfs(doc.getState().pdfs);
   const open = async (files: readonly File[]) => {
     const given = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
     const before = doc.getState();
     giveFiles(tabId, given);
     await arrivedAt(tabId);
+    sayPdfs(doc.getState().pdfs);
     return doc.getState() !== before;
   };
   const choose = async () => {
