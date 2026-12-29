@@ -31,6 +31,13 @@ import { nearlyOff } from "../../../lib/doc/nearly";
 import { arrowNow, captionNow, inkNow, nearlyKey, nearlyOfThing, nearlySaid, relationNow, shapeNow } from "./utils/nearlyRead";
 import { partTaken } from "./utils/partTaken";
 import { readWorkspace, workspaceText } from "./utils/workspace";
+import { REPEATS_WHY } from "../../../lib/chem/repeatCount";
+import { moleculesToEditorModel, readMoleculesFromText } from "../../../utils/importers";
+import { drawnSmiles } from "./chem/drawnSmiles";
+import { identityOfDrawn, identityOfStructure, labelsDrawnOut } from "./chem/identityOf";
+import { formulaOfDrawn, formulaWritten } from "./chem/nameLookup";
+import { repeatsWhy, unitsDrawn } from "./chem/repeatUnits";
+import { drawnFromSmiles } from "./utils/smilesDrawn";
 
 import { drawnFoot } from "./utils/freePlace";
 import { partLines, pngBytes } from "../../../test/pictureBytes";
@@ -636,6 +643,142 @@ describe("what a reader drew nearly, on the thing it is of", () => {
   });
 });
 
+describe("what a file's brackets say, on the page", () => {
+  /** A chain of `els`, drawn in a zigzag, with `groups` in brackets, its atoms numbered from 1; and one pair of brackets, 9. */
+  const chain = (els: readonly string[], groups: readonly object[], more: { atoms?: object[]; bonds?: object[] } = {}) =>
+    drawing({
+      atoms: [...els.map((el, i) => ({ id: i + 1, x: i * 1.56, y: (i % 2) * 0.9, el })), ...(more.atoms ?? [])],
+      bonds: [...els.slice(1).map((_, i) => ({ id: i + 1, a: i + 1, b: i + 2, order: 1 })), ...(more.bonds ?? [])],
+      captions: [], arrows: [], relations: [],
+      shapes: [{ id: 9, kind: "brackets", x0: 0.5, y0: -1, x1: 4, y1: 2 }],
+      groups,
+    });
+  const put = async (d: object) => {
+    answer = { drawing: d };
+    const e = editor();
+    putOpened(e.store, await recordOf(), { x: 0, y: 0 }, true);
+    return e.st();
+  };
+  const modelOf = async (els: readonly string[], groups: readonly object[], more?: { atoms?: object[]; bonds?: object[] }) => (await put(chain(els, groups, more))).model;
+  const formula = (m: Parameters<typeof formulaOfDrawn>[0]) => {
+    const f = formulaOfDrawn(m);
+    return f && formulaWritten(f);
+  };
+  /** What a compound is, by its SMILES drawn out whole. */
+  const whole = (smiles: string) => identityOfDrawn(labelsDrawnOut(drawnFromSmiles(smiles))).text;
+  /** The standard atomic weights the masses below are worked out with by hand. */
+  const WEIGHT: Record<string, number> = { H: 1.008, C: 12.011, O: 15.999 };
+  const mass = (m: Parameters<typeof formulaOfDrawn>[0]) => [...formulaOfDrawn(m)!.counts].reduce((sum, [el, n]) => sum + n * WEIGHT[el], 0);
+
+  it("a unit of two carbons there three times: the compound of the six", async () => {
+    // (HO-[CH2-CH2]3-OH, hexane-1,6-diol. C 3 x 2 = 6; H 3 x 4 + 2 = 14; O 2.
+    //  6 x 12.011 + 14 x 1.008 + 2 x 15.999 = 72.066 + 14.112 + 31.998 = 118.176)
+    for (const kind of ["unit", "times"]) {
+      const st = await put(chain(["O", "C", "C", "O"], [{ id: 1, atoms: [2, 3], kind, count: "3", shapes: [9] }]));
+      expect(formula(st.model)).toBe("C6H14O2");
+      expect(mass(st.model)).toBeCloseTo(118.176, 3);
+      expect(drawnSmiles(st.model)).toBe("OCCCCCCO");
+      expect(st.shapes).toEqual([]);
+    }
+    expect(notices()).toEqual([]);
+  });
+
+  it("with n, a fraction, a nought, a range or no count: the state in which no formula is stated", async () => {
+    for (const count of ["n", "1.5", "0", "2-5", undefined]) {
+      const m = await modelOf(["O", "C", "C", "O"], [{ id: 1, atoms: [2, 3], kind: "unit", ...(count ? { count } : {}) }]);
+      expect([formula(m), repeatsWhy(m), unitsDrawn(m)[0].count], count).toEqual([null, REPEATS_WHY.count, count ?? ""]);
+    }
+    for (const kind of ["monomer", "mer", "copolymer", "alternating", "random", "block", "crosslink", "graft", "modification", "anyPolymer"])
+      expect(formula(await modelOf(["O", "C", "C", "O"], [{ id: 1, atoms: [2, 3], kind }])), kind).toBeNull();
+  });
+
+  it("head to tail, head to head, or not said which", async () => {
+    // (CH3-[CH2-CHCl]2-CH3, the Cl on the third atom: C 2 + 2 x 2 = 6, H 2 x 3 + 2 x 3 = 12, Cl 2. Head to tail the two CHCl are apart, head to head they are joined)
+    const pair = (joined?: string) => modelOf(["C", "C", "C", "C"], [{ id: 1, atoms: [2, 3, 5], kind: "unit", count: "2", ...(joined ? { joined } : {}) }], { atoms: [{ id: 5, x: 3.12, y: -1.8, el: "Cl" }], bonds: [{ id: 4, a: 3, b: 5, order: 1 }] });
+    const [tail, head, either] = [await pair(), await pair("head-to-head"), await pair("either")];
+    expect([tail, head].map(formula)).toEqual(["C6H12Cl2", "C6H12Cl2"]);
+    expect(identityOfStructure(tail).text).toBe(whole("CCC(Cl)CC(Cl)C"));
+    expect(identityOfStructure(head).text).toBe(whole("CCC(Cl)C(Cl)CC"));
+    expect(repeatsWhy(either)).toBe(REPEATS_WHY.ends);
+  });
+
+  it("a unit in a unit, its atoms listed in the outer one or not", async () => {
+    // (CH3-[O-[CH2]3]2-OH: C 1 + 2 x 3 = 7; H 3 + 2 x 3 x 2 + 1 = 16; O 2 + 1 = 3)
+    for (const outer of [[2, 3], [2]]) {
+      const m = await modelOf(["C", "O", "C", "O"], [{ id: 1, atoms: [3], kind: "unit", count: "3", in: 2 }, { id: 2, atoms: outer, kind: "unit", count: "2" }]);
+      expect(formula(m)).toBe("C7H16O3");
+      expect(identityOfStructure(m).text).toBe(whole("COCCCOCCCO"));
+    }
+  });
+
+  it("a component with its place, in its mixture: what is drawn is what there is", async () => {
+    // (CH3-CH2-OH and H2O, each once: C2H8O2)
+    const m = await modelOf(["C", "C", "O"], [{ id: 1, atoms: [1, 2, 3], kind: "component", order: 1, in: 3 }, { id: 2, atoms: [5], kind: "component", order: 2, in: 3 }, { id: 3, atoms: [1, 2, 3, 5], kind: "mixture" }], { atoms: [{ id: 5, x: 9, y: 0, el: "O" }] });
+    expect(formula(m)).toBe("C2H8O2");
+    const water = m.atoms[3].sgroups!;
+    expect(water.map((g) => [g.type, g.componentNumber])).toEqual([["COM", 2], ["MIX", undefined]]);
+    expect(water[0].parent).toBe(water[1].id);
+  });
+
+  it("all of a structure, and a label with all it stands for", async () => {
+    // (three waters; two of CH3-O-Si(CH3)2-C(CH3)3: C 2 x 7 = 14, H 2 x 18 = 36, O 2, Si 2)
+    expect(drawnSmiles(await modelOf(["O"], [{ id: 1, atoms: [1], kind: "times", count: "3" }]))).toBe("O.O.O");
+    const labelled = await modelOf(["C", "OTBS"], [{ id: 1, atoms: [1, 2], kind: "times", count: "2" }]);
+    expect(formula(labelsDrawnOut(labelled))).toBe("C14H36O2Si2");
+  });
+
+  it("what cannot be repeated as it is drawn is said in Meno's own words, and given no formula", async () => {
+    // (a carbon three bonds leave; two units with an atom in common; one bond out alone)
+    const three = await modelOf(["C", "C", "C"], [{ id: 1, atoms: [2], kind: "times", count: "2" }], { atoms: [{ id: 4, x: 1.56, y: 2.7, el: "C" }], bonds: [{ id: 3, a: 2, b: 4, order: 1 }] });
+    const shared = await modelOf(["C", "C", "C", "C", "C"], [{ id: 1, atoms: [2, 3], kind: "unit", count: "2" }, { id: 2, atoms: [3, 4], kind: "unit", count: "3" }]);
+    const end = await modelOf(["C", "C", "C"], [{ id: 1, atoms: [3], kind: "unit", count: "2" }]);
+    for (const m of [three, shared, end]) expect([repeatsWhy(m), formula(m)]).toEqual([REPEATS_WHY.joined, null]);
+  });
+
+  it("a group that does not read is said in the corner, its brackets left as they are drawn", async () => {
+    const st = await put(chain(["O", "C", "C", "O"], [{ id: 1, atoms: [2, 99], kind: "unit", count: "3", shapes: [9] }]));
+    expect(st.shapes).toHaveLength(1);
+    expect(st.model.atoms.some((a) => a.sgroups)).toBe(false);
+    expect(notices().map((n) => n.text)).toEqual(["Left out: 1 group that brackets stand for. The rest of one.doodle opened."]);
+    expect(notAsInFile("a", { things: { groups: 2 }, details: 0, foreign: 0 }, { list: [], more: 0 })?.text).toContain("2 groups that brackets stand for");
+  });
+
+  it("what a reader says of the brackets is said by the mark of the structure they are round", async () => {
+    answer = { drawing: chain(["O", "C", "C", "O"], [{ id: 1, atoms: [2, 3], kind: "times", shapes: [9] }]), notCarried: [{ what: "count the file does not give", count: 1, how: "nearly", as: "a count not stated", on: { shapes: [9] } }] };
+    const e = editor();
+    putOpened(e.store, await recordOf(), { x: 0, y: 0 }, true);
+    expect(structureNotesOf(e.st().model).map((n) => n.nearly)).toEqual([["From one.doodle: 1 count the file does not give as a count not stated."]]);
+  });
+
+  it("written to a MOL or an SD file and read back, holds the same groups; so does the page's own file", async () => {
+    const st = await put(
+      chain(["C", "O", "C", "C", "C", "O"], [
+        { id: 1, atoms: [3, 4], kind: "unit", count: "n", joined: "head-to-head", round: true, in: 2, shapes: [9] },
+        { id: 2, atoms: [2, 3, 4, 5], kind: "alternating", in: 3 },
+        { id: 3, atoms: [1, 2, 3, 4, 5, 6], kind: "component", order: 2, in: 4 },
+        { id: 4, atoms: [1, 2, 3, 4, 5, 6, 7, 8], kind: "formulation" },
+        { id: 5, atoms: [7], kind: "times", count: "1.5", joined: "either" },
+        { id: 6, atoms: [7, 8], kind: "generic" },
+      ], { atoms: [{ id: 7, x: 12, y: 0, el: "O" }, { id: 8, x: 13.8, y: 0, el: "C" }], bonds: [{ id: 6, a: 7, b: 8, order: 1 }] }),
+    );
+    /** The groups of a drawing, each by its atoms' places, its parent by the parent's. */
+    const groupsOf = (atoms: Drawn["atoms"]) => {
+      const places = (id: number | undefined) => atoms.flatMap((a, i) => (a.sgroups?.some((g) => g.id === id) ? [i] : []));
+      const each = new Map(atoms.flatMap((a) => (a.sgroups ?? []).map((g) => [g.id, g] as const)));
+      return [...each.values()].map(({ id, parent, ...g }) => JSON.stringify({ ...Object.fromEntries(Object.entries(g).sort()), atoms: places(id), in: parent == null ? null : [each.get(parent)!.type, places(parent)] })).sort();
+    };
+    const here = groupsOf(st.model.atoms);
+    expect(here).toHaveLength(6);
+    for (const version of ["V2000", "V3000"] as const) {
+      const mol = writeMolfile(st.model, { title: "t", version });
+      expect(groupsOf(moleculesToEditorModel(readMoleculesFromText(mol, "mol")).model.atoms as Drawn["atoms"]), version).toEqual(here);
+      expect(groupsOf(moleculesToEditorModel(readMoleculesFromText(`${mol}\n$$$$\n`, "sdf")).model.atoms as Drawn["atoms"]), version).toEqual(here);
+    }
+    st.selectAll();
+    expect(groupsOf(readRecord(recordText(partTaken(st)!.part))!.atoms)).toEqual(here);
+  });
+});
+
 describe("a drawing as large, or as odd, as is taken", () => {
   const put = async (d: object) => {
     answer = { drawing: d };
@@ -657,6 +800,12 @@ describe("a drawing as large, or as odd, as is taken", () => {
     // (no time is asked for, which a busy computer would fail: what never ends fails the test)
     const got = await put(drawing(chains(DRAWING_LIMITS.atoms)));
     expect(got.model.atoms).toHaveLength(DRAWING_LIMITS.atoms);
+  }, 60_000);
+
+  it("goes on the page with as many groups in brackets as are taken", async () => {
+    const groups = Array.from({ length: DRAWING_LIMITS.groups }, (_, i) => ({ id: i + 1, atoms: [20 * i + 3, 20 * i + 4], kind: "unit", count: "12345678901234567890" }));
+    const got = await put(drawing({ ...chains(DRAWING_LIMITS.atoms), groups }));
+    expect(unitsDrawn(got.model)).toHaveLength(DRAWING_LIMITS.groups);
   }, 60_000);
 
   it("goes on the page whatever its labels say and however its atoms are joined", async () => {

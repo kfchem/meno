@@ -137,8 +137,8 @@ describe("a drawing a reader gives, held to its fields", () => {
   it("has a row here for every field of the table", () => {
     const may = (s: Spec): string[] => (s.is === "by" ? Object.values(s.of).flatMap(may) : Object.keys((s as Fields).may ?? {}));
     for (const [name, spec] of Object.entries(DRAWING_FIELDS)) {
-      // (curved arrows, which the record never holds: ./curvesTied.test)
-      if (spec.is === "rings" || name === "pluses" || name === "curvedArrows") continue;
+      // (curved arrows and groups, which the record never holds: ./curvesTied.test, ./groupsMarked.test)
+      if (spec.is === "rings" || name === "pluses" || name === "curvedArrows" || name === "groups") continue;
       // (an orbital's place: with the orbitals, below)
       // (where words are, by their middle or their start: below)
       // (the hydrogens stated: ./drawingSettled.test - what is kept of them is the atom's valence, where Meno counts otherwise)
@@ -387,9 +387,12 @@ describe("what a reader says it did not carry", () => {
   });
 
   it("reads which things an entry drawn nearly is of, by the ids the record has them by, and lets go of what names none", () => {
-    const on = (v: unknown, how = "nearly", ids?: ReadonlyMap<number, number>) => notCarriedGiven([{ what: "a", count: 1, how, on: v }], ids).list[0].on;
+    const on = (v: unknown, how = "nearly", renamed?: Parameters<typeof notCarriedGiven>[1]) => notCarriedGiven([{ what: "a", count: 1, how, on: v }], renamed).list[0].on;
     expect(on({ atoms: [1, 1, "2", null, 3], bonds: [1, 7], captions: [], pluses: [1], shapes: 4 })).toEqual({ atoms: [1, 3], bonds: [1, 7] });
-    expect(on({ atoms: [1], bonds: [1, 7] }, "nearly", new Map([[1, 11]]))).toEqual({ atoms: [1], bonds: [11] });
+    expect(on({ atoms: [1], bonds: [1, 7] }, "nearly", { bondIds: new Map([[1, 11]]) })).toEqual({ atoms: [1], bonds: [11] });
+    // (brackets taken away for Meno's own: said of the atoms they were round)
+    expect(on({ atoms: [1], shapes: [5, 6] }, "nearly", { bracketsOf: new Map([[5, [1, 2]]]) })).toEqual({ atoms: [1, 2], shapes: [6] });
+    expect(on({ shapes: [5] }, "nearly", { bracketsOf: new Map([[5, [1, 2]]]) })).toEqual({ atoms: [1, 2] });
     for (const none of [undefined, null, [], "all", {}, { atoms: ["1"] }]) expect(on(none)).toBeUndefined();
     for (const how of ["left-out", "damaged"]) expect(on({ atoms: [1] }, how)).toBeUndefined();
   });

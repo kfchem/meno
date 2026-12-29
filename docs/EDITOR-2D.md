@@ -4361,7 +4361,9 @@ All hover-based, as above.
   - **Their menu** (right-clicked on their line or count): *Delete
     brackets*, which leaves the atoms; *Write count…*, as a click on the
     count does; *Form*, square or round; *Select what is in them*. In a
-    MOL or SD file they are the format's repeat unit (docs/CTFILE.md).
+    MOL or SD file they are the format's repeat unit (docs/CTFILE.md); a
+    file a plugin reads has them where it states what its brackets are round
+    (docs/PLUGINS.md, *What brackets say*).
   - **A count that is a whole number** is how many times the unit is there:
     the formula, the mass, the SMILES, the 3D structure and the identity are
     those of the compound with the unit so many times, one after another,
