@@ -1,4 +1,4 @@
-/** Rows of the page's own menus, pressed as a person presses them, in an element whose shadow root is `root`, an expression: for the checks of parts fetched as they are needed (pictureRead.ts, stylesOpened.ts). */
+/** Rows of the page's own menus, pressed as a person presses them, in an element whose shadow root is `root`, an expression: for the checks of parts fetched as they are needed (pictureRead.ts, stylesOpened.ts, textsFetched.ts). */
 import type { Page } from "../figure/still/browser";
 import { came, until } from "./served";
 

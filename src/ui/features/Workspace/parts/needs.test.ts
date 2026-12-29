@@ -27,6 +27,10 @@ it("a document needs the parts that draw what it holds, of those the page has", 
   expect(talked.conversations).toHaveLength(1);
   expect(needsOf(bare, EVERY_PART)).toEqual([]);
   expect(needsOf(talked, EVERY_PART)).toEqual(["conversations"]);
+  // (a text, on a page given without the column too: its sheet is drawn there; a PDF, where it is read in the column)
+  expect(needsOf({ ...bare, texts: [{ id: 1, name: "a.txt", text: "a", at: { x: 0, y: 0 } }] }, new Set(["drawing"]))).toEqual(["column"]);
+  const pdf = { id: 1, name: "a.pdf", sha256: "a", pages: [[600, 800]], page: 0, x: 0, y: 0 } as unknown as NonNullable<typeof bare.pdfs>[number];
+  expect([needsOf({ ...bare, pdfs: [pdf] }, EVERY_PART), needsOf({ ...bare, pdfs: [{ ...pdf, reading: { at: 0, zoom: 1 } }] }, EVERY_PART)]).toEqual([[], ["column"]]);
   // (a browser's page has no conversations: kept, not drawn, and nothing asked for)
   expect(needsOf(talked, partsHere("all", page()))).toEqual([]);
   expect(needsOf(talked, partsHere("drawing"))).toEqual([]);

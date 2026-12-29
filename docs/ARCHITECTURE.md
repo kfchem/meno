@@ -711,6 +711,13 @@ import: `part(name)`, the door or null and never a promise; `usePart(name)`, the
 `need(name)`, which fetches it, once however many ask; `whenThere(name, act, lost)`, a gesture done at once where the part is there, else
 kept and done in its order as it comes. Those with a door:
 
+- `column`, the texts and their column: the column at the page's side with all it shows (texts, PDFs, sets' tables, the slides' steps), what
+  the canvas draws of it, the texts' sheets on the page, and the grammars both are read by. In a browser a document that holds a text, or a
+  PDF read in the column, is shown once it is there; else it is asked for as a menu that offers a text, a table or the slides' steps opens,
+  by a text's file dropped or opened, or by a copy pasted that holds a text. What opens the column or puts down a text is an act of the
+  store, and `store/columnOpened.ts` keeps each till the part has come. The page keeps the texts, which of them the column shows
+  (`utils/texts`), the room each sheet takes (`utils/textSheets`: a Markdown text's, laid out formatted, is measured by the part), and what a
+  text is coloured as by its name and first lines (`lib/text/colouredAs`), told without a grammar;
 - `conversations`, never fetched in a browser, whose page has none;
 - `looks`, the styles' panels beside the page: the workspace's own styles and a reaction arrow's, with the style editor they show (which
   Settings in the app's window shows too). What a document carries of its styles, and what draws in them, is the page's. In a browser it is
@@ -740,11 +747,12 @@ How they are kept:
   the element mounts its page once all of them are there: till then its picture stands. One that does not come is a fault of the element's,
   `part`, as its file's not coming is, and the page is not shown.
 - **A gesture whose part is still coming is kept** and done as it comes (`parts/asked.ts`: `doWith` for one act, `doorFor` for what waits
-  anyway). `useAhead` asks for a part before the gesture, once, where what is drawn offers something that needs it.
+  anyway; `toCome(name)` says that a part is fetched here and not there yet, never so in the app). `useAhead` asks for a part before the
+  gesture, once, where what is drawn offers something that needs it.
 - **One that does not come** is let go: what was kept for it is never done, and the page says so by its notice mark, one mark for a part
   however many gestures waited; the next need asks for it anew. `npm run browser-element` refuses the part of a picture's reading once and
   holds all of this (`scripts/browser/pictureRead.ts`), and holds the styles' panel back to see it slide open whole once it comes
-  (`stylesOpened.ts`).
+  (`stylesOpened.ts`), and the texts' part, for a new text and for a file that holds one (`textsFetched.ts`).
 - **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.

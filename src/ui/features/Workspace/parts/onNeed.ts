@@ -2,6 +2,7 @@
 import { giveLater, type Doors, type PartName } from "./registry";
 
 const FETCHED: { [N in PartName]: () => Promise<Doors[N]> } = {
+  column: () => import("./column").then((m) => m.column),
   conversations: () => import("./conversations").then((m) => m.conversations),
   looks: () => import("./looks").then((m) => m.looks),
   pictureReading: () => import("./pictureReading").then((m) => m.pictureReading),

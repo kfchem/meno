@@ -95,13 +95,12 @@ import { canAddHydrogens, isSkeleton, skeletonsWritten } from "./utils/completen
 import { hydrogensAddedSaid, withHydrogensOneWay } from "./chem/hydrogensOneWay";
 import { labelTextOf } from "./utils/labelTyping";
 import { findOutput, outputOf } from "../../../lib/calc/asks";
-import { isMarkdown } from "../../../lib/text/markdown";
+import { isMarkdown } from "../../../lib/text/isMarkdown";
 import type { CalcSource } from "../../../lib/calc/output";
 import { setTextTaker } from "../../views/texts";
 import { setPdfTaker } from "../../views/pdfs";
 import { setPictureTaker } from "../../views/pictures";
 import { setFileTaker, type OpenedFile } from "../../views/files";
-import TextColumn from "./TextColumn";
 import PageEdge from "./PageEdge";
 import { CornerPill, InCorner, phraseOf, PillWords } from "../../CornerStack";
 import ConfirmDiscard from "../../layouts/ConfirmDiscard";
@@ -203,6 +202,7 @@ import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanU
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
 import { doWith, saidOn } from "./parts/asked";
+import { part } from "./parts/registry";
 import { useAhead, usePart } from "./parts/usePart";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
@@ -236,12 +236,9 @@ import { filmPlaying, playFilm } from "./components/pictureTextures";
 import { renderer } from "./render/renderer";
 import type { Motion } from "./render/renderScene";
 import { savePictureFile } from "./render/savePicture";
-import TextSheets2D from "./components/TextSheets2D";
-import PdfColumn from "./components/PdfColumn";
 import { followLink, goBack, isBackKey, linkOnPdf, linkRow, readerOf } from "./components/pdfColumnReader";
 import { boxedPlaced, ordered, selectedPlaced, selectedText, selectedWords, selects } from "./utils/pdfSelection";
 import { runFind } from "./components/pdfFind";
-import { closeTextFind } from "./components/textFinding";
 import { setCanvasPlace } from "./components/wordsDrag";
 import { copyBox, putBox } from "./components/boxDrag";
 import { marksBetween, textOf } from "../../../lib/pdf/text";
@@ -1204,6 +1201,8 @@ function WorkspaceContent({
   useAhead("pictureReading", menu?.kind === "picture" && edited);
   // (an arrow's menu, and the page's own, offer the styles' panel)
   useAhead("looks", (menu?.kind === "arrow" || (!!menu && menu.kind == null && menu.selection !== "here")) && edited);
+  // (the page's own offers New text; a slide's its steps, and a set's its table, in the column)
+  useAhead("column", ((!!menu && menu.kind == null && menu.selection !== "here") || menu?.kind === "slide" || menu?.kind === "set") && edited);
   // (a molecule's in 3D, and a selection's, offer Render where a plugin renders)
   useAhead("renders", (menu?.kind === "molecule3d" || menu?.selection === "here") && edited && !!renderer());
   // (a part asked for by a gesture and not to be had: said by the page's mark)
@@ -1567,7 +1566,7 @@ function WorkspaceContent({
         st.setPdfFind(null);
       } else if (isDeselectKey(e) && st.textFind && !menu) {
         // (and the search of the text shown, the same way)
-        closeTextFind(store);
+        part("column")?.closeTextFind(store);
       } else if (isDeselectKey(e) && st.columnFilled && !menu) {
         // (then Esc takes the column filling the workspace back beside the canvas)
         st.setColumnFilled(false);
@@ -2353,6 +2352,8 @@ function WorkspaceContent({
   useKeepUnselected(dropRef);
   // Render: a picture or a film of molecules in 3D, asked in a card over the canvas (docs/RENDER.md)
   const renders = usePart("renders");
+  // (the texts' sheets, and what the column shows of them: there wherever a page holds one)
+  const column = usePart("column");
   const [rendering, setRendering] = useState<{ ids: number[]; motions: Motion[]; surfaces: boolean } | null>(null);
   const askRender = (ids: number[]) => {
     const st = store.getState();
@@ -4248,10 +4249,10 @@ function WorkspaceContent({
           {/* PDFs, under the drawing - an icon's name in its type - and one read in the column over the canvas's right side (docs/PDF.md) */}
           <PdfPictures>
             <Pdfs2D />
-            <PdfColumn />
+            {column && <column.Drawn />}
           </PdfPictures>
           {/* Texts' sheets, over the PDFs (docs/PDF.md, *A text*) */}
-          <TextSheets2D />
+          {column && <column.Sheets />}
           {/* Pictures, over the PDFs and under the drawing (docs/PDF.md, *A picture*) */}
           <Pictures2D />
           {/* Shapes, over the pictures and under the drawing (docs/PRESENTING.md, *Shapes*) */}
@@ -4570,6 +4571,9 @@ export default function Workspace({
   const styleOpen = panel === "style";
   // (the styles' panel, there before it is opened: parts/looks)
   const looks = usePart("looks");
+  // (the column; come only once the page was there, it slides in on what it opens on, as it does in the app)
+  const column = usePart("column");
+  const [columnThere] = useState(!!column);
   // (a talk begun shuts the panel: the talk has the whole of the window, not what is left beside it)
   const talking = usePresentingWindow((s) => s.on);
   useEffect(() => {
@@ -4613,7 +4617,7 @@ export default function Workspace({
           )}
         </TabFiles>
         {/* The texts the workspace holds, in their column */}
-        {given.has("texts") && <ColumnBoundary>{(reloaded) => <TextColumn slideIn={reloaded} />}</ColumnBoundary>}
+        {given.has("texts") && column && <ColumnBoundary>{(reloaded) => <column.Side slideIn={reloaded || !columnThere} />}</ColumnBoundary>}
         {/* (what is seen of the page, its right edge told to what keeps to its corner - the notices: ../../pageCorner) */}
         <PageEdge tabId={tabId} active={active && document != null} />
         </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { entity, isMarkdown, readMarkdown, slugOf, type Block, type Run } from "./markdown";
+import { isMarkdown } from "./isMarkdown";
+import { entity, readMarkdown, slugOf, type Block, type Run } from "./markdown";
 
 const words = (runs: Run[]) => runs.map((r) => r.text).join("");
 const first = (text: string) => readMarkdown(text).blocks[0];

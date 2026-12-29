@@ -26,6 +26,8 @@ it("what a page that is not Meno's loads with the page has nothing of a part wit
   const { apart, modules } = reached("web/workspace/editor.tsx", (m) => NAMES.some((name) => isOf(name, m)) || m === `${PARTS_AT}all.ts`, true);
   expect(apart).toEqual([]);
   expect(modules).toContain(`${PARTS_AT}onNeed.ts`);
+  // (nor a grammar: a text's kind is told, and its words kept, without one)
+  expect(modules.filter((m) => m.startsWith("@lezer/") || m === "lib/text/markdown.ts")).toEqual([]);
   // (the page's own files of each part, still there: its records are kept, moved and saved without it)
   for (const name of NAMES) for (const file of PART_FILES[name].page) expect(modules, file).toContain(file);
 }, measured(3_000));

@@ -7,13 +7,15 @@
  * are the whole difference.
  */
 import type { PagePart } from "../pageParts";
+import type { column } from "./column";
 import type { conversations } from "./conversations";
 import type { looks } from "./looks";
 import type { pictureReading } from "./pictureReading";
 import type { renders } from "./renders";
 
-/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `looks`, `pictureReading`, `renders`. */
+/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `column`, `looks`, `pictureReading`, `renders`. */
 export type Doors = {
+  column: typeof column;
   conversations: typeof conversations;
   looks: typeof looks;
   pictureReading: typeof pictureReading;
@@ -58,6 +60,12 @@ export function giveLater<N extends PartName>(name: N, fetch: () => Promise<Door
 
 /** A part's door, or null where it is not there: never a promise, so that what is there is used in the same turn. */
 export const part = <N extends PartName>(name: N): Doors[N] | null => (entries.get(name)?.door ?? null) as Doors[N] | null;
+
+/** Whether a part is fetched here, and has not come: never so in the app. What waits for a part only then costs nothing where all are there. */
+export const toCome = (name: PartName): boolean => {
+  const e = entries.get(name);
+  return !!e?.fetch && !e.door;
+};
 
 /** A part's door, fetched where it is not there yet: once, however many ask. One that could not be fetched is asked for anew by the next. */
 export function need<N extends PartName>(name: N): Promise<Doors[N]> {

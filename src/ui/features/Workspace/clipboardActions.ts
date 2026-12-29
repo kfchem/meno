@@ -43,6 +43,8 @@ import { EVERY_PART, type PartsGiven } from "./pageParts";
 import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
 import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
+import { doorFor } from "./parts/asked";
+import { toCome } from "./parts/registry";
 import { smilesListDrawn } from "./utils/smilesListDrawn";
 import { pastePut, smilesListPasted, type TextPut } from "./utils/textOnPage";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
@@ -396,10 +398,13 @@ export function useClipboardActions(
           .finally(() => laid?.());
         const kept = there && keptOf(there, given);
         const found = kept && kept.drawn;
+        // (a text's sheet among it: drawn and measured by a part of the page's, waited for only where it is still to come)
+        const lost = !!found?.sheets?.length && !signal.aborted && toCome("column") && !(await doorFor("column", store));
         if (found && !signal.aborted) await mine.free();
         if (signal.aborted) return;
         const next = mine.after();
         made();
+        if (lost) return;
         if (kept?.left && !holdsAnything(kept.drawn)) return onError(NOTHING_DRAWN_TO_PASTE);
         if (!found || !holdsAnything(found)) {
           // (text holding coordinates: the structures in it, shown before they are placed)

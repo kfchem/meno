@@ -16,6 +16,22 @@ type Files = {
 const W = "ui/features/Workspace/";
 
 export const PART_FILES: { readonly [N in PartName]: Files } = {
+  column: {
+    own: [
+      `${W}parts/column.ts`,
+      `${W}TextColumn.tsx`,
+      `${W}LockedPdf.tsx`,
+      `${W}presenting/StepList.tsx`,
+      `${W}utils/markdownSheet.ts`,
+      ...["ColumnText", "FindField", "MarkdownRows", "MarkdownText", "PdfColumn", "PictureFlight", "PrintButton", "TextFind", "TextFlight", "TextSheets2D", "WordsFlight"].map((name) => `${W}components/${name}.tsx`),
+      ...["columnDrawn", "fingerScroll", "sheetPictures", "textFinding", "textFlightSetting"].map((name) => `${W}components/${name}.ts`),
+      ...["CompoundSetTableBody", "SetTableBody", "StructuresTableBody", "ValueTableBody"].map((name) => `${W}workflow/${name}.tsx`),
+      ...["index.ts", "MarkdownBody.tsx", "TextBody.tsx", "columnText.ts", "editor.ts", "linePictures.ts", "markdownCode.ts", "markdownLinks.ts", "markdownPictures.ts", "markdownReader.ts", "useMarkdownType.ts"].map((name) => `ui/features/TextEditor/${name}`),
+      ...["colouring", "find", "grammars", "shell"].map((name) => `lib/text/${name}.ts`),
+    ],
+    page: [],
+    window: [],
+  },
   conversations: {
     own: [
       `${W}parts/conversations.ts`,

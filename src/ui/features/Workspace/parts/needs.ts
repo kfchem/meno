@@ -4,10 +4,13 @@
  */
 import type { WorkspaceDocument } from "../document";
 import { PARTS, type PartsGiven } from "../pageParts";
-import { need, type PartName } from "./registry";
+import { notFetched } from "./asked";
+import { need, toCome, type PartName } from "./registry";
 
 /** Whether a document holds what a part draws. */
 const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } = {
+  // (a text's sheet, and the column where it opens on one, or on a PDF: a set's table, or the slides' steps, by a gesture alone)
+  column: (doc) => !!doc.texts?.length || !!doc.textsLost?.length || !!doc.pdfs?.some((p) => p.reading),
   conversations: (doc) => !!doc.conversations?.length,
   // (its styles, and all drawn in them, are the page's: the panels that change them are opened by a gesture)
   looks: () => false,
@@ -26,10 +29,22 @@ export class PartLost extends Error {
   readonly code = "part";
 }
 
+/** What is said of a page not shown for a part that could not be fetched. */
+export const NOT_SHOWN = "A part of Meno could not be loaded, so the structure is not shown.";
+
+/** What is read in for a page to hold it, waiting for the part that draws it: not at all where that is there. Thrown, `said`, where it could not be fetched. */
+export async function whereToCome(name: PartName, said = notFetched(name)): Promise<void> {
+  if (!toCome(name)) return;
+  await need(name).catch((why: unknown) => {
+    console.warn(why);
+    throw new PartLost(said);
+  });
+}
+
 /** Settled once every part `doc` needs is there; at once where it needs none. */
 export async function allThere(doc: WorkspaceDocument, given: PartsGiven): Promise<void> {
   await Promise.all(needsOf(doc, given).map((name) => need(name))).catch((why: unknown) => {
     console.warn(why);
-    throw new PartLost("A part of Meno could not be loaded, so the structure is not shown.");
+    throw new PartLost(NOT_SHOWN);
   });
 }

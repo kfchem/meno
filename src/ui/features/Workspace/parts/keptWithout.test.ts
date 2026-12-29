@@ -58,3 +58,39 @@ it("a conversation is opened, moved, deleted, each undone, and saved to the byte
   expect([fetched.mock.calls.length, part("conversations")]).toEqual([1, null]);
   expect(workspaceText(at())).toBe(saved);
 });
+
+it("texts and their sheets are opened, moved, deleted, each undone, and saved to the byte, their part neither there nor asked for", () => {
+  const fetched = vi.fn(() => new Promise<never>(() => {}));
+  giveLater("column", fetched);
+  const page = () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    return { doc, at: store.getState };
+  };
+  const [a, b] = [{ id: 1, name: "notes.md", text: "# Notes\n\n- one\n- **two**\n", markdown: true as const, at: { x: 0, y: 0 } }, { id: 2, name: "a.log", text: "as it is\n", at: { x: 300, y: 20 }, reading: false as const }];
+  // (a file keeps a text's words by their hash)
+  const written = (state: Parameters<typeof workspaceText>[0]) => workspaceText(state, undefined, ["a".repeat(64), "b".repeat(64)]);
+  const given = written({ ...page().at(), texts: [a, b] });
+  const { doc, at } = page();
+  const ws = readWorkspace(given)!;
+  at().openWorkspace({ ...ws, texts: ws.texts.map((t, i) => ({ ...t, text: [a, b][i].text })) }, true);
+  const saved = written(at());
+  expect(JSON.parse(saved).texts).toEqual(JSON.parse(given).texts);
+  expect(at().texts.map((t) => t.text)).toEqual([a.text, b.text]);
+  const back = () => {
+    doc.undo();
+    // (which of them the column shows is the view's)
+    expect(JSON.stringify(JSON.parse(written(at())).texts)).toBe(JSON.stringify(JSON.parse(saved).texts));
+  };
+  const ids = at().texts.map((t) => t.id);
+  at().selectTexts(ids);
+  at().moveAtoms([], "drag", { texts: ids.map((id) => ({ id, x: 40, y: 40 })) });
+  expect(at().texts.map((t) => t.at)).toEqual([{ x: 40, y: 40 }, { x: 40, y: 40 }]);
+  back();
+  at().removeTexts(ids);
+  expect(at().texts).toEqual([]);
+  back();
+  expect(part("column")).toBeNull();
+  expect(fetched).not.toHaveBeenCalled();
+});
