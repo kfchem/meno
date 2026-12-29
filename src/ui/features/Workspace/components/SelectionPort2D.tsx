@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useHost } from "../../../../lib/page/host";
 import { DURATION } from "../../../theme/motion";
 import { lookShaped, useEasedValues, useFaded } from "../pageGl/faded";
 import type { HitHandlers, PagePointer } from "../pageGl/PageHits";
@@ -6,7 +7,7 @@ import PageLayer from "../pageGl/PageLayer";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { portParts, SELECTION_PORT, type PortAt } from "../pageGl/ports";
 import { usePageUse } from "../pageParts";
-import { onceThere } from "../parts/asked";
+import { selectionMadeSet } from "../parts/askedAbout";
 import { toCome } from "../parts/registry";
 import { useAhead } from "../parts/usePart";
 import { useEditor, useEditorStore } from "../store";
@@ -27,6 +28,7 @@ export const PORTS_ORDER = PAGE_GL_ORDER + 4;
  */
 export default function SelectionPort2D() {
   const store = useEditorStore();
+  const host = useHost();
   const edited = usePageUse() === "edited";
   const sets = useEditor((s) => s.sets);
   const steps = useEditor((s) => s.steps);
@@ -63,12 +65,11 @@ export default function SelectionPort2D() {
     const press = asPress(e);
     if (press.button !== 0 || !asSet) return;
     // (where what draws a workflow is still to come: done as it comes, the pointer followed from where it is by then)
-    const meanwhile = toCome("workflow") ? pressKept() : undefined;
-    onceThere("workflow", store, () => {
-      const st = store.getState();
-      const id = st.addSet(asSet);
-      st.clearSel();
-      drawFrom(press, { set: id }, meanwhile?.());
+    const kept = toCome("workflow") ? pressKept(host) : undefined;
+    selectionMadeSet(store, asSet, (set, still) => {
+      const meanwhile = kept ? kept() : [];
+      if (still.selected) store.getState().clearSel();
+      if (meanwhile && still.selected && still.keys) drawFrom(press, { set }, meanwhile);
     });
   };
 

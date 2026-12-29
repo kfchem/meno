@@ -32,7 +32,7 @@ export function putIcon(store: Pick<EditorStore, "getState">, what: QuickAddChoi
     onceThere("presenting", store, () => {
       const placed = sheetPlace(store.getState(), s);
       put(() => st.addSlide(placed), moved(placed, s));
-    });
+    }, JSON.stringify(s));
   };
   switch (what) {
     case "bond": {

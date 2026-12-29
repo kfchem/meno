@@ -5,7 +5,7 @@
  */
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useThree } from "@react-three/fiber";
-import { topmostAt, useHost } from "../../../../lib/page/host";
+import { topmostAt, useHost, type Host } from "../../../../lib/page/host";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { MOV_PX } from "../constants";
 import { useHitAt, type PagePointer } from "../pageGl/PageHits";
@@ -38,11 +38,27 @@ export function asPress(e: PagePointer): ReactPointerEvent {
 
 /**
  * What comes of a press from now on, for what it does to be done once a part of the page has come: its last move and its end, given back
- * in that order as they are asked for, and heard no longer from then, or from the end on.
+ * in that order as they are asked for, and heard no longer from then, or from the end on. Null where it was let go of meanwhile, by Escape
+ * or as the window was left (`host`), as a wire being drawn is (`follow`).
  */
-export function pressKept(): () => PointerEvent[] {
+export function pressKept(host: Host): () => PointerEvent[] | null {
   const kept: PointerEvent[] = [];
-  const stop = () => HEARD.forEach((kind) => window.removeEventListener(kind, hear, true));
+  let left = false;
+  const stop = () => {
+    HEARD.forEach((kind) => window.removeEventListener(kind, hear, true));
+    host.removeEventListener("blur", leave);
+    host.removeEventListener("keydown", onKey, true);
+  };
+  const leave = () => {
+    left = true;
+    stop();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    leave();
+  };
   const hear = (e: PointerEvent) => {
     // (of the moves the last alone)
     if (e.type === "pointermove") return void kept.splice(0, 1, e);
@@ -50,7 +66,9 @@ export function pressKept(): () => PointerEvent[] {
     stop();
   };
   HEARD.forEach((kind) => window.addEventListener(kind, hear, true));
-  return () => (stop(), kept);
+  host.addEventListener("blur", leave);
+  host.addEventListener("keydown", onKey, true);
+  return () => (stop(), left ? null : kept);
 }
 const HEARD = ["pointermove", "pointerup", "pointercancel"] as const;
 

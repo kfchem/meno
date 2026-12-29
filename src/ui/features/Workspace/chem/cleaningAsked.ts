@@ -5,7 +5,7 @@
  */
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import type { DrawingStyle } from "../../../../lib/chem/style";
-import { askedOf } from "../parts/asked";
+import { askedOf, waits } from "../parts/asked";
 import { part, toCome, type Doors } from "../parts/registry";
 import type { Model } from "../store/types";
 import type { CleanUpAsked } from "./cleanUpSaid";
@@ -27,14 +27,21 @@ async function onceCome<T>(store: CleanUpPage, atoms: readonly (readonly number[
   // (nothing there to lay out: the part is not fetched for it)
   if (!atoms.length) return undefined;
   const watched = watchStructures(store, atoms, stop);
-  const letGo = new Promise<null>((go) => (watched.signal.aborted ? go(null) : watched.signal.addEventListener("abort", () => go(null), { once: true })));
+  let over = () => {};
+  const letGo = new Promise<null>((go) => {
+    over = waits(store, () => go(null));
+    if (watched.signal.aborted) go(null);
+    else watched.signal.addEventListener("abort", () => go(null), { once: true });
+  });
   try {
     const door = await Promise.race([cleaningThere(), letGo]);
+    over();
     if (!door) return undefined;
     const standing = atoms.filter((_, k) => watched.stands(k));
     if (!standing.length) return undefined;
     return await act(door, standing.length < atoms.length ? standing.flat() : null);
   } finally {
+    over();
     watched.end();
   }
 }
@@ -43,8 +50,14 @@ async function onceCome<T>(store: CleanUpPage, atoms: readonly (readonly number[
 export function cleanUp(store: CleanUpPage, around: number | Iterable<number> | null = null, options: CleanUpOptions = CLEAN_UP_DEFAULTS, asked: CleanUpAsked = {}): Promise<void> {
   if (!toCome("cleaning")) return askedOf("cleaning", (door) => door.cleanUp(store, around, options, asked));
   const about = around == null || typeof around === "number" ? around : [...around];
-  const pieces = piecesAsked(store.getState().model, about, true).map((p) => p.atoms.map((a) => a.id));
-  return onceCome(store, pieces, asked.stop, (door, standing) => door.cleanUp(store, standing ?? about, options, asked));
+  const { model } = store.getState();
+  const pieces = piecesAsked(model, about, true).map((p) => p.atoms.map((a) => a.id));
+  const had = new Set(model.atoms.map((a) => a.id));
+  return onceCome(store, pieces, asked.stop, (door, standing) => {
+    // (the whole page, asked of what was on it then: what was drawn since is none of it)
+    const more = about === null && store.getState().model.atoms.some((a) => !had.has(a.id));
+    return door.cleanUp(store, standing ?? (more ? pieces.flat() : about), options, asked);
+  });
 }
 
 /** Rings of structures laid out flat, the rest of each as drawn (../projections/flatBeside `drawnFlatOn`). */

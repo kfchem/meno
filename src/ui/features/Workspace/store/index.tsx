@@ -57,6 +57,7 @@ import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
 import { sayOfWorkspace } from "../../../notices";
 import { standsOn, usePage } from "../../../page";
 import { usePageUse } from "../pageParts";
+import { drawnFrom } from "../parts/asked";
 import { putToUse } from "./lookedAt";
 
 // Re-export types for backward compatibility
@@ -638,6 +639,7 @@ export function storeOf(doc: DocumentStore<WorkspaceDocument>): EditorStore {
     store = createEditorStore(doc);
     storesOf.set(doc, store);
     docsOf.set(store, doc);
+    drawnFrom(store, doc);
   }
   return store;
 }

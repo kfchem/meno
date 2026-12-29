@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { build, type Rolldown } from "vite";
+import { build, normalizePath, type Rolldown } from "vite";
 import { expect, it } from "vitest";
 import { cutsFrom, firstOf, readModule, restOf, sharedFirst } from "../../vite.shared";
 import { measured } from "../../src/testing/timeouts";
@@ -51,14 +51,27 @@ it("every module a picture uses, cut, holds each of its statements once", async 
   const src = fileURLToPath(new URL("../../src/", import.meta.url));
   const { existsSync, readFileSync } = await import("node:fs");
   const { transformWithOxc } = await import("vite");
-  const at = (source: string, by: string) => [".ts", ".tsx", "/index.ts", ""].map((end) => resolve(dirname(by), source) + end).find((f) => source.startsWith(".") && /\.tsx?$/.test(f) && existsSync(f)) ?? null;
-  const cuts = await cutsFrom([join(src, "web/workspace/picture.ts")], async (s, by) => at(s, by), async (id) => (/\/src\/.*\.ts$/.test(id) ? (await transformWithOxc(readFileSync(id, "utf8"), id)).code : null));
+  const at = (source: string, by: string) => [".ts", ".tsx", "/index.ts", ""].map((end) => normalizePath(resolve(dirname(by), source)) + end).find((f) => source.startsWith(".") && /\.tsx?$/.test(f) && existsSync(f)) ?? null;
+  const cuts = await cutsFrom([normalizePath(join(src, "web/workspace/picture.ts"))], async (s, by) => at(s, by), async (id) => (/\/src\/.*\.ts$/.test(id) ? (await transformWithOxc(readFileSync(id, "utf8"), id)).code : null));
   expect(cuts.size).toBeGreaterThan(100);
   for (const m of cuts.values()) {
     const texts = (code: string) => readModule(code)!.statements.map((s) => s.text);
     expect([...texts(firstOf(m, cuts)), ...texts(restOf(m))].sort(), m.id).toEqual(m.statements.map((s) => s.text).sort());
   }
 }, measured(3_000));
+
+it("a module that would do as it loads what it does in another order that matters stops the build, which names it; one where it does not matter is cut", async () => {
+  const of = (code: string) => cut({ "/a": 'import { asked } from "/b"; export const shown = () => asked();', "/b": code }, "/a");
+  const lines = (...said: string[]) => ["export const asked = () => all.length + n;", "let n = 1;", "const all = [];", ...said].join("\n");
+  // (a name given a new value; what it names changed; by a function called at once; changed first and read after)
+  await expect(of(lines("export const was = n;", "n = 2;"))).rejects.toThrow('/b: cut in two, it would work out after what now comes before it, as the module loads: was (by n)');
+  await expect(of(lines("export const before = all.length;", "all.push(1);"))).rejects.toThrow("before (by all)");
+  await expect(of(lines("export const before = [1].map((k) => k + all.length);", "for (const k of [1]) all[k] = k;"))).rejects.toThrow("before (by all)");
+  await expect(of(lines("export const added = all.push(1);", "if (all.length) n = 3;"))).rejects.toThrow("added (by all)");
+  await expect(of("export const asked = () => size;\nconst all = [];\nexport const added = all.push(1);\nconst size = all.length;")).rejects.toThrow("added (by all)");
+  // (read after it; in a function, as it is called; or nothing of it changed later)
+  for (const said of [["all.push(1);", "export const after = all.length;"], ["export const counts = () => all.length;", "all.push(1);"], ["export const by = { all: 1, count: () => n };", "n = 2;"], ["export const before = all.length;", "n = 2;"]]) expect((await of(lines(...said)))["/b"].rest).toContain(said.find((s) => s.startsWith("export"))!.slice(7));
+});
 
 it("built, the picture's file has none of what only the page calls, and what a module keeps is one for both", async () => {
   const root = mkdtempSync(join(tmpdir(), "meno-shared-"));
