@@ -20,7 +20,8 @@ import { checked, combine } from "./together";
 import { addedReaders, readerClient, useReaders } from "./workers";
 import { publishReading } from "./readings";
 import type { StructureRead } from "../io/structures";
-import { drawingGiven, notCarriedGiven } from "../io/drawingGiven";
+import { drawingGiven, notCarriedGiven, type NotCarried } from "../io/drawingGiven";
+import { picturesComing, picturesGiven } from "../io/picturesGiven";
 
 export { checked, combine, NotRead, readerLine, sameAtoms, type DrawingOfFile, type Found, type Unread };
 
@@ -105,7 +106,9 @@ export async function readStructureFile(name: string, text: string, kind: Kind):
  * before anything else is done with it. Anything of a calculation's in the
  * answer besides is not looked at. Its reader reads it alone: drawings are
  * not put together. `held` is the file's text, or, of a kind that is
- * bytes, its bytes.
+ * bytes, its bytes. The pictures it handed over (lib/io/picturesGiven) are
+ * held for the session and in the record, as a copy carries them; those not
+ * as said are counted with what was damaged.
  */
 export async function readDrawingFile(name: string, held: string | Uint8Array, kind: Kind): Promise<DrawingOfFile> {
   const called = name || "the file";
@@ -113,11 +116,16 @@ export async function readDrawingFile(name: string, held: string | Uint8Array, k
   if (kind.bytes && typeof held === "string") throw new Error(`${called} (${kind.name}) is read from a file, not from a text.`);
   const who = whoReads(kind, called, await addedReaders(), useAppSettings.getState().files);
   if (who instanceof Error) throw who;
-  const out = await (await readerClient(who.reader)).read(kind.id, name, held);
+  const coming = picturesComing();
+  const out = await (await readerClient(who.reader)).read(kind.id, name, held, coming);
   if (out?.drawing == null) throw new Error(`${who.reader.name} found no drawing in ${called}.`);
   const read = drawingGiven(out.drawing);
   if ("problem" in read) throw new Error(`${called}: ${who.reader.name} gave a drawing ${read.problem === "large" ? `too large for Meno: more than ${read.most}` : "this Meno does not read"}.`);
   const { nearly, bondIds, ...rest } = read;
   const { list, more } = notCarriedGiven(out.notCarried, bondIds);
-  return { ...rest, notCarried: { list: [...list, ...nearly], more } };
+  const { pictures, damaged, details } = await picturesGiven(out.drawing, coming, called);
+  if (pictures.length) rest.record.pictures = pictures;
+  rest.dropped.details += details;
+  const lost: NotCarried[] = damaged ? [{ what: damaged === 1 ? "picture" : "pictures", count: damaged, how: "damaged" }] : [];
+  return { ...rest, notCarried: { list: [...list, ...nearly, ...lost], more } };
 }

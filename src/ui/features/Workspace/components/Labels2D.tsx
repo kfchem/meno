@@ -18,6 +18,7 @@ import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
 import { useInkAway, type InkAway } from "./inkAway";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { noTextSets, setDrawn, textsGiven } from "./textSets";
+import { Coming, type NotWholeYet } from "./wholeFrame";
 
 // (a bold or an italic run is drawn in the typeface's own bold or italic: ./letterCuts. Where it has none, how
 // far its upright letters lean - about a sans-serif italic's slant - and how much they are thickened, as
@@ -643,8 +644,12 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   useFrame(() => {
     for (const k of gone.current) batch?.fadeKey(k, 0);
   });
-  if (!batch) return null;
-  return <primitive object={batch.root} />;
+  // (whether any letter is still on its way - its file read, set, brought in: asked by who waits for a whole frame, components/wholeFrame)
+  const coming = useRef((): boolean => false);
+  coming.current = () => !!batch && (seen.current.level < 1 || batch.setting() || !items.every((t) => lettersKnown(t)));
+  const [yet] = useState<NotWholeYet>(() => ({ notWholeYet: () => coming.current() }));
+  if (!batch) return items.length ? <Coming /> : null;
+  return <primitive object={batch.root} userData={yet} />;
 }
 
 /**
@@ -696,7 +701,7 @@ export function WholeTexts2D({
         const items = s.at[i];
         if (!items) return null;
         return (
-          <Suspense key={i} fallback={null}>
+          <Suspense key={i} fallback={<Coming />}>
             <group visible={i === s.front}>
               <Texts2D texts={items} fade={fadeIn && first.current} onDrawn={(t) => drawn(i, t)} renderOrder={renderOrder} opacity={opacity} family={family} />
             </group>

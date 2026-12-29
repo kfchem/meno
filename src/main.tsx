@@ -22,6 +22,7 @@ import { refreshPlugins } from "./lib/plugins/known";
 import { beforeFirstDraw } from "./startUp";
 import { installCursors } from "./ui/theme/cursors";
 import { watchInput } from "./lib/core/calm";
+import { noPageZoom } from "./lib/page/noPageZoom";
 import { enumerateWorkerMade } from "./ui/features/Workspace/workflow/enumerateOff";
 import { startIconPictures } from "./ui/iconPictures";
 import { loadPageFaces } from "./ui/fonts/pageFaces";
@@ -41,16 +42,8 @@ watchInput();
 // Enumerate's products, and Check structures on many drawings, made in a worker of their own (workflow/enumerateOff): named here, where no worker's code reaches
 enumerateWorkerMade(() => new Worker(new URL("./ui/features/Workspace/workflow/enumerateWorker.ts", import.meta.url), { type: "module" }));
 
-// A touchpad's pinch comes as the wheel with Ctrl held: what is pinched
-// takes it for its own zoom (the canvas, the column), and nowhere does it
-// zoom the page itself (Windows: src-tauri/src/pinch.rs).
-window.addEventListener(
-  "wheel",
-  (e) => {
-    if (e.ctrlKey) e.preventDefault();
-  },
-  { passive: false },
-);
+// A touchpad's pinch zooms what is pinched, and nowhere the page itself (lib/page/noPageZoom)
+noPageZoom(window);
 
 // Before the first draw (startUp): the plugins Meno knows of, and Settings.
 void beforeFirstDraw(() => (isTauri() ? refreshPlugins() : Promise.resolve())).then(() =>

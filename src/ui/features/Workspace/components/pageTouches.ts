@@ -53,6 +53,7 @@ type Finger = { pages: boolean; kept: boolean };
  * down that began the touch.
  */
 type Owner = { pages: boolean; down: Map<number, Finger>; left: Map<number, Finger>; lifted: ({ id: number } & Finger) | null; begunWith: Event | null };
+/** What decided last: the window's in the app; of elements in a site's page, each with a decider of its own, the one that has just heard the event being asked of. */
 let owner: Owner | null = null;
 
 const keep = (e: Event) => {
@@ -64,20 +65,24 @@ const keep = (e: Event) => {
  * Whose each touch is, decided on `win` as its first finger comes down;
  * what to call to stop. Put on before any other listener (touchesFirst.ts),
  * so that a finger of a touch not the page's that comes down on the page is
- * heard by none. A mouse and a pen are none of this.
+ * heard by none. A mouse and a pen are none of this. `win` is the window, or
+ * an element of a site's page: there a touch begun while the element has not
+ * the keys (`hears`) is the site's, though it began on the page - the site
+ * scrolls - and `lost` is where the window is heard left.
  */
-export function ownTouches(win: Heard, shown?: Shown, onPage: (target: EventTarget | null) => boolean = beganOnPage): () => void {
+export function ownTouches(win: Heard, shown?: Shown, onPage: (target: EventTarget | null) => boolean = beganOnPage, { hears = () => true, lost = win }: { hears?: () => boolean; lost?: Heard } = {}): () => void {
   const o: Owner = { pages: false, down: new Map(), left: new Map(), lifted: null, begunWith: null };
   owner = o;
   const of = (id: number) => o.down.get(id) ?? o.left.get(id);
   const onDown = (e: PointerEvent) => {
     if (e.pointerType !== "touch") return;
+    owner = o;
     o.lifted = null;
     o.left.delete(e.pointerId);
     // (a first finger - none other on the screen, or none the window still holds - begins a new touch, its owner where it came down)
     if (o.down.size === 0 || e.isPrimary) {
       o.down.clear();
-      o.pages = onPage(e.target);
+      o.pages = onPage(e.target) && hears();
       o.begunWith = e;
     }
     const kept = !o.pages && onPage(e.target);
@@ -85,10 +90,13 @@ export function ownTouches(win: Heard, shown?: Shown, onPage: (target: EventTarg
     if (kept) keep(e);
   };
   const onMove = (e: PointerEvent) => {
-    if (e.pointerType === "touch" && of(e.pointerId)?.kept) keep(e);
+    if (e.pointerType !== "touch") return;
+    owner = o;
+    if (of(e.pointerId)?.kept) keep(e);
   };
   const onUp = (e: PointerEvent) => {
     if (e.pointerType !== "touch") return;
+    owner = o;
     const f = of(e.pointerId);
     o.down.delete(e.pointerId);
     o.left.delete(e.pointerId);
@@ -115,7 +123,7 @@ export function ownTouches(win: Heard, shown?: Shown, onPage: (target: EventTarg
   win.addEventListener("pointermove", onMove, true);
   win.addEventListener("pointerup", onUp, true);
   win.addEventListener("pointercancel", onUp, true);
-  win.addEventListener("blur", letGo);
+  lost.addEventListener("blur", letGo);
   shown?.addEventListener("visibilitychange", onHidden);
   return () => {
     if (owner === o) owner = null;
@@ -123,7 +131,7 @@ export function ownTouches(win: Heard, shown?: Shown, onPage: (target: EventTarg
     win.removeEventListener("pointermove", onMove, true);
     win.removeEventListener("pointerup", onUp, true);
     win.removeEventListener("pointercancel", onUp, true);
-    win.removeEventListener("blur", letGo);
+    lost.removeEventListener("blur", letGo);
     shown?.removeEventListener("visibilitychange", onHidden);
   };
 }

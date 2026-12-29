@@ -147,6 +147,39 @@ describe("whose a touch is", () => {
   });
 });
 
+describe("a touch on an element of a site's page", () => {
+  it("is the site's while the element has not the keys, to its end, and the page's of the element that has them: two side by side each hear their own", () => {
+    const elements = [1, 2].map(() => {
+      const sc = screen();
+      const { s, handlers } = pageHandlers();
+      const at = { keys: false };
+      ownTouches(sc.win as never, undefined, beganOnPage, { hears: () => at.keys, lost: new EventTarget() as never });
+      pageTouches(sc.win as never, handlers);
+      const canvas: string[] = [];
+      for (const type of ["pointerdown", "pointermove", "pointerup"]) sc.canvas.addEventListener(type, () => canvas.push(type));
+      return { ...sc, page: s, at, canvas: canvas, on: sc.canvas };
+    });
+    const [one, two] = elements;
+    one.at.keys = true;
+    // (a finger on the one without the keys, the other's page having its own meanwhile)
+    two.send("pointerdown", 1, 10, 10, two.on);
+    one.send("pointerdown", 2, 10, 10, one.on);
+    // (given the keys in the middle of it, the touch stays the site's)
+    two.at.keys = true;
+    two.send("pointermove", 1, 10, 60);
+    one.send("pointermove", 2, 10, 60);
+    two.send("pointerup", 1, 10, 60);
+    one.send("pointerup", 2, 10, 60);
+    expect(two.page.heard).toEqual([]);
+    expect(two.canvas).toEqual([]);
+    expect(one.page.heard).toEqual(["down 2", "move 2", "up 2"]);
+    expect(one.canvas).toEqual(["pointerdown", "pointermove", "pointerup"]);
+    // (and the next one on it is the page's)
+    two.send("pointerdown", 3, 10, 10, two.on);
+    expect(two.page.heard).toEqual(["down 3"]);
+  });
+});
+
 describe("two fingers begun in the column", () => {
   it("reach the column, every move of both, and pinch it about them - the page not zoomed", () => {
     const t = set();

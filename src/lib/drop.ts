@@ -112,19 +112,19 @@ export function createRouter<N extends Place<N>>(zoneOf: (place: N) => (() => Dr
 const zones = new Map<Element, () => DropZone>();
 let listening = false;
 
-/** `ref`'s element takes drops as `zone` says, while it is there. */
-export function useDropZone(ref: RefObject<Element | null>, zone: DropZone): void {
+/** `ref`'s element takes drops as `zone` says, while it is there; with `takes` false it takes none, and a drag over it is left to the page it is in. */
+export function useDropZone(ref: RefObject<Element | null>, zone: DropZone, takes = true): void {
   const latest = useRef(zone);
   latest.current = zone;
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !takes) return;
     startRouting();
     zones.set(el, () => latest.current);
     return () => {
       zones.delete(el);
     };
-  }, [ref]);
+  }, [ref, takes]);
 }
 
 /**

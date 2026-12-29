@@ -35,6 +35,12 @@ export type Host = Hears & {
   inner: Hears;
   /** What has the keys on the page, or null. */
   active(): Element | null;
+  /** Whether the page has the keys, and with them the wheel and the fingers over it: the app's always; an element's only while the focus is inside it. */
+  hears(): boolean;
+  /** Where the page's fingers are heard before anything under it hears them. */
+  fingers: Pick<Window, "addEventListener" | "removeEventListener">;
+  /** Tells what listens here of a key Meno makes itself (columnEscape `sendEscape`), whatever has the focus: it goes no further than the page. */
+  dispatchEvent(e: Event): boolean;
 };
 
 /** The app's: the window, and the document under it. Asked for as a listener is put on, not as this is read. */
@@ -46,10 +52,22 @@ export const windowHost: Host = {
     removeEventListener: (...off: [string, never, never?]) => document.removeEventListener(...off),
   },
   active: () => (typeof document === "undefined" ? null : document.activeElement),
+  hears: () => true,
+  fingers: {
+    addEventListener: (...on: [string, never, never?]) => window.addEventListener(...on),
+    removeEventListener: (...off: [string, never, never?]) => window.removeEventListener(...off),
+  },
+  dispatchEvent: (e) => window.dispatchEvent(e),
 };
 
+/** Whether `el` has the keys, in the root it is in: seen from outside an element's own root, what has them is the element. */
+export function hasKeys(el: Element): boolean {
+  const root = el.getRootNode?.() as Partial<DocumentOrShadowRoot> | undefined;
+  return (root && "activeElement" in root ? root.activeElement : document.activeElement) === el;
+}
+
 /** `el`, as much of it as a host needs. */
-type Place = Pick<HTMLElement, "addEventListener" | "removeEventListener" | "contains" | "getRootNode">;
+type Place = Pick<HTMLElement, "addEventListener" | "removeEventListener" | "dispatchEvent" | "contains" | "getRootNode">;
 
 /**
  * An element's host: `el`, and `inner`, the one element in it that holds the
@@ -59,13 +77,17 @@ type Place = Pick<HTMLElement, "addEventListener" | "removeEventListener" | "con
  *
  * `blur` is the focus gone out of the element - to elsewhere on the site's
  * page, or with the window - and `focus` the focus come into it; the focus
- * going from one thing to another inside is neither.
+ * going from one thing to another inside is neither, nor is what had it
+ * taken away under it - a menu shut, a field done with - which leaves the
+ * keys where they are (the window hears on too, and so does the element once
+ * it is given them back): `blur` is told once the script under way is done.
  */
 export function elementHost(el: Place, inner: Place): Host {
   const active = () => {
     const at = (el.getRootNode() as Partial<DocumentOrShadowRoot>).activeElement ?? null;
     return at && el.contains(at) ? at : null;
   };
+  let sending: Event | null = null;
   const hears = (at: Place): Hears => {
     /** The listeners put on, by what they were put on as: what was asked for, and what hears for it. */
     const put: { type: string; heard: unknown; capture: boolean; by: (e: Event) => void }[] = [];
@@ -84,7 +106,15 @@ export function elementHost(el: Place, inner: Place): Host {
             // (from one thing inside to another: the element has it still)
             const other = (e as FocusEvent).relatedTarget as Node | null;
             if (other && el.contains(other)) return;
-          } else if (!active()) return;
+            if (type === "blur") {
+              const left = e.target as Partial<Node> | null;
+              return queueMicrotask(() => {
+                if (active() || left?.isConnected === false || find(type, heard, capture) < 0) return;
+                if (once) on.removeEventListener(type, heard, options);
+                tell(new Event(type));
+              });
+            }
+          } else if (!active() && e !== sending) return;
           if (once) on.removeEventListener(type, heard, options);
           tell(type in FOCUS ? new Event(type) : e);
         };
@@ -100,7 +130,21 @@ export function elementHost(el: Place, inner: Place): Host {
     };
     return on;
   };
-  return { ...hears(el), inner: hears(inner), active };
+  return {
+    ...hears(el),
+    inner: hears(inner),
+    active,
+    hears: () => active() !== null,
+    fingers: el as Host["fingers"],
+    dispatchEvent(e) {
+      sending = e;
+      try {
+        return el.dispatchEvent(e);
+      } finally {
+        sending = null;
+      }
+    },
+  };
 }
 
 const HostOfPage = createContext<Host>(windowHost);

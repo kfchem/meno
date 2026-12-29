@@ -304,7 +304,9 @@ export function PanZoom2D() {
     let pinchEnd: number | null = null;
     // A pinch in WebKit: gestures, while they last, rather than wheels.
     let pinch: number | null = null;
+    // (over a page that has not the keys - an element of a site's, not being worked in - a pinch and the wheel are the site's)
     const onGestureStart = (e: Event) => {
+      if (!host.hears()) return;
       e.preventDefault();
       letViewGoalGo(camera);
       zoomGlide.current = 0;
@@ -312,6 +314,7 @@ export function PanZoom2D() {
       pinch = 1;
     };
     const onGestureChange = (e: Event) => {
+      if (!host.hears()) return;
       e.preventDefault();
       const g = e as GestureLike;
       if (pinch === null || !(g.scale > 0)) return;
@@ -319,6 +322,7 @@ export function PanZoom2D() {
       pinch = g.scale;
     };
     const onGestureEnd = (e: Event) => {
+      if (pinch === null && !host.hears()) return;
       e.preventDefault();
       pinch = null;
       pinchLetGo();
@@ -372,7 +376,7 @@ export function PanZoom2D() {
         return;
       }
       // (what the first finger began let go of by its own Escape, as a gesture lost is, then taken back whole)
-      if (gestureUnderWay(st)) sendEscape();
+      if (gestureUnderWay(st)) sendEscape(host);
       store.getState().takeBackPress();
       // (the first finger's pan given way to the pinch: no glide, no pan as well)
       maybe.current.active = false;
@@ -432,6 +436,7 @@ export function PanZoom2D() {
     };
     const readWheel = wheelReader();
     const onWheel = (e: WheelEvent) => {
+      if (!host.hears()) return;
       e.preventDefault();
       if (viewDriven(camera)) return;
       letViewGoalGo(camera);
@@ -518,13 +523,18 @@ export function PanZoom2D() {
     const box = events.connected instanceof HTMLElement ? events.connected : dom;
     // (no pan or zoom of the system's own from a touch or a pen over the page - which would take the pointers back as they go: the pinch
     // is the view's; what is laid on the page in its own layer keeps its own, so that a list there still scrolls under a finger)
-    dom.style.touchAction = "none";
-    box.style.touchAction = "none";
+    // (a page that has not the keys leaves a finger over it to the site it is in: that scrolls)
+    const touchTaken = () => {
+      dom.style.touchAction = box.style.touchAction = host.hears() ? "none" : "auto";
+    };
+    touchTaken();
+    host.addEventListener("focus", touchTaken);
+    host.addEventListener("blur", touchTaken);
     // (the fingers the page's: those of a touch begun on what is marked the page here - one begun in the column, a dialog, a menu or a
     // field typed into is none of the page's, every finger of it, even one that comes down on the page: pageTouches)
     const marked = [dom, box, layer].filter((el): el is HTMLElement => !!el);
     for (const el of marked) el.setAttribute(PAGE_TOUCH, "");
-    const offTouches = pageTouches(window, { down: onTouchDown, move: onTouchMove, up: onTouchUp });
+    const offTouches = pageTouches(host.fingers, { down: onTouchDown, move: onTouchMove, up: onTouchUp });
     box.addEventListener("wheel", onWheel, { passive: false });
     box.addEventListener("gesturestart", onGestureStart);
     box.addEventListener("gesturechange", onGestureChange);
@@ -553,6 +563,8 @@ export function PanZoom2D() {
       dom.removeEventListener("pointercancel", lostPan);
       dom.removeEventListener("lostpointercapture", lostPan);
       host.removeEventListener("blur", lostPan);
+      host.removeEventListener("focus", touchTaken);
+      host.removeEventListener("blur", touchTaken);
       setViewPanning(false);
       for (const name of HEARD) dom.removeEventListener(name, heard);
       dom.removeEventListener("pointerdown", onDown);

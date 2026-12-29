@@ -1,0 +1,255 @@
+/**
+ * What edits a structure in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure edited in any page*): the app's own page,
+ * `Workspace`, mounted in the element's root with its drawing part alone. Fetched by the element (./element) when a visitor reaches into
+ * one that may be edited, and by nothing else.
+ */
+// (a press let go outside the window ended, and a Mac's Ctrl-press told as a right press, heard before the page's own listeners - as main.tsx has them)
+import "../../ctrlPressFirst";
+import "../../releasesFirst";
+import "../../ui/fonts/textRenderer";
+import { createRoot } from "react-dom/client";
+import css from "../../App.css?inline";
+import { DEFAULT_WORKSPACE_3D } from "../../lib/chem/workspaceStyle3d";
+import { styleOf } from "../../lib/chem/style";
+import { stepByKey } from "../../lib/doc/undoKey";
+import { takeSteps } from "../../lib/doc/takeSteps";
+import { keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
+import { elementHost, giveHost, HostGiven, type Host } from "../../lib/page/host";
+import { noPageZoom } from "../../lib/page/noPageZoom";
+import { setPlatform } from "../../lib/platform";
+import { page as browserPage } from "../../lib/platform/page";
+import { loadAppSettings } from "../../lib/settings/appSettings";
+import { layerIn, Page, PageContext } from "../../ui/page";
+import { cursorCss } from "../../ui/theme/cursors";
+import { sheetInRoot } from "../../ui/theme/sheetInRoot";
+import { cleanUp } from "../../ui/features/Workspace/chem/cleanUp";
+import { layoutWorkersFound } from "../../ui/features/Workspace/chem/layOut";
+import { drawnText, structureCount, type DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
+import { onceEscapeHeard } from "../../ui/features/Workspace/columnEscape";
+import { beganOnPage, ownTouches } from "../../ui/features/Workspace/components/pageTouches";
+import { pressHeld } from "../../ui/features/Workspace/components/pressHeld";
+import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
+import { drawnOf } from "../../ui/features/Workspace/fileActions";
+import { connectStoreToDocument, storeOf } from "../../ui/features/Workspace/store";
+import type { Drawn } from "../../ui/features/Workspace/store/types";
+import { extentIn } from "../../ui/features/Workspace/style3dOf";
+import Workspace from "../../ui/features/Workspace/Workspace";
+import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
+import { panelOpen } from "../../ui/features/Workspace/usePanelEscape";
+import { PAGE_ITSELF, pageHasKeys } from "../../ui/features/Workspace/utils/spaceTwice";
+import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
+import { DURATION, EASE } from "../../ui/theme/motion";
+import { pictureOf } from "./picture";
+
+/** A drawing being edited: what it holds now, what the element's methods do to it, and its page shown or put by. */
+export type Editor = {
+  text(kind: DrawnTextKind): string;
+  picture(zoom: number): ReturnType<typeof pictureOf> | null;
+  /** One step back (-1) or forward (1). */
+  step(n: 1 | -1): void;
+  clear(): void;
+  cleanUp(): Promise<void>;
+  /** Its page brought in front, every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
+  show(frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
+  /** Its page put at rest, its document, undo and selection kept: still seen as it was, till the picture given - null where there is nothing on it - is laid over it. */
+  rest(zoom: number): { picture: ReturnType<typeof pictureOf> | null; over(picture: Element | null): void };
+  gone(): void;
+};
+
+/** (one for every element's root: Meno's look, and its pointers) */
+let sheets: CSSStyleSheet[] | null = null;
+let begun: Promise<unknown> | null = null;
+
+/** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage, and there are no files. */
+function ready(): Promise<unknown> {
+  if (!begun) {
+    setPlatform({ ...browserPage(), storage: null, files: null });
+    for (const [style, file] of [
+      ["normal", new URL("../../assets/fonts/IBMPlexSans-Medium.woff2", import.meta.url)],
+      ["italic", new URL("../../assets/fonts/IBMPlexSans-MediumItalic.woff2", import.meta.url)],
+    ] as const)
+      document.fonts.add(new FontFace("IBM Plex Sans", `url("${file.href}")`, { display: "block", weight: "500", style }));
+    begun = Promise.all([loadAppSettings(), layoutWorkersFound()]);
+  }
+  return begun;
+}
+
+function looks(): CSSStyleSheet[] {
+  if (!sheets) {
+    const pointers = new CSSStyleSheet();
+    pointers.replaceSync(cursorCss());
+    sheets = [sheetInRoot(css), pointers];
+  }
+  return sheets;
+}
+
+/** `frame`, the picture's room in `el`, kept as large as it is where nothing but the picture gives `el` its size: a site's page does not move because a structure was changed. */
+function keepSize(el: HTMLElement, frame: HTMLElement): void {
+  const { width, height } = el.getBoundingClientRect();
+  frame.style.display = "none";
+  const bare = el.getBoundingClientRect();
+  frame.style.display = "";
+  if (bare.width < width) frame.style.width = `${width}px`;
+  if (bare.height < height) frame.style.height = `${height}px`;
+}
+
+/**
+ * The keys and the fingers of the page in `place`, an element in a root of its own: the page's from a press or a tap on it, the site's again
+ * from Escape with nothing under way - the focus then on the root's own element, Tab going on from there - or once the focus is elsewhere.
+ * What the app has on its window for these is put on the element here. What it gives takes all of it away.
+ */
+function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf>, step: (e: KeyboardEvent) => void): () => void {
+  const root = place.getRootNode() as ShadowRoot;
+  const off: (() => void)[] = [];
+  const on = <K extends keyof HTMLElementEventMap>(at: HTMLElement | ShadowRoot, type: K, heard: (e: HTMLElementEventMap[K]) => void, capture = false) => {
+    at.addEventListener(type, heard as EventListener, capture);
+    off.push(() => at.removeEventListener(type, heard as EventListener, capture));
+  };
+  place.setAttribute(PAGE_ITSELF, "");
+  // (first of all on it: whose a touch is)
+  off.push(ownTouches(host.fingers as Window, document, beganOnPage, { hears: host.hears, lost: window }));
+  const take = () => void (host.hears() || place.focus({ preventScroll: true }));
+  on(place, "pointerdown", (e) => void (e.pointerType === "touch" || take()), true);
+  // (a finger's: once it is a tap, no scroll of the site's)
+  on(place, "click", take, true);
+  on(place, "contextmenu", keepSystemMenuShut, true);
+  off.push(noPageZoom(host));
+  host.addEventListener("keydown", step, true);
+  off.push(() => host.removeEventListener("keydown", step, true));
+
+  // (what had the focus taken away under it - a menu shut, words done with: the page has it, as the app's window would)
+  let had: Element | null = null;
+  on(place, "focusin", (e) => void (had = e.target as Element));
+  const kept = new MutationObserver(() => {
+    if (!had || had.isConnected) return;
+    had = null;
+    if (!root.activeElement && document.activeElement === document.body) place.focus({ preventScroll: true });
+  });
+  kept.observe(place, { childList: true, subtree: true });
+  off.push(() => kept.disconnect());
+
+  // An Escape's way out: asked as it is pressed, and once all of the page has heard it
+  let left: (() => boolean) | null = null;
+  on(root, "keydown", (e) => void (left = host.hears() && !panelOpen(store) ? onceEscapeHeard(e, store) : null), true);
+  on(root, "keydown", (e) => {
+    if (!place.contains(e.target as Node)) return;
+    keepPageUnselected(e);
+    keepClipboard(e, window.getSelection());
+    // (it would scroll the site)
+    if (e.key === " " && pageHasKeys(e.target)) e.preventDefault();
+    if (left?.()) {
+      e.preventDefault();
+      // (its own focus would bring the page the keys again)
+      HTMLElement.prototype.focus.call(root.host, { preventScroll: true });
+    }
+    // (what the page did something with, and what is typed on it, is no key of the site's as well)
+    if (e.defaultPrevented || (e.key.length === 1 && !e.ctrlKey && !e.metaKey)) e.stopPropagation();
+  });
+  return () => off.forEach((done) => done());
+}
+
+/** `drawn` opened in `place`, an element in a root of its own, in the style named; `changed` is told of each step made, taken back or done again, with how many structures there are. */
+export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: string, changed: (structures: number) => void): Promise<Editor> {
+  await ready();
+  const root = place.getRootNode() as ShadowRoot;
+  root.adoptedStyleSheets = [...new Set([...looks(), ...root.adoptedStyleSheets])];
+  const style = { preset, changes: {} };
+  const doc = createWorkspaceDocument(undefined, style, DEFAULT_WORKSPACE_3D, extentIn);
+  const store = storeOf(doc);
+  // (put down as a paste is, and that is where its history begins)
+  const unconnect = connectStoreToDocument(store, doc);
+  if (drawn) store.getState().pasteModel(drawn, "add structure");
+  store.getState().clearSel();
+  // (there whole from its first frame, as the picture is: it does not come into view)
+  store.setState({ appeared: {} });
+  doc.reset(doc.getState());
+  unconnect();
+
+  const inner = place.appendChild(document.createElement("div"));
+  inner.style.cssText = "position:absolute;inset:0";
+  const layer = place.appendChild(layerIn(root));
+  const page = new Page(layer);
+  const host = elementHost(place, inner);
+  giveHost(store, host);
+  const unkeyed = keysOf(place, host, store, (e) => stepByKey(e, doc));
+
+  const now = () => drawnOf(store.getState());
+  // (told once a gesture under way is over: it is one step)
+  let last = doc.getState();
+  let waiting = false;
+  const settle = () => {
+    waiting = false;
+    if (doc.getState() === last) return;
+    if (pressHeld()) return later();
+    last = doc.getState();
+    changed(structureCount(now()));
+  };
+  const later = () => {
+    if (waiting) return;
+    waiting = true;
+    requestAnimationFrame(settle);
+  };
+  const unheard = doc.subscribe(later);
+
+  const react = createRoot(inner);
+  const style2d = () => styleOf(doc.getState().style);
+  const picture = (zoom: number) => {
+    const made = pictureOf(now(), style2d(), zoom);
+    return partPictured(made.svg) && made;
+  };
+  let whole = () => {};
+  const wholeDrawn = () => whole();
+  const draw = (on: boolean) =>
+    react.render(
+      <PageContext.Provider value={page}>
+        <HostGiven value={host}>
+          <Workspace tabId="structure" document={doc} active={on} parts="drawing" wholeDrawn={wholeDrawn} />
+        </HostGiven>
+      </PageContext.Provider>,
+    );
+  return {
+    text: (kind) => drawnText(now(), kind),
+    picture,
+    step: (n) => void takeSteps(doc, n),
+    clear() {
+      store.getState().selectAll();
+      store.getState().deleteSelection();
+    },
+    cleanUp: () => cleanUp(store),
+    show(frame, shown, zoom) {
+      keepSize(root.host as HTMLElement, frame);
+      const made = picture(1);
+      const part = made && partPictured(made.svg);
+      seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
+      return new Promise((go) => {
+        whole = go;
+        draw(true);
+      });
+    },
+    rest(zoom) {
+      whole = () => {};
+      const made = picture(zoom);
+      const from = seenFrom(store);
+      draw(false);
+      return {
+        picture: made,
+        over(shown) {
+          const part = made && partPictured(made.svg);
+          if (!shown || !part || !from) return;
+          const box = shown.getBoundingClientRect();
+          const way = laidOver(part, box, liesAt(part, from, place.getBoundingClientRect()));
+          if (!way || !box.width) return;
+          // (over the page till that has faded, then to its own place)
+          const there = { transform: way, transformOrigin: "0 0", easing: `cubic-bezier(${EASE.join()})` };
+          shown.animate([there, { ...there, offset: 0.5 }, { transform: "none", transformOrigin: "0 0" }], 2 * DURATION.move * 1000);
+        },
+      };
+    },
+    gone() {
+      unheard();
+      unkeyed();
+      react.unmount();
+      for (const own of [inner, layer]) own.remove();
+    },
+  };
+}

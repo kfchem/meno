@@ -1,7 +1,8 @@
 /** What the check of sizes works out (sizes.ts), without a build, to be tested. */
 
-/** The part a built file is of, by its name without its mark: the entry and what loads with it are one, the element. */
+/** The part a built file is of, by its name without its mark: the entry and what loads with it are one, the element; and all the files of what edits, those it loads later too, are one, the editor. */
 export function partOf(file: string): string {
+  if (/^editing[\\/]/.test(file)) return "editor";
   const name = file.split(/[\\/]/).pop()!.replace(/\.js$/, "");
   return name === "meno-structure" ? "element" : name.replace(/-[\w-]{8}$/, "");
 }

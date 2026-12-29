@@ -23,6 +23,7 @@ import { shapeExtent } from "../../../../lib/chem/shapeWords";
 import { freeOrbitals } from "../../../../lib/chem/relation";
 import { bondLinePtOf } from "../../../../lib/chem/shapes";
 import { firstTurn } from "./firstTurn";
+import { cornersOf } from "./corners";
 import { chipsRoom, seenFrame as seenBox, type ChipsAround } from "../workflow/selectionSet";
 import { drawnIn } from "./chipsPlace";
 import { PX } from "../workflow/look";
@@ -227,6 +228,7 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = fal
   for (const b of (model.arrows ?? []).map(arrowBox)) take({ x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad });
   const opts = editorLayoutOptions(style);
   for (const b of whole ? shapeRooms({ shapes: model.shapes ?? [], model }, style) : (model.shapes ?? []).map(shapeFrame)) take(b);
+  for (const q of (model.pictures ?? []).flatMap(cornersOf)) take({ x0: q.x, y0: q.y, x1: q.x, y1: q.y });
   for (const o of freeOrbitals(model.relations ?? [])) take(orbitalBox(o, opts));
   for (const k of model.inks ?? []) {
     const b = strokesBounds(k.strokes, inkWidth(k, opts.pointPx ?? 0, bondLinePtOf(opts)) / 2);

@@ -21,6 +21,7 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { useTypefaces } from "../../../fonts/typefaces";
 import Labels2D, { WholeTexts2D } from "./Labels2D";
 import { TextBatch } from "./textBatch";
+import { WholeFrame } from "./wholeFrame";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -100,7 +101,7 @@ const atoms: Atom[] = [
   { id: 11, x: L * 0.866, y: L / 2, el: "O" },
 ];
 /** A page with a drawing and `words` on it, its options made anew as a typeface's letters come in (components/DrawnLayout). */
-function Page({ words }: { words: string }) {
+function Page({ words, front, whole }: { words: string; front: boolean; whole?: () => void }) {
   const fonts = useTypefaces(STYLE.fontFamily);
   const letters = useMemo(() => new LettersWaiting(), []);
   const drawn = useMemo(() => {
@@ -113,18 +114,19 @@ function Page({ words }: { words: string }) {
     <DrawnLayoutContext.Provider value={drawn}>
       <Labels2D />
       <WholeTexts2D texts={items} />
+      {whole && <WholeFrame active={front} drawn={whole} />}
     </DrawnLayoutContext.Provider>
   );
 }
 
-async function mount() {
+async function mount(whole?: () => void) {
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
   const doc = createWorkspaceDocument();
-  const page = (words: string) => (
+  const page = (words: string, front: boolean) => (
     <EditorProvider tabId="t" document={doc}>
       <DrawnZoomContext.Provider value={drawnZoomOf(1)}>
-        <Page words={words} />
+        <Page words={words} front={front} whole={whole} />
       </DrawnZoomContext.Provider>
     </EditorProvider>
   );
@@ -133,7 +135,7 @@ async function mount() {
   const state = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { advance(t: number): void } } }>).get(canvas)!.store.getState();
   let clock = 0;
   return {
-    type: (words: string) => act(async () => void root.render(page(words))),
+    type: (words: string, front = true) => act(async () => void root.render(page(words, front))),
     frame: () => act(async () => state.advance((clock += 16))),
   };
 }
@@ -174,5 +176,36 @@ describe("the letters of the page as the first one its typeface has not is typed
     expect(seen()).toHaveLength(2);
     expect(seen().some((t) => t.includes("\u00B0"))).toBe(true);
     expect(seen().some((t) => t.includes("OH"))).toBe(true);
+  }, 60_000);
+});
+
+describe("the first whole frame of a page", () => {
+  it("is told once each time the page comes in front, never before every letter is set and at its full strength", async () => {
+    const told: string[][] = [];
+    const { type, frame } = await mount(() => told.push(seen()));
+    await type("CH2Cl2, 0 ");
+    // (the letters asked for and none of them set, however many frames are drawn)
+    await vi.waitFor(async () => {
+      await frame();
+      expect(setting.length).toBeGreaterThan(0);
+    }, { timeout: 20_000 });
+    for (let i = 0; i < 30; i++) await frame();
+    expect(told).toEqual([]);
+    await vi.waitFor(async () => {
+      await lettersSet();
+      await frame();
+      expect(told).toHaveLength(1);
+    }, { timeout: 8000 });
+    expect(told[0]).toHaveLength(2);
+    expect(told[0].some((t) => t.includes("OH"))).toBe(true);
+    for (let i = 0; i < 5; i++) await frame();
+    expect(told).toHaveLength(1);
+    // (left, and come back to: told again, at its first frame)
+    await type("CH2Cl2, 0 ", false);
+    await frame();
+    expect(told).toHaveLength(1);
+    await type("CH2Cl2, 0 ");
+    await frame();
+    expect(told).toHaveLength(2);
   }, 60_000);
 });

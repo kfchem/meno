@@ -1,5 +1,6 @@
 // What a page fetches to show a structure comes in parts, each without the next (docs/ARCHITECTURE.md, *A structure shown in any
 // page*): the element, what draws a picture, what reads a file, what lays a structure out. What each loads with it is held here.
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { reached, shellOrStore } from "../../testing/importsReached";
 import { measured } from "../../testing/timeouts";
@@ -28,9 +29,16 @@ it("what lays a structure out loads nothing that reads a file, and what reads on
   expect(reached("web/structure/reader.ts", (m) => APP(m) || LAYS_OUT(m)).apart).toEqual([]);
 }, measured(1_500));
 
-it("nothing it ever loads, whatever is given, is of the app's page", () => {
-  const { apart, modules, lost } = reached("web/structure/meno-structure.ts", APP);
-  expect(apart).toEqual([]);
+/** What edits: the app's page, which the element alone asks for, by one import made when a visitor reaches into it. */
+const EDITS = "web/structure/editor.tsx";
+
+it("nothing it loads to show a structure, whatever is given, is of the app's page: that is reached by one import of the element's, made later", () => {
+  const { apart, modules, lost } = reached("web/structure/meno-structure.ts", (m) => m === EDITS || APP(m));
+  // (each way to anything of the app's page goes through what edits, and only the element goes there)
+  expect(apart.filter((way) => !way.includes(EDITS))).toEqual([]);
+  expect(apart.filter((way) => way.endsWith(EDITS))).toEqual([`web/structure/meno-structure.ts > web/structure/element.ts > ${EDITS}`]);
+  for (const file of ["picture.ts", "reader.ts", "layout.ts", "faces.ts", "renderStructure.ts"]) expect(reached(`web/structure/${file}`, (m) => m === EDITS).apart).toEqual([]);
+  expect(readFileSync(new URL("./element.ts", import.meta.url), "utf8").split('import("./editor")')).toHaveLength(2);
   expect(lost).toEqual([]);
   // (every part followed)
   expect(modules).toEqual(expect.arrayContaining(["web/structure/picture.ts", "web/structure/reader.ts", "web/structure/layout.ts", "lib/layout/engine.ts"]));
