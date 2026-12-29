@@ -89,7 +89,8 @@ async function walked(page: Page, url: string, errors: string[], found: Found[])
   const fresh = async () => {
     for (let k = 0; k < 3; k++) await escape();
     await ask("fresh");
-    // (till the view has come to rest)
+    // (till the view has begun to go to all of the page, and come to rest)
+    await pause(400);
     let [was, now] = ["", ""];
     do {
       await pause(200);

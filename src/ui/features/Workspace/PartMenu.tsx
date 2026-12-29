@@ -959,7 +959,7 @@ export default function PartMenu({
   const offered = useOffered();
   const looking = usePageUse() === "looked at";
   // (looked at, a group keeps its rule though what began it is left out)
-  const offeredOf = <T extends Item>(items: readonly T[], here: (i: T) => boolean = offered): T[] => (looking ? offeredWithRules(items, here) : items.filter(here));
+  const offeredOf = (items: readonly Entry[], here: (i: Entry) => boolean = offered): Entry[] => (looking ? offeredWithRules(items, here) : items.filter(here));
   const in3d = (name: string): Item[] => [{ part: "molecules", name, keys: "", run: onMake3d, icon: MENU_ICONS.make3d }];
   // (made again as each structure's identity is answered while it is open, where it lists *Join as conformers* - chem/identityOff: a
   //  large molecule's constitution, still being worked out as it opened, may say since that the molecules are not one compound)
