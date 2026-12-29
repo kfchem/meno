@@ -267,6 +267,66 @@ Nothing in the app makes such a host yet.
   and the elements words on the page are typed through); the shortcuts have a
   question of their own (`lib/doc/shortcuts.ts` `isTextTarget`).
 
+### A structure shown in any page
+
+`src/web/structure/meno-structure.ts` is what a page that is not Meno's loads to
+show structures: a custom element, its name held in one constant
+(`STRUCTURE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
+(`src`), a text written into it (`<script type="text/plain">`) or a picture made
+beforehand by `renderStructure`, which it keeps as it is. It shows and does not
+edit: `edit` is read and kept, and no more.
+
+To a screen reader it is a picture called by its formula, or by the author's
+`label`; of several structures, each one's formula, as the app names structures
+in a sentence (`Workspace/chem/formulasWritten.ts`: "C2H6O and H2O"). It takes the
+focus as a field does and shows it by a hairline in the highlight's blue; a key
+pressed then is the page's still. `get` gives the picture, or the structure as
+SMILES, a molfile, an SD file or an RXN file, in the words of Export and Copy as
+SMILES (`Workspace/chem/drawnText.ts`, which both call): a promise, what writes
+it being fetched when it is asked for. What has none of a kind says why.
+
+`npm run build-web` (`vite.web.config.ts`) builds it into `dist-web/`, apart from
+the app's build: ES modules, with the typefaces beside them, each found from where
+the module is. It comes in parts, each fetched when something given needs it:
+
+- the element (`element.ts`, `faces.ts`): attributes, what is shown, faults in a
+  sentence. No chemistry and no drawing.
+- the picture (`picture.ts`): what draws. Nothing that reads a file or lays a
+  structure out.
+- the reader (`reader.ts`): a molfile or an RXN file, read.
+- the layout (`layout.ts`): a SMILES, or a file with no places; and the structure
+  as text, whose writers read labels by the layout. The engine is a file of its
+  own beside it, which the layout's worker takes too.
+
+The engine runs in the app's own layout worker (`Workspace/chem/layOut.ts`). A
+browser starts one only from the page's own site, and a page's policy may forbid
+it, so before its first layout the element looks for a way that is let be
+(`lib/work/workerWays.ts`): the worker from its address; a worker made in the page
+that imports that address (`worker-src blob:`); and, where neither starts, the
+page's own thread. The drawing is the same in all three. The app does not look:
+it starts its workers as it always did.
+
+The app's build bundles each worker whole, by itself. Here the worker is one more
+entry of the same modules (`vite.web.config.ts`): a module worker imports as a page
+does, from the site its files are on, so it takes the picture's and the engine's
+files the page has already fetched, and each is fetched once. That is the browser's
+cache at work: a site that forbids its files to be kept (`no-store`) has them
+fetched again for the worker. Their names change with what they hold, so they may
+be kept for good.
+
+`tiers.test.ts` follows the imports of each part and holds what it may reach; none
+reaches the app's page, a store, React or 3D. `npm run web-sizes` builds them and
+fails where a part, or all that a page of one kind fetches (`scripts/web/parts.ts`
+`PAGES`), gzipped, is over its ceiling in `src/web/sizes.json`, or has
+none. `npm run browser-element` works the built element in a page that is not
+Meno's (`scripts/browser/README.md`).
+
+A typeface declared inside an element's own root is not taken by browsers, so the
+faces are made by script and added to the document's set (`faces.ts`), once, under
+their own names. Added, a face is fetched only when a letter asks for it: the
+italic for italics, the Japanese one for Japanese letters. A drawing is shown once
+its faces are there. Meno's colours are held on the element, not on the page.
+
 ## Directory map
 
 ```
@@ -289,7 +349,8 @@ src/
   lib/page/               host.ts: where a page hears its keys, the wheel and the focus (*Where a page hears
                           its keys*); typesInto.ts: whether a key is typed into something
   web/                    what shows Meno's drawings in a page, calling Meno's modules alone (*Meno in a browser page*):
-                          structure/renderStructure.ts, a structure given as text, as the app's SVG
+                          structure/renderStructure.ts, a structure given as text, as the app's SVG;
+                          structure/meno-structure.ts, the element that shows one in any page; sizes.json, its parts' ceilings
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);

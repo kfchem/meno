@@ -3,8 +3,8 @@
  * (layoutWorker.ts), the worker started the first time it is asked for and
  * kept (lib/work/keptWorker) - with one beside it that lays out at the same
  * time a part of what the engine may take, and one for a structure laid out
- * ahead of being asked for. Where there are no workers - tests - it is laid
- * out here. Who asks may leave (`signal`): the drawing changed, the paste
+ * ahead of being asked for. Where there are no workers - tests, a site's page
+ * that lets none start (`layoutWorkersFound`) - it is laid out here. Who asks may leave (`signal`): the drawing changed, the paste
  * undone. What is not laid out within `LAYOUT_MOST_MS` is refused.
  */
 import { layout2D, type Layout2D, type LayoutInput, type WithoutForms } from "../../../../lib/layout/engine";
@@ -12,6 +12,7 @@ import { laidOutChecked, type LaidOut } from "../../../../lib/layout/many";
 import { layoutAround, type Around, type FixedDrawing } from "../../../../lib/layout/around";
 import { foldedToward, type ShapeAsked } from "../../../../lib/layout/foldToward";
 import { keptWorker, NotInTime, type Asking, type KeptWorker } from "../../../../lib/work/keptWorker";
+import { wayFound, type WorkerClass } from "../../../../lib/work/workerWays";
 
 /**
  * The longest one layout may take, in ms. Each is one a person asked for, said on the page while it goes on (layingOut.ts) and let go of
@@ -21,8 +22,25 @@ export const LAYOUT_MOST_MS = 600_000;
 
 type Laid = { layout: Layout2D } | { without: WithoutForms };
 
-const layoutWorker = (most = LAYOUT_MOST_MS) =>
-  keptWorker<object, unknown>(() => new Worker(new URL("./layoutWorker.ts", import.meta.url), { type: "module" }), { most, ahead: 2 });
+/** A layout's worker, made by the browser's own `Worker`, or by what stands in for it. */
+const startedBy = (Worker: WorkerClass) => new Worker(new URL("./layoutWorker.ts", import.meta.url), { type: "module" });
+
+/** How a worker is started, where that was looked for (`layoutWorkersFound`): null where the page lets none start. */
+let found: (() => Worker) | null | undefined;
+let finding: Promise<void> | null = null;
+
+/** Whether a structure is laid out here, there being no worker to lay it out on. */
+const here = () => typeof Worker === "undefined" || found === null;
+
+/**
+ * Looks once for a way to start a layout's worker that the page lets be, before the first layout: for a page that is not Meno's, which
+ * may refuse what the app's own never does (lib/work/workerWays). The app does not ask, and starts its workers as they are written here.
+ */
+export function layoutWorkersFound(): Promise<void> {
+  return (finding ??= here() ? Promise.resolve() : wayFound(startedBy, { batch: [] }).then((way) => void (found = way)));
+}
+
+const layoutWorker = (most = LAYOUT_MOST_MS) => keptWorker<object, unknown>(() => (found ? found() : startedBy(Worker)), { most, ahead: 2 });
 
 /**
  * The worker that lays out a drawing; the one beside it that lays it out by today's choices without its ring systems drawn by their
@@ -43,7 +61,7 @@ const asking = <T>(k: KeptWorker<object, unknown>, question: object, how?: Askin
  * laid out ahead (`layOutAhead`) is let go of then, so that the two have the cores to themselves.
  */
 export async function layOut(input: LayoutInput, signal?: AbortSignal): Promise<Layout2D> {
-  if (typeof Worker === "undefined") return Promise.resolve().then(() => layout2D(input));
+  if (here()) return Promise.resolve().then(() => layout2D(input));
   const beside = new AbortController();
   let today = null as Promise<WithoutForms | null> | null;
   const onTheWay = (a: { faulted?: true }) => {
@@ -68,7 +86,7 @@ export async function layOut(input: LayoutInput, signal?: AbortSignal): Promise<
 
 /** Whether a structure laid out ahead of being asked for (`layOutAhead`) is laid out at once: only where there are workers to lay it out on. */
 export function aheadPossible(): boolean {
-  return typeof Worker !== "undefined";
+  return !here();
 }
 
 /**
@@ -78,7 +96,7 @@ export function aheadPossible(): boolean {
  * on the drawing's worker when asked for. Where there are no workers - tests - it is laid out here, and only when asked for.
  */
 export function layOutAhead(input: LayoutInput, signal?: AbortSignal): () => Promise<Layout2D> {
-  if (typeof Worker === "undefined") {
+  if (here()) {
     let laying: Promise<Layout2D> | null = null;
     return () => (laying ??= layOut(input));
   }
@@ -95,13 +113,13 @@ export function layOutAhead(input: LayoutInput, signal?: AbortSignal): () => Pro
  * a whole one: drawing never waits for it.
  */
 export function layOutAround(input: LayoutInput, part: readonly number[], fixed: FixedDrawing, signal?: AbortSignal): Promise<Around> {
-  if (typeof Worker === "undefined") return Promise.resolve().then(() => layoutAround(input, part, fixed));
+  if (here()) return Promise.resolve().then(() => layoutAround(input, part, fixed));
   return asking<{ around: Around }>(drawing, { around: { input, part: [...part], fixed } }, { signal }).then((a) => a.around);
 }
 
 /** A structure's layout folded toward a shape (lib/layout/foldToward `foldedToward`), off the drawing's thread as `layOut` lays it out; null where it does not fold to it. */
 export function layOutToward(input: LayoutInput, laid: Layout2D, shape: ShapeAsked, signal?: AbortSignal): Promise<Layout2D | null> {
-  if (typeof Worker === "undefined") return Promise.resolve().then(() => foldedToward(input, laid, shape));
+  if (here()) return Promise.resolve().then(() => foldedToward(input, laid, shape));
   return asking<{ folded: Layout2D | null }>(drawing, { toward: { input, laid, shape } }, { signal }).then((a) => a.folded);
 }
 
@@ -124,7 +142,7 @@ function poolStarted(): KeptWorker<object, unknown>[] {
  * engine cannot lay out says so in its place, and is never left out.
  */
 export async function layOutMany(inputs: readonly LayoutInput[], progress?: (done: number) => void, signal?: AbortSignal): Promise<LaidOut[]> {
-  if (typeof Worker === "undefined") {
+  if (here()) {
     return Promise.resolve().then(() => {
       const out = inputs.map(laidOutChecked);
       progress?.(out.length);

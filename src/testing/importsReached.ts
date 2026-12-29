@@ -6,7 +6,7 @@ import ts from "typescript";
 export const SRC = resolve(__dirname, "..");
 const named = (file: string) => relative(SRC, file).split("\\").join("/");
 
-/** The modules a file runs on, as it writes them: its imports, re-exports and dynamic imports - these not where only what loads `atOnce` is asked for - those of types only left out. */
+/** The modules a file runs on, as it writes them: its imports, re-exports and dynamic imports, those of types only left out - and, `atOnce`, those it only loads later. */
 export function runsOn(text: string, atOnce = false): string[] {
   const out: string[] = [];
   const typesOnly = (names: readonly { isTypeOnly: boolean }[]) => names.length > 0 && names.every((n) => n.isTypeOnly);
@@ -30,7 +30,7 @@ function fileOf(from: string, spec: string): string | null {
   return [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")].find((p) => existsSync(p) && statSync(p).isFile()) ?? null;
 }
 
-/** Each module `file`, by its path under src, reaches that `apart` names, by the way it first does; every module it runs on; and what it names that is not there. `atOnce`: only what loads with it, not what it loads later. */
+/** Each module `file`, by its path under src, reaches that `apart` names, by the way it first does; every module it runs on; and what it names that is not there. `atOnce`: by what loads with it alone, no dynamic import followed. */
 export function reached(file: string, isApart: (module: string) => boolean, atOnce = false): { apart: string[]; modules: string[]; lost: string[] } {
   const start = join(SRC, file);
   const way = new Map<string, string[]>([[named(start), [named(start)]]]);
