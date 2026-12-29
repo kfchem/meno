@@ -1,4 +1,4 @@
-import { cardRect } from "../pageGl/conversationCard";
+import { cardRect } from "../pageGl/conversationFrame";
 import { molecules3dIn } from "../utils/selection";
 import type { Conversation } from "./types";
 

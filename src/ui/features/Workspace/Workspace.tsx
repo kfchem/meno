@@ -26,7 +26,6 @@ import { useCanvasSetup } from "./hooks/useCanvasSetup";
 import PageHits from "./pageGl/PageHits";
 import PageLevels from "./pageGl/PageLevels";
 import PagePlaced from "./pageGl/PagePlaced";
-import ConversationFrames from "./conversation/ConversationFrames";
 import {
   Atoms2D,
   Bonds2D,
@@ -204,7 +203,7 @@ import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
-import { registerOutside } from "./conversation/outside";
+import { usePart } from "./parts/usePart";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
@@ -262,11 +261,8 @@ import PageScale from "./components/PageScale";
 import { selectionFrame, tableOfFrame } from "./workflow/selectionSet";
 import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
-import AskCard2D from "./components/AskCard2D";
 import OpenStereo2D from "./components/OpenStereo2D";
 import LinkedHover2D from "./components/LinkedHover2D";
-import ConversationLit2D from "./components/ConversationLit2D";
-import ConversationGone2D from "./components/ConversationGone2D";
 import Ask3D from "./Ask3D";
 import Cycles2D from "./components/Cycles2D";
 import { arrowsNear, cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
@@ -466,6 +462,8 @@ function WorkspaceContent({
   // (what a tab's own workspace takes of what is opened while it is in front, where the page has the part it is of: ./pageParts)
   const [takesTexts, takesPdfs, takesPictures, takesFiles] = (["texts", "pdfs", "pictures", "files"] as const).map((part) => ownTab && given.has(part));
   const givesTalk = ownTab && given.has("slides");
+  // (there from the start in the app; else null, and nothing drawn of it, till it is fetched: parts/registry)
+  const conversations = usePart("conversations");
   const fitNonce = useEditor((s) => s.fitNonce);
   const requestFit = useEditor((s) => s.requestFit);
 
@@ -4230,7 +4228,7 @@ function WorkspaceContent({
         <PagePlaced>
         <FitToContent2D trigger={fitNonce} />
         {/* Conversations' frames, drawn as sets' are (docs/CONVERSATIONS.md) */}
-        <ConversationFrames />
+        {conversations && <conversations.Frames />}
         {/* The drawing, laid out once for every layer below to draw from */}
         <DrawnLayoutProvider>
           {/* PDFs, under the drawing - an icon's name in its type - and one read in the column over the canvas's right side (docs/PDF.md) */}
@@ -4296,13 +4294,13 @@ function WorkspaceContent({
           {/* charges, each taken hold of on its own ink and moved by hand */}
           <ChargeHolds2D />
           {/* a question a conversation has put to the person: its card by the structure, lit, till they pick an atom of it */}
-          <AskCard2D />
+          {conversations && <conversations.Ask />}
           {/* the atom a molecule in 3D under the pointer was made from */}
           <LinkedHover2D />
           {/* what a conversation changed in place, lit till its changes are kept or discarded */}
-          <ConversationLit2D />
+          {conversations && <conversations.Lit />}
           {/* what a conversation deleted, drawn faint where it stood till its changes are kept or discarded */}
-          <ConversationGone2D />
+          {conversations && <conversations.Gone />}
           {/* stereo drawn without a configuration, while Meno asks about it */}
           <OpenStereo2D atoms={chemAbout.length > 0 && noticePointed ? [...(ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS), ...chemAbout] : (ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS)} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
           {/* Label editor */}
@@ -4450,7 +4448,8 @@ function TabFiles({
   const { save, saveAs } = files;
   const given = usePartsGiven();
   const saves = ownTab && given.has("files");
-  const joins = ownTab && given.has("conversations");
+  const conversations = usePart("conversations");
+  const joins = ownTab && given.has("conversations") ? conversations : null;
   // (a tab's own canvas can be saved as its tab is closed)
   useEffect(() => (saves ? setSaver(tabId, save) : undefined), [saves, tabId, save]);
   // (and saved under a name asked for, from the save icon's menu at the top right)
@@ -4459,7 +4458,7 @@ function TabFiles({
   // (its conversations may be joined to a session outside Meno while it is shown in its tab; each pair ended, each code taken away, as it goes)
   useEffect(() => {
     const doc = documentOf(store);
-    return joins && doc ? registerOutside(tabId, store, doc) : undefined;
+    return joins && doc ? joins.registerOutside(tabId, store, doc) : undefined;
   }, [joins, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
   useEffect(() => (saves ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [saves, tabId, store]);

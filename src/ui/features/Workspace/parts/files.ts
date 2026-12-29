@@ -1,0 +1,41 @@
+/**
+ * Which files are a part's own, by path under src: what a page that is not Meno's does not fetch till the part is needed, and what nothing
+ * outside the part imports but its door (./registry). Read by the tests alone (apart.test.ts).
+ */
+import type { PartName } from "./registry";
+
+type Files = {
+  /** The part's own: each a file, or a folder with all in it. */
+  own: readonly string[];
+  /** Files in those folders that are the page's, there whether or not the part is: what keeps, moves, selects and saves its records. */
+  page: readonly string[];
+  /** The app's own window, which no other page mounts: it may name the part's files as they are. */
+  window: readonly string[];
+};
+
+const W = "ui/features/Workspace/";
+
+export const PART_FILES: { readonly [N in PartName]: Files } = {
+  conversations: {
+    own: [
+      `${W}parts/conversations.ts`,
+      `${W}conversation/`,
+      `${W}components/AskCard2D.tsx`,
+      `${W}components/ConversationGone2D.tsx`,
+      `${W}components/ConversationLit2D.tsx`,
+      `${W}pageGl/askCard.ts`,
+      `${W}pageGl/conversationCard.ts`,
+      `${W}pageGl/conversationCardParts.ts`,
+      `${W}pageGl/conversationScroll.ts`,
+      "ui/features/SettingsPanel/ConversationSettings.tsx",
+    ],
+    page: ["ops", "saved", "scope", "selected", "sentence", "trial", "types", "waits"].map((name) => `${W}conversation/${name}.ts`),
+    window: ["App.tsx", "ui/features/SettingsPanel/", "ui/views/leaving.ts"],
+  },
+};
+
+/** Whether `module` is of the part `name` alone. */
+export const isOf = (name: PartName, module: string): boolean => {
+  const { own, page } = PART_FILES[name];
+  return !page.includes(module) && own.some((at) => (at.endsWith("/") ? module.startsWith(at) : module === at));
+};

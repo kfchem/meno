@@ -591,6 +591,29 @@ thing (scripts/browser/README.md).
 Whether Tab sets a list's item in, or leaves the words for what is after them on the
 page, is no matter of parts: it is whose keys they are, asked of the host.
 
+### A part fetched when it is needed
+
+What a part runs may have a door: one module of its own in `Workspace/parts/` that gives, as one object, the components the page mounts
+of it and the functions the store asks of it. Everything outside the part takes it from the registry (`parts/registry.ts`) and by no
+import: `part(name)`, the door or null and never a promise; `usePart(name)`, the same for what is drawn, drawn anew as the part comes;
+`need(name)`, which fetches it, once however many ask; `whenThere(name, act, lost)`, a gesture done at once where the part is there, else
+kept and done in its order as it comes. Conversations are the first.
+
+- **One source, two lists.** `parts/all.ts` gives every door as it is loaded; `Workspace/index.ts`, which the app takes its page from,
+  begins with it, so in the app every part is there before the first frame, a gesture is done in the turn it is made in, and nothing is
+  fetched. `parts/onNeed.ts`, which `src/web/workspace/editor.tsx` begins with, says how each is fetched. They are the whole difference,
+  and the types ask both for every door.
+- **The records stay with the page.** What reads, settles, moves, selects, undoes and saves a part's things is the page's own (of
+  conversations `conversation/ops`, `saved`, `scope`, `selected` ...), so a document is kept whole, to the byte, with a part never there
+  (`parts/keptWithout.test.ts`). A thing whose part is not there is not drawn.
+- **One that does not come** is let go: what was kept for it is told so, once, and never done; the next need asks for it anew.
+- **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
+  `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
+- **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.
+  `parts/apart.test.ts` holds that what the element loads with the page reaches none of a part's own, and that nothing outside a part
+  imports a file inside it; the app's own window (`App.tsx`, Settings) is named there. `src/web/sizes.json` has a ceiling for each part
+  and one for the page by itself.
+
 ### What is laid over a page
 
 Menus, lists, tips, questions and a card carried are drawn over the page, not

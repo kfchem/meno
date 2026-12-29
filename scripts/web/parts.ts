@@ -1,8 +1,13 @@
 /** What the check of sizes works out (sizes.ts), without a build, to be tested. */
 
+import { PART_FILES } from "../../src/ui/features/Workspace/parts/files";
+
 /** The part a built file is of, by its name without its mark: the entry and what loads with it are one, the element; all the files of what edits, those it loads later too, are one, the editor, and all of what copies; the workers of each are another. */
 export function partOf(file: string): string {
   const apart = /^(editing|copying)[\\/]/.exec(file)?.[1];
+  // (a part of the app's page with a door of its own, by its door: src/ui/features/Workspace/parts)
+  const door = /^editing[\\/](.+)-[\w-]{8}\.js$/.exec(file)?.[1];
+  if (door && door in PART_FILES) return door;
   if (apart) return (apart === "editing" ? "editor" : apart) + (/worker-[\w-]{8}\.js$/i.test(file) ? "Workers" : "");
   const name = file.split(/[\\/]/).pop()!.replace(/\.js$/, "");
   return name === "meno-workspace" ? "element" : name.replace(/-[\w-]{8}$/, "");
@@ -18,11 +23,12 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a SMILES": ["element", "picture", "layout", "layoutWorker"],
   "a SMILES, no worker let start": ["element", "picture", "layout"],
   "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker"],
+  "the app's page by itself, no part fetched": ["editing/editor"],
 };
 
 /** The files a page of `asked` parts fetches of `built`, each once. */
 export function fetchedFor(asked: readonly string[], built: readonly Built[]): string[] {
-  const files = new Set(built.filter((b) => asked.includes(partOf(b.fileName))).map((b) => b.fileName));
+  const files = new Set(built.filter((b) => asked.includes(partOf(b.fileName)) || asked.includes(b.fileName.replace(/-[\w-]{8}\.js$/, ""))).map((b) => b.fileName));
   // (a set gone through gives what is added to it meanwhile)
   for (const file of files) for (const next of built.find((b) => b.fileName === file)?.imports ?? []) files.add(next);
   return [...files].sort();

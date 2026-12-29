@@ -5,6 +5,7 @@
  * before the rest's. Each through the page's own path, the scripted model calling the command as a model's reply would, nothing sent
  * anywhere.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS } from "../../../../lib/chem/cleanUpOptions";

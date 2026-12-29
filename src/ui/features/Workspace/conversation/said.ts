@@ -1,4 +1,5 @@
 /** What a conversation's tool calls did, as the exchange says it (ConversationBody): what it is on the page, never how Meno does it. */
+import { asSentence } from "./sentence";
 import type { Said, SentPicture, ToolCall } from "./types";
 
 /** A command's arguments, as a model gives them. */
@@ -203,8 +204,7 @@ export const READ_KIND: Readonly<Record<string, string>> = { structure: "a struc
 /** The thing a call named, by its kind, as a refusal says it to the person: "the structure", "the words" - never its name. */
 export const theSaid = (kind: string): string => `the ${(READ_KIND[kind] ?? "a thing").replace(/^an? /, "")}`;
 
-/** Words as a sentence begins them. */
-export const asSentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+export { asSentence };
 
 /**
  * A refusal as the person reads it: what was wrong, without the form that works after it - a call written out, which is the model's

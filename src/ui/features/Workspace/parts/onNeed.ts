@@ -1,0 +1,7 @@
+/** Every part fetched when it is first needed: imported by what mounts the page where it is not Meno's (./registry). */
+import { giveLater, type Doors, type PartName } from "./registry";
+
+const FETCHED: { [N in PartName]: () => Promise<Doors[N]> } = {
+  conversations: () => import("./conversations").then((m) => m.conversations),
+};
+for (const name of Object.keys(FETCHED) as PartName[]) giveLater(name, FETCHED[name]);

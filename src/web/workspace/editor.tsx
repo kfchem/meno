@@ -24,6 +24,7 @@ import { loadAppSettings } from "../../lib/settings/appSettings";
 import { layerIn, Page, PageContext } from "../../ui/page";
 import { cursorCss } from "../../ui/theme/cursors";
 import { sheetInRoot } from "../../ui/theme/sheetInRoot";
+import "../../ui/features/Workspace/parts/onNeed";
 import { cleanUp } from "../../ui/features/Workspace/chem/cleanUp";
 import { layoutWorkersFound } from "../../ui/features/Workspace/chem/layOut";
 import { drawnText, structureCount, type DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";

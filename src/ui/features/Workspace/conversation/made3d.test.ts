@@ -4,6 +4,7 @@
  * waiting lit in the turn's change set, kept, discarded or undone as one step; what lies outside the frame refused, in words;
  * the card saying what it is doing while it waits; Stop letting the search go. And a step's Run, never a conversation's.
  */
+import "../parts/all";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoked = vi.hoisted(() => vi.fn(async () => undefined));

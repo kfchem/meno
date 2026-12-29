@@ -4,6 +4,7 @@
  * whatever another conversation or the person did elsewhere since, which stays to the byte; it is one step, undone and redone as one;
  * and it is refused, the page untouched, where its own frame is otherwise than it was left, or something made since hangs on it.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

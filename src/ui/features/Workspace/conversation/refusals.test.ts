@@ -3,6 +3,7 @@
  * its two atoms, an atom by what is drawn there, any other thing by its kind - never the name the tools give it, which is the model's.
  * Each through a turn, as the card says it.
  */
+import "../parts/all";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoked = vi.hoisted(() => vi.fn(async () => undefined));

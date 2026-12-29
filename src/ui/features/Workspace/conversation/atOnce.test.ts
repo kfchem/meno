@@ -4,6 +4,7 @@
  * before it stays as one step to undo, and the next message works as ever; a right switched off while a call waits - on the person,
  * a program, a file being read - leaves it not done. Through the page's own store.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

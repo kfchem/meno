@@ -1,7 +1,8 @@
 {
   "parts": {
     "element": 7069,
-    "editor": 3085000,
+    "editor": 2996000,
+    "conversations": 92000,
     "editorWorkers": 3480000,
     "copying": 599500,
     "picture": 292700,
@@ -16,6 +17,7 @@
     "a molfile": 315300,
     "a SMILES": 607400,
     "a SMILES, no worker let start": 607000,
-    "a SMILES, and its molfile taken": 607400
+    "a SMILES, and its molfile taken": 607400,
+    "the app's page by itself, no part fetched": 2796000
   }
 }

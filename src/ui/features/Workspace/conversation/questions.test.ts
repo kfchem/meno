@@ -2,6 +2,7 @@
  * A step's questions handed to a conversation (docs/CONVERSATIONS.md, *A step's questions*): read by that one alone, answered by the
  * scripted model as proposals, kept or discarded by the person - known answers, each through the page's own path.
  */
+import "../parts/all";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { PLUGINS } from "../../../../lib/calc/catalog";

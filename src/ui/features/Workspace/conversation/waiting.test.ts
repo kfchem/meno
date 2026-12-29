@@ -4,6 +4,7 @@
  * person. In each order of their changes all that is A's waits, lit and counted; *Keep* keeps it all; *Discard* takes back the newest,
  * then the older as long as A's frame is as each left it, as one step to undo; and both discarded, the page is as it was, to the byte.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_HISTORY_LIMIT } from "../../../../lib/doc/document";
 import { addMolecules3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";

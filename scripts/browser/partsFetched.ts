@@ -1,0 +1,32 @@
+/** The parts of the page with a door of their own (src/ui/features/Workspace/parts; docs/ARCHITECTURE.md, *A part fetched when it is needed*): that a page asked for none it had no need of, and how long one holds the page as it is read in. */
+import { PART_FILES } from "../../src/ui/features/Workspace/parts/files";
+import type { Page } from "../figure/still/browser";
+
+/** The longest a part may hold the page as it comes, in ms: a frame or two missed would be seen in a view moved meanwhile. Wide, for a busy machine. */
+const HOLD_MOST = 100;
+
+export async function partsFetched(page: Page, asked: readonly string[], built: readonly { fileName: string }[], held: (what: string, is: boolean) => void): Promise<void> {
+  for (const name of Object.keys(PART_FILES)) {
+    const files = built.map((b) => b.fileName).filter((f) => f.startsWith(`editing/${name}-`));
+    held(`${name} is a file of its own`, files.length === 1);
+    held(`no page asked for ${name}, needed by nothing on it`, !asked.some((a) => a.endsWith(files[0])));
+    // (the page left ticking: the longest it went without a turn, before and as the part is fetched and read in)
+    const [still, came, whole] = await page.evaluate<number[]>(`(async () => {
+      let last = performance.now(), most = 0, on = true;
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => { const now = performance.now(); most = Math.max(most, now - last); last = now; if (on) port2.postMessage(0); };
+      port2.postMessage(0);
+      await new Promise((r) => setTimeout(r, 500));
+      const still = most;
+      most = 0;
+      const began = performance.now();
+      await import(${JSON.stringify(`/meno/${files[0]}`)});
+      const whole = performance.now() - began;
+      await new Promise((r) => setTimeout(r, 300));
+      on = false;
+      return [still, most, whole];
+    })()`);
+    console.log(`${name}: fetched and read in within ${whole.toFixed(1)} ms, the page held ${came.toFixed(1)} ms at the longest (${still.toFixed(1)} ms with nothing coming)`);
+    held(`${name} holds the page no longer than ${HOLD_MOST} ms as it is read in`, came <= Math.max(HOLD_MOST, 2 * still));
+  }
+}

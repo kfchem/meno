@@ -3,6 +3,7 @@
  * *A step's questions*): read with each form by its SMILES alone, answered by the scripted model as a proposal, kept by the person - and
  * the entry goes on as that form, saying who chose it.
  */
+import "../parts/all";
 import { afterEach, expect, it } from "vitest";
 import { useReaders } from "../../../../lib/calc/workers";
 import { createWorkspaceDocument } from "../document";

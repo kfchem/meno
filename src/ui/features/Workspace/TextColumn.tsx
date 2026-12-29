@@ -1,5 +1,4 @@
-import ConversationBody from "./conversation/ConversationBody";
-import { COLUMN_TAB } from "./conversation/tabs";
+import { usePart } from "./parts/usePart";
 import type { Conversation } from "./conversation/types";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -116,7 +115,8 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
   const tables = useMemo(() => setsRead.flatMap((id) => sets.filter((b) => b.id === id && (readAsTable(page.getState(), b) || !!fillOf(fills, documentOf(page), b.id)))), [sets, setsRead, page, fills]);
   // (a conversation read here: over all else - conversation/ConversationBody)
   const talkId = useEditor((s) => s.conversationShown);
-  const talk = useEditor((s) => (talkId == null ? undefined : s.conversations.find((c) => c.id === talkId)));
+  const conversations = usePart("conversations");
+  const talk = useEditor((s) => (talkId == null || !conversations ? undefined : s.conversations.find((c) => c.id === talkId)));
   // (the steps of the talk's slides, listed here over all else - presenting/StepList)
   const listed = useEditor((s) => s.stepListShown);
   const table = talk || listed ? undefined : tables.find((b) => b.id === tableId);
@@ -263,6 +263,7 @@ function Column({
   width: number;
 }) {
   const store = useEditorStore();
+  const conversations = usePart("conversations");
   const steps = useEditor((s) => s.steps);
   const showSetTable = useEditor((s) => s.showSetTable);
   const stopReadingSetTable = useEditor((s) => s.stopReadingSetTable);
@@ -338,7 +339,7 @@ function Column({
           {read.map((p) => (
             <Name key={`pdf-${p.id}`} name={p.name} title={p.name} chosen={p.id === pdf?.id} onShow={() => showPdf(p.id)} onClose={() => stopReadingPdf(p.id)} />
           ))}
-          {talk && <Name key={`talk-${talk.id}`} name={COLUMN_TAB.name} title={COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
+          {conversations && talk && <Name key={`talk-${talk.id}`} name={conversations.COLUMN_TAB.name} title={conversations.COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
           {listed && <Name key="steps" name="Steps" title="The steps of the talk's slides" icon={<PresentationChartBarIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().showStepList(false)} />}
           {tables.map((b) => (
             <Name key={`set-${b.id}`} name={setName(b, steps)} title={setName(b, steps)} chosen={b.id === table?.id} onShow={() => showSetTable(b.id)} onClose={() => stopReadingSetTable(b.id)} />
@@ -429,7 +430,7 @@ function Column({
             </div>
           )}
         </AnimatePresence>
-        {talk && <ConversationBody key={`talk-${talk.id}`} conversation={talk} />}
+        {conversations && talk && <conversations.Body key={`talk-${talk.id}`} conversation={talk} />}
         {listed && <StepList />}
         {pdf && (locked.has(pdf.sha256) ? <LockedPdf key={`locked-${pdf.id}`} pdf={pdf} /> : <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />)}
         {table &&

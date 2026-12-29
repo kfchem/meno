@@ -3,22 +3,23 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import { amendedState, gestureStep, type EditMeta } from "../../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../../document";
 import { addConversation, clearSaid, removeConversations, scrolledConversation, updateConversation, type ConversationPatch } from "../../conversation/ops";
-import { connectionFor } from "../../conversation/connections";
-import { runTurn, scopeOf, type Connection, type Trial } from "../../conversation/turn";
-import { takenBack, type SetPages } from "../../conversation/takenBack";
-import { askedAnew, changedOver, onPageYet, SHOWN_NONE, shownOf, waitingOf, type Waiting } from "../../conversation/waiting";
+import type { Asked, Picked } from "../../conversation/ask";
+import type { SetPages } from "../../conversation/takenBack";
+import { setTrial } from "../../conversation/trial";
+import type { Connection, runTurn, Trial } from "../../conversation/turn";
+import type { Waiting } from "../../conversation/waiting";
+import { SHOWN_NONE, waitingOf } from "../../conversation/waits";
+import { part, whenThere } from "../../parts/registry";
 import { noteTurns } from "../turnJournal";
 import { noteFrames } from "../frameJournal";
 import { askerOf, type Proposed } from "../../workflow/asked";
 import { proposedSettled } from "../../workflow/rowsProposed";
 import type { View3D } from "../../conversation/tools";
 import type { EditorState } from "../types";
-import { framedForCard } from "../../pageGl/conversationCard";
+import { framedForCard } from "../../pageGl/conversationFrame";
 import { freePlace, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
-import { structureBox, type Asked, type Picked } from "../../conversation/ask";
-import { joinedThere, setTrial } from "../../conversation/outside";
 import { selectable } from "../../conversation/selected";
 
 type SetState = StoreApi<EditorState>["setState"];
@@ -138,7 +139,8 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
     const [turns, shown] = [set.shown?.turns ?? {}, set.shown?.frames ?? {}];
     const as = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
     if (Object.entries(turns).some(([m, t]) => !as(st.turns3d[Number(m)], t.now)) || Object.entries(shown).some(([m, f]) => (st.frames3d[Number(m)] ?? 0) !== (f.now ?? 0))) return false;
-    const page = frames.length === 2 ? takenBack(doc, pages, frames.map(scopeOf)) : null;
+    const talks = part("conversations");
+    const page = talks && frames.length === 2 ? talks.takenBack(doc, pages, frames.map(talks.scopeOf)) : null;
     if (!page) return false;
     const end = <T, K extends "was" | "now">(r: Record<number, { was?: T; now: T }>, k: K) => Object.fromEntries(Object.entries(r).map(([m, x]) => [Number(m), x[k]])) as Record<number, T | undefined>;
     if (Object.keys(turns).length) noteTurns(doc, `${set.changed}:taken-back`, now, page, end(turns, "now"), end(turns, "was"));
@@ -214,6 +216,10 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
      * again is said.
      */
     sendToConversation: async (id: number, words: string) => {
+      const talks = part("conversations");
+      // (what a turn runs on still on its way: sent once it is there, and not at all where it does not come)
+      if (!talks) return whenThere("conversations", () => void get().sendToConversation(id, words), () => talk(id, { running: false, said: "no-connection" }));
+      const { askedAnew, changedOver, connectionFor, joinedThere, runTurn, shownOf } = talks;
       const c = doc.getState().conversations?.find((x) => x.id === id);
       // (nor while a session outside Meno is joined there: its field is off - conversation/outside)
       if (!c || get().talking[id]?.running || !words.trim() || joinedThere(doc, id)) return;
@@ -309,7 +315,8 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
      */
     askPerson: (q: Asked) => {
       if (get().asked) return Promise.resolve<Picked>("busy");
-      const box = structureBox(doc.getState().model, q.atoms, styleOf(doc.getState().style));
+      // (asked by a turn alone, which runs on the same part)
+      const box = part("conversations")?.structureBox(doc.getState().model, q.atoms, styleOf(doc.getState().style));
       set({ asked: q });
       if (box) get().requestShow(box);
       return new Promise<Picked>((resolve) => {
@@ -353,7 +360,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
     discardConversationChanges: (id: number): "dropped" | "running" | "since" | "none" => {
       const waiting = waitingOf(get().talking[id]);
       if (!waiting.length) return "none";
-      const sets = waiting.filter((w) => onPageYet(doc, w)).reverse();
+      const sets = waiting.filter((w) => part("conversations")?.onPageYet(doc, w)).reverse();
       const [was, gesture] = [doc.getState(), `discard:${id}:${doc.editsMade()}`];
       const together: EditMeta | undefined = sets.length > 1 ? { coalesceKey: gesture, coalesceWithinMs: Infinity, evenIfAlike: true } : undefined;
       const stay: Waiting[] = [];

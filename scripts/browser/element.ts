@@ -19,6 +19,7 @@ import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } 
 import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { asItIsLeft, ETHANE } from "./asItIsLeft";
+import { partsFetched } from "./partsFetched";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
@@ -1282,6 +1283,7 @@ async function main(): Promise<number> {
         await keysAndFingers(page);
         await copiedAndPasted(page);
         await inAForm(page, at.url, asked);
+        await partsFetched(page, asked, built, held);
         await laidOutAnyway(page, out, own, errors, built);
       },
       // (a page gone back to is opened again, not kept as it was: the browser then fills its form in)
