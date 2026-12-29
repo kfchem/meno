@@ -14,7 +14,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { ImportedScheme } from "../document";
 import { style3dOf } from "../style3dOf";
 import type { Style3D } from "../../../../lib/chem/style3d";
-import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, rowAbout, rowAfter, solidOf } from "./molecule3d";
+import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, rowAbout, rowAfter, searchCutShort, solidOf } from "./molecule3d";
 import { openedAsStack } from "./stacks";
 import { greatest } from "../../../../lib/chem/lists";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
@@ -92,7 +92,7 @@ const NOTES_HIGH = NOTES_MARK_PX * PX;
 /**
  * Boxes round what a molecule in 3D shows besides its atoms, as it is seen
  * (`seen`, its atoms' bounds on the page): its frames chip under it, as
- * wide as it is (pageGl/liveChip), and the mark of its notes beside its top right corner (`notesOf`; what it was edited from). A place
+ * wide as it is (pageGl/liveChip), and the mark of its notes beside its top right corner (`notesOf`; what it was edited from; its search cut short). A place
  * found clear of its atoms alone was found over these: a TS's notes over
  * the chip of the molecule above it. `around`: what it stands among - one superposed has the chips of them all, given with the first of
  * them, where no drawing lies (workflow/selectionSet `chipsRoom`).
@@ -102,7 +102,7 @@ export function shownBeside(m: Molecule3D, seen: Box, style: Style3D, around: Ch
   const first = m.superposed && around.molecules.find((o) => o.superposed?.id === m.superposed!.id);
   const chips = !first || first.id === m.id ? chipsRoom(m, seen, style, around) : null;
   if (chips) out.push(chips);
-  if (notesOf(m, solidOf(m, style), lookOf(m)).length || m.edited) out.push({ x0: seen.x1, x1: seen.x1 + NOTES_ROOM, y0: seen.y1 - NOTES_HIGH, y1: seen.y1 });
+  if (notesOf(m, solidOf(m, style), lookOf(m)).length || m.edited || searchCutShort(m.made)) out.push({ x0: seen.x1, x1: seen.x1 + NOTES_ROOM, y0: seen.y1 - NOTES_HIGH, y1: seen.y1 });
   return out;
 }
 

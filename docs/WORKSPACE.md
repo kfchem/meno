@@ -803,6 +803,9 @@ Taken on 2026-10-13:
   - The document holds its first round as soon as it is shown, its
     *Rounds* line saying it was cut short - what it is, should the search
     end with nothing more written - and the page shows it searching on.
+    A molecule that is back by an undo after its search was let go says so
+    in its mark (*A thing's notice*), in grey, not in a set; one stopped by
+    *Stop* does not.
     Saved while it searches, the file holds what came so far, said cut
     short; opened again, the search is not taken up again.
   - Each stereoisomer's search is judged in a worker of its own, kept
@@ -3445,8 +3448,10 @@ in a band, a pill or a line of words under or over it (the maintainer,
     trans leaves its molecule in 3D as it was, unsaid); what a calculation
     changed of its bonding, *H moved from N to O*, its bonds still drawn as
     they were given (WORKFLOWS.md, *Bonds that changed in a calculation*);
-    in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
-    its frames are entries.
+    in grey, *Edited from conformer 7* (*Editing in 3D*), how many of
+    its frames are entries, and *Its search for conformers was cut short: 1
+    round, 20 tried*, where it may have more than it shows (*As its search
+    goes on*).
   - A structure in 2D, words, an arrow, a shape, handwriting or an arrow on
     the atoms read from a file as something near what the file has: *From <file>: 2 half arrows as plain
     arrows.*, with the warning sign, a line to each and the rest counted
