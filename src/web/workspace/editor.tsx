@@ -264,25 +264,20 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   const page = new Page(layer);
   const host = elementHost(place, inner);
   giveHost(store, host);
-  // (a file: opened as a tab is with one, seen whole)
-  if (given && "file" in given) {
-    const { text, name = "" } = given.file;
-    try {
+  try {
+    // (a file: opened as a tab is with one, seen whole)
+    if (given && "file" in given) {
+      const { text, name = "" } = given.file;
       openStructure(store.getState(), await processFileContent(name, text, undefined, undefined, store));
       store.getState().requestFit();
-    } catch (e) {
-      for (const own of [inner, layer]) own.remove();
-      throw e;
-    } finally {
-      unconnect();
     }
-  } else unconnect();
-  // (shown once all of what it was given can be: nothing of it comes later)
-  try {
+    // (shown once all of what it was given can be: nothing of it comes later)
     await allThere(doc.getState(), partsHere(parts));
   } catch (e) {
     for (const own of [inner, layer]) own.remove();
     throw e;
+  } finally {
+    unconnect();
   }
   let use: PageUse = "edited";
   const kept = () => use === "looked at";
