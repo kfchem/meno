@@ -3,6 +3,7 @@
  * once, as a job - nothing of them is asked (docs/PLUGINS.md, *As many as the molecule needs, in rounds*); and what a step's card says of
  * runs that differ in an option (docs/WORKFLOWS.md, *Results*).
  */
+import "../parts/all";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
