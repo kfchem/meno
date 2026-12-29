@@ -42,7 +42,8 @@ export function useCanvasSetup(
   return { gl, onCreated };
 }
 
-/** The page drawn now, not at the next frame: its clock as it stands. */
+/** The page drawn now, not at the next frame: its clock as it stands. What is on its way there asks for its next frame while this one is drawn, and that would be lost: asked for here. */
 function drawNow(state: RootState): void {
   state.advance(state.clock.elapsedTime);
+  state.invalidate();
 }

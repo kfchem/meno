@@ -17,7 +17,7 @@ import { readSmiles, SmilesError } from "../../../../lib/chem/smiles";
 import { endedOnce } from "../../../../lib/chem/smilesWhy";
 import { records } from "../../../../lib/table";
 import { formulaWritten } from "../chem/nameLookup";
-import { compoundBeforeSmiles, isLetterLine, isPeptideLine, wholeByName } from "../chem/resolve";
+import { compoundBeforeSmiles, isWrittenMolecule } from "../chem/resolve";
 import { looksLikeSmiles, namesByArrows, plainlyNoSmiles } from "./looksLikeSmiles";
 import { readsAsName } from "./readsAsName";
 
@@ -40,8 +40,8 @@ const SAYS_WHICH = /(^|[^a-z])(compounds?|molecules?|structures?|labels?|codes?|
 /** A cell of numbers alone, a share or a range of them: 45, 92%, 3-5. */
 const NUMBERS = /^[\d.,\s%–-]+$/;
 
-/** What a cell is read as: a SMILES (with its formula), one with a slip in it (with why), or neither. */
-type Cell = { is: "smiles"; plain: () => boolean; formula: string } | { is: "slip"; why: string } | { is: "other"; why: string };
+/** What a cell is read as: a SMILES (with its formula), or none, with why - and whether it is one with a slip in it, which is told once it is asked, as it takes a while. */
+type Cell = { is: "smiles"; plain: () => boolean; formula: string } | { is: "none"; why: string; slip: () => boolean };
 
 type Reader = (cell: string) => Cell;
 /** `readCell`, each cell read once however often it is asked for. */
@@ -56,7 +56,9 @@ function reader(): Reader {
 
 function readCell(cell: string): Cell {
   const alone = readAlone(cell);
-  return "formula" in alone ? { is: "smiles", ...alone } : { is: alone.slip && slipped(cell) ? "slip" : "other", why: alone.why };
+  if ("formula" in alone) return { is: "smiles", ...alone };
+  let slip: boolean | undefined;
+  return { is: "none", why: alone.why, slip: () => (slip ??= !!alone.slip && slipped(cell)) };
 }
 
 /** A line of the list with its SMILES put right by hand, read again: its formula, or why it does not read still. */
@@ -92,7 +94,7 @@ function readAlone(cell: string): { plain: () => boolean; formula: string } | { 
 const slipped = (word: string): boolean => looksLikeSmiles(word) && !plainlyNoSmiles(word) && !readsAsName(word) && !known(word);
 
 /** Whether a word is one chemists write that is no SMILES: a compound's name, formula or abbreviation, a condition, a peptide's letters - on one line, and no longer than a name is. */
-const known = (word: string): boolean => /^.{1,80}$/.test(word) && (!!wholeByName(word) || !!abbreviationOf(word) || isConditionWord(word) || isPeptideLine(word) || isLetterLine(word) || !!formulaNotReadSaid(word));
+const known = (word: string): boolean => /^.{1,80}$/.test(word) && (!!abbreviationOf(word) || isConditionWord(word) || !!formulaNotReadSaid(word) || isWrittenMolecule(word));
 
 /**
  * Whether a word that reads as a SMILES of `atoms` atoms is plainly one, and nothing a person writes for something else: of two atoms or
@@ -124,18 +126,24 @@ function columnAt(rows: readonly string[][], at: number, read: Reader, whole: bo
   const saysSmiles = SAYS_SMILES.test(cells[0]);
   const first = saysSmiles ? null : read(cells[0]);
   // (a heading: a line that is no SMILES, not one with a slip in it, and no compound - THF over two SMILES is a line of the list that is none)
-  const headed = saysSmiles || (first!.is === "other" && !known(cells[0]));
+  const headed = saysSmiles || (first!.is === "none" && !first!.slip() && !known(cells[0]));
   let [reads, slips, plains] = [0, 0, 0];
-  for (const cell of cells.slice(headed ? 1 : 0)) {
+  const under = cells.slice(headed ? 1 : 0);
+  for (const cell of under) {
     const c = read(cell);
     if (c.is === "smiles") {
       reads++;
       if (plains < PLAINS_COUNTED && c.plain()) plains++;
-    } else if (c.is === "slip") slips++;
-    else if (!saysSmiles) return null;
+    } else if (saysSmiles) continue;
+    else if (c.slip()) slips++;
+    else return null;
   }
   // (of its first lines alone: enough that it may be one)
-  if (!whole) return reads + slips ? { at, headed, saysSmiles, plains } : null;
+  const slipIn = (cell: string) => {
+    const c = read(cell);
+    return c.is === "none" && c.slip();
+  };
+  if (!whole) return reads + slips || (saysSmiles && under.some(slipIn)) ? { at, headed, saysSmiles, plains } : null;
   return reads >= 2 && (saysSmiles || (plains >= (slips ? 2 : 1) && slips < reads)) ? { at, headed, saysSmiles, plains } : null;
 }
 
