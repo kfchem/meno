@@ -378,6 +378,220 @@ async function besideEachOther(page: Page): Promise<void> {
   held("gone back to, it has its steps still, and the other its structure", (await of("one", "!!page && !el.smiles")) && (await of("two", "el.smiles === 'CCN'")));
 }
 
+/** Whose the keys, the wheel and the fingers are: the site's page's, but for the element pressed, tapped or entered, till they are given back. */
+async function keysAndFingers(page: Page): Promise<void> {
+  await page.evaluate(`(async () => {
+    const more = document.getElementById("more");
+    more.replaceChildren();
+    scrollTo(0, 0);
+    for (const [id, smiles] of [["left", "CCO"], ["right", "CCN"]]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("smiles", smiles);
+      el.setAttribute("edit", "on");
+      more.append(el);
+      await el.ready;
+    }
+    more.append(Object.assign(document.createElement("input"), { id: "after" }), Object.assign(document.createElement("p"), { id: "words", textContent: "Words of the site's." }));
+    window.stopped = [];
+    for (const type of ["keydown", "wheel"]) addEventListener(type, (e) => window.stopped.push([type, e.key ?? "", e.defaultPrevented]));
+  })()`);
+  const has = (code: string) => page.evaluate<boolean>(`((left, right) => ${code})(document.getElementById("left"), document.getElementById("right"))`);
+  const boxOf = (id: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.getElementById("${id}").getBoundingClientRect())`);
+  const frames = () => page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 30))))");
+  const corner = async (id: string) => {
+    const b = await boxOf(id);
+    return { x: b.x + 14, y: b.y + b.height - 14 };
+  };
+  const mouse = async (type: string, at: { x: number; y: number }, more: object = {}) => {
+    await page.send("Input.dispatchMouseEvent", { type, ...at, button: "none", ...more });
+    await frames();
+  };
+  const click = async (at: { x: number; y: number }) => {
+    await mouse("mouseMoved", at);
+    await mouse("mousePressed", at, { button: "left", clickCount: 1 });
+    await mouse("mouseReleased", at, { button: "left", clickCount: 1 });
+  };
+  const [CTRL, SHIFT] = [2, 8];
+  const VK: Record<string, number> = { Tab: 9, Enter: 13, Escape: 27, " ": 32, ArrowDown: 40 };
+  const key = async (name: string, modifiers = 0) => {
+    const code = { key: name, code: name === " " ? "Space" : name, modifiers, windowsVirtualKeyCode: VK[name] ?? name.toUpperCase().charCodeAt(0) };
+    const text = name === "Enter" ? "\r" : name.length === 1 && modifiers < 2 ? name : undefined;
+    // (what the browser itself does of the key, where nothing on the page keeps it from it: told by name, as keys sent this way have no menu behind them)
+    const commands = modifiers === CTRL ? ({ a: ["selectAll"], c: ["copy"] } as Record<string, string[]>)[name] : undefined;
+    await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...code, ...(text ? { text } : {}), ...(commands ? { commands } : {}) });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...code });
+    await frames();
+  };
+  const wheel = async (at: { x: number; y: number }, modifiers = 0) => {
+    await page.evaluate("window.stopped = []");
+    const scrolled = await page.evaluate<number>("scrollY");
+    await mouse("mouseWheel", at, { deltaX: 0, deltaY: 60, modifiers });
+    await page.evaluate("new Promise((go) => setTimeout(go, 400))");
+    const now = await page.evaluate<number>("scrollY");
+    await page.evaluate("scrollTo(0, 0)");
+    await frames();
+    return { site: now !== scrolled, taken: await page.evaluate<boolean>(`window.stopped.some(([type, , kept]) => type === "wheel" && kept)`) };
+  };
+  const shown = (id: string) => until(`the page of "${id}"`, () => has(`!!${id}.shadowRoot.querySelector(".page.shown canvas") && !!${id}.smiles`));
+  const keyed = (id: string) => `!!${id}.shadowRoot.querySelector(".page").contains(${id}.shadowRoot.activeElement)`;
+
+  // The wheel and a finger, over an element whose page is drawn and has not the keys
+  await mouse("mouseMoved", await corner("left"));
+  await shown("left");
+  const over = await wheel(await corner("left"));
+  const pinchOver = await wheel(await corner("left"), CTRL);
+  held("the wheel over an element that has not the keys scrolls the site, and Ctrl with it stays the browser's", over.site && !over.taken && !pinchOver.taken);
+  const finger = async (type: string, points: { x: number; y: number }[]) => {
+    await page.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    await frames();
+  };
+  const swipe = async (from: { x: number; y: number }) => {
+    await finger("touchStart", [from]);
+    for (let i = 1; i <= 8; i++) await finger("touchMove", [{ x: from.x, y: from.y - 15 * i }]);
+    await finger("touchEnd", []);
+    await page.evaluate("new Promise((go) => setTimeout(go, 300))");
+    const scrolled = (await page.evaluate<number>("scrollY")) > 20;
+    await page.evaluate("scrollTo(0, 0)");
+    await frames();
+    return scrolled;
+  };
+  const middle = async (id: string) => {
+    const b = await boxOf(id);
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const before = await page.evaluate<string>(`document.getElementById("left").molfile`);
+  held("a finger's drag over it scrolls the site, and leaves the drawing and the keys alone", (await swipe(await middle("left"))) && (await has(`!(${keyed("left")})`)) && (await page.evaluate<string>(`document.getElementById("left").molfile`)) === before);
+  held("a finger's drag over a picture scrolls the site, and fetches no page for it", (await swipe(await middle("right"))) && (await has(`!right.shadowRoot.querySelector(".page.shown")`)));
+  await finger("touchStart", [await corner("left")]);
+  await finger("touchEnd", []);
+  await until("a tap to give it the keys", () => has(keyed("left")));
+  held("a tap on it gives it the keys, and a finger's drag is then the page's", !(await swipe(await corner("left"))));
+
+  // Two fingers, and the wheel, with the keys
+  const width = () => page.evaluate<number>(`document.getElementById("left").getBoundingClientRect().width * visualViewport.scale`);
+  const wide = await width();
+  const m = await middle("left");
+  await finger("touchStart", [{ x: m.x - 20, y: m.y + 40 }, { x: m.x + 20, y: m.y + 40 }]);
+  for (let i = 1; i <= 5; i++) await finger("touchMove", [{ x: m.x - 20 - 6 * i, y: m.y + 40 }, { x: m.x + 20 + 6 * i, y: m.y + 40 }]);
+  await finger("touchEnd", []);
+  held("two fingers on it leave the site's page as large as it is", (await width()) === wide);
+  const inside = await wheel(await corner("left"));
+  const pinchIn = await wheel(await corner("left"), CTRL);
+  held("the wheel over the element that has the keys is its page's, with Ctrl too", !inside.site && inside.taken && pinchIn.taken);
+  const beside = await wheel({ x: 300, y: 600 }, 0);
+  const pinchBeside = await wheel({ x: 300, y: 600 }, CTRL);
+  held("beside it the wheel is the site's still, with Ctrl too", beside.site && !beside.taken && !pinchBeside.taken);
+
+  // The keys: the element's own, one element's alone, and given back
+  await mouse("mouseMoved", await corner("right"));
+  await frames();
+  held("the pointer over another element leaves the one being worked in its page and its keys", await has(`${keyed("left")} && !right.shadowRoot.querySelector(".page.shown")`));
+  await mouse("mouseMoved", await corner("left"));
+  await page.evaluate("window.stopped = []");
+  await key("a", CTRL);
+  await key("Delete");
+  held("Select all and Delete are the drawing's: no words of the site's are selected, and the other element keeps its structure", await has(`!left.smiles && getSelection().isCollapsed && (right.smiles ?? "CCN") === "CCN" && !window.stopped.some(([, , kept]) => !kept)`));
+  await key("z", CTRL);
+  held("undo by the keys is the element's", await has(`left.smiles === "CCO"`));
+  await page.evaluate("window.stopped = []");
+  await key("s", CTRL);
+  held("the save key is left to the site's page", await has(`window.stopped.some(([type, k, kept]) => type === "keydown" && k === "s" && !kept)`));
+  await key("a", CTRL);
+  await key("Escape");
+  held("Escape with something selected lets that go, and the keys stay", await has(`${keyed("left")}`));
+  await key(" ");
+  await key(" ");
+  await until("Space twice to open the field", () => has(`!!left.shadowRoot.activeElement?.matches("input, textarea")`));
+  await key("Escape");
+  await until("the keys back on the page as the field is gone", () => has(`left.shadowRoot.activeElement === left.shadowRoot.querySelector(".page")`));
+  held("Space twice opens Quick Add's field and scrolls nothing; Escape shuts it, and the keys stay the page's", await has("scrollY === 0"));
+  await page.evaluate("window.stopped = []");
+  await key("Escape");
+  held("Escape with nothing under way gives the keys back, and is not the site's as well", await has(`document.activeElement === left && !left.shadowRoot.activeElement && window.stopped.length === 0`));
+  await key("Escape");
+  await key("a");
+  held("and then every key is the site's", await has(`window.stopped.filter(([type, , kept]) => type === "keydown" && !kept).length === 2 && left.smiles === "CCO"`));
+
+  // What the menus offer there: nothing that is written to a file, made in 3D, put on a slide, run or talked of
+  // (a menu may move the view to have room, and it stays there: each on ethane given anew, level in the middle, its right end half a bond from there)
+  const anew = async () => {
+    await page.evaluate(`(async (left) => { left.value = "CC"; await left.ready; })(document.getElementById("left"))`);
+    await mouse("mouseMoved", { x: 2, y: 2 });
+    await click(await corner("left"));
+    await until("the keys for the menus", () => has(`${keyed("left")} && left.smiles === "CC"`));
+  };
+  await anew();
+  const ethane = await page.evaluate<string>(`document.getElementById("left").molfile`);
+  const layerMenu = 'left.shadowRoot.querySelector("[role=menu]")';
+  const offered = async (what: string, at: { x: number; y: number }, keys?: () => Promise<void>) => {
+    await anew();
+    await keys?.();
+    await mouse("mouseMoved", at);
+    await mouse("mousePressed", at, { button: "right", clickCount: 1 });
+    await mouse("mouseReleased", at, { button: "right", clickCount: 1 });
+    await until(`the menu of ${what}`, () => has(`!!${layerMenu}`));
+    const items = await page.evaluate<string[]>(`((left) => [...${layerMenu}.querySelectorAll("button")].map((b) => (b.ariaLabel || b.textContent).trim()))(document.getElementById("left"))`);
+    console.log(`the menu of ${what}: ${items.join(" | ")}`);
+    held(`the menu of ${what} offers nothing the page has not`, items.length > 0 && !items.some((i) => /3D|Render|Export|Save|Open|Print|Slide|Step|Use as|table|PDF|Run|text column|New text|Conversation/i.test(i)));
+    await key("Escape");
+    await until("the menu to shut", () => has(`!${layerMenu}`));
+    held(`Escape shuts the menu of ${what}, and the keys stay`, await has(keyed("left")));
+  };
+  await offered("the empty page", await corner("left"));
+  const bond = await middle("left");
+  const atom = { x: bond.x + 9.6, y: bond.y };
+  await offered("a bond", bond);
+  await offered("an atom", atom);
+  await offered("the selection", atom, () => key("a", CTRL));
+  // An Escape in the middle of a gesture ends that alone
+  const dragged = async (escape: boolean) => {
+    await anew();
+    await mouse("mouseMoved", atom);
+    await mouse("mousePressed", atom, { button: "left", buttons: 1, clickCount: 1 });
+    for (let i = 1; i <= 6; i++) await mouse("mouseMoved", { x: atom.x + 4 * i, y: atom.y + 5 * i }, { button: "left", buttons: 1 });
+    if (escape) await key("Escape");
+    await mouse("mouseReleased", { x: atom.x + 24, y: atom.y + 30 }, { button: "left", clickCount: 1 });
+    return page.evaluate<string>(`document.getElementById("left").molfile`);
+  };
+  held("an atom dragged is moved, and Escape in the middle of the drag takes it back, the keys staying", (await dragged(false)) !== ethane && (await dragged(true)) === ethane && (await has(keyed("left"))));
+  await click(await corner("left"));
+  await key("Escape");
+  await until("the keys given back", () => has(`document.activeElement === left && !left.shadowRoot.activeElement`));
+
+  // By the keys alone
+  await key("Enter");
+  await until("Enter to give it the keys", () => has(keyed("left")));
+  await key("Tab");
+  held("entered by Enter, Tab leaves it for what is after", await has(`document.activeElement === right && !right.shadowRoot.activeElement`));
+  held("reached by Tab it says what it is", await page.evaluate<boolean>(`document.getElementById("right").shadowRoot.querySelector(".page").ariaLabel === "C2H7N"`));
+  await key("Tab");
+  held("Tab goes on past one not entered", await has(`document.activeElement.id === "after"`));
+  await key("Tab", SHIFT);
+  await key("Enter");
+  await shown("right");
+  await until("the other to have the keys", () => has(keyed("right")));
+  await key("a", CTRL);
+  await key("Delete");
+  held("the keys in the second are the second's alone", await has(`!right.smiles && left.smiles === "CC"`));
+  await key("z", CTRL);
+  await key("Escape");
+  await key("Escape");
+  held("left again by Escape, on the element itself", await has(`document.activeElement === right && !right.shadowRoot.activeElement`));
+
+  // A press outside
+  await click(await corner("right"));
+  await until("a press to give it the keys", () => has(keyed("right")));
+  const words = await boxOf("words");
+  await click({ x: words.x + 30, y: words.y + 8 });
+  held("a click outside gives the keys back", await has(`document.activeElement === document.body && !right.shadowRoot.activeElement`));
+  await page.evaluate("window.stopped = []");
+  await key("a", CTRL);
+  held("the site's page can be selected still, and the drawing hears nothing of it", (await has(`getSelection().toString().includes("Words of the site's.") && right.smiles === "CCN"`)) && (await has(`!window.stopped.some(([, , kept]) => kept)`)));
+  await key("c", CTRL);
+  held("nor is its Copy taken", await has(`!window.stopped.some(([, , kept]) => kept) && !getSelection().isCollapsed`));
+  await page.evaluate("getSelection().removeAllRanges()");
+}
+
 /** A page with one SMILES in it, which takes the element from the site `files`. */
 const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
@@ -458,6 +672,7 @@ async function main(): Promise<number> {
         await edited(page, asked);
         await switched(page);
         await besideEachOther(page);
+        await keysAndFingers(page);
         await laidOutAnyway(page, out, own, errors, built);
       },
       browserOptions(),

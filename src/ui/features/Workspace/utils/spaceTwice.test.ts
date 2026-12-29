@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heardTwice, pageHasKeys, TWICE_MS, type Heard, type Twice } from "./spaceTwice";
+import { heardTwice, PAGE_ITSELF, pageHasKeys, TWICE_MS, type Heard, type Twice } from "./spaceTwice";
 import { pageFree } from "../hooks/useSpaceTwice";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
@@ -68,7 +68,7 @@ describe("the page having the keys", () => {
         if (attr) return attr[1] in attrs && (attr[2] == null || attrs[attr[1]] === attr[2]);
         return s === tag || (s.startsWith(`${tag}[`) && s.slice(tag.length + 1, -1) in attrs);
       })
-        ? {}
+        ? { hasAttribute: (name: string) => name in attrs }
         : null,
   });
 
@@ -76,6 +76,8 @@ describe("the page having the keys", () => {
     expect(pageHasKeys(null)).toBe(true);
     expect(pageHasKeys(element("body"))).toBe(true);
     expect(pageHasKeys(element("canvas"))).toBe(true);
+    // (an element of a site's page, itself with the focus and marked as the page)
+    expect(pageHasKeys(element("div", { tabindex: "-1", [PAGE_ITSELF]: "" }))).toBe(true);
   });
 
   it("is never a field with the caret, words typed on the page, a button, a reader or a card's choice", () => {

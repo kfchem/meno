@@ -360,7 +360,8 @@ picture. Nothing the app does is written again for it. `Workspace` takes what of
 the app's page it has by one prop, `parts` (`Workspace/pageParts.ts`): "all", the
 app's, or "drawing", the 2D page alone, with no files saved, opened or dropped, no
 column, no conversation, calculation or slide, nothing made in 3D and nothing kept
-for another time. A part drawn on the page asks `useWholePage()`; what is left out
+for another time - so no menu offers an export, a render, a slide, a step or a
+table there. A part drawn on the page asks `useWholePage()`; what is left out
 is not there, rather than greyed.
 
 - **Fetched when it is reached into.** The pointer over the element, or the focus
@@ -391,8 +392,25 @@ is not there, rather than greyed.
   `get` gives what is drawn now; `undo`, `redo`, `clear` and `cleanUp` do what the
   app's do. `change` is told once for each step made, taken back or done again,
   `editchange` as `edit` changes. With `edit` turned off the picture is written anew.
-- **Keys** are heard by the element's host while the focus is inside it. The undo
-  keys are the app's own (`lib/doc/undoKey.ts`), and the save key is the site's.
+- **Keys** are heard by the element's host while the focus is inside it: from a
+  press or a tap on it, or Enter on the element reached by Tab. The undo keys are
+  the app's own (`lib/doc/undoKey.ts`), and the save key is the site's. An Escape
+  with nothing under way gives them back, the focus then on the element itself, from
+  where Tab goes on; what is under way - a gesture, words typed, a menu, a
+  selection - it ends first (`columnEscape.ts` `onceEscapeHeard`, which shuts the
+  app's panels by the same rule). So does a click elsewhere, and Tab leaves
+  always. A key the page did something with, or that types, is no key of the site's
+  as well. Where what had the focus is taken away - a menu shut, a field done with -
+  the page has it again, as the app's window does.
+- **The wheel and fingers** are the page's only while it has the keys (`Host.hears`):
+  before that the site scrolls as over a picture, also by a finger begun on the
+  element (`pageTouches.ts`, which decides whose a touch is on the element as it
+  does on the app's window). A pinch zooms the page and never the site
+  (`lib/page/noPageZoom.ts`, put on the window by the app). A pointer passing over
+  another element leaves the one being worked in its page.
+- **The site's selection and clipboard** are its own: what keeps Select all and Copy
+  from the app's own words is heard on the element's host, so only with the focus in
+  it.
 - **Nothing is kept** in the browser's storage, and no file is asked for: the
   platform it runs on is a browser page's without either.
 

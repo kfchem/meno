@@ -13,7 +13,9 @@ import { DEFAULT_WORKSPACE_3D } from "../../lib/chem/workspaceStyle3d";
 import { styleOf } from "../../lib/chem/style";
 import { stepByKey } from "../../lib/doc/undoKey";
 import { takeSteps } from "../../lib/doc/takeSteps";
-import { elementHost, giveHost, HostGiven } from "../../lib/page/host";
+import { keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
+import { elementHost, giveHost, HostGiven, type Host } from "../../lib/page/host";
+import { noPageZoom } from "../../lib/page/noPageZoom";
 import { setPlatform } from "../../lib/platform";
 import { page as browserPage } from "../../lib/platform/page";
 import { loadAppSettings } from "../../lib/settings/appSettings";
@@ -23,6 +25,8 @@ import { sheetInRoot } from "../../ui/theme/sheetInRoot";
 import { cleanUp } from "../../ui/features/Workspace/chem/cleanUp";
 import { layoutWorkersFound } from "../../ui/features/Workspace/chem/layOut";
 import { drawnText, structureCount, type DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
+import { onceEscapeHeard } from "../../ui/features/Workspace/columnEscape";
+import { beganOnPage, ownTouches } from "../../ui/features/Workspace/components/pageTouches";
 import { pressHeld } from "../../ui/features/Workspace/components/pressHeld";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
 import { drawnOf } from "../../ui/features/Workspace/fileActions";
@@ -31,6 +35,8 @@ import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { extentIn } from "../../ui/features/Workspace/style3dOf";
 import Workspace from "../../ui/features/Workspace/Workspace";
 import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
+import { panelOpen } from "../../ui/features/Workspace/usePanelEscape";
+import { PAGE_ITSELF, pageHasKeys } from "../../ui/features/Workspace/utils/spaceTwice";
 import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { pictureOf } from "./picture";
@@ -87,6 +93,61 @@ function keepSize(el: HTMLElement, frame: HTMLElement): void {
   if (bare.height < height) frame.style.height = `${height}px`;
 }
 
+/**
+ * The keys and the fingers of the page in `place`, an element in a root of its own: the page's from a press or a tap on it, the site's again
+ * from Escape with nothing under way - the focus then on the root's own element, Tab going on from there - or once the focus is elsewhere.
+ * What the app has on its window for these is put on the element here. What it gives takes all of it away.
+ */
+function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf>, step: (e: KeyboardEvent) => void): () => void {
+  const root = place.getRootNode() as ShadowRoot;
+  const off: (() => void)[] = [];
+  const on = <K extends keyof HTMLElementEventMap>(at: HTMLElement | ShadowRoot, type: K, heard: (e: HTMLElementEventMap[K]) => void, capture = false) => {
+    at.addEventListener(type, heard as EventListener, capture);
+    off.push(() => at.removeEventListener(type, heard as EventListener, capture));
+  };
+  place.setAttribute(PAGE_ITSELF, "");
+  // (first of all on it: whose a touch is)
+  off.push(ownTouches(host.fingers as Window, document, beganOnPage, { hears: host.hears, lost: window }));
+  const take = () => void (host.hears() || place.focus({ preventScroll: true }));
+  on(place, "pointerdown", (e) => void (e.pointerType === "touch" || take()), true);
+  // (a finger's: once it is a tap, no scroll of the site's)
+  on(place, "click", take, true);
+  on(place, "contextmenu", keepSystemMenuShut, true);
+  off.push(noPageZoom(host));
+  host.addEventListener("keydown", step, true);
+  off.push(() => host.removeEventListener("keydown", step, true));
+
+  // (what had the focus taken away under it - a menu shut, words done with: the page has it, as the app's window would)
+  let had: Element | null = null;
+  on(place, "focusin", (e) => void (had = e.target as Element));
+  const kept = new MutationObserver(() => {
+    if (!had || had.isConnected) return;
+    had = null;
+    if (!root.activeElement && document.activeElement === document.body) place.focus({ preventScroll: true });
+  });
+  kept.observe(place, { childList: true, subtree: true });
+  off.push(() => kept.disconnect());
+
+  // An Escape's way out: asked as it is pressed, and once all of the page has heard it
+  let left: (() => boolean) | null = null;
+  on(root, "keydown", (e) => void (left = host.hears() && !panelOpen(store) ? onceEscapeHeard(e, store) : null), true);
+  on(root, "keydown", (e) => {
+    if (!place.contains(e.target as Node)) return;
+    keepPageUnselected(e);
+    keepClipboard(e, window.getSelection());
+    // (it would scroll the site)
+    if (e.key === " " && pageHasKeys(e.target)) e.preventDefault();
+    if (left?.()) {
+      e.preventDefault();
+      // (its own focus would bring the page the keys again)
+      HTMLElement.prototype.focus.call(root.host, { preventScroll: true });
+    }
+    // (what the page did something with, and what is typed on it, is no key of the site's as well)
+    if (e.defaultPrevented || (e.key.length === 1 && !e.ctrlKey && !e.metaKey)) e.stopPropagation();
+  });
+  return () => off.forEach((done) => done());
+}
+
 /** `drawn` opened in `place`, an element in a root of its own, in the style named; `changed` is told of each step made, taken back or done again, with how many structures there are. */
 export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: string, changed: (structures: number) => void): Promise<Editor> {
   await ready();
@@ -110,8 +171,7 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
   const page = new Page(layer);
   const host = elementHost(place, inner);
   giveHost(store, host);
-  const onKey = (e: KeyboardEvent) => stepByKey(e, doc);
-  host.addEventListener("keydown", onKey, true);
+  const unkeyed = keysOf(place, host, store, (e) => stepByKey(e, doc));
 
   const now = () => drawnOf(store.getState());
   // (told once a gesture under way is over: it is one step)
@@ -187,7 +247,7 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
     },
     gone() {
       unheard();
-      host.removeEventListener("keydown", onKey, true);
+      unkeyed();
       react.unmount();
       for (const own of [inner, layer]) own.remove();
     },

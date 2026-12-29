@@ -165,8 +165,8 @@ function iconOf(name: string, d: string): SVGElement {
 }
 
 /** The element whose page is drawn now: the app's pages share one renderer, which is with one of them at a time; the others show their pictures. */
-let drawing: { rest(): Promise<void> } | null = null;
-const goesTo = (one: { rest(): Promise<void> }) => void (drawing = one);
+let drawing: (HTMLElement & { rest(): Promise<void> }) | null = null;
+const goesTo = (one: NonNullable<typeof drawing>) => void (drawing = one);
 
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
@@ -195,6 +195,8 @@ function made(): CustomElementConstructor {
     /** The one mark of `edit="ask"`, and whether the visitor has editing on by it. */
     #switch = document.createElement("button");
     #on = false;
+    /** Whether the page is to have the keys as soon as it is there: pressed, or Enter, on the picture. */
+    #keys = false;
 
     constructor() {
       super();
@@ -216,9 +218,18 @@ function made(): CustomElementConstructor {
       this.#switch.addEventListener("click", () => this.#turned(!this.#on));
       this.#marked();
       root.append(this.#frame, this.#page, this.#switch, this.#mark);
-      for (const reached of ["pointerenter", "focusin"]) this.addEventListener(reached, () => void this.#reach());
-      // (a press on the page gives it the keys, whatever the page makes of the press)
-      this.#page.addEventListener("pointerdown", () => this.shadowRoot!.activeElement || this.#page.focus({ preventScroll: true }), true);
+      // (the focus may be on it with the site's keys still the site's: a press or Enter gives them to the page, and a finger that only scrolls by brings nothing)
+      this.addEventListener("pointerenter", (e) => void (e.pointerType === "touch" || this.#reach()));
+      this.addEventListener("focusin", () => void this.#reach());
+      this.addEventListener("focusout", () => (this.#keys = false));
+      this.addEventListener("click", () => void this.#reach(true));
+      this.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || this.shadowRoot!.activeElement || !this.#may()) return;
+        e.preventDefault();
+        void this.#reach(true);
+      });
+      this.#page.tabIndex = -1;
+      this.#page.role = "application";
     }
 
     connectedCallback(): void {
@@ -300,8 +311,12 @@ function made(): CustomElementConstructor {
     }
 
     focus(options?: FocusOptions): void {
-      if (this.#page.tabIndex === 0) this.#page.focus(options);
-      else super.focus(options);
+      super.focus(options);
+      void this.#reach(true);
+    }
+
+    #may(): boolean {
+      return this.edit === "on" || this.#on;
     }
 
     /** `edit` changed: told, and the page put by, its document kept for the next time. */
@@ -342,24 +357,31 @@ function made(): CustomElementConstructor {
 
     /** The visitor has reached into it: the app's page fetched where it was not yet, and drawn over the picture. */
     async #reach(keys = false): Promise<void> {
-      const may = () => this.edit === "on" || this.#on;
-      if (!may() || drawing === this) return;
+      if (!this.#may()) return;
+      if (keys) this.#keys = true;
+      if (drawing === this) return this.#keyed();
       const { width, height } = this.getBoundingClientRect();
       if (width < ROOM.width || height < ROOM.height) return;
       await (this.#coming ??= this.#opened().finally(() => (this.#coming = null)));
-      if (!this.#editor || !this.isConnected || !may() || drawing === this) return;
+      if (!this.#editor || !this.isConnected || !this.#may() || drawing === this) return;
+      // (another being worked in keeps its page, till this one is pressed)
+      if (!this.#keys && drawing?.shadowRoot!.activeElement) return;
       void drawing?.rest();
       goesTo(this);
-      this.#page.inert = false;
       await this.#editor.show(this.#frame, this.#frame.querySelector(":scope > svg:not(.leaving)") ?? this.querySelector(":scope > svg"), this.#zoom());
       if (drawing !== this) return;
+      // (not before: a press on one still fading is the picture's under it)
+      this.#page.inert = false;
       this.#page.classList.add("shown");
-      const had = keys || document.activeElement === this;
-      // (the keys are the page's inside the element from here, and Tab goes on from it to what is after)
-      this.removeAttribute("tabindex");
-      this.#page.tabIndex = 0;
-      if (had) this.#page.focus({ preventScroll: true });
       this.#marked();
+      this.#keyed();
+    }
+
+    /** The keys the page's, where they were asked for and it is there. */
+    #keyed(): void {
+      if (!this.#keys || !this.#page.classList.contains("shown")) return;
+      this.#keys = false;
+      this.#page.focus({ preventScroll: true });
     }
 
     async #opened(): Promise<void> {
@@ -386,8 +408,6 @@ function made(): CustomElementConstructor {
       if (drawing !== this || !this.#editor) return;
       drawing = null;
       const had = this.#page.contains(this.shadowRoot!.activeElement);
-      this.#page.removeAttribute("tabindex");
-      this.tabIndex = 0;
       if (had) super.focus({ preventScroll: true });
       this.#page.inert = true;
       this.#marked();
@@ -576,7 +596,7 @@ function made(): CustomElementConstructor {
 
     /** What a screen reader says: the author's words or the formula, and what the mark says. */
     #named(): void {
-      this.#inside.ariaLabel = [this.getAttribute("label") ?? (this.#now?.named || UNNAMED), this.#tip.textContent].filter(Boolean).join(". ");
+      this.#inside.ariaLabel = this.#page.ariaLabel = [this.getAttribute("label") ?? (this.#now?.named || UNNAMED), this.#tip.textContent].filter(Boolean).join(". ");
     }
   };
 }

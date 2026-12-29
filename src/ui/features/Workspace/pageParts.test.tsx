@@ -24,6 +24,7 @@ function menu(parts: PageParts): string {
       <PartMenu
         scope={{ menu: "structure", thing: "", count: "These structures", more: false, ofKind: "", whole: true }}
         target={{ kind: "atom", id: 1, selection: "here", at: { x: 0, y: 0 }, x: 200, y: 10, within: { width: 480, height: 640 } }}
+        pageMap={{ held: { standing: "ready", shown: true, maps: 1, chosen: 0, onShow: none, onOther: none, onExport: none } }}
         onDelete={none}
         onCleanUp={none}
         onMake3d={none}
@@ -55,4 +56,8 @@ it("the menu of the page with the drawing alone cleans up, and makes nothing in 
   expect(menu("all")).toContain("3D structure");
   expect(menu("drawing")).toContain("Clean up these structures");
   expect(menu("drawing")).not.toContain("3D structure");
+  // (nor writes a mapped reaction in 3D, its map shown and hidden all the same)
+  expect(menu("all")).toContain("Export reaction in 3D");
+  expect(menu("drawing")).not.toContain("in 3D");
+  expect(menu("drawing")).toContain("Hide atom map");
 });

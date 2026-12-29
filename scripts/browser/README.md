@@ -46,6 +46,9 @@ picture Node makes, to its size and to the parts fetched for it, and the page
 to scrolling and typing as before; each to its formula, the texts it gives and the
 focus. One that may be edited is then worked as a visitor works it: reached into,
 a bond drawn out of an atom, undone and done again, switched off and on, cleared.
+Of two side by side the keys, the wheel and a finger are the site's till one is
+pressed, tapped or entered, then that one's alone, and the site's again by Escape
+or a press elsewhere; and the menus there are read for what the page has not.
 Then the files are served from another site, and a page's policy forbids
 workers: the SMILES is laid out all the same, to the byte.
 

@@ -10,6 +10,7 @@
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { keptBy } from "../../../controls/keptOnLeaving";
 import { hasEditContext, typingField, type FieldHost, type TypingField } from "../../TextEditor/typingField";
+import { hasKeys } from "../../../../lib/page/host";
 import { typesInto } from "../../../../lib/page/typesInto";
 
 /**
@@ -135,7 +136,7 @@ export function pageField(
   // (the keys gone elsewhere - a press away from the words, another window: kept)
   const onBlur = () =>
     window.setTimeout(() => {
-      if (document.activeElement !== el) o.keep();
+      if (!hasKeys(el)) o.keep();
     }, 0);
   el.addEventListener("blur", onBlur);
   keptBy(el, () => {

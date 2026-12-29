@@ -1606,7 +1606,7 @@ function WorkspaceContent({
     if (!active || !doc) return;
     // (not in a talk, where Escape ends the talk: a pen's stroke there is let be)
     const escape = () => {
-      if (!store.getState().presenting) sendEscape();
+      if (!store.getState().presenting) sendEscape(host);
     };
     // (the step a press on the page makes: taken back by Escape and undo in the drag, and none left where it changed nothing - store/pressStep)
     const press = watchPressSteps(doc, { quiet: () => !!store.getState().presenting, keys: host.inner });
@@ -3161,14 +3161,14 @@ function WorkspaceContent({
           onJoinConformers={menu.kind == null ? onJoinConformers : undefined}
           {...(menu.kind == null ? superposeRows : {})}
           joinKnownNot={joinNotNow}
-          onUseAsInput={menu.selection === "here" && selectionAsSet() ? () => {
+          onUseAsInput={whole && menu.selection === "here" && selectionAsSet() ? () => {
             const frame = selectionAsSet();
             if (!frame) return;
             store.getState().addSet(frame);
             store.getState().clearSel();
           } : undefined}
           onSelectionAsTable={(() => {
-            const frame = menu.selection === "here" ? selectionAsSet() : null;
+            const frame = whole && menu.selection === "here" ? selectionAsSet() : null;
             if (!frame || !tableOfFrame(store.getState(), frame)) return undefined;
             // (the set as Use as input makes it, one step to undo, and its own Open as a table)
             return () => {
@@ -3542,7 +3542,7 @@ function WorkspaceContent({
               : undefined
           }
           onSlideAround={
-            menu.selection === "here"
+            whole && menu.selection === "here"
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
@@ -3552,7 +3552,7 @@ function WorkspaceContent({
               : undefined
           }
           onStep={
-            menu.selection === "here" && stepTargets(store.getState(), viewBox()).length
+            whole && menu.selection === "here" && stepTargets(store.getState(), viewBox()).length
               ? (motion) => {
                   // (a step more each time it is chosen: the menu shut, and the step shown where it stands among the others)
                   const st = store.getState();
@@ -3562,7 +3562,7 @@ function WorkspaceContent({
               : undefined
           }
           onMorph={
-            menu.selection === "here" && morphOffered(store.getState(), viewBox())
+            whole && menu.selection === "here" && morphOffered(store.getState(), viewBox())
               ? () => {
                   // (a single thing waits for the one it becomes: the list, shown, says what to press)
                   const st = store.getState();
@@ -3573,7 +3573,7 @@ function WorkspaceContent({
               : undefined
           }
           onPrintFrameAround={
-            menu.selection === "here"
+            whole && menu.selection === "here"
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
@@ -3584,7 +3584,7 @@ function WorkspaceContent({
               : undefined
           }
           onRender={(() => {
-            if (!renderer()) return undefined;
+            if (!whole || !renderer()) return undefined;
             if (menu.kind === "molecule3d" && menu.selection !== "here" && menuMolecule) return () => askRender([menuMolecule.id]);
             if (menu.selection !== "here") return undefined;
             const ids = [...store.getState().sel3d];
@@ -3893,7 +3893,7 @@ function WorkspaceContent({
           canvas={canvasCommands(menu.at)}
           // (Export writes what is drawn: a selection of PDFs and texts' sheets alone has nothing for it)
           // (on a slide that draws nothing itself, what lies on it - and offered where something does: presenting/printPage `slideExport`)
-          onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
+          onExport={whole && menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
             const taken = menu.kind === "slide" ? exportOnSlide(menu.id) : clip.part();
             const st = store.getState();
             if (taken) startExport(taken, undefined, { beside: besideExported(st, styleOf(st.docStyle), menuAnchor) });
