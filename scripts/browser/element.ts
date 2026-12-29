@@ -53,7 +53,7 @@ function heldSame(what: string, svg: string | null, own: string): void {
 const pageOf = (picture: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,">
 <style>body { height: 5000px; margin: 20px; font: 18px Georgia, serif; color: rgb(200, 30, 30); }</style></head>
-<body><p>A page of its own.</p><input id="field"><div><${NAME} id="made">${picture}</${NAME}></div><div id="more"></div>
+<body><p>A page of its own.</p><input id="field"><div><${NAME} id="made" parts="picture">${picture}</${NAME}></div><div id="more"></div>
 <script>window.keys = 0; addEventListener("keydown", () => { window.keys += 1; });</script>
 <script type="module" src="/meno/meno-workspace.js"></script></body></html>`;
 
@@ -90,13 +90,13 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
 
   const reaction = readFileSync(join(ROOT, "src/samples/diels-alder.rxn"), "utf8");
   const filed = await made(reaction);
-  heldSame("a file's picture", await put("file", { src: "/files/a.rxn" }), filed);
+  heldSame("a file's picture", await put("file", { src: "/files/a.rxn", parts: "picture" }), filed);
   await sized("file", filed);
   held("it is on its paper, its lines in the style's colour whatever the page's words are in", await page.evaluate<boolean>(`(() => { const svg = document.getElementById("file").shadowRoot.querySelector("svg"); return !!svg.querySelector("rect") && getComputedStyle(svg.querySelector("line")).stroke === "rgb(20, 20, 20)"; })()`));
   held("a file that gives places takes no layout", parts().includes("picture") && !parts().some((p) => /^layout/.test(p)));
 
   const aspirin = await made(ASPIRIN);
-  const own = await put("smiles", { smiles: ASPIRIN });
+  const own = await put("smiles", { smiles: ASPIRIN, parts: "picture" });
   heldSame("a SMILES's picture", own, aspirin);
   await sized("smiles", aspirin);
   held("it is laid out off the page's thread", parts().includes("layoutWorker"));
@@ -191,6 +191,7 @@ async function inTheMiddle(page: Page, box: (id: string) => Promise<{ x: number;
       const el = Object.assign(document.createElement("${NAME}"), { id, innerHTML: inside });
       el.style.cssText = size;
       if (!inside) el.setAttribute("smiles", "OCC(N)C(=O)O");
+      el.setAttribute("parts", "picture");
       held.append(el);
       await el.ready;
     }
@@ -215,8 +216,98 @@ async function inTheMiddle(page: Page, box: (id: string) => Promise<{ x: number;
   await page.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
 }
 
+/** What is held of an element only looked at: the app's page in it, moved, zoomed, selected and copied from, and what was given as it was. */
+async function lookedOver(page: Page, asked: string[]): Promise<void> {
+  const GIVEN = "OCC(N)C(=O)O";
+  const there = () => asked.some((a) => a.startsWith("/meno/editing/"));
+  held("elements that ask for the picture alone, pointed at and pressed, fetched nothing of the app's page", !there() && (await page.evaluate<boolean>(`![...document.querySelectorAll("${NAME}")].some((el) => el.shadowRoot.querySelector(".page.shown"))`)));
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
+  await page.evaluate(`(async () => {
+    document.activeElement.blur();
+    const more = document.getElementById("more");
+    more.replaceChildren();
+    scrollTo(0, 0);
+    window.told = [];
+    for (const id of ["one", "two"]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("smiles", "${GIVEN}");
+      el.style.cssText = "width: 300px; height: 200px; margin: 8px";
+      for (const name of ["change", "error"]) el.addEventListener(name, () => window.told.push(name));
+      more.append(el);
+      await el.ready;
+    }
+    window.svg = await document.getElementById("one").get("svg");
+  })()`);
+  await until("the app's page to be fetched, an element being seen", async () => there());
+  held("and it is drawn in none till one is reached into", await page.evaluate<boolean>(`![...document.querySelectorAll("${NAME}")].some((el) => el.shadowRoot.querySelector("canvas"))`));
+  const boxOf = (id: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.getElementById("${id}").getBoundingClientRect())`);
+  const rest = (ms: number) => page.evaluate(`new Promise((go) => setTimeout(go, ${ms}))`);
+  const mouse = async (type: string, at: { x: number; y: number }, more: object = {}) => {
+    await page.send("Input.dispatchMouseEvent", { type, ...at, button: "none", ...more });
+    await page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))");
+  };
+  const on = (id: string) => until(`the page of "${id}"`, () => page.evaluate<boolean>(`!!document.getElementById("${id}").shadowRoot.querySelector(".page.shown:not([inert])")`));
+  const one = await boxOf("one");
+  const two = await boxOf("two");
+  const middle = (b: typeof one) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+  // (the hairline of the focus, on its edge, left out)
+  const within = (b: typeof one) => ({ x: b.x + 4, y: b.y + 4, width: b.width - 8, height: b.height - 8 });
+  const near = (a: Ink, b: Ink, by: number) => Math.max(Math.abs(a.x0 - b.x0), Math.abs(a.y0 - b.y0), Math.abs(a.x1 - b.x1), Math.abs(a.y1 - b.y1)) <= by;
+  const picture = await inkIn(page, within(one));
+  await mouse("mouseMoved", { x: one.x + 10, y: one.y + 10 });
+  await on("one");
+  await rest(400);
+  const seen = await inkIn(page, within(one));
+  held(`the pointer over it brings the app's page, the drawing where the picture had it (middle ${picture.x.toFixed(2)} ${picture.y.toFixed(2)}, then ${seen.x.toFixed(2)} ${seen.y.toFixed(2)})`, near(picture, seen, 1));
+
+  const from = middle(one);
+  await mouse("mousePressed", from, { button: "left", clickCount: 1 });
+  for (const step of [10, 20, 40]) await mouse("mouseMoved", { x: from.x + step, y: from.y + step / 2 }, { button: "left", buttons: 1 });
+  // (held a moment: let go as it moves, it coasts)
+  await rest(200);
+  await mouse("mouseReleased", { x: from.x + 40, y: from.y + 20 }, { button: "left", clickCount: 1 });
+  await rest(300);
+  const moved = await inkIn(page, within(one));
+  held(`a drag on it moves the page (by ${(moved.x - seen.x).toFixed(1)}, ${(moved.y - seen.y).toFixed(1)} px)`, Math.abs(moved.x - seen.x - 40) < 2 && Math.abs(moved.y - seen.y - 20) < 2);
+  await mouse("mouseWheel", middle(one), { deltaX: 0, deltaY: -120 });
+  await rest(600);
+  const larger = await inkIn(page, within(one));
+  held(`pressed, the wheel zooms it (${(moved.x1 - moved.x0).toFixed(0)} px wide, then ${(larger.x1 - larger.x0).toFixed(0)})`, larger.x1 - larger.x0 > (moved.x1 - moved.x0) * 1.02 && (await page.evaluate<number>("scrollY")) === 0);
+  const key = async (name: string, code: number, modifiers = 0) => {
+    for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: name, modifiers, windowsVirtualKeyCode: code });
+    await rest(80);
+  };
+  await page.send("Browser.setPermission", { permission: { name: "clipboard-read" }, setting: "granted" });
+  await key("c", 67, 2);
+  const words = await page.evaluate<string>(`(async () => { for (let i = 0; i < 100; i++) { const text = await navigator.clipboard.readText().catch(() => ""); if (text) return text; await new Promise((go) => setTimeout(go, 50)); } return ""; })()`);
+  held(`with nothing selected the Copy key copies the whole (${words})`, words === (await page.evaluate<string>(`document.getElementById("one").get("smiles")`)));
+  await page.send("Browser.resetPermissions");
+  await key("a", 65, 2);
+  const chosen = await inkIn(page, within(one));
+  held("Select all selects, and shows it", chosen.sum > larger.sum * 1.05);
+  for (const [name, code] of [["Delete", 46], ["n", 78], ["2", 50]] as const) await key(name, code);
+  await key("x", 88, 2);
+  held("no key changes what was given, no change is told, and its picture is the one it was", await page.evaluate<boolean>(`(async () => { const el = document.getElementById("one"); return el.smiles === (await el.get("smiles")) && (await el.get("svg")) === window.svg && window.told.length === 0; })()`));
+
+  await page.evaluate(`document.activeElement.blur()`);
+  await mouse("mouseMoved", { x: 2, y: 2 });
+  await rest(400);
+  const left = await inkIn(page, within(one));
+  await mouse("mouseMoved", { x: two.x + 10, y: two.y + 10 });
+  await on("two");
+  // (longer than the app keeps the picture of a tab left)
+  await rest(1500);
+  const still = await inkIn(page, within(one));
+  held(`another reached into, it shows what it showed: its last frame (ink ${left.sum.toFixed(0)}, then ${still.sum.toFixed(0)})`, near(left, still, 0) && Math.abs(still.sum - left.sum) < 0.001 * left.sum);
+  held("one canvas of the graphics' for both", await page.evaluate<boolean>(`[...document.querySelectorAll("${NAME}")].flatMap((el) => [...el.shadowRoot.querySelectorAll("canvas")]).filter((c) => !c.getContext("2d")).length === 1`));
+  await mouse("mouseMoved", { x: one.x + 10, y: one.y + 10 });
+  await on("one");
+  await rest(300);
+  held("come back to, it is as it was left", near(left, await inkIn(page, within(one)), 0));
+}
+
 /** What is held of an element that may be edited: the app's page in it, worked by the pointer and the keys as a visitor works it. */
-async function edited(page: Page, asked: string[]): Promise<void> {
+async function edited(page: Page): Promise<void> {
   const el = 'document.getElementById("edited")';
   await page.evaluate(`(async () => {
     document.getElementById("more").replaceChildren();
@@ -230,8 +321,6 @@ async function edited(page: Page, asked: string[]): Promise<void> {
     document.getElementById("more").append(el);
     await el.ready;
   })()`);
-  const editing = () => asked.some((a) => a.startsWith("/meno/editing/"));
-  held("an element that may be edited fetches nothing of what edits till it is reached into", !editing());
   held("any word of `edit` but \"on\" is looking only", await page.evaluate<boolean>(`(() => { const el = document.createElement("${NAME}"); return ["", "off", "yes"].every((word) => { el.setAttribute("edit", word); return el.edit === "off"; }); })()`));
   const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(${el}.getBoundingClientRect())`);
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -243,7 +332,7 @@ async function edited(page: Page, asked: string[]): Promise<void> {
   await mouse("mouseMoved", { x: 2, y: 2 });
   await mouse("mouseMoved", middle);
   await until("the app's page to be drawn in the element", () => page.evaluate<boolean>(`!!${el}.shadowRoot.querySelector(".page.shown canvas") && ${el}.smiles === "CC"`));
-  held("the pointer over it brings the app's page, and the structure is had at once", editing() && (await page.evaluate<boolean>(`${el}.molfile.includes("M  END")`)));
+  held("the pointer over it brings the app's page, and the structure is had at once", (await page.evaluate<boolean>(`${el}.molfile.includes("M  END")`)));
 
   const click = async (at: { x: number; y: number }) => {
     await mouse("mouseMoved", at);
@@ -764,7 +853,7 @@ async function copiedAndPasted(page: Page): Promise<void> {
   await until("what is only looked at on the clipboard", async () => (await onIt()).text !== "before");
   const looked = await onIt();
   held(`a structure only looked at is copied by the key after a click: its SMILES (${looked.text}), a PNG, and HTML with Meno's record`, whole(looked, smiles));
-  held("nothing of what edits is fetched for it, and nothing is shown", (await fetched("editing")) === 0 && (await fetched("copying")) > 0 && (await has(`from.shadowRoot.querySelector(".mark").hidden`)));
+  held("and nothing is said", await has(`from.shadowRoot.querySelector(".mark").hidden`));
   await page.evaluate(`navigator.clipboard.writeText("before")`);
   await click("press");
   await until("the button's copy", () => page.evaluate<boolean>("window.copied !== undefined"));
@@ -895,7 +984,8 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
   const at = await over();
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at, { button: "left", clickCount: 1 });
   await new Promise((go) => setTimeout(go, 400));
-  held("nor can it be reached into", !(await pageShown()));
+  for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Delete", windowsVirtualKeyCode: 46 });
+  held("reached into, it is looked at alone: a click and the Delete key leave it as it was", await page.evaluate<boolean>(`${el}.get("smiles").then((s) => s === "CCC")`));
   await page.evaluate(`document.getElementById("set").disabled = false`);
   held("enabled again it is sent as it was drawn", (await sent()).compound === "CCC");
 
@@ -925,7 +1015,7 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
 /** A page with one SMILES in it, which takes the element from the site `files`. */
 const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
-<body><${NAME} id="smiles" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-workspace.js"></script></body></html>`;
+<body><${NAME} id="smiles" parts="picture" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-workspace.js"></script></body></html>`;
 
 /** The pages that do not let the layout's worker start as the app's does: the same drawing in each, and a fault said only where the layout itself is not to be had. */
 async function laidOutAnyway(page: Page, out: string, own: string, errors: string[], built: readonly Built[]): Promise<void> {
@@ -1001,7 +1091,8 @@ async function main(): Promise<number> {
       async (page) => {
         await errorsHeard(page, errors);
         const own = await checked(page, at.url, asked);
-        await edited(page, asked);
+        await lookedOver(page, asked);
+        await edited(page);
         await switched(page);
         await besideEachOther(page);
         await keysAndFingers(page);

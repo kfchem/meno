@@ -20,6 +20,7 @@ import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { hostOf } from "../../../../lib/page/host";
+import { heardAt } from "../../../page";
 
 /** WebKit's pinch on a trackpad, which it gives as gestures, not wheels. */
 type GestureLike = Event & { scale: number; clientX: number; clientY: number };
@@ -512,7 +513,9 @@ export function PanZoom2D() {
       led = null;
       boxBegun.by = null;
       const st = store.getState();
-      if (!lookedAt(store) || e.button !== 0 || !beganOnPage(e.target) || viewDriven(camera) || st.hovered3d != null) return;
+      // (on this page: a site's may have another's)
+      const on = heardAt(e) as Node;
+      if (!lookedAt(store) || e.button !== 0 || !box.contains(on) || !beganOnPage(on) || viewDriven(camera) || st.hovered3d != null) return;
       store.getState().notePress();
       led = { id: e.pointerId, x: e.clientX, y: e.clientY, view: false };
     };

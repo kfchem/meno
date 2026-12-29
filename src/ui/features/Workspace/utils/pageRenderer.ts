@@ -16,6 +16,9 @@ type Renderer = THREE.WebGLRenderer;
 /** How long the picture of a page left is kept: longer than a tab's fading in over it (ui/views/Deck). */
 const STILL_MS = 1000;
 
+/** An attribute of an element round a workspace whose picture is kept, once its page is left, till the page is there again: one of a site's page, seen beside the page in front (web/workspace/editor). */
+export const STILL_KEPT = "data-still-kept";
+
 /** How the page's context draws: opaque, its edges smoothed, with a stencil, for what blends once where its shapes overlap (components/blendOnce). */
 const PAGE_CONTEXT = { antialias: true, alpha: false, depth: true, stencil: true, powerPreference: "high-performance" } as const;
 
@@ -87,7 +90,7 @@ class PageView extends ViewOf {
     super(page, canvas, 1);
   }
 
-  /** Its page's picture on its own canvas, for a moment, where it is on the screen. */
+  /** Its page's picture on its own canvas, for a moment or, asked so (`STILL_KEPT`), till it is shown again, where it is on the screen. */
   keepStill(r: Renderer): void {
     if (!this.canvas.getClientRects().length) return;
     // (drawn once more: a canvas's picture can be read only until the screen has it)
@@ -97,7 +100,7 @@ class PageView extends ViewOf {
     this.canvas.height = height;
     this.canvas.getContext("2d")?.drawImage(r.domElement, 0, 0);
     clearTimeout(this.still);
-    this.still = setTimeout(() => this.letStillGo(), STILL_MS);
+    if (!this.canvas.closest(`[${STILL_KEPT}]`)) this.still = setTimeout(() => this.letStillGo(), STILL_MS);
   }
 
   /** What is seen in `box` - the canvas's CSS pixels - as a picture no wider than `most` pixels; null where its page is not on the screen. */

@@ -1,7 +1,7 @@
 /**
- * What edits a structure in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure edited in any page*): the app's own page,
- * `Workspace`, mounted in the element's root with its drawing part alone. Fetched by the element (./element) when a visitor reaches into
- * one that may be edited, and by nothing else.
+ * What a visitor looks at or edits a structure on in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure on the app's page*):
+ * the app's own page, `Workspace`, mounted in the element's root. Fetched by the element (./element) once one is seen, or reached into,
+ * and by nothing else.
  */
 // (a press let go outside the window ended, and a Mac's Ctrl-press told as a right press, heard before the page's own listeners - as main.tsx has them)
 import "../../ctrlPressFirst";
@@ -31,9 +31,12 @@ import { onceEscapeHeard } from "../../ui/features/Workspace/columnEscape";
 import { beganOnPage, ownTouches } from "../../ui/features/Workspace/components/pageTouches";
 import { pressHeld } from "../../ui/features/Workspace/components/pressHeld";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
+import type { PageUse } from "../../ui/features/Workspace/pageParts";
+import { STILL_KEPT } from "../../ui/features/Workspace/utils/pageRenderer";
 import { drawnOf } from "../../ui/features/Workspace/fileActions";
 import { connectStoreToDocument, storeOf } from "../../ui/features/Workspace/store";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
+import { anySelected } from "../../ui/features/Workspace/store/slices/selectionSlice";
 import { extentIn } from "../../ui/features/Workspace/style3dOf";
 import Workspace from "../../ui/features/Workspace/Workspace";
 import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
@@ -46,22 +49,24 @@ import { pictureOf } from "./picture";
 /** What copies one only looked at, of this part's own modules: nothing is fetched again for it once this is there. */
 export { copied } from "./copying";
 
-/** A drawing being edited: what it holds now, what the element's methods do to it, and its page shown or put by. */
+/** A drawing on its page: what it holds now, what the element's methods do to it, and its page shown or put by. */
 export type Editor = {
   text(kind: DrawnTextKind): string;
   /** Whether no structure is drawn. */
   empty(): boolean;
+  /** Whether it was last shown to be looked at: what it was given is held as it is. */
+  kept(): boolean;
   picture(zoom: number): ReturnType<typeof pictureOf> | null;
   /** One step back (-1) or forward (1). */
   step(n: 1 | -1): void;
   clear(): void;
   cleanUp(): Promise<void>;
-  /** What the Copy key copies there: whether the browser's clipboard has it. */
+  /** What the Copy key copies there - of one looked at with nothing selected, the whole: whether the browser's clipboard has it. */
   copy(): Promise<boolean>;
-  /** Its page brought in front, every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
-  show(frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
-  /** Its page put at rest, its document, undo and selection kept: still seen as it was, till the picture given - null where there is nothing on it - is laid over it. */
-  rest(zoom: number): { picture: ReturnType<typeof pictureOf> | null; over(picture: Element | null): void };
+  /** Its page brought in front, put to `use`: as it was left, where it is still seen so; else every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
+  show(use: PageUse, frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
+  /** Its page put at rest, its document, undo and selection kept: still seen as it was - for as long as it is not in front, where `stays` -, or till the picture given, null where there is nothing on it, is laid over it. */
+  rest(zoom: number, stays: boolean): { picture: ReturnType<typeof pictureOf> | null; over(picture: Element | null): void };
   gone(): void;
 };
 
@@ -113,7 +118,7 @@ function keepSize(el: HTMLElement, frame: HTMLElement): void {
  * from Escape with nothing under way - the focus then on the root's own element, Tab going on from there - or once the focus is elsewhere.
  * What the app has on its window for these is put on the element here. What it gives takes all of it away.
  */
-function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf>, step: (e: KeyboardEvent) => void): () => void {
+function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf>, step: (e: KeyboardEvent) => void, copyWhole: () => boolean): () => void {
   const root = place.getRootNode() as ShadowRoot;
   const off: (() => void)[] = [];
   const on = <K extends keyof HTMLElementEventMap>(at: HTMLElement | ShadowRoot, type: K, heard: (e: HTMLElementEventMap[K]) => void, capture = false) => {
@@ -168,6 +173,12 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
   });
   off.push(() => pasting && clearTimeout(pasting.waits));
 
+  on(root, "keydown", (e) => {
+    if (!e.isTrusted || !host.hears() || clipboardIntent(e) !== "copy" || isTextTarget(e.target) || !copyWhole()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
   // An Escape's way out: asked as it is pressed, and once all of the page has heard it
   let left: (() => boolean) | null = null;
   on(root, "keydown", (e) => void (left = host.hears() && !panelOpen(store) ? onceEscapeHeard(e, store) : null), true);
@@ -211,7 +222,23 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
   const page = new Page(layer);
   const host = elementHost(place, inner);
   giveHost(store, host);
-  const unkeyed = keysOf(place, host, store, (e) => stepByKey(e, doc));
+  let use: PageUse = "edited";
+  const kept = () => use === "looked at";
+  /** The Copy key told the page; whether the browser's clipboard has what was copied. */
+  const copy = async () => {
+    const before = lastCopy();
+    const whole = kept() && !anySelected(store.getState());
+    if (whole) store.getState().selectAll();
+    host.dispatchEvent(new KeyboardEvent("keydown", { ...COPY_KEY, cancelable: true }));
+    if (whole) store.getState().clearSel();
+    const made = lastCopy();
+    return made !== before && (await made) === true && clip.outside();
+  };
+  const unkeyed = keysOf(place, host, store, (e) => stepByKey(e, doc), () => {
+    if (!kept() || anySelected(store.getState())) return false;
+    void copy();
+    return true;
+  });
 
   const now = () => drawnOf(store.getState());
   // (told once a gesture under way is over: it is one step)
@@ -222,7 +249,7 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
     if (doc.getState() === last) return;
     if (pressHeld()) return later();
     last = doc.getState();
-    changed(structureCount(now()));
+    if (!kept()) changed(structureCount(now()));
   };
   const later = () => {
     if (waiting) return;
@@ -243,38 +270,37 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
     react.render(
       <PageContext.Provider value={page}>
         <HostGiven value={host}>
-          <Workspace tabId="structure" document={doc} active={on} parts="drawing" wholeDrawn={wholeDrawn} />
+          <Workspace tabId="structure" document={doc} active={on} parts="drawing" use={use} wholeDrawn={wholeDrawn} />
         </HostGiven>
       </PageContext.Provider>,
     );
   return {
     text: (kind) => drawnText(now(), kind),
     empty: () => structureCount(now()) === 0,
+    kept,
     picture,
     step: (n) => void takeSteps(doc, n),
     clear() {
+      if (kept()) return;
       store.getState().selectAll();
       store.getState().deleteSelection();
     },
-    cleanUp: () => cleanUp(store),
-    async copy() {
-      const before = lastCopy();
-      host.dispatchEvent(new KeyboardEvent("keydown", { ...COPY_KEY, cancelable: true }));
-      const made = lastCopy();
-      return made !== before && (await made) === true && clip.outside();
-    },
-    show(frame, shown, zoom) {
+    cleanUp: async () => void (kept() || (await cleanUp(store))),
+    copy,
+    show(to, frame, shown, zoom) {
+      use = to;
       keepSize(root.host as HTMLElement, frame);
       const made = picture(1);
       const part = made && partPictured(made.svg);
-      seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
+      if (!place.hasAttribute(STILL_KEPT)) seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
       return new Promise((go) => {
         whole = go;
         draw(true);
       });
     },
-    rest(zoom) {
+    rest(zoom, stays) {
       whole = () => {};
+      place.toggleAttribute(STILL_KEPT, stays);
       const made = picture(zoom);
       const from = seenFrom(store);
       draw(false);

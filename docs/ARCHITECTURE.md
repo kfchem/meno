@@ -301,8 +301,11 @@ Nothing in the app makes such a host; an element that edits does
 show structures: a custom element, its name held in one constant
 (`WORKSPACE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
 (`src`), a text written into it (`<script type="text/plain">`) or a picture made
-beforehand by `renderStructure`, which it keeps as it is. By default it shows and
-does not edit (`edit`: *A structure edited in any page*, below).
+beforehand by `renderStructure`, which it keeps as it is. What it shows first is a
+picture; a visitor who reaches into it is on the app's own page, to look, or with
+`edit="on"` to edit (*A structure looked at in any page*, below). `parts="picture"`
+leaves it the picture alone, copied and nothing else, and nothing more is fetched:
+for a long list made by a program, or a site that must stay light.
 In a box larger than its drawing, looked at or edited, the drawing stands in the
 middle, no larger than its own size but with `zoom="fit"`.
 
@@ -315,7 +318,7 @@ SMILES, a molfile, an SD file or an RXN file, in the words of Export and Copy as
 SMILES (`Workspace/chem/drawnText.ts`, which both call): a promise, what writes
 it being fetched when it is asked for. What has none of a kind says why.
 
-While it is only looked at, the Copy key copies the whole drawing once the element has
+While it is a picture, the Copy key copies the whole drawing once the element has
 the focus, as a click gives it; nothing is shown. It is what the app's Copy puts on a
 page's clipboard (*A structure edited in any page*), by the same code: the forms and
 their writing (`Workspace/copyForms.ts`), the PNG with Meno's record in it
@@ -394,6 +397,31 @@ to, what was drawn comes back as it lay, but not its undo: the browser is given 
 molfile, or an RXN file of a reaction, to keep, and nothing of an element that was not
 changed.
 
+### A structure looked at in any page
+
+Looking is the app's own page too, with `use="looked at"` (*The parts of the page*):
+a visitor moves, zooms, selects and copies on it, and what was given stays as it is.
+`editor.tsx` mounts it as it does for editing, by the same switch from the picture
+(*A structure edited in any page*, below); what follows is what differs.
+
+- **Fetched on sight.** Once the first element comes near what is seen and the browser
+  is idle, the page's modules are fetched, once for all of the elements, looked at or
+  edited; at once where a visitor reaches into one before that. It is mounted in an
+  element only when that one is first reached into: the pointer over it, the focus, a
+  tap. Where the modules cannot be had the picture stays, and the console says so.
+- **The last frame stays.** One page is drawn at a time. The one left keeps its last
+  frame on its own canvas for as long as it is not in front (`pageRenderer.ts`
+  `STILL_KEPT`; in the app a tab left keeps it for a moment), so the visitor's zoom and
+  selection stay as they were, to the pixel. No picture is written anew.
+- **Any size.** An element looked at is as large as its picture, or as the site says;
+  only one that is edited asks for room to draw in.
+- **Copy** with nothing selected copies the whole, wherever the pointer is.
+- **What is given is what is given back.** `get`, the form's value and `empty` are of
+  the structure as it was given; no `change` is told. An element disabled by its form
+  is looked at.
+- **No structure, no page.** A picture made beforehand with no structure beside it, and
+  an element with nothing on it, have no page.
+
 ### A structure edited in any page
 
 With `edit="on"` the element's drawing can be changed, on the app's own page; any
@@ -407,9 +435,9 @@ column, no conversation, calculation or slide, nothing made in 3D and nothing ke
 for another time - so no menu offers an export, a render, a slide, a step or a
 table there.
 
-- **Fetched when it is reached into.** The pointer over the element, or the focus
-  coming to it, fetches the editor by the one import of it there is
-  (`tiers.test.ts`). Till it is drawn the picture stays. The least room to draw in
+- **There when it is reached into.** The pointer over the element, or the focus
+  coming to it, mounts the page, which one import fetches (`tiers.test.ts`) - on
+  sight, as above. Till it is drawn the picture stays. The least room to draw in
   is 240 x 180 px, which an element with `edit="on"` takes by itself.
 - **The switch.** The page is seen from where every atom lies where the picture has
   it, at the picture's bond length (`utils/seenFrom.ts`: `seeFrom` sets a page's view

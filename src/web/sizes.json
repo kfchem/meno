@@ -1,6 +1,6 @@
 {
   "parts": {
-    "element": 6270,
+    "element": 6620,
     "editor": 3085000,
     "editorWorkers": 3480000,
     "copying": 599500,
@@ -12,7 +12,7 @@
     "complexesKept": 70000
   },
   "pages": {
-    "a picture made beforehand": 6270,
+    "a picture made beforehand": 6620,
     "a molfile": 315300,
     "a SMILES": 607400,
     "a SMILES, no worker let start": 607000,
