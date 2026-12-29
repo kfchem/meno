@@ -277,7 +277,7 @@ const SPELT = new Map([...BY_SYMBOL.keys()].map((s) => [s.toLowerCase(), s]));
 
 /** The symbol a text typed in small letters spells, whole: cys is Cys, -glcnac -GlcNAc. A letter typed as a capital stays one. Null for any other text. */
 export function residueSpelt(typed: string): string | null {
-  const m = /^(-?)(.*?)(-?)$/.exec(typed)!;
+  const m = /^(-?)(.*?)(-?)$/s.exec(typed)!;
   const symbol = SPELT.get(m[2].toLowerCase());
   if (!symbol || [...m[2]].some((c, i) => c !== symbol[i] && c.toUpperCase() !== symbol[i])) return null;
   const label = m[1] + symbol + m[3];

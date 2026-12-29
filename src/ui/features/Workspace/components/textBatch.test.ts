@@ -207,6 +207,47 @@ describe("texts drawn as a batch", () => {
     b.dispose();
   });
 
+  it("draws every letter packed where its own label stands until the chunk is packed again without those let go of: none by another's place", async () => {
+    // (each label one letter, set at once)
+    const sheet = { image: Object.assign(new EventTarget(), { width: 1, height: 1 }) };
+    sync.mockImplementation(function (this: Text) {
+      const t = this as unknown as Text & { _needsSync: boolean; _textRenderInfo: object; geometry: { updateGlyphs: (...of: unknown[]) => void } };
+      if (!t._needsSync) return t;
+      t._needsSync = false;
+      const [glyphAtlasIndices, glyphBounds, blockBounds] = [new Float32Array(1), new Float32Array(4), [0, 0, 1, 1]];
+      t._textRenderInfo = { glyphAtlasIndices, glyphBounds, blockBounds, sdfTexture: sheet, sdfGlyphSize: 64 };
+      t.geometry.updateGlyphs(glyphBounds, glyphAtlasIndices, blockBounds);
+      t.dispatchEvent({ type: "synccomplete" } as never);
+      return t;
+    });
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    const b = new TextBatch("font.ttf", 30);
+    const at = { staysA: 10, goesA: 40, staysB: 20, goesB: 50, goesC: 60, goesD: 70, staysC: 30 };
+    for (const [key, x] of Object.entries(at)) b.set(key, {}, [run("O", { x })], 1);
+    await settle();
+    const chunk = b.root.children[0] as unknown as THREE.Mesh<THREE.BufferGeometry, THREE.Material> & { _prepareForRender: (m: THREE.Material) => void; _dataTextures: { main: THREE.DataTexture } };
+    // (a frame: where each letter packed is drawn, as troika's shader reads its member's matrix - the sheet of them read as WebGL reads one, held to its edges)
+    const drawnAt = () => {
+      chunk._prepareForRender(chunk.material);
+      const { data, width, height } = chunk._dataTextures.main.image as unknown as { data: Float32Array; width: number; height: number };
+      return [...(chunk.geometry.getAttribute("aTroikaTextBatchMemberIndex").array as Uint16Array)].map((member) => {
+        const texel = member * 8 + 3;
+        return data[4 * (Math.min(height - 1, Math.floor(texel / width)) * width + (texel % width))];
+      });
+    };
+    expect(drawnAt()).toEqual([10, 40, 20, 50, 60, 70, 30]);
+    // (four of seven let go of in the very frame that is drawn, before the chunk is packed again)
+    for (const key of Object.keys(at)) if (key.startsWith("goes")) b.fadeKey(key, 0);
+    drawnAt();
+    b.keepOnly(new Set(["staysA", "staysB", "staysC"]));
+    expect(drawnAt()).toEqual([10, 40, 20, 50, 60, 70, 30]);
+    await settle();
+    expect(drawnAt()).toEqual([10, 20, 30]);
+    // (and what the letters' places are kept in is no larger than it need be again)
+    expect((chunk._dataTextures.main.image as unknown as { data: Float32Array }).data).toHaveLength(128);
+    b.dispose();
+  });
+
   it("says a label is drawn once its chunk is packed with its letters set, and keeps it drawn as it is set again in place", async () => {
     const pending: (() => void)[] = [];
     sync.mockImplementation(function (this: Text) {

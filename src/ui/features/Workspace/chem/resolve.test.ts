@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolve, ringReading, sameFormula, type Reading, type Where } from "./resolve";
+import { compoundBeforeSmiles, isLetterLine, isPeptideLine, isWrittenMolecule, resolve, ringReading, wholeByName, sameFormula, type Reading, type Where } from "./resolve";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 
 /** A reading as the table says it: how it reads, and as what - its label (or element) and formula. */
@@ -129,5 +129,23 @@ describe("two formulas the same", () => {
     expect(sameFormula("CH3Cl", "CH4Cl")).toBe(false);
     expect(sameFormula("Et3N", "C6H15N")).toBe(false);
     expect(sameFormula("NH4+", "H4N+")).toBe(false);
+  });
+});
+
+describe("a word read as a molecule written otherwise than a SMILES", () => {
+  it("is asked once for a name, a peptide's line and its letters, as each asked apart", () => {
+    const words = { toluene: true, THF: true, K2CO3: true, "Boc-Ala-OMe": true, RGD: true, KLVFF: true, CCQ: false, "CC(=O)Nc1ccc(O)cc": false, C1CCCCC: false, overnight: false };
+    for (const [word, is] of Object.entries(words)) {
+      expect(isWrittenMolecule(word), word).toBe(is);
+      expect(!!wholeByName(word) || isPeptideLine(word) || isLetterLine(word), word).toBe(is);
+    }
+  });
+
+  it("is none with a line's end in it, and asks nothing of what is on each line", () => {
+    for (const text of ["CC\nO", "toluene\nTHF", "a\r\nb", "-Phe-\n-Ala-", "\n"]) {
+      expect(wholeByName(text), JSON.stringify(text)).toBeNull();
+      expect([compoundBeforeSmiles(text), isPeptideLine(text), isWrittenMolecule(text)], JSON.stringify(text)).toEqual([false, false, false]);
+    }
+    expect(wholeByName("toluene\n")).toMatchObject({ named: true });
   });
 });

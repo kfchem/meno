@@ -6,6 +6,7 @@ import { addConversation, clearSaid, removeConversations, scrolledConversation, 
 import { connectionFor } from "../../conversation/connections";
 import { runTurn, scopeOf, type Connection, type Trial } from "../../conversation/turn";
 import { takenBack, type SetPages } from "../../conversation/takenBack";
+import { discardsHeeded } from "../../conversation/discarded";
 import { askedAnew, changedOver, onPageYet, SHOWN_NONE, shownOf, waitingOf, type Waiting } from "../../conversation/waiting";
 import { noteTurns } from "../turnJournal";
 import { noteFrames } from "../frameJournal";
@@ -104,6 +105,8 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
   };
   /** What still waits of a conversation's sets, the oldest first: its card shows the last, with those before it. */
   const left = (id: number, sets: readonly Waiting[]) => talk(id, { ...SHOWN_NONE, ...sets[sets.length - 1], ...(sets.length > 1 ? { earlier: sets.slice(0, -1) } : {}) });
+  // (a Discard undone, what it took back waits again - conversation/discarded)
+  const heedDiscard = discardsHeeded(doc, (id) => waitingOf(get().talking[id]), left);
   /**
    * A set taken back: dropped, where it is the newest step; else, where its conversation's own frame is as the set left it, by an edit
    * of its own that puts back what it changed and leaves what others did since (conversation/takenBack); or why not, and nothing is.
@@ -358,13 +361,21 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
       const together: EditMeta | undefined = sets.length > 1 ? { coalesceKey: gesture, coalesceWithinMs: Infinity, evenIfAlike: true } : undefined;
       const stay: Waiting[] = [];
       const taken: Waiting[] = [];
+      // (those an edit took back, not dropped from the history: undo comes to them again - and the page before it)
+      const byEdit: Waiting[] = [];
+      let before: WorkspaceDocument | null = null;
       for (const set of sets) {
+        const [page, edits] = [doc.getState(), doc.editsMade()];
         const how = takeBack(id, set, together);
         if (how === "dropped") taken.push(set);
         else stay.unshift({ ...set, refused: how });
+        if (how !== "dropped" || doc.editsMade() === edits) continue;
+        byEdit.push(set);
+        before ??= page;
       }
       if (taken.length > 1) notedTogether(taken, gesture, was);
       left(id, stay);
+      if (before) heedDiscard({ conversation: id, was: before, had: waiting.filter((w) => byEdit.includes(w) || stay.some((x) => x.changed === w.changed)), stay });
       return stay.length ? stay[stay.length - 1].refused! : "dropped";
     },
   };
