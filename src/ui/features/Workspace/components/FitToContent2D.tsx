@@ -12,7 +12,7 @@ import { useDrawingStyle } from "../useDrawingStyle";
 import { chemistry } from "../../../../lib/chem/molecule";
 import { style3dOf } from "../style3dOf";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
-import { eyeOf, middleAfterPan } from "../utils/page";
+import { boxFitted, eyeOf, middleAfterPan } from "../utils/page";
 import { besideColumn, letViewGoalGo, setViewGoal, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
 import { canvasSeen } from "../utils/seenFrom";
 import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
@@ -260,9 +260,7 @@ export default function FitToContent2D({
         minY = Math.min(minY, b.minY);
         maxY = Math.max(maxY, b.maxY);
       }
-      const zx = space.across / Math.max(maxX - minX, 1e-3);
-      const zy = space.down / Math.max(maxY - minY, 1e-3);
-      return { zoom: Math.max(0.01, Math.min(zx, zy, maxFitZoom(style))), cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+      return boxFitted({ x0: minX, y0: minY, x1: maxX, y1: maxY }, space, maxFitZoom(style));
     };
     let seen = fitFrom();
     if (!isFinite(seen.cx)) return;

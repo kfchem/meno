@@ -1308,7 +1308,9 @@ What is left before the editor counts as finished, and in what order, is in
   rest, pictures - follows the camera's eye (`utils/page.ts#eyeOf`, none
   for an orthographic camera; `seenAt`), so a view that is to show depth
   can have a perspective camera instead (`PageCamera`, which keeps
-  `camera.zoom`'s meaning on the page). A point of the screen is taken to
+  `camera.zoom`'s meaning on the page). The zoom a box fits a room of the
+  screen at is `utils/page.ts#boxFitted`: the page's fit, and a molecule's
+  shown outside it (`components/Shown3D`). A point of the screen is taken to
   the page with `utils/page.ts#pageAt`, never by unprojecting alone. Page layers keep to the page (z within a few
   thousandths) and are ordered by drawing order. Each visual layer
   is its own component in `components/` (`Bonds2D`, `Atoms2D`, `Wedges2D`,
@@ -1530,6 +1532,19 @@ What is left before the editor counts as finished, and in what order, is in
     cards). `render3d` draws a picture's the same way, instanced, with
     every ball and stick casting, and a screen shade at full resolution
     per tile, each tile drawn with a margin as wide as the shade looks.
+  - Outside the page: `components/Shown3D` shows one molecule on a canvas of
+    its own, drawn by the page's own `Molecule3DView` and turned by a drag at
+    the style's speed, with its coasting. It is given all it shows - the
+    molecule, its style and look, how it is turned at first, its size, which
+    camera sees it - and asks no store for any of it. The camera is a
+    perspective one as far off as the molecule needs however it is turned
+    (`StyleEditor/framing`), or the page's orthographic one at the zoom that
+    fits it so (`utils/page.ts#boxFitted`). Settings' preview
+    (`StyleEditor/Preview3D`) is this with its sample, seen in perspective.
+    However many are shown, the pictures' one renderer draws them. What it
+    draws with still reaches the stores by itself: `KeyLight3D` the
+    settings, for a very large drawing's notice, and `Molecule3DView` the
+    workspace's, for whether a talk is given.
   - The pointer: hovered, its outline lights up faintly and the atom under
     the pointer swells on a spring. A drag on it - its atoms, bonds or
     within its rings - turns it, with inertia; on one selected, it moves
