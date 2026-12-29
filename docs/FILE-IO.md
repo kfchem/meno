@@ -940,7 +940,7 @@ In each:
 
 ### A drawing a reader gives
 
-A plugin that reads another drawing program's files gives what it read as
+A plugin that reads a file format for drawings gives what it read as
 a drawing. Its kind says so in the plugin's manifest (`gives: "drawing"`,
 contract 2: PLUGINS.md, *A reader that gives a drawing*), and from then on
 such a file is a drawing wherever Meno takes a file in.
