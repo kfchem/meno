@@ -95,6 +95,61 @@ describe("every ring system drawn flat because asked", () => {
     }, 120000);
 });
 
+// A bridge of one N, O or S inside its ring, its two bridgeheads marked in one way: both on their bonds into the bridge, a wedge each where it is in
+// front and hashes each where it is behind, and no H at either (Brecher 2006, ST-1.3.3) - or both on an H; and one with a group out of the
+// rings on that. The SMILES's atoms of each: the bridge, and its two bridgeheads.
+describe("the two bridgeheads of a bridge inside its ring are marked in one way", () => {
+  const COCAINE = "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC";
+  const mirrored = (smiles: string) => smiles.replace(/@@|@/g, (m) => (m === "@" ? "@@" : "@"));
+  /** What each of the two bridgeheads is marked on. */
+  const marksAt = (out: Layout2D, heads: readonly number[]) => heads.map((c) => out.wedges.filter((w) => w.from === c).map((w) => [w.to, w.stereo]));
+  const onBridge: [string, string, number, [number, number]][] = [
+    ["cocaine", COCAINE, 1, [2, 5]],
+    ["cocaine's mirror image", mirrored(COCAINE), 1, [2, 5]],
+    ["tropine", "CN1[C@@H]2CC[C@H]1C[C@@H](C2)O", 1, [2, 5]],
+    ["hyoscyamine", "CN1[C@@H]2CC[C@H]1C[C@@H](C2)OC(=O)[C@H](CO)c1ccccc1", 1, [2, 5]],
+    ["nortropine, an NH the bridge", "N1[C@@H]2CC[C@H]1C[C@@H](C2)O", 0, [1, 4]],
+    ["8-oxabicyclo[3.2.1]octan-3-ol", "O[C@@H]1C[C@H]2CC[C@@H](C1)O2", 8, [3, 6]],
+  ];
+  for (const [name, smiles, bridge, heads] of onBridge)
+    it(`${name}: both on the bridge, no H drawn at either, every centre read from its marks alone`, () => {
+      const { input, out } = flat(smiles);
+      const [p, q] = marksAt(out, heads);
+      expect(p).toHaveLength(1);
+      expect(p).toEqual(q);
+      expect(p[0][0]).toBe(bridge);
+      expect(out.hydrogens.filter((h) => heads.includes(h.on))).toEqual([]);
+      expect(misreadCentres(input, marksAlone(out))).toEqual([]);
+      expect(misreadCentres(input, out)).toEqual([]);
+      for (const seed of SHUFFLE_SEEDS.slice(0, 3)) {
+        const other: LayoutInput = shuffled(input, seed);
+        expect(asSeen(other, layout2D({ ...other, ringsFlat: true }))).toEqual(asSeen(input, out));
+      }
+    }, 120000);
+
+  it("as they were where both are out of the rings, one is on a group, or the bridge is a carbon: scopolamine, 1-methyltropine, 1-methyl-7-oxanorbornene, camphor, fenchone, norborneol", () => {
+    const scopolamine = flat("CN1[C@@H]2CC(C[C@H]1[C@H]3[C@@H]2O3)OC(=O)[C@H](CO)C4=CC=CC=C4").out;
+    expect(marksAt(scopolamine, [2, 6])).toEqual([[[-1, "up"]], [[-1, "up"]]]);
+    const methyltropine = flat("CN1[C@]2(C)CC[C@H]1C[C@@H](C2)O").out;
+    expect(marksAt(methyltropine, [2, 6])).toEqual([[[3, "up"]], [[-1, "up"]]]);
+    const oxanorbornene = flat("C[C@@]12CC[C@@H](O1)C=C2").out;
+    expect(marksAt(oxanorbornene, [1, 4])).toEqual([[[0, "up"]], [[5, "up"]]]);
+    const camphor = flat("CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2").out;
+    expect(marksAt(camphor, [3, 6])).toEqual([[[-1, "up"]], [[7, "up"]]]);
+    const fenchone = flat("CC1(C)[C@@H]2CC[C@@](C)(C2)C1=O").out;
+    expect(marksAt(fenchone, [3, 6])).toEqual([[[8, "up"]], [[7, "up"]]]);
+    // (its CH2 has no letter for the wide ends of two wedges to come to)
+    const norborneol = flat("O[C@@H]1C[C@@H]2CC[C@H]1C2").out;
+    expect(marksAt(norborneol, [3, 6])).toEqual([[[7, "up"]], [[-1, "up"]]]);
+  }, 60000);
+
+  it("cocaine unasked, drawn in space: no wedge and no H at any centre of its cage", () => {
+    const out = layout2D(fromSmiles(COCAINE));
+    expect(out.wedges).toEqual([]);
+    expect(out.hydrogens).toEqual([]);
+  }, 60000);
+});
+
 describe("a group's bond over a ring bond, one of the two drawn broken there, is no fault", () => {
   const broken: [string, string][] = [
     // (by the depth of the four atoms, the chain's worked out from its N's)
