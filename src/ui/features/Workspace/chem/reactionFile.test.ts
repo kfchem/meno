@@ -229,6 +229,7 @@ describe("what stands apart from a drawn reaction's arrow", () => {
     expect(counts(reactionFileText(far))).toEqual(whole);
     expect(notInReaction(far)).toEqual({
       atoms: [1000, 1001],
+      named: "CH5N",
       said: "CH5N stands apart from the arrow and what is beside it, so it was not written. To take it in, draw a plus sign between it and the structure beside it, or move it nearer.",
     });
     expect(reactionForSmiles(far)).toEqual(reactionForSmiles(drawn));

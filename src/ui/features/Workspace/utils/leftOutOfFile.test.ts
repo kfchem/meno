@@ -56,7 +56,7 @@ describe("what a kind of file has no room for of what is chosen", () => {
     const far = page(12);
     let asked = 0;
     const said = () => apartFromArrowSaid(far, () => (asked++, far));
-    expect(said()).toEqual(["CH5N stands apart from the arrow and what is beside it, so it is not written. To take it in, draw a plus sign between it and the structure beside it, or move it nearer."]);
+    expect(said()).toEqual([{ named: "CH5N", then: " stands apart from the arrow and what is beside it, so it is not written. To take it in, draw a plus sign between it and the structure beside it, or move it nearer." }]);
     // (worked out once for each part chosen)
     expect([said(), asked]).toEqual([said(), 1]);
     const alone = { ...far, atoms: far.atoms.slice(0, 4), bonds: far.bonds.slice(0, 2) } as Drawn;
