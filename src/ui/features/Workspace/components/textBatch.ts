@@ -36,13 +36,40 @@ const SRGB_COLOUR =
   "vec3 c = mod(floor(vec3(v / 65536.0, v / 256.0, v)), 256.0) / 255.0; return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));";
 
 /**
+ * A batch's members, said to be as many as its letters were packed with where some have been let go of since. troika keeps each member's
+ * place, colour and strength in a sheet with room for as many as there are, and reads it by the numbers the letters were packed with: a
+ * sheet made smaller before they are packed again gave the letters of those let go of another label's place - two structures gone at
+ * once, their F and H stood on the O's of the one that stayed, for a frame.
+ */
+class PackedMembers extends Map<Text, unknown> {
+  private packed = 0;
+  /** Its letters packed: as many as there are now. */
+  pack(): void {
+    this.packed = super.size;
+  }
+  override get size(): number {
+    return Math.max(super.size, this.packed);
+  }
+}
+
+/**
  * troika's batch with its members' colours unpacked as the page's colours
  * are. Meno's colours are sRGB, and the page's output is made sRGB from
  * linear, so its line that unpacks a member's colour is replaced
  * (`PACKED_COLOUR` -> `SRGB_COLOUR`): what is drawn is the colour asked
  * for, to the byte, as a text drawn alone draws it.
+ *
+ * And with room kept for every member its letters were packed with
+ * (`PackedMembers`), until they are packed without those let go of.
  */
 class PageBatch extends BatchedText {
+  constructor() {
+    super();
+    const members = new PackedMembers();
+    this._members = members;
+    this.addEventListener("synccomplete" as never, () => members.pack());
+  }
+
   createDerivedMaterial(base: THREE.Material): THREE.Material {
     const inner = super.createDerivedMaterial(base) as THREE.Material & { setMatrixTexture: (t: THREE.DataTexture) => void };
     const outer = createDerivedMaterial(inner, {

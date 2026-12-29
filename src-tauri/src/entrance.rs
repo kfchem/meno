@@ -4349,20 +4349,28 @@ mod tests {
 
         #[test]
         fn listening_again_while_a_program_is_connected_is_not_taken_for_another_meno() {
-            let name = fresh();
-            let (e, _) = entrance(&name, me());
-            code(&e, 1).unwrap();
-            // (a program connected, joined to nothing, as listening stops: its instance - so the pipe - still held)
-            let mut idle = Program::connect(&name);
-            idle.say(json!({"op": "hello", "v": 1}));
-            assert!(soon(|| e.connections() == 1));
-            e.cancel("main", "ws", 1).unwrap();
-            // (listening again: the next instance made as another of Meno's own pipe)
-            let second = code(&e, 2).unwrap();
-            let mut p = Program::connect(&name);
-            p.say(json!({"op": "join", "n": 1, "code": second}));
-            assert!(p.hear().unwrap()["text"].as_str().unwrap().starts_with("Joined with the code"));
-            assert_eq!(e.connections(), 2);
+            for step in [Step::Told, Step::Cancelled, Step::Closed] {
+                let name = fresh();
+                let at = Pipe::at(name.clone(), me());
+                let (gate, held) = at.watched();
+                let e = Entrance::new(Box::new(at), recorder().0, false);
+                code(&e, 1).unwrap();
+                // (a program connected, joined to nothing, as listening stops: its instance - so the pipe - still held)
+                let mut idle = Program::connect(&name);
+                idle.say(json!({"op": "hello", "v": 1}));
+                assert!(soon(|| e.connections() == 1), "{step:?}");
+                gate.hold(step);
+                e.cancel("main", "ws", 1).unwrap();
+                assert!(gate.stands(), "{step:?}");
+                // (listening again, the thread held there: the instance that waited taken up again, or - that closed - the
+                // next made as another of Meno's own pipe; one beside the connected one's either way)
+                let second = code(&e, 2).unwrap();
+                assert_eq!(*held.lock().unwrap(), 2, "{step:?}");
+                let mut p = Program::connect(&name);
+                gate.let_go();
+                assert!(joins(&mut p, &second), "{step:?}");
+                assert_eq!(e.connections(), 2, "{step:?}");
+            }
         }
 
         /// An entrance at a pipe of its own for user `peers`'s connections, its first code given and its listening's thread
@@ -4505,13 +4513,39 @@ mod tests {
                     assert_eq!(*held.lock().unwrap(), 1, "{step:?}");
                     gate.let_go();
                     if let Some(last) = last {
-                        assert!(joins(&mut Program::connect(&name), &last), "{step:?}");
+                        // (its program held till the pipe was looked for: the code is used, so the pipe is there for the
+                        // pair alone, and goes a moment after the program does)
+                        let mut p = Program::connect(&name);
+                        assert!(joins(&mut p, &last), "{step:?}");
                         assert!(!gone(&name), "{step:?}");
-                    } else {
-                        assert!(soon(|| gone(&name) && *held.lock().unwrap() == 0), "{step:?}");
                     }
+                    assert!(soon(|| gone(&name) && *held.lock().unwrap() == 0), "{step:?}");
                 }
             }
+        }
+
+        #[test]
+        fn the_pipe_is_there_while_a_pairs_program_is_and_goes_after_it() {
+            let name = fresh();
+            let at = Pipe::at(name.clone(), me());
+            let (gate, held) = at.watched();
+            let e = Entrance::new(Box::new(at), recorder().0, false);
+            let first = code(&e, 1).unwrap();
+            let mut p = Program::connect(&name);
+            assert!(joins(&mut p, &first));
+            // (the code used, the pair alone keeps Meno listening: one instance connected, one waiting)
+            assert_eq!((gone(&name), *held.lock().unwrap()), (false, 2));
+            // (the program goes: its pair ended, and by that alone the thread told to stop, the instance it waits with still there)
+            gate.hold(Step::Told);
+            drop(p);
+            assert!(gate.stands());
+            assert!(e.rows().is_empty());
+            assert!(!gone(&name));
+            // (that instance closed, and with the connected one's the pipe)
+            gate.hold(Step::Closed);
+            assert!(gate.stands());
+            assert!(soon(|| gone(&name) && *held.lock().unwrap() == 0));
+            gate.let_go();
         }
 
         #[test]

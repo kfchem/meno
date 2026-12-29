@@ -81,8 +81,10 @@ export function resolve(typed: string, where: Where, rings?: Where): Resolved {
  * but for a locant or an n- before it and an s after it. The rest are what a scheme writes of a reagent - THF, dmf, K2CO3 -, words
  * where words are read. Null where the dictionary has none, or a peptide's symbols alone.
  */
-export function wholeByName(typed: string): { label: string; named: boolean } | null {
-  const r = resolve(typed, "molecule").readings.find((x) => x.as === "label");
+export const wholeByName = (typed: string): { label: string; named: boolean } | null => wholeIn(typed, resolve(typed, "molecule"));
+
+function wholeIn(typed: string, { readings }: Resolved): { label: string; named: boolean } | null {
+  const r = readings.find((x) => x.as === "label");
   if (r?.as !== "label") return null;
   const bare = (name: string) => name.normalize("NFKC").trim().toLowerCase().replace(/\u2013/g, "-").replace(/^(?:n|\d+(?:,\d+)*)-/, "").replace(/s$/, "");
   return { label: r.label, named: r.name !== undefined && bare(r.name) === bare(typed) };
@@ -95,14 +97,22 @@ export const compoundBeforeSmiles = (typed: string): boolean => {
 };
 
 /** Whether a text is a peptide's line of residues' symbols - Boc-Ala-OH -, not of one-letter ones: words where words are read, as a reagent's. */
-export const isPeptideLine = (typed: string): boolean => resolve(typed, "molecule").readings.some((r) => r.as === "peptide" && !r.letters);
+export const isPeptideLine = (typed: string): boolean => peptideIn(resolve(typed, "molecule"));
+const peptideIn = ({ readings }: Resolved): boolean => readings.some((r) => r.as === "peptide" && !r.letters);
 
 /**
  * Whether a text is a peptide in one-letter symbols and nothing else - RGD, GGGG, KLVFF -: words where words are read, so that its menu
  * draws it. Not one with a single letter in it that no SMILES has outside brackets (CCQ), a SMILES with a slip in it.
  */
-export const isLetterLine = (typed: string): boolean =>
-  typed.replace(/[BCNOPSFI]/g, "").trim().length > 1 && resolve(typed, "molecule").readings.every((r) => r.as === "peptide" && r.letters) && peptideOfLetters(typed) != null;
+export const isLetterLine = (typed: string): boolean => lettersMore(typed) && lettersIn(typed, resolve(typed, "molecule"));
+const lettersMore = (typed: string): boolean => typed.replace(/[BCNOPSFI]/g, "").trim().length > 1;
+const lettersIn = (typed: string, { readings }: Resolved): boolean => readings.every((r) => r.as === "peptide" && r.letters) && peptideOfLetters(typed) != null;
+
+/** Whether a text is any of these: a molecule the dictionary has (`wholeByName`), a peptide's line, or one in one-letter symbols. Read once for all three, as a long text that is none takes several ms to read. */
+export function isWrittenMolecule(typed: string): boolean {
+  const read = resolve(typed, "molecule");
+  return !!wholeIn(typed, read) || peptideIn(read) || (lettersMore(typed) && lettersIn(typed, read));
+}
 
 /** The smallest ring a number typed draws, and the largest. */
 export const RING_LEAST = 3;
