@@ -31,7 +31,7 @@ import {
   squareXAt,
 } from "./assemble";
 import { cellsOf, type Cells } from "./cells";
-import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
+import { add, angleOf, cross, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, inkBoxes, INTO_ACROSS, INTO_UP, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, SCORE_WEIGHTS, scoreAtLeast, scoreUnder, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox, type LabelSide } from "./names";
 import { LABEL_CLEARANCE, landingOf, LANDS_WITHIN } from "./labelsRead";
@@ -6317,6 +6317,25 @@ const liesLevel = (chains: readonly (readonly (readonly [number, number])[])[], 
   chains.every((bonds) => bonds.every(([a, b]) => Math.abs(pos.get(a)!.y - pos.get(b)!.y) <= LEVEL_RISE * Math.abs(pos.get(a)!.x - pos.get(b)!.x)));
 
 /**
+ * Whether the long chains (`longChains`) lie level at `pos` but for steps at cis double bonds, one at least: each bond off the level is next
+ * to a double bond whose two neighbours in the chain are on one side of it, one bond for each such.
+ */
+function liesInSteps(mol: Molecule, chains: readonly (readonly (readonly [number, number])[])[], pos: Grown): boolean {
+  const bonds = chains.flat();
+  const besideOf = (a: number, b: number) => bonds.filter(([u, v]) => (u === a || v === a) && u !== b && v !== b);
+  const stepsAt = bonds.flatMap(([a, b]) => {
+    if (orderOf(mol, a, b) !== 2) return [];
+    const beside = [besideOf(a, b), besideOf(b, a)];
+    const [p, q] = beside.map(([bond], k) => bond?.find((v) => v !== (k ? b : a)));
+    if (p == null || q == null) return [];
+    const [at, along] = [pos.get(a)!, sub(pos.get(b)!, pos.get(a)!)];
+    return cross(along, sub(pos.get(p)!, at)) * cross(along, sub(pos.get(q)!, at)) > 0 ? [beside.flat()] : [];
+  });
+  const off = bonds.filter((bond) => !liesLevel([[bond]], pos));
+  return off.length > 0 && off.every((bond) => stepsAt.some((beside) => beside.includes(bond))) && stepsAt.every((beside) => beside.filter((bond) => off.includes(bond)).length < 2);
+}
+
+/**
  * Whether the second of two parts alike is drawn as the first one's image already: each heavy atom of the one lies where the image has
  * one of its element of the other. Which bond is the double one is not asked: an acid's =O and its OH lie as the acid's own rule has
  * them, its C=O up at either end of a chain.
@@ -6373,6 +6392,8 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
   // is its own copy turned half round. The chain's lie comes first, a mirror line lying level then no reason to turn the chains upright)
   const chains = longChains(mol, piece);
   if (chains.length && ((mirrored && drawnAsImage(mol, start, parts.atoms, reflect)) || (turned && drawnAsImage(mol, start, parts.atoms, halfTurn)))) return start;
+  // (nor folded at a cis double bond in its middle, or given a second bend to answer one beyond it: a step there, as oleic acid's is)
+  if (chains.length && liesInSteps(mol, chains, start)) return start;
   const bonds = [...mol.bondIndex.keys()].map((k) => k.split(",").map(Number) as [number, number]).filter(([a]) => start.has(a));
   const heavy = piece.filter((a) => mol.el[a] !== "H");
   // (atoms a label is written at - not a plain carbon - kept a bond apart from what the drawing did not have so near)

@@ -1537,7 +1537,23 @@ they hang from.
   chain with double bonds too is left as it was. Nor is it one chain where
   a ceramide's or a glyceride's two lie side by side, or where a chain
   hangs on a ring by its end, as a prostaglandin's. Three chains as long as
-  each other on one carbon (trioctylmethanol) have no main one. A chain of
+  each other on one carbon (trioctylmethanol) have no main one. **Any long
+  chain that is the whole drawing** - eight carbons or more, nothing on it
+  of more than four heavy atoms, no cross in it (`metrics.ts`
+  `loneChainOf`) - is read with its steps taken out as an acid's is: an
+  alkene, oleyl alcohol, its nitrile or its acetate is one step and no
+  other bend, and one whose double bond is in its middle or whose ends are
+  alike - (Z)-9-octadecene, (Z)-9-tricosene - is drawn as any other, never
+  folded there to be its own mirror image or bent a second time to answer
+  the step (`engine.ts` `liesInSteps`). **A triple bond in it** is one long
+  bond of the zigzag, 30 degrees off the level, the chain level again past
+  it (`assemble.ts` `zigzagsPast`): 9-octadecyne, a diyne, an allene's
+  middle too. Laid level itself it made a V of the chain. With fewer than
+  three carbons on a side, or a four-bonded atom beside it (a silylated
+  alkyne, an alkynediol), it stays level. **A carbon with two ends on it**
+  carries a chain of eight carbons or more on in its zigzag, its two ends
+  60 degrees apart on the wider side (`mainChain.ts` `endsOnChain`), as the
+  same carbon is drawn where its configuration is given. A chain of
   two halves alike lies level too, its own copy turned half round about its
   middle bond (*Symmetry made plain*, above): squalane, hexadecane, a long
   diacid. A triple bond runs straight, and so
@@ -1555,7 +1571,9 @@ they hang from.
   Z the bent drawing shows, and a sulfine's C=S=O; so is an N with no
   charge between two double bonds (an azide drawn without its charges).
 - **At an atom in no ring**: its bonds evenly spread - three at 120 degrees,
-  four at 90. A tert-butyl is drawn as it always is: its three methyls
+  four at 90, but for a carbon with two ends on it that a long chain runs
+  through (*Chains*, above): 120 between the chain's two, 60 between the
+  ends, 90 beside (GR-4.1.3). A tert-butyl is drawn as it always is: its three methyls
   fanned 60 degrees apart about the line of the bond into it, 120 from
   that bond - and so is any such trident, a carbon, silicon or nitrogen
   with three like ends and a fourth bond to an atom that goes on - a

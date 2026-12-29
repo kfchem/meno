@@ -17,7 +17,7 @@ import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import type { Tetrahedral } from "./stereo";
 import { levelStretchOf } from "./assemble";
-import { hungFrom, mainChains, chainAtBranches } from "./mainChain";
+import { chainAtBranches, endsOnChain, hungFrom, mainChains } from "./mainChain";
 import { ringsAlike, smallestRings, type Edge } from "./rings";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { drawnRegular, type RingDouble } from "./macrocycle";
@@ -1098,6 +1098,8 @@ type Structure = {
 type OpenParts = {
   /** The P and S drawn as a cross, square to the page. */
   isCross: boolean[];
+  /** The atoms of four single bonds a long chain runs through, two ends on each (./mainChain `endsOnChain`). */
+  onChain: boolean[];
   /** A trident's three like ends, at its middle atom; null at any other. */
   ends: (number[] | null)[];
   /** The ends in no ring: atoms with one bond. */
@@ -1106,8 +1108,8 @@ type OpenParts = {
   runs: number[][];
   /** Those branch points, each with its two atoms along the chain. */
   passed: ReadonlyMap<number, readonly [number, number]>;
-  /** A fatty acid's chain, where it is the whole drawing (`acidChainOf`). */
-  acidChain: AcidChain | null;
+  /** The chain the drawing is, where there is one (`loneChainOf`). */
+  loneChain: LoneChain | null;
   /**
    * The strands: the open parts of the structure, split where they branch and where they meet a ring, and the ends one is carried
    * on into before its first atom and after its last, as good as each other (`before`, `after`; none where it is not carried on).
@@ -1560,6 +1562,9 @@ function openPartsOf(g: Geometry, s: Pick<Structure, "rings" | "neighbours" | "i
   // (not one that is a stereocentre: drawn as its configuration is best shown, below)
   const isCross = at((a) => (g.elements?.[a] === "P" || g.elements?.[a] === "S") && neighbours[a].length === 4 && !inRing.has(a) && !g.tetra?.[a]);
 
+  // An atom of four single bonds that a long chain runs through with two ends on it (./mainChain `endsOnChain`)
+  const onChain = at((a) => !!g.elements && neighbours[a].every((b) => orderAt(a, b) === 1) && endsOnChain({ neighbours, carbon: (b) => g.elements![b] === "C", inRing, heavy: (b) => g.elements![b] !== "H", straight: (b) => neighbours[b].some((c) => orderAt(b, c) === 3) }, a) != null);
+
   // A trident's middle atom - a tert-butyl's, a trimethylsilyl's, a
   // trimethylammonium's, a CF3's or a CCl3's (assemble.ts `tridentEnds`):
   // three of its four bonds to like ends, drawn fanned 60° apart about the
@@ -1655,7 +1660,7 @@ function openPartsOf(g: Geometry, s: Pick<Structure, "rings" | "neighbours" | "i
   }
 
   const reading: Reading = { headed: [], ways: [], lastCarbonyls: [], amines: [], acids: [], crossed: [], chainCarbonyls: [], tails: [] };
-  const parts = { isCross, ends: at(tridentEnds), leaf, runs, passed, acidChain: acidChainOf(g, neighbours, mains), paths, reading, faced };
+  const parts = { isCross, onChain, ends: at(tridentEnds), leaf, runs, passed, loneChain: loneChainOf(g, neighbours, mains, onChain), paths, reading, faced };
   const el = g.elements;
   if (!el) return parts;
   const oxosOn = at((a) => neighbours[a].filter((b) => el[b] === "O" && orderAt(a, b) === 2));
@@ -1847,7 +1852,7 @@ function measured(g: Geometry, under: number, reads: (cells: Cells) => Geometry[
   // chelate's ring, which is drawn regular; not in a ring through two
   // metals, their bridges', drawn with a metal's bonds - section 7)
   const s = structureOf(g);
-  const { inRing, neighbours, orderOf, shapedRings, inSmall, macrocycles, ringBonds, isCross, ends, angleAt, ringLost } = s;
+  const { inRing, neighbours, orderOf, shapedRings, inSmall, macrocycles, ringBonds, isCross, onChain, ends, angleAt, ringLost } = s;
   const lengths = s.lengthsAt(x, y);
   const L = median(lengths);
   const at: Placed = {
@@ -1905,8 +1910,8 @@ function measured(g: Geometry, under: number, reads: (cells: Cells) => Geometry[
         const beside = i === e || (i + 1) % gaps.length === e;
         terms.push(Math.abs(deg(gap - (beside ? (2 * Math.PI) / 3 : Math.PI / 3))) / gaps.length);
       });
-    } else if (nb.length === 4 && g.tetra?.[a] && !isCross[a]) {
-      // a stereocentre's four bonds as its configuration is best shown
+    } else if (nb.length === 4 && (g.tetra?.[a] || onChain[a]) && !isCross[a]) {
+      // a stereocentre's four bonds as its configuration is best shown, and those of an atom a long chain runs through
       // (Brecher 2006, ST-1.1.1; assemble.ts `isFourCentre`): two in the
       // page a third of a turn apart, the two wedged a sixth apart opposite
       // them, a quarter between - read round from whichever gap fits best;
@@ -2572,12 +2577,21 @@ function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSpla
     }
     return parts.length ? parts : [s];
   });
-  // (a part of a fatty acid's chain beside a double bond that steps it is read without the bond next to that, which may be the one that
-  // makes the step; but one that runs on through the acid's carbon into its O is read whole)
-  const alone = acidAlone(g, s);
-  const stepping = new Set(alone?.steps.flatMap((i) => [alone.chain[i], alone.chain[i + 1]]));
-  for (const whole of ownChains) {
-    if (whole.length < 4) continue;
+  // (a part of a drawing's one chain beside a double bond that steps it is read without the bond next to that, which may be the one that
+  // makes the step; but one that runs on through an acid's carbon into its O is read whole. A straight run parts the chain too)
+  const alone = chainAlone(g, s);
+  const stepping = new Set(alone?.steps.flatMap(([i, to]) => alone.chain.slice(i, to + 1)));
+  const straight = new Set(alone?.steps.flatMap(([i, to]) => (orderAt(alone.chain[i], alone.chain[i + 1]) === 3 ? alone.chain.slice(i, to + 1) : [])));
+  const apart = (chain: readonly number[]) => {
+    const parts: number[][] = [[]];
+    for (const a of chain) {
+      if (!straight.has(a)) parts[parts.length - 1].push(a);
+      else if (parts[parts.length - 1].length) parts.push([]);
+    }
+    return parts;
+  };
+  for (const whole of straight.size ? ownChains.flatMap(apart) : ownChains) {
+    if (whole.length < (straight.size ? 3 : 4)) continue;
     const s = stepping.size && !whole.slice(1, -1).includes(alone!.chain[0]) ? whole.filter((a) => !stepping.has(a)) : whole;
     const k = s.length - 1;
     if (k < 2) continue;
@@ -2601,63 +2615,91 @@ function chainsLaid({ g, s, L, cx, cy }: Placed): { chainFold: number; chainSpla
   return { chainFold, chainSplay, chainTilt, strands };
 }
 
-/** A fatty acid's chain from its acyl carbon, and what hangs from each atom of it past that carbon. */
-type AcidChain = { chain: readonly number[]; hung: readonly (readonly number[])[] };
+/** A fatty acid's chain from its acyl carbon, or another long chain that is the whole drawing, and what hangs from each atom of it past its first. */
+type LoneChain = { chain: readonly number[]; hung: readonly (readonly number[])[] };
+
+/** How many carbons a chain with no acid's end is long from, and how many heavy atoms a group on one has at most (an acetate's four). */
+const LONE_CHAIN = 8;
+const LONE_GROUP = 4;
 
 /**
- * A fatty acid's chain, where the chain is the whole drawing but for the O's or the N on its acyl carbon, a methyl ester's methyl, and
- * what hangs from it (ricinoleic acid's OH). Null for any other drawing, a lipid's with more to it too: its long axis is not the
- * chain's.
+ * The chain a drawing is, the whole of it but for what hangs from it: a fatty acid's from its acyl carbon, with the O's or the N there, a
+ * methyl ester's methyl (ricinoleic acid, its OH on it); or a long one (`LONE_CHAIN`) with no acid's end and small groups alone on it
+ * (`LONE_GROUP`), from either end - an alkene's, an alkyne's, a long alcohol's, its acetate's - and no cross in it. Null for any other
+ * drawing, a lipid's with more to it too: its long axis is not the chain's.
  */
-function acidChainOf(g: Geometry, neighbours: readonly (readonly number[])[], mains: readonly (readonly number[])[]): AcidChain | null {
+function loneChainOf(g: Geometry, neighbours: readonly (readonly number[])[], mains: readonly (readonly number[])[], onChain: readonly boolean[]): LoneChain | null {
   const acyls = acylsOfGeometry(g);
   const headed = mains.flatMap((main) => [main, [...main].reverse()]).filter((chain) => chain.length >= 4 && acyls.has(chain[0]));
+  const heavy = (atoms: readonly number[]) => atoms.reduce((k, a) => (g.elements![a] === "H" ? k : k + 1), 0);
+  const hungOf = (chain: readonly number[], a: number) => {
+    const on = new Set(chain);
+    return neighbours[a].filter((b) => !on.has(b)).map((b) => hungFrom(neighbours, on, b));
+  };
+  const long = mains.filter((main) => main.length >= LONE_CHAIN);
+  if (!headed.length && long.length === 1) {
+    const [chain] = long;
+    const groups = chain.map((a) => hungOf(chain, a));
+    const whole = heavy(g.x.map((_, a) => a)) === chain.length + heavy(groups.flat(2)) && chain.every((a) => neighbours[a].length < 4 || onChain[a]);
+    return whole && groups.flat().every((group) => heavy(group) <= LONE_GROUP) ? { chain, hung: groups.map((of) => of.flat()) } : null;
+  }
   if (headed.length !== 1) return null;
   const [chain] = headed;
-  const on = new Set(chain);
-  const hung = chain.map((a, i) => (i ? neighbours[a].filter((b) => !on.has(b)).flatMap((b) => hungFrom(neighbours, on, b)) : []));
-  const heavy = (atoms: readonly number[]) => atoms.reduce((k, a) => (g.elements![a] === "H" ? k : k + 1), 0);
+  const hung = chain.map((a, i) => (i ? hungOf(chain, a).flat() : []));
   return heavy(g.x.map((_, a) => a)) > chain.length + heavy([...new Set(hung.flat())]) + 3 ? null : { chain, hung };
 }
 
 /**
- * A fatty acid's chain (`AcidChain`) and its steps: the place in it of each double bond that steps it - its neighbours in the chain on
- * one side of it. Null for any other drawing, and for a chain of three steps or more, which is folded back on itself.
+ * The chain a drawing is (`LoneChain`) and its steps, each by the places in it of its first and its last atom: a double bond with its
+ * neighbours in the chain on one side of it, and a straight run - a triple bond, two of them on end - which carries a
+ * zigzag's line over by its own length. Null for any other drawing, and for a chain of three such double bonds or more, which is folded
+ * back on itself.
  */
-function acidAlone(g: Geometry, s: Structure): (AcidChain & { steps: number[] }) | null {
-  if (!s.acidChain) return null;
-  const { chain } = s.acidChain;
+function chainAlone(g: Geometry, s: Structure): (LoneChain & { steps: [number, number][] }) | null {
+  if (!s.loneChain) return null;
+  const { chain } = s.loneChain;
   const n = g.x.length;
-  const isDouble = (a: number, b: number) => s.orderOf.get(a < b ? a * n + b : b * n + a) === 2;
-  const steps = chain.flatMap((a, i) => {
-    if (i < 1 || i + 2 >= chain.length || !isDouble(a, chain[i + 1])) return [];
-    const [p, b, q] = [chain[i - 1], chain[i + 1], chain[i + 2]];
+  const orderAt = (a: number, b: number) => s.orderOf.get(a < b ? a * n + b : b * n + a);
+  const triple = (i: number) => orderAt(chain[i], chain[i + 1]) === 3;
+  const steps: [number, number][] = [];
+  let bent = 0;
+  for (let i = 1; i + 2 < chain.length; i++) {
+    if (triple(i)) {
+      let to = i + 1;
+      while (to + 3 < chain.length && triple(to + 1)) to += 2;
+      steps.push([i, to]);
+      i = to;
+      continue;
+    }
+    if (orderAt(chain[i], chain[i + 1]) !== 2) continue;
+    const [p, a, b, q] = [chain[i - 1], chain[i], chain[i + 1], chain[i + 2]];
     const side = (v: number) => (g.x[b] - g.x[a]) * (g.y[v] - g.y[a]) - (g.y[b] - g.y[a]) * (g.x[v] - g.x[a]);
-    return side(p) * side(q) > 0 ? [i] : [];
-  });
-  return steps.length > 2 ? null : { ...s.acidChain, steps };
+    if (side(p) * side(q) <= 0) continue;
+    steps.push([i, i + 1]);
+    bent++;
+  }
+  return bent > 2 ? null : { ...s.loneChain, steps };
 }
 
 /**
- * The atoms' places with a fatty acid's chain (`acidAlone`) set straight at its cis double bonds: what lies past one, seen from the acyl
- * carbon, moved square to the part before it onto that part's line. A part's line runs through the middles of its bonds, but for the one
- * next to the double bond, which may be the one that steps. A step with a part of under three bonds beside it is left as drawn (as
- * `chainsLaid` leaves such a part out of a chain's axis): two double bonds with one carbon between them step out and back. Null where
- * nothing steps.
+ * The atoms' places with a drawing's one chain (`chainAlone`) set straight at its steps: what lies past one, seen from the acyl carbon,
+ * moved square to the part before it onto that part's line. A part's line runs through the middles of its bonds, but for the one next to
+ * the double bond, which may be the one that steps. A step with a part of under three bonds beside it is left as drawn (as `chainsLaid`
+ * leaves such a part out of a chain's axis): two double bonds with one carbon between them step out and back. Null where nothing steps.
  */
 function withoutSteps(g: Geometry, s: Structure): { x: number[]; y: number[] } | null {
-  const alone = acidAlone(g, s);
+  const alone = chainAlone(g, s);
   if (!alone) return null;
   const { chain, hung, steps } = alone;
   let out: { x: number[]; y: number[] } | null = null;
   let from = 0;
-  for (const [k, i] of steps.entries()) {
+  for (const [k, [i, to]] of steps.entries()) {
     const start = from;
-    from = i + 1;
-    if (i - start < 3 || (steps[k + 1] ?? chain.length - 1) - from < 3) continue;
+    from = to;
+    if (i - start < 3 || (steps[k + 1]?.[0] ?? chain.length - 1) - from < 3) continue;
     const { x, y } = out ?? g;
     const mid = (j: number) => ({ x: (x[chain[j]] + x[chain[j + 1]]) / 2, y: (y[chain[j]] + y[chain[j + 1]]) / 2 });
-    const [m0, m1, m2] = [mid(start), mid(i - 2), mid(i + 2)];
+    const [m0, m1, m2] = [mid(start), mid(i - 2), mid(to + 1)];
     const [ux, uy] = [m1.x - m0.x, m1.y - m0.y];
     const long = ux * ux + uy * uy;
     if (!long) continue;
