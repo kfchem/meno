@@ -156,6 +156,50 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await rest(500);
   const touched = await pressed("last", byFinger);
   held(`a finger's drag that begins on a molecule turns it, and the view stays (moved ${touched.moved.toFixed(1)} px)`, touched.turned && touched.moved < 4);
+
+  // Turning by itself, where its author asks
+  await away();
+  await page.evaluate(`(() => {
+    document.activeElement.blur();
+    const ask = window.requestAnimationFrame;
+    window.asked = 0;
+    window.requestAnimationFrame = (f) => (window.asked++, ask(f));
+    for (const el of document.querySelectorAll("#more > *")) el.setAttribute("turning", "on");
+  })()`);
+  /** Whether it is seen to turn, half a second on. */
+  const turns = async (id: string) => {
+    const one = await ofMolecule(id);
+    await rest(500);
+    const two = await ofMolecule(id);
+    return Math.abs(one.sum - two.sum) > 0.001 * one.sum;
+  };
+  await reach("last");
+  held("with turning, one touched before stays as it is", !(await turns("last")));
+  await page.evaluate(`(() => { const el = document.getElementById("last"); el.replaceWith(el.cloneNode()); })()`);
+  await away();
+  await until("the one put in anew", () => has("last", `!!root.querySelector(".page.shown")`));
+  await rest(500);
+  held("one not touched turns by itself, the others as they were left", (await turns("last")) && !(await turns("edited")) && !(await turns("looked")));
+  await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  held("not where the visitor asks for less motion", !(await turns("last")));
+  await page.send("Emulation.setEmulatedMedia", { features: [] });
+  held("and on again where they do not", await turns("last"));
+  await page.evaluate("scrollTo(0, 3000)");
+  await rest(300);
+  const asked = await page.evaluate<number>(`(async () => { const from = window.asked; await new Promise((go) => setTimeout(go, 700)); return window.asked - from; })()`);
+  await page.evaluate("scrollTo(0, 0)");
+  await rest(300);
+  held(`out of sight it asks nothing of the browser (${asked} frames in 0.7 s), and seen again it goes on`, asked === 0 && (await turns("last")));
+  await reach("last");
+  held("pointed at, it turns still", await turns("last"));
+  const on = await boxOf("last");
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, { x: on.x + 60, y: on.y + 8 }, { button: "left", clickCount: 1 });
+  await rest(300);
+  const stopped = !(await turns("last"));
+  await page.evaluate("document.activeElement.blur()");
+  await reach("looked");
+  await reach("last");
+  held("a press in it stops it, for good: left and come back to, it stands", stopped && !(await turns("last")));
   await away();
   await page.evaluate(`(() => { document.activeElement.blur(); scrollTo(0, 0); document.getElementById("more").style.cssText = ""; })()`);
 }

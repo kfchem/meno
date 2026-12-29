@@ -44,6 +44,7 @@ import Workspace from "../../ui/features/Workspace/Workspace";
 import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
 import { panelOpen } from "../../ui/features/Workspace/usePanelEscape";
 import { PAGE_ITSELF, pageHasKeys } from "../../ui/features/Workspace/utils/spaceTwice";
+import { turnedByItself } from "../../ui/features/Workspace/utils/turnedByItself";
 import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { pictureOf } from "./picture";
@@ -324,6 +325,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     const made = pictureOf(now(), style2d(), zoom);
     return partPictured(made.svg) && made;
   };
+  const turned = turnedByItself(root.host as HTMLElement, "turning", store);
   let whole = () => {};
   const wholeDrawn = () => whole();
   const draw = (on: boolean, seenBeside = false) =>
@@ -358,12 +360,16 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       if (!place.hasAttribute(STILL_KEPT) && !more())
         seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
       return new Promise((go) => {
-        whole = go;
+        whole = () => {
+          turned.front(true);
+          go();
+        };
         draw(true);
       });
     },
     rest(zoom, stays) {
       whole = () => {};
+      turned.front(false);
       place.toggleAttribute(STILL_KEPT, stays);
       const made = picture(zoom);
       const from = seenFrom(store);
@@ -383,6 +389,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       };
     },
     gone() {
+      turned.gone();
       unheard();
       unkeyed();
       react.unmount();

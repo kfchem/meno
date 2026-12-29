@@ -412,7 +412,16 @@ a visitor moves, zooms, selects and copies on it, and what was given stays as it
 - **The last frame stays.** One page is drawn at a time. The one left keeps its last
   frame on its own canvas for as long as it is not in front (`pageRenderer.ts`
   `STILL_KEPT`; in the app a tab left keeps it for a moment), so the visitor's zoom and
-  selection stay as they were, to the pixel. No picture is written anew.
+  selection stay as they were, to the pixel. No picture is written anew. Such a page still
+  draws what changes on it (`Workspace` `seenBeside`), on the one renderer, which the page
+  in front has again before the screen is drawn: a light or a mark on its way as the page
+  was left comes to its end, and an element made another size shows the page at that size.
+  Till that is drawn the frame stands about the middle, as large as it was, never stretched.
+- **Within its corners.** The page is cut to the rounding a site's `border-radius` gives the
+  element, inside its border. Menus and tips lie in a layer of their own and stand out of it.
+- **One press, one thing.** A drag moves the view wherever it begins, but on a molecule in
+  3D it turns that. Which it is, is told by what the press is on (`Molecules3D`, `pressed3d`),
+  not by what was last found under the pointer: a finger comes with no move before it.
 - **Any size.** An element looked at is as large as its picture, or as the site says;
   only one that is edited asks for room to draw in.
 - **Copy** with nothing selected copies the whole, wherever the pointer is.
@@ -439,6 +448,11 @@ set and typed. What needs saying of the file is said by the app's own notices.
   without being reached into, one after the other on the page's one renderer, and keeps
   the last frame. None takes its turn while a visitor is at another. With an `<img>` it
   waits for the visitor.
+- **Turning.** With `turning="on"` the molecules turn by themselves, each once round in 20
+  seconds, about the upright through its middle, while their page is the one in front - the
+  others stand at their last frame - and in sight. The visitor's first press, key or wheel in
+  the element ends it for good; pointing at it does not. Where the visitor asks for less
+  motion (`prefers-reduced-motion`) nothing turns. Nothing written is no turning.
 - **What it gives.** `get("sdf")` gives each molecule as a record, as Export does; a
   molecule in 3D has no SMILES, molfile or picture there, and says so. Its form is sent
   nothing of one only looked at. `ready` is settled once the file is had: it is read on

@@ -50,6 +50,10 @@ Of two side by side the keys, the wheel and a finger are the site's till one is
 pressed, tapped or entered, then that one's alone, and the site's again by Escape
 or a press elsewhere; and the menus there are read for what the page has not.
 Nothing is kept in the browser's storage of any of it.
+Then (`asItIsLeft.ts`) a grey molecule is left and come back to: the frame kept has no
+colour of a light or a mark, is as large as it was in an element of another size and lies
+within the corners given; a press that comes with the pointer, or a finger's, turns the
+molecule or moves the view, never both; and `turning` begins and ends as it should.
 On a page with a form, elements are its fields: what is sent, before and after a bond
 is drawn, reset, disabled by their fieldset, filled in again as the page is gone back
 to, and sent to the site.
