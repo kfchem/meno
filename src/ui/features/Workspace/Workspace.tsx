@@ -375,7 +375,7 @@ import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD } from
 import { atomLabelOffered } from "./chem/wordsAsLabel";
 import { drawWordsOffered } from "./utils/drawWords";
 import { putAndShown } from "./utils/arrivalView";
-import { putFound } from "./utils/putRows";
+import { putFound, putWords } from "./utils/putRows";
 import { putIcon } from "./utils/quickAddPut";
 import { conversationRooms, drawnFoot, freeOutside, freeRoomFor, pageBoxes, roomByItself, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
@@ -1374,14 +1374,15 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), given.has("files") ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }) : undefined, !given.has("molecules") ? undefined : (structures, at) =>
+  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), given.has("files") ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }) : undefined, !given.has("molecules") ? undefined : (structures, at, unpointed) =>
     setCoords({
       structures,
       at,
       source: "Pasted text",
       named: "Pasted structures",
       asText: () => {
-        void readClipboard(["text"]).then((t) => t?.text && store.getState().addCaption(t.text.trim(), at.x, at.y));
+        // (as words pasted go: with the pointer off the drawing, over nothing there)
+        void readClipboard(["text"]).then((t) => t?.text && (unpointed ? putWords(store, { text: t.text.trim() }, at, true) : store.getState().addCaption(t.text.trim(), at.x, at.y)));
       },
     }),
     layingBegun,
@@ -2950,9 +2951,9 @@ function WorkspaceContent({
               setCoords({ structures, at, source: "Pasted text", named: "Pasted structures" });
             }}
             onOutput={(text) => {
-              const { at } = quickAdd;
+              const { at, typed } = quickAdd;
               store.getState().setQuickAdd(null);
-              void putOutput(text, "Pasted text", at);
+              void putOutput(text, "Pasted text", at, !!typed);
             }}
             onChoose={(what) => {
               const { at } = quickAdd;

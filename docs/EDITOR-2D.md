@@ -1366,6 +1366,13 @@ of stands on: files dropped there, a molecule in 3D made of a structure on
 the line, molecules taken apart there. And a file opened, or a paste with the
 pointer off the drawing, keeps clear of every shape, the inside of a box or a
 circle too (`roomByItself`): only the person puts a thing on one or in it.
+So does what is typed in Space's field and goes to the middle of the view,
+where nobody pointed: a structure by its SMILES or its name, wherever the
+pointer is; a group, a ring, a template or words, with the pointer off the
+page (`utils/fieldAim` `unpointed`). With the pointer on it these go to its
+point, over a shape too, and in Quick Add double-clicked open all go where
+that was. An arrow that lies in the middle of the view, the pointer not over
+it, is kept clear of likewise: no step is put in there.
 
 **A ring by its size** (the maintainer). A group is typed by its
 abbreviation; a ring's size has none, so it is typed as a number. In
@@ -3115,16 +3122,16 @@ V, as everywhere, and the same from the menus.
     without its pictures writes over no later one.
 - A paste goes where the pointer is (where the menu was opened, from the
   menu; the middle of the view, if the pointer is off the drawing - or,
-  that being in a conversation's frame, just outside it, and a structure
-  over nothing that stands there: at the nearest free place, as one typed
-  is, `unpointedPaste` - and whatever is pasted so, words, a picture or a
-  file too, on no shape of the page nor in one: utils/freePlace
-  `roomByItself`, `offShapes`), comes
+  that being in a conversation's frame, just outside it - and over nothing
+  that stands there, a shape among it: whatever is pasted so, a structure,
+  words, a table, a picture or a file, goes to the nearest free place, as
+  one typed there does: utils/freePlace `roomByItself`), comes
   in selected so it can be dragged straight on, and is one undo step.
   Pasted again where the last one was asked for - the pointer not moved,
   the view as it was - it lands a step down and to the right of the last,
   so that a copy pasted twice is seen (the maintainer, 2026-10-12:
-  `pastePlace`). What
+  `pastePlace`); words, a table and a picture pasted again with the pointer
+  off the drawing go clear of the last too. What
   is dropped onto the drawing - a structure's file, or a structure dragged
   out of Word or PowerPoint - comes in the same way where it is dropped, as
   does a SMILES added beside what is drawn.
