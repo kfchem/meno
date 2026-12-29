@@ -301,8 +301,11 @@ Nothing in the app makes such a host; an element that edits does
 show structures: a custom element, its name held in one constant
 (`WORKSPACE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
 (`src`), a text written into it (`<script type="text/plain">`) or a picture made
-beforehand by `renderStructure`, which it keeps as it is. By default it shows and
-does not edit (`edit`: *A structure edited in any page*, below).
+beforehand by `renderStructure`, which it keeps as it is. What it shows first is a
+picture; a visitor who reaches into it is on the app's own page, to look, or with
+`edit="on"` to edit (*A structure looked at in any page*, below). `parts="picture"`
+leaves it the picture alone, copied and nothing else, and nothing more is fetched:
+for a long list made by a program, or a site that must stay light.
 In a box larger than its drawing, looked at or edited, the drawing stands in the
 middle, no larger than its own size but with `zoom="fit"`.
 
@@ -315,7 +318,7 @@ SMILES, a molfile, an SD file or an RXN file, in the words of Export and Copy as
 SMILES (`Workspace/chem/drawnText.ts`, which both call): a promise, what writes
 it being fetched when it is asked for. What has none of a kind says why.
 
-While it is only looked at, the Copy key copies the whole drawing once the element has
+While it is a picture, the Copy key copies the whole drawing once the element has
 the focus, as a click gives it; nothing is shown. It is what the app's Copy puts on a
 page's clipboard (*A structure edited in any page*), by the same code: the forms and
 their writing (`Workspace/copyForms.ts`), the PNG with Meno's record in it
@@ -395,6 +398,73 @@ to, what was drawn comes back as it lay, but not its undo: the browser is given 
 molfile, or an RXN file of a reaction, to keep, and nothing of an element that was not
 changed.
 
+### A structure looked at in any page
+
+Looking is the app's own page too, with `use="looked at"` (*The parts of the page*):
+a visitor moves, zooms, selects and copies on it, and what was given stays as it is.
+`editor.tsx` mounts it as it does for editing, by the same switch from the picture
+(*A structure edited in any page*, below); what follows is what differs.
+
+- **Fetched on sight.** Once the first element comes near what is seen and the browser
+  is idle, the page's modules are fetched, once for all of the elements, looked at or
+  edited; at once where a visitor reaches into one before that. It is mounted in an
+  element only when that one is first reached into: the pointer over it, the focus, a
+  tap. Where the modules cannot be had the picture stays, and the console says so.
+- **The last frame stays.** One page is drawn at a time. The one left keeps its last
+  frame on its own canvas for as long as it is not in front (`pageRenderer.ts`
+  `STILL_KEPT`; in the app a tab left keeps it for a moment), so the visitor's zoom and
+  selection stay as they were, to the pixel. No picture is written anew. Such a page still
+  draws what changes on it (`Workspace` `seenBeside`), on the one renderer, which the page
+  in front has again before the screen is drawn: a light or a mark on its way as the page
+  was left comes to its end, and an element made another size shows the page at that size.
+  Till that is drawn the frame stands about the middle, as large as it was, never stretched.
+- **Within its corners.** The page is cut to the rounding a site's `border-radius` gives the
+  element, inside its border. Menus and tips lie in a layer of their own and stand out of it.
+- **One press, one thing.** A drag moves the view wherever it begins, but on a molecule in
+  3D it turns that. Which it is, is told by what the press is on (`Molecules3D`, `pressed3d`),
+  not by what was last found under the pointer: a finger comes with no move before it.
+- **Any size.** An element looked at is as large as its picture, or as the site says;
+  only one that is edited asks for room to draw in.
+- **Copy** with nothing selected copies the whole, wherever the pointer is.
+- **What is given is what is given back.** `get`, the form's value and `empty` are of
+  the structure as it was given; no `change` is told. An element disabled by its form
+  is looked at.
+- **No structure, no page.** A picture made beforehand with no structure beside it, and
+  an element with nothing on it, have no page.
+
+### Molecules in 3D in any page
+
+A file of places given by `src` or `value` - XYZ, PDB, a MOL or SD file whose atoms
+spread in depth - and an SD file of several records are shown on the app's page alone:
+`picture.ts` says so of them (`onPage`), and `editor.tsx` opens the file as the app
+opens a tab with one (`processFileContent`, `readEach.ts` `openStructure`), seen whole.
+So a molecule is turned, its frames and a stack gone through by their chip, and its
+distances, angles and torsion angles measured, as in the app; with `edit="on"` they are
+set and typed. What needs saying of the file is said by the app's own notices.
+
+- **Before the page is there** the element shows what its author wrote inside, an
+  `<img>` made beforehand; with none, an empty box of 240 x 180 px at least. Nothing is
+  drawn in place of the molecule.
+- **Shown in turn.** With no `<img>`, each such element that is seen has its page drawn
+  without being reached into, one after the other on the page's one renderer, and keeps
+  the last frame. None takes its turn while a visitor is at another. With an `<img>` it
+  waits for the visitor.
+- **Turning.** With `turning="on"` the molecules turn by themselves, each once round in 20
+  seconds, about the upright through its middle, while in sight: beside the page in front
+  too, each drawn on the one renderer in turn (`STILL_KEPT`). The visitor's first press, key or wheel in
+  the element ends it for good; pointing at it does not. Where the visitor asks for less
+  motion (`prefers-reduced-motion`) nothing turns. Nothing written is no turning.
+- **What it gives.** `get("sdf")` gives each molecule as a record, as Export does; a
+  molecule in 3D has no SMILES, molfile or picture there, and says so. Its form is sent
+  nothing of one only looked at. `ready` is settled once the file is had: it is read on
+  the page, and one that does not read is told by `error` then.
+
+`parts` names the parts of the app's page the element has (*The parts of the page*),
+apart by spaces or commas: `parts="drawing molecules"`. Nothing written is every part a
+browser's page can have. `calculations`, `conversations` and `pdfs` need a program of
+the computer's, and `files` is not here yet: named, they are left out, and the console
+says so once.
+
 ### A structure edited in any page
 
 With `edit="on"` the element's drawing can be changed, on the app's own page; any
@@ -403,14 +473,14 @@ own to say which: no icon, no button.
 `src/web/workspace/editor.tsx` mounts `Workspace` in the element's root, over the
 picture. Nothing the app does is written again for it. `Workspace` takes the
 parts of the app's page it has by one prop, `parts` (*The parts of the page*,
-below); the element's is the drawing alone: no files saved, opened or dropped, no
-column, no conversation, calculation or slide, nothing made in 3D and nothing kept
-for another time - so no menu offers an export, a render, a slide, a step or a
-table there.
+below), from the element's attribute of that name. With `parts="drawing"` it is the
+drawing alone: no column, no slide, nothing made in 3D - so no menu offers a render, a
+slide, a step or a table there. Files saved, opened or dropped, and what is kept for
+another time, are not there with any.
 
-- **Fetched when it is reached into.** The pointer over the element, or the focus
-  coming to it, fetches the editor by the one import of it there is
-  (`tiers.test.ts`). Till it is drawn the picture stays. The least room to draw in
+- **There when it is reached into.** The pointer over the element, or the focus
+  coming to it, mounts the page, which one import fetches (`tiers.test.ts`) - on
+  sight, as above. Till it is drawn the picture stays. The least room to draw in
   is 240 x 180 px, which an element with `edit="on"` takes by itself.
 - **The switch.** The page is seen from where every atom lies where the picture has
   it, at the picture's bond length (`utils/seenFrom.ts`: `seeFrom` sets a page's view
