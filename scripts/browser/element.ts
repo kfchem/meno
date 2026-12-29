@@ -347,7 +347,8 @@ function torsionOf([a, b, c, d]: number[][]): number {
 }
 
 /** What is held of molecules in 3D in an element: each on the app's page, seen by itself with no press, turned, gone through, measured; and with `edit` its values set. */
-async function inSpace(page: Page): Promise<void> {
+/** `beforeEdit`: called before the first of them is edited, and a menu of one that offers more than looking opened. */
+async function inSpace(page: Page, beforeEdit: () => void): Promise<void> {
   await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
   await page.evaluate(`(async () => {
     document.activeElement.blur();
@@ -405,6 +406,7 @@ async function inSpace(page: Page): Promise<void> {
   held(`the torsion angle measured is the one its places give by hand, a right angle (${await words("peroxide")})`, (await words("peroxide")).includes("90.0°"));
   const places = async () => (await page.evaluate<string>(`document.getElementById("peroxide").get("sdf")`)).split("\n").slice(4, 8).map((l) => l.trim().split(/ +/).slice(0, 3).map(Number));
   held("nothing given was changed by it, and no change is told", torsionOf(await places()).toFixed(1) === "90.0" && (await page.evaluate<number>("window.told.length")) === 0);
+  beforeEdit();
   await page.evaluate(`document.getElementById("peroxide").edit = "on"`);
   await mouse("mouseMoved", { x: 2, y: 2 });
   await reach("peroxide");
@@ -1313,9 +1315,8 @@ async function main(): Promise<number> {
         }
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
-        await inSpace(page);
-        // (before a page is edited, and a menu of one opened)
-        const looked = [...asked];
+        let looked: readonly string[] = [];
+        await inSpace(page, () => (looked = [...asked]));
         await asItIsLeft(page, held);
         for (const each of Object.values(alone)) await each();
         await edited(page);

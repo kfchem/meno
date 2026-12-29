@@ -69,7 +69,8 @@ async function fetchedOnce(page: Page, out: string, name: string, built: readonl
 export function readFetched(asked: readonly string[], built: readonly Built[], held: Held): void {
   const reckoned = fetchedFor(PAGES["a structure read out of a picture"], built);
   const fetched = asked.filter((a) => a.endsWith(".js")).map((a) => a.replace("/meno/", ""));
-  const ahead = fetchedFor(OFFERED_BY_THE_PAGE, built);
+  // (a way to start the layout's worker is looked for as Clean-up's part is fetched)
+  const ahead = fetchedFor([...OFFERED_BY_THE_PAGE, "editing/layOut", "editing/layoutWorker"], built);
   const more = fetched.filter((file) => !reckoned.includes(file) && !ahead.includes(file));
   held(`a structure read out of a picture fetches its worker, and nothing but the ${reckoned.length} files its size is reckoned from${more.length ? `; more: ${more.join(", ")}` : ""}`, fetched.some((file) => file.startsWith("editing/pictureWorker-")) && !more.length);
 }
