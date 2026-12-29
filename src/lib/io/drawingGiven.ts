@@ -25,6 +25,7 @@ import { relationRead } from "../chem/relation";
 import { isTypefaceName } from "../chem/styleFields";
 import { TABLE_LINES } from "../chem/tableWords";
 import { currentForm, RECORD } from "../fileForms";
+import { curvesTied, type CurvedArrow } from "./curvesTied";
 import { LABEL_SIDES } from "../layout/names";
 import { drawingSettled } from "./drawingSettled";
 
@@ -215,6 +216,11 @@ export const DRAWING_FIELDS = {
       orbital: relation("orbital", 0, 1, object({ form: oneOf([...ATOM_ORBITALS, ...BOND_ORBITALS]) }, { way: number(-360, 360), size: number(ORBITAL_LEAST, ORBITAL_MOST), swapped: mark, other: colour })),
     },
   },
+  /** As the file draws them, a look alone: tied to the drawing by Meno (./curvesTied), and never in the record as such. */
+  curvedArrows: object(
+    { id: { is: "id" }, from: object({ x: at, y: at }), to: object({ x: at, y: at }) },
+    { heads: list({ is: "boolean" }, 2, { least: 2, whole: true }), half: mark, through: object({ x: at, y: at }), dash: mark, color: colour },
+  ),
   aromaticRings: { is: "rings", of: mark },
   ringFills: { is: "rings", of: colour },
 } as const satisfies Record<string, Spec>;
@@ -264,6 +270,7 @@ export const DRAWING_RULES: readonly string[] = [
   "A stroke's points are three numbers each: x, y and the pressure, from 0 to 1.",
   "Only an arrow of no kind with one head has branches.",
   "An orbital on an atom is of an atom's form, on a bond of a bond's; on neither, it has a place (at).",
+  "A curved arrow (curvedArrows) says a look: its line's two ends, which of them have a head (heads; unsaid, the one at to), half a head or a whole one, a point its line passes about halfway (through). One whose heads do not read, or are none, is left out. Meno ties its ends to the atoms and bonds under them, or leaves it out and says so.",
   "A ring's atoms are joined in it: each to two others of it at least.",
   "An entry of notCarried whose how is nearly may say which things of the drawing it is of, by their ids (on: a list for each kind, of those in notCarried.on): Meno marks them. An id that is none of the drawing's is let go.",
   "A picture (pictures) is given where the question says Meno takes them (takes), its bytes before the answer, in parts. One that is not as its fields say, or past a limit, is left out alone and counted as damaged.",
@@ -280,7 +287,7 @@ export type Dropped = { things: Partial<Record<ListName, number>>; details: numb
 export type HChosen = { atom: number; or: number[] };
 
 /** The record made of what was given, and what was dropped of it, what Meno drew as the nearest there is, the H it placed itself, and the captions whose x and y are where their words start - or why none of it is taken: it does not read, or it holds more than a drawing may (`most`, in words). */
-export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped; nearly: NotCarried[]; chosen: HChosen[]; starts: number[]; /** Each bond's id in the record, by the one it was given: only where they were numbered anew. */ bondIds?: ReadonlyMap<number, number> } | { problem: "unread" } | { problem: "large"; most: string };
+export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped; nearly: NotCarried[]; /** What is said of its curved arrows: those tied, and those left out (./curvesTied). */ curves: NotCarried[]; chosen: HChosen[]; starts: number[]; /** Each bond's id in the record, by the one it was given: only where they were numbered anew. */ bondIds?: ReadonlyMap<number, number> } | { problem: "unread" } | { problem: "large"; most: string };
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -596,7 +603,7 @@ export function drawingGiven(raw: unknown): DrawingRead {
   if (bonds.length - atoms.length + structuresIn(here.atoms, bonds) > Math.max(DRAWING_LIMITS.rings, (2 * atoms.length) / 3)) return large("two rings for each three atoms");
 
   // what else is drawn: each thing that does not read left out alone
-  const readThings = (name: Exclude<ListName, "atoms" | "bonds" | "aromaticRings" | "ringFills">, held: (x: Json) => number | null): Json[] | null => {
+  const readThings = (name: Exclude<ListName, "atoms" | "bonds" | "aromaticRings" | "ringFills">, held: (x: Json, given: Json) => number | null): Json[] | null => {
     const v = raw[name];
     if (v == null) return [];
     if (!Array.isArray(v)) {
@@ -608,7 +615,7 @@ export function drawingGiven(raw: unknown): DrawingRead {
     const out = v.flatMap((one): Json[] => {
       const was = here.dropped;
       const x = readAlone(DRAWING_FIELDS[name], one, here) as Json | undefined;
-      const n = x && !ids.has(x.id) ? held(x) : null;
+      const n = x && !ids.has(x.id) ? held(x, one as Json) : null;
       if (!x || n === null) {
         here.dropped = was;
         dropped.things[name] = (dropped.things[name] ?? 0) + 1;
@@ -645,7 +652,10 @@ export function drawingGiven(raw: unknown): DrawingRead {
     const free = r.kind === "orbital" && !(r.ends as unknown[]).length;
     return relationRead(r) ? (free ? 0 : without(r, "at")) : null;
   });
-  if (!captions || !arrows || !pluses || !shapes || !inks || !relations) return large(`${said(DRAWING_LIMITS.things)} things of a kind`);
+  // (one whose heads do not read, or are none, is no arrow)
+  const curves = readThings("curvedArrows", (c, given) => (c.heads ? (c.heads as boolean[]).some(Boolean) : given.heads == null) ? 0 : null);
+  delete record.curvedArrows;
+  if (!captions || !arrows || !pluses || !shapes || !inks || !relations || !curves || relations.length + curves.length > DRAWING_LIMITS.things) return large(`${said(DRAWING_LIMITS.things)} things of a kind`);
   for (const name of ["aromaticRings", "ringFills"] as const) {
     const v = raw[name];
     if (v == null) continue;
@@ -673,6 +683,13 @@ export function drawingGiven(raw: unknown): DrawingRead {
     shapes.reduce((n, s) => n + 2 * far(s.x0, s.y0, s.x1, s.y1), 0);
   if (lines > DRAWING_LIMITS.lines) return large(`${said(DRAWING_LIMITS.lines)} units of lines`);
 
+  // (its curved arrows tied, as Meno's own: relations of the drawing like the others)
+  const tied = curvesTied(curves as CurvedArrow[], atoms as { id: number; x: number; y: number }[], bonds as (Json & { id: number; a: number; b: number })[], relations.reduce((n, r) => Math.max(n, r.id as number), 0) + 1);
+  if (tied.relations.length) {
+    relations.push(...(tied.relations as unknown as Json[]));
+    record.relations = relations;
+  }
+
   const bondIds = bondsApart(here.atoms, bonds, relations);
   const { single, chosen } = drawingSettled(atoms, bonds);
 
@@ -693,6 +710,7 @@ export function drawingGiven(raw: unknown): DrawingRead {
     record,
     dropped,
     nearly: single.length ? [{ what: single.length === 1 ? "aromatic bond" : "aromatic bonds", count: single.length, how: "nearly", as: single.length === 1 ? "a single bond" : "single bonds", on: { ...(on.atoms.length ? { atoms: on.atoms } : {}), ...(on.bonds.length ? { bonds: on.bonds } : {}) } }] : [],
+    curves: tied.notCarried,
     chosen: chosen.map(({ atom, or }) => ({ atom: atom.id as number, or: or.map((a) => a.id as number) })),
     starts,
     ...(bondIds ? { bondIds } : {}),
@@ -705,9 +723,10 @@ export function drawingGiven(raw: unknown): DrawingRead {
  */
 export type NotCarried = { what: string; count: number; how: "left-out" | "nearly" | "damaged"; as?: string; on?: NamedOn };
 
-/** The kinds of thing `on` names. */
-export const NAMED_ON = ["atoms", "bonds", "captions", "arrows", "shapes"] as const;
-export type NamedOn = Partial<Record<(typeof NAMED_ON)[number], number[]>>;
+/** The kinds of thing a reader's `on` names. */
+export const NAMED_ON = ["atoms", "bonds", "captions", "arrows", "shapes", "inks"] as const;
+/** Those things by id; and, of Meno's own, the relations it made of curved arrows. */
+export type NamedOn = Partial<Record<(typeof NAMED_ON)[number] | "relations", number[]>>;
 
 /** How many a reader's list of what it did not carry is read for, and how long a name in it is kept. */
 export const NOT_CARRIED_MOST = 200;

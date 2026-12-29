@@ -20,7 +20,8 @@ import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../lib/ch
 import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementMarked } from "./utils/arrangement";
 import { doubtsOf } from "./utils/labelMarks";
-import { nearlyOff, type NearlyAt } from "./utils/nearlyRead";
+import { nearlyOff } from "../../../lib/doc/nearly";
+import type { NearlyAt } from "./utils/nearlyRead";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
 import { formingKey, isForming, stereoShownOf } from "./utils/molecule3d";
@@ -429,7 +430,7 @@ export function setLabelsChecked(doc: WorkspaceDocument, ids: readonly number[])
   return { ...doc, model: { ...doc.model, atoms } };
 }
 
-/** `doc` with what was read nearly of a structure, words, an arrow or a shape (utils/nearlyRead) said to have been checked: nothing said of it any more. */
+/** `doc` with what was read nearly of a structure, words, an arrow, a shape, a relation or handwriting (utils/nearlyRead) said to have been checked: nothing said of it any more. */
 export function setNearlyChecked(doc: WorkspaceDocument, at: NearlyAt): WorkspaceDocument {
   if ("atoms" in at) {
     const { atoms, bonds } = doc.model;
@@ -444,6 +445,14 @@ export function setNearlyChecked(doc: WorkspaceDocument, at: NearlyAt): Workspac
   if (at.kind === "arrow") {
     const arrows = off(doc.arrows);
     return arrows ? { ...doc, arrows } : doc;
+  }
+  if (at.kind === "push") {
+    const relations = off(doc.relations);
+    return relations ? { ...doc, relations } : doc;
+  }
+  if (at.kind === "ink") {
+    const inks = off(doc.inks);
+    return inks ? { ...doc, inks } : doc;
   }
   const shapes = off(doc.shapes);
   return shapes ? { ...doc, shapes } : doc;

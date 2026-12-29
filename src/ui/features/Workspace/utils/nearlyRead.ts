@@ -1,20 +1,21 @@
 /**
  * What of a file is drawn as something near it (docs/PLUGINS.md, *A reader that gives a drawing*: an entry of `notCarried` whose `how` is
  * `nearly` and whose `on` names things of the drawing), kept on those things (store/types `NearlyRead`) and said by the one mark at the top
- * right of the structure, the words, the arrow or the shape (components/FigureNotes2D, NearlyNotes2D) while each thing named is as it was
+ * right of the structure, the words, the arrow, the shape, the relation or the handwriting (components/FigureNotes2D, NearlyNotes2D) while each thing named is as it was
  * read: one of them edited, the entry is said no more, and an undo has it said again. Moved, coloured or drawn in another style, a thing is
  * as it was read. Pure.
  */
 import { structuresOf } from "../../../../lib/chem/magnified2d";
+import type { Relation } from "../../../../lib/chem/relation";
+import type { NearlyRead } from "../../../../lib/doc/nearly";
 import type { NotCarried } from "../../../../lib/io/drawingGiven";
-import type { Arrow, Atom, Bond, Caption, Drawn, Model, NearlyRead, Shape } from "../store/types";
+import type { Arrow, Atom, Bond, Caption, Drawn, Ink, Model, Shape } from "../store/types";
 import { hash } from "../workflow/entries";
 import { atomAs } from "./atomAs";
 import { bondAs } from "./readMarks";
 
-/** How many atoms and bonds of a structure an entry is kept on at most, and how many entries a thing keeps. */
+/** How many atoms and bonds of a structure an entry is kept on at most. */
 const PARTS_MOST = 200;
-const ENTRIES_MOST = 200;
 /** How many entries a mark's tip names before the rest are counted. */
 const NAMED = 5;
 
@@ -28,19 +29,14 @@ export const captionNow = (c: Pick<Caption, "text" | "marks" | "grid">): string 
 export const arrowNow = (a: Arrow): string => [a.kind ?? "", a.heads ?? 1, a.full ? "full" : "", a.longer ?? "", a.dash ? "dash" : "", a.weight ?? "", a.corners?.length ?? 0, a.branches?.length ?? 0].join("|");
 export const shapeNow = (s: Shape): string => [s.kind, s.dash ? "dash" : "", s.stroke === "none" ? "none" : "", s.fill ? "fill" : "", s.round ? "round" : "", s.radius ? "radius" : "", s.word ?? ""].join("|");
 
-const isText = (v: unknown, most: number): v is string => typeof v === "string" && v.length > 0 && v.length <= most;
-const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
-
-/** What a copy or a workspace's file says of it on a thing, as far as it reads. */
-export function nearlyKept(v: unknown): { nearly?: NearlyRead[] } {
-  if (!Array.isArray(v)) return {};
-  const nearly = v.slice(0, ENTRIES_MOST).flatMap((x): NearlyRead[] => {
-    const n = x as Partial<Record<keyof NearlyRead, unknown>> | null;
-    if (!n || !isText(n.from, 260) || !isText(n.what, 240) || typeof n.was !== "string" || n.was.length > 4000) return [];
-    return [{ from: n.from, what: n.what, ...(isCount(n.count) ? { count: n.count } : {}), ...(isText(n.as, 240) ? { as: n.as } : {}), ...(isCount(n.of) ? { of: n.of } : {}), was: n.was }];
-  });
-  return nearly.length ? { nearly } : {};
-}
+/** What handwriting is: its pen, and how much of it there is - none of it rubbed out, nor any more written in it. */
+export const inkNow = (k: Pick<Ink, "pen" | "width" | "strokes">): string => [k.pen, k.width, k.strokes.length, k.strokes.reduce((n, s) => n + s.points.length / 3, 0)].join("|");
+/** What a relation is, but for the ids of what it is on, which a copy has anew: one of its ends put on another thing has nothing said of it (utils/relations). Its bend and its side are where it lies. */
+export const relationNow = (r: Relation): string => {
+  const s = r.shape ?? {};
+  const ends = r.ends.map((e) => ("atom" in e ? (e.h ? "h" : "atom") : "bond" in e ? "bond" : "gap"));
+  return [r.kind, ...ends, s.half ? "half" : "", s.noPair ? "bare" : "", s.fromPair ? "pair" : "", (s.heads ?? [true, true]).map(Number).join(""), s.head ?? "", s.dash ? "dash" : ""].join("|");
+};
 
 /** One line of a mark's tip. */
 const lineOf = (n: NearlyRead): string => `From ${n.from}: ${n.count ? `${n.count} ` : ""}${n.what}${n.as ? ` as ${n.as}` : ", drawn as the nearest there is"}.`;
@@ -123,7 +119,7 @@ export function nearlyPut(drawn: Drawn, items: readonly NotCarried[], from: stri
   for (const b of drawn.bonds) for (const end of [b.a, b.b]) round.get(end)!.push(b);
   const groupOf = new Map<number, number>();
   structuresOf(drawn.atoms, drawn.bonds).forEach((g, k) => g.forEach((i) => groupOf.set(drawn.atoms[i].id, k)));
-  const put = { atoms: new Map<number, NearlyRead[]>(), bonds: new Map<number, NearlyRead[]>(), captions: new Map<number, NearlyRead[]>(), arrows: new Map<number, NearlyRead[]>(), shapes: new Map<number, NearlyRead[]>() };
+  const put = { atoms: new Map<number, NearlyRead[]>(), bonds: new Map<number, NearlyRead[]>(), captions: new Map<number, NearlyRead[]>(), arrows: new Map<number, NearlyRead[]>(), shapes: new Map<number, NearlyRead[]>(), inks: new Map<number, NearlyRead[]>(), relations: new Map<number, NearlyRead[]>() };
   const add = (to: keyof typeof put, id: number, n: NearlyRead) => void (put[to].has(id) ? put[to].get(id)!.push(n) : put[to].set(id, [n]));
   for (const { what, count, as, on } of named) {
     const parts = new Map<number, { atoms: Atom[]; bonds: Bond[] }>();
@@ -135,8 +131,8 @@ export function nearlyPut(drawn: Drawn, items: readonly NotCarried[], from: stri
     for (const id of on!.atoms ?? []) if (atomOf.has(id)) partsAt(id).atoms.push(atomOf.get(id)!);
     for (const id of on!.bonds ?? []) if (bondOf.has(id)) partsAt(bondOf.get(id)!.a).bonds.push(bondOf.get(id)!);
     const there = <T extends { id: number }>(list: readonly T[] | undefined, ids: readonly number[] | undefined): T[] => (ids?.length ? (list ?? []).filter((x) => ids.includes(x.id)) : []);
-    const [captions, arrows, shapes] = [there(drawn.captions, on!.captions), there(drawn.arrows, on!.arrows), there(drawn.shapes, on!.shapes)];
-    const one = parts.size + captions.length + arrows.length + shapes.length === 1;
+    const [captions, arrows, shapes, inks, relations] = [there(drawn.captions, on!.captions), there(drawn.arrows, on!.arrows), there(drawn.shapes, on!.shapes), there(drawn.inks, on!.inks), there(drawn.relations, on!.relations)];
+    const one = parts.size + captions.length + arrows.length + shapes.length + inks.length + relations.length === 1;
     const said = { from: from.slice(0, 260), what, ...(one ? { count } : {}), ...(as ? { as } : {}) };
     for (const p of parts.values()) {
       const atoms = p.atoms.slice(0, PARTS_MOST);
@@ -148,6 +144,8 @@ export function nearlyPut(drawn: Drawn, items: readonly NotCarried[], from: stri
     for (const c of captions) add("captions", c.id, { ...said, was: captionNow(c) });
     for (const a of arrows) add("arrows", a.id, { ...said, was: arrowNow(a) });
     for (const s of shapes) add("shapes", s.id, { ...said, was: shapeNow(s) });
+    for (const k of inks) add("inks", k.id, { ...said, was: inkNow(k) });
+    for (const r of relations) add("relations", r.id, { ...said, was: relationNow(r) });
   }
   const withIts = <T extends { id: number }>(list: readonly T[], its: ReadonlyMap<number, NearlyRead[]>): T[] => list.map((x) => (its.has(x.id) ? { ...x, nearly: its.get(x.id)! } : x));
   return {
@@ -157,25 +155,31 @@ export function nearlyPut(drawn: Drawn, items: readonly NotCarried[], from: stri
     ...(drawn.captions ? { captions: withIts(drawn.captions, put.captions) } : {}),
     ...(drawn.arrows ? { arrows: withIts(drawn.arrows, put.arrows) } : {}),
     ...(drawn.shapes ? { shapes: withIts(drawn.shapes, put.shapes) } : {}),
+    ...(drawn.inks ? { inks: withIts(drawn.inks, put.inks) } : {}),
+    ...(drawn.relations ? { relations: withIts(drawn.relations, put.relations) } : {}),
   };
 }
 
-/** What a mark is of: a structure, by its atoms, or words, an arrow or a shape by its id. */
-export type NearlyAt = { atoms: ReadonlySet<number> } | { kind: "caption" | "arrow" | "shape"; id: number };
+/** What a mark is of: a structure, by its atoms, or words, an arrow, a shape, a relation (`push`) or handwriting by its id. */
+export type NearlyAt = { atoms: ReadonlySet<number> } | { kind: "caption" | "arrow" | "shape" | "push" | "ink"; id: number };
 
 /** Whether anything read nearly is still said of it. */
-export function nearlySaid(page: { model: Model; captions: readonly Caption[]; arrows: readonly Arrow[]; shapes: readonly Shape[] }, at: NearlyAt): boolean {
+export function nearlySaid(page: { model: Model; captions: readonly Caption[]; arrows: readonly Arrow[]; shapes: readonly Shape[]; inks: readonly Ink[]; relations: readonly Relation[] }, at: NearlyAt): boolean {
   if ("atoms" in at) return nearlyOfStructures(page.model).some((n) => [...n.atoms].some((id) => at.atoms.has(id)));
   const of = <T extends { id: number; nearly?: NearlyRead[] }>(list: readonly T[], now: (x: T) => string) => {
     const x = list.find((y) => y.id === at.id);
     return !!x && nearlyOfThing(x.nearly, () => now(x)).length > 0;
   };
-  return at.kind === "caption" ? of(page.captions, captionNow) : at.kind === "arrow" ? of(page.arrows, arrowNow) : of(page.shapes, shapeNow);
-}
-
-/** `x` with nothing said of it. */
-export function nearlyOff<T extends { nearly?: NearlyRead[] }>(x: T): T {
-  if (!x.nearly) return x;
-  const { nearly: _said, ...rest } = x;
-  return rest as T;
+  switch (at.kind) {
+    case "caption":
+      return of(page.captions, captionNow);
+    case "arrow":
+      return of(page.arrows, arrowNow);
+    case "shape":
+      return of(page.shapes, shapeNow);
+    case "ink":
+      return of(page.inks, inkNow);
+    case "push":
+      return of(page.relations, relationNow);
+  }
 }

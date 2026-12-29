@@ -979,7 +979,9 @@ such a file is a drawing wherever Meno takes a file in.
   what was damaged.
 - **What is not on the page as the file has it is said once**, in the
   corner: what the reader says it left out, drew as something near it, or
-  found damaged (`notCarried`), and what Meno dropped of its answer. Five
+  found damaged (`notCarried`), what Meno dropped of its answer, and the
+  curved arrows it tied to the drawing or could not (PLUGINS.md, *Curved
+  arrows*). Five
   things are named, then the rest counted. Only the names are the
   plugin's: on one line, cut to 60 letters, shown as text. Nothing is
   marked on the drawing, and where all of the file came, nothing is said.

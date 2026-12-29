@@ -3,7 +3,7 @@
  * what it finds there - pure, over the editor's model (the clipboard
  * itself is lib/clipboard).
  */
-import { nearlyKept } from "./nearlyRead";
+import { nearlyKept } from "../../../../lib/doc/nearly";
 import { keptBondRead, keptCentreRead } from "../configuration/kept";
 import { crossingsHeld } from "../chem/crossings";
 import { groupsSettled } from "../chem/groupsSince";
@@ -755,7 +755,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
 function readInk(raw: unknown): Ink | null {
   const id = (raw as { id?: unknown } | null)?.id;
   const piece = isNum(id) ? readInkPiece(raw) : null;
-  return piece && isNum(id) ? { id, ...piece } : null;
+  return piece && isNum(id) ? { id, ...piece, ...nearlyKept((raw as { nearly?: unknown }).nearly) } : null;
 }
 
 const COLOUR = /^#[0-9a-f]{6}$/i;

@@ -3447,11 +3447,12 @@ in a band, a pill or a line of words under or over it (the maintainer,
     they were given (WORKFLOWS.md, *Bonds that changed in a calculation*);
     in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
     its frames are entries.
-  - A structure in 2D, words, an arrow or a shape read from a file as
-    something near what the file has: *From <file>: 2 half arrows as plain
+  - A structure in 2D, words, an arrow, a shape, handwriting or an arrow on
+    the atoms read from a file as something near what the file has: *From <file>: 2 half arrows as plain
     arrows.*, with the warning sign, a line to each and the rest counted
-    past five (`utils/nearlyRead`; words, arrows and shapes:
-    `components/NearlyNotes2D`). What was read is kept on the thing itself,
+    past five (`utils/nearlyRead`, `lib/doc/nearly`; words, arrows, shapes
+    and handwriting: `components/NearlyNotes2D`; arrows on the atoms, where
+    their curve is laid: `components/PushArrows2D`). What was read is kept on the thing itself,
     with what the thing was then (`nearly`): so it is saved, copied and
     undone with it, and is said only while every part it names is still as
     it was read. Moved, resized, coloured or drawn in another style, a
