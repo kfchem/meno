@@ -11,9 +11,9 @@ import { inPoints, type DrawingStyle } from "../../../lib/chem/style";
 import { flatLayout, type PictureState } from "./flatLayout";
 import type { Drawn } from "./store/types";
 import { breath } from "./utils/breath";
-import { recordText } from "./utils/copyPaste";
+import { recordText } from "./utils/copyRecord";
 import { withLetters } from "./utils/withLetters";
-import { withoutRuns } from "./workflow/parts";
+import { withoutRuns } from "./workflow/withoutRuns";
 
 /** What names Meno's record in a PNG. */
 export const PNG_KEY = "meno-structure";

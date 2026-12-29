@@ -13,7 +13,7 @@
 import { keptAsSaid, type Unsaved } from "./savedSaid";
 import type { Conversation } from "../conversation/types";
 import { tieRenumbered } from "./tiedCaptions";
-import { numberTextOff } from "./atomNumbers";
+import { numberTextOff } from "./numberTextOff";
 import { readConversations, savedSaid } from "../conversation/saved";
 import { carriedDrawing, hiddenInStacks } from "./stacks";
 import { takenAlong } from "./superposition3d";

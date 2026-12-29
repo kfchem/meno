@@ -8,7 +8,7 @@ import { NOT_STATED_WHY } from "../../../../lib/chem/ligandsNotStated";
 import { writeMolfile, writeSdf } from "../../../../lib/chem/molWriter";
 import type { Drawn, Model } from "../store/types";
 import { seenDrawing } from "../utils/stacks";
-import { structuresIn } from "./cleanUp";
+import { structuresIn } from "./structuresIn";
 import { forFlatReaders } from "./drawing";
 import { metalsWhy, smilesToCopy } from "./drawnSmiles";
 import { notStatedIn } from "./notStatedIn";

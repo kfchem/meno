@@ -10,8 +10,8 @@ import type { Drawn } from "../store/types";
 import { fontOf } from "./useSlidesPdf";
 
 const asked = vi.hoisted(() => [] as string[]);
-vi.mock("../../../fonts/typefaces", async (own) => {
-  const real = await own<typeof import("../../../fonts/typefaces")>();
+vi.mock("../../../fonts/typefaceFiles", async (own) => {
+  const real = await own<typeof import("../../../fonts/typefaceFiles")>();
   return {
     ...real,
     typefaceRead: async (family: string) => void asked.push(family),

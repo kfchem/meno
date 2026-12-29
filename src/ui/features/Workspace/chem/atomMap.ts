@@ -12,7 +12,7 @@ import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
 import { heavyAtomsKept } from "./heavyAtoms";
-import { structuresIn } from "./cleanUp";
+import { structuresIn } from "./structuresIn";
 import { structuresNamed } from "./formulasWritten";
 import { notStatedIn } from "./notStatedIn";
 import { aloneNumbers, schemeNumbers } from "./schemeNumbers";

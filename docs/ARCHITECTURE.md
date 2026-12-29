@@ -85,7 +85,8 @@ change lasts while the page is open.
 
 The typefaces of the computer's own (`typefaces`): their list and each one's
 file, in the app; none in a page. Which come with Meno, and what stands in for
-one that is not there, is `ui/fonts/typefaces.ts`'s.
+one that is not there, is `ui/fonts/typefaceFiles.ts`'s; `typefaces.ts` beside it is
+what components ask, and the canvas's text renderer.
 
 The window (`window`): made full screen for a talk (`fullScreen`), the talk's
 screen and the presenter's changed over (`swapScreens`), and whether it can be
@@ -321,7 +322,10 @@ their writing (`Workspace/copyForms.ts`), the PNG with Meno's record in it
 (`Workspace/copiedPng.ts`) and the clipboard (`lib/platform/page/clipboard.ts`). Where
 words of the page's are selected, the key is the page's. `copying.ts` holds the rest of
 it, fetched with the first copy and built by itself into `dist-web/copying/`, as what
-edits is into a folder of its own; nothing of what edits is fetched for it. A picture
+edits is into a folder of its own; nothing of what edits is fetched for it, and it
+reaches no 3D engine, no React and no worker (`tiers.test.ts`): the record and the flat
+files are `utils/copyRecord.ts`'s, molecules in 3D written by `copyPaste.ts` in the app
+alone. Once what edits is on the page, that copies, by its own modules. A picture
 made beforehand copies the structure written beside it (`smiles`, `src` or a text); with
 none beside it there is no structure to copy, and the clipboard is left as it was.
 
@@ -1450,7 +1454,7 @@ What is left before the editor counts as finished, and in what order, is in
   prefix, R, S, E or Z - is drawn in the typeface's own file of it: Meno's
   own for IBM Plex Sans, the system's for one of the system's (`font_file`),
   read as the first letter is set so and never before
-  (`ui/fonts/typefaces.ts` `requestCut`). Until it is read, what was drawn
+  (`ui/fonts/typefaceFiles.ts` `requestCut`). Until it is read, what was drawn
   stays as it was, and a label new to the page is not drawn; then it fades
   in, so no letter is seen in one form and then the other
   (`components/letterCuts.ts`). A typeface with no such file, and a letter
@@ -1487,7 +1491,7 @@ What is left before the editor counts as finished, and in what order, is in
   the calculation readers (`lib/calc`).
 - **Templates**: a chemist's own drawings kept by a name (`utils/templates.ts`,
   `SaveTemplatePanel`), each in Settings (`appSettings.ts#SavedTemplate`) as
-  the record a copy writes (`utils/copyPaste.ts`), and put down as a paste is
+  the record a copy writes (`utils/copyRecord.ts`), and put down as a paste is
   by its name typed in Quick Add's field (`utils/quickAddSmiles.ts#templateTyped`) -
   docs/EDITOR-2D.md, *Templates*.
 - **Chemistry**: RDKit's marks on the structure, in `chem/` and

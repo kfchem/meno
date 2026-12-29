@@ -5,15 +5,14 @@
 import type { ClipItem, Flavor } from "../../../lib/clipboard";
 import { smilesText } from "./chem/drawnText";
 import type { Drawn } from "./store/types";
-import { clipItems } from "./utils/copyPaste";
 
 /** What a copy says where the clipboard took no picture of it, or none could be made: its record and text forms copied. */
 export const PICTURE_NOT_COPIED = "No picture of what was copied is on the clipboard: it can be pasted into Meno, but not as a picture into another program.";
 
-/** `part` in the forms that are not pictures: its record and its files (utils/copyPaste), and its SMILES where the platform `takes` one beside them - none for what has none, as Copy as SMILES says of it. */
-export function copyForms(part: Drawn, takes: ReadonlySet<Flavor> | null | undefined): ClipItem[] {
+/** `part` in the forms that are not pictures: its record and its files as `written` gives them - utils/copyPaste `clipItems`, or utils/copyRecord `flatClipItems` where nothing is drawn in 3D - and its SMILES where the platform `takes` one beside them - none for what has none, as Copy as SMILES says of it. */
+export function copyForms(part: Drawn, written: (part: Drawn) => ClipItem[], takes: ReadonlySet<Flavor> | null | undefined): ClipItem[] {
   const smiles = part.atoms.length && takes?.has("smiles") ? smilesText(part) : null;
-  return [...clipItems(part), ...(smiles && "smiles" in smiles ? [{ flavor: "smiles" as const, text: smiles.smiles }] : [])];
+  return [...written(part), ...(smiles && "smiles" in smiles ? [{ flavor: "smiles" as const, text: smiles.smiles }] : [])];
 }
 
 /**

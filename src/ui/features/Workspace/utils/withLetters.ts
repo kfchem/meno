@@ -1,8 +1,7 @@
 import { labelSetOf, type Layout, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { DEFAULT_LABEL_FAMILY, lacksLetter } from "../../../../lib/chem/labelFonts";
 import { readOrNot } from "../../../fonts/fileWait";
-import { BUNDLED_TYPEFACES, cutRead, FALLBACK_TYPEFACE, needsFallback, typefaceRead, useLabelFonts } from "../../../fonts/typefaces";
-import { cutsIn } from "../components/letterCuts";
+import { BUNDLED_TYPEFACES, cutRead, cutsIn, FALLBACK_TYPEFACE, labelFonts, needsFallback, typefaceRead } from "../../../fonts/typefaceFiles";
 
 /**
  * What `lay` lays out, with the file of every typeface its words are set in
@@ -16,9 +15,9 @@ import { cutsIn } from "../components/letterCuts";
  */
 export async function withLetters<T extends { layout: Layout; opts: LayoutOptions }>(lay: () => T, carries = false): Promise<T> {
   const laid = lay();
-  const { version } = useLabelFonts.getState();
+  const { version } = labelFonts.getState();
   await readOrNot(lettersRead(laid.layout, laid.opts, carries));
-  return useLabelFonts.getState().version === version ? laid : lay();
+  return labelFonts.getState().version === version ? laid : lay();
 }
 
 /** Typefaces a reader of an SVG has, or has the like of drawn to the same widths. */
@@ -47,7 +46,7 @@ async function lettersRead(layout: Layout, opts: LayoutOptions, carries: boolean
   await Promise.all([
     ...[...families].map(async (family) => {
       await typefaceRead(family);
-      if (useLabelFonts.getState().state[family] !== "ready") await typefaceRead(DEFAULT_LABEL_FAMILY);
+      if (labelFonts.getState().state[family] !== "ready") await typefaceRead(DEFAULT_LABEL_FAMILY);
     }),
     ...(!carries && needsFallback(texts) ? [typefaceRead(FALLBACK_TYPEFACE)] : []),
     ...(set.ownCuts ? words.flatMap((t) => cutsIn([t], t.family ?? own)).map(({ family, as }) => cutRead(family, as)) : []),

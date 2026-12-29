@@ -49,6 +49,8 @@ export async function errorsHeard(page: Page, errors: string[]): Promise<void> {
   page.on("Runtime.consoleAPICalled", (p) => {
     const said = consoleError("console", p);
     if (said) errors.push(said);
+    // (a warning alone, but a fault here: a part that brought a second 3D engine to the page)
+    else if (JSON.stringify(p).includes("Multiple instances of")) errors.push(`console: ${JSON.stringify(p).slice(0, 300)}`);
   });
   page.on("Log.entryAdded", (p) => {
     const said = consoleError("log", p);

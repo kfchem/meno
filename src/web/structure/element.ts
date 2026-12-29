@@ -10,7 +10,7 @@ import { DURATION, EASE } from "../../ui/theme/motion";
 import { facesInPlace } from "./faces";
 import type { DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
-import type { Editor } from "./editor";
+import type * as Edits from "./editor";
 import type { Pictured } from "./picture";
 import { SWITCH_ICONS } from "../../ui/theme/switchIcons";
 
@@ -177,6 +177,8 @@ function iconOf(name: string, d: string): SVGElement {
 /** The element whose page is drawn now: the app's pages share one renderer, which is with one of them at a time; the others show their pictures. */
 let drawing: (HTMLElement & { rest(): Promise<void> }) | null = null;
 const goesTo = (one: NonNullable<typeof drawing>) => void (drawing = one);
+/** What edits, once it is fetched: it copies too, by modules it has already. */
+let editing: typeof Edits | null = null;
 
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
@@ -201,7 +203,7 @@ function made(): CustomElementConstructor {
     #settled: Promise<void> = Promise.resolve();
     /** Where the app's page is mounted, over the picture; and it, once it is there, or on its way. */
     #page = document.createElement("div");
-    #editor: Editor | null = null;
+    #editor: Edits.Editor | null = null;
     #coming: Promise<void> | null = null;
     /** The one mark of `edit="ask"`, and whether the visitor has editing on by it. */
     #switch = document.createElement("button");
@@ -381,7 +383,7 @@ function made(): CustomElementConstructor {
         await this.ready;
         if (!this.#now) return false;
         const drawn = this.#now.drawn ?? (await this.#drawnBeside());
-        return await (await import("./copying")).copied(drawn, this.getAttribute("drawing-style") ?? "meno");
+        return await (editing ?? (await import("./copying"))).copied(drawn, this.getAttribute("drawing-style") ?? "meno");
       } catch (e) {
         console.warn("The structure is not copied.", e);
         return false;
@@ -466,9 +468,9 @@ function made(): CustomElementConstructor {
       await this.ready;
       if (this.#editor || this.#mark.hidden === false) return;
       try {
-        const { editorIn } = await import("./editor");
+        editing = await import("./editor");
         const drawn = this.#now ? (this.#now.drawn ?? (await this.#drawnBeside())) : null;
-        this.#editor = await editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", () => this.getAttribute("storage") !== "none", (structures) => {
+        this.#editor = await editing.editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", () => this.getAttribute("storage") !== "none", (structures) => {
           // (changed by the site while its picture is shown: the picture anew)
           if (drawing !== this) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
           this.#edited();

@@ -94,9 +94,6 @@ export function carriedRenumbered(parts: FlowParts, idOf: (id: number) => number
   return { ...parts, sets };
 }
 
-/** Parts without the runs their steps carry: what a picture's record holds of a workflow. */
-export const withoutRuns = (parts: FlowParts): FlowParts => (parts.steps.some((s) => s.runs) ? { ...parts, steps: parts.steps.map(({ runs: _r, ...s }) => s) } : parts);
-
 /**
  * Parts whose steps carry runs, as they are pasted: what each run gave tied to the drawings pasted with it (`relink`: utils/drawnLink), or
  * to none; each structure drawn it gave without its lasting id, as a copy's is given its own; and of its pictures those there are here

@@ -48,6 +48,9 @@ import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { pictureOf } from "./picture";
 
+/** What copies one only looked at, of this part's own modules: nothing is fetched again for it once this is there. */
+export { copied } from "./copying";
+
 /** A drawing being edited: what it holds now, what the element's methods do to it, and its page shown or put by. */
 export type Editor = {
   text(kind: DrawnTextKind): string;

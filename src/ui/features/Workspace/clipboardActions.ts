@@ -38,7 +38,7 @@ import { onPageAlone } from "./utils/pictureShown";
 import { leftOutOf, notDrawnSelected } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { selects } from "./utils/pdfSelection";
-import { centredAt, drawnAlone, drawsPicture, hasFlow, holdsAnything, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { centredAt, clipItems, drawnAlone, drawsPicture, hasFlow, holdsAnything, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
 import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
@@ -228,7 +228,7 @@ export function useClipboardActions(
       // (a text's sheet alone: its words too, for other programs)
       const lone = !p.atoms.length && !p.molecules3d?.length && !hasFlow(p) && !p.pictures?.length && !p.pdfs?.length && !p.captions?.length && p.sheets?.length === 1 ? p.sheets[0] : null;
       const words: ClipItem[] = lone ? [{ flavor: "text", text: lone.text }] : [];
-      const forms = copyForms(p, p.atoms.length ? await clipboardTakes() : null);
+      const forms = copyForms(p, clipItems, p.atoms.length ? await clipboardTakes() : null);
       // (a copy begun since: the clipboard is that one's - where it came to be written)
       if (mine !== begun.current) return last.current;
       const put = await copyWritten(writeClipboard, forms, words, pictures, () => mine !== begun.current);

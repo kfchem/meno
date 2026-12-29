@@ -5,7 +5,8 @@ import { addSet, addStep, connect, setRan } from "./model";
 import { CARD_H, CARD_W } from "./look";
 import { resultOf } from "./flow";
 import type { StepRunKept } from "../store/types";
-import { appendParts, flowIn, flowOf, partsBounds, partsOf, procedureParts, removeParts, runsRelinked, withoutRuns, type FlowParts } from "./parts";
+import { appendParts, flowIn, flowOf, partsBounds, partsOf, procedureParts, removeParts, runsRelinked, type FlowParts } from "./parts";
+import { withoutRuns } from "./withoutRuns";
 
 /**
  * A flow: an input set (1) wired (5) into an optimisation (2), whose exit's
