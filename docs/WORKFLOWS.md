@@ -1824,8 +1824,12 @@ no step after it would have anything to work on.
 
 The time goes on by one timer for the page (`ui/controls/seconds`), which
 stands only while something says how long it has gone on; as a second
-passes, that line alone is drawn again (`pageGl/RunningClocks`). It is not
-said again in the tip of the card's state, where it would stand still.
+passes, that line alone is drawn again (`pageGl/RunningClocks`).
+
+The tip of the card's state says what the card has no room for - its line
+whole, where the card cuts it or leaves its reasons out - and what the run
+named; not again what the card says whole, nor how long it has run, which
+would stand still there. None shows while a card is moved.
 
 ### A job that writes nothing
 

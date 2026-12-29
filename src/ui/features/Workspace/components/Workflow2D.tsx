@@ -1365,8 +1365,7 @@ export default function Workflow2D() {
           state: under ? { ...line, turning: false } : line,
           ...(state === "running" && run?.view.line ? { said: run.view.line, ...(s.kind === "render" ? { saidInWords: true as const } : {}) } : {}),
           ...(state === "running" && run && (run.view.share != null || run.view.total > 1) ? { progress: run.view.share ?? run.view.ended / run.view.total } : {}),
-          // (how long it has run goes on by the second on the card, whole there: not said again beside it, standing still)
-          stateTip: [line.clock ? "" : line.text, s.ran?.named].filter(Boolean).join("\n"),
+          named: s.ran?.named,
           selected: selFlow.steps.has(s.id),
           inputs: inputs.length > 1 && !under ? inputs.map((p) => p.name) : [],
           inputRooms: inputs.map((p) => (countsIn.get(takeKey(s.id, p.id)) ?? 0) * countRoom(Math.max(2, wiredFrom.get(takeKey(s.id, p.id))?.length ?? 0))),
@@ -1607,7 +1606,7 @@ export default function Workflow2D() {
     const bar = eased("bar");
     const d = cardFace(
       { ...item, opacity, lineColour: edgeColour(eased("chosen") ?? (item.selected ? 1 : 0)), ...(rgb.every((v) => v != null) ? { toneColour: ofShares(rgb[0]!, rgb[1]!, rgb[2]!) } : {}), ...(item.progress != null && bar != null ? { progress: bar } : {}) },
-      statePointed === stepOfKey(item.key),
+      !moving && statePointed === stepOfKey(item.key),
     );
     cards.shapes.push(...d.shapes);
     cards.texts.push(...d.texts);
