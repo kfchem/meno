@@ -113,7 +113,7 @@ const chipsAround = (st: EditorState, labels: readonly Box[]): ChipsAround => ({
 export const offCycles = (st: EditorState, at?: Pt): EditorState => ({ ...st, cycles: at ? st.cycles.filter((c) => cycleRooms({ cycles: [c] }, at).length) : [] });
 
 /** Each of `st`'s shapes, all it draws: a rectangle or an ellipse with its inside, a line by its own box, brackets with the word at them. */
-const shapeRooms = (st: Pick<EditorState, "shapes" | "model">, style: DrawingStyle): Box[] => {
+export const shapeRooms = (st: Pick<EditorState, "shapes" | "model">, style: DrawingStyle): Box[] => {
   const opts = editorLayoutOptions(style);
   return withTheirWords(st.shapes, bracketsSaid(st.shapes, st.model)).map((s) => shapeExtent(s, opts));
 };
@@ -294,21 +294,16 @@ function nearestRoom(st: EditorState, there: readonly Box[], foot: Box, at: Pt):
 
 /**
  * Where a thing goes that comes by itself, nobody having pointed a place for
- * it - a file's drawing opened, a paste with the pointer off the drawing -
- * near `at`, the middle of the view: as one asked for there goes
- * (`freeRoomFor`), and clear of the page's shapes too, neither on one nor in
- * it. A shape is a place to put a thing only for the person's own hand.
+ * it - a file's drawing opened, whatever is pasted with the pointer off the
+ * drawing, a structure typed in Space's field - near `at`, the middle of the
+ * view: as one asked for there goes (`freeRoomFor`, `by` too), and clear of
+ * the page's shapes, neither on one nor in it. A shape is a place to put a
+ * thing only for the person's own hand.
  */
-export const roomByItself = (st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt => nearestRoom(st, pageBoxes(offCycles({ ...st, slides: [] }), style), foot, at);
-
-/**
- * Where a thing pasted with the pointer off the drawing goes that may lie
- * over what is there - words, a picture, a file - its place `to` found:
- * there, unless it would lie on a shape or in one; then in the free room
- * nearest `at` (`roomByItself`), its box there `bare`, where `foot` is that
- * of a row moved along (`pointedPlace`).
- */
-export const offShapes = (st: EditorState, foot: Box, at: Pt, style: DrawingStyle, to: Pt, bare = foot): Pt => (touching(shapeRooms(st, style), foot, to) ? roomByItself(st, bare, at, style) : to);
+export function roomByItself(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, by: readonly Pt[] = []): Pt {
+  const inside = by.length ? roomInFrame(st, foot, at, by, () => standing(st, style)) : null;
+  return inside ?? nearestRoom(st, pageBoxes(offCycles({ ...st, slides: [] }), style), foot, at);
+}
 
 /**
  * Where a thing goes that the person pastes or drops at `at` - a drawing, a
@@ -330,10 +325,10 @@ export function pointedPlace(st: EditorState, foot: Box, at: Pt, style: DrawingS
   return freeRoomFor(st, bare, at, style, [by]);
 }
 
-/** The room `drawn` takes about `at`, its molecules in 3D with it, each as it will first be seen. */
-export function pointedFoot(st: EditorState, drawn: Drawn, at: Pt, style: DrawingStyle): Box {
+/** The room `drawn` takes about `at` (`drawnFoot`, `whole` too), its molecules in 3D with it, each as it will first be seen. */
+export function pointedFoot(st: EditorState, drawn: Drawn, at: Pt, style: DrawingStyle, whole = false): Box {
   const solids = (drawn.molecules3d ?? []).map((m) => seenBox(m as Molecule3D, style3dOf(st), m.turn ?? firstTurn(m), m.frame));
-  const flat = drawnFoot(drawn, at, style);
+  const flat = drawnFoot(drawn, at, style, whole);
   return solids.reduce((u, b) => ({ x0: Math.min(u.x0, b.x0 - at.x), y0: Math.min(u.y0, b.y0 - at.y), x1: Math.max(u.x1, b.x1 - at.x), y1: Math.max(u.y1, b.y1 - at.y) }), flat);
 }
 

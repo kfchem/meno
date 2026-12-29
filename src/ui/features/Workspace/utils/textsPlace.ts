@@ -14,7 +14,7 @@ type Pt = { x: number; y: number };
  * conversation's frame, as any file opened does.
  * Dropped or pasted, `at` is the person's: kept exactly where they touch nothing there, else the free room nearest it - never into a
  * conversation's frame they were not dropped in, nor across the side of one they were: in it, whole, where it has room, else outside; on a slide, a shape or a catalytic cycle they stay, as anything put down there does (`freeRoomFor`).
- * `unpointed`: pasted with the pointer off the drawing, `at` the middle of the view: off the shapes too (`roomByItself`).
+ * `unpointed`: pasted with the pointer off the drawing, `at` the middle of the view: as anything pasted so goes, clear of the shapes too (`roomByItself`).
  */
 export function textsPlace(st: EditorState, texts: Parameters<EditorState["addTexts"]>[0], at: Pt, opened: boolean, unpointed = false): Pt {
   const style = styleOf(st.docStyle);
