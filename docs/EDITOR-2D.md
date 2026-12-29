@@ -6732,7 +6732,10 @@ All hover-based, as above.
     above).
   - An arrow is drawn as long as its words (the maintainer, 2026-12-26):
     the longest line over it or under it and three quarters of an em more at
-    either end (`lib/chem/captions` `ARROW_PAST_WORDS`), about its middle,
+    either end (`lib/chem/captions` `ARROW_PAST_WORDS`) - an em here, and
+    below, is the size the words are set at, their own or the labels', so
+    that the arrow of words made smaller or larger, as a change of the
+    drawing style makes them, is as long for them as before -, about its middle,
     and nothing beside it moves. It goes as far as its ends keep a bond's
     length from what stands beside it - the least gap *Line up* leaves
     (`lib/chem/schemeRoom` `LEAST_GAP`) - and no nearer to anything it was

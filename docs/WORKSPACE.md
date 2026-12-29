@@ -1700,7 +1700,7 @@ what it converts, the style's place and its card, and the molecules in
   |---|---|---|
   | A structure in 2D, a stack's records, abbreviations, electron arrows | its places in units kept: by the ratio; its labels and lines are the style's own | the bond is the unit |
   | A molecule in 3D | its place, height and turn kept: by the ratio | 1.5 Å is a drawn bond in every style |
-  | A reaction arrow | its place, length and bends kept: by the ratio; its head, weight and stroke are the style's as it is drawn, or its own where it was given them | it is as many bonds long as it was |
+  | A reaction arrow | its place, length and bends kept: by the ratio; its head, weight and stroke are the style's as it is drawn, or its own where it was given them; drawn out for its words, it is as long for them as before, and they are in the lines they were in - by a little longer or shorter where the new style's typeface is wider or narrower | it is as many bonds long as it was, and the gaps on either side of it are |
   | A "+", a cycle, an arrow between atoms, an orbital | kept: by the ratio | part of the scheme |
   | Words, captions, compounds' numbers, a table | their place, the width given them and a table's columns kept: by the ratio; their size in pt times the ratio (below) | they fill as much of their arrow or their column as before |
   | A shape | its corners kept: by the ratio; a rectangle's rounded corners, held in pt, times the ratio; a line 1 or 2 pt wide stays so, one as wide as the bonds is as wide as the new style's | the scheme's box fits it as before; a line's width is a pen, as the bonds' is |
