@@ -3561,7 +3561,9 @@ round, as elements either).
   donors are turned out from the next ligand: of a donor's two phenyls the one
   beside the metal's bond up to 120 degrees from that bond, 60 left between
   the rest, the other halfway from it to the ring; the middle donor of three
-  has its one straight out (`squeezedOpened`). It is taken only where less
+  has its one straight out (`squeezedOpened`). A metal's one chelate, or two
+  across it from each other, then stand level with it, the whole drawing
+  turned by the least there is (`levelled`). It is taken only where less
   lies on itself so. Three donors that close on each other, a
   triazacyclononane's, stand on no three lines side by side and are left. A
   metal of four bonds with one

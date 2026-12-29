@@ -150,4 +150,17 @@ describe("an octahedron's hand the drawing does not show", () => {
       }
     }
   }, 60000);
+
+  it.each([
+    ["one chelate, its phenyls drawn out", "[Mo]123456.[C-]1#[O+].[C-]2#[O+].[C-]3#[O+].[C-]6#[O+]." + diphosphine("CC")(4, 5), 1],
+    ["two across the metal from each other", two("@OH1", "C"), 2],
+  ] as const)("chelates so opened stand level with the metal: %s", async (_name, smiles, chelates) => {
+    const m = await smilesDrawing(smiles, MENO);
+    expect(liesOnItself(m)).toEqual([]);
+    const metal = m.atoms.find((a) => a.el === "Ru" || a.el === "Mo")!;
+    const ps = m.atoms.filter((a) => a.el === "P");
+    expect(ps).toHaveLength(2 * chelates);
+    // (each P with another at its own height's mirror, on its own side)
+    for (const p of ps) expect(ps.some((q) => Math.hypot(q.x - p.x, q.y + p.y - 2 * metal.y) < 0.02 * NOMINAL_BOND_LENGTH)).toBe(true);
+  }, 60000);
 });

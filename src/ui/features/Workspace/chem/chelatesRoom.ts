@@ -13,7 +13,7 @@ import { CHELATE_OPENED, layout2D, type Layout2D, type LayoutInput } from "../..
 import { segmentsCross } from "../../../../lib/layout/geometry";
 import { isMetal } from "../../../../lib/layout/perceive";
 import * as ownMath from "../../../../lib/ownMath";
-import { onto, reached } from "./shapesLaid";
+import { onto, reached, turnedRound } from "./shapesLaid";
 
 type Pt = { x: number; y: number };
 /** The bonds to donors that lie in rings of their own - a bipyridine's - in bonds: its rings are then regular, and clear of the next ligand's. */
@@ -29,6 +29,7 @@ const EVEN = (10 * Math.PI) / 180;
 /** How far from its metal's bond a donor's group beside that bond is turned where ligands lie on each other, and how far from each other its groups and its ring stay at least. */
 const BESIDE_METAL = (2 * Math.PI) / 3;
 const LEAST_BETWEEN = Math.PI / 3;
+const RAD = Math.PI / 180;
 
 /** `laid`, each ligand holding two donors of a six-bond metal on three lines, in a ring of five or six with it, given its room. */
 export function chelatesRoom(input: LayoutInput, laid: Layout2D): Layout2D {
@@ -90,7 +91,15 @@ function squeezedOpened(input: LayoutInput, near: readonly (readonly number[])[]
   if (!rings.length || round.some((d) => closes(d) > 2) || (rings.length > 2 && round.every((d) => closes(d) !== 1))) return null;
   let out = laid;
   for (const [p, q] of rings) out = opened(input, near, out, m, p, q, RINGS_OPENED, drawn, true) ?? out;
-  return groupsOutward(near, out, m, round, rings);
+  return levelled(groupsOutward(near, out, m, round, rings), m, rings);
+}
+
+/** `laid` turned about `m`, by the least there is, so that its one chelate - or its two, across `m` from each other - stands level with it, as one laid out alone does; as it is with chelates another way. */
+function levelled(laid: Layout2D, m: number, rings: readonly (readonly [number, number])[]): Layout2D {
+  const ways = rings.map(([p, q]) => ownMath.atan2((laid.y[p] + laid.y[q]) / 2 - laid.y[m], (laid.x[p] + laid.x[q]) / 2 - laid.x[m]) / RAD);
+  const off = (deg: number) => deg - 180 * Math.round(deg / 180);
+  if (ways.some((w) => Math.abs(off(w - ways[0])) > 1)) return laid;
+  return Math.abs(off(ways[0])) > 1 ? turnedRound(laid, m, -off(ways[0])) : laid;
 }
 
 /** How many pairs of `atoms`, not bound to each other, lie on each other - nearer than `MEET` where both are written, than half a bond else - and how many bonds of them cross. */
