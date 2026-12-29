@@ -55,6 +55,8 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   await mouse("mousePressed", { x: at.x + 4, y: at.y + 110 }, { button: "left", clickCount: 1 });
   for (let i = 1; i <= 6; i++) await mouse("mouseMoved", { x: at.x + 4 + 5 * i, y: at.y + 110 }, { button: "left", buttons: 1 });
   await mouse("mouseReleased", { x: at.x + 34, y: at.y + 110 }, { button: "left", clickCount: 1 });
+  // (the drag at rest first: a page still in one hears no select-all, and the Escape after it, with nothing to let go, shuts the column)
+  await rest(400);
   for (const [name, more] of [["a", CTRL], ["Delete", 0], ["Escape", 0]] as const) await key(name, more);
   await enter("looked");
   await page.evaluate("void window.keysHeard.splice(0)");
@@ -64,7 +66,7 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   held("looked at, its save and open keys are the site's, and nothing is written", await page.evaluate<boolean>(`window.wrote.length === 0 && window.keysHeard.filter(([key, taken]) => "so".includes(key) && !taken).length === 2`));
   await page.evaluate(`document.getElementById("looked").setAttribute("edit", "on")`);
   const after = await save("looked");
-  held(`looked at, dragged over and its keys pressed, it is what was given (differs: ${differs(given, after.holds)})`, told(after.holds) === told(given));
+  held(`looked at, dragged over and its keys pressed, it is what was given (differs: ${differs(given, after.holds)}; its text ${given.textShown}, now ${after.holds.textShown})`, told(after.holds) === told(given));
   held(`saved, it is a workspace's file of the name it came by, downloaded where the browser asks nowhere (${after.name}, ${after.by})`, after.name === "whole.meno" && after.by === "download");
 
   // ---- exported, by the menu of what is selected, written the same way
