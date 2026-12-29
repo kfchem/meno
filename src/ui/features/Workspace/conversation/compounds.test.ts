@@ -4,6 +4,7 @@
  * as, with its sources - as the person's *Compounds as a set* puts them, in one step that waits for Keep or Discard. What lies outside
  * the frame, and what cannot be so, refused in words.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Box } from "../../../../lib/pdf/figures";
 import type { CompoundSource, Model } from "../store/types";

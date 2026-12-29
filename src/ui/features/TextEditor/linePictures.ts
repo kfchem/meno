@@ -9,11 +9,11 @@
  */
 import * as THREE from "three";
 import { letterStarts } from "../../../lib/text/editing";
+import { FONT_PX, LINE_PX } from "./lineSize";
 import type { Span } from "../../../lib/text/colouring";
 
 /** The type: as the column's text has always been set (App.css, `--font-mono`). */
-export const FONT_PX = 14;
-export const LINE_PX = 20;
+export { FONT_PX, LINE_PX };
 export const FONT_FAMILY = '"IBM Plex Mono", "IBM Plex Sans JP", ui-monospace, monospace';
 export const FONT = `${FONT_PX}px ${FONT_FAMILY}`;
 /** How many letters apart a tab's stops are. */

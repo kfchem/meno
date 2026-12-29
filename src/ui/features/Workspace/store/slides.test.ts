@@ -3,6 +3,7 @@ import { connectStoreToDocument, createEditorStore } from ".";
 import { addMolecule3d, createWorkspaceDocument, isBlankDocument, withImportedScheme } from "../document";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { centredAt, clipItems, readRecord, recordText } from "../utils/copyPaste";
+import "../parts/all";
 
 function editor() {
   const doc = createWorkspaceDocument();

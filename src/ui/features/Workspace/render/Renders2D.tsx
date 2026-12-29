@@ -10,7 +10,8 @@ import { pageAt } from "../utils/page";
 import { HTML_DISTANCE, PX } from "../workflow/look";
 import { carryFrame } from "./carry";
 import { frameWords } from "./frameWords";
-import { moveRender, renderInfo, renderWords, rendersOf, stopRender, withWords, type Rendering } from "./renders";
+import { renderWords } from "./renderer";
+import { moveRender, renderInfo, rendersOf, stopRender, withWords, type Rendering } from "./renders";
 
 /**
  * Renders under way on the page (docs/RENDER.md): each where what it makes

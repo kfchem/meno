@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "../../../../lib/figure/drawn";
 import type { FigureRead, ReadAtom, ReadBond } from "../../../../lib/figure/read";
 import { marksOver, OVER_PICTURE } from "../../../../lib/figure/scheme";
-import { figureFrom, type FigureResult } from "./figures";
+import { figureFrom } from "./figures";
+import type { FigureResult } from "./figurePlaces";
 
 type Box = [number, number, number, number];
 const A: Box = [100, 100, 200, 200];

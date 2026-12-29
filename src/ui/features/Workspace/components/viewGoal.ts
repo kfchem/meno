@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { roomScaled, type Room, type RoomHeld } from "../utils/viewRoom";
+import { roomScaled, same, type Room, type RoomHeld } from "../utils/viewRoom";
 
 /**
  * Where the view is to go - a fit to what is drawn - for PanZoom2D, which
@@ -75,6 +75,19 @@ export function viewHeldOf(camera: THREE.Camera): HeldNow | undefined {
 
 export function setViewHeld(camera: THREE.Camera, now: HeldNow): void {
   rooms.set(camera, now);
+}
+
+const opened = new WeakMap<THREE.Camera, ViewGoal>();
+
+/** The camera shows whole what its canvas was made with (FitToContent2D): where it is now. */
+export function setViewOpened(camera: THREE.OrthographicCamera): void {
+  opened.set(camera, { x: camera.position.x, y: camera.position.y, zoom: camera.zoom });
+}
+
+/** Whether `view` is that still: nothing has moved it since. */
+export function viewAsOpened(camera: THREE.Camera, view: ViewGoal): boolean {
+  const at = opened.get(camera);
+  return !!at && same(at, view);
 }
 
 /** A point become `k` times as many of the page's units, the view zoomed by 1 / k about `about` with it (./FollowStyle): what is held of it too. */

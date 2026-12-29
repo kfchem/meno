@@ -47,6 +47,19 @@ const hear = (h: () => void) => {
   return () => void hearers.delete(h);
 };
 
+/** Settled once nothing is on its way to tab `to`'s page. */
+export function arrivedAt(to: string): Promise<void> {
+  return new Promise((go) => {
+    const ask = () => {
+      if (waitedFor(to)) return;
+      hearers.delete(ask);
+      go();
+    };
+    hearers.add(ask);
+    ask();
+  });
+}
+
 /** `waitedFor`, as it changes. */
 export function useWaitedFor(to: string): boolean {
   return useSyncExternalStore(hear, () => waitedFor(to));

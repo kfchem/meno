@@ -9,7 +9,7 @@ import TableInFull from "./TableInFull";
 import { constitutionKnown, useIdentitiesAnswered } from "../chem/identityOff";
 
 /** SMILES's column is the widest. */
-const widthOf = (c: TableColumn) => (c.name === SMILES_RECORD_COLUMN || c.name === SMILES_DRAWING_COLUMN ? "minmax(14rem, 2fr)" : undefined);
+const widthOf = (c: TableColumn) => (c.name === SMILES_RECORD_COLUMN || c.name === SMILES_DRAWING_COLUMN ? "minmax(224px, 2fr)" : undefined);
 /** (its id and what it is, said by # and on pointing: not columns of their own) */
 const hidden = (c: TableColumn) => c.kind === "entry" || c.name === WHAT_COLUMN;
 

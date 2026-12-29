@@ -342,6 +342,10 @@ describe("a condition's words, typed again", () => {
     const es = [entry("a", { logp: quantity(1, "none"), hbd: quantity(1, "none") }), entry("b", { mw: quantity(46, "g/mol") })];
     expect(filter(es, { conditions: read("logD < 2"), match: "all" })).toEqual({ ok: false, said: 'No entry has "logD". They have logP, H-bond donors, MW' });
     expect(filter(es, { conditions: read("logp = its logD"), match: "all" })).toMatchObject({ ok: false });
+    // (the step's own example with no Descriptors before it: which step gives what it lacks)
+    const ranked = [entry("c", { energy: quantity(0, "kcal/mol") })];
+    expect(filter(ranked, { conditions: read("MW < 500 and logP < 5"), match: "all" })).toEqual({ ok: false, said: 'No entry has "MW": the Descriptors step gives it. They have energy' });
+    expect(settled(read("H-bond donors < 5"), namesIn(ranked))).toEqual({ why: 'No entry has "H-bond donors": the Descriptors step gives it. They have energy' });
     expect(filter(es, { conditions: read("imaginary.second < 50 cm-1"), match: "all", sometimes: ["imaginary.second"] })).toMatchObject({ ok: true, said: "0 of 2 entries kept \u00b7 rest 2 (2: it has no imaginary.second)" });
     const many = entry("c", Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`p${i}`, quantity(i, "none")])));
     expect(settled(read("q < 1"), namesIn([many]))).toEqual({ why: `No entry has "q". They have ${Array.from({ length: 12 }, (_, i) => `p${i}`).join(", ")} and 3 more` });

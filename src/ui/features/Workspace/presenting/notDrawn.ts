@@ -5,7 +5,7 @@
  * there, never left out without a word. Of every kind of thing a page holds, `ON_A_SLIDE` says how it is with it, and `WAYS_OUT` where
  * one of these ways is otherwise: a kind more has no place in it, and does not compile, until it is answered for.
  */
-import { cardRect } from "../pageGl/conversationCard";
+import { cardRect } from "../pageGl/conversationFrame";
 import type { WorkspaceDocument } from "../document";
 import type { Drawn, EditorState, Slide, WorkflowSet } from "../store/types";
 import type { Box } from "../utils/extent";

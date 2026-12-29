@@ -388,6 +388,7 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
         },
         labels: still.flatMap((l) => l.labels),
         drawnOut: still.flatMap((l) => l.drawnOut),
+        step: "draw flat",
       },
       firstFree,
       store.getState().nextId - firstFree,

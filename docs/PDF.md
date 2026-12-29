@@ -1307,7 +1307,7 @@ Not yet, and where it comes:
 
 Built:
 - **The column lies over the canvas.** The canvas spans the window, and the column of texts lies over its right side; its header stays in HTML, and what it shows of a PDF is drawn by the canvas under it, in a view of its own (`PdfColumn.tsx`). As the column opens, shuts or is dragged wider:
-  - the view moves with it, by half as much, so that what was in the middle of what could be seen stays there - and what was seen whole stays whole: the view moves along to keep it, and is made smaller, by as little as holds it and at the most to half, only where that is not enough (`utils/viewRoom.ts`). Shut again, or dragged back, the view is where it stood before, unless it has been moved meanwhile;
+  - the view moves with it, by half as much, so that what was in the middle of what could be seen stays there - and what was seen whole stays whole: the view moves along to keep it, and is made smaller, by as little as holds it and at the most to half, only where that is not enough (`utils/viewRoom.ts`). Shut again, or dragged back, the view is where it stood before, unless it has been moved meanwhile. What a canvas was made with, the column over it from the first - a file given to an element of a site's page - is made as small as holds it, to a tenth, till the view is moved (`LEAST_OPENED`);
   - the page, the column's edge and what the canvas draws in the column are one picture in every frame: the canvas draws itself as the column's new width is told, before the screen shows it (`followRoom` in `components/coverLayer.tsx`), and so with a panel sliding beside the canvas, where the canvas itself gives way. A window made larger or smaller is another matter: the page keeps its size, about the same middle;
   - fitting, pasting and bringing a PDF into view use the part it does not cover;
   - what is on the page in HTML (a step's card, words being written) is cut off where the column begins.
@@ -1375,7 +1375,7 @@ Built:
   - From the press with the key until the button comes up, a compound's card is let go, easing out, and comes again where the pointer is after.
   - A press between two lines, or just past a line's end, counts as on the line beside it.
   - The words selected are marked in Meno's light, the same on the stack and in the column.
-  - Cmd/Ctrl+C copies them, or *Copy words* in the PDF's menu, the key beside it; a right-click in the column opens that menu too. They are copied as a PDF viewer copies them (2026-10-15): each of the page's lines on a line of its own, a blank line where the next stands further below than a line is tall (a paragraph's end, a heading set apart), a word broken at a line's end whole, and each page's on from the last's. Before, a line's end was copied as a space.
+  - Cmd/Ctrl+C copies them, or *Copy words* in the PDF's menu, the key beside it; a right-click in the column opens that menu too, by the pointer. They are copied as a PDF viewer copies them (2026-10-15): each of the page's lines on a line of its own, a blank line where the next stands further below than a line is tall (a paragraph's end, a heading set apart), a word broken at a line's end whole, and each page's on from the last's. Before, a line's end was copied as a space.
   - Selecting words lets the drawing's selection go. Esc, or a click elsewhere, lets the words go.
 - **Searching**, with Cmd/Ctrl+F or *Find in PDF…* in the right-click menu on empty space.
   - A field opens over the top of the column, holding the words selected, if any.

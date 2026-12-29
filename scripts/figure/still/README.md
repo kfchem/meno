@@ -144,7 +144,8 @@ left out, it is 1.
   right, the third above that line; or two atoms - that pair lies left to
   right, and the rest of the molecule is spread as wide as it can be up and
   down; or none - as Meno first shows the file when it is opened, along the
-  principal axes of its atoms as the file first has them.
+  principal axes of its atoms as the file first has them, a symmetric one
+  turned from there so that no atom hides another (docs/WORKFLOWS.md).
 - `notes`: `true` (the default) writes what Meno says over a molecule in a
   picture made of it (see below); `false` leaves those notes out of the
   picture, the molecule and its measured values drawn as before.

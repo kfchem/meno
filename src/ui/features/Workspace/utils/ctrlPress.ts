@@ -1,4 +1,5 @@
 import { asksForMenu } from "../../../../lib/doc/shortcuts";
+import { heardAt } from "../../../../lib/page/heardAt";
 import { beganOnPage } from "../components/pageTouches";
 
 /** What comes of a press after it goes down. */
@@ -37,7 +38,7 @@ export function tellCtrlPresses(win: Pick<EventTarget, "addEventListener" | "rem
   const onDown = (ev: Event) => {
     const e = ev as PointerEvent;
     if (e.pointerType !== "mouse") return;
-    press = e.button === 0 && asksForMenu(e, true) && onPage(e.target) ? { heard: e } : null;
+    press = e.button === 0 && asksForMenu(e, true) && onPage(heardAt(e)) ? { heard: e } : null;
     if (press) tell(e);
   };
   const onRest = (ev: Event) => {

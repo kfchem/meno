@@ -13,7 +13,7 @@ import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
 import { CARD_W, COUNT_PX, countRoom, INPUT_NAME_OUT, PORT_STEP, portDown, portSize, PX } from "./look";
 import { cardState, runningFor, type CardState, type PassUnderWay } from "./cardState";
 import { useSeconds } from "../../../controls/seconds";
-import { renderWords } from "../render/renders";
+import { renderWords } from "../render/renderer";
 import { COPYABLE } from "../hooks/useKeepUnselected";
 import { settingLines, settingWhole, WORDS_COL } from "../pageGl/cardFace";
 
@@ -324,7 +324,7 @@ export default function StepCard(p: StepCardProps) {
             transition={{ duration: DURATION.base, ease: EASE }}
             style={{ overflow: "hidden" }}
           >
-          <div className="px-3 py-2.5" style={{ paddingTop: `calc(0.625rem + ${HAIR})`, boxShadow: `inset 0 ${HAIR} ${hairInk("var(--color-gh-line)")}` }} onPointerDown={(e) => e.stopPropagation()}>
+          <div className="px-3 py-2.5" style={{ paddingTop: `calc(10px + ${HAIR})`, boxShadow: `inset 0 ${HAIR} ${hairInk("var(--color-gh-line)")}` }} onPointerDown={(e) => e.stopPropagation()}>
             {/* (another kind its doer fills to switch to - none for a kind not among them, a Repeat's: no empty choice) */}
             {p.kinds.length > 1 && p.kinds.some((k) => k.kind === p.step.kind) && (
               <div className="mb-3">

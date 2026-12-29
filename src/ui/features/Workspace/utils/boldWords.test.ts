@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { FigureDrawn } from "../../../../lib/figure/drawn";
 import type { PageObject } from "../../../../lib/pdf/figures";
 import { pageTextFrom } from "../../../../lib/pdf/text";
-import { boldInBox, figureRead, type FigureJob } from "./structuresRead";
+import { figureRead, type FigureJob } from "./structuresRead";
+import { boldInBox } from "./boxWords";
 
 type B = [number, number, number, number];
 

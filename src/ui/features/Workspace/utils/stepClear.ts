@@ -10,7 +10,7 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { anyOver, givenWay } from "../../../../lib/chem/schemeClear";
 import { LEAST_GAP, type RoomBox, type RowThing } from "../../../../lib/chem/schemeRoom";
-import { cardRect } from "../pageGl/conversationCard";
+import { cardRect } from "../pageGl/conversationFrame";
 import type { EditorState } from "../store/types";
 import { conversationRooms, nearestWithin } from "./conversationRooms";
 import { stepBox } from "./frameAlone";

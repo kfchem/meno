@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import type * as THREE from "three";
 import { useEffect, useRef } from "react";
+import { heardAt } from "../../../page";
 import { pageAtScreen } from "../utils/page";
 import { framePointed, type PointedFrame } from "./framePointed";
 
@@ -25,8 +26,9 @@ export default function FramePointer({ frames, onPointed }: { frames: readonly P
     };
     const onMove = (e: PointerEvent) => {
       if (e.buttons) return;
-      if (e.target !== dom) {
-        if (!(e.target instanceof Node && host.contains(e.target))) tell(null);
+      const on = heardAt(e);
+      if (on !== dom) {
+        if (!(on instanceof Node && host.contains(on))) tell(null);
         return;
       }
       const at = pageAtScreen({ x: e.clientX, y: e.clientY }, dom, camera as THREE.Camera);

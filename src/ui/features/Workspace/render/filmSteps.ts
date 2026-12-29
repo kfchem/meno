@@ -6,7 +6,9 @@
  */
 import type { MotionDecl, PresetMotion } from "../../../../lib/plugins/manifest";
 import type { FromPreset } from "./presets";
-import { FILM_MOST_FRAMES } from "./renderScene";
+
+/** The most frames a film may have: a minute at 60 a second. */
+export const FILM_MOST_FRAMES = 3600;
 
 /** What *Moving* calls a film of several motions, among the motions' ids (lib/plugins/manifest `MENO_MOTIONS`). */
 export const SEVERAL = "several";

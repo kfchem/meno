@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { acsWorldOptions } from "../../lib/chem/acs";
 import { buildTextLabels, labelSetOf, markCircle, placeLabel, type Atom } from "../../lib/chem/layout2d";
-import { FormulaText } from "./FormulaText";
+import { FormulaText, NamedText } from "./FormulaText";
 
 const html = (text: string, circled?: boolean) => renderToStaticMarkup(<FormulaText text={text} circled={circled} />);
 /** What it reads as, its marks left out. */
@@ -31,6 +31,16 @@ describe("a label in a line of the interface", () => {
     expect(runs("C2H3NaO2")).toEqual([["C", ""], ["2", "low"], ["H", ""], ["3", "low"], ["NaO", ""], ["2", "low"]]);
     expect(runs("C2O4-2")).toEqual([["C", ""], ["2", "low"], ["O", ""], ["4", "low"], ["2\u2212", "high"]]);
     expect([runs("Na+"), runs("")]).toEqual([[["Na", ""], ["+", "high"]], []]);
+  });
+
+  it("is set so in a list of structures too: its counts low, how many there are of it as it is, and the same words", () => {
+    const said = (text: string) => {
+      const h = renderToStaticMarkup(<NamedText text={text} />);
+      return { words: words(h), low: [...h.matchAll(/top:[^-][^>]*>([^<]*)</g)].map((m) => m[1]), high: [...h.matchAll(/top:-[^>]*>([^<]*)</g)].map((m) => m[1]) };
+    };
+    expect(said("C4H8O2")).toEqual({ words: "C4H8O2", low: ["4", "8", "2"], high: [] });
+    expect(said("2 HCl, C4H8O2 and O4S 2-")).toEqual({ words: "2 HCl, C4H8O2 and O4S2\u2212", low: ["4", "8", "2", "4"], high: ["2\u2212"] });
+    expect(said("H4N+ and 5 structures")).toEqual({ words: "H4N+ and 5 structures", low: ["4"], high: ["+"] });
   });
 
   it("has the circle the drawing has: as large for its letters, and as high over their line", () => {

@@ -3,6 +3,7 @@
  * (docs/CONVERSATIONS.md, *A step's questions*): read with each choice by its name, answered by the scripted model as a proposal, kept
  * by the person and run on.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { esterHydrolysis } from "../../../../lib/chem/reactionMap.fixtures";

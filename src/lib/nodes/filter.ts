@@ -22,7 +22,7 @@
  * and a name none of them has is refused before anything is filtered.
  */
 import type { Entry, Property } from "../entry";
-import { propertyHead } from "../propertyHeads";
+import { givenByDescriptors, propertyHead } from "../propertyHeads";
 import { unitNamed, type Unit } from "../units";
 import { entries as count, numberIn, setAside, unitLabel, unreadable, type NodeOutcome } from "./base";
 
@@ -133,7 +133,7 @@ function nameOf(typed: string, there: Named, sometimes: readonly string[]): { na
   if (fits.length) return { why: `"${typed}" may be ${fits.join(" or ")}: write it as one of them is` };
   const names = [...there.keys()].map(propertyHead);
   const more = names.length - NAMES_SAID;
-  return { why: `No entry has "${typed}". They have ${names.slice(0, NAMES_SAID).join(", ")}${more > 0 ? ` and ${more} more` : ""}` };
+  return { why: `No entry has "${typed}"${givenByDescriptors(typed) ? ": the Descriptors step gives it" : ""}. They have ${names.slice(0, NAMES_SAID).join(", ")}${more > 0 ? ` and ${more} more` : ""}` };
 }
 
 /**
