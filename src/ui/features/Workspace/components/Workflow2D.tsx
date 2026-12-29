@@ -5,12 +5,10 @@ import { useShallow } from "zustand/react/shallow";
 import PageHtml from "./PageHtml";
 import { useEditor, useEditorStore } from "../store";
 import type { EditorState, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
-import { pageAt } from "../utils/page";
 import { pressSelects } from "../utils/pressSelects";
 import { wireRaycast } from "../workflow/wireTaken";
 import { behindNames, wireRibbon } from "../workflow/wireRibbon";
 import { COLORS } from "../../../theme/colors";
-import { MOV_PX } from "../constants";
 import { useStyle3D } from "../style3d";
 import SetFrame from "../workflow/SetFrame";
 import FramePointer from "../pageGl/FramePointer";
@@ -38,15 +36,15 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { askedOnce } from "../../../../lib/chem/conformersSought";
 import { lookEvery } from "../workflow/lookEvery";
 import { REPEAT_OUT, repeatBox } from "../workflow/repeat";
-import { labelReach, selectionFrame, selectionInSet } from "../workflow/selectionSet";
 import { unseenSets } from "../workflow/onPage";
 import { checkName, exitChip, exitNames, exitWords, nameBacks } from "../workflow/exitNames";
 import { inputBacks, intoNamed } from "../workflow/inputNames";
 import type { Drawn } from "../pageGl/PagePlaced";
 import PagePlaced, { usePlaced } from "../pageGl/PagePlaced";
 import type { PageText } from "../pageGl/texts";
-import { useDrawnLayout } from "./drawnLayoutContext";
-import { useNumbersBeside, useRidingPort } from "./besideDrawing";
+import { useNumbersBeside } from "./besideDrawing";
+import { PORTS_ORDER } from "./SelectionPort2D";
+import { asPress, useWireDrawn } from "./wireDrawn";
 import { useShownFrames } from "./useShownFrames";
 import { useSetSigns } from "./useSetSigns";
 import { hairWritten, PAGE_PX, zoomWritten } from "../utils/pageScale";
@@ -78,14 +76,13 @@ import { guidedAlone } from "../utils/guiding";
 import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
 import RunningClocks from "../pageGl/RunningClocks";
-import { FRAME_CURSOR, FRAME_PX, lookShaped, tabInside, tabStart } from "../pageGl/frameParts";
-import { holdCursor, type CursorName } from "../../../theme/cursors";
+import { FRAME_CURSOR, FRAME_PX, tabInside, tabStart } from "../pageGl/frameParts";
 import { cardFace, cardLines, edgeColour, ofShares, shares, TONE, type CardFaceOf, type RunningClock } from "../pageGl/cardFace";
-import { dropOn, giveKey, portCount, portOfKey, portParts, SELECTION_PORT, sourcesSaid, takeKey, type PortAt } from "../pageGl/ports";
+import { giveKey, portCount, portOfKey, portParts, sourcesSaid, takeKey, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { devicePx, thinLine } from "../pageGl/units";
-import { stepToward, useEasedValues, useFaded } from "../pageGl/faded";
-import { useHitAt, type HitHandlers, type PagePointer } from "../pageGl/PageHits";
+import { lookShaped, stepToward, useEasedValues, useFaded } from "../pageGl/faded";
+import { useHitAt, type HitHandlers } from "../pageGl/PageHits";
 import type { Region, Side } from "../pageGl/hits";
 import { sizedByHand } from "../workflow/fitFrames";
 import type { PageIcon } from "../pageGl/icons";
@@ -94,7 +91,7 @@ import type { Shape } from "../pageGl/shapes";
 import { cardState, passSaid, refusedState } from "../workflow/cardState";
 import { runViews } from "../workflow/runViews";
 import { stateInRuns } from "../workflow/runOrder";
-import { topmostAt, useHost } from "../../../../lib/page/host";
+import { useHost } from "../../../../lib/page/host";
 import { heardAt } from "../../../page";
 
 type Pt = { x: number; y: number };
@@ -534,48 +531,18 @@ const DOUBLE_MS = 400;
 const WIRES_ORDER = 4;
 /** Where a workflow's small marks are drawn: under the sets' frames (FrameTabs `FRAMES_ORDER`), as their HTML lay before the sets. */
 const MARKS_ORDER = FRAMES_ORDER - 0.9;
-/** Where the ports are drawn: over the molecules' chips (PAGE_GL_ORDER, their words + 1), under a chip opened over the rest (pageGl/PagePlaced RAISED_ORDER). */
-const PORTS_ORDER = PAGE_GL_ORDER + 4;
-
-/** Frame `f` drawn `k` of the way out from `p` (1 itself, 0 the point): a result set folding into its exit's port. */
-const towards = (f: Frame, p: { x: number; y: number }, k: number): Frame => ({ x0: p.x + (f.x0 - p.x) * k, x1: p.x + (f.x1 - p.x) * k, y0: p.y + (f.y0 - p.y) * k, y1: p.y + (f.y1 - p.y) * k });
-
-/** A step with nothing left to answer. */
 const NONE_WAIT: ReturnType<typeof waitingAt> = { waiting: [], answered: [], of: 0 };
 
 /** A step's id from its card's key ("step:12"). */
 const stepOfKey = (key: string) => Number(key.slice(key.indexOf(":") + 1));
 
 /**
- * A press on what WebGL draws on the page, as the handlers here take one
- * from HTML: its button, where it is, its keys held, and its event's own
- * stopping.
- */
-function asPress(e: PagePointer): ReactPointerEvent {
-  const ev = e.event as PointerEvent;
-  return {
-    button: ev.button,
-    buttons: ev.buttons,
-    clientX: ev.clientX,
-    clientY: ev.clientY,
-    ctrlKey: ev.ctrlKey,
-    metaKey: ev.metaKey,
-    shiftKey: ev.shiftKey,
-    altKey: ev.altKey,
-    pointerId: ev.pointerId,
-    nativeEvent: ev,
-    stopPropagation: () => ev.stopPropagation(),
-    preventDefault: () => ev.preventDefault(),
-  } as unknown as ReactPointerEvent;
-}
-
-/**
  * A workflow on the page (docs/WORKFLOWS.md): its sets, its steps and the
- * wires between them, drawn at the page's scale - and the port on the
- * selection's right edge that makes it an input, while it holds whole
- * structures or molecules in 3D. Sets and steps are HTML laid on the
- * page, wires the canvas's own; what is dragged, drawn or pointed at is
- * worked here, and what changes the page is an edit to the document.
+ * wires between them, drawn at the page's scale. Sets and steps are HTML
+ * laid on the page, wires the canvas's own; what is dragged, drawn or
+ * pointed at is worked here, and what changes the page is an edit to the
+ * document. The port that makes the selection an input is the page's, there
+ * with no workflow too (./SelectionPort2D).
  */
 export default function Workflow2D() {
   const host = useHost();
@@ -592,8 +559,6 @@ export default function Workflow2D() {
   const seenSets = useRef<Set<number> | null>(null);
   const cameAt = useRef(new Map<number, number>());
   const model = useEditor((s) => s.model);
-  const molecules3d = useEditor((s) => s.molecules3d);
-  const pictures = useEditor((s) => s.pictures);
   const hoveredSet = useEditor((s) => s.hoveredSet);
   // (the frame the pointer is in, wherever in its outline - told once as it comes in and once as it goes out: pageGl/framePointed)
   const [pointedFrame, setPointedFrame] = useState<string | null>(null);
@@ -613,11 +578,6 @@ export default function Workflow2D() {
   }, [openStep]);
   const wireDrag = useEditor((s) => s.wireDrag);
   const wireRefused = useEditor((s) => s.wireRefused);
-  const sel = useEditor((s) => s.sel);
-  const sel3d = useEditor((s) => s.sel3d);
-  const selPictures = useEditor((s) => s.selPictures);
-  const turns3d = useEditor((s) => s.turns3d);
-  const frames3d = useEditor((s) => s.frames3d);
   const jobsSeen = useEditor((s) => s.jobsSeen);
   const menoWorking = useEditor((s) => s.menoWorking);
   const readying = useEditor((s) => s.stepsReadying);
@@ -770,119 +730,10 @@ export default function Workflow2D() {
   const hitNow = useRef(hitAt);
   hitNow.current = hitAt;
 
-  const worldOf = (cx: number, cy: number): Pt => {
-    const r = gl.domElement.getBoundingClientRect();
-    const p = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
-    return { x: p.x, y: p.y };
-  };
-
   // (a card or a set being dragged: the wires not on it kept in their lanes till it is let go - `useWirePoints`)
   const [moving, setMoving] = useState(false);
-
-  /**
-   * A press followed: each move past MOV_PX, at its place on the page, and the button coming up - whether it moved; or lost, without a
-   * click (`onCancel`), `lost` told. `held`: Meno's pointer kept over the whole page till it ends (theme/cursors).
-   */
-  const follow = (e: ReactPointerEvent, move: (p: Pt, ev: PointerEvent) => void, up: (moved: boolean, ev: PointerEvent) => void, held?: CursorName, lost?: () => void) => {
-    e.stopPropagation();
-    const sx = e.clientX;
-    const sy = e.clientY;
-    let moved = false;
-    const letCursorGo = held ? holdCursor(held) : null;
-    const onMove = (ev: PointerEvent) => {
-      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX) return;
-      moved = true;
-      move(worldOf(ev.clientX, ev.clientY), ev);
-      invalidate();
-    };
-    const stop = () => {
-      letCursorGo?.();
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("pointercancel", onCancel, true);
-      host.removeEventListener("blur", onCancel);
-      host.removeEventListener("keydown", onKey, true);
-    };
-    const onUp = (ev: PointerEvent) => {
-      stop();
-      up(moved, ev);
-      invalidate();
-    };
-    // (the press lost without being let go - a gesture of the trackpad's or a pen's, or the window left: an end, but no click, and no drop -
-    //  what was dragged stays where it was last moved; a wire being drawn let go, as Escape does)
-    const onCancel = () => {
-      stop();
-      lost?.();
-      setMoving(false);
-      if (store.getState().wireDrag) store.getState().setWorkflowView({ wireDrag: null });
-      invalidate();
-    };
-    // (Escape lets a wire being drawn go)
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key !== "Escape" || !store.getState().wireDrag) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      stop();
-      store.getState().setWorkflowView({ wireDrag: null });
-      invalidate();
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("pointercancel", onCancel, true);
-    host.addEventListener("blur", onCancel);
-    host.addEventListener("keydown", onKey, true);
-  };
-
-  /** What lies under the pointer where a wire is let go: a port that takes or gives, empty space, or something else. */
-  const dropTarget = (ev: PointerEvent): { take: WireTo } | { give: WireEnd } | "empty" | null => {
-    // (a port: a step's input, or a set's giving - found by its shape on the page, as the page's WebGL takes the pointer - or one
-    //  on a card opened over the rest, in its HTML)
-    const port = hitAt({ x: ev.clientX, y: ev.clientY }, (key) => key.startsWith("port:"));
-    const el = topmostAt(gl.domElement, ev.clientX, ev.clientY);
-    const on = dropOn(port?.key ?? null, { take: el?.closest("[data-take]")?.getAttribute("data-take"), give: el?.closest("[data-give-set]")?.getAttribute("data-give-set") }, (x) => exitSets.get(`${x.step}:${x.exit}`)?.id);
-    if (on) return on;
-    if (el !== gl.domElement) return null;
-    const s = store.getState();
-    const onSomething =
-      s.hovered.atomId != null || s.hovered.bondId != null || s.hovered3d || s.hoveredArrow != null || s.hoveredPlus != null || s.hoveredCaption != null || s.hoveredWire != null;
-    return onSomething ? null : "empty";
-  };
-
-  /** A wire let go on a step's input: made, where it takes what the wire gives - else not, and the card says why. */
-  const wireTo = (from: WireEnd, step: number, port: string) => {
-    const st = store.getState();
-    const why = wireRefusal(st, from, step, port);
-    if (why) st.setWorkflowView({ wireRefused: { step, said: why } });
-    else st.connect(from, step, port);
-  };
-
-  /** A wire drawn out of a set - a step's result set's from its exit's port on the card (place `wireStart`): into a step's input, or - let go on empty space - Quick Add there, at the steps that take it. */
-  const drawFrom = (e: ReactPointerEvent, from: WireEnd) => {
-    if (e.button !== 0) return;
-    // (pictures - a Render step's - no step takes: no wire is drawn out of them)
-    if (givesOf(store.getState(), from) === "pictures") return;
-    store.getState().setWorkflowView({ wireDrag: { from, at: worldOf(e.clientX, e.clientY) }, wireRefused: null });
-    follow(
-      e,
-      (at) => store.getState().setWorkflowView({ wireDrag: { from, at } }),
-      (moved, ev) => {
-        const st = store.getState();
-        st.setWorkflowView({ wireDrag: null });
-        // (a click, no wire drawn: a step's result set whose exit is wired on shown on the page, or held off it again - workflow/held)
-        if (!moved) {
-          st.exitPortClicked(from.set);
-          return;
-        }
-        const there = dropTarget(ev);
-        if (there && there !== "empty" && "take" in there) wireTo(from, there.take.step, there.take.port);
-        else if (there === "empty") {
-          const r = (gl.domElement.parentElement ?? gl.domElement).getBoundingClientRect();
-          st.setQuickAdd({ at: worldOf(ev.clientX, ev.clientY), x: ev.clientX - r.left, y: ev.clientY - r.top, within: { width: r.width, height: r.height }, wire: from });
-        }
-      },
-      "crosshair",
-    );
-  };
+  // (a press followed, and a wire drawn out of a set by one: as the selection's port has them - ./wireDrawn)
+  const { worldOf, follow, dropTarget, wireTo, drawFrom } = useWireDrawn(() => setMoving(false));
 
   /**
    * A press on a step's input: the wire into it picked up - into another, or
@@ -1213,24 +1064,6 @@ export default function Workflow2D() {
     if (side === "give" && wireDrag.to != null && "set" in id) return canWire(flow, id, wireDrag.to.step, wireDrag.to.port) ? "lit" : "plain";
     if (side === "give" && wireDrag.from && "set" in id && sameEnd(id, wireDrag.from)) return "lit";
     return "plain";
-  };
-
-  // the selection, where it holds whole structures or molecules in 3D: the frame an input set would take, round its labels as they are drawn -
-  // none where any of it lies in a set already: a port there is the set's, shown as the set is
-  const drawing = useDrawnLayout();
-  const labels = useMemo(() => labelReach(drawing.layout, drawing.atoms, drawing.opts), [drawing.layout, drawing.atoms, drawing.opts]);
-  const asSet = useMemo(
-    () => (selectionInSet({ model, molecules3d, pictures }, sel.atoms, sel3d, onPage) ? null : selectionFrame(model, sel.atoms, molecules3d, sel3d, style3d, turns3d, frames3d, labels)),
-    [sel, sel3d, model, molecules3d, pictures, onPage, style3d, turns3d, frames3d, labels],
-  );
-
-  /** The selection made a set, an input, and a wire drawn out of it. */
-  const setFromSelection = (e: ReactPointerEvent) => {
-    if (e.button !== 0 || !asSet) return;
-    const st = store.getState();
-    const id = st.addSet(asSet);
-    st.clearSel();
-    drawFrom(e, { set: id });
   };
 
   /** A chart's point pressed: the molecule it is of chosen, at its frame - where it is on the page. */
@@ -1655,8 +1488,8 @@ export default function Workflow2D() {
   // (and a molecule's frames chip opened over the rest: those under it not drawn either)
   const underOpened = (p: { x: number; y: number }, notCover?: boolean) => (!notCover && underCard(p, coverFrame, portR)) || underCard(p, chipOver, portR);
   // the ports, each where it stands: a chemist's set's that gives, half-way down its right edge; each of a step's inputs down
-  // its left, and each of its exits down its right - a wire drawn out of one drawn out of that exit's set; the selection's,
-  // while it holds what a set may - each as large as a hand takes it (pageGl/ports)
+  // its left, and each of its exits down its right - a wire drawn out of one drawn out of that exit's set - each as large as a
+  // hand takes it (pageGl/ports); the selection's is the page's (./SelectionPort2D)
   const portList: PortAt[] = [];
   // (a set's own port: a set the chemist made's - a step's result set gives from its exit's port on the card, below)
   for (const b of onPage) {
@@ -1685,10 +1518,6 @@ export default function Workflow2D() {
   }
   // (an exit's port by the set it made: the set wires are drawn out of)
   const exitSet = (of: { step: number; exit: string }) => exitSets.get(`${of.step}:${of.exit}`);
-  const selPort = useMemo<PortAt | null>(() => (asSet ? { key: SELECTION_PORT, x: asSet.x1, y: (asSet.y0 + asSet.y1) / 2, ofPx: (asSet.y1 - asSet.y0) / PX, label: "Set as input" } : null), [asSet]);
-  // (its structures on their way into view, or out of it: with them, not on a fade of its own - ./besideDrawing)
-  const portRides = useRidingPort(selPort, !sel3d.size && !selPictures.size);
-  if (selPort && !wireDrag) portList.push(selPort);
   // (each port's tone - lit where a wire being drawn may join it, pointed at, at rest - eased as it changes)
   const toneOf = (p: PortAt): number => {
     const of = portOfKey(p.key);
@@ -1711,13 +1540,7 @@ export default function Workflow2D() {
   // (and beside one several wires come into, how many - the sets they come from, in order, in the page's tip as it is pointed at)
   const portCounts: PageText[] = [];
   let portTip: PageTipAt | null = null;
-  if (portRides && !wireDrag) {
-    const parts = portParts(portRides.port, portTones.get(SELECTION_PORT) ?? 0, portRides.strength);
-    portRings.push(parts.ring);
-    if (parts.region && !portRides.left) portRegions.push(parts.region);
-  }
   for (const { item, opacity, leaving } of portsShown) {
-    if (portRides && item.key === SELECTION_PORT) continue;
     const tone = portTones.get(item.key) ?? 0;
     const parts = portParts(item, tone, opacity);
     portRings.push(parts.ring);
@@ -1744,7 +1567,6 @@ export default function Workflow2D() {
         const b = exitSet(of.exit);
         if (b) drawFrom(asPress(e), { set: b.id });
       }
-      else setFromSelection(asPress(e));
     },
     hover: (key, _part, on) => {
       setPortPointed((was) => (on ? key : was === key ? null : was));
@@ -1865,8 +1687,7 @@ export default function Workflow2D() {
       ))}
       {/* Sets and steps drawn in HTML on one layer laid on the page at its
           scale: one, so that what is under the pointer is found among them
-          in the order they are drawn - sets, then steps, then the
-          selection's port - and not behind a layer of another's. */}
+          in the order they are drawn - sets, then steps - and not behind a layer of another's. */}
       <CardsLayer layer={layer}>
         {shownParts.length === 0
           ? null

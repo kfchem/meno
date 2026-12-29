@@ -251,6 +251,7 @@ import { FollowStyle } from "./components/FollowStyle";
 import { pointOfStyle } from "./restyle";
 import CaptionTyping2D from "./components/CaptionTyping2D";
 import { ChargeHolds2D } from "./components/MarkHold2D";
+import SelectionPort2D from "./components/SelectionPort2D";
 import Workflow2D from "./components/Workflow2D";
 import PageScale from "./components/PageScale";
 import { selectionFrame, tableOfFrame } from "./workflow/selectionSet";
@@ -4342,8 +4343,10 @@ function WorkspaceContent({
           </Suspense>
           {/* All of these on their way to where an undo or an edit put them, with the structures */}
           <ThingWays2D />
-          {/* A workflow on the page: its sets, steps and wires (within the drawing's layout: an input set is made round its labels) */}
+          {/* A workflow on the page: its sets, steps and wires */}
           <Workflow2D />
+          {/* The port that makes the selection an input of one, with none on the page too (within the drawing's layout: the set is made round its labels) */}
+          <SelectionPort2D />
           {/* Slides: frames round what a talk shows, over everything on the page (docs/PRESENTING.md) */}
           <Slides2D />
           {/* Guides, as something is moved or made larger (docs/PRESENTING.md, *Guides*) */}

@@ -266,7 +266,9 @@ pointer does; put back by an undo, they glide back.
    selection changes, and a chemist who never pulls it never meets a
    workflow. Where any of the selection lies in a set already, it shows
    none (`selectionInSet`): a port there is the set's own, not one of
-   what is chosen inside it.
+   what is chosen inside it. It is the page's, drawn with no workflow on
+   it (`components/SelectionPort2D`); a wire is drawn out of it as out of
+   a set's own port (`components/wireDrawn`).
 3. **Pull a wire out of the port.** The selection's frame stays, as an
    *Input* set; a wire follows the pointer.
    - Let go on empty space: Quick Add opens there, at the kinds of step
