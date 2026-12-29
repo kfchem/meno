@@ -1,7 +1,7 @@
 import { styleOf } from "../../../../lib/chem/style";
 import type { EditorStore } from "../store";
 import type { Drawn, EditorState } from "../store/types";
-import { centredAt } from "./copyPaste";
+import { centredAt, drawnInStyle } from "./copyPaste";
 import type { Box } from "./extent";
 import { pageBoxes, pointedFoot, pointedPlace } from "./freePlace";
 
@@ -40,7 +40,7 @@ export function putAndShown<R>(store: Pick<EditorStore, "getState">, put: () => 
 export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string, given = false): void {
   const st = store.getState();
   const style = styleOf(st.docStyle);
-  const to = pointedPlace(st, pointedFoot(st, centredAt(drawn, at), at, style), at, style);
+  const to = pointedPlace(st, pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style), at, style);
   const put = () => st.pasteModel(centredAt(drawn, to), step);
   if (to === at && !given) put();
   else putAndShown(store, put);
