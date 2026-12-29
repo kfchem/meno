@@ -11,7 +11,7 @@ import { MARK_REACH, MENO_KINDS } from "../../../../lib/io/kinds";
 import { startOfFile, textOfFile } from "../../../../lib/io/text";
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { styleOf } from "../../../../lib/chem/style";
-import { editorModelOf, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
+import { editorModelOf, openedPlace, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
 import { readRecord } from "./copyPaste";
 import { drawingOfFile } from "./drawingFiles";
 import { putAndShown } from "./arrivalView";
@@ -112,6 +112,16 @@ export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, 
   if (!whole) return;
   store.getState().requestFit();
   store.getState().keepFit();
+}
+
+/**
+ * What the structure's file a canvas is opened with holds: where its document starts, about the page's middle - nothing to undo, nothing
+ * unsaved - or, on a canvas drawn on as it was read, added beside that, one step to undo.
+ */
+export function openStructure(st: EditorState, result: ProcessedFileResult): void {
+  const { add, dx, dy } = openedPlace(isBlankDocument(st.writing()), st.model.atoms, result);
+  const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
+  st[add ? "appendModel" : "openModel"](editorModelOf(shifted), importedScheme(result, dx, dy, style3dOf(st)));
 }
 
 /** The drawing a reader gave of the file a canvas is opened with: where its document starts, as a structure's file is (store `openModel`) - nothing to undo, nothing unsaved -, in the workspace's style, its middle at the page's, seen whole; on a canvas drawn on as it was read, put beside that (`putOpened`). */

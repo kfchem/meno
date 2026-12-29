@@ -422,6 +422,34 @@ a visitor moves, zooms, selects and copies on it, and what was given stays as it
 - **No structure, no page.** A picture made beforehand with no structure beside it, and
   an element with nothing on it, have no page.
 
+### Molecules in 3D in any page
+
+A file of places given by `src` or `value` - XYZ, PDB, a MOL or SD file whose atoms
+spread in depth - and an SD file of several records are shown on the app's page alone:
+`picture.ts` says so of them (`onPage`), and `editor.tsx` opens the file as the app
+opens a tab with one (`processFileContent`, `readEach.ts` `openStructure`), seen whole.
+So a molecule is turned, its frames and a stack gone through by their chip, and its
+distances, angles and torsion angles measured, as in the app; with `edit="on"` they are
+set and typed. What needs saying of the file is said by the app's own notices.
+
+- **Before the page is there** the element shows what its author wrote inside, an
+  `<img>` made beforehand; with none, an empty box of 240 x 180 px at least. Nothing is
+  drawn in place of the molecule.
+- **Shown in turn.** With no `<img>`, each such element that is seen has its page drawn
+  without being reached into, one after the other on the page's one renderer, and keeps
+  the last frame. None takes its turn while a visitor is at another. With an `<img>` it
+  waits for the visitor.
+- **What it gives.** `get("sdf")` gives each molecule as a record, as Export does; a
+  molecule in 3D has no SMILES, molfile or picture there, and says so. Its form is sent
+  nothing of one only looked at. `ready` is settled once the file is had: it is read on
+  the page, and one that does not read is told by `error` then.
+
+`parts` names the parts of the app's page the element has (*The parts of the page*),
+apart by spaces or commas: `parts="drawing molecules"`. Nothing written is every part a
+browser's page can have. `calculations`, `conversations` and `pdfs` need a program of
+the computer's, and `files` is not here yet: named, they are left out, and the console
+says so once.
+
 ### A structure edited in any page
 
 With `edit="on"` the element's drawing can be changed, on the app's own page; any
@@ -430,10 +458,10 @@ own to say which: no icon, no button.
 `src/web/workspace/editor.tsx` mounts `Workspace` in the element's root, over the
 picture. Nothing the app does is written again for it. `Workspace` takes the
 parts of the app's page it has by one prop, `parts` (*The parts of the page*,
-below); the element's is the drawing alone: no files saved, opened or dropped, no
-column, no conversation, calculation or slide, nothing made in 3D and nothing kept
-for another time - so no menu offers an export, a render, a slide, a step or a
-table there.
+below), from the element's attribute of that name. With `parts="drawing"` it is the
+drawing alone: no column, no slide, nothing made in 3D - so no menu offers a render, a
+slide, a step or a table there. Files saved, opened or dropped, and what is kept for
+another time, are not there with any.
 
 - **There when it is reached into.** The pointer over the element, or the focus
   coming to it, mounts the page, which one import fetches (`tiers.test.ts`) - on

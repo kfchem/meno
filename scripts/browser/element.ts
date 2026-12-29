@@ -306,6 +306,201 @@ async function lookedOver(page: Page, asked: string[]): Promise<void> {
   held("come back to, it is as it was left", near(left, await inkIn(page, within(one)), 0));
 }
 
+/**
+ * Hydrogen peroxide with places that give its torsion angle by hand: the bond O-O lies along x, from 0 to 1.45; one H stands from its O
+ * along y, the other along z, both square to the bond. Seen along the bond the two are a right angle apart: 90 degrees.
+ */
+const PEROXIDE = "4\n\nH 0 0.96 0\nO 0 0 0\nO 1.45 0 0\nH 1.45 0 0.96\n";
+/** Three frames of it, the O-O bond longer in each. */
+const STEPS = [1.4, 1.5, 1.6].map((d) => `4\nframe\nH 0 0.96 0\nO 0 0 0\nO ${d} 0 0\nH ${d} 0 0.96\n`).join("");
+/** An SD file of twelve molecules in 3D, water with its angle opened a little more in each. */
+const twelve = () =>
+  Array.from({ length: 12 }, (_, i) => {
+    const at = ((100 + i) * Math.PI) / 180;
+    const line = (el: string, x: number, y: number, z: number) => [x, y, z].map((v) => v.toFixed(4).padStart(10)).join("") + ` ${el.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`;
+    return [`water ${i + 1}`, "  made      3D", "", "  3  2  0  0  0  0  0  0  0  0999 V2000", line("O", 0, 0, 0), line("H", 0.96, 0, 0), line("H", 0.96 * Math.cos(at), 0.96 * Math.sin(at) * 0.8, 0.96 * Math.sin(at) * 0.6), "  1  2  1  0", "  1  3  1  0", "M  END", "$$$$", ""].join("\n");
+  }).join("");
+
+/** The torsion angle of four places, in degrees, without its sign: between what is square to the middle bond of each end. */
+function torsionOf([a, b, c, d]: number[][]): number {
+  const less = (p: number[], q: number[]) => p.map((v, i) => v - q[i]);
+  const dot = (p: number[], q: number[]) => p.reduce((sum, v, i) => sum + v * q[i], 0);
+  const along = less(c, b);
+  const square = (p: number[]) => less(p, along.map((v) => (v * dot(p, along)) / dot(along, along)));
+  const [p, q] = [square(less(a, b)), square(less(d, c))];
+  return (Math.acos(dot(p, q) / Math.sqrt(dot(p, p) * dot(q, q))) * 180) / Math.PI;
+}
+
+/** What is held of molecules in 3D in an element: each on the app's page, seen by itself with no press, turned, gone through, measured; and with `edit` its values set. */
+async function inSpace(page: Page): Promise<void> {
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
+  await page.evaluate(`(async () => {
+    document.activeElement.blur();
+    const more = document.getElementById("more");
+    more.replaceChildren();
+    scrollTo(0, 0);
+    window.told = [];
+    for (const [id, src, inside] of [["twelve", "twelve.sdf", ""], ["steps", "steps.xyz", ""], ["peroxide", "peroxide.xyz", ""], ["own", "peroxide.xyz", "<img alt='' width='240' height='180' src='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='>"]]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id, innerHTML: inside });
+      el.setAttribute("src", "/files/" + src);
+      el.style.cssText = "width: 400px; height: 260px; margin: 8px";
+      for (const name of ["change", "error"]) el.addEventListener(name, (e) => window.told.push([id, name, e.detail]));
+      more.append(el);
+      await el.ready;
+    }
+  })()`);
+  const has = (id: string, code: string) => page.evaluate<boolean>(`((el, root) => ${code})(document.getElementById("${id}"), document.getElementById("${id}").shadowRoot)`);
+  held("before the page is there, a file of molecules in 3D is a quiet empty box, or its author's own picture", await has("twelve", `!root.querySelector(".frame > svg") && root.querySelector(".mark").hidden && !el.empty`));
+  for (const id of ["twelve", "steps", "peroxide"]) await until(`"${id}" to be shown in its turn`, () => has(id, `!!root.querySelector(".page.shown")`));
+  const boxOf = (id: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x: x + 4, y: y + 4, width: width - 8, height: height - 8 }))(document.getElementById("${id}").getBoundingClientRect())`);
+  const rest = (ms: number) => page.evaluate(`new Promise((go) => setTimeout(go, ${ms}))`);
+  await rest(1500);
+  for (const id of ["twelve", "steps", "peroxide"]) held(`"${id}" is seen with no press (ink ${(await inkIn(page, await boxOf(id))).sum.toFixed(0)})`, (await inkIn(page, await boxOf(id))).sum > 1000);
+  held("its author's own picture stays till a visitor reaches into it", await has("own", `!root.querySelector(".page.shown") && !!el.querySelector("img")`));
+  const mouse = async (type: string, at: { x: number; y: number }, more: object = {}) => {
+    await page.send("Input.dispatchMouseEvent", { type, ...at, button: "none", ...more });
+    await page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))");
+  };
+  const press = async (at: { x: number; y: number }, button = "left", modifiers = 0) => {
+    await mouse("mouseMoved", at);
+    await mouse("mousePressed", at, { button, clickCount: 1, modifiers });
+    await mouse("mouseReleased", at, { button, clickCount: 1, modifiers });
+    await rest(350);
+  };
+  const reach = async (id: string) => {
+    const b = await boxOf(id);
+    await mouse("mouseMoved", { x: b.x + 6, y: b.y + 6 });
+    await until(`the page of "${id}"`, () => has(id, `!!root.querySelector(".page.shown:not([inert])")`));
+    await rest(300);
+    return b;
+  };
+  const menu = (id: string) => page.evaluate<string[]>(`[...document.getElementById("${id}").shadowRoot.querySelectorAll(".page [role=menu] button, .page [role=menuitem]")].map((b) => (b.ariaLabel || b.textContent).trim())`);
+
+  const b = await reach("peroxide");
+  // (its four atoms as they lie on the screen, H-O-O-H)
+  for (const [x, y] of [[165, 114], [176, 136], [216, 136], [227, 114]]) await press({ x: b.x + x, y: b.y + y });
+  await press({ x: b.x + 227, y: b.y + 114 }, "right");
+  const choose = async (id: string, named: string) => {
+    const at = await page.evaluate<{ x: number; y: number }>(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))([...document.getElementById("${id}").shadowRoot.querySelectorAll(".page [role=menu] button, .page [role=menuitem]")].find((b) => (b.ariaLabel || b.textContent).trim() === "${named}").getBoundingClientRect())`);
+    await press(at);
+  };
+  held(`four atoms pressed in turn, the menu offers what they measure, and nothing to set (${(await menu("peroxide")).join(" | ")})`, (await menu("peroxide")).join() === "Measure torsion angle");
+  await choose("peroxide", "Measure torsion angle");
+  const words = (id: string) => page.evaluate<string>(`document.getElementById("${id}").shadowRoot.querySelector(".page").innerText.replace(/\\n+/g, " | ")`);
+  held(`the torsion angle measured is the one its places give by hand, a right angle (${await words("peroxide")})`, (await words("peroxide")).includes("90.0°"));
+  const places = async () => (await page.evaluate<string>(`document.getElementById("peroxide").get("sdf")`)).split("\n").slice(4, 8).map((l) => l.trim().split(/ +/).slice(0, 3).map(Number));
+  held("nothing given was changed by it, and no change is told", torsionOf(await places()).toFixed(1) === "90.0" && (await page.evaluate<number>("window.told.length")) === 0);
+  await page.evaluate(`document.getElementById("peroxide").edit = "on"`);
+  await mouse("mouseMoved", { x: 2, y: 2 });
+  await reach("peroxide");
+  for (const [x, y] of [[165, 114], [176, 136], [216, 136], [227, 114]]) await press({ x: b.x + x, y: b.y + y });
+  await press({ x: b.x + 227, y: b.y + 114 }, "right");
+  await choose("peroxide", "Set torsion angle…");
+  await page.send("Input.insertText", { text: "120" });
+  for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Enter", windowsVirtualKeyCode: 13 });
+  await rest(900);
+  const set = await places();
+  const apart = (p: number[], q: number[]) => Math.hypot(...p.map((v, i) => v - q[i]));
+  held(`with edit it is set, and its atoms go there: ${torsionOf(set).toFixed(2)} degrees, each bond as long as it was (${[apart(set[0], set[1]), apart(set[1], set[2]), apart(set[2], set[3])].map((d) => d.toFixed(3)).join(", ")})`, Math.abs(torsionOf(set) - 120) < 0.05 && [0.96, 1.45, 0.96].every((d, i) => Math.abs(apart(set[i], set[i + 1]) - d) < 0.001));
+  held("and that is a change told", await page.evaluate<boolean>(`window.told.some(([id, name]) => id === "peroxide" && name === "change")`));
+  await page.evaluate("document.activeElement.blur()");
+
+  const s = await reach("twelve");
+  const ink = async (id: string) => inkIn(page, await boxOf(id));
+  const same = (p: Ink, q: Ink) => Math.abs(p.sum - q.sum) < 0.002 * q.sum && Math.hypot(p.x - q.x, p.y - q.y) < 0.2;
+  /** Its ink with the pointer away from it, its chip shut again. */
+  const alone = async (id: string) => {
+    await mouse("mouseMoved", { x: 2, y: 2 });
+    await rest(700);
+    return ink(id);
+  };
+  // (its chip pressed opens as a slider)
+  const slide = async (from: number, to: number) => {
+    await press({ x: s.x + 170, y: s.y + 168 });
+    await rest(300);
+    await mouse("mouseMoved", { x: s.x + from, y: s.y + 169 });
+    await mouse("mousePressed", { x: s.x + from, y: s.y + 169 }, { button: "left", clickCount: 1 });
+    for (let i = 1; i <= 8; i++) await mouse("mouseMoved", { x: s.x + from + ((to - from) * i) / 8, y: s.y + 169 }, { button: "left", buttons: 1 });
+    await rest(200);
+    await mouse("mouseMoved", { x: s.x + to, y: s.y + 169 }, { button: "left", buttons: 1 });
+    await mouse("mouseReleased", { x: s.x + to, y: s.y + 169 }, { button: "left", clickCount: 1 });
+  };
+  await slide(110, 292);
+  await slide(290, 100);
+  const first = await alone("twelve");
+  await slide(110, 292);
+  const last = await alone("twelve");
+  await slide(290, 100);
+  const again = await alone("twelve");
+  held(`a file of twelve molecules is one stack, gone through on its slider to the last and back (ink ${[first, last, again].map((n) => n.sum.toFixed(0)).join(", ")})`, !same(first, last) && same(first, again));
+  await slide(110, 292);
+  await page.evaluate("document.activeElement.blur()");
+  const left = await alone("twelve");
+  await reach("steps");
+  await rest(1500);
+  const still = await ink("twelve");
+  await reach("twelve");
+  await mouse("mouseMoved", { x: 2, y: 2 });
+  await rest(500);
+  held("left for another it shows what it showed, and come back to it is there still", same(left, still) && same(left, await ink("twelve")) && !same(left, first));
+  held("a molecule in 3D is given as an SD file, and as no SMILES", await page.evaluate<boolean>(`(async () => { const el = document.getElementById("steps"); const none = await el.get("smiles").catch((e) => e.message); return /SD file/.test(none) && (await el.get("sdf")).includes("$$$$"); })()`));
+
+  // A phone's finger: the site's until a tap, then the page's
+  const finger = async (from: number, to: number) => {
+    const p = await boxOf("steps");
+    const x = p.x + p.width / 2 + 90;
+    await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: p.y + from }] });
+    if (from !== to) for (let i = 1; i <= 8; i++) await page.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: p.y + from + ((to - from) * i) / 8 }] });
+    await rest(60);
+    await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await rest(700);
+  };
+  await page.evaluate(`document.getElementById("steps").scrollIntoView({ block: "center" })`);
+  const scroll = () => page.evaluate<number>("scrollY");
+  const began = await scroll();
+  await finger(200, 100);
+  const by = (await scroll()) - began;
+  await finger(220, 220);
+  await until("the page of the one tapped", () => has("steps", `!!root.querySelector(".page.shown:not([inert])") && !!root.activeElement`));
+  const [before, at] = [await scroll(), await ink("steps")];
+  await finger(200, 100);
+  const [then, moved] = [await scroll(), await ink("steps")];
+  held(`a finger on it scrolls the site (${by} px); after a tap the site stays (${before}, ${then}) and the page's own view moves (its middle ${at.y.toFixed(1)}, then ${moved.y.toFixed(1)})`, by > 20 && then === before && !same(at, moved));
+
+  await page.evaluate(`(async () => {
+    const more = document.getElementById("more");
+    more.replaceChildren();
+    scrollTo(0, 0);
+    for (let i = 0; i < 10; i++) {
+      const el = document.createElement("${NAME}");
+      el.setAttribute("src", "/files/peroxide.xyz");
+      more.append(el);
+    }
+  })()`);
+  await until("ten to be shown, one after the other", () => page.evaluate<boolean>(`[...document.querySelectorAll("#more > ${NAME}")].every((el) => el.shadowRoot.querySelector(".page.shown"))`));
+  await rest(300);
+  held("ten elements, one canvas of the graphics' among them", await page.evaluate<boolean>(`[...document.querySelectorAll("${NAME}")].flatMap((el) => [...el.shadowRoot.querySelectorAll("canvas")]).filter((c) => !c.getContext("2d")).length === 1`));
+
+  await page.evaluate(`(async () => {
+    window.warned = [];
+    const { warn } = console;
+    console.warn = (...said) => (window.warned.push(said.join(" ")), warn(...said));
+    const more = document.getElementById("more");
+    more.replaceChildren();
+    for (const parts of ["molecules, calculations", "molecules calculations reagents", "drawing"]) {
+      const el = document.createElement("${NAME}");
+      el.setAttribute("src", "/files/peroxide.xyz");
+      el.setAttribute("parts", parts);
+      more.append(el);
+      await el.ready;
+      if (parts !== "drawing") await el.get("sdf");
+    }
+  })()`);
+  const warned = await page.evaluate<string[]>("window.warned");
+  held(`a part that is not here is said once, to the console, whatever elements name it (${warned.join(" ")})`, warned.length === 2 && /"calculations" is not here\. It needs a program/.test(warned[0]) && /"reagents" is not here\. There are: drawing, /.test(warned[1]));
+  held("where its author leaves molecules out, a file of them is not shown, and that is said", await page.evaluate<boolean>(`document.querySelector("#more > :last-child").shadowRoot.querySelector(".mark").textContent.includes("Supported formats: SMILES, MOL, RXN.")`));
+}
+
 /** What is held of an element that may be edited: the app's page in it, worked by the pointer and the keys as a visitor works it. */
 async function edited(page: Page): Promise<void> {
   const el = 'document.getElementById("edited")';
@@ -506,6 +701,7 @@ async function keysAndFingers(page: Page): Promise<void> {
     scrollTo(0, 0);
     for (const [id, smiles] of [["left", "CCO"], ["right", "CCN"]]) {
       const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("parts", "drawing");
       el.setAttribute("smiles", smiles);
       el.setAttribute("edit", "on");
       more.append(el);
@@ -723,8 +919,10 @@ async function copiedAndPasted(page: Page): Promise<void> {
     scrollTo(0, 0);
     for (const [id, smiles] of [["from", "OCC"], ["to", ""]]) {
       const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("parts", "drawing");
       el.setAttribute("smiles", smiles);
       el.setAttribute("edit", "on");
+      el.setAttribute("parts", "drawing");
       el.style.cssText = "width: 300px; height: 240px";
       more.append(el);
       await el.ready;
@@ -782,6 +980,7 @@ async function copiedAndPasted(page: Page): Promise<void> {
     for (const id of ["from", "to"]) {
       const el = Object.assign(document.createElement("${NAME}"), { id });
       el.setAttribute("edit", "on");
+      el.setAttribute("parts", "drawing");
       el.style.cssText = "width: 300px; height: 240px";
       more.append(el);
       await el.ready;
@@ -1079,6 +1278,9 @@ async function main(): Promise<number> {
     mkdirSync(join(out, "files"));
     cpSync(join(ROOT, "src/samples/diels-alder.rxn"), join(out, "files/a.rxn"));
     writeFileSync(join(out, "index.html"), pageOf(await made(ALANINE)));
+    writeFileSync(join(out, "files/twelve.sdf"), twelve());
+    writeFileSync(join(out, "files/steps.xyz"), STEPS);
+    writeFileSync(join(out, "files/peroxide.xyz"), PEROXIDE);
     mkdirSync(join(out, "form"));
     writeFileSync(join(out, "form/index.html"), FORM_PAGE);
     const asked: string[] = [];
@@ -1092,6 +1294,7 @@ async function main(): Promise<number> {
         await errorsHeard(page, errors);
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
+        await inSpace(page);
         await edited(page);
         await switched(page);
         await besideEachOther(page);

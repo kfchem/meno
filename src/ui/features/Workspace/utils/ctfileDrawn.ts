@@ -11,13 +11,14 @@ import { linksRead, relationsOpened } from "./relations";
 
 /**
  * The drawing `text`, a file of `kind` called `name`, holds: one structure or one reaction, whole, and flat. Refused in the reader's words
- * where it does not read, and where it holds more than one drawing shows - several records, or a molecule in 3D - never shown in part.
+ * where it does not read, and where it holds more than one drawing shows - several records, or a molecule in 3D - never shown in part: that
+ * refusal says that the app's page shows it (`onPage`).
  * `laidOut`: its molecules, each it gives no coordinates laid out (lib/io/unplaced `laidOutWhereUnplaced`).
  */
 export function ctfileDrawn(text: string, kind: "mol" | "rxn", name: string, laidOut: (mols: readonly Molecule[]) => Molecule[]): Drawn {
   const read = readCtfile(kind, name, text, laidOut);
-  if (read.molecules3d?.length) throw new Error(`${name} holds a molecule in 3D: only a flat drawing is shown here.`);
-  if (read.records || read.recordsLeftOut) throw new Error(`${name} holds more than one structure: only one is shown here.`);
+  if (read.molecules3d?.length) throw Object.assign(new Error(`${name} holds a molecule in 3D: only a flat drawing is shown here.`), { onPage: true });
+  if (read.records || read.recordsLeftOut) throw Object.assign(new Error(`${name} holds more than one structure: only one is shown here.`), { onPage: true });
   const { dx, dy } = openedPlace(true, [], read);
   const model = linksRead(editorModelOf({ atoms: read.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: read.model.bonds }));
   const { arrows, pluses } = schemeRead(read, dx, dy);

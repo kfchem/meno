@@ -31,13 +31,15 @@ import { onceEscapeHeard } from "../../ui/features/Workspace/columnEscape";
 import { beganOnPage, ownTouches } from "../../ui/features/Workspace/components/pageTouches";
 import { pressHeld } from "../../ui/features/Workspace/components/pressHeld";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
-import type { PageUse } from "../../ui/features/Workspace/pageParts";
+import { PARTS, partsHere, type PagePart, type PageParts, type PageUse } from "../../ui/features/Workspace/pageParts";
 import { STILL_KEPT } from "../../ui/features/Workspace/utils/pageRenderer";
-import { drawnOf } from "../../ui/features/Workspace/fileActions";
+import { drawnOf, exportedDrawn, structureFileText } from "../../ui/features/Workspace/fileActions";
 import { connectStoreToDocument, storeOf } from "../../ui/features/Workspace/store";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { anySelected } from "../../ui/features/Workspace/store/slices/selectionSlice";
-import { extentIn } from "../../ui/features/Workspace/style3dOf";
+import { extentIn, style3dOf } from "../../ui/features/Workspace/style3dOf";
+import { processFileContent } from "../../ui/features/Workspace/utils/io";
+import { openStructure } from "../../ui/features/Workspace/utils/readEach";
 import Workspace from "../../ui/features/Workspace/Workspace";
 import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
 import { panelOpen } from "../../ui/features/Workspace/usePanelEscape";
@@ -49,11 +51,36 @@ import { pictureOf } from "./picture";
 /** What copies one only looked at, of this part's own modules: nothing is fetched again for it once this is there. */
 export { copied } from "./copying";
 
+/** What an element's page begins with: a drawing its picture was made from, a file read as the app reads one, or nothing. */
+export type Given = { drawn: Drawn } | { file: { text: string; name?: string } } | null;
+
+/** What a page may hold that no picture of the drawing shows. */
+const MORE = ["molecules3d", "pictures", "texts", "pdfs", "slides", "sets", "steps", "conversations"] as const;
+
+const said = new Set<string>();
+
+/** The parts an author names in `written`, words apart by spaces or commas; nothing, or "all", is every one there is. What is named and is not here is said to the console, once. */
+export function partsNamed(written: string | null): PageParts {
+  const names = written?.split(/[\s,]+/).filter(Boolean) ?? [];
+  if (!names.length || names.includes("all")) return "all";
+  const known = names.filter((name): name is PagePart => name in PARTS);
+  const here = partsHere(known);
+  for (const name of names) {
+    if (here.has(name as PagePart) || said.has(name)) continue;
+    said.add(name);
+    const why = !(name in PARTS) ? `There are: ${Object.keys(PARTS).join(", ")}; or "picture" alone.` : name === "files" ? "No file is opened or saved here yet." : "It needs a program of the computer's, which a page in a browser has none of.";
+    console.warn(`meno-workspace: the part "${name}" is not here. ${why}`);
+  }
+  return known;
+}
+
 /** A drawing on its page: what it holds now, what the element's methods do to it, and its page shown or put by. */
 export type Editor = {
   text(kind: DrawnTextKind): string;
-  /** Whether no structure is drawn. */
+  /** Whether nothing is on it. */
   empty(): boolean;
+  /** Whether it holds what no picture of the drawing shows: molecules in 3D, say. */
+  more(): boolean;
   /** Whether it was last shown to be looked at: what it was given is held as it is. */
   kept(): boolean;
   picture(zoom: number): ReturnType<typeof pictureOf> | null;
@@ -199,9 +226,10 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
   return () => off.forEach((done) => done());
 }
 
-/** `drawn` opened in `place`, an element in a root of its own, in the style named; `changed` is told of each step made, taken back or done again, with how many structures there are. */
-export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: string, changed: (structures: number) => void): Promise<Editor> {
+/** `given` opened in `place`, an element in a root of its own, in the style named, with the parts `written` by its author; `changed` is told of each step made, taken back or done again, with how many structures there are. */
+export async function editorIn(place: HTMLElement, given: Given, preset: string, written: string | null, changed: (structures: number) => void): Promise<Editor> {
   await ready();
+  const parts = partsNamed(written);
   const root = place.getRootNode() as ShadowRoot;
   root.adoptedStyleSheets = [...new Set([...looks(), ...root.adoptedStyleSheets])];
   const style = { preset, changes: {} };
@@ -209,12 +237,11 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
   const store = storeOf(doc);
   // (put down as a paste is, and that is where its history begins)
   const unconnect = connectStoreToDocument(store, doc);
-  if (drawn) store.getState().pasteModel(drawn, "add structure");
+  if (given && "drawn" in given) store.getState().pasteModel(given.drawn, "add structure");
   store.getState().clearSel();
   // (there whole from its first frame, as the picture is: it does not come into view)
   store.setState({ appeared: {} });
   doc.reset(doc.getState());
-  unconnect();
 
   const inner = place.appendChild(document.createElement("div"));
   inner.style.cssText = "position:absolute;inset:0";
@@ -222,6 +249,19 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
   const page = new Page(layer);
   const host = elementHost(place, inner);
   giveHost(store, host);
+  // (a file: opened as a tab is with one, seen whole)
+  if (given && "file" in given) {
+    const { text, name = "" } = given.file;
+    try {
+      openStructure(store.getState(), await processFileContent(name, text, undefined, undefined, store));
+      store.getState().requestFit();
+    } catch (e) {
+      for (const own of [inner, layer]) own.remove();
+      throw e;
+    } finally {
+      unconnect();
+    }
+  } else unconnect();
   let use: PageUse = "edited";
   const kept = () => use === "looked at";
   /** The Copy key told the page; whether the browser's clipboard has what was copied. */
@@ -241,6 +281,14 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
   });
 
   const now = () => drawnOf(store.getState());
+  const more = () => MORE.some((kind) => !!doc.getState()[kind]?.length);
+  const text = (kind: DrawnTextKind) => {
+    const state = store.getState();
+    if (!state.molecules3d.length) return drawnText(now(), kind);
+    if (kind !== "sdf" && !structureCount(now())) throw new Error("A molecule in 3D is given as an SD file here, and as nothing else.");
+    // (as Export writes it: each molecule a record)
+    return kind === "sdf" ? structureFileText(exportedDrawn(state), ".sdf", {}, style3dOf(state)) : drawnText(now(), kind);
+  };
   // (told once a gesture under way is over: it is one step)
   let last = doc.getState();
   let waiting = false;
@@ -270,13 +318,14 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
     react.render(
       <PageContext.Provider value={page}>
         <HostGiven value={host}>
-          <Workspace tabId="structure" document={doc} active={on} parts="drawing" use={use} wholeDrawn={wholeDrawn} />
+          <Workspace tabId="structure" document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} />
         </HostGiven>
       </PageContext.Provider>,
     );
   return {
-    text: (kind) => drawnText(now(), kind),
-    empty: () => structureCount(now()) === 0,
+    text,
+    more,
+    empty: () => structureCount(now()) === 0 && !more(),
     kept,
     picture,
     step: (n) => void takeSteps(doc, n),
@@ -292,7 +341,9 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
       keepSize(root.host as HTMLElement, frame);
       const made = picture(1);
       const part = made && partPictured(made.svg);
-      if (!place.hasAttribute(STILL_KEPT)) seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
+      // (as it was left, where it is still seen so; what came as a file is seen whole)
+      if (!place.hasAttribute(STILL_KEPT) && !more())
+        seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
       return new Promise((go) => {
         whole = go;
         draw(true);

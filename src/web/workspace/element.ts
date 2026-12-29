@@ -59,6 +59,8 @@ type Shown = { svg: string; drawn?: Drawn; named?: string };
 /** The attributes that change what is drawn. */
 const DRAWN_BY = ["smiles", "src", "zoom", "drawing-style", "parts"];
 
+const NO_PICTURE = "What is shown here is no drawing alone, and has no picture of one to be given.";
+
 /** The kinds of text and picture it gives. */
 const GIVEN_AS: readonly string[] = ["svg", "smiles", "molfile", "sdf", "rxn"];
 
@@ -82,9 +84,10 @@ const LOOK = `
 :host(:focus), :host(:focus-within) { outline-color: var(--meno-highlight); }
 :host([hidden]) { display: none; }
 .frame, .given { position: relative; width: 100%; height: 100%; display: grid; grid: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
-.frame > svg, ::slotted(svg) { display: block; max-width: 100%; max-height: 100%; }
+.frame > svg, ::slotted(svg), ::slotted(img) { display: block; max-width: 100%; max-height: 100%; }
 :host([edit="on"]) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
 :host([edit="on"]) .frame { min-width: inherit; min-height: inherit; }
+.room { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
 .page { position: absolute; inset: 0; outline: none; opacity: 0; visibility: hidden; transition: opacity ${DURATION.move}s ${easing}, visibility ${DURATION.move}s; }
 .page.shown { opacity: 1; visibility: visible; transition: opacity ${DURATION.move}s ${easing}; }
 .frame > svg:not([width]) { width: 100%; height: 100%; }
@@ -164,20 +167,35 @@ const fetched = async () => (editing = await import("./editor"));
 
 /** How near what is seen an element comes, for the app's page to be fetched. */
 const NEAR = "200px";
+/** How long an idle moment of the browser's is waited for, in ms. */
+const IDLE_WITHIN = 1000;
 let sight: IntersectionObserver | null = null;
 
-/** The app's page fetched, once for all of them, when the first of them is seen and the browser has nothing else to do. */
-function fetchedOnSight(el: Element): void {
-  if (editing) return;
-  sight ??= new IntersectionObserver((seen) => {
-    if (!seen.some((s) => s.isIntersecting)) return;
-    sight!.disconnect();
-    // (not to be had: said once a visitor reaches for it)
-    const fetch = () => void fetched().catch(() => {});
-    if ("requestIdleCallback" in window) requestIdleCallback(fetch);
-    else setTimeout(fetch, 1000);
+type Seen = HTMLElement & { seen(): void };
+
+/** `el` told once it is seen, or nearly, and the browser has nothing else to do. */
+function onSight(el: Seen): void {
+  sight ??= new IntersectionObserver((all) => {
+    for (const { isIntersecting, target } of all) {
+      if (!isIntersecting) continue;
+      sight!.unobserve(target);
+      const tell = () => (target as Seen).seen();
+      if ("requestIdleCallback" in window) requestIdleCallback(tell, { timeout: IDLE_WITHIN });
+      else setTimeout(tell, IDLE_WITHIN);
+    }
   }, { rootMargin: NEAR });
   sight.observe(el);
+}
+
+/** How long one waits for its turn on the page's one renderer, in ms, before it asks again. */
+const TURN_ASKED = 250;
+let turns = Promise.resolve();
+/** `shows` once those before it have shown, and no visitor is at the element whose page is drawn. */
+function inTurn(shows: () => Promise<void>): void {
+  turns = turns.then(async () => {
+    while (drawing?.matches(":hover, :focus-within")) await new Promise((go) => setTimeout(go, TURN_ASKED));
+    await shows();
+  });
 }
 
 /** The element's class, made where a page's elements can be. */
@@ -196,6 +214,8 @@ function made(): CustomElementConstructor {
     #set: string | null = null;
     /** What is shown: its picture, and the drawing and what it is called where they are known. */
     #now: Shown | null = null;
+    /** The file given, where only the app's page shows it: molecules in 3D, several records. */
+    #file: { text: string; name?: string } | null = null;
     #beganWith = false;
     #saidReady = false;
     #asked = false;
@@ -237,7 +257,7 @@ function made(): CustomElementConstructor {
       this.addEventListener("click", () => void this.#reach(true));
       this.addEventListener("keydown", (e) => {
         // (only looked at: the whole of it, but where words of the page's are selected, which are the page's to copy)
-        if (clipboardIntent(e) === "copy" && (this.#use() === "looked at" ? !this.shadowRoot!.activeElement : drawing !== this) && this.#now && getSelection()?.isCollapsed !== false) {
+        if (clipboardIntent(e) === "copy" && (this.#use() === "looked at" ? !this.shadowRoot!.activeElement : drawing !== this) && !this.empty && getSelection()?.isCollapsed !== false) {
           e.preventDefault();
           return void this.copy();
         }
@@ -250,7 +270,7 @@ function made(): CustomElementConstructor {
     }
 
     connectedCallback(): void {
-      if (this.#beganWith) return;
+      if (this.#beganWith) return this.#watched();
       // (the focus taken as a field takes it, but where the page says otherwise; an element made one after the page was read has missed
       //  the browser's own turn at `autofocus`)
       if (!this.hasAttribute("tabindex")) this.tabIndex = 0;
@@ -276,7 +296,7 @@ function made(): CustomElementConstructor {
 
     formDisabledCallback(disabled: boolean): void {
       this.#disabled = disabled;
-      void this.rest(false);
+      void this.rest(!!this.#editor?.more());
     }
 
     formResetCallback(): void {
@@ -297,7 +317,7 @@ function made(): CustomElementConstructor {
       const telling = ++this.#tellings;
       const kind = this.getAttribute("form-value") === "molfile" ? "molfile" : "smiles";
       const none = this.#frame.classList.contains("faulted") ? null : "";
-      const text = this.empty ? none : this.#edits() ? this.#atOnce(kind) : await this.#text(kind).catch(() => null);
+      const text = this.empty ? none : this.#file && !this.#edits() ? null : this.#edits() ? this.#atOnce(kind) : await this.#text(kind).catch(() => null);
       if (telling !== this.#tellings) return;
       // (as it lies, for a browser that fills the form in again; of what the attributes give, nothing)
       this.#inside.setFormValue(text, !this.#changed ? this.#set : this.empty ? "" : (this.#atOnce("rxn") ?? this.#atOnce("molfile")));
@@ -329,7 +349,7 @@ function made(): CustomElementConstructor {
     }
 
     get empty(): boolean {
-      return this.#edits()?.empty() ?? this.#now === null;
+      return this.#edits()?.empty() ?? !(this.#now ?? this.#file);
     }
 
     get smiles(): string | null {
@@ -372,6 +392,10 @@ function made(): CustomElementConstructor {
       try {
         if (drawing === this && this.#page.classList.contains("shown")) return await this.#editor!.copy();
         await this.ready;
+        if (this.#file) {
+          await this.#reach();
+          return drawing === this && (await this.#editor!.copy());
+        }
         if (!this.#now) return false;
         const drawn = this.#now.drawn ?? (await this.#drawnBeside());
         return await (editing ?? (await import("./copying"))).copied(drawn, this.getAttribute("drawing-style") ?? "meno");
@@ -400,9 +424,22 @@ function made(): CustomElementConstructor {
       return this.#changed || this.#use() === "edited" ? this.#editor : null;
     }
 
+    /** Told once it is seen: the app's page is fetched, and what only that shows, with no picture of its author's, is shown in its turn. */
+    seen(): void {
+      // (not to be had: said once a visitor reaches for it)
+      if (!this.#file || this.querySelector(":scope > img")) return void fetched().catch(() => {});
+      inTurn(async () => {
+        if (this.isConnected && !this.#page.classList.contains("shown")) await this.#reach();
+      });
+    }
+
+    #watched(): void {
+      if (this.#may() && (this.#use() === "edited" || this.#file || this.#now?.drawn || this.#beside())) onSight(this);
+    }
+
     /** `edit` changed: told, and the page put by, its document kept for the next time. */
     #switched(): void {
-      void this.rest(false);
+      void this.rest(!!this.#editor?.more());
       if (this.#beganWith) this.dispatchEvent(new CustomEvent("editchange", { detail: { edit: this.edit }, bubbles: true, composed: true }));
     }
 
@@ -436,7 +473,8 @@ function made(): CustomElementConstructor {
 
     /** The keys the page's, where they were asked for and it is there. */
     #keyed(): void {
-      if (!this.#keys || !this.#page.classList.contains("shown")) return;
+      // (one still only its last frame takes no focus)
+      if (!this.#keys || this.#page.inert || !this.#page.classList.contains("shown")) return;
       this.#keys = false;
       this.#page.focus({ preventScroll: true });
     }
@@ -445,14 +483,14 @@ function made(): CustomElementConstructor {
       await this.ready;
       const looked = this.#use() === "looked at";
       // (looked at, there is to be something to look at; a picture made beforehand with no structure beside it stays one)
-      if (this.#editor || (looked ? !this.#now || !(this.#now.drawn || this.#beside()) : !this.#mark.hidden)) return;
+      if (this.#editor || (looked ? !this.#file && !(this.#now && (this.#now.drawn || this.#beside())) : !this.#mark.hidden)) return;
       const { signal } = this.#turn;
       try {
         const { editorIn } = await fetched();
-        const drawn = this.#now ? (this.#now.drawn ?? (await this.#drawnBeside())) : null;
-        const editor = await editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", (structures) => {
+        const given = this.#file ? { file: this.#file } : this.#now && { drawn: this.#now.drawn ?? (await this.#drawnBeside()) };
+        const editor = await editorIn(this.#page, given, this.getAttribute("drawing-style") ?? "meno", this.getAttribute("parts"), (structures) => {
           // (changed by the site while its picture is shown: the picture anew)
-          if (drawing !== this) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
+          if (drawing !== this && !this.#page.classList.contains("shown")) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
           this.#edited();
           this.dispatchEvent(new CustomEvent("change", { detail: { empty: structures === 0, structures }, bubbles: true, composed: true }));
         });
@@ -464,6 +502,7 @@ function made(): CustomElementConstructor {
         this.#editor = editor;
       } catch (e) {
         if (signal.aborted) return await this.#opened();
+        if (this.#file && editing) return await this.#fault({ code: "structure", said: e instanceof Error ? e.message : String(e) }, signal);
         if (looked) return console.warn(PAGE_NOT_HAD, e);
         this.#say(EDITING_NOT_HAD, false);
         this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
@@ -471,10 +510,10 @@ function made(): CustomElementConstructor {
     }
 
     /**
-     * Its page at rest. One looked at `stays` as it is seen, the page's last frame; else the picture written anew of what it holds comes in
+     * Its page at rest. One looked at, or with more on it than a drawing, `stays` as it is seen, the page's last frame; else the picture written anew of what it holds comes in
      * its place: laid under it atom on atom, then the page faded off it.
      */
-    async rest(stays = this.#use() === "looked at"): Promise<void> {
+    async rest(stays = this.#use() === "looked at" || !!this.#editor?.more()): Promise<void> {
       if (!this.#editor || (drawing !== this && (stays || !this.#page.classList.contains("shown")))) return;
       if (drawing === this) {
         drawing = null;
@@ -485,6 +524,7 @@ function made(): CustomElementConstructor {
       }
       const { picture, over } = this.#editor.rest(this.#zoom(), stays);
       if (stays) return;
+      if (this.#file) return this.#page.classList.remove("shown");
       const written = this.#written(picture);
       await this.#put(...written, this.#turn.signal, true);
       // (reached into again meanwhile: the page stays)
@@ -509,6 +549,13 @@ function made(): CustomElementConstructor {
     }
 
     async #text(kind: "svg" | DrawnTextKind): Promise<string | null> {
+      if (this.#file) {
+        // (read on the app's page alone)
+        if (!this.#editor) await (this.#coming ??= this.#opened().finally(() => (this.#coming = null)));
+        if (!this.#editor) throw new Error(this.#tip.textContent || PAGE_NOT_HAD);
+        if (kind === "svg") throw new Error(NO_PICTURE);
+        return this.#editor.text(kind);
+      }
       const edits = this.#edits();
       if (edits) return kind === "svg" ? (edits.picture(1)?.svg ?? null) : edits.text(kind);
       if (!this.#now || kind === "svg") return this.#now && this.#now.svg;
@@ -557,9 +604,11 @@ function made(): CustomElementConstructor {
       const first = !this.#beganWith;
       this.#beganWith = true;
       this.#changed = false;
+      this.#file = null;
       // (something else is given: what was edited goes with its page)
       await this.#dropped();
       if (signal.aborted) return;
+      this.#frame.classList.remove("room");
       for (const side of ["width", "height"]) this.#frame.style.removeProperty(side);
       try {
         // (a picture written into the page beforehand is what is given, till something else is)
@@ -585,6 +634,14 @@ function made(): CustomElementConstructor {
           signal,
         });
         if (signal.aborted) return;
+        if (shown.svg === null && shown.onPage && this.#may() && this.getAttribute("parts")?.trim() !== "drawing") {
+          this.#file = given;
+          // (what its author wrote inside stands till the page is there)
+          if (!first) await this.#put(null, null, signal);
+          if (signal.aborted) return;
+          this.#frame.classList.add("room");
+          return await this.#shown([]);
+        }
         if (shown.svg === null) return await this.#fault({ code: "structure", said: shown.why }, signal);
         await this.#put(shown, this.#pictureIn(shown.svg), signal);
         if (!signal.aborted) await this.#shown(shown.said);
@@ -668,7 +725,7 @@ function made(): CustomElementConstructor {
     async #shown(said: readonly string[]): Promise<void> {
       this.#say(said.join(" "), false);
       await this.#field();
-      if (this.#may() && (this.#use() === "edited" || this.#now?.drawn || this.#beside())) fetchedOnSight(this);
+      this.#watched();
       if (this.#saidReady) return;
       this.#saidReady = true;
       this.dispatchEvent(new CustomEvent("ready", { bubbles: true, composed: true }));
