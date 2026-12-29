@@ -430,9 +430,11 @@ function WorkspaceContent({
   openSaveTemplate,
   fadeIn,
   wholeDrawn,
+  seenBeside,
 }: {
   /** Told once each time it comes in front, its first whole frame drawn (components/wholeFrame). */
   wholeDrawn?: () => void;
+  seenBeside?: boolean;
   active: boolean;
   tabId: string;
   initialPayload?: string;
@@ -4205,7 +4207,8 @@ function WorkspaceContent({
         // Render on demand: interactions, store changes and the animation
         // layers request frames (see PanZoom2D and the preview components)
         // instead of redrawing continuously while nothing changes.
-        frameloop={active ? "demand" : "never"}
+        // (one behind draws nothing - but where it is seen beside the one in front, what changes on it: utils/pageRenderer `STILL_KEPT`)
+        frameloop={active || seenBeside ? "demand" : "never"}
         // (following its box as the panel beside it slides)
         resize={PAGE_RESIZE}
         dpr={canvasRatio}
@@ -4509,6 +4512,7 @@ export default function Workspace({
   parts = "all",
   use = "edited",
   wholeDrawn,
+  seenBeside,
 }: {
   tabId: string;
   initialPayload?: string;
@@ -4531,6 +4535,8 @@ export default function Workspace({
   use?: PageUse;
   /** Told once each time it comes in front (`active`), after the first frame drawn whole, its letters too: what stood in its place may go. Always the same function. */
   wholeDrawn?: () => void;
+  /** Whether it is seen while it is not in front, beside the one that is: a site's page shows several (web/workspace/editor). */
+  seenBeside?: boolean;
 }) {
   const ownTab = document != null;
   const given = useMemo(() => partsHere(parts), [parts]);
@@ -4575,6 +4581,7 @@ export default function Workspace({
                   openSaveTemplate={(of, more) => setPanel({ template: { of, more } })}
                   fadeIn={reloaded}
                   wholeDrawn={wholeDrawn}
+                  seenBeside={seenBeside}
                 />
               )}
             </CanvasBoundary>

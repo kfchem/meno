@@ -55,6 +55,7 @@ function nothingDrawn(listeners: Map<string, Listener[]>): object {
     apply: () => undefined,
   };
   const domElement = {
+    clientWidth: 800,
     style: {},
     dataset: {},
     addEventListener: (type: string, f: Listener) => listeners.set(type, [...(listeners.get(type) ?? []), f]),
@@ -114,7 +115,7 @@ async function chainChosen(chosen: number[] = [0, 1, 2], molecules = [CHAIN]) {
   });
   mounted.push(() => act(async () => void root.unmount()));
   /** A press on the middle atom (or at `how.x`, `how.y`, px from the canvas's middle) - of the main button, Ctrl held or not, or of the secondary - dragged `by` px and let go. */
-  const press = (by = 0, how: { ctrl?: boolean; button?: number; x?: number; y?: number; before?: () => void } = {}) => {
+  const press = (by = 0, how: { ctrl?: boolean; button?: number; x?: number; y?: number; before?: () => void; atOnce?: boolean } = {}) => {
     const [x0, y0] = [400 + (how.x ?? 0), 300 + (how.y ?? 0)];
     const button = how.button ?? 0;
     const at = (type: string, x: number) => ({ type, button, buttons: type === "pointerup" ? 0 : button === 2 ? 2 : 1, ctrlKey: !!how.ctrl, metaKey: false, shiftKey: false, altKey: false, clientX: x, clientY: y0, pointerId: 1, pointerType: "mouse", timeStamp: 1, stopPropagation: () => undefined, preventDefault: () => undefined });
@@ -125,8 +126,8 @@ async function chainChosen(chosen: number[] = [0, 1, 2], molecules = [CHAIN]) {
       act(() => void (listeners.get(type) ?? []).forEach((f) => e && f(e)));
     };
     fire("pointerdown", x0);
-    // (a drag: the first move takes the press up, the next turns or moves)
-    if (by) fire("pointermove", x0 + by / 2);
+    // (a drag: the first move takes the press up, the next turns or moves; `atOnce`: told in one move)
+    if (by && !how.atOnce) fire("pointermove", x0 + by / 2);
     if (by) fire("pointermove", x0 + by);
     how.before?.();
     if (by && how.before) fire("pointermove", x0 + 2 * by);
@@ -190,6 +191,19 @@ describe("a press that asks for the menu", () => {
     expect(st().pressed3d).toEqual({ id, atom: 1, bond: null });
     expect(st().chosen3d).toEqual({ id, atoms: [0, 2], bonds: [] });
     expect(st().sel3d.size).toBe(0);
+  });
+});
+
+describe("a drag on a molecule in 3D", () => {
+  it("turns it as far where one move tells all of it as where two do", async () => {
+    const turned = async (atOnce: boolean) => {
+      const { st, id, press } = await chainChosen([]);
+      press(60, { atOnce });
+      return st().turns3d[id];
+    };
+    const [one, two] = [await turned(true), await turned(false)];
+    expect(one[1]).toBeGreaterThan(0.1);
+    one.forEach((v, i) => expect(v).toBeCloseTo(two[i], 9));
   });
 });
 

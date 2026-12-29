@@ -87,7 +87,7 @@ const LOOK = `
 .frame > svg, ::slotted(svg), ::slotted(img) { display: block; max-width: 100%; max-height: 100%; }
 :host([edit="on"]) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
 :host([edit="on"]) .frame { min-width: inherit; min-height: inherit; }
-.room { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
+.room { border-radius: inherit; min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
 .page { position: absolute; inset: 0; outline: none; opacity: 0; visibility: hidden; transition: opacity ${DURATION.move}s ${easing}, visibility ${DURATION.move}s; }
 .page.shown { opacity: 1; visibility: visible; transition: opacity ${DURATION.move}s ${easing}; }
 .frame > svg:not([width]) { width: 100%; height: 100%; }

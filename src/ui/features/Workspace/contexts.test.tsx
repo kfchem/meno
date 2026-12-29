@@ -202,9 +202,20 @@ describe("the page's canvas", () => {
     await a.front(true);
     vi.advanceTimersByTime(60_000);
     expect(b.own.holds).toBe(drawnAs("b"));
+    // (drawn anew as something on it changes, and at another size, the page in front there again after it)
+    a.frames.length = 0;
+    b.state.scene.name = "b, changed";
+    b.gl.setSize(400, 300);
+    expect([b.own.width, b.own.style.width]).toEqual([1600, "800px"]);
+    b.state.advance(0);
+    expect(b.own.holds).toBe(drawnAs("b, changed"));
+    expect([b.own.width, b.own.height, b.own.style.width, b.own.style.left]).toEqual([800, 600, "400px", "50%"]);
+    await Promise.resolve();
+    expect([a.seen().holds, a.frames.length]).toEqual([drawnAs("a"), 1]);
+    b.state.scene.name = "b";
     await a.front(false, true);
     await b.front(true);
-    expect([b.own.width, b.own.height]).toEqual([1, 1]);
+    expect([b.own.width, b.own.height, b.own.style.width, b.own.style.left]).toEqual([1, 1, "400px", ""]);
   });
 
   it("draws nothing for a workspace behind, but for its pictures drawn into targets", async () => {

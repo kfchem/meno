@@ -515,15 +515,18 @@ export function PanZoom2D() {
       const st = store.getState();
       // (on this page: a site's may have another's)
       const on = heardAt(e) as Node;
-      if (!lookedAt(store) || e.button !== 0 || !box.contains(on) || !beganOnPage(on) || viewDriven(camera) || st.hovered3d != null) return;
-      store.getState().notePress();
+      if (!lookedAt(store) || e.button !== 0 || !box.contains(on) || !beganOnPage(on) || viewDriven(camera)) return;
+      // (whether it is on a molecule is Molecules3D's to say, which hears it after this: what was last found under the pointer is no
+      // answer - a finger's press comes with no move before it, and a mouse's may)
+      st.setPressed3d(null);
+      st.notePress();
       led = { id: e.pointerId, x: e.clientX, y: e.clientY, view: false };
     };
     const onLedMove = (e: PointerEvent) => {
       if (!led || e.pointerId !== led.id || isMadeByMeno(e)) return;
       if (!led.view) {
         const st = store.getState();
-        if (boxBegun.by === led.id || (e.buttons === 0 && e.pointerType !== "touch")) return void (led = null);
+        if (st.pressed3d || boxBegun.by === led.id || (e.buttons === 0 && e.pointerType !== "touch")) return void (led = null);
         if (Math.hypot(e.clientX - led.x, e.clientY - led.y) < MOV_PX) return e.stopImmediatePropagation();
         // (what it began ended by its own Escape and its own release, then the selection as it was)
         if (gestureUnderWay(st)) sendEscape(host);

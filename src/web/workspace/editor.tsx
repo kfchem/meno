@@ -130,6 +130,18 @@ function looks(): CSSStyleSheet[] {
   return sheets;
 }
 
+/** `inner`, all that the page draws, kept within the corners its author gives `el`: as round as they are inside its edge. What stands out of the page - a menu, a tip - lies in the layer beside it, and is not cut off. */
+function keepWithin(el: HTMLElement, inner: HTMLElement): void {
+  const css = getComputedStyle(el);
+  const side = (name: "Top" | "Right" | "Bottom" | "Left") => css[`border${name}Width`];
+  const corner = (y: "Top" | "Bottom", x: "Left" | "Right") => {
+    const [across, down = across] = css[`border${y}${x}Radius`].split(" ");
+    return [`calc(${across} - ${side(x)})`, `calc(${down} - ${side(y)})`];
+  };
+  const all = [corner("Top", "Left"), corner("Top", "Right"), corner("Bottom", "Right"), corner("Bottom", "Left")];
+  inner.style.borderRadius = [0, 1].map((way) => all.map((of) => of[way]).join(" ")).join(" / ");
+}
+
 /** `frame`, the picture's room in `el`, kept as large as it is where nothing but the picture gives `el` its size: a site's page does not move because a structure was changed. */
 function keepSize(el: HTMLElement, frame: HTMLElement): void {
   const { width, height } = el.getBoundingClientRect();
@@ -244,7 +256,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   doc.reset(doc.getState());
 
   const inner = place.appendChild(document.createElement("div"));
-  inner.style.cssText = "position:absolute;inset:0";
+  inner.style.cssText = "position:absolute;inset:0;overflow:hidden";
   const layer = place.appendChild(layerIn(root));
   const page = new Page(layer);
   const host = elementHost(place, inner);
@@ -314,11 +326,11 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   };
   let whole = () => {};
   const wholeDrawn = () => whole();
-  const draw = (on: boolean) =>
+  const draw = (on: boolean, seenBeside = false) =>
     react.render(
       <PageContext.Provider value={page}>
         <HostGiven value={host}>
-          <Workspace tabId="structure" document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} />
+          <Workspace tabId="structure" document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} seenBeside={seenBeside} />
         </HostGiven>
       </PageContext.Provider>,
     );
@@ -339,6 +351,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     show(to, frame, shown, zoom) {
       use = to;
       keepSize(root.host as HTMLElement, frame);
+      keepWithin(root.host as HTMLElement, inner);
       const made = picture(1);
       const part = made && partPictured(made.svg);
       // (as it was left, where it is still seen so; what came as a file is seen whole)
@@ -354,7 +367,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       place.toggleAttribute(STILL_KEPT, stays);
       const made = picture(zoom);
       const from = seenFrom(store);
-      draw(false);
+      draw(false, stays);
       return {
         picture: made,
         over(shown) {

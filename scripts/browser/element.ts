@@ -18,6 +18,8 @@ import { renderStructure, type StructureOptions } from "../../src/web/workspace/
 import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } from "../figure/still/browser";
 import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
+import { asItIsLeft, ETHANE } from "./asItIsLeft";
+import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
 
@@ -568,29 +570,6 @@ async function edited(page: Page): Promise<void> {
   await page.evaluate(`${el}.clear()`);
   held("cleared it is empty, one step to undo", await page.evaluate<boolean>(`(() => { const none = ${el}.smiles; ${el}.undo(); return !none && ${el}.smiles === "CC"; })()`));
 }
-
-/** Where the ink of what is on the screen in `box` lies: its box and its middle in CSS px, and how much of it there is, darkness added up. */
-async function inkIn(page: Page, box: { x: number; y: number; width: number; height: number }): Promise<Ink> {
-  const { data } = (await page.send("Page.captureScreenshot", { format: "png", clip: { ...box, scale: 1 } })) as { data: string };
-  return page.evaluate<Ink>(`(async () => {
-    const img = Object.assign(new Image(), { src: "data:image/png;base64,${data}" });
-    await img.decode();
-    const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d");
-    c.drawImage(img, 0, 0);
-    const { data } = c.getImageData(0, 0, img.width, img.height);
-    let [x0, y0, x1, y1, sum, sx, sy] = [1e9, 1e9, -1, -1, 0, 0, 0];
-    for (let i = 0; i < data.length; i += 4) {
-      const dark = 255 - (data[i] + data[i + 1] + data[i + 2]) / 3;
-      if (dark < 6) continue;
-      const [x, y] = [(i / 4) % img.width, Math.floor(i / 4 / img.width)];
-      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
-      [sum, sx, sy] = [sum + dark, sx + dark * x, sy + dark * y];
-    }
-    const k = img.width / ${box.width};
-    return { x0: x0 / k, y0: y0 / k, x1: x1 / k, y1: y1 / k, sum, x: sx / sum / k, y: sy / sum / k };
-  })()`);
-}
-type Ink = { x0: number; y0: number; x1: number; y1: number; sum: number; x: number; y: number };
 
 /** What is held of the switch between the picture and the page: the frames at the moment each takes the other's place, with nothing of the element's own drawn over either. */
 async function switched(page: Page): Promise<void> {
@@ -1281,6 +1260,7 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "files/twelve.sdf"), twelve());
     writeFileSync(join(out, "files/steps.xyz"), STEPS);
     writeFileSync(join(out, "files/peroxide.xyz"), PEROXIDE);
+    writeFileSync(join(out, "files/ethane.xyz"), ETHANE);
     mkdirSync(join(out, "form"));
     writeFileSync(join(out, "form/index.html"), FORM_PAGE);
     const asked: string[] = [];
@@ -1295,6 +1275,7 @@ async function main(): Promise<number> {
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
         await inSpace(page);
+        await asItIsLeft(page, held);
         await edited(page);
         await switched(page);
         await besideEachOther(page);
