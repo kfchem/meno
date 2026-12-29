@@ -12,7 +12,7 @@ import { stepDropped } from "./stepPutIn";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, inRingAlready, putGrown, RING_STEP } from "./grow";
-import { askedOf } from "../parts/asked";
+import { askedOf, onceThere } from "../parts/asked";
 import { PLACED } from "../chem/cleanUpSaid";
 import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
 import { readLabel } from "./labelTyping";
@@ -198,14 +198,16 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
     bonds: corners.map((_, i) => ({ id: n + i + 1, a: i + 1, b: ((i + 1) % n) + 1, order: 1, stereo: "none" })),
   };
   const laying = askedOf("cleaning", (door) =>
-    door.drawnAfresh(plain, { kind: "new" }, PLACED, styleOf(docStyle)).then((laid) => {
-      const model = door.drawnModel(laid);
-      laidRings.set(key, model);
-      return model;
-    }),
-  )
-    .catch(() => plain)
-    .finally(() => layingRings.delete(key));
+    door
+      .drawnAfresh(plain, { kind: "new" }, PLACED, styleOf(docStyle))
+      .then((laid) => {
+        const model = door.drawnModel(laid);
+        laidRings.set(key, model);
+        return model;
+      })
+      // (a layout that failed; that the part doing it could not be had is another thing, and refuses this)
+      .catch(() => plain),
+  ).finally(() => layingRings.delete(key));
   layingRings.set(key, laying);
   return laying;
 }
@@ -271,7 +273,7 @@ export function putDownGroup(store: { getState(): EditorState }, asked: EditorSt
       // (laid out as Clean-up lays it out: put down as soon as it is, where it was not yet - Quick Add closed all the same)
       const laid = ringLaid(r.size, st.docStyle);
       if (laid) put(laid);
-      else void layRing(r.size, st.docStyle).then(put);
+      else onceThere("cleaning", store, () => void layRing(r.size, st.docStyle).then(put), `ring ${r.size} ${aim.at.x} ${aim.at.y}`);
     }
     return true;
   }

@@ -63,7 +63,7 @@ import { deletePointed, pointedAt } from "./utils/pointedAt";
 import { chordedPress } from "./utils/press";
 import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "./utils/rightDrag";
 import WarmShaders2D from "./components/WarmShaders2D";
-import { labelReachOf, partUnder } from "./utils/labelHits";
+import { partUnder } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
 import { usePage } from "../../page";
 import { DURATION, EASE_SLIDE, LEAVE, RISE } from "../../theme/motion";
@@ -204,7 +204,8 @@ import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
-import { doorFor, doWith, onceThere, saidOn } from "./parts/asked";
+import { doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
+import { frameOfSelection, putAroundSelection, selectionMadeSet } from "./parts/askedAbout";
 import type { Doors } from "./parts/registry";
 import { part } from "./parts/registry";
 import { useAhead, usePart } from "./parts/usePart";
@@ -257,7 +258,7 @@ import CaptionTyping2D from "./components/CaptionTyping2D";
 import { ChargeHolds2D } from "./components/MarkHold2D";
 import SelectionPort2D from "./components/SelectionPort2D";
 import PageScale from "./components/PageScale";
-import { selectionFrame, tableOfFrame } from "./workflow/selectionSet";
+import { tableOfFrame } from "./workflow/selectionSet";
 import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
 import OpenStereo2D from "./components/OpenStereo2D";
@@ -1650,6 +1651,8 @@ function WorkspaceContent({
       if (undoEndsMaking(n, landing3d.current ?? landingChains.current)) return true;
       // (nor for a paste none of which is on the page yet and since which nothing was done: an undo drops it)
       if (dropPaste(n)) return true;
+      // (nor for what waits for a part of the page still to come, asked since anything was done: parts/asked)
+      if (undoOfWaiting(store, n)) return true;
       if (s.holdUndo(n)) return true;
       // (nor does a Clean-up asked for since come after all)
       cleaningUndone(n);
@@ -2023,9 +2026,11 @@ function WorkspaceContent({
     });
   }, [menu, store]);
   // the selection as a box would take it, where it holds whole structures or molecules in 3D - round its labels as they are drawn, as Workflow2D shows it
-  const selectionAsSet = () => {
-    const st = store.getState();
-    return selectionFrame(st.model, st.sel.atoms, st.molecules3d, st.sel3d, style3dOf(store.getState()), st.turns3d, st.frames3d, labelReachOf(store));
+  const selectionAsSet = () => frameOfSelection(store);
+  /** How the view sees the page now: its zoom, and from how high. */
+  const seenFrom = () => {
+    const cam = camRef.current;
+    return { zoom: (cam as { zoom?: number } | null)?.zoom ?? 1, eye: cam ? eyeOf(cam)?.z : undefined };
   };
   // a box's tab or a step's card right-clicked (Workflow2D): its menu, there
   const workflowMenu = useEditor((s) => s.workflowMenu);
@@ -2894,14 +2899,14 @@ function WorkspaceContent({
                 const now = store.getState();
                 const box = partsBounds({ sets: now.sets.filter((b) => b.made?.step === id), steps: now.steps.filter((s) => s.id === id), wires: [] });
                 if (box) now.requestShow(box);
-              });
+              }, `step ${kind} ${by} ${at.x} ${at.y}`);
             }}
             procedures={quickAdd.wire ? [] : proceduresSaved(procedures).map((p) => ({ id: p.id, name: p.name, needs: procedureNeeds(p.parts) }))}
             onProcedure={(id) => {
               const st = store.getState();
               const { at } = quickAdd;
               st.setQuickAdd(null);
-              onceThere("workflow", store, () => void putAndShown(store, () => st.putDownProcedure(id, at.x, at.y)));
+              onceThere("workflow", store, () => void putAndShown(store, () => st.putDownProcedure(id, at.x, at.y)), `procedure ${id} ${at.x} ${at.y}`);
             }}
             onClose={closeQuickAdd}
             anchor={menuAnchor}
@@ -3203,20 +3208,17 @@ function WorkspaceContent({
           onUseAsInput={menu.selection === "here" && selectionAsSet() ? () => {
             const frame = selectionAsSet();
             if (!frame) return;
-            onceThere("workflow", store, () => {
-              store.getState().addSet(frame);
-              store.getState().clearSel();
-            });
+            selectionMadeSet(store, frame, (_, still) => still.selected && store.getState().clearSel());
           } : undefined}
           onSelectionAsTable={(() => {
             const frame = menu.selection === "here" ? selectionAsSet() : null;
             if (!frame || !tableOfFrame(store.getState(), frame)) return undefined;
             // (the set as Use as input makes it, one step to undo, and its own Open as a table)
             return () =>
-              onceThere("workflow", store, () => {
+              selectionMadeSet(store, frame, (set, still) => {
                 const st = store.getState();
-                st.readSetTable(st.addSet(frame));
-                st.clearSel();
+                st.readSetTable(set);
+                if (still.selected) st.clearSel();
               });
           })()}
           onReadStructure={(() => {
@@ -3585,12 +3587,7 @@ function WorkspaceContent({
           }
           onSlideAround={
             menu.selection === "here"
-              ? () => {
-                  const st = store.getState();
-                  const cam = camRef.current;
-                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
-                  if (b) onceThere("presenting", store, () => void st.addSlide(slideAround(b)));
-                }
+              ? () => putAroundSelection(store, "slide", slideAround, seenFrom)
               : undefined
           }
           onStep={
@@ -3616,13 +3613,8 @@ function WorkspaceContent({
           }
           onPrintFrameAround={
             menu.selection === "here"
-              ? () => {
-                  const st = store.getState();
-                  const cam = camRef.current;
-                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
-                  // (centred on it, standing or on its side as it is taller or wider: never larger than its paper, nor anything made smaller)
-                  if (b) onceThere("presenting", store, () => void st.addSlide(printFrameAround(b, pointOfStyle(st.docStyle))));
-                }
+              ? // (centred on it, standing or on its side as it is taller or wider: never larger than its paper, nor anything made smaller)
+                () => putAroundSelection(store, "print frame", (room) => printFrameAround(room, pointOfStyle(store.getState().docStyle)), seenFrom)
               : undefined
           }
           onRender={(() => {
@@ -3645,10 +3637,15 @@ function WorkspaceContent({
               ...(output ? { onStructures: () => void putOutput(t.text, t.name, pasteTarget()) } : found.length ? { onStructures: () => setCoords({ structures: found, at: pasteTarget(), source: t.name, named: t.name }) } : {}),
               ...(() => {
                 const table = tableOfText(t.name, t.text);
+                const at = pasteTarget();
                 // (beside the text, to its right, level with it - where it has a sheet on the page)
-                const room = sheetRoom(t);
-                const at = room ? { x: room.x1 + GAP + TABLE_SET.w / 2, y: (room.y0 + room.y1) / 2 } : pasteTarget();
-                return table ? { onTable: () => onceThere("workflow", store, () => void store.getState().placeTable(table, at, t.name)) } : {};
+                const put = () => {
+                  const now = store.getState().texts.find((x) => x.id === t.id);
+                  if (!table || !now) return;
+                  const room = sheetRoom(now);
+                  store.getState().placeTable(table, room ? { x: room.x1 + GAP + TABLE_SET.w / 2, y: (room.y0 + room.y1) / 2 } : at, now.name);
+                };
+                return table ? { onTable: () => onceThere("workflow", store, put, `table ${t.id}`) } : {};
               })(),
             };
           })()}

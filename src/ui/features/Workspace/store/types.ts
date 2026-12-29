@@ -2653,9 +2653,10 @@ export type EditorState = {
    * Every frame its members' room, and what no set holds eased out of the
    * frames it lies over (workflow/fitFrames `framesSettled`), as the pointer
    * is let go: `down`, the document as it was when it was pressed. One edit that
-   * joins the gesture's step to undo, never a step of its own after one.
+   * joins the gesture's step to undo, never a step of its own after one;
+   * with `inLast` it joins the last step, whatever made that.
    */
-  settleFrames: (down: WorkspaceDocument) => void;
+  settleFrames: (down: WorkspaceDocument, inLast?: boolean) => void;
   /** Settles frames (`settleFrames`) as each pointer is let go; the call that stops it. */
   watchFrames: () => () => void;
   /**
