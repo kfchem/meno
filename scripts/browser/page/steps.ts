@@ -57,7 +57,7 @@ const ranHere = (d: WorkspaceDocument, id: number, more: Partial<NonNullable<Wor
 /** The file; its picture rendered with `look`, one of a plugin's where that plugin is there. */
 export async function withSteps(look?: string): Promise<Uint8Array> {
   const picture = await holdPicture(Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)));
-  const output = await rememberOutput("found.out", "Made up: what a program would say of water.\n");
+  const output = await rememberOutput("found.out", "Made up: what a program would say of water.\n", "quanta");
   const log = sha256Hex(LOG);
   await holdJobFilesOf({ files: [{ media: JOB_FILE_MEDIA, sha256: log, size: LOG.length, name: "log.txt" }], packed: () => undefined, data: () => LOG } as never);
   const doc = createWorkspaceDocument();
