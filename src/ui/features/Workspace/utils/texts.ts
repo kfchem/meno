@@ -30,7 +30,7 @@ export function columnWidthFor(room: number, pdf: boolean | "table" | "steps", d
   return Math.min(room, Math.max(COLUMN_NARROWEST, room * COLUMN_WIDEST), Math.max(COLUMN_NARROWEST, want));
 }
 import { firstFreeBeside } from "../../../../lib/io/beside";
-import { isMarkdown } from "../../../../lib/text/markdown";
+import { isMarkdown } from "../../../../lib/text/isMarkdown";
 
 /** What a text that could not be read is said to be, by its name: in the column, and as its workspace opens. */
 export const lostSaid = (name: string) => `${name} could not be read from the workspace.`;

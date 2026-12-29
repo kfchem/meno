@@ -143,18 +143,15 @@ function nameOf(url: URL): string {
 }
 
 /** A fault that is not the structure's own: its file, or a part of Meno, not to be had. */
-class NotHad extends Error {
-  readonly code: "file" | "part";
-  constructor(code: "file" | "part", said: string) {
-    super(said);
-    this.code = code;
-  }
-}
+const notHad = (code: "file" | "part", said: string) => Object.assign(new Error(said), { code });
+
+/** The fault an error is: the structure's own, but where it says which other (a browser's own errors have a number there). */
+const faultOf = (e: Partial<WorkspaceFault & Error>): WorkspaceFault => ({ code: typeof e.code === "string" ? e.code : "structure", said: e.message ?? String(e) });
 
 /** A part of Meno's, loaded; where it cannot be, said so. */
 function part<T>(loading: Promise<T>): Promise<T> {
   return loading.catch(() => {
-    throw new NotHad("part", PART_NOT_HAD);
+    throw notHad("part", PART_NOT_HAD);
   });
 }
 
@@ -591,7 +588,7 @@ function made(): CustomElementConstructor {
         if (editor.said) this.#say(editor.said, false);
       } catch (e) {
         if (signal.aborted) return await this.#opened();
-        if (this.#file && editing) return await this.#fault({ code: "structure", said: e instanceof Error ? e.message : String(e) }, signal);
+        if (this.#file && editing) return await this.#fault(faultOf(e as Error), signal);
         if (looked) return console.warn(PAGE_NOT_HAD, e);
         this.#say(EDITING_NOT_HAD, false);
         this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
@@ -737,7 +734,7 @@ function made(): CustomElementConstructor {
         if (!signal.aborted) await this.#shown(shown.said);
       } catch (e) {
         if (signal.aborted) return;
-        await this.#fault({ code: e instanceof NotHad ? e.code : "structure", said: e instanceof Error ? e.message : String(e) }, signal);
+        await this.#fault(faultOf(e as Error), signal);
       }
     }
 
@@ -776,7 +773,7 @@ function made(): CustomElementConstructor {
             return { text: new TextDecoder().decode(bytes), name, bytes };
           }
         } catch {}
-        throw new NotHad("file", `${name} could not be fetched.`);
+        throw notHad("file", `${name} could not be fetched.`);
       }
       const written = this.#writtenIn();
       return written === null ? null : { text: written };

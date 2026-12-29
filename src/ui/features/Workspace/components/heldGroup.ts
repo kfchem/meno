@@ -2,7 +2,7 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
 import type { EditorState } from "../store/types";
 import { selectedBox, type Box } from "../utils/extent";
 import { groupSelection, type Group } from "../utils/smartSelect";
-import { cardRect } from "../pageGl/conversationCard";
+import { cardRect } from "../pageGl/conversationFrame";
 import { cardHighOf } from "../workflow/kinds";
 import { CARD_W } from "../workflow/look";
 

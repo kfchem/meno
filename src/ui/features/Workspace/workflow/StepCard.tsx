@@ -13,7 +13,7 @@ import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
 import { CARD_W, COUNT_PX, countRoom, INPUT_NAME_OUT, PORT_STEP, portDown, portSize, PX } from "./look";
 import { cardState, runningFor, type CardState, type PassUnderWay } from "./cardState";
 import { useSeconds } from "../../../controls/seconds";
-import { renderWords } from "../render/renders";
+import { renderWords } from "../render/renderer";
 import { COPYABLE } from "../hooks/useKeepUnselected";
 import { settingLines, settingWhole, WORDS_COL } from "../pageGl/cardFace";
 

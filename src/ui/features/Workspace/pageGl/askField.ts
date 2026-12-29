@@ -9,7 +9,7 @@
  * out - each line with the places of the words it holds - and how it looks.
  */
 import { CARET, COLORS } from "../../../theme/colors";
-import { CARD } from "./conversationCard";
+import { CARD } from "./conversationFrame";
 import type { Region } from "./hits";
 import type { Shape } from "./shapes";
 import { lineOf, textWidth, type PageText } from "./texts";

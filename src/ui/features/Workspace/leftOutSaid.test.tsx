@@ -23,6 +23,7 @@ import { ONE, set, TABLE } from "./presenting/testdata/oneOfEach";
 import { WAYS_OUT, type PageKind, type WayOut } from "./presenting/notDrawn";
 import { slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
+import "./parts/all";
 
 await (await import("../../../test/appsFiles")).appsFiles();
 

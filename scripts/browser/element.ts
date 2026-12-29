@@ -7,7 +7,7 @@
  * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); fetched: of the part they are of, as it comes (./textsFetched.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -21,7 +21,12 @@ import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } 
 import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { asItIsLeft, ETHANE } from "./asItIsLeft";
+import { partsFetched } from "./partsFetched";
+import { IN_THE_PICTURE, picturePage, pictureRead } from "./pictureRead";
+import { stylesOpened, stylesPage } from "./stylesOpened";
+import { textsFetched, textsPages } from "./textsFetched";
 import { columnHere } from "./columnHere";
+import { heardHere } from "./heardHere";
 import { filesHere, wholeFiles } from "./filesHere";
 import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
@@ -1279,6 +1284,14 @@ async function main(): Promise<number> {
     const read = await wholeFiles(ROOT, join(out, "files"));
     mkdirSync(join(out, "form"));
     writeFileSync(join(out, "form/index.html"), FORM_PAGE);
+    mkdirSync(join(out, "pictures"));
+    writeFileSync(join(out, "pictures/index.html"), picturePage(NAME));
+    mkdirSync(join(out, "styles"));
+    writeFileSync(join(out, "styles/index.html"), stylesPage(NAME));
+    for (const [folder, html] of Object.entries(textsPages(NAME))) {
+      mkdirSync(join(out, folder));
+      writeFileSync(join(out, folder, "index.html"), html);
+    }
     const asked: string[] = [];
     const at = await served(out, asked, KEPT);
     server = at.server;
@@ -1289,7 +1302,8 @@ async function main(): Promise<number> {
       async (page) => {
         await errorsHeard(page, errors);
         const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held) };
-        const one = Object.entries(alone).find(([name]) => process.argv.includes(name));
+        const heard = () => heardHere(page, at.url, read, held);
+        const one = Object.entries({ ...alone, heard, fetched: () => textsFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {
           await page.send("Page.navigate", { url: at.url });
           await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
@@ -1299,6 +1313,7 @@ async function main(): Promise<number> {
         await lookedOver(page, asked);
         await inSpace(page);
         await asItIsLeft(page, held);
+        const looked = [...asked];
         for (const each of Object.values(alone)) await each();
         await edited(page);
         await switched(page);
@@ -1306,6 +1321,11 @@ async function main(): Promise<number> {
         await keysAndFingers(page);
         await copiedAndPasted(page);
         await inAForm(page, at.url, asked);
+        await partsFetched(page, { looked, asked }, built, held);
+        await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
+        await stylesOpened(page, `${at.url}styles/`, NAME, held);
+        await textsFetched(page, at.url, NAME, errors, held);
+        await heard();
         await laidOutAnyway(page, out, own, errors, built);
         await pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });
       },

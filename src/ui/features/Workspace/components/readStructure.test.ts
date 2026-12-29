@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { FigureResult } from "../utils/figures";
+import type { FigureResult } from "../utils/figurePlaces";
 
 // (a figure read as the test gives it: two carbons a bond apart, about naught)
 const read: FigureResult = {
@@ -28,6 +28,7 @@ import { captionBox } from "../utils/extent";
 import { editorLayoutOptions } from "../layoutOptions";
 import { styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import "../parts/all";
 
 const said: (string | null)[] = [];
 const ui = { working: () => {}, say: (w: string | null) => void said.push(w) };

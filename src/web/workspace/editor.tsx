@@ -26,6 +26,8 @@ import { loadAppSettings } from "../../lib/settings/appSettings";
 import { layerIn, Page, PageContext } from "../../ui/page";
 import { cursorCss } from "../../ui/theme/cursors";
 import { sheetInRoot } from "../../ui/theme/sheetInRoot";
+import "../../ui/features/Workspace/parts/onNeed";
+import { allThere } from "../../ui/features/Workspace/parts/needs";
 import { cleanUp } from "../../ui/features/Workspace/chem/cleanUp";
 import { layoutWorkersFound } from "../../ui/features/Workspace/chem/layOut";
 import { drawnText, structureCount, type DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
@@ -307,23 +309,25 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   const host = elementHost(place, inner);
   giveHost(store, host);
   let said: string | null = null;
-  // (a file: opened as a tab is with one, seen whole)
-  if (given && "file" in given) {
-    const { text, name = "", bytes } = given.file;
-    try {
+  try {
+    // (a file: opened as a tab is with one, seen whole)
+    if (given && "file" in given) {
+      const { text, name = "", bytes } = given.file;
       const saved = workspaceIn(name, bytes ?? new TextEncoder().encode(text));
       if (saved) said = await openSaved(store, saved, true);
       else openStructure(store.getState(), await processFileContent(name, text, undefined, undefined, store));
       // (Save suggests its name)
       if (name) store.getState().markOpenedOver(name);
       store.getState().requestFit();
-    } catch (e) {
-      for (const own of [inner, layer]) own.remove();
-      throw e;
-    } finally {
-      unconnect();
     }
-  } else unconnect();
+    // (shown once all of what it was given can be: nothing of it comes later)
+    await allThere(doc.getState(), partsHere(parts));
+  } catch (e) {
+    for (const own of [inner, layer]) own.remove();
+    throw e;
+  } finally {
+    unconnect();
+  }
   sayPdfs(doc.getState().pdfs);
   const open = async (files: readonly File[]) => {
     const given = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
@@ -432,8 +436,11 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     step: (n) => void takeSteps(doc, n),
     clear() {
       if (kept()) return;
-      store.getState().selectAll();
-      store.getState().deleteSelection();
+      const page = store.getState();
+      page.selectAll();
+      // (all it holds, what is not drawn here with it: the site asked, who sees none of it)
+      page.selectConversations(page.conversations.map((c) => c.id), true);
+      page.deleteSelection();
     },
     cleanUp: async () => void (kept() || (await cleanUp(store))),
     copy,

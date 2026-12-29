@@ -9,9 +9,11 @@ import { isMenoFile } from "../../../../lib/doc/menoFile";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { MARK_REACH, MENO_KINDS } from "../../../../lib/io/kinds";
 import { startOfFile, textOfFile } from "../../../../lib/io/text";
-import { isMarkdown } from "../../../../lib/text/markdown";
+import { isMarkdown } from "../../../../lib/text/isMarkdown";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorModelOf, openedPlace, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
+import { NOT_SHOWN, whereToCome } from "../parts/needs";
+import { toCome } from "../parts/registry";
 import { readRecord } from "./copyPaste";
 import { drawingOfFile } from "./drawingFiles";
 import { putAndShown } from "./arrivalView";
@@ -57,11 +59,17 @@ export async function readOne(f: File, path?: string, on?: object): Promise<File
   if (isPictureName(f.name) || f.type === "image/png" || f.type === "image/jpeg") return { kind: "picture", file: f };
   // (the maintainer, 2026-10-12: a workspace file opened as Open opens it, in a tab of its own - not pasted in part)
   if (opensAsWorkspace(isMenoFile(new Uint8Array(await f.slice(0, 128).arrayBuffer())), kind?.id, MENO_KINDS.workspace.id)) return { kind: "workspace", file: f };
-  if (!kind && opensAsText(f.name, head)) return { kind: "text", file: f, head, text: await textOfFile(f), ...(isMarkdown(f.name) ? { markdown: true as const } : {}) };
+  if (!kind && opensAsText(f.name, head)) {
+    const text = await textOfFile(f);
+    const lost = await sheetsToCome();
+    return lost ? { kind: "failed", name: f.name, error: lost } : { kind: "text", file: f, head, text, ...(isMarkdown(f.name) ? { markdown: true as const } : {}) };
+  }
   // (a kind that is bytes: the file's bytes, never made a text)
   const text = kind?.bytes ? "" : await textOfFile(f);
   if (kind?.id === MENO_KINDS.record.id) {
     const drawn = readRecord(text);
+    const lost = drawn?.sheets?.length ? await sheetsToCome() : null;
+    if (lost) return { kind: "failed", name: f.name, error: lost };
     return drawn ? { kind: "record", name: f.name, drawn } : { kind: "failed", name: f.name, error: new Error(`${f.name} could not be read.`) };
   }
   try {
@@ -71,6 +79,9 @@ export async function readOne(f: File, path?: string, on?: object): Promise<File
     return { kind: "failed", name: f.name, error };
   }
 }
+
+/** What draws and measures a text's sheet, waited for only where it is still to come (../parts/column): why it could not be had, or null. */
+const sheetsToCome = async (): Promise<unknown> => (toCome("column") ? whereToCome("column").then(() => null, (why: unknown) => why) : null);
 
 /** Why a file could not be read, naming it where its reader's words do not. */
 export function failedSaid(name: string, error: unknown): string {
@@ -130,6 +141,8 @@ export async function openSaved(store: { getState: () => EditorState }, saved: s
   const read = readWorkspace(saved);
   if (!read) throw new Error("The workspace could not be read.");
   const { ws, missing } = await readKept(read);
+  // (the part that draws a text or a PDF of it, waited for only where it is still to come: nothing of it is seen later than the rest)
+  if (toCome("column") && (ws.texts.length || ws.pdfs.some((p) => p.reading))) await whereToCome("column", start ? NOT_SHOWN : undefined);
   store.getState().openWorkspace(ws, start);
   // (and what its file held that could not be read, left out: said now, and on every save)
   return [missing.length ? `${missing.join(", ")} could not be read from the workspace.` : null, leftOutSaid(ws.leftOut)].filter(Boolean).join(" ") || null;

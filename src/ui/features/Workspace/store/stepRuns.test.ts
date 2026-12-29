@@ -195,6 +195,7 @@ import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
 import { ZWITTERION } from "../../../../lib/chem/bondsChanged.fixtures";
 import { bondsChangedMarks } from "../utils/completeness";
 import { appsFiles } from "../../../../test/appsFiles";
+import "../parts/all";
 
 await appsFiles();
 

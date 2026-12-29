@@ -5,6 +5,7 @@
  * the turn's one change set, Discard giving the page back exactly, Keep then undo too; no atom or bond it did not name moved or
  * renamed; and the page after it the page after the person's own call. Then known answers for what `set` gained here.
  */
+import "../parts/all";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoked = vi.hoisted(() => vi.fn(async () => undefined));

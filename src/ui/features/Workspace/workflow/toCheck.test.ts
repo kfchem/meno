@@ -1,3 +1,4 @@
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { createWorkspaceDocument, emptyWorkspaceDocument, setFigureChecked, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

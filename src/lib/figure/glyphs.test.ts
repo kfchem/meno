@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn, FigurePath, PathStep, Point } from "./drawn";
 import { shapesOf } from "./drawn";
-import { GRID, glyphShape, inkOf, shapeLetters, type GlyphShape } from "./glyphs";
+import { glyphShape, inkOf, shapeLetters, type GlyphShape } from "./glyphs";
+import { GRID } from "./letters";
 import { readFigure } from "./read";
 import { readDrawnLabel, structureOf, type LabelReader } from "./structure";
 

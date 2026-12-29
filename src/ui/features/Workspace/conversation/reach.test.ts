@@ -5,6 +5,7 @@
  * one with nothing outside going along is made as before; a conversation of the whole page makes each of them. And what a change
  * moves, turns or makes ends inside the frame, as a move's own room check holds it: else it is refused likewise, in words of its own.
  */
+import "../parts/all";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

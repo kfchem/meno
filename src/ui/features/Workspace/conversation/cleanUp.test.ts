@@ -6,6 +6,7 @@
  * drawing says - its compound, R and S, E and Z. What the screen does not offer is refused in words. The plugin that reads a SMILES is
  * stood in for as chem/cleanUpWith.test.ts stands in for it (testdata/flatSeed).
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, type CleanUpField } from "../../../../lib/chem/cleanUpOptions";

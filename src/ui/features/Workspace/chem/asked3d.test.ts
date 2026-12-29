@@ -4,6 +4,7 @@
  * configuration, the plugin for its stereoisomers too, named only where the other is here. The same from the page and through a conversation. The plugins stood in
  * for where their workers are started (lib/plugins/process): which of them are here is each test's to say, and each says what it was asked.
  */
+import "../parts/all";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";

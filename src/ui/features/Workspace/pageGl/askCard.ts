@@ -8,7 +8,7 @@
  * Pure: components/AskCard2D draws what comes out.
  */
 import { COLORS } from "../../../theme/colors";
-import { CARD } from "./conversationCard";
+import { CARD } from "./conversationFrame";
 import type { Box } from "./shapes";
 import { baselineIn, textWidth, wrapText, type PageText } from "./texts";
 import { pagePx } from "./units";

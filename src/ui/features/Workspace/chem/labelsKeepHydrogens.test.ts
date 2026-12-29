@@ -4,6 +4,7 @@
  * atom it is on has not. By the Clean-up key, under every choice of *Labels*, on Draw flat, as a SMILES or a MOL block is placed, and
  * by a conversation. And the drawing made is held to the structure's own atoms (./atomsHeld). Known answers: formulas counted by hand.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { elementOf } from "../../../../lib/chem/elements";

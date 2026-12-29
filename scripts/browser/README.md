@@ -66,10 +66,16 @@ Then (`columnHere.ts`; alone: `-- column`) the column and a menu are the same to
 whatever the size of the site's own letters; a file with its column open is seen whole beside
 it; and a text is read in the column, looked at, shut and opened again, and typed in where it
 is edited; in a narrow element the column stays in its box, and the wheel over it is the
-site's till the element has the keys. The three share a visitor's hands (`hands.ts`).
+site's till the element has the keys. These share a visitor's hands (`hands.ts`).
 On a page with a form, elements are its fields: what is sent, before and after a bond
 is drawn, reset, disabled by their fieldset, filled in again as the page is gone back
 to, and sent to the site.
+Then (`heardHere.ts`; alone: `-- heard`) what a press in one is taken for, which the
+window is told of as one on the element: an icon rested on says its name; words are put
+down, typed and pressed among; a bond is made double by its key, the pointer on it; an
+electron-pushing arrow is drawn by two presses, and a pen writes; an arrow drawn out by its
+end and back is no step; and, the browser saying it is a Mac's, a press with Ctrl is the
+right one. What came of each is read from the file saved.
 Then the files are served from another site, and a page's policy forbids
 workers: the SMILES is laid out all the same, to the byte.
 Last (`pageFiles.ts`), each worker of the app's page is started from its built file and

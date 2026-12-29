@@ -8,7 +8,7 @@ import type { ChemClient, Conformers } from "../lib/roles/client";
 import type { WorkspaceDocument } from "../ui/features/Workspace/document";
 import type { Programs } from "../ui/features/Workspace/conversation/programs";
 import type { FigureSource } from "../ui/features/Workspace/components/readStructure";
-import type { FigureResult, Unread } from "../ui/features/Workspace/utils/figures";
+import type { FigureResult, Unread } from "../ui/features/Workspace/utils/figurePlaces";
 import type { Model } from "../ui/features/Workspace/store/types";
 
 /** Ethanol in 3D, its heavy atoms first as drawn (C, C, O) and then its H's - one conformer, near its true shape (Å). */
