@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import PartMenu from "./PartMenu";
+import { offeredWithRules, withRules } from "./menuRules";
 import QuickAdd from "./QuickAdd";
 import { EVERYTHING } from "../../../test/everyAbility";
 import { PagePartsGiven, PageUseGiven, partsHere, type PageParts, type PageUse } from "./pageParts";
@@ -135,5 +136,14 @@ describe("on a page looked at", () => {
     const ofAtoms = (chosen: number) =>
       looked("molecule3d", "none", { target: { kind: "molecule3d", id: 1, parts3d: true, selection: "none", at: { x: 0, y: 0 }, x: 200, y: 10, within: { width: 480, height: 640 } }, molecule3d: { otherLook: { name: "Space-filling", atoms: "space", run: none }, chosen, onMeasure: none, onSetChosen: none, onTurnOnce: none, onResetTurn: none, onCopy: none } as never });
     expect([2, 3, 4].map((n) => ofAtoms(n).filter((line) => /^(Measure|Set) /.test(line)))).toEqual([["Measure distance"], ["Measure angle"], ["Measure torsion angle"]]);
+  });
+
+  it("a rule stands between two groups that both have something left, though what began one is left out, and nowhere else", () => {
+    const rows = (rules: string) => [...rules].map((c, k) => ({ name: String(k), changes: c === "x" || c === "X", divider: c === "X" || c === "O" }));
+    const left = (rules: string) => withRules(offeredWithRules(rows(rules), (i) => !i.changes)).map((i) => (i.divider ? "|" : "") + i.name).join("");
+    // (o kept, x left out; a capital begins a group)
+    expect(["ooOo", "oXo", "xXo", "oXxOo", "oXX", "oxo", "oXxo"].map(left)).toEqual(["01|23", "0|2", "2", "0|34", "0", "02", "0|3"]);
+    const step = menu("all", "step", "none", { step: { onRunFrom: none, onShowLog: none, onShowFiles: none } as never }, "looked at").map((line) => line.split(" | ")[0]);
+    expect(step).toEqual(["Show files"]);
   });
 });

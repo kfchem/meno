@@ -80,4 +80,33 @@ describe("a page looked at", () => {
     store.getState().learnMolecule3d(90, (m) => ({ ...m, title: "water" }));
     expect(doc.getState().molecules3d![0].title).toBe("water");
   });
+
+  it("opens a text and a PDF of the page in the column, shuts them, and drops no text that has no sheet", () => {
+    const at = { x: 0, y: 0 };
+    const pdf = { id: 1, name: "sheet.pdf", sha256: "b".repeat(64), pages: [[595, 842]], page: 0, x: 0, y: 0 };
+    doc.reset({ ...doc.getState(), pdfs: [pdf], texts: [{ id: 1, name: "notes", text: "seen", at, reading: false }, { id: 2, name: "a log", text: "done" }] } as never);
+    const was = doc.getState();
+    putToUse(store, doc, "looked at");
+    const s = store.getState();
+    s.readText(1);
+    expect([store.getState().textsOpen, store.getState().textShown]).toEqual([true, 1]);
+    s.stopReadingText(1);
+    s.stopReadingText(2);
+    s.readPdf(1);
+    expect(store.getState().pdfShown).toBe(1);
+    s.setPdfReading(1, { at: 0, zoom: 2 });
+    s.stopReadingPdf(1);
+    expect(givenKept(doc.getState(), was)).toBe(true);
+    expect(doc.getState().texts!.map((t) => t.text)).toEqual(["seen", "done"]);
+    // (the text itself, or the page the PDF lies open at, is of what was given)
+    expect(givenKept({ ...was, texts: was.texts!.map((t) => ({ ...t, text: "else" })) }, was)).toBe(false);
+    expect(givenKept({ ...was, pdfs: was.pdfs!.map((p) => ({ ...p, page: 1 })) }, was)).toBe(false);
+  });
+
+  it("takes in the size of a given PDF's pages, learnt as it is opened", () => {
+    doc.reset({ ...doc.getState(), pdfs: [{ id: 1, name: "sheet.pdf", sha256: "b".repeat(64), pages: [[1, 1]], page: 0, x: 0, y: 0 }] } as never);
+    putToUse(store, doc, "looked at");
+    store.getState().setPdfPages("b".repeat(64), [[595, 842]]);
+    expect(doc.getState().pdfs![0].pages).toEqual([[595, 842]]);
+  });
 });

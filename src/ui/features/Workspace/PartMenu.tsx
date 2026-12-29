@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { CheckIcon } from "@heroicons/react/24/outline";
 import { BOND_ICONS, bondIconAsLying, MENU_ICONS } from "./menuIcons";
 import type { MenuOf, MenuScope } from "./utils/menuScope";
-import { withRules } from "./menuRules";
+import { offeredWithRules, withRules } from "./menuRules";
 import { ICONS_WIDEST, MENU_ICON, iconLines, iconsWidth, oneLineWidth } from "./menuIconLines";
 import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, type BondKindName } from "./utils/bondKinds";
 import { swallowPress } from "./utils/press";
@@ -958,6 +958,8 @@ export default function PartMenu({
   const page = usePage();
   const offered = useOffered();
   const looking = usePageUse() === "looked at";
+  // (looked at, a group keeps its rule though what began it is left out)
+  const offeredOf = <T extends Item>(items: readonly T[], here: (i: T) => boolean = offered): T[] => (looking ? offeredWithRules(items, here) : items.filter(here));
   const in3d = (name: string): Item[] => [{ part: "molecules", name, keys: "", run: onMake3d, icon: MENU_ICONS.make3d }];
   // (made again as each structure's identity is answered while it is open, where it lists *Join as conformers* - chem/identityOff: a
   //  large molecule's constitution, still being worked out as it opened, may say since that the molecules are not one compound)
@@ -1504,7 +1506,7 @@ export default function PartMenu({
       ? [
           ...(pdf
             ? [
-                { name: "Read", keys: "", run: pdf.onRead, icon: MENU_ICONS.read },
+                { name: "Read", changes: false, keys: "", run: pdf.onRead, icon: MENU_ICONS.read },
                 // (its pages turned, one on top: at the first or the last, the way on is not there)
                 ...(!pdf.spread && !pdf.icon
                   ? [
@@ -1522,10 +1524,10 @@ export default function PartMenu({
           //  page, each named for what it takes; the key's hint only where the key does it - words copied, as nothing else is
           //  selected then)
           ...group([
-            ...(pdf?.onCopy ? [{ name: "Copy words", keys: shortcut("C"), run: pdf.onCopy }] : []),
+            ...(pdf?.onCopy ? [{ name: "Copy words", changes: false, keys: shortcut("C"), run: pdf.onCopy }] : []),
             ...(pdf?.onCopyStructures ? [{ name: "Copy structures", keys: "", run: pdf.onCopyStructures }] : []),
             ...(pdf?.onPutStructures ? [{ name: "Put structures on the page", keys: "", run: pdf.onPutStructures }] : []),
-            ...(pdf?.onCopyBox ? [{ name: "Copy picture", keys: "", run: pdf.onCopyBox }] : []),
+            ...(pdf?.onCopyBox ? [{ name: "Copy picture", changes: false, keys: "", run: pdf.onCopyBox }] : []),
             ...(pdf?.onPutBox ? [{ name: "Put picture on the page", keys: "", run: pdf.onPutBox }] : []),
           ]),
           // (what is read from it)
@@ -1544,7 +1546,7 @@ export default function PartMenu({
           ...group(lieOwn()),
           // (it as a file: saved, printed - greyed where its author does not allow printing, why said in the manual)
           ...group([
-            ...(pdf ? [{ name: "Save as PDF…", keys: "", run: pdf.onSave }] : []),
+            ...(pdf ? [{ name: "Save as PDF…", changes: false, keys: "", run: pdf.onSave }] : []),
             ...(pdf?.onPrint ? [{ name: "Print…", keys: "", run: pdf.onPrint, disabled: pdf.printNot }] : []),
           ]),
         ]
@@ -1552,7 +1554,7 @@ export default function PartMenu({
       ? [
           ...(text
             ? [
-                { name: "Read", keys: "", run: text.onRead, icon: MENU_ICONS.read },
+                { name: "Read", changes: false, keys: "", run: text.onRead, icon: MENU_ICONS.read },
                 { name: text.icon ? "Show full size" : "Minimize to an icon", keys: "", run: text.onIcon, icon: text.icon ? MENU_ICONS.fullSize : MENU_ICONS.toIcon },
                 ...(text.onStructures ? [{ name: "3D structures", keys: "", run: text.onStructures }] : []),
                 // (a text that reads as a table - a CSV, a TSV - put on the page as a set holding it, for the steps that take tables)
@@ -1567,7 +1569,7 @@ export default function PartMenu({
           // (its Copy, beside Cut, writes it for other programs and for Meno alike: no copy of another name)
           del("Delete picture"),
           // (saved as a file; read; where it came from; a film, played or paused where it lies)
-          ...(picture ? [{ part: "files" as const, name: picture.film ? "Save film…" : "Save picture…", keys: "", run: picture.onSave }] : []),
+          ...(picture ? [{ part: "files" as const, name: picture.film ? "Save film…" : "Save picture…", changes: false, keys: "", run: picture.onSave }] : []),
           ...(onReadStructure ? [{ name: "Read as structure", keys: "", run: onReadStructure }] : []),
           ...(onShowSource ? [{ part: "pdfs" as const, name: "Show in the PDF", keys: "", run: onShowSource }] : []),
           ...(picture?.film && picture.playing != null ? [{ name: picture.playing ? "Pause" : "Play", keys: "", run: () => picture.onPlay(!picture.playing) }] : []),
@@ -1637,7 +1639,7 @@ export default function PartMenu({
       : target.kind === "conversation" && conversation
       ? [
           // (what a click on its tab and the key do there: read in the column, deleted - not while it talks, as the key does not)
-          { name: "Read", keys: "", run: conversation.onRead, icon: MENU_ICONS.read },
+          { name: "Read", changes: false, keys: "", run: conversation.onRead, icon: MENU_ICONS.read },
           { ...del("Delete conversation"), disabled: conversation.talking },
         ]
       : target.kind === "cycle" && cycle
@@ -1688,9 +1690,9 @@ export default function PartMenu({
           del("Delete step"),
           ...(step?.onShowLog ? [{ part: "results" as const, name: "Show log", keys: "", run: step.onShowLog }] : []),
           // (what its card says that a chemist copies: no words on the page are selected)
-          ...(target.lines ?? []).map((l, i) => ({ name: l.name, keys: "", run: () => void copyText(l.text), ...(i === 0 ? { divider: true } : {}) })),
+          ...(target.lines ?? []).map((l, i) => ({ name: l.name, changes: false, keys: "", run: () => void copyText(l.text), ...(i === 0 ? { divider: true } : {}) })),
           ...(step?.adopt ?? []).map((a, i) => ({ part: "calculations" as const, name: `Adopt ${a.job}`, keys: "", run: a.run, ...(i === 0 ? { divider: true } : {}) })),
-          ...(step?.onShowFiles ? [{ part: "results" as const, name: "Show files", keys: "", run: step.onShowFiles }] : []),
+          ...(step?.onShowFiles ? [{ part: "results" as const, name: "Show files", changes: false, keys: "", run: step.onShowFiles }] : []),
           ...(onSaveProcedure ? [{ name: "Save as procedure…", keys: "", run: onSaveProcedure, divider: !!step?.onShowLog }] : []),
           ...(onRepeatSteps ? [{ name: "Repeat these steps", keys: "", run: onRepeatSteps }] : []),
           ...(step?.keepRaw
@@ -1818,7 +1820,7 @@ export default function PartMenu({
   // (a thing's own items reach every selected thing of its kind - an atom's charge, a bond's kind, a shape's line, words' bold -
   //  and what is about the one thing stays its own; clean up, 3D, colour and Delete reach the whole selection: each said for what
   //  it reaches where the selection holds more - "Charge one up on 3 atoms", "Delete selection" - docs/EDITOR-2D.md, *Selecting*)
-  const ownRows: Entry[] = entriesOf(MENU_PART[target.kind ?? "page"], rows).filter(offered).map((i): Entry => {
+  const ownRows: Entry[] = offeredOf(entriesOf(MENU_PART[target.kind ?? "page"], rows)).map((i): Entry => {
     // (and an atom's or a bond's of a molecule in 3D: its own rows the molecule's, acting on it alone)
     if (!scope?.more || target.kind == null || target.parts3d) return i;
     // (several of one kind: the first line counts them, and each row keeps its plain name - Delete is just that)
@@ -1864,9 +1866,9 @@ export default function PartMenu({
   ).filter((i) => offered(i) && !ownNames.has(i.name));
   const lies = !!lineUp || orderItems.length > 0;
   // (a rule over the first of `items` that is offered, where `when` says)
-  const led = (when: boolean, items: Item[]): Item[] => entriesOf("drawing", items).filter(offered).map((i, k) => (k === 0 && when ? { ...i, divider: true } : i));
+  const led = (when: boolean, items: Item[]): Item[] => offeredOf(entriesOf("drawing", items)).map((i, k) => (k === 0 && when ? { ...i, divider: true } : i));
   const selList: Entry[] = listsSelection
-    ? entriesOf("drawing", [
+    ? offeredOf(entriesOf("drawing", [
         // (on empty space: the selection's own clean up with options first, under its Clean-up among the icons)
         ...(fromPage && !structures && drawing ? withOptions : []),
         ...(structures ? [] : partsItems),
@@ -1905,7 +1907,7 @@ export default function PartMenu({
               ]
             : []),
         ]),
-      ]).filter((i) => offered(i) && !ownNames.has(i.name))
+      ]), (i) => offered(i) && !ownNames.has(i.name))
     : [];
   const row = own.filter((i) => i.icon && !i.compact);
   const compact = own.filter((i) => i.icon && i.compact);

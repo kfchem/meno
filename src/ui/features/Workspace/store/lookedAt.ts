@@ -32,9 +32,9 @@ const KEPT = [
   "forgetInteraction", "findAtomNear",
   // the view, the column, a talk
   "setCover", "setShownMarks", "setColumnWidth", "setColumnFilled", "setPdfColumnWidth", "readSetTable", "showSetTable", "stopReadingSetTable",
-  "showPdf", "showText", "closeTexts", "endTextFlight", "endPdfFlight", "setPdfFlash", "setPdfFind", "setTextFind", "captionShown",
+  "showPdf", "showText", "readPdf", "readText", "setPdfReading", "stopReadingPdf", "stopReadingText", "readConversation", "stopReadingConversation", "closeTexts", "endTextFlight", "endPdfFlight", "setPdfFlash", "setPdfFind", "setTextFind", "captionShown",
   "setWorkflowView", "requestShow", "requestPan", "requestPanBack", "requestFit", "keepFit", "beginAutoFitSuspend", "endAutoFitSuspend",
-  "showStepList", "setSlideSeen", "present", "presentAt", "presentOn", "presentBack", "presentCome", "endPresenting", "writeTalkStroke",
+  "showStepList", "showStepFiles", "setSlideSeen", "present", "presentAt", "presentOn", "presentBack", "presentCome", "endPresenting", "writeTalkStroke",
   "eraseTalkStrokes", "switchTalkLook3d", "endTalkLooks",
   // molecules in 3D looked at: turned, their frames, stacks and results gone through, their other look, measured
   "setTurn3d", "settleTurn3d", "keepTurns3d", "resetTurn3d", "risen3d", "setFrame3d", "keepFrames3d", "watchFrames", "followLowest3d",
@@ -43,7 +43,7 @@ const KEPT = [
   // copied, exported, undone
   "askPdfMenu", "askExport", "writing", "holdUndo", "justExpanded", "askPerson",
   // what the page is given, taken in, and what a reader learns of it by itself
-  "openModel", "openWorkspace", "markLeftOnOpen", "markLeftKept", "markOpenedOver", "learnMolecule3d", "joinReadings",
+  "openModel", "openWorkspace", "markLeftOnOpen", "markLeftKept", "markOpenedOver", "learnMolecule3d", "joinReadings", "setPdfPages",
   // worked out ahead, nothing written
   "relayoutAhead",
 ] as const satisfies readonly Call[];
@@ -67,7 +67,7 @@ const GIVES: { [K in HeldBack as void extends ReturnType<EditorState[K]> ? never
   addPush: noId, addLink: noId, addCaption: noId, addSet: noId, placeTable: noId, addStep: noId, putDownStep: noId, addAtom: noId, addBond: noId, addAtomBonded: noId, addArrow: noId, addArrowBetween: noId, addPlus: noId, deleteDrawn: noId,
   placeAsSet: quiet, placeChosen: quiet, placeDrawnAsSet: quiet,
   joinAsConformers: later, superpose3d: later,
-  sendToConversation: done, runStep: done, runFrom: done, runAll: done, showStepLog: done, showStepLogJob: done, showStepFiles: done, adoptJob: done, lookAtJobs: done,
+  sendToConversation: done, runStep: done, runFrom: done, runAll: done, showStepLog: done, showStepLogJob: done, adoptJob: done, lookAtJobs: done,
   discardConversationChanges: () => "none", leaveRawOut: () => quiet,
 };
 
@@ -79,24 +79,20 @@ const were = new WeakMap<object, Partial<EditorState>>();
 /** Whether the page a store or a document is of was given to be looked at. */
 export const lookedAt = (of: object): boolean => were.has(of);
 
-/** What of a molecule in 3D is the visitor's own. */
-const VISITORS = ["measures", "look"] as const;
-type Molecule = NonNullable<WorkspaceDocument["molecules3d"]>[number];
+/** What is the visitor's own: of a molecule in 3D, what is measured on it and its other look; of a text and a PDF, whether it is open in the column, and where it is read. */
+const VISITORS: Partial<Record<keyof WorkspaceDocument, readonly string[]>> = { molecules3d: ["measures", "look"], pdfs: ["reading"], texts: ["reading"] };
 
-/** Whether `now` is the molecule `was` but for what is the visitor's own. */
-function moleculeKept(now: Molecule, was: Molecule | undefined): boolean {
-  if (now === was) return true;
-  if (!was) return false;
-  const own: readonly string[] = VISITORS;
-  return [...new Set([...Object.keys(now), ...Object.keys(was)])].every((k) => own.includes(k) || now[k as keyof Molecule] === was[k as keyof Molecule]);
+type Things = readonly Record<string, unknown>[] | undefined;
+
+/** Whether the things of one kind `now` are those there were, the same but for `own`. */
+function thingsKept(now: Things = [], was: Things = [], own: readonly string[] = []): boolean {
+  return now === was || (now.length === was.length && now.every((a, i) => a === was[i] || [...new Set([...Object.keys(a), ...Object.keys(was[i])])].every((k) => own.includes(k) || a[k] === was[i][k])));
 }
 
 /** Whether `now` holds what `was` does, the same but for what is a visitor's own; the counter of ids is nobody's. Told by identity: an edit makes anew only what it changes. */
 export function givenKept(now: WorkspaceDocument, was: WorkspaceDocument): boolean {
-  const [a, b] = [now.molecules3d ?? [], was.molecules3d ?? []];
-  return (
-    [...new Set([...Object.keys(now), ...Object.keys(was)])].every((k) => k === "molecules3d" || k === "nextId" || now[k as keyof WorkspaceDocument] === was[k as keyof WorkspaceDocument]) &&
-    (a === b || (a.length === b.length && a.every((m, i) => moleculeKept(m, b[i]))))
+  return ([...new Set([...Object.keys(now), ...Object.keys(was)])] as (keyof WorkspaceDocument)[]).every(
+    (k) => k === "nextId" || now[k] === was[k] || (!!VISITORS[k] && thingsKept(now[k] as Things, was[k] as Things, VISITORS[k])),
   );
 }
 
