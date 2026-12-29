@@ -364,7 +364,7 @@ export default function QuestionCard2D({ step, set, rows: rowsToCheck, x, y, wai
   const box = useRef(card.regions);
   box.current = card.regions;
   useEffect(() => {
-    const rects = allOut == null ? [] : box.current.filter((r) => r.part.slice(r.part.indexOf(":") + 1) === allOut).map((r) => r.rect);
+    const rects = allOut == null ? [] : box.current.flatMap((r) => ("rect" in r && r.part.slice(r.part.indexOf(":") + 1) === allOut ? [r.rect] : []));
     if (!rects.length) return;
     const cam = camera as THREE.OrthographicCamera;
     const seen = { x0: Math.min(...rects.map((r) => r.x0)), y0: Math.min(...rects.map((r) => r.y0)), x1: Math.max(...rects.map((r) => r.x1)), y1: Math.max(...rects.map((r) => r.y1)) };
