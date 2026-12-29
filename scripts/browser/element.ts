@@ -444,7 +444,8 @@ async function inSpace(page: Page): Promise<void> {
   await reach("twelve");
   await mouse("mouseMoved", { x: 2, y: 2 });
   await rest(500);
-  held("left for another it shows what it showed, and come back to it is there still", same(left, still) && same(left, await ink("twelve")) && !same(left, first));
+  const come = await ink("twelve");
+  held(`left for another it shows what it showed, and come back to it is there still (ink ${[left, still, come].map((n) => n.sum.toFixed(0)).join(", ")})`, same(left, still) && same(left, come) && !same(left, first));
   held("a molecule in 3D is given as an SD file, and as no SMILES", await page.evaluate<boolean>(`(async () => { const el = document.getElementById("steps"); const none = await el.get("smiles").catch((e) => e.message); return /SD file/.test(none) && (await el.get("sdf")).includes("$$$$"); })()`));
 
   // A phone's finger: the site's until a tap, then the page's

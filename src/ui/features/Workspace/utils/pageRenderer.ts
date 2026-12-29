@@ -42,7 +42,11 @@ class PageRenderer extends SharedRenderer {
   private lent = false;
 
   ready(view: ViewOf, r: Renderer): boolean {
-    if (view !== this.shown && !(view instanceof PageView && view.kept)) return false;
+    if (view !== this.shown) {
+      if (!(view instanceof PageView && view.kept)) return false;
+      // (the shadow map holds those of the page shown)
+      view.castAnew();
+    }
     fitTo(view, r);
     return true;
   }
