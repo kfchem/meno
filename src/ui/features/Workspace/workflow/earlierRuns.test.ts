@@ -3,7 +3,8 @@ import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { Molecule3D, StepRunKept } from "../store/types";
 import { droppedBy, gaveOf, namesOf, runAllNote, runNote, when } from "./earlierRuns";
 import { addStep, connect, setRan, withStepRuns } from "./model";
-import { dropsOnRun, keepRun, keptRun, runStep, showRun } from "./run";
+import { keepRun, keptRun, runStep, showRun } from "./run";
+import { dropsOnRun } from "./setsLaid";
 import { readWorkflow } from "./saved";
 import "../../../../testing/runsThere";
 

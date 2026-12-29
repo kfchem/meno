@@ -8,7 +8,8 @@ import type { Frame } from "./entries";
 import { emptied, framesFitted, framesSettled, memberBoxes } from "./fitFrames";
 import { CARD_H, CARD_W } from "./look";
 import { addSet, addStep, holdMembers, membersSettled } from "./model";
-import { NUMBER_ROOM, type RunWith } from "./run";
+import type { RunWith } from "./run";
+import { NUMBER_ROOM } from "./setsLaid";
 
 const R = 1.2;
 const reach: RunWith["extentOf"] = () => ({ x0: -R, x1: R, y0: -R, y1: R });

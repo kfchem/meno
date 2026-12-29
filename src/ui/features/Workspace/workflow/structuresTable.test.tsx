@@ -10,7 +10,8 @@ import { resultOf } from "./flow";
 import { sortedRows, structuresAsTable } from "./structuresTable";
 import { drawnSmiles, drawnStereo } from "../chem/drawnSmiles";
 import { cipInput, cipSaid } from "../../../../lib/chem/cip/testdata/cipFrom";
-import { setStructures, setStructuresSeen, setStructuresTable } from "./run";
+import { setStructuresSeen, setStructuresTable } from "./structuresSeen";
+import { setStructures } from "./setsLaid";
 import StructuresTableBody from "./StructuresTableBody";
 import "../../../../testing/runsThere";
 

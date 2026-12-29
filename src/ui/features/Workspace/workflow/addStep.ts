@@ -13,7 +13,7 @@ import { isUnit, type Unit } from "../../../../lib/units";
 import { entryOfSet, entryState, FINISHED, MENO_OWN, numberShown, type SetEntry } from "./entries";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
 
 type Values = Record<string, string | number | boolean>;
 

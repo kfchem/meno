@@ -12,7 +12,7 @@ import { resultOf } from "./flow";
 import { howOf, kindInfo, madeName, needsOf, WINDOW_GUIDE } from "./kinds";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
 import "../../../../testing/runsThere";
 
 // docs/WORKFLOWS.md, *Energy window*: within a window of each compound's

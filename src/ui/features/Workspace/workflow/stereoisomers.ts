@@ -4,7 +4,8 @@ import type { Option, OptionValues } from "../../../../lib/options";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { anyGroup, anyOpen, halvesMade, openStereo, StereoNotRead, stereoisomersOf } from "../chem/openStereo";
 import { onBondSaid } from "../chem/groupHalves";
-import { MADE_OF_ONE, type DrawnAnswer, type DrawnAsked, type DrawnValue } from "./programs";
+import type { DrawnAnswer, DrawnAsked, DrawnValue } from "./programs";
+import { MADE_OF_ONE } from "./programsKept";
 import { ASK } from "./asked";
 import { stereoOpenSaid } from "../chem/fromSmiles";
 

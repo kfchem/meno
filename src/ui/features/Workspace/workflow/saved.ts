@@ -18,7 +18,7 @@ import { KINDS, type SetHolds, type SetKind, type StepKind } from "./kinds";
 import { readAnswered, readAnswers, readAsked, readProposed } from "./asked";
 import { SET_KINDS } from "../../../../lib/plugins/steps";
 import { readDrawnRecord, structureMember } from "./entries";
-import { NAMED_KEPT, readRefused } from "./programs";
+import { NAMED_KEPT, readRefused } from "./programsKept";
 import { leftOut, readEach } from "../utils/readNotes";
 import { isJobKey } from "../../../../lib/jobKeys";
 

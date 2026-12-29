@@ -13,7 +13,7 @@ import { compoundLetter, entryOfSet, entryState, FINISHED, notWeighed, weighedOn
 import { symmetryCounted, weighedSaid, withSymmetry } from "./forms";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
 import { whyCounted } from "../../../../lib/whyCounted";
 
 type Values = Record<string, string | number | boolean>;

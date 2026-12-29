@@ -25,7 +25,7 @@ import { inDocument } from "../../utils/shownAs";
 import { signatureOf } from "../../utils/drawnLink";
 import { resultKey } from "../../../../../lib/calc/results";
 import { gridPlaces, middleOf, shownOf, stackMembers, stacksKeptWhole } from "../../utils/stacks";
-import { fitResultSets } from "../../workflow/run";
+import { fitResultSets } from "../../workflow/setsLaid";
 import { heldAt, heldViewId, shownIn } from "../../workflow/heldView";
 import { CHIP } from "../../workflow/look";
 import { conversationRooms, freePlace, offCycles, pageBoxes } from "../../utils/freePlace";

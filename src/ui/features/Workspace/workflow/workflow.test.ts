@@ -14,7 +14,8 @@ import type { Molecule3D } from "../store/types";
 import type { EntryStereo } from "../../../../lib/entry";
 import { setMembers, countOf, setEntries, holdsOf, MARKS_UNREAD } from "./entries";
 import { canWire, givesOf, inputKey, inputOf, resultOf, stateOf, stepsBefore } from "./flow";
-import { DRAWN_AND_3D, keptApart, notAllMinima, pushTo, runMeno, runMenoInTurns, STATE_FINISHED } from "./meno";
+import { DRAWN_AND_3D, keptApart, notAllMinima, runMeno, runMenoInTurns, STATE_FINISHED } from "./meno";
+import { pushTo } from "./compoundKeys";
 import { boltzmann } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
 

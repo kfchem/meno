@@ -3,7 +3,7 @@ import type { Property } from "../../../../lib/entry";
 import type { SetEntry } from "./entries";
 import { howOf, kindInfo, needsOf } from "./kinds";
 import { runMenoPair } from "./meno";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
 
 /** Water as a step's entry, numbered in its compound, with the properties given. */
 const water = (number: number, properties: Record<string, Property> = {}, compound = 0): SetEntry =>

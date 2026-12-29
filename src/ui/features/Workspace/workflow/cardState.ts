@@ -10,7 +10,7 @@
  */
 import { quietSaid } from "../../../../lib/jobs";
 import { secondsFrom } from "../../../controls/seconds";
-import { clock } from "./programs";
+import { clock } from "./programsKept";
 import type { StepState } from "./flow";
 import type { RanAnew } from "../store/types";
 import { anewSaid } from "../../../../lib/entry";

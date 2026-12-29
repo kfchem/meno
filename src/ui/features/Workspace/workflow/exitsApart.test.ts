@@ -7,7 +7,8 @@ import { exitsOf, type StepKind } from "./kinds";
 import { BETWEEN } from "./look";
 import { addSet, addStep, connect } from "./model";
 import { framesFitted, framesSettled, setSized } from "./fitFrames";
-import { fitResultSets, runStep, type RunWith } from "./run";
+import { runStep, type RunWith } from "./run";
+import { fitResultSets } from "./setsLaid";
 import "../../../../testing/runsThere";
 
 /** Each molecule reaching `r` Å about its middle, as a look draws it. */

@@ -7,7 +7,7 @@ import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { countOf, countSaid, lyingIn, type Frame } from "./entries";
 import { inputOf } from "./flow";
 import { addSet, addStep, connect } from "./model";
-import { setStructuresTable } from "./run";
+import { setStructuresTable } from "./structuresSeen";
 import { recordsWithRoles, schemeRoles, schemeSaid } from "./schemeRoles";
 
 /**

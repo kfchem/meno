@@ -10,7 +10,8 @@ import { setMembers, type Frame } from "./entries";
 import { easedOut, frameAround, framesFitted, framesSettled, holdsToFit, memberBoxes, pushedOut, setSized, sizedByHand, structureBox } from "./fitFrames";
 import { BETWEEN, CARD_H, CARD_W, CHIP, PX, SET_PAD, SET_TOP } from "./look";
 import { addSet, markMade, moveSet } from "./model";
-import { LEAST_W, NUMBER_ROOM, roomOf, type RunWith } from "./run";
+import { LEAST_W, type RunWith } from "./run";
+import { NUMBER_ROOM, roomOf } from "./setsLaid";
 
 /** Each molecule reaching R about its middle, as a look draws it: 2.4 across, less than a name's room (LEAST_W). */
 const R = 1.2;

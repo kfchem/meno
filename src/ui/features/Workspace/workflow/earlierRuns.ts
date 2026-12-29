@@ -8,7 +8,7 @@ import type { StepRunKept, WorkflowSet, WorkflowStep } from "../store/types";
 import { passSaid, type PassUnderWay } from "./cardState";
 import { allToRun, resultsOf, stepsAfter, stepsRun, type Flow } from "./flow";
 import { kindInfo } from "./kinds";
-import { dropsOnRun, standing } from "./run";
+import { dropsOnRun, standing } from "./setsLaid";
 import { countedIn } from "./runGave";
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });

@@ -89,7 +89,8 @@ import { createWorkspaceDocument } from "../document";
 import { useReaders } from "../../../../lib/calc/workers";
 import { setMembers } from "../workflow/entries";
 import { inputKey, resultOf, stateOf } from "../workflow/flow";
-import { NAMED_KEPT, NOT_READ_NAMED, notReadNamed, notReadSaid, readGenerated, seedsSaid, unreadWhy } from "../workflow/programs";
+import { NOT_READ_NAMED, notReadNamed, notReadSaid, readGenerated, seedsSaid, unreadWhy } from "../workflow/programs";
+import { NAMED_KEPT } from "../workflow/programsKept";
 import { pluginById } from "../../../../lib/calc/catalog";
 import "../../../../testing/runsThere";
 

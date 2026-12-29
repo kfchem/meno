@@ -12,7 +12,7 @@ import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { readWorkflow } from "./saved";
 import { noting } from "../utils/readNotes";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
 import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };

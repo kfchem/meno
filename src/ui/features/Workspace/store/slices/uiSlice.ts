@@ -12,7 +12,7 @@ import { StoreApi } from "zustand";
 import { styleOf, type StyleChoice } from "../../../../../lib/chem/style";
 import { style3dIn, type Workspace3D } from "../../../../../lib/chem/workspaceStyle3d";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
-import { fitResultSets } from "../../workflow/run";
+import { fitResultSets } from "../../workflow/setsLaid";
 import { reachOverFrames } from "../../utils/molecule3d";
 import { isElementSymbol } from "../../../../../lib/roles/molblock";
 import { keptAsWords, madeWords, shortLabel, wordsSaid } from "../../chem/keptAsWords";

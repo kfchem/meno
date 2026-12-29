@@ -6,7 +6,7 @@ import { readCarried3D } from "./copyPaste";
 import { noting } from "./readNotes";
 import { readWorkspace, workspaceText } from "./workspace";
 import { entryOfSet, setEntries, setMembers, setMolecules } from "../workflow/entries";
-import { placeAsSet } from "../workflow/run";
+import { placeAsSet } from "../workflow/setsLaid";
 import { coordinateMolecules, energyNoted, energyOf } from "./coordinates";
 import { energiesFrom } from "../workflow/setTable";
 import { MANIFESTS } from "../../../../lib/plugins/known";

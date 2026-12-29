@@ -17,7 +17,7 @@ import { layingLines, useLayingOut, type Laying } from "./layingOut";
 import type { SmilesList } from "./utils/smilesList";
 import { formulaOfDrawn, formulaWritten } from "./chem/nameLookup";
 import { partOf } from "./chem/cleanUp";
-import { setStructuresTable } from "./workflow/run";
+import { setStructuresTable } from "./workflow/structuresSeen";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 MotionGlobalConfig.skipAnimations = true;

@@ -332,7 +332,7 @@ import { tableOfText } from "../../../lib/table";
 import { TABLE_SET } from "./workflow/model";
 import { questionNow, undoAsked } from "./workflow/deleteAsked";
 import { heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
-import { setStructures } from "./workflow/run";
+import { setStructures } from "./workflow/setsLaid";
 import { openSettingsAt } from "../SettingsPanel/section";
 import DrawnAlone from "./components/DrawnAlone";
 import FramesAlone from "./components/FramesAlone";
