@@ -12,7 +12,7 @@ import { registerKinds } from "../../../lib/io/kinds";
 import { MANIFESTS, setInstalled } from "../../../lib/plugins/known";
 import { bondPtOf, labelPtOf } from "./restyle";
 import { useNotices } from "../../notices";
-import { putOpened, putSeveral, readOne } from "./utils/readEach";
+import { openGiven, putOpened, putSeveral, readOne } from "./utils/readEach";
 import { putPointed } from "./utils/arrivalView";
 import { processFileContent } from "./utils/io";
 import { atomAs } from "./utils/atomAs";
@@ -31,6 +31,13 @@ import { arrowNow, captionNow, nearlyKey, nearlyOfThing, nearlyOff, nearlySaid, 
 import { partTaken } from "./utils/partTaken";
 import { readWorkspace, workspaceText } from "./utils/workspace";
 
+import { drawnFoot } from "./utils/freePlace";
+import { partLines, pngBytes } from "../../../test/pictureBytes";
+import type { PartLine, PicturesComing } from "../../../lib/io/picturesGiven";
+import { pictureBytes } from "../../../lib/picture/held";
+
+/** The lines of pictures the reader writes before its answer. */
+let parts: PartLine[] = [];
 const asked: { kind: string; name: string; text: string }[] = [];
 let answer: unknown;
 let added = ["meno", "doodle"];
@@ -39,7 +46,7 @@ vi.mock("../../../lib/calc/workers", async (actual) => ({
   addedReaders: async () => new Set(added),
   readerClient: async (p: { id: string }) => {
     if (p.id !== "doodle") throw new Error("no other reader here");
-    return { version: "1", read: async (kind: string, name: string, text: string) => (asked.push({ kind, name, text }), JSON.parse(JSON.stringify(answer))) };
+    return { version: "1", read: async (kind: string, name: string, text: string, coming?: PicturesComing) => (parts.forEach((p) => coming!.part(p)), asked.push({ kind, name, text }), JSON.parse(JSON.stringify(answer))) };
   },
 }));
 
@@ -104,6 +111,7 @@ beforeEach(() => {
   asked.length = 0;
   added = ["meno", "doodle"];
   answer = { drawing: drawing() };
+  parts = [];
   install(manifest());
   registerKinds(MANIFESTS);
   for (const n of useNotices.getState().notices) useNotices.getState().dismiss(n.id);
@@ -162,6 +170,55 @@ describe("a file of a kind whose reader gives a drawing", () => {
       doc.redo();
       expect(st().model.atoms.length).toBe(5);
     }
+  });
+
+  it("has the pictures its reader hands over where the file has them, opened, dropped, or what a canvas starts with", async () => {
+    const png = pngBytes(3);
+    const picture = { id: 1, x: 12, y: -4, w: 3, h: 2, media: "image/png", bytes: png.length };
+    for (const how of ["opened", "dropped", "a canvas starts with it"] as const) {
+      const { doc, store, st } = editor();
+      answer = { drawing: drawing({ pictures: [picture, { ...picture, id: 2, turn: 0.25 }] }) };
+      parts = [...partLines(1, png), ...partLines(2, png)];
+      const drawn = await recordOf();
+      expect(notices(), how).toEqual([]);
+      if (how === "opened") putOpened(store, drawn, { x: 0, y: 0 }, true);
+      else if (how === "dropped") putPointed(store, drawn, { x: 0, y: 0 }, "add structure");
+      else openGiven(store, drawn);
+      const { model, pictures } = st();
+      expect(pictures.map((p) => [p.name, p.media, p.px, p.turn ?? 0]), how).toEqual([["one.doodle 1", "image/png", [1, 1], 0], ["one.doodle 2", "image/png", [1, 1], 0.25]]);
+      expect(pictureBytes(pictures[0].sha256)).toEqual(png);
+      // (as it lies to the first atom in the file, and as large)
+      expect([pictures[0].x - model.atoms[0].x, pictures[0].y - model.atoms[0].y, pictures[0].w, pictures[0].h].map((n) => Math.round(n * 1e6) / 1e6)).toEqual([12, -4, 3, 2]);
+      if (how === "a canvas starts with it") continue;
+      doc.undo();
+      expect(st().pictures).toEqual([]);
+    }
+  });
+
+  it("opens a file that holds pictures alone, and keeps room for a picture as for the rest", async () => {
+    const png = pngBytes(4);
+    answer = { drawing: drawing({ atoms: [], bonds: [], captions: [], arrows: [], shapes: [], relations: [], pictures: [{ id: 1, x: 0, y: 0, w: 6, h: 4, media: "image/png", bytes: png.length }] }) };
+    parts = partLines(1, png);
+    const drawn = await recordOf();
+    expect(drawnFoot(drawn, { x: 0, y: 0 }, ACS_1996)).toEqual({ x0: -3, y0: -2, x1: 3, y1: 2 });
+    const { store, st } = editor();
+    putOpened(store, drawn, { x: 0, y: 0 }, true);
+    putOpened(store, drawn, { x: 0, y: 0 }, true);
+    const [a, b] = st().pictures;
+    expect(Math.abs(a.x - b.x) >= a.w || Math.abs(a.y - b.y) >= a.h).toBe(true);
+  });
+
+  it("says how many pictures did not come as they were said, with what else is damaged, the rest opened", async () => {
+    const png = pngBytes(5);
+    const picture = { id: 1, x: 0, y: 0, w: 1, h: 1, media: "image/png", bytes: png.length };
+    answer = { drawing: drawing({ pictures: [picture, { ...picture, id: 2 }] }) };
+    parts = partLines(1, png);
+    expect((await recordOf()).pictures).toHaveLength(1);
+    expect(notices()).toEqual([{ title: "Part of the file left out", text: "Damaged in the file, and left out: 1 picture. The rest of one.doodle opened." }]);
+    parts = [];
+    const drawn = await recordOf();
+    expect([drawn.atoms.length, drawn.pictures]).toEqual([5, undefined]);
+    expect(notices().map((n) => n.text)).toContain("Damaged in the file, and left out: 2 pictures. The rest of one.doodle opened.");
   });
 
   it("opened onto a page with something on it, goes beside it, the view not fitted anew", async () => {

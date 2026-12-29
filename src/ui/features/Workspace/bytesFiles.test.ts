@@ -10,6 +10,7 @@ import { base64Of } from "../../../lib/io/base64";
 import { kindById, kindOf, MARK_REACH, registerKinds } from "../../../lib/io/kinds";
 import { MANIFESTS, setInstalled } from "../../../lib/plugins/known";
 import { drawingOfFile } from "./utils/drawingFiles";
+import { picturesComing } from "../../../lib/io/picturesGiven";
 import { readOne } from "./utils/readEach";
 
 /** The lines the worker is sent, as they are. */
@@ -44,6 +45,8 @@ const ascii = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 const joined = (...parts: Uint8Array[]) => Uint8Array.from(parts.flatMap((p) => [...p]));
 const file = (name: string, bytes: Uint8Array) => new File([bytes as BlobPart], name);
 const sent = () => lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+/** What every reader that gives a drawing is told Meno takes of pictures, as its question has it. */
+const TAKES = JSON.stringify(picturesComing().takes);
 const bytesIn = (l: Record<string, unknown>) => Uint8Array.from(atob(l.bytes as string), (c) => c.charCodeAt(0));
 
 beforeEach(() => {
@@ -61,7 +64,7 @@ describe("a kind that is bytes", () => {
     const read = await readOne(file("one.knot", held));
     expect(read).toMatchObject({ kind: "record", name: "one.knot", given: true });
     const [line] = sent();
-    expect(Object.keys(line).sort()).toEqual(["bytes", "id", "kind", "name", "op"]);
+    expect(Object.keys(line).sort()).toEqual(["bytes", "id", "kind", "name", "op", "takes"]);
     expect(line).toMatchObject({ op: "read", kind: "knot-file", name: "one.knot" });
     expect([...bytesIn(line)]).toEqual([...held]);
   });
@@ -102,7 +105,7 @@ describe("a kind that is not bytes", () => {
     expect((await kindOfFile("one.kta", "a  text\r\n", ascii("a  text\r\n")))?.id).toBe("knot-text-asked");
     const ids = sent().map((l) => l.id);
     expect(lines).toEqual([
-      `{"id":${ids[0]},"op":"read","kind":"knot-text","name":"one.knt","text":"KNOT TEXT\\n\u00e5 \\"b\\"\\n"}`,
+      `{"id":${ids[0]},"op":"read","kind":"knot-text","name":"one.knt","takes":${TAKES},"text":"KNOT TEXT\\n\u00e5 \\"b\\"\\n"}`,
       `{"id":${ids[1]},"op":"probe","kind":"knot-text-asked","name":"one.kta","head":"a text\\n"}`,
     ]);
   });
