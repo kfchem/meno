@@ -1,3 +1,4 @@
+import type { NearlyAt } from "../../utils/nearlyRead";
 import { gestureStep } from "../../../../../lib/doc/document";
 import { pointOfStyle } from "../../restyle";
 import { pdfRoom } from "../../../../../lib/pdf/layout";
@@ -73,6 +74,7 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
     setFigureChecked: (atoms: readonly number[], checked: boolean) =>
       doc.edit(checked ? "mark as checked" : "mark as not checked", (d) => ops.setFigureChecked(d, atoms, checked)),
     setLabelsChecked: (atoms: readonly number[]) => doc.edit("mark as checked", (d) => ops.setLabelsChecked(d, atoms)),
+    setNearlyChecked: (at: NearlyAt) => doc.edit("mark as checked", (d) => ops.setNearlyChecked(d, at)),
     setPdfFlash: (flash: EditorState["pdfFlash"]) => set({ pdfFlash: flash }),
     setPdfWords: (words: EditorState["pdfWords"]) => set({ pdfWords: words }),
     // (words selected let the drawing's selection go: one selection, what is copied)

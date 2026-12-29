@@ -3443,6 +3443,17 @@ in a band, a pill or a line of words under or over it (the maintainer,
     they were given (WORKFLOWS.md, *Bonds that changed in a calculation*);
     in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
     its frames are entries.
+  - A structure in 2D, words, an arrow or a shape read from a file as
+    something near what the file has: *From <file>: 2 half arrows as plain
+    arrows.*, with the warning sign, a line to each and the rest counted
+    past five (`utils/nearlyRead`; words, arrows and shapes:
+    `components/NearlyNotes2D`). What was read is kept on the thing itself,
+    with what the thing was then (`nearly`): so it is saved, copied and
+    undone with it, and is said only while every part it names is still as
+    it was read. Moved, resized, coloured or drawn in another style, a
+    thing is as it was. *Checked against the file*, in its menu, takes it
+    away, one step. A file of before has none, and needs no converting. No
+    picture, print or export draws it.
   - A structure in 2D read from a figure: its parts still unsure; in grey,
     where it came from, *From <file>, p. <page>* (PDF.md, *Read from a
     figure*).

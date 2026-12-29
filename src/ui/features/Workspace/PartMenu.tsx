@@ -366,6 +366,7 @@ export default function PartMenu({
   asChair,
   fischer,
   figure,
+  nearly,
   donorsSaid,
   labels,
   numbers,
@@ -876,6 +877,8 @@ export default function PartMenu({
   figure?: { from: string; run?: () => void };
   /** What the drawing says of how the donors of the centre of five or six under the menu stand, or that it does not (chem/shapesOfDrawing `shapeSaid`): a greyed line. */
   donorsSaid?: string;
+  /** What was right-clicked - a structure, words, an arrow, a shape - is drawn as something near what its file has (utils/nearlyRead): saying it was checked, its mark gone. */
+  nearly?: () => void;
   /** The structure right-clicked has labels marked to be checked (utils/labelMarks), `n` of them: saying they are; and `here`, the one right-clicked. */
   labels?: { n: number; run: () => void; here?: () => void };
   /** Atom numbers on the molecules in 3D right-clicked, or chosen or selected there, and on the structures or drawn atoms the menu is on: shown or hidden, in the words each says, and the kinds offered (utils/atomNumbersShown); unset, where there is none. */
@@ -1015,6 +1018,8 @@ export default function PartMenu({
   // (a record of a stack of drawings: its stack laid out as a grid, or stacked again)
   // (its labels an earlier Meno's file left in doubt said to have been checked: their marks go)
   const labelItems: Item[] = labels ? [{ name: labels.n === 1 ? "Label checked" : "Labels checked", keys: "", run: labels.run, divider: !figure }] : [];
+  // (what it is drawn near to, not as, said to have been checked: its mark goes)
+  const nearlyItem = (divider = false): Item[] => (nearly ? [{ name: "Checked against the file", keys: "", run: nearly, divider }] : []);
   const stackItem: Item[] = records ? [{ name: records.spread ? "Stack again" : "Lay out as a grid", keys: "", run: records.run, divider: true }] : [];
   // (atom maps between structures on the page: made from two or more selected; those its structure is in, shown or hidden, another taken, written in 3D)
   const mapsHeld = pageMap?.held;
@@ -1245,6 +1250,8 @@ export default function PartMenu({
     ...(onExpand ? [{ name: "Expand abbreviation", keys: "", run: onExpand }] : []),
     ...(asTyped ? [{ name: `As typed: ${asTyped.typed}`, keys: "", run: asTyped.run }] : []),
     ...(labels?.here ? [{ name: "Label checked", keys: "", run: labels.here }] : []),
+    // (its structure's: the mark right-clicked gives an atom's menu)
+    ...nearlyItem(),
     ...bracketsItem,
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...numberItems(!!stereo),
@@ -1278,6 +1285,7 @@ export default function PartMenu({
     ...colour,
     del("Delete bond", keys),
     ...[...pushFrom, ...linkFrom].map((i): Item => ({ ...i, icon: undefined })),
+    ...nearlyItem(),
     ...bracketsItem,
     ...(crossing ? [choiceItem(crossingChoice(crossing), { divider: true })] : []),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
@@ -1337,7 +1345,7 @@ export default function PartMenu({
     ...pageMapItems,
     ...donorsLine,
     ...(oneStructure && figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
-    ...(oneStructure ? labelItems : []),
+    ...(oneStructure ? [...labelItems, ...nearlyItem(!figure && !labels)] : []),
     ...(oneStructure ? stackItem : []),
   ];
 
@@ -1423,7 +1431,7 @@ export default function PartMenu({
             : []),
           // (its scheme's compounds numbered in reading order: where one is drawn by it)
           ...numberRow(arrow?.numberCompounds),
-          ...group([...lieOwn(), { name: "Arrow style…", keys: "", run: onArrowStyle }]),
+          ...group([...lieOwn(), { name: "Arrow style…", keys: "", run: onArrowStyle }, ...nearlyItem()]),
         ]
       : target.kind === "plus"
       ? [del("Delete plus"), ...lieOwn()]
@@ -1455,6 +1463,7 @@ export default function PartMenu({
           ...(asLabel ? [{ name: "Make atom label", keys: "", run: "run" in asLabel ? asLabel.run : () => {}, ...("why" in asLabel ? { disabled: true, tip: asLabel.why } : {}) }] : []),
           // (a name or a SMILES, drawn beside the words, which stay)
           ...(onDrawWords ? [{ name: "Draw as structure", keys: "", run: onDrawWords }] : []),
+          ...nearlyItem(),
           ]),
         ]
       : target.kind === "pdf"
@@ -1579,6 +1588,7 @@ export default function PartMenu({
           ...(shape.brackets ? [choiceItem(bracketFormChoice(shape.brackets)), ...(shape.brackets.corner ? [choiceItem(bracketWordChoice(shape.brackets.corner))] : [])] : []),
           { name: "Dashed line", keys: "", run: shape.onDash, checked: shape.dash, keep: true },
           ...(shape.onCorners ? [{ name: "Corners…", keys: "", run: shape.onCorners }] : []),
+          ...nearlyItem(),
           ...group(lieOwn()),
         ]
       : target.kind === "unit" && unit
@@ -1766,6 +1776,7 @@ export default function PartMenu({
           ...(onAddText && !wholeSel ? [{ name: "Add text", keys: "", run: onAddText }] : []),
           ...(figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
           ...labelItems,
+          ...nearlyItem(!figure && !labels),
           ...stackItem,
           ...magnifyItems,
           ...labelWeightItems({ divider: !magnify }),

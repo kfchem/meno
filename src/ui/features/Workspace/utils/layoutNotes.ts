@@ -16,6 +16,7 @@ import { coveredLine, type CoveredNote } from "./covered";
 import { figureNoteSays, figureNotesOf, type FigureNote } from "./figureNotes";
 import { doubtsOf, DOUBTS, LABEL, labelsSaid, type LabelDoubt } from "./labelMarks";
 import { H_KEPT, hKeptStands, ON_ANOTHER, ON_ANOTHER_SAID, UNWEDGED, UNWEDGED_SAID } from "./layoutMarks";
+import { nearlyOfStructures } from "./nearlyRead";
 import { readMarks } from "./readMarks";
 
 export { ON_ANOTHER, UNWEDGED } from "./layoutMarks";
@@ -75,10 +76,10 @@ export function layoutNoteLines(note: LayoutNote): string[] {
 /**
  * A structure's note, as its one mark at its top right says it (components/FigureNotes2D): its atoms, and what it says - that an edit
  * changed a configuration it states (`changes`, each change's words: utils/configurationNotes), that it was read from a figure (`figure`,
- * utils/figureNotes), that the layout could not draw it right (`layout`), that something covers it (`covered`, utils/covered) - any of
- * them together.
+ * utils/figureNotes), that the layout could not draw it right (`layout`), that something covers it (`covered`, utils/covered), what
+ * of its file it is drawn near to, not as (`nearly`, a line to each: utils/nearlyRead) - any of them together.
  */
-export type StructureNote = { atoms: ReadonlySet<number>; figure: FigureNote | null; layout: LayoutNote | null; changes: readonly string[]; covered?: CoveredNote };
+export type StructureNote = { atoms: ReadonlySet<number>; figure: FigureNote | null; layout: LayoutNote | null; changes: readonly string[]; covered?: CoveredNote; nearly?: readonly string[] };
 
 /** No changes of configuration said. */
 const NO_CHANGES: readonly string[] = [];
@@ -104,14 +105,18 @@ export function structureNotesOf(model: Model, changes: readonly StructureChange
     const k = Math.min(...c.atoms);
     out.set(k, { ...(out.get(k) ?? { atoms: c.atoms, figure: null, layout: null, changes: NO_CHANGES }), covered: c });
   }
+  for (const { atoms, lines } of nearlyOfStructures(model)) {
+    const k = Math.min(...atoms);
+    out.set(k, { ...(out.get(k) ?? { atoms, figure: null, layout: null, changes: NO_CHANGES }), nearly: lines });
+  }
   return [...out.values()];
 }
 
 /**
  * What a structure's note says in its mark's tip: the changes of configuration an edit made first, then what the layout left marked, then
- * what its figure says (`from`: the figure's file).
+ * what of its file it is drawn near to, then what its figure says (`from`: the figure's file).
  */
 export function structureNoteSays(note: StructureNote, from: string): { warnings: string[]; info: string[] } {
   const figure = note.figure ? figureNoteSays(note.figure, from) : { warnings: [], info: [] };
-  return { warnings: [...note.changes, ...(note.layout ? layoutNoteLines(note.layout) : []), ...figure.warnings], info: [...(note.covered ? [coveredLine(note.covered)] : []), ...figure.info] };
+  return { warnings: [...note.changes, ...(note.layout ? layoutNoteLines(note.layout) : []), ...(note.nearly ?? []), ...figure.warnings], info: [...(note.covered ? [coveredLine(note.covered)] : []), ...figure.info] };
 }

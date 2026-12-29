@@ -11,12 +11,13 @@ import { abbreviationOf, apartAtCounts, customAbbreviations, italicUnits, labelR
 import { anionCharge, chargeFigures, chargeWritten, elementHasCharge } from "./chargeWritten";
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
-import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
+import { ACS_LABEL_SET, automaticBaseline, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
 import { drawnOutFor, headsOf, wordsHead, wordsLines, type LaidArrow } from "./arrowBranches";
 import { wordsLine, type SchemeArrow } from "./reactionScheme";
 import { smilesWord } from "./smilesWords";
 import { letterStarts } from "../text/editing";
-import { tableSet, type CellSpan, type Rule, type WordsGrid } from "./tableWords";
+import { labelFont } from "./labelFonts";
+import { tablePlaces, tableSet, type CellSpan, type Rule, type WordsGrid } from "./tableWords";
 
 /** How far apart a caption's lines are, baseline to baseline, in ems: single spacing. */
 export const CAPTION_LINE = 1.25;
@@ -1036,6 +1037,22 @@ export function wordsSet(c: Words, sizes: { fontPx: number; pointPx?: number }, 
   const { grid } = c;
   const s = grid ? tableSet({ ...c, grid }, sizes, set, at) : captionSet(c.text, at?.x ?? c.x, at?.y ?? c.y, wordsFontPx(c, sizes), wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart);
   return c.font ? { ...s, items: s.items.map((t) => ({ ...t, family: c.font })) } : s;
+}
+
+/**
+ * Where words start, as `wordsSet` sets them: the left end of their first
+ * line's baseline - of a table, its first cell's.
+ */
+export function wordsStart(c: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet = ACS_LABEL_SET): { x: number; y: number } {
+  const size = wordsFontPx(c, sizes);
+  const own = wordsLabelSet(c, set);
+  const line = () => {
+    if (!c.grid) return captionPlaces(c.text, c.x, c.y, size, own, c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart).lines[0];
+    const { halfW, halfH } = wordsSet(c, sizes, set);
+    return tablePlaces({ ...c, grid: c.grid }, size, own, { x: c.x - halfW, y: c.y + halfH }).lines[0];
+  };
+  const { x0, y } = line();
+  return { x: x0, y: y - size * (own.baseline ?? automaticBaseline(labelFont(own.fontFamily).capHeight)) };
 }
 
 /**
