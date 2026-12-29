@@ -780,6 +780,7 @@ async function copiedAndPasted(page: Page): Promise<void> {
   await key("v", "paste");
   await until("the paste of what was looked at", () => has(`!!to.smiles`));
   held(`pasted into an element it stands as it was drawn (${(await stands("to")).toFixed(1)} times as high as wide)`, (await stands("to")) > 100);
+  await toldNoPaste(page, key);
   await leave("granted");
   await key("a", "selectAll");
   await page.evaluate(`(window.copies = "to", navigator.clipboard.writeText("before"))`);
@@ -791,6 +792,38 @@ async function copiedAndPasted(page: Page): Promise<void> {
   await page.evaluate(`Object.defineProperty(navigator.clipboard, "write", { value: () => Promise.reject(new DOMException("no press", "NotAllowedError")), configurable: true }), document.execCommand = () => false, 0`);
   held("where the browser lets nothing be put there copy() says false, and is not refused", (await page.evaluate<string>(`document.getElementById("from").copy().then(String, () => "refused")`)) === "false");
   await page.send("Browser.resetPermissions");
+}
+
+/** The Paste key where the browser tells of no paste and its clipboard is not to be read, in the element "to" being worked in: what the page's own last copy holds, at the first press; with none, nothing, then or later. */
+async function toldNoPaste(page: Page, key: (name: string, command?: string) => Promise<void>): Promise<void> {
+  const drawn = () => page.evaluate<string>(`document.getElementById("to").smiles`);
+  const press = async () => {
+    await key("v", "none");
+    await new Promise((go) => setTimeout(go, 800));
+    return drawn();
+  };
+  const emptied = async () => {
+    await key("a", "selectAll");
+    await key("Delete");
+    await until("the page of drawings empty", async () => !(await drawn()));
+  };
+  const was = await drawn();
+  await page.evaluate(`(window.untold = (e) => (e.preventDefault(), e.stopImmediatePropagation()), addEventListener("paste", window.untold, true))`);
+  await emptied();
+  const first = await press();
+  console.log(`told of no paste, a copy made on the page: ${JSON.stringify([first, await press()])}`);
+  held("where the browser tells of no paste, the first press of the key pastes the page's own last copy", first === was);
+  await emptied();
+  await page.evaluate(`(window.kept = window[Symbol.for("meno.copied")], delete window[Symbol.for("meno.copied")])`);
+  const none = [await press(), await press()];
+  await page.evaluate(`(window[Symbol.for("meno.copied")] = window.kept, 0)`);
+  const after = await press();
+  console.log(`told of no paste, no copy made on the page: ${JSON.stringify(none)}; once there is one: ${after}`);
+  held("with no copy made on the page nothing is pasted, and the next press after a copy pastes it", none.every((n) => !n) && after === was);
+  await page.evaluate(`removeEventListener("paste", window.untold, true)`);
+  await emptied();
+  await key("v", "paste");
+  await until("the paste told again", async () => (await drawn()) === was);
 }
 
 /** The first steps, shown once in a site to who works in an element, and what is kept of them: nothing where the site or the browser lets nothing be. */
