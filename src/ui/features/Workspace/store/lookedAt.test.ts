@@ -109,4 +109,28 @@ describe("a page looked at", () => {
     store.getState().setPdfPages("b".repeat(64), [[595, 842]]);
     expect(doc.getState().pdfs![0].pages).toEqual([[595, 842]]);
   });
+
+  it("has no call that changes what was given, one named as leaving it alone neither: each called with ids that are there", () => {
+    // (what brings the page something given, and what a reader learns)
+    const given = ["openModel", "openWorkspace", "learnMolecule3d", "joinReadings", "setPdfPages"];
+    const [a, b] = doc.getState().model.atoms.map((x) => x.id);
+    const words = doc.getState().captions![0].id;
+    const sent: unknown[][] = [[], [a], [1, 2, "N"], [a, 1, 0], [[a, b]], [new Set([a, b])], [words], [words, "other"], [90], [[90]], [90, [1, 0, 2]], [[90], "secondary"], [{ atom: a }, { atom: b }]];
+    putToUse(store, doc, "looked at");
+    const was = doc.getState();
+    const refused = new Set<string>();
+    for (const name of Object.keys(store.getState()).filter((k) => !given.includes(k)))
+      for (const args of sent) {
+        const call = (store.getState() as unknown as Record<string, unknown>)[name];
+        if (typeof call !== "function") continue;
+        try {
+          void Promise.resolve(call(...args)).catch(() => {});
+        } catch (e) {
+          // (an argument that is none of its own throws as it may; the document's own refusal is a call named that changes something)
+          if (/changes what this page was given/.test(String(e))) refused.add(name);
+        }
+      }
+    expect([...refused]).toEqual([]);
+    expect(givenKept(doc.getState(), was)).toBe(true);
+  });
 });

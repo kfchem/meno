@@ -27,7 +27,10 @@ export function gestureUnderWay(s: EditorState): boolean {
   );
 }
 
-/** The pointer the last box or lasso was begun with (Selection2D), said as it begins: it shows, and the store knows of it, once it has gone somewhere. */
+/**
+ * The pointer the last box or lasso was begun with (Selection2D), said as it begins: it shows, and the store knows of it, once it has gone
+ * somewhere. Or the last drag along a chip that goes through frames (useFramesChip). Each stays its own on a page looked at, where a drag else moves the view.
+ */
 export const boxBegun = { by: null as number | null };
 
 const NONE: EditorState["hovered"] = { atomId: null, bondId: null };

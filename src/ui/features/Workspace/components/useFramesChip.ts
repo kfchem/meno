@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEasedTo, useOpening, GROW_MS, SHOW_MS } from "../../../theme/opening";
 import { useEditorStoreIfAny } from "../store";
+import { boxBegun } from "../store/gesture";
 import { chipCopy, chipEnergies, chipSeen, isSingle, type ChipFacts } from "../utils/chipSaid";
 import { CHIP, CHIP_SHUT } from "../pageGl/chips";
 import { barTone, chipHeights, chipMeasures, chipPressed, chipRise, frameAtBars, frameAtSlider, liveChip, type ChipState, type LiveDrawn } from "../pageGl/liveChip";
@@ -225,6 +226,8 @@ export function useFramesChip({
     const first = at(e.page.x);
     if (first != null) onFrame(first);
     const id = (e.event as PointerEvent).pointerId;
+    // (its own on a page looked at too, where a drag else moves the view)
+    boxBegun.by = id;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return;
       const f = at(e.page.x + (ev.clientX - e.screen.x) / e.zoom);
