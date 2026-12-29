@@ -6,6 +6,7 @@ import { wordSpace } from "../../../../lib/chem/captions";
 import { labelSetOf, layoutMolecule, runsPlaces, runsWidth, type Atom as LAtom, type TextRun } from "../../../../lib/chem/layout2d";
 import { clickSpread, DRAW_BACK_MS, SPREAD_MS } from "../components/selectionShade";
 import { lettersOver, WRITE_MS, writeMoving, writingAt, writtenLetters } from "../utils/writtenLetters";
+import { LabelWords } from "../utils/labelWords";
 import { frameClock } from "../../../theme/motion";
 
 /** Runs set alike side by side as one. */
@@ -164,6 +165,44 @@ describe("a label's letters as they are written over its atom", () => {
     expect(shown("R2N+", { ...over, charge: 1 })).toBe("R^2N^+");
     expect(shown("R2NH", over)).toBe("R_2NH");
     expect(shown("R2N")).toBe("R_2N");
+  });
+
+  it("raises an R atom's number typed so, R^2N, and its caret has a place at every letter typed, the ^ of no width", () => {
+    const { items, places } = writtenLetters("R^2N", o.fontPx, set);
+    const runs = items[0].runs!;
+    expect(runs.map((r) => (r.sub ? "_" : r.sup ? "^" : "") + r.text).join("")).toBe("R^2N");
+    const along = runsPlaces(runs, o.fontPx, set);
+    const half = runsWidth([{ text: "R" }], o.fontPx, set) / 2;
+    expect(places.at.map((p) => p.x)).toEqual([along[0], along[1], along[1], along[2], along[3]].map((x) => expect.closeTo(x - half, 9)));
+    // (a charge typed so has them too)
+    for (const p of writtenLetters("SO4^2-", o.fontPx, set).places.at) expect(p.x).not.toBeNaN();
+    const words = new LabelWords("R");
+    words.edit({ from: 1, to: 1, insert: "\u00b2" });
+    words.edit({ from: 3, to: 3, insert: "N" });
+    expect(words.text).toBe("R^2N");
+  });
+
+  it("keeps a label as it was opened and closed: an R atom of two numbers, a label nobody reads with a group behind it", () => {
+    const { doc, st, x } = editor();
+    const closed = (chem: Parameters<typeof setAtomChemistry>[2], typed?: string) => {
+      doc.edit("set", (d) => setAtomChemistry(d, x, chem));
+      const was = st().model.atoms.find((a) => a.id === x)!;
+      st().beginLabelEdit(x);
+      const opened = st().labelEdit.value;
+      if (typed) st().setLabelEditValue(typed);
+      st().commitLabelEdit(typed ?? opened);
+      return { opened, was, is: st().model.atoms.find((a) => a.id === x)! };
+    };
+    const two = closed({ el: "R#", rgroups: [1, 2] });
+    expect(two.opened).toBe("R1,2");
+    expect(two.is).toEqual(two.was);
+    expect(closed({ el: "R#", rgroups: [1, 2] }, "R1,3").is).toMatchObject({ el: "R#", rgroups: [1, 3] });
+    const abbrev = { atoms: [{ x: 0, y: 0, el: "O" }, { x: 1, y: 0, el: "C" }], bonds: [{ a1: 0, a2: 1, order: 1 as const }], attach: [0] };
+    const kept = closed({ el: "Linker", abbrev });
+    expect(kept.was.abbrev).toBeDefined();
+    expect(kept.is).toEqual(kept.was);
+    // (another label typed over it is that label, with nothing of the group's)
+    expect(closed({ el: "Linker", abbrev }, "Linkers").is.abbrev).toBeUndefined();
   });
 
   it("has a caret's place before each letter and at the end, a space's width for each space at its ends", () => {

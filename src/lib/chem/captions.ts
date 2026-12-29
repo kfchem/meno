@@ -494,7 +494,8 @@ export function listItem(line: string): { level: number; mark: string; head: num
  * words as many spaces apart as were typed - each letter's place in the caption's text
  * (`src`), whether a typed line ends with it, and how far in from the
  * width's edge it begins (`indent`: a list's level, and under an item's
- * first line, its bullet).
+ * first line, its bullet; the spaces it was typed with before its first
+ * letter, `blanksBefore`).
  */
 type Laid = { text: string; src: number[]; ends: boolean; indent: number; cut?: Cut; hang?: number };
 
@@ -542,6 +543,17 @@ function spacesBetween(para: string, at: number, from: number, to: number): { te
   for (let k = from; k < to; k++) src.push(k);
   // (a tab among them as a space: set as one)
   return { text: para.slice(from - at, to - at).replace(/[^\S ]/g, " "), src };
+}
+
+/**
+ * How wide the spaces a typed line begins with are, before its first letter: as many word spaces as were typed, where the lines lie to the
+ * left - each begins as far in as it was typed. None where they are centred or lie to the right: there the letters are what is laid, the
+ * spaces hung before them. None of a list's item, whose tabs are its level.
+ */
+function blanksBefore(typed: string, fontSize: number, set: LabelSet, align: CaptionAlign | undefined): number {
+  if ((align !== "left" && align !== "justify") || listItem(typed)) return 0;
+  const n = typed.search(/\S/);
+  return n > 0 ? n * wordSpace(fontSize, set) : 0;
 }
 
 /** Where a word too wide for its line may be broken, as a chemical name is: after a hyphen, a comma or a closing bracket, or before an opening one. */
@@ -692,8 +704,8 @@ function lettersWide(w: { text: string; src: readonly number[] }, styles: readon
 }
 
 /** A caption's lines as they are laid: as typed - or, given a `width`, each typed line broken into lines no wider than it, or given `breaks`, where lines begin besides the typed ones - and each letter's style, by its place in the text. */
-function linesOf(text: string, fontSize: number, set: LabelSet, width: number | undefined, styles: readonly (WordsStyle | undefined)[], breaks?: readonly number[]): Laid[] {
-  if (breaks?.length && !(width != null && width > 0)) return linesBroken(text, fontSize, breaks);
+function linesOf(text: string, fontSize: number, set: LabelSet, width: number | undefined, styles: readonly (WordsStyle | undefined)[], breaks?: readonly number[], align?: CaptionAlign): Laid[] {
+  if (breaks?.length && !(width != null && width > 0)) return linesBroken(text, fontSize, set, breaks, align);
   const out: Laid[] = [];
   const runsOf = (t: string, src: readonly number[]) => captionRuns(t, src.map((i) => styles[i]));
   let at = 0;
@@ -707,6 +719,7 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
       const head = words[0];
       hang = runsWidth(runsOf(`${head.text} `, [...head.src, head.src[head.src.length - 1] + 1]), fontSize, set);
     }
+    const blanks = blanksBefore(typed, fontSize, set, align);
     const wraps = width != null && width > 0;
     let line: { text: string; src: number[] } | null = null;
     let first = true;
@@ -714,7 +727,7 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
     let tail: string | null = null;
     // (a list's level and hang no more than half the width: its lines in it, however deep the list)
     const inset = (isFirst: boolean) => {
-      const i = level + (isFirst ? 0 : hang);
+      const i = level + (isFirst ? blanks : hang);
       return wraps ? Math.min(i, width! / 2) : i;
     };
     const flush = (ends: boolean, after?: string) => {
@@ -806,18 +819,19 @@ function linesOf(text: string, fontSize: number, set: LabelSet, width: number | 
   return out;
 }
 
-/** A caption's typed lines, each broken where a line begins (`breaks`): what is on each, without the spaces at its ends. */
-function linesBroken(text: string, fontSize: number, breaks: readonly number[]): Laid[] {
+/** A caption's typed lines, each broken where a line begins (`breaks`): what is on each, without the spaces at its ends, and how far in it begins. */
+function linesBroken(text: string, fontSize: number, set: LabelSet, breaks: readonly number[], align?: CaptionAlign): Laid[] {
   const out: Laid[] = [];
   let at = 0;
   for (const typed of text.split("\n")) {
     const indent = (listItem(typed)?.level ?? 0) * LIST_INDENT * fontSize;
+    const blanks = blanksBefore(typed, fontSize, set, align);
     const starts = [0, ...breaks.map((b) => b - at).filter((b) => b > 0 && b < typed.length)];
     starts.forEach((from, k) => {
       const part = typed.slice(from, starts[k + 1]);
       const first = at + from + (part.length - part.trimStart().length);
       const said = part.trim();
-      out.push({ ...spacesSet(said, first), ends: k === starts.length - 1, indent });
+      out.push({ ...spacesSet(said, first), ends: k === starts.length - 1, indent: indent + (k ? 0 : blanks) });
     });
     at += typed.length + 1;
   }
@@ -833,10 +847,10 @@ const spacesSet = (said: string, first: number) => ({ text: said.replace(/[^\S ]
  * a number never parted from the unit after it but where the two are wider
  * than it; a word wider than it broken at its edge - after a hyphen, a
  * comma or a closing bracket, or before an opening one, where one fits; a
- * formula between its groups (breakIn).
+ * formula between its groups (breakIn). `align`: how they lie, where that is known.
  */
-export function captionLines(text: string, fontSize: number, set: LabelSet = ACS_LABEL_SET, width?: number, breaks?: readonly number[]): string[] {
-  return linesOf(text, fontSize, set, width, [], breaks).map((l) => l.text);
+export function captionLines(text: string, fontSize: number, set: LabelSet = ACS_LABEL_SET, width?: number, breaks?: readonly number[], align?: CaptionAlign): string[] {
+  return linesOf(text, fontSize, set, width, [], breaks, align).map((l) => l.text);
 }
 
 /** A caption set: its lines - or words - each a text the drawing draws as it draws a label, and how far its ink reaches either way of its middle; and a table's lines (./tableWords). */
@@ -900,7 +914,7 @@ function across(laid: readonly Laid[], x: number, box: number, fontSize: number,
   return laid.map((l) => {
     const words = [...l.text.matchAll(/\S+/g)];
     const w = wide(l);
-    // (a list's lines in from the width's edge - where they lie to the left)
+    // (a list's lines, and one typed with spaces before it, in from the width's edge - where they lie to the left)
     const inset = align === "left" || align === "justify" ? l.indent : 0;
     const lineStart = align === "left" || align === "justify" ? x - box / 2 + inset : align === "right" ? x + box / 2 - w : x - w / 2;
     let starts: number[];
@@ -975,7 +989,7 @@ function setWords(
   apart?: Apart,
 ): CaptionWords {
   const styles = stylesOf(text.length, marks);
-  const lines = linesOf(text, fontSize, set, width, styles, breaks);
+  const lines = linesOf(text, fontSize, set, width, styles, breaks, align);
   const { top, at: lineAt } = linesAt(y, lines.length, fontSize * lineEms, apart);
   const box = boxOf(lines, fontSize, set, width, styles);
   const xs = acrossApart(across(lines, x, box, fontSize, set, align, styles), apart);
@@ -1041,13 +1055,16 @@ export function wordsSet(c: Words, sizes: { fontPx: number; pointPx?: number }, 
 
 /**
  * Where words start, as `wordsSet` sets them: the left end of their first
- * line's baseline - of a table, its first cell's.
+ * line's baseline, any spaces it begins with before it - of a table, its first cell's.
  */
 export function wordsStart(c: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet = ACS_LABEL_SET): { x: number; y: number } {
   const size = wordsFontPx(c, sizes);
   const own = wordsLabelSet(c, set);
   const line = () => {
-    if (!c.grid) return captionPlaces(c.text, c.x, c.y, size, own, c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart).lines[0];
+    if (!c.grid) {
+      const { at, lines } = captionPlaces(c.text, c.x, c.y, size, own, c.width, c.align, c.marks, wordsLineEms(c), c.breaks, c.apart);
+      return { x0: at[0].x, y: lines[0].y };
+    }
     const { halfW, halfH } = wordsSet(c, sizes, set);
     return tablePlaces({ ...c, grid: c.grid }, size, own, { x: c.x - halfW, y: c.y + halfH }).lines[0];
   };
@@ -1057,15 +1074,16 @@ export function wordsStart(c: Words, sizes: { fontPx: number; pointPx?: number }
 
 /**
  * Words as they are kept once typed: without the spaces they hang at their
- * lines' ends - before a line's first letter, after its last (a list item's
- * tabs stay: its level) - nor blank lines before and after them, so that
+ * lines' ends - after a line's last letter, and before its first but where
+ * the lines lie to the left (`align`), which begin as far in as typed (a list
+ * item's tabs stay: its level) - nor blank lines before and after them, so that
  * what is kept is what was drawn; each letter kept with its own style.
  */
-export function keptWords(text: string, styles: readonly (WordsStyle | undefined)[]): { text: string; styles: (WordsStyle | undefined)[] } {
+export function keptWords(text: string, styles: readonly (WordsStyle | undefined)[], align?: CaptionAlign): { text: string; styles: (WordsStyle | undefined)[] } {
   const lines: { text: string; styles: (WordsStyle | undefined)[] }[] = [];
   let at = 0;
   for (const line of text.split("\n")) {
-    const from = line.length - line.replace(/^ +/, "").length;
+    const from = align === "left" || align === "justify" ? 0 : line.length - line.replace(/^ +/, "").length;
     // (an item with nothing after its bullet yet: still one)
     const to = Math.max(line.replace(/\s+$/, "").length, listItem(line)?.head ?? 0);
     lines.push({ text: line.slice(from, Math.max(from, to)), styles: styles.slice(at + from, at + Math.max(from, to)) });
@@ -1081,9 +1099,10 @@ export function keptWords(text: string, styles: readonly (WordsStyle | undefined
  * places a caret stands at, before each of its letters and at its end:
  * the line it falls on, as the lines are broken and laid, and how far
  * across; and each line's middle, and where it begins and ends across.
- * Spaces between words are set as typed, each its own place; those it
- * leaves off a line's ends - before its first letter and after its last,
- * and where a line is broken - hang there, a space apart, as many as were
+ * Spaces between words are set as typed, each its own place, and those
+ * before a line's first letter where the lines lie to the left; those it
+ * leaves off a line's ends - after its last letter, before its first where
+ * it is centred or to the right, and where a line is broken - hang there, a space apart, as many as were
  * typed; a list item's tabs, where its line begins. `cells`: a table's,
  * each with the room it has on the page (./tableWords `tablePlaces`).
  */
@@ -1103,7 +1122,7 @@ export function captionPlaces(
   apart?: Apart,
 ): CaptionPlaces {
   const styles = stylesOf(text.length, marks);
-  const laid = linesOf(text, fontSize, set, width, styles, breaks);
+  const laid = linesOf(text, fontSize, set, width, styles, breaks, align);
   const { at: lineAt } = linesAt(y, laid.length, fontSize * lineEms, apart);
   const box = boxOf(laid, fontSize, set, width, styles);
   const xsOf = acrossApart(across(laid, x, box, fontSize, set, align, styles), apart);
