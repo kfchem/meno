@@ -1158,6 +1158,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   atom is, so that its letters are read (LOOK.md, *Highlights*), and
   said, its number, and one row of choices that opens in place - each
   stereoisomer as a drawing, *Both* or *Every stereoisomer*, *Set aside*.
+  Opened past the canvas's edge, they are not cut off there unseen: the view
+  eases along by what the row lies past it, the zoom as it is, and stays.
   An answer lies on the question's own drawing (workflow/answerOn): its atoms
   where the row has them and as large as they are there, so that only what is
   asked about differs - which N has the H, which way a wedge points, a charge.
