@@ -23,7 +23,7 @@ import { pageLength } from "../utils/pageScale";
 import { viewToWriteIn } from "../utils/writingRoom";
 import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
 import { useEditorStore } from "../store";
-import { usePage } from "../../../page";
+import { heardAt, usePage } from "../../../page";
 import { setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
 
 type Pt = { x: number; y: number };
@@ -246,7 +246,7 @@ export function usePressAmong(o: {
     const { ed, field } = o;
     const toWorld = o.world.current;
     const hit = (e: MouseEvent) => {
-      if (e.target !== gl.domElement) return null;
+      if (heardAt(e) !== gl.domElement) return null;
       const q = toWorld(e.clientX, e.clientY);
       return o.among.current(q) ? q : null;
     };

@@ -1,4 +1,5 @@
 import type { EditorState } from "./types";
+import { heardAt } from "../../../../lib/page/heardAt";
 import type { HearsEvents } from "../../../../lib/page/host";
 
 /**
@@ -264,7 +265,7 @@ export function watchReleases(win: EventTarget, make: (init: ReleaseInit) => Eve
     if (made.has(e)) return;
     // (the same pointer down again, no other button held: the press before it came up unseen)
     if (held.has(e.pointerId) && (e.buttons & ~bitOf(e.button)) === 0) release(e.pointerId);
-    if (!held.has(e.pointerId)) held.set(e.pointerId, { on: e.target, captured: null, last: seen(e, e.button), lost: null });
+    if (!held.has(e.pointerId)) held.set(e.pointerId, { on: heardAt(ev), captured: null, last: seen(e, e.button), lost: null });
   };
   const onSeen = (ev: Event) => {
     const e = ev as PointerSeen;
@@ -288,7 +289,7 @@ export function watchReleases(win: EventTarget, make: (init: ReleaseInit) => Eve
     if (!h) return;
     // (the capture gone over to another element: the press goes on)
     stillHeld(h);
-    h.captured = ev.target;
+    h.captured = heardAt(ev);
   };
   const onCaptureLost = (ev: Event) => {
     const e = ev as PointerSeen;
@@ -296,7 +297,7 @@ export function watchReleases(win: EventTarget, make: (init: ReleaseInit) => Eve
     if (!h || made.has(e)) return;
     const by = h.captured;
     h.captured = null;
-    if (e.pointerType === "touch" || by == null || e.target !== by || !onPage(by)) return;
+    if (e.pointerType === "touch" || by == null || heardAt(ev) !== by || !onPage(by)) return;
     // (ended once this turn is over, unless another element takes the capture in it - as it is
     // taken from one element by another - or the pointer is seen with the button still held first)
     const id = e.pointerId;

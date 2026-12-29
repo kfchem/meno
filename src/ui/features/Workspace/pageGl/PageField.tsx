@@ -136,7 +136,7 @@ export default function PageField({
     },
   };
 
-  const parts = fieldParts({ key: fieldKey, x, y, value, start: sel[0], end: sel[1], ...(composing ? { composing } : {}), sizePx, weight, caret: document.activeElement === input.current || !input.current ? caret : 0 });
+  const parts = fieldParts({ key: fieldKey, x, y, value, start: sel[0], end: sel[1], ...(composing ? { composing } : {}), sizePx, weight, caret: !input.current || hasKeys(input.current) ? caret : 0 });
   // (the real field, unseen, at the caret: an input method's candidates open beside the words)
   const screenPx = pagePx(sizePx) * zoom;
   const style: CSSProperties = {

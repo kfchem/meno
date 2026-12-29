@@ -292,6 +292,13 @@ Nothing in the app makes such a host; an element that edits does
   `store/pressStep.ts`).
 - **The pointer stays on the window**: its press, moves and release, and the
   click or the menu that come of them. A drag that leaves the element must end.
+  The window is told of each as one on the element, so what it was on is
+  `heardAt(e)` (`src/lib/page/heardAt.ts`), never `e.target`: the two are the
+  same in the app, and there alone. What has the keys is asked of the host
+  (`active()`, `hasKeys`) and what lies at a point of `topmostAt`, never of the
+  document. `src/web/workspace/heardInside.test.ts` reads all an element's page
+  runs on for a listener on the window that asks the plain way, and names the
+  few that may.
 - **The app's own stay on the window** too: the tabs, the top bar's menus, the
   settings, the window given to a talk's notes, the save and open keys.
 - **Whether a key is typed into something** is asked of `typesInto`

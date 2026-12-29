@@ -58,6 +58,11 @@ describe("a part coming into view or going out of it", () => {
     };
     expect(focused(true)).toBe(true);
     expect(focused(false)).toBe(false);
+    // (in an element of a site's page, to the page itself: the keys are not let go to the site)
+    const had: string[] = [];
+    const itself = { focus: () => void had.push("the page itself") };
+    giveUpKeys({ activeElement: { closest: (selector: string) => (selector === "[data-leaving]" ? {} : selector === "[data-page-itself]" ? itself : null), blur: () => void had.push("nothing") } });
+    expect(had).toEqual(["the page itself"]);
     expect(() => giveUpKeys({ activeElement: null })).not.toThrow();
   });
 

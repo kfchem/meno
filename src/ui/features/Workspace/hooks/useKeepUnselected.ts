@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { isTextTarget } from "../../../../lib/doc/shortcuts";
+import { useHost } from "../../../../lib/page/host";
 
 /** What of the page's text selection is read: where it begins and ends, whether it holds anything, and its words. */
 type SelectionLike = { isCollapsed: boolean; anchorNode: unknown; focusNode: unknown; toString?: () => string };
@@ -51,12 +52,13 @@ export function selectionReaches(
  * and on the canvas those flagged `COPYABLE`.
  */
 export function useKeepUnselected(ref: RefObject<HTMLElement | null>): void {
+  const host = useHost();
   useEffect(() => {
     const onChange = () => {
       const selection = document.getSelection();
-      if (selectionReaches(selection, ref.current, isTextTarget(document.activeElement))) selection?.removeAllRanges();
+      if (selectionReaches(selection, ref.current, isTextTarget(host.active()))) selection?.removeAllRanges();
     };
     document.addEventListener("selectionchange", onChange);
     return () => document.removeEventListener("selectionchange", onChange);
-  }, [ref]);
+  }, [ref, host]);
 }

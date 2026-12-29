@@ -9,9 +9,10 @@ function importsOf(path: string): { runs: string[]; types: string[] } {
 }
 
 describe("a press let go outside the window, watched for before any other listener but whose a touch is and which button a press is", () => {
-  it("by the module main.tsx imports third, which imports only the watch, whose own imports are of types alone", () => {
+  it("by the module main.tsx imports third, which imports only the watch, which itself imports only what tells the node an event began on, and that nothing", () => {
     expect(importsOf("./main.tsx").runs.slice(0, 3)).toEqual(["./touchesFirst", "./ctrlPressFirst", "./releasesFirst"]);
     expect(importsOf("./releasesFirst.ts").runs).toEqual(["./ui/features/Workspace/store/gesture"]);
-    expect(importsOf("./ui/features/Workspace/store/gesture.ts").runs).toEqual([]);
+    expect(importsOf("./ui/features/Workspace/store/gesture.ts").runs).toEqual(["../../../../lib/page/heardAt"]);
+    expect(importsOf("./lib/page/heardAt.ts").runs).toEqual([]);
   });
 });
