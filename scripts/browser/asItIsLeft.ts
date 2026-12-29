@@ -4,6 +4,7 @@
  * one press does one thing, though the pointer came with it. The molecule is all grey: a mark, or a light round it, is the only colour there.
  */
 import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
+import { LONG_PRESSES } from "../../src/ui/features/Workspace/constants";
 import type { Page } from "../figure/still/browser";
 import { inkIn, type Box, type Ink } from "./ink";
 import { until } from "./served";
@@ -115,9 +116,24 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await rest(500);
 
   // One press, one thing: come with the pointer, and dragged at once
+  // (what is pressed and dragged at once can come to the page of a slow machine as a press held first, a long press, which does another
+  //  thing: the page says how long it was, by the events' own times, and such a press is no answer, but made again)
+  await page.evaluate(`(() => {
+    window.pressHeard = [];
+    for (const type of ["pointerdown", "pointermove"]) addEventListener(type, (e) => e.buttons && pressHeard.push([type, e.timeStamp]), true);
+  })()`);
+  const heldFor = () => page.evaluate<number>(`((down, move) => (down && move ? move[1] - down[1] : 0))(pressHeard.find(([type]) => type === "pointerdown"), pressHeard.find(([type]) => type === "pointermove"))`);
   const pressed = async (id: string, press: (from: { x: number; y: number }, by: number) => Promise<unknown>, dy?: number) => {
-    const before = await ofMolecule(id);
-    await press(await middle(id, dy), 60);
+    let before = await ofMolecule(id);
+    for (let tries = 1; ; tries++) {
+      await page.evaluate("pressHeard.length = 0");
+      await press(await middle(id, dy), 60);
+      const ms = await heldFor();
+      if (ms < LONG_PRESSES.normal - 40) break;
+      if (tries === 5) throw new Error(`five presses on "${id}" came to the page held, the last for ${ms.toFixed(0)} ms: none was dragged at once`);
+      await rest(1500);
+      before = await ofMolecule(id);
+    }
     await rest(60);
     const then = await ofMolecule(id);
     await rest(1500);
