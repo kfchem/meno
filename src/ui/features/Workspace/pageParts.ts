@@ -83,6 +83,12 @@ export const usePartsGiven = (): PartsGiven => useContext(PagePartsGiven);
 export const PageUseGiven = createContext<PageUse>("edited");
 export const usePageUse = (): PageUse => useContext(PageUseGiven);
 
+/** What the page lies on: "white", its paper, as ever; "transparent", nothing: what stands for the paper is cut out of it, and all else is as on white. Said once, by Workspace's `ground`. */
+export type PageGround = "white" | "transparent";
+export const PageGroundGiven = createContext<PageGround>("white");
+/** Whether the page drawn in has no paper. */
+export const useNoPaper = (): boolean => useContext(PageGroundGiven) === "transparent";
+
 /** Whether an entry is offered on the page drawn in. */
 export function useOffered(): (entry: OfPart) => boolean {
   const given = usePartsGiven();

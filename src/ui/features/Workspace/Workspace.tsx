@@ -73,7 +73,8 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { useSaveKey } from "./saveKey";
 import { lookedAt } from "./store/lookedAt";
-import { PagePartsGiven, PageUseGiven, partsHere, usePageUse, usePartsGiven, type PageParts, type PageUse } from "./pageParts";
+import NoPaper from "./components/NoPaper";
+import { PageGroundGiven, PagePartsGiven, PageUseGiven, partsHere, useNoPaper, usePageUse, usePartsGiven, type PageGround, type PageParts, type PageUse } from "./pageParts";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
@@ -428,10 +429,13 @@ function WorkspaceContent({
   fadeIn,
   wholeDrawn,
   seenBeside,
+  inPlace,
 }: {
   /** Told once each time it comes in front, its first whole frame drawn (components/wholeFrame). */
   wholeDrawn?: () => void;
   seenBeside?: boolean;
+  /** Whether a workspace's file opened on it takes the place of all there is, one step to undo: a page with no tabs (web/workspace/editor). */
+  inPlace?: boolean;
   active: boolean;
   tabId: string;
   initialPayload?: string;
@@ -458,8 +462,11 @@ function WorkspaceContent({
   /** Whether it fades into view: made again after it failed (CanvasBoundary). */
   fadeIn?: boolean;
 }) {
+  const noPaper = useNoPaper();
   const host = useHost();
   const given = usePartsGiven();
+  // (on a page looked at a drop is the site's: what was given stays)
+  const takesDrops = usePageUse() === "edited" && given.has("files");
   // (what a tab's own workspace takes of what is opened while it is in front, where the page has the part it is of: ./pageParts)
   const [takesTexts, takesPdfs, takesPictures, takesFiles] = (["texts", "pdfs", "pictures", "files"] as const).map((part) => ownTab && given.has(part));
   const givesTalk = ownTab && given.has("slides");
@@ -493,7 +500,7 @@ function WorkspaceContent({
     pasteTarget,
     pointed,
     viewMiddle,
-  } = useStructureEvents(initialPayload, initialFilename, officeId == null, initialKind, initialPath);
+  } = useStructureEvents(initialPayload, initialFilename, officeId == null, initialKind, initialPath, inPlace);
   pdfTarget.current = pasteTarget;
   // (the middle of the view, as it is when it is asked for)
   const viewMiddleNow = useRef(viewMiddle);
@@ -2341,7 +2348,7 @@ function WorkspaceContent({
   const [startZoom] = useState(() => startingZoom(style));
   // Drops on the drawing: files, and objects and pictures out of Office (lib/drop)
   const dropRef = useRef<HTMLDivElement>(null);
-  useDropZone(dropRef, dropZone, given.has("files"));
+  useDropZone(dropRef, dropZone, takesDrops);
   // (no text of the page's selected on it or over it: Meno's own selection is what selects here)
   useKeepUnselected(dropRef);
   // Render: a picture or a film of molecules in 3D, asked in a card over the canvas (docs/RENDER.md)
@@ -2547,7 +2554,7 @@ function WorkspaceContent({
       {/* an empty page: one quiet line in the middle of what is seen - not while anything is on its way to it, a card
           says what could not be read, Quick Add or a menu is open, something is dragged over, a talk is given, or something is in hand
           (docs/WORKSPACE.md, *An empty page*) */}
-      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} drops={given.has("files")} />
+      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} drops={takesDrops} />
       {/* a file dropped being read: a quiet mark where it was dropped - come after a moment, so that a quick one shows
           none - until what it brings is placed, or the card saying why not takes its place */}
       <AnimatePresence>
@@ -4224,7 +4231,7 @@ function WorkspaceContent({
         gl={gl}
         onCreated={onCreated}
       >
-        <color attach="background" args={["#ffffff"]} />
+        {noPaper ? <NoPaper /> : <color attach="background" args={["#ffffff"]} />}
         {/* Before every part with a step of its own in a frame: one that fails there fails alone */}
         <FramesAlone />
         {/* What WebGL draws on the page takes the pointer before anything else on the canvas, as the page's HTML did (pageGl/PageHits) */}
@@ -4453,6 +4460,7 @@ function TabFiles({
   const files = useFileActions(nameTab, tabId);
   const { save, saveAs } = files;
   const given = usePartsGiven();
+  const edited = usePageUse() === "edited";
   const saves = ownTab && given.has("files");
   const conversations = usePart("conversations");
   const joins = ownTab && given.has("conversations") ? conversations : null;
@@ -4468,8 +4476,8 @@ function TabFiles({
   }, [joins, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
   useEffect(() => (saves ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [saves, tabId, store]);
-  // (where the page saves no files the save key is not its own)
-  useSaveKey(active && given.has("files"), files);
+  // (where the page saves no files, or is looked at, the save key is not its own)
+  useSaveKey(active && edited && given.has("files"), files);
   return <>{children(files)}</>;
 }
 
@@ -4517,8 +4525,10 @@ export default function Workspace({
   nameTab,
   parts = "all",
   use = "edited",
+  ground = "white",
   wholeDrawn,
   seenBeside,
+  inPlace,
 }: {
   tabId: string;
   initialPayload?: string;
@@ -4543,6 +4553,10 @@ export default function Workspace({
   wholeDrawn?: () => void;
   /** Whether it is seen while it is not in front, beside the one that is: a site's page shows several (web/workspace/editor). */
   seenBeside?: boolean;
+  /** Whether a workspace's file opened on it takes the place of all there is, one step to undo: a page with no tabs (web/workspace/editor). */
+  inPlace?: boolean;
+  /** What the page lies on: its paper, or nothing (pageParts `PageGround`). */
+  ground?: PageGround;
 }) {
   const ownTab = document != null;
   const given = useMemo(() => partsHere(parts), [parts]);
@@ -4560,6 +4574,7 @@ export default function Workspace({
   }, [talking]);
   return (
     <PagePartsGiven.Provider value={given}>
+    <PageGroundGiven.Provider value={ground}>
     <PageUseGiven.Provider value={use}>
     <EditorProvider tabId={tabId} document={document}>
       <div className="w-full h-full flex">
@@ -4588,6 +4603,7 @@ export default function Workspace({
                   fadeIn={reloaded}
                   wholeDrawn={wholeDrawn}
                   seenBeside={seenBeside}
+                  inPlace={inPlace}
                 />
               )}
             </CanvasBoundary>
@@ -4633,6 +4649,7 @@ export default function Workspace({
       </div>
     </EditorProvider>
     </PageUseGiven.Provider>
+    </PageGroundGiven.Provider>
     </PagePartsGiven.Provider>
   );
 }

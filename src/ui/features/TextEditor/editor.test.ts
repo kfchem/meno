@@ -117,3 +117,18 @@ describe("Escape in a text in the column", () => {
     expect(ed.letSelectionGo()).toBe(false);
   });
 });
+
+it("read alone, a text is selected and copied in, and stays as it was whatever is typed, deleted or composed", () => {
+  const ed = viewed("one two");
+  const told = vi.fn();
+  ed.onEdited = told;
+  ed.asRead = true;
+  ed.command({ kind: "selectAll" }, true);
+  ed.replaceSelection("typed");
+  ed.command({ kind: "delete", unit: "letter", dir: -1 }, true);
+  ed.setComposing({ from: 0, to: 0, text: "x", sel: [1, 1] });
+  expect([ed.text, ed.selectedText(), ed.composing, told.mock.calls.length]).toEqual(["one two", "one two", null, 0]);
+  ed.asRead = false;
+  ed.replaceSelection("typed");
+  expect([ed.text, told.mock.calls]).toEqual(["typed", [["typed"]]]);
+});

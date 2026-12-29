@@ -30,6 +30,11 @@ export async function screensSwapped(): Promise<Presented | null> {
   return platform().window.swapScreens?.().catch(() => null) ?? null;
 }
 
+/** `heard` told when the full screen of a talk is left by a way of the shell's own - a browser's Escape, which reaches no page -, until what it gives is called. */
+export function fullScreenLeft(heard: () => void): () => void {
+  return platform().window.onFullScreenLeft?.(heard) ?? (() => undefined);
+}
+
 /**
  * The window full screen for a talk, or back as it was: `on`, made full
  * screen where it was not. With two screens, the talk is on the audience's,

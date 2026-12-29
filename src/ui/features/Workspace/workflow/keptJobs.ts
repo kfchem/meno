@@ -20,7 +20,7 @@
 import { keptAsSaid, type Unsaved } from "../utils/savedSaid";
 import { clearSavedFolders, fileNow, jobFilesWhere, jobKept, logWrittenBack, openedKept, stageJobFile, unstageJobFiles, writeJobBack, type AskedJobFile, type ClearedSaved, type FoundJobFile, type JobFolderFiles, type NamedJobFile, type WrittenBack } from "../../../../lib/jobs";
 import type { Appended } from "../../../../lib/io/writeDocument";
-import { ENTRY_BYTES, JOB_FILE_MEDIA, MOST_FILE, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type MenoFile } from "../../../../lib/doc/menoFile";
+import { ENTRY_BYTES, JOB_FILE_MEDIA, MOST_FILE, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type MenoFile, withFilesAdded } from "../../../../lib/doc/menoFile";
 import { kindInfo } from "./kinds";
 import { keptName } from "./saved";
 import type { KeptJob, KeptJobEntry, LeftJobEntry, StepRan, WorkflowStep } from "../store/types";
@@ -266,6 +266,17 @@ export async function sendPieces(of: { staged: string | null; pending: readonly 
     void unstageJobFiles(of.staged).catch(() => undefined);
     throw e;
   }
+}
+
+/** `bytes`, a workspace's file, with every file `of` it that the page holds put into it here: for a shell that adds none as it writes it (lib/platform `takesWhole`). One at a time read, as they are sent elsewhere. */
+export async function piecesPutIn(bytes: Uint8Array, of: readonly { pending: readonly Piece[]; appended: readonly Appended[] }[]): Promise<Uint8Array> {
+  const held = new Map<string, Uint8Array>();
+  for (const p of of.flatMap((o) => o.pending)) {
+    const its = await p.read();
+    if (!its) throw new Error(`${p.name} could not be kept: it is no longer held`);
+    held.set(p.sha256, its);
+  }
+  return held.size ? withFilesAdded(bytes, of.flatMap((o) => o.appended), (sha256) => held.get(sha256)) : bytes;
 }
 
 /** A step's jobs, of its run and the runs it keeps, each once. */

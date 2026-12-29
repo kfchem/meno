@@ -37,6 +37,8 @@ export interface FieldHost {
   readonly text: string;
   composing: Composing | null;
   focused: boolean;
+  /** Its words are read and copied alone. */
+  asRead?: boolean;
   stirred: number;
   onChange(): void;
   command(c: Command, mac: boolean): void;
