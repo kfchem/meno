@@ -7,7 +7,8 @@ import { nearlyKept } from "../../../../lib/doc/nearly";
 import { keptBondRead, keptCentreRead } from "../configuration/kept";
 import { crossingsHeld } from "../chem/crossings";
 import { groupsSettled } from "../chem/groupsSince";
-import { ATOM_NUMBER_KINDS, isNumberKind, numberTextOff, type AtomNumberKind } from "./atomNumbers";
+import { ATOM_NUMBER_KINDS, isNumberKind, type AtomNumberKind } from "./atomNumbers";
+import { flatClipItems, hasFlow, recordText } from "./copyRecord";
 import { readBiopolymer, readChainsDrawn, type Biopolymer, type ChainsDrawn } from "../../../../lib/chem/biopolymer";
 import { recordsIn, withEach, withFramesLeft } from "../../../../lib/chem/entryRecords";
 import { propertiesIn } from "../../../../lib/entry";
@@ -16,8 +17,7 @@ import { MARK_REACH } from "../document";
 import { refPageOf, relationsWithin } from "./relations";
 import { freeOrbitals, isFree, relationAtoms, relationRead } from "../../../../lib/chem/relation";
 import { freeOrbitalBox } from "./orbitals";
-import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
-import { currentForm, electronsSaid, inCurrentForm, pairsSaid, RECORD } from "../../../../lib/fileForms";
+import { electronsSaid, inCurrentForm, pairsSaid, RECORD } from "../../../../lib/fileForms";
 import { arrangementsSettled } from "./arrangementsSettled";
 import { valuesReadAnew } from "./valuesReadAnew";
 import { handsSettled } from "./handsSettled";
@@ -27,13 +27,11 @@ import { energiesFrom } from "./lowest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PICTURE_MEDIA, type PictureMedia } from "../../../../lib/picture/image";
 import { isMatte } from "../../../../lib/picture/matte";
-import { withRingStars, writeMolfile, writeMolfile3d } from "../../../../lib/chem/molWriter";
+import { withRingStars, writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { ARROW_KINDS, ARROW_LONGER, ARROW_SETTINGS, branchable, WEIGHT_SHARE, type ArrowBranch, type ArrowCorner, type ArrowLook } from "../../../../lib/chem/reactionArrow";
 import { acceptValue, fieldOf, isTypefaceName } from "../../../../lib/chem/styleFields";
 import { fragmentOf, partOf } from "../chem/cleanUp";
-import { forFlatReaders } from "../chem/drawing";
-import { notOneReaction, reactionFileText } from "../chem/reactionFile";
 import { standsRead } from "./wordsStand";
 import { marksOf, stylesOf, WORDS_SIZE_READ, WORDS_SPACING_RANGE, wordsStart, type WordsMark } from "../../../../lib/chem/captions";
 import { gridRead } from "../../../../lib/chem/tableWords";
@@ -70,7 +68,6 @@ import { typedAsNumber } from "./numberLook";
 import { namedBy, tiedAmong } from "./tiedCaptions";
 import { aroundRenumbered } from "./bracketsRound";
 import { mapNumbersWritten } from "./mapNumbersWritten";
-import { withoutMapsLeft } from "./mapsCopied";
 import { readMap, readStructureMaps } from "../chem/structureMaps";
 import { mapAtoms } from "../chem/atomMap";
 import { mapsOfOwnArrows } from "../chem/mapsOpened";
@@ -79,6 +76,8 @@ import { withWholeUnits } from "../chem/repeatUnits";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { flatKeptRead } from "./flatMemory";
 import type { NumberLeft } from "./mentions";
+
+export { hasFlow, holdsAnything, recordText } from "./copyRecord";
 
 type Pt = { x: number; y: number };
 
@@ -206,102 +205,48 @@ export function drawsPicture(p: Pick<Drawn, "atoms" | "molecules3d" | "captions"
 }
 
 /**
- * The form Meno's own record of a copy is written in (docs/FILE-IO.md, *Meno's own record*): 2 since its electron-pushing arrows are
- * relations. One written in an earlier form - by an earlier build, in a picture or an Office document - is brought to it as it is
- * read (lib/fileForms).
- */
-const VERSION = currentForm(RECORD);
-
-/**
  * What a copy puts on the clipboard: Meno's own record, which loses
  * nothing - labels, wedges' ends, a drawing in perspective, a reaction's
  * arrow and "+" signs - and a MOL file for other chemistry programs, as a
  * saved file has it; for a reaction, an RXN file too.
  */
 export function clipItems(part: Drawn): ClipItem[] {
+  const ms = part.molecules3d ?? [];
+  if (part.atoms.length || !ms.length) return flatClipItems(part);
   // molecules in 3D alone: a molfile in 3D, as they are seen
-  if (!part.atoms.length) {
-    const ms = part.molecules3d ?? [];
-    // (an arrow, words, a workflow's parts, pictures, PDFs, texts' sheets or slides, alone: Meno's record, which no other program reads)
-    if (!ms.length) return holdsAnything(part) ? [{ flavor: "meno", text: recordText(part) }] : [];
-    const placed = ms.length > 1;
-    // (a skeleton - its hydrogens not there - written as one: its atoms' valences set, so that no reader adds any)
-    // (each with the bonds the frame it shows has, and each ring bound to a metal through all its atoms as a file holds one - lib/chem/molWriter)
-    // (in each one's own order, each mapped atom's number in the frame it shows in the mapping column: utils/mapNumbersWritten)
-    // (superposed structures on each other, however large they are shown)
-    const written = writtenTogether(ms).map((m) => {
-      const seen = mapNumbersWritten(asSeen(m, m.turn, m.frame, placed), m, m.frame);
-      const atoms = isSkeleton(m) ? seen.map((a) => ({ ...a, noImplicitH: true })) : seen;
-      return withRingStars(atoms, bondsAt(m, m.frame), m.centres ?? []);
-    });
-    const offsets = written.map((_, i) => written.slice(0, i).reduce((n, w) => n + w.atoms.length, 0));
-    return [
-      { flavor: "meno", text: recordText(part) },
-      {
-        flavor: "mol",
-        text: writeMolfile3d(
-          written.flatMap((w) => w.atoms),
-          written.flatMap((w, i) => w.bonds.map((b) => ({ ...b, a1: b.a1 + offsets[i], a2: b.a2 + offsets[i], ...(b.endpoints ? { endpoints: b.endpoints.map((e) => e + offsets[i]) } : {}) }))),
-          { title: ms.length === 1 ? ms[0].name?.replace(/\.[^.]*$/, "") : undefined },
-        ),
-      },
-    ];
-  }
+  const placed = ms.length > 1;
+  // (a skeleton - its hydrogens not there - written as one: its atoms' valences set, so that no reader adds any)
+  // (each with the bonds the frame it shows has, and each ring bound to a metal through all its atoms as a file holds one - lib/chem/molWriter)
+  // (in each one's own order, each mapped atom's number in the frame it shows in the mapping column: utils/mapNumbersWritten)
+  // (superposed structures on each other, however large they are shown)
+  const written = writtenTogether(ms).map((m) => {
+    const seen = mapNumbersWritten(asSeen(m, m.turn, m.frame, placed), m, m.frame);
+    const atoms = isSkeleton(m) ? seen.map((a) => ({ ...a, noImplicitH: true })) : seen;
+    return withRingStars(atoms, bondsAt(m, m.frame), m.centres ?? []);
+  });
+  const offsets = written.map((_, i) => written.slice(0, i).reduce((n, w) => n + w.atoms.length, 0));
   return [
     { flavor: "meno", text: recordText(part) },
-    // (its arrows between atoms written as data on their two atoms: lib/chem/linkSgroups)
-    { flavor: "mol", text: writeMolfile(forFlatReaders(withLinkGroups(part, part.relations))) },
-    ...(notOneReaction(part) ? [] : [{ flavor: "rxn" as const, text: reactionFileText(part) }]),
+    {
+      flavor: "mol",
+      text: writeMolfile3d(
+        written.flatMap((w) => w.atoms),
+        written.flatMap((w, i) => w.bonds.map((b) => ({ ...b, a1: b.a1 + offsets[i], a2: b.a2 + offsets[i], ...(b.endpoints ? { endpoints: b.endpoints.map((e) => e + offsets[i]) } : {}) }))),
+        { title: ms.length === 1 ? ms[0].name?.replace(/\.[^.]*$/, "") : undefined },
+      ),
+    },
   ];
 }
 
-/**
- * Meno's own record of a structure, as text: what a picture of it carries
- * too. A reaction's arrows and pluses go with it, where it has them; a
- * reader that knows nothing of them reads the structures.
- */
-export function recordText(given: Drawn): string {
-  // (nothing of an atom map that did not go whole with it: utils/mapsCopied)
-  const part = withoutMapsLeft(given);
-  return JSON.stringify({
-    format: RECORD,
-    version: VERSION,
-    ...(part.bondPt ? { bondPt: part.bondPt } : {}),
-    ...(part.labelPt ? { labelPt: part.labelPt } : {}),
-    // (each atom's number as shown, not: it is written again from the kind it shows - utils/drawnNumbers)
-    atoms: part.atoms.map(numberTextOff),
-    bonds: part.bonds,
-    ...(part.relations?.length ? { relations: part.relations } : {}),
-    ...(part.ringFills && Object.keys(part.ringFills).length ? { ringFills: part.ringFills } : {}),
-    ...(part.aromaticRings && Object.keys(part.aromaticRings).length ? { aromaticRings: part.aromaticRings } : {}),
-    ...(part.arrows?.length ? { arrows: part.arrows } : {}),
-    ...(part.pluses?.length ? { pluses: part.pluses } : {}),
-    ...(part.captions?.length ? { captions: part.captions, ...(part.numbersLeft ? { numbersLeft: part.numbersLeft } : {}) } : {}),
-    ...(part.molecules3d?.length ? { molecules3d: part.molecules3d } : {}),
-    ...(hasFlow(part) ? { flow: part.flow } : {}),
-    ...(part.pictures?.length ? { pictures: part.pictures } : {}),
-    ...(part.slides?.length ? { slides: part.slides, ...(part.apart ? { apart: part.apart } : {}) } : {}),
-    ...(part.shapes?.length ? { shapes: part.shapes } : {}),
-    ...(part.inks?.length ? { inks: part.inks } : {}),
-    ...(part.cycles?.length ? { cycles: part.cycles } : {}),
-    ...(part.structureMaps?.length ? { structureMaps: part.structureMaps.map(({ map }) => ({ map })) } : {}),
-    // (PDFs as they lie, by their SHA-256 - not where they were read; texts' sheets with their words, each as large as it is laid)
-    ...(part.pdfs?.length ? { pdfs: part.pdfs.map(({ id: _, reading: _r, ...p }) => p) } : {}),
-    ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t) })) } : {}),
-  });
+/** What a copy may hold that a page of drawings alone has no place for (../pageParts "drawing"): molecules in 3D, pictures, PDFs, texts, slides, a workflow's parts. */
+const NOT_DRAWN = ["molecules3d", "pictures", "pdfs", "sheets", "slides", "apart", "flow"] as const satisfies readonly (keyof Drawn)[];
+
+/** `part` with only what a page of drawings alone holds; and whether anything of it was left out. */
+export function drawnAlone<D extends Drawn>(part: D): { drawn: D; left: boolean } {
+  const drawn = { ...part };
+  for (const k of NOT_DRAWN) delete drawn[k];
+  return { drawn, left: hasFlow(part) || NOT_DRAWN.some((k) => k !== "flow" && k !== "apart" && !!part[k]?.length) };
 }
-
-/** Whether a copy carries any of a workflow's parts. */
-export const hasFlow = (part: Pick<Drawn, "flow">) => !!(part.flow?.sets.length || part.flow?.steps.length);
-
-/** The lists of a part whose entries are things on the page of their own: every one of them, but those said here to be of its atoms, of its workflow or of how it is written. */
-const THINGS = { arrows: 0, pluses: 0, captions: 0, molecules3d: 0, pictures: 0, pdfs: 0, sheets: 0, slides: 0, shapes: 0, inks: 0, cycles: 0 } satisfies Record<
-  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames" | "undrawn" | "column" | "apart" | "numbersLeft" | "starts">,
-  0
->;
-
-/** Whether a part holds anything at all: atoms, a workflow's parts, an orbital on no atom or bond, or any other thing, alone. */
-export const holdsAnything = (part: Drawn): boolean => part.atoms.length > 0 || hasFlow(part) || freeOrbitals(part.relations ?? []).length > 0 || (Object.keys(THINGS) as (keyof typeof THINGS)[]).some((k) => (part[k]?.length ?? 0) > 0);
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 /** Whether an entry of a list a record holds is an object, as each must be to be read at all - not null, a list, a number, a string or true or false. */

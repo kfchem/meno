@@ -100,20 +100,31 @@ describe.each(["page", "none"] as const)("the clipboard where Meno has no system
   const made = async () => (which === "page" ? (await import("./page")).page() : (await import("./none")).none);
 
   it("keeps what was copied last, and gives the first kind asked for that it holds", async () => {
+    // (a whole PNG, of one dot)
+    const DOT = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
     // (a shell there to be asked: it is not)
     const shell = standInShell();
+    // (a page's goes to the browser's clipboard: one that takes what is written, and gives no leave to read - page/clipboard.test.ts has the rest)
+    const written = vi.fn(async () => undefined);
+    if (which === "page") {
+      vi.stubGlobal("ClipboardItem", class {});
+      vi.stubGlobal("navigator", { clipboard: { write: written, read: () => Promise.reject(new Error("no leave")) } });
+      vi.stubGlobal("window", Object.assign(new EventTarget(), globalThis.window));
+    }
     const { setPlatform } = await import("./index");
     setPlatform(await made());
     const c = await import("../clipboard");
     expect(await c.readClipboard(["text"])).toBeNull();
     await c.writeClipboard([{ flavor: "mol", text: "before" }]);
-    const items = [{ flavor: "text" as const, text: "CCO" }, { flavor: "png" as const, bytes: new Uint8Array(PNG) }];
+    const items = [{ flavor: "text" as const, text: "CCO" }, { flavor: "png" as const, bytes: DOT }];
     await c.writeClipboard(items);
     items.length = 0;
-    expect(await c.readClipboard(["mol", "png", "text"])).toEqual({ flavor: "png", bytes: new Uint8Array(PNG) });
+    expect(await c.readClipboard(["mol", "png", "text"])).toEqual({ flavor: "png", bytes: DOT });
     expect(await c.readClipboard(["mol"])).toBeNull();
-    expect(await c.clipboardTakes()).toBeNull();
+    expect(await c.clipboardTakes()).toEqual(which === "page" ? new Set(["meno", "smiles", "text", "html", "png"]) : null);
+    expect(written).toHaveBeenCalledTimes(which === "page" ? 2 : 0);
     expect(shell.lines).toEqual([]);
+    vi.unstubAllGlobals();
   });
 
   it("has no files, and nothing comes from other programs but by the page's own drag events", async () => {

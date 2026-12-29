@@ -49,3 +49,61 @@ it.each([
 ])("says what a picture shows by its formulas: %j", async (text, named) => {
   expect(await shownFrom(text, {})).toMatchObject({ named });
 }, measured(1_000));
+
+// What a form has of it, with as little of a page round the element as it asks for; drawn, sent and filled in by a browser: scripts/browser/element.ts.
+it("tells its form an empty value where nothing is given, and nothing where what is given is not read; a reset goes back to what its attributes give", async () => {
+  const sent: [unknown, unknown][] = [];
+  class Node {
+    children: Node[] = [];
+    dataset = {};
+    style = { removeProperty() {} };
+    kept = new Set<string>();
+    classList = { contains: (c: string) => this.kept.has(c), toggle: (c: string, on: boolean) => void (on ? this.kept.add(c) : this.kept.delete(c)) };
+    append() {}
+    setAttribute() {}
+    addEventListener() {}
+    querySelector() {
+      return null;
+    }
+    getBoundingClientRect() {
+      return { width: 0, height: 0 };
+    }
+    get lastElementChild() {
+      return new Node();
+    }
+  }
+  class Element extends Node {
+    given: Record<string, string> = { name: "compound" };
+    isConnected = true;
+    attachInternals = () => ({ setFormValue: (value: unknown, state: unknown) => void sent.push([value, state]) });
+    attachShadow = () => new Node();
+    getAttribute = (name: string) => this.given[name] ?? null;
+    hasAttribute = (name: string) => name in this.given;
+    dispatchEvent = () => true;
+  }
+  let made: (new () => Element & { value: string; ready: Promise<void>; connectedCallback(): void; formResetCallback(): void; formStateRestoreCallback(state: unknown): void }) | undefined;
+  vi.stubGlobal("HTMLElement", Element);
+  vi.stubGlobal("CSSStyleSheet", class { replaceSync() {} });
+  vi.stubGlobal("document", { readyState: "complete", createElement: () => new Node(), createElementNS: () => new Node() });
+  vi.stubGlobal("customElements", { get: () => undefined, define: (_: string, c: typeof made) => void (made = c) });
+  const { defineStructureElement } = await import("./element");
+  defineStructureElement();
+  expect({ ...made }).toMatchObject({ formAssociated: true, observedAttributes: expect.arrayContaining(["name", "form-value"]) });
+  const el = new made!();
+  el.connectedCallback();
+  await el.ready;
+  expect(sent).toEqual([["", null]]);
+  // (kept for a browser that fills the form in again: what the visitor would find)
+  el.formStateRestoreCallback("C1CC");
+  await el.ready;
+  expect(sent.slice(1)).toEqual([[null, "C1CC"]]);
+  el.formResetCallback();
+  expect([el.value, sent[2]]).toEqual(["", ["", null]]);
+  await el.ready;
+  expect(sent.slice(3)).toEqual([["", null]]);
+  // (nothing to put back, and nothing kept by the browser)
+  el.formResetCallback();
+  el.formStateRestoreCallback(null);
+  expect(sent).toHaveLength(4);
+  vi.unstubAllGlobals();
+}, measured(1_000));

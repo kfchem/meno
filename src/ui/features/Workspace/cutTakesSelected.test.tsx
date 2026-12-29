@@ -38,7 +38,8 @@ vi.mock("../../../lib/clipboard", async (actual) => {
 });
 const { readClipboard, writeClipboard } = await import("../../../lib/clipboard");
 const { NOTHING_TO_CUT, nothingDeleted, useClipboardActions } = await import("./clipboardActions");
-const { laidOut, PICTURE_NOT_COPIED } = await import("./picture");
+const { laidOut } = await import("./picture");
+const { PICTURE_NOT_COPIED } = await import("./copyForms");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);

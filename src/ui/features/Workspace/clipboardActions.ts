@@ -5,7 +5,7 @@ import { pastedOver } from "./utils/wordsTyped";
 import type { Box } from "./utils/extent";
 import { stepDropped } from "./utils/stepPutIn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { clipboardFiles, copyBeingMade, copyMadeFor, copying, onCopyMade, openWorkspacesFrom, readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
+import { clipboardFiles, clipboardTakes, copyBeingMade, copyMadeFor, copying, onCopyMade, openWorkspacesFrom, readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
 import { readCoordinates, type CoordinateStructure } from "../../../lib/io/coordinates";
 import { quotedTables } from "../../../lib/io/kinds";
 import { isWorkspaceFile } from "./utils/workspace";
@@ -21,7 +21,8 @@ import { smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles"
 import type { useLayingOut } from "./layingOut";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import { leftOutSaid } from "./utils/readNotes";
-import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE, pictureItems } from "./picture";
+import { copyForms, copyWritten, PICTURE_NOT_COPIED } from "./copyForms";
+import { PICTURE_NOT_MADE, pictureItems } from "./picture";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import { begunIn, type Begun } from "../../../lib/doc/begun";
 import { documentOf, type EditorStore } from "./store";
@@ -37,7 +38,7 @@ import { onPageAlone } from "./utils/pictureShown";
 import { leftOutOf, notDrawnSelected } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { selects } from "./utils/pdfSelection";
-import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { centredAt, clipItems, drawnAlone, drawsPicture, hasFlow, holdsAnything, markedSmiles, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
 import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
@@ -50,6 +51,11 @@ type Pt = { x: number; y: number };
 
 /** What a copy says where there is nothing to copy: nothing selected, and no structure under the pointer. */
 export const NOTHING_TO_COPY = "Nothing to copy: select something, or point at a structure.";
+/** What a paste says where nothing it can put on the page is there. */
+export const NOTHING_TO_PASTE = "There is nothing on the clipboard that reads as a structure or a picture.";
+/** The same on a page of drawings alone (./pageParts), which takes no picture and no molecule in 3D; and what it says where it took only a part. */
+export const NOTHING_DRAWN_TO_PASTE = "There is nothing on the clipboard that reads as a drawing.";
+export const ONLY_DRAWN_PASTED = "What in the copy was not a drawing was left out.";
 /** What a cut says likewise. */
 export const NOTHING_TO_CUT = "Nothing to cut: select something, or point at a structure.";
 /** What a cut of a part of a PDB entry says where the entry was changed while the copy was made. */
@@ -155,6 +161,8 @@ export function useClipboardActions(
   seen?: () => Box | null,
   /** A list of SMILES pasted, shown before any of it is placed; `asText` puts it on the page as words, or as a table, instead. */
   onSmilesList?: (list: SmilesList, at: Pt, asText: () => void) => void,
+  /** The page has drawings alone (./pageParts "drawing"): nothing else a copy holds is put on it. */
+  drawings = false,
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -220,20 +228,12 @@ export function useClipboardActions(
       // (a text's sheet alone: its words too, for other programs)
       const lone = !p.atoms.length && !p.molecules3d?.length && !hasFlow(p) && !p.pictures?.length && !p.pdfs?.length && !p.captions?.length && p.sheets?.length === 1 ? p.sheets[0] : null;
       const words: ClipItem[] = lone ? [{ flavor: "text", text: lone.text }] : [];
+      const forms = copyForms(p, clipItems, p.atoms.length ? await clipboardTakes() : null);
       // (a copy begun since: the clipboard is that one's - where it came to be written)
       if (mine !== begun.current) return last.current;
-      try {
-        await writeClipboard([...clipItems(p), ...words, ...pictures]);
-      } catch (e) {
-        // pictures the system took none of are left out, not the structure - and said, as nothing else shows it till a paste
-        // (one of them refused is left out by the app, the others kept: clipboard.rs `put_each`)
-        if (!pictures.length) throw e;
-        // (a copy begun since: the clipboard is that one's, and is not written over)
-        if (mine !== begun.current) return last.current;
-        console.warn("the structure is copied without its pictures", e);
-        await writeClipboard(clipItems(p));
-        onError(PICTURE_NOT_COPIED);
-      }
+      const put = await copyWritten(writeClipboard, forms, words, pictures, () => mine !== begun.current);
+      if (put === "passed") return last.current;
+      if (put === "no picture") onError(PICTURE_NOT_COPIED);
       // (a picture for other programs that lacks some of what was copied: said, as of a file exported - the copy itself has it, for Meno)
       const lacks = pictures.length && !alone ? onPageAlone(leftOutOf(p, "copy")) : null;
       sayNotIn("Not in the copied picture", lacks, { of: tab, on: store });
@@ -386,17 +386,20 @@ export function useClipboardActions(
         }
         // (a SMILES laid out in the drawing's style, as Clean-up lays it out)
         mine.waits();
-        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid ??= laying?.({ what: "arriving", stop: mine.stop })))
+        const there = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid ??= laying?.({ what: "arriving", stop: mine.stop })))
           .catch((e: unknown) => {
             several = !!onSmilesList && e instanceof Error && e.message === SEVERAL_SMILES;
             if (!several) throw e;
             return null;
           })
           .finally(() => laid?.());
+        const alone = there && drawings ? drawnAlone(there) : null;
+        const found = alone ? alone.drawn : there;
         if (found && !signal.aborted) await mine.free();
         if (signal.aborted) return;
         const next = mine.after();
         made();
+        if (alone?.left && !holdsAnything(alone.drawn)) return onError(NOTHING_DRAWN_TO_PASTE);
         if (!found || !holdsAnything(found)) {
           // (text holding coordinates: the structures in it, shown before they are placed)
           const text = (await readClipboard([several ? "smiles" : "text"]))?.text;
@@ -431,7 +434,7 @@ export function useClipboardActions(
           const put = pastePut(text, html);
           if (put && "text" in put && put.grid) return onPage(put);
           // (a picture, and nothing that reads as a structure: a picture on the page)
-          const png = await pictureOnClipboard();
+          const png = drawings ? null : await pictureOnClipboard();
           const picture = png ? await pictureToAdd(png[0] === 0xff && png[1] === 0xd8 ? "Pasted picture.jpg" : "Pasted picture.png", png) : null;
           if (picture) {
             pastes.current = now;
@@ -439,7 +442,7 @@ export function useClipboardActions(
             return;
           }
           if (put && "text" in put) return onPage(put);
-          onError(put ? put.why : "There is nothing on the clipboard that reads as a structure or a picture.");
+          onError(put ? put.why : drawings ? NOTHING_DRAWN_TO_PASTE : NOTHING_TO_PASTE);
           return;
         }
         pastes.current = now;
@@ -459,7 +462,7 @@ export function useClipboardActions(
         for (const p of next) p.begun!.here();
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)
-        const said = (open?: OpenTold) => [leftOutSaid(found.leftOut, "copy"), smilesSaid({ ...found, stereoOpen: open })].filter(Boolean).join(" ");
+        const said = (open?: OpenTold) => [leftOutSaid(found.leftOut, "copy"), alone?.left ? ONLY_DRAWN_PASTED : null, smilesSaid({ ...found, stereoOpen: open })].filter(Boolean).join(" ");
         const came = store.getState().model.atoms.filter((a) => !had.has(a.id));
         // (said about the atoms that came, gone with them; where something of the copy was left out, which holds whatever becomes of them,
         //  about the stereocentres alone)
@@ -476,7 +479,7 @@ export function useClipboardActions(
         made();
       }
     },
-    [busy, store, onError, openFiles, onCoordinates, onSmilesList, laying, seen, beginPaste],
+    [busy, store, onError, openFiles, onCoordinates, onSmilesList, laying, seen, beginPaste, drawings],
   );
 
   /**

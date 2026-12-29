@@ -13,7 +13,8 @@ import { EditorProvider, storeOf } from "./store";
 import { addMolecule3d, createWorkspaceDocument } from "./document";
 import { SOLIDS_NOT_EXPORTED, useFileActions, type FileActions } from "./fileActions";
 import { useClipboardActions } from "./clipboardActions";
-import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE } from "./picture";
+import { PICTURE_NOT_COPIED } from "./copyForms";
+import { PICTURE_NOT_MADE } from "./picture";
 import { WRITERS } from "../../../lib/io/writers";
 import { readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
 

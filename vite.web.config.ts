@@ -24,44 +24,49 @@ const workerOfTheseModules: Plugin = {
   },
 };
 
-/** How `element.ts` asks for the part that edits. */
-const EDITOR_WRITTEN = 'import("./editor")';
+/** The parts built apart from those that show: how `element.ts` asks for each, its file, and the folder it is built into. */
+const APART = [
+  { written: 'import("./editor")', input: { editor: "src/web/structure/editor.tsx" }, folder: "editing" },
+  { written: 'import("./copying")', input: { copying: "src/web/structure/copying.ts" }, folder: "copying" },
+];
 
 /**
- * The part that edits, the app's page, built by itself into `editing/` as the app builds its own (its workers whole, beside it), and
- * fetched by the element from there. Built with the parts that show, it would share their modules, and each would carry what only the other
- * calls of them: a page that shows a structure would fetch a quarter more for an editor nobody opened.
+ * The part that edits, the app's page, and the part that copies what is only looked at, each built by itself into a folder of its own as the
+ * app builds its own (its workers whole, beside it), and fetched by the element from there. Built with the parts that show, they would share
+ * their modules, and each would carry what only the other calls of them: a page that shows a structure would fetch a quarter more for an
+ * editor nobody opened.
  */
-const editorApart: Plugin = {
-  name: "meno:editor-apart",
+const builtApart: Plugin = {
+  name: "meno:built-apart",
   enforce: "pre",
   transform: {
     filter: { id: /\/web\/structure\/element\.ts$/ },
     async handler(code) {
-      if (!code.includes(EDITOR_WRITTEN)) this.error(`element.ts no longer asks for the part that edits as ${EDITOR_WRITTEN}`);
-      const { output } = (await build({
-        configFile: false,
-        root: fileURLToPath(new URL(".", import.meta.url)),
-        base: "./",
-        publicDir: false,
-        logLevel: "error",
-        plugins: [react(), tailwindcss()],
-        build: {
-          write: false,
-          assetsInlineLimit: 0,
-          modulePreload: false,
-          reportCompressedSize: false,
-          chunkSizeWarningLimit: 100_000,
-          rolldownOptions: {
-            input: { editor: "src/web/structure/editor.tsx" },
-            preserveEntrySignatures: "exports-only",
-            output: { entryFileNames: "editing/[name]-[hash].js", chunkFileNames: "editing/[name]-[hash].js", assetFileNames: "editing/[name]-[hash][extname]" },
+      for (const { written, input, folder } of APART) {
+        if (!code.includes(written)) this.error(`element.ts no longer asks for a part built apart as ${written}`);
+        const names = { entryFileNames: `${folder}/[name]-[hash].js`, chunkFileNames: `${folder}/[name]-[hash].js`, assetFileNames: `${folder}/[name]-[hash][extname]` };
+        const { output } = (await build({
+          configFile: false,
+          root: fileURLToPath(new URL(".", import.meta.url)),
+          base: "./",
+          publicDir: false,
+          logLevel: "error",
+          plugins: [react(), tailwindcss()],
+          worker: { rolldownOptions: { output: names } },
+          build: {
+            write: false,
+            assetsInlineLimit: 0,
+            modulePreload: false,
+            reportCompressedSize: false,
+            chunkSizeWarningLimit: 100_000,
+            rolldownOptions: { input, preserveEntrySignatures: "exports-only", output: names },
           },
-        },
-      })) as Rolldown.RolldownOutput;
-      for (const file of output) this.emitFile({ type: "asset", fileName: file.fileName, source: file.type === "chunk" ? file.code : file.source });
-      // (the element's own file is in `parts/`)
-      return { code: code.replace(EDITOR_WRITTEN, `import(/* @vite-ignore */ new URL("../${output[0].fileName}", import.meta.url).href)`), map: null };
+        })) as Rolldown.RolldownOutput;
+        for (const file of output) this.emitFile({ type: "asset", fileName: file.fileName, source: file.type === "chunk" ? file.code : file.source });
+        // (the element's own file is in `parts/`)
+        code = code.replace(written, `import(/* @vite-ignore */ new URL("../${output[0].fileName}", import.meta.url).href)`);
+      }
+      return { code, map: null };
     },
   },
 };
@@ -74,7 +79,7 @@ const editorApart: Plugin = {
 export default defineConfig({
   base: "./",
   publicDir: false,
-  plugins: [workerOfTheseModules, editorApart],
+  plugins: [workerOfTheseModules, builtApart],
   build: {
     outDir: "dist-web",
     emptyOutDir: true,

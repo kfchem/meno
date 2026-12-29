@@ -5,7 +5,7 @@ import { writtenAlong } from "../../../../lib/chem/arrowSides";
 import { headsOf, reactionsOf } from "../../../../lib/chem/arrowBranches";
 import type { Arrow, Drawn, Model } from "../store/types";
 import { mapMarks, mapStanding, reactionsRead, structuresNamed } from "./atomMap";
-import { structuresIn } from "./cleanUp";
+import { structuresIn } from "./structuresIn";
 import { forFlatReaders } from "./drawing";
 import { smilesToCopy } from "./drawnSmiles";
 

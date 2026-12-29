@@ -25,7 +25,8 @@ import { opensDrawn, smilesArriving, type Arrived } from "./fromSmiles";
  *   Windows, Word and PowerPoint copy one they hold with it; on a Mac,
  *   Word and PowerPoint hand over its storage);
  * - a picture Meno made of it - Office's clip format, handed back by Word
- *   or PowerPoint when the picture is copied there, or a PNG;
+ *   or PowerPoint when the picture is copied there, or a PNG, or the one in
+ *   the HTML beside a PNG, as a browser's page has it copied;
  * - an RXN file another program put there, laid out as a scheme;
  * - a MOL file another program put there;
  * - a SMILES, given as one;
@@ -67,6 +68,11 @@ async function structureIn(
     const picture = await read([flavor]);
     const found = picture && (await structureInPicture(picture));
     if (found) return found;
+    // (copied in a browser's page, which writes a PNG anew without its record: the HTML beside it has the picture as Meno made it - lib/pictureHtml)
+    if (flavor !== "png" || !picture || !withText) continue;
+    const beside = await read(["html"]).catch(() => null);
+    const kept = beside && (await structureInPicture(beside));
+    if (kept) return kept;
   }
   const rxn = await read(["rxn"]);
   if (rxn?.text) {

@@ -1368,7 +1368,7 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }), (structures, at) =>
+  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), whole ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }) : undefined, !whole ? undefined : (structures, at) =>
     setCoords({
       structures,
       at,
@@ -1383,7 +1383,8 @@ function WorkspaceContent({
     works,
     tabId,
     viewBox,
-    (list, at, asText) => setListed((was) => ({ list, at, asText, n: (was?.n ?? 0) + 1 })),
+    whole ? (list, at, asText) => setListed((was) => ({ list, at, asText, n: (was?.n ?? 0) + 1 })) : undefined,
+    !whole,
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {

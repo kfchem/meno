@@ -11,13 +11,15 @@ import { createRoot } from "react-dom/client";
 import css from "../../App.css?inline";
 import { DEFAULT_WORKSPACE_3D } from "../../lib/chem/workspaceStyle3d";
 import { styleOf } from "../../lib/chem/style";
+import { lastCopy } from "../../lib/clipboard";
 import { stepByKey } from "../../lib/doc/undoKey";
 import { takeSteps } from "../../lib/doc/takeSteps";
-import { keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
+import { clipboardIntent, COPY_KEY, isTextTarget, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
 import { elementHost, giveHost, HostGiven, type Host } from "../../lib/page/host";
 import { noPageZoom } from "../../lib/page/noPageZoom";
 import { setPlatform } from "../../lib/platform";
 import { page as browserPage } from "../../lib/platform/page";
+import { clipboard } from "../../lib/platform/page/clipboard";
 import { loadAppSettings } from "../../lib/settings/appSettings";
 import { layerIn, Page, PageContext } from "../../ui/page";
 import { cursorCss } from "../../ui/theme/cursors";
@@ -41,14 +43,21 @@ import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { pictureOf } from "./picture";
 
+/** What copies one only looked at, of this part's own modules: nothing is fetched again for it once this is there. */
+export { copied } from "./copying";
+
 /** A drawing being edited: what it holds now, what the element's methods do to it, and its page shown or put by. */
 export type Editor = {
   text(kind: DrawnTextKind): string;
+  /** Whether no structure is drawn. */
+  empty(): boolean;
   picture(zoom: number): ReturnType<typeof pictureOf> | null;
   /** One step back (-1) or forward (1). */
   step(n: 1 | -1): void;
   clear(): void;
   cleanUp(): Promise<void>;
+  /** What the Copy key copies there: whether the browser's clipboard has it. */
+  copy(): Promise<boolean>;
   /** Its page brought in front, every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
   show(frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
   /** Its page put at rest, its document, undo and selection kept: still seen as it was, till the picture given - null where there is nothing on it - is laid over it. */
@@ -60,10 +69,16 @@ export type Editor = {
 let sheets: CSSStyleSheet[] | null = null;
 let begun: Promise<unknown> | null = null;
 
+/** The browser's clipboard, one for all of them. */
+const clip = clipboard();
+
+/** How long a paste's key waits, in ms, for the browser to say what is pasted: one that tells nothing of it is asked. */
+const PASTE_TOLD_WITHIN = 300;
+
 /** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage, and there are no files. */
 function ready(): Promise<unknown> {
   if (!begun) {
-    setPlatform({ ...browserPage(), storage: null, files: null });
+    setPlatform({ ...browserPage(), clipboard: clip, storage: null, files: null });
     for (const [style, file] of [
       ["normal", new URL("../../assets/fonts/IBMPlexSans-Medium.woff2", import.meta.url)],
       ["italic", new URL("../../assets/fonts/IBMPlexSans-MediumItalic.woff2", import.meta.url)],
@@ -127,6 +142,31 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
   });
   kept.observe(place, { childList: true, subtree: true });
   off.push(() => kept.disconnect());
+
+  // A paste's key goes on to the page with what the browser's own paste brings, which needs no leave to be read
+  let pasting: { key: KeyboardEvent; waits: ReturnType<typeof setTimeout> } | null = null;
+  const pasted = () => {
+    if (!pasting) return;
+    clearTimeout(pasting.waits);
+    const { key } = pasting;
+    pasting = null;
+    host.dispatchEvent(key);
+  };
+  on(root, "keydown", (e) => {
+    if (!e.isTrusted || !host.hears() || clipboardIntent(e) !== "paste") return;
+    e.stopImmediatePropagation();
+    if (pasting) clearTimeout(pasting.waits);
+    const { key, code, ctrlKey, metaKey, repeat } = e;
+    pasting = { key: new KeyboardEvent("keydown", { key, code, ctrlKey, metaKey, repeat, bubbles: true, cancelable: true }), waits: setTimeout(pasted, PASTE_TOLD_WITHIN) };
+  }, true);
+  on(root, "paste", (e) => {
+    if (!pasting || isTextTarget(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.clipboardData) clip.given(e.clipboardData);
+    pasted();
+  });
+  off.push(() => pasting && clearTimeout(pasting.waits));
 
   // An Escape's way out: asked as it is pressed, and once all of the page has heard it
   let left: (() => boolean) | null = null;
@@ -209,6 +249,7 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
     );
   return {
     text: (kind) => drawnText(now(), kind),
+    empty: () => structureCount(now()) === 0,
     picture,
     step: (n) => void takeSteps(doc, n),
     clear() {
@@ -216,6 +257,12 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
       store.getState().deleteSelection();
     },
     cleanUp: () => cleanUp(store),
+    async copy() {
+      const before = lastCopy();
+      host.dispatchEvent(new KeyboardEvent("keydown", { ...COPY_KEY, cancelable: true }));
+      const made = lastCopy();
+      return made !== before && (await made) === true && clip.outside();
+    },
     show(frame, shown, zoom) {
       keepSize(root.host as HTMLElement, frame);
       const made = picture(1);

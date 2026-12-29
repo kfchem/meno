@@ -4,7 +4,7 @@ import { relationAtoms } from "../../../../lib/chem/relation";
 import { styleOf } from "../../../../lib/chem/style";
 import { setMembers, structuresOf } from "../workflow/entries";
 import { partsOf } from "../workflow/parts";
-import { numberTextOff } from "./atomNumbers";
+import { numberTextOff } from "./numberTextOff";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { drawnDeleted, flowCut } from "./drawnDeleted";
 import { runningSteps } from "../workflow/leaves";

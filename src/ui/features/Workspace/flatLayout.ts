@@ -309,8 +309,11 @@ const noSolids: SolidsLaid<never> = (model) => {
   return [];
 };
 
+/** A flat drawing laid out for its picture: of a stack of drawings, the record it shows. */
+export const flatLayout = (model: Drawn, aromatic: PictureState, style: DrawingStyle) => layoutWith(seenDrawing(model), aromatic, style, [], noSolids);
+
 /** A flat drawing as SVG, as ./drawingLayout `drawingSvg` writes it: of a stack of drawings, the record it shows. */
 export function flatSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false): string {
-  const { layout, opts } = layoutWith(seenDrawing(model), aromatic, style, [], noSolids);
+  const { layout, opts } = flatLayout(model, aromatic, style);
   return pictureSvg(layout, opts, letters);
 }
