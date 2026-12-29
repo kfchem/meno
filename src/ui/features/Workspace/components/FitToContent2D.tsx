@@ -13,7 +13,8 @@ import { chemistry } from "../../../../lib/chem/molecule";
 import { style3dOf } from "../style3dOf";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { eyeOf, middleAfterPan } from "../utils/page";
-import { besideColumn, setViewGoal, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
+import { besideColumn, letViewGoalGo, setViewGoal, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
+import { canvasSeen } from "../utils/seenFrom";
 import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
 import { viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
@@ -324,6 +325,22 @@ export default function FitToContent2D({
     autoFitSuspended,
     store,
   ]);
+  // (seen from where something else showed the same drawing: at once, and no fit of what it opened with - utils/seenFrom)
+  useEffect(() => {
+    const cam = camera as THREE.OrthographicCamera;
+    return canvasSeen(store, {
+      get: () => ({ x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 }),
+      set: ({ x, y, zoom }) => {
+        letViewGoalGo(cam);
+        cam.zoom = zoom;
+        cam.updateProjectionMatrix();
+        cam.position.set(x, y, cam.position.z);
+        setViewRelaid(cam);
+        fitted.current = true;
+        invalidate();
+      },
+    });
+  }, [camera, store, invalidate]);
   // What was just put down, shown: the view eased along to take it in, or
   // out as little as needed, in what the column leaves (utils/viewShow)
   const showRequest = useEditor((s) => s.showRequest);

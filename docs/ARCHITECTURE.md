@@ -268,7 +268,8 @@ the host is the window (`windowHost`), so a listener is put on the window as it
 always was, with its own flags and in its own turn. For an element in a site's
 page the host is the element (`elementHost`): it hears only while the focus is
 inside it, and `blur` and `focus` are the focus going out of it and coming in.
-Nothing in the app makes such a host yet.
+Nothing in the app makes such a host; an element that edits does
+(`src/web/structure/editor.tsx`).
 
 - **A part drawn on the page** asks `useHost()`; what goes by the page's store
   instead - a drag, a guide, the view's pan and zoom, a talk being given - asks
@@ -297,8 +298,8 @@ Nothing in the app makes such a host yet.
 show structures: a custom element, its name held in one constant
 (`STRUCTURE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
 (`src`), a text written into it (`<script type="text/plain">`) or a picture made
-beforehand by `renderStructure`, which it keeps as it is. It shows and does not
-edit: `edit` is read and kept, and no more.
+beforehand by `renderStructure`, which it keeps as it is. By default it shows and
+does not edit (`edit`: *A structure edited in any page*, below).
 
 To a screen reader it is a picture called by its formula, or by the author's
 `label`; of several structures, each one's formula, as the app names structures
@@ -350,6 +351,67 @@ faces are made by script and added to the document's set (`faces.ts`), once, und
 their own names. Added, a face is fetched only when a letter asks for it: the
 italic for italics, the Japanese one for Japanese letters. A drawing is shown once
 its faces are there. Meno's colours are held on the element, not on the page.
+
+### A structure edited in any page
+
+With `edit="on"` the element's drawing can be changed, on the app's own page; any
+other word is "off", the default, looking only. The element draws nothing of its
+own to say which: no icon, no button.
+`src/web/structure/editor.tsx` mounts `Workspace` in the element's root, over the
+picture. Nothing the app does is written again for it. `Workspace` takes what of
+the app's page it has by one prop, `parts` (`Workspace/pageParts.ts`): "all", the
+app's, or "drawing", the 2D page alone, with no files saved, opened or dropped, no
+column, no conversation, calculation or slide, nothing made in 3D and nothing kept
+for another time - so no menu offers an export, a render, a slide, a step or a
+table there. A part drawn on the page asks `useWholePage()`; what is left out
+is not there, rather than greyed.
+
+- **Fetched when it is reached into.** The pointer over the element, or the focus
+  coming to it, fetches the editor by the one import of it there is
+  (`tiers.test.ts`). Till it is drawn the picture stays. The least room to draw in
+  is 240 x 180 px, which an element with `edit="on"` takes by itself.
+- **The switch.** The page is seen from where every atom lies where the picture has
+  it, at the picture's bond length (`utils/seenFrom.ts`: `seeFrom` sets a page's view
+  at once, by its store; `seenAsIn` works out from where). It fades in over the
+  picture only once `Workspace` has told `wholeDrawn`: the first frame drawn since it
+  came in front with nothing on its way and every letter set
+  (`components/wholeFrame.tsx`; what waits for its letters says so in its
+  `userData`). Given back, the picture written anew is laid under the page atom on
+  atom, the page fades off it, and only then does the picture go to its own place,
+  where the page had been panned or zoomed. The element keeps its size throughout.
+- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`.
+  Built with the parts that show, the modules both run on would carry what only the
+  editor calls of them, to every page that only shows a structure.
+- **One page drawn at a time.** The app's pages share one renderer (`pageRenderer.ts`),
+  so of several elements the one reached into last has its page; the others show the
+  picture of what they hold, their documents, undo and selection kept. So however
+  many there are, the site's page holds one WebGL context of Meno's.
+- **What it is given.** The drawing the picture was made from is put down as a paste
+  is, and its history begins there. `smiles` and `molfile` are then had at once;
+  `get` gives what is drawn now; `undo`, `redo`, `clear` and `cleanUp` do what the
+  app's do. `change` is told once for each step made, taken back or done again,
+  `editchange` as `edit` changes. With `edit` turned off the picture is written anew.
+- **Keys** are heard by the element's host while the focus is inside it: from a
+  press or a tap on it, or Enter on the element reached by Tab. The undo keys are
+  the app's own (`lib/doc/undoKey.ts`), and the save key is the site's. An Escape
+  with nothing under way gives them back, the focus then on the element itself, from
+  where Tab goes on; what is under way - a gesture, words typed, a menu, a
+  selection - it ends first (`columnEscape.ts` `onceEscapeHeard`, which shuts the
+  app's panels by the same rule). So does a click elsewhere, and Tab leaves
+  always. A key the page did something with, or that types, is no key of the site's
+  as well. Where what had the focus is taken away - a menu shut, a field done with -
+  the page has it again, as the app's window does.
+- **The wheel and fingers** are the page's only while it has the keys (`Host.hears`):
+  before that the site scrolls as over a picture, also by a finger begun on the
+  element (`pageTouches.ts`, which decides whose a touch is on the element as it
+  does on the app's window). A pinch zooms the page and never the site
+  (`lib/page/noPageZoom.ts`, put on the window by the app). A pointer passing over
+  another element leaves the one being worked in its page.
+- **The site's selection and clipboard** are its own: what keeps Select all and Copy
+  from the app's own words is heard on the element's host, so only with the focus in
+  it.
+- **Nothing is kept** in the browser's storage, and no file is asked for: the
+  platform it runs on is a browser page's without either.
 
 ### What is laid over a page
 

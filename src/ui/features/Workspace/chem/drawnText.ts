@@ -27,6 +27,12 @@ export const sdfText = (model: Model, as: Written = {}): string => writeSdf(forF
 /** The drawing's one reaction as an RXN file; throws, saying why, where it is not one. */
 export const rxnText = (drawn: Drawn, { title, version }: Written = {}): string => reactionFileText(seenDrawing(drawn), title, version);
 
+/** The structures drawn, each with its atoms. */
+const structuresOf = (drawn: Drawn) => structuresIn(drawn, drawn.atoms.map((a) => a.id));
+
+/** How many structures are drawn. */
+export const structureCount = (drawn: Drawn): number => structuresOf(drawn).length;
+
 /**
  * The drawing as SMILES - a reaction as a reaction SMILES, never its molecules as one mixture - with the atoms at which it states stereo
  * that is not written (`left`); or, in a sentence's end, why it has none: a metal whose ligands are not stated has no composition to write
@@ -36,7 +42,7 @@ export const rxnText = (drawn: Drawn, { title, version }: Written = {}): string 
 export function smilesText(drawn: Drawn): { smiles: string; left?: number[]; reaction: boolean } | { why: string } {
   const unstated = notStatedIn(drawn);
   if (unstated.length) return { why: `${[...new Set(unstated.map((a) => a.el))].join(", ")}: ${NOT_STATED_WHY}` };
-  const why = structuresIn(drawn, drawn.atoms.map((a) => a.id)).map((s) => repeatsWhy(s)).find((w) => w) ?? metalsWhy(drawn);
+  const why = structuresOf(drawn).map((s) => repeatsWhy(s)).find((w) => w) ?? metalsWhy(drawn);
   if (why) return { why };
   const reaction = reactionForSmiles(drawn);
   if (reaction) return "why" in reaction ? reaction : { ...reaction, reaction: true };

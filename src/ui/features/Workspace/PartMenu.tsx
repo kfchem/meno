@@ -1,4 +1,5 @@
 import type { TableLines } from "../../../lib/chem/tableWords";
+import { useWholePage } from "./pageParts";
 import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { compoundNumberTyped } from "../../../lib/chem/reactionScheme";
 import { AnimatePresence, motion } from "motion/react";
@@ -252,6 +253,8 @@ function mapShownItems(
     metalAlone?: string;
   },
   divider: boolean,
+  /** Whether the page writes a reaction in 3D (./pageParts). */
+  written: boolean,
 ): Item[] {
   return [
     { name: m.shown ? "Hide atom map" : "Show atom map", keys: "", run: () => m.onShow(!m.shown), divider },
@@ -264,10 +267,10 @@ function mapShownItems(
       ? [m.standing === "ready" ? { name: "Renumber atoms", keys: "", run: m.onRenumber, ...(m.numbering ? { note: m.numbering } : {}) } : { name: "Renumber atoms (needs every atom mapped)", keys: "", run: () => {}, disabled: true }]
       : []),
     ...(m.standing === "ready"
-      ? [{ name: m.paired ? `Export reaction in 3D… (${m.paired} ${m.paired === 1 ? "pair" : "pairs"} of conformers)` : "Export reaction in 3D…", keys: "", run: m.onExport }]
+      ? !written ? [] : [{ name: m.paired ? `Export reaction in 3D… (${m.paired} ${m.paired === 1 ? "pair" : "pairs"} of conformers)` : "Export reaction in 3D…", keys: "", run: m.onExport }]
       : [
           { name: m.unpaired ?? "Not every atom mapped", keys: "", run: () => {}, disabled: true },
-          { name: "Export reaction in 3D… (needs every atom mapped)", keys: "", run: () => {}, disabled: true },
+          ...(written ? [{ name: "Export reaction in 3D… (needs every atom mapped)", keys: "", run: () => {}, disabled: true }] : []),
         ]),
     // (the atoms it pairs that have no number in 3D; the sides' conformers, said: how many pairs there are, before any is made; those not
     //  numbered; then paired, as said)
@@ -920,6 +923,9 @@ export default function PartMenu({
   // (going, chosen from or closed: it does nothing more as it fades - theme/leaving)
   const { leaving, held } = useLeaving();
   const page = usePage();
+  const whole = useWholePage();
+  // (made in 3D only where the page has molecules in 3D: ./pageParts)
+  const in3d = (name: string): Item[] => (whole ? [{ name, keys: "", run: onMake3d, icon: MENU_ICONS.make3d }] : []);
   // (made again as each structure's identity is answered while it is open, where it lists *Join as conformers* - chem/identityOff: a
   //  large molecule's constitution, still being worked out as it opened, may say since that the molecules are not one compound)
   useIdentitiesAnswered((s) => (joinKnownNot ? s.answered : 0));
@@ -938,7 +944,7 @@ export default function PartMenu({
       if (!arrowMovesMenu(e.target)) return;
       e.preventDefault();
       const buttons = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-      const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const at = buttons.indexOf(host.active() as HTMLButtonElement);
       const step = e.key === "ArrowDown" ? 1 : -1;
       // (from none, the first going down and the last going up)
       const next = at < 0 ? (step > 0 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length;
@@ -1028,7 +1034,7 @@ export default function PartMenu({
     // (a structure of a scheme of arrows' maps: the whole scheme's numbers and reacting centres shown or hidden from it)
     ...(pageMap?.scheme ? [{ name: pageMap.scheme.shown ? "Hide atom map" : "Show atom map", keys: "", run: () => pageMap.scheme!.onShow(!pageMap.scheme!.shown), divider: !pageMap.onMake }] : []),
     ...(mapsHeld?.standing === "ready" || mapsHeld?.standing === "incomplete"
-      ? mapShownItems({ ...mapsHeld, standing: mapsHeld.standing }, !pageMap?.onMake)
+      ? mapShownItems({ ...mapsHeld, standing: mapsHeld.standing }, !pageMap?.onMake, whole)
       : mapsHeld?.standing === "changed"
           ? [
               // (of the structure as it was before an edit: it shows nothing - said, and made again)
@@ -1324,7 +1330,7 @@ export default function PartMenu({
     ...(fromPage ? [paste] : []),
     { name: oneStructure ? "Clean up this structure" : "Clean up these structures", keys: keyCleansPart ? "" : cleanUpKey, run: onCleanUp, icon: MENU_ICONS.cleanUp },
     ...withOptions,
-    { name: oneStructure ? "3D structure" : "3D structures", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
+    ...in3d(oneStructure ? "3D structure" : "3D structures"),
     ...colour,
     del(oneStructure ? "Delete structure" : "Delete"),
     ...(oneStructure && onAddText ? [{ name: "Add text", keys: "", run: onAddText }] : []),
@@ -1416,7 +1422,7 @@ export default function PartMenu({
                   ...(arrow.atomMap.onRemove ? [{ name: "Remove map", keys: "", run: arrow.atomMap.onRemove }] : []),
                 ]
               : arrow.atomMap.standing === "ready" || arrow.atomMap.standing === "incomplete"
-              ? mapShownItems({ ...arrow.atomMap, standing: arrow.atomMap.standing }, true)
+              ? mapShownItems({ ...arrow.atomMap, standing: arrow.atomMap.standing }, true, whole)
               : [
                   { name: "Atom map", keys: "", run: arrow.atomMap.onMake, divider: true },
                   // (one of a drawing changed since, still shown: taken off it)
@@ -1610,7 +1616,7 @@ export default function PartMenu({
           // (the atom map of its arrow there: the rows a reaction arrow's has)
           ...(cycle.atomMap
             ? cycle.atomMap.standing === "ready" || cycle.atomMap.standing === "incomplete"
-              ? mapShownItems({ ...cycle.atomMap, standing: cycle.atomMap.standing }, true)
+              ? mapShownItems({ ...cycle.atomMap, standing: cycle.atomMap.standing }, true, whole)
               : [
                   { name: "Atom map", keys: "", run: cycle.atomMap.onMake, divider: true },
                   ...(cycle.atomMap.standing === "changed" && cycle.atomMap.shown ? [{ name: "Hide atom map", keys: "", run: () => cycle.atomMap!.onShow(false) }] : []),
@@ -1739,7 +1745,7 @@ export default function PartMenu({
             { name: "Clean up this structure", keys: keys && !onCleanUpPart && !keyCleansPart ? cleanUpKey : "", run: onCleanUp, icon: MENU_ICONS.cleanUp },
             ...(onCleanUpPart ? [{ name: "Clean up this part", keys: keys ? cleanUpKey : "", run: onCleanUpPart, icon: MENU_ICONS.cleanUp }] : []),
             ...withOptions,
-            { name: "3D structure", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
+            ...in3d("3D structure"),
             ...pushFrom,
             ...linkFrom,
             ...colour,
@@ -1814,7 +1820,7 @@ export default function PartMenu({
         ...(fromPage && !structures && drawing
           ? [
               { name: "Clean up these structures", keys: keyCleansPart ? "" : cleanUpKey, run: onCleanUp, icon: MENU_ICONS.cleanUp },
-              { name: "3D structures", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
+              ...in3d("3D structures"),
             ]
           : []),
         ...(fromPage && !structures ? colour : []),
@@ -1855,8 +1861,12 @@ export default function PartMenu({
         ...(onSelectionAsTable ? [{ name: "Open as a table", keys: "", run: onSelectionAsTable }] : []),
         ...(drawing
           ? [
-              { name: "Save as abbreviation…", keys: "", run: onSaveAbbreviation, divider: !onUseAsInput },
-              { name: "Save as template…", keys: "", run: onSaveTemplate },
+              ...(whole
+                ? [
+                    { name: "Save as abbreviation…", keys: "", run: onSaveAbbreviation, divider: !onUseAsInput },
+                    { name: "Save as template…", keys: "", run: onSaveTemplate },
+                  ]
+                : []),
             ]
           : []),
       ].filter((i) => !ownNames.has(i.name))

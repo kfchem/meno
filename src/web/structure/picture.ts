@@ -4,7 +4,7 @@
  * whose files give their atoms places fetches no layout, and one of SMILES no reader of files. No chemistry and no drawing is defined here.
  */
 import { shownSvg, inSurroundingInk } from "../../lib/chem/shownSvg";
-import { STYLE_PRESETS } from "../../lib/chem/style";
+import { STYLE_PRESETS, type DrawingStyle } from "../../lib/chem/style";
 import { kindAmong, MENO_KINDS } from "../../lib/io/kindTold";
 import { laidOutAsRead } from "../../lib/io/places";
 import { COLORS } from "../../ui/theme/colors";
@@ -61,6 +61,12 @@ async function fileDrawn(text: string, kind: "mol" | "rxn", name: string, { layO
   return ctfileDrawn(text, kind, name, (await layOut()).laidOutWhereUnplaced);
 }
 
+/** The picture of `drawn`, a drawing whose atoms have their places, and what it is called. */
+export function pictureOf(drawn: Drawn, style: DrawingStyle, zoom: number, ink: "paper" | "page" = "paper"): { svg: string; drawn: Drawn; named: string } {
+  const svg = flatSvg(drawn, emptyWorkspaceDocument(), ink === "page" ? inSurroundingInk(style) : style);
+  return { svg: shownSvg(svg, zoom, ink === "page" ? undefined : COLORS.background), drawn, named: drawingNamed(drawn) };
+}
+
 /** `input` - a SMILES, a molfile or an RXN file, told by what it holds as Open tells it - drawn whole, or why it is not. */
 export async function pictured(input: string, { style = "meno", zoom = 1, ink = "paper", name = "the text", signal }: StructureOptions, parts: PartsAsked): Promise<Pictured> {
   const preset = STYLE_PRESETS.find((p) => p.id === style);
@@ -72,8 +78,7 @@ export async function pictured(input: string, { style = "meno", zoom = 1, ink = 
     const { unshown = [], ...drawn }: Drawn & { unshown?: string[] } = kind
       ? await fileDrawn(input, kind === MENO_KINDS.rxn.id ? "rxn" : "mol", name, parts)
       : await (await parts.layOut()).smilesLaidOut(input, preset.style, "refuse", signal);
-    const svg = flatSvg(drawn, emptyWorkspaceDocument(), ink === "page" ? inSurroundingInk(preset.style) : preset.style);
-    return { svg: shownSvg(svg, zoom, ink === "page" ? undefined : COLORS.background), said: unshown, drawn, named: drawingNamed(drawn) };
+    return { ...pictureOf(drawn, preset.style, zoom, ink), said: unshown };
   } catch (e) {
     if (signal?.aborted) throw e;
     const { message, at, length } = e as Error & { at?: number; length?: number };

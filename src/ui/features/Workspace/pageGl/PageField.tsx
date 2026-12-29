@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type * as THREE from "three";
+import { hasKeys } from "../../../../lib/page/host";
 import { KEPT_ON_LEAVING } from "../../../controls/keptOnLeaving";
 import PageHtml from "../components/PageHtml";
 import { useEasedValues } from "./faded";
@@ -91,7 +92,7 @@ export default function PageField({
   };
   useEffect(() => {
     const onSelection = () => {
-      if (input.current && document.activeElement === input.current) sync();
+      if (input.current && hasKeys(input.current)) sync();
     };
     document.addEventListener("selectionchange", onSelection);
     return () => document.removeEventListener("selectionchange", onSelection);
