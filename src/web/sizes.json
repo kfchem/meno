@@ -1,8 +1,8 @@
 {
   "parts": {
     "element": 7740,
-    "editor": 2659000,
-    "calculations": 69600,
+    "editor": 2660000,
+    "calculations": 70000,
     "cleaning": 3700,
     "column": 116500,
     "conversations": 85000,
@@ -26,12 +26,12 @@
     "a SMILES": 608800,
     "a SMILES, no worker let start": 608300,
     "a SMILES, and its molfile taken": 608800,
-    "the app's page by itself, no part fetched": 2285500,
-    "a structure looked at": 3023500,
-    "a drawing edited": 3023500,
+    "the app's page by itself, no part fetched": 2286000,
+    "a structure looked at": 3024000,
+    "a drawing edited": 3024000,
     "a drawing cleaned up": 3119500,
-    "a molecule looked at": 2721500,
-    "a structure read out of a picture": 2978000
+    "a molecule looked at": 2722000,
+    "a structure read out of a picture": 2978500
   },
   "files": {
     "editing": 133,
