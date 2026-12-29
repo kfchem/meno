@@ -877,4 +877,125 @@ export const RUNS: Record<string, Run> = {
       now();
     },
   },
+  "jobs begun, followed, read, stopped and taken away": {
+    answers: {
+      job_start: (a: { payload: { program: string } }) => `job-${a.payload.program}`,
+      job_state: (a: { id: string }) => ({ id: a.id, plugin: "p", program: "p", state: "done", created: 1, ended: 2, code: 0 }),
+      // (a log in two pieces, then no more)
+      job_log: (a: { from: number }) => ({ text: ["one\n", "two\n"][a.from / 4] ?? "", next: Math.min(a.from + 4, 8) }),
+      job_files: ["work/out.txt"],
+      job_read: "what it wrote",
+      job_digest: "d".repeat(64),
+      job_folder: (a: { id: string }) => `/jobs/${a.id}`,
+      jobs_stop: (a: { ids: string[] }) => (a.ids.includes("job-gone") ? { "job-gone": "no job gone" } : {}),
+      jobs_list: [{ id: "job-a", plugin: "p", program: "a", state: "running", created: 1 }, { id: "job-b", plugin: "p", program: "b", state: "done", created: 1, ended: 2 }],
+      jobs_clear_finished: 2,
+      job_trim: 1024,
+      jobs_finished_bytes: 4096,
+      jobs_folder: { path: "/jobs", own: true, missing: false },
+      computer_resources: { cores: 8, physical: 4, memory: 16384 },
+      program_stamp: "/opt/p 12 3",
+    },
+    go: async ({ step, lines }) => {
+      const jobs = await import("../../lib/jobs");
+      const now = (what: unknown) => void lines.push(`# ${JSON.stringify(what)}`);
+      step("what this computer has, and what jobs may use of it");
+      now(await jobs.computerResources());
+      await jobs.writeJobLimits({ cores: 6, memory: 12288, awake: true });
+      now(await jobs.jobsFolder());
+      step("two begun: one asked for barely, one with all a job may be given");
+      now(await jobs.programStamp("/opt/p"));
+      now(await jobs.startJob({ plugin: "p", program: "a" }));
+      now(
+        await jobs.startJob({
+          plugin: "p", program: "b", args: ["-x", "1"], files: [{ name: "in.txt", text: "H 0 0 0\n" }], stdin: "in.txt", cores: 2, memory: 512, path: "/opt/p",
+          then: [{ program: "after", args: ["out.txt"] }], key: "k", label: "water Optimise", reads: ["out.txt"], needs: ["q"], presets: ["r"],
+        }),
+      );
+      step("one followed to its end, its log in pieces");
+      const followed = jobs.followJob("job-b", { log: (text) => now(text), state: (job) => now(job.state) }, 1);
+      now((await followed.done).state);
+      step("what it gave, and where it is");
+      now([await jobs.jobFiles("job-b"), await jobs.readJobFile("job-b", "work/out.txt"), await jobs.jobDigest("job-b"), await jobs.jobFolder("job-b")]);
+      step("a plugin's jobs that wait or run");
+      now((await jobs.liveJobsOf("p")).map((j) => j.id));
+      step("three stopped in one turn, one of them not there; then one, and one alone");
+      now((await Promise.allSettled(["job-a", "job-gone", "job-b"].map((id) => jobs.stopJob(id)))).map((s) => (s.status === "rejected" ? s.reason : "stopped")));
+      await jobs.stopJobsAndWait(["job-a"]);
+      await jobs.stopJobAlone("job-c");
+      step("room made: one trimmed, one taken away, and every finished one");
+      now([await jobs.trimJob("job-b"), await jobs.finishedJobsBytes()]);
+      await jobs.removeJob("job-b");
+      now(await jobs.clearFinishedJobs());
+    },
+  },
+  "the files of jobs kept with a workspace and written back": {
+    answers: {
+      job_kept: { files: [{ name: "log.txt", size: 4, sha256: SHA, deflated: 6, role: "log" }], unread: [] },
+      job_files_where: (a: { asked: unknown[] }) => a.asked.map((_, i) => (i ? null : { from: "/work/page.meno", via: "/work/page (old).meno" })),
+      kept_files_where: (a: { asked: unknown[] }) => ({ found: a.asked.map(() => null), holds: false }),
+      opened_kept: "/held/copy.meno",
+      job_write_back: (_: unknown, o: { headers: { job: string } }) => ({ work: `/jobs/${o.headers.job}/work`, differs: false }),
+      "plugin:fs|read_text_file": () => new TextEncoder().encode("what it said\n").buffer,
+      job_clear_saved: { gone: ["job-a"], left: [], at: { size: 10, mtime: 1 } },
+      file_now: { size: 10, mtime: 1 },
+    },
+    go: async ({ step, lines }) => {
+      const jobs = await import("../../lib/jobs");
+      const { keptLogOf } = await import("../../ui/features/Workspace/workflow/keptJobs");
+      const now = (what: unknown) => void lines.push(`# ${JSON.stringify(what)}`);
+      const bytes = new TextEncoder().encode("what it wrote\n");
+      step("what a job's folder gives, and where files asked for are");
+      now([await jobs.jobKept("job-a"), await jobs.jobKept("job-a", ["work/more.txt"])]);
+      const from = ["/work/page.meno"];
+      now(await jobs.jobFilesWhere("/work/page.meno", [{ sha256: SHA, job: "job-a", name: "log.txt", size: 4, from }, { sha256: "b".repeat(64), job: "job-a", name: "work/out.txt", size: 14, from }], true));
+      now(await jobs.keptFilesWhere("/work/new.meno", "/work/page.meno", from, [{ sha256: SHA, size: 4, at: "/data/x.out" }, { sha256: SHA, pdf: true }], false, ["b".repeat(64)]));
+      now(await jobs.keptFilesWhere("/work/new.meno", null, [], [{ sha256: "", of: "job-a" }], true));
+      step("one set down for a save, and taken away again");
+      await jobs.stageJobFile("save-1", SHA, bytes);
+      await jobs.unstageJobFiles("save-1");
+      step("a copy of the file opened");
+      now([await jobs.fileNow("/work/page.meno"), await jobs.openedKept("/work/page.meno", 10, 1, [{ sha256: SHA, size: 4 }]), await jobs.openedKept("/work/page.meno", 10, null, [])]);
+      step("written back out: from a file, a name that is not plain among them, from a copy beside it, from its bytes, and as it is there");
+      for (const source of [{ from: "/work/p\u00e4ge 1.meno" }, { from: "/work/page.meno", via: "/work/page (old).meno" }, { bytes }, { there: true as const }]) now(await jobs.writeJobBack("job-a", "work/out.txt", SHA, source));
+      step("a job's log read from the workspace's file");
+      now(await keptLogOf("job-a", { job: "job-a", files: [{ name: "log.txt", size: 4, sha256: SHA, role: "log" }] }, "/work/page.meno"));
+      step("the folders of what was saved cleared");
+      now(await jobs.clearSavedFolders("/work/page.meno", [{ job: "job-a", files: [{ name: "log.txt", sha256: SHA, size: 4 }] }]));
+    },
+  },
+  "the jobs in Settings, and an output looked for again": {
+    answers: {
+      computer_resources: { cores: 8, physical: 4, memory: 16384 },
+      jobs_folder: { path: "/jobs", own: true, missing: false },
+      jobs_list: [{ id: "job-b", plugin: "p", program: "b", state: "done", created: 1, ended: 2 }],
+      jobs_finished_bytes: 4096,
+      jobs_clear_finished: 1,
+      jobs_folder_choose: (a: { path: string | null }) => ({ path: a.path ?? "/jobs", own: a.path == null, missing: false }),
+      "plugin:dialog|open": (a: { options: { directory?: boolean } }) => (a.options.directory ? "/other" : "/data/moved.out"),
+      "plugin:fs|read_file": (a: { path: string }) => {
+        if (a.path !== "/data/moved.out") throw new Error("no such file");
+        return new TextEncoder().encode("an output\n").buffer;
+      },
+    },
+    go: async ({ step, lines }) => {
+      step("where jobs run, chosen and put back, and finished jobs cleared");
+      const settings = await partOfPage(async () => {
+        const { default: JobSettings } = await import("../../ui/features/SettingsPanel/JobSettings");
+        return <JobSettings />;
+      });
+      await pause(20);
+      await settings.press("Choose…");
+      await settings.press("Meno's own");
+      await settings.press("Clear");
+      await settings.gone();
+      step("an output no longer where it was, found by the chemist");
+      const { findOutput, outputOf, sha256Of } = await import("../../lib/calc/asks");
+      const source = { name: "x.out", path: "/data/x.out", sha256: await sha256Of("an output\n") };
+      lines.push(`# there: ${(await outputOf(source)) !== undefined}`);
+      lines.push(`# found: ${await findOutput(source)}; held: ${(await outputOf(source))?.name}`);
+      const other = await findOutput({ name: "y.out", sha256: SHA }).catch((e: Error) => e.message);
+      lines.push(`# ${other}`);
+    },
+  },
 };
