@@ -143,6 +143,14 @@ describe("a long chain goes on in its zigzag through a carbon with two ends on i
     ["6,6-dimethyloctadecane", "CCCCCC(C)(C)CCCCCCCCCCCC", [...from(0, 6), ...from(8, 12)], 5, [6, 7]],
     ["9-methylheptadecan-9-ol", "CCCCCCCCC(C)(O)CCCCCCCC", [...from(0, 9), ...from(11, 8)], 8, [9, 10]],
     ["9,9-difluorooctadecanoic acid", "CCCCCCCCCC(F)(F)CCCCCCCC(=O)O", [...from(0, 10), ...from(12, 8)], 9, [10, 11]],
+    // (through an N or a Si with two methyls as through a carbon)
+    ["didodecyldimethylammonium", "CCCCCCCCCCCC[N+](C)(C)CCCCCCCCCCCC", [...from(0, 13), ...from(15, 12)], 12, [13, 14]],
+    ["dimethyldioctylsilane", "CCCCCCCC[Si](C)(C)CCCCCCCC", [...from(0, 9), ...from(11, 8)], 8, [9, 10]],
+    // (one methyl, and a small group beside it)
+    ["2-methyl-2-octyldecan-1-ol", "CCCCCCCCC(C)(CO)CCCCCCCC", [...from(0, 9), ...from(12, 8)], 8, [9, 10]],
+    ["2-hexyl-2-methylnonanoic acid", "CCCCCCCC(C)(C(=O)O)CCCCCC", [...from(0, 8), ...from(12, 6)], 7, [8, 9]],
+    ["2-butyl-2-methyldecanenitrile", "CCCCCCCCC(C)(C#N)CCCC", [...from(0, 9), ...from(12, 4)], 8, [9, 10]],
+    ["7-ethyltetradecan-7-ol", "CCCCCCCC(O)(CC)CCCCCC", [...from(0, 8), ...from(11, 6)], 7, [8, 9]],
   ];
   it.each(FOUR)("%s: 120 degrees between the chain's bonds, 60 between its ends, the chain level", (_, smiles, chain, at, [e, f]) => {
     const d = drawn(smiles);
@@ -166,6 +174,8 @@ describe("a long chain goes on in its zigzag through a carbon with two ends on i
       ["CCCC(C)(C)CCC", 3, [4, 5]],
       ["CCCCC(C)(O)C/C=C/[C@H]1[C@H](O)CC(=O)[C@@H]1CCCCCCC(=O)OC", 4, [5, 6]],
       ["CC(C)CC(C)(O)C#CC(C)(O)CC(C)C", 4, [5, 6]],
+      ["CCCC(C)(CO)CCC", 3, [4, 5]],
+      ["CCCCCCCCCCCC[N+](C)(C)Cc1ccccc1", 12, [13, 14]],
     ] as const) {
       const d = drawn(smiles);
       expect(Math.min(d.angle(ends[0], at, ends[1]), 90), smiles).toBeCloseTo(90, 1);

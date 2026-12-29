@@ -1560,7 +1560,12 @@ they hang from.
   (3,6-dimethyl-3,4,5-octatriene), it stays level. **A carbon with two ends on it**
   carries a chain of eight carbons or more on in its zigzag, its two ends
   60 degrees apart on the wider side (`mainChain.ts` `endsOnChain`), as the
-  same carbon is drawn where its configuration is given. A part laid out
+  same carbon is drawn where its configuration is given. An N or a Si with
+  two methyls carries it on alike (`chainCarries`): didodecyldimethylammonium,
+  dimethyldioctylsilane. So does a carbon with one end and one small group,
+  of three atoms at most and in no ring - a CH2OH, a cyano, a carboxyl -
+  the two of them on the wider side; three long chains on one carbon are
+  left as they were. A part laid out
   alone, whose chain goes on past it, is told by the whole structure
   whether it is such a carbon (`LayoutAtom.longChain`), so that a part
   cleaned up with the rest held is drawn as the whole is. A chain of

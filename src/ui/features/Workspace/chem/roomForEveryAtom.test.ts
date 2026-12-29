@@ -1,5 +1,5 @@
 /**
- * Drawings where an atom stood too near another (lib/layout/ringsClearOfChain), by the page's own Clean up: a structure drawn from a SMILES and one
+ * Drawings where an atom stood too near another (lib/layout/ringsClearOfChain) or a long chain folded at one (lib/layout/mainChain `endsOnChain`), by the page's own Clean up: a structure drawn from a SMILES and one
  * cleaned up are one drawing, and the same compound.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -38,6 +38,8 @@ describe("a drawing with room for every atom is the same from a SMILES and by Cl
   it.each([
     ["Tyr-Gly", "N[C@@H](Cc1ccc(O)cc1)C(=O)NCC(=O)O"],
     ["Leu-enkephalin", "N[C@@H](Cc1ccc(O)cc1)C(=O)NCC(=O)NCC(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@@H](CC(C)C)C(=O)O"],
+    ["didodecyldimethylammonium", "CCCCCCCCCCCC[N+](C)(C)CCCCCCCCCCCC"],
+    ["2-methyl-2-octyldecan-1-ol", "CCCCCCCCC(C)(CO)CCCCCCCC"],
   ])("%s", async (_, smiles) => {
     const typed = drawnFromSmiles(smiles) as Model;
     // (cleaned up from another drawing of it, each atom a little off its place)
