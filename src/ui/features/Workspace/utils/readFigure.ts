@@ -7,7 +7,6 @@
  * apart from ./figures, which the workers' own code imports: a worker cannot
  * start another of its kind.
  */
-import { isTauri } from "@tauri-apps/api/core";
 import type { Box, FigureDrawn } from "../../../../lib/figure/drawn";
 import { platform } from "../../../../lib/platform";
 import type { FigureRead } from "../../../../lib/figure/read";
@@ -114,7 +113,7 @@ async function readBoxPicture(sha256: string, page: number, box: Box): Promise<F
  * reads pictures, where Meno read nothing and the chemist asks for it.
  */
 export async function readPicture(picture: Pick<PictureItem, "sha256" | "media">, by?: "plugin"): Promise<FigureResult | Unread> {
-  if (!isTauri()) return { none: "Pictures are read in the app." };
+  if (!platform().plugins) return { none: "Pictures are read in the app." };
   const png = await picturePng(picture);
   if (!png) return { none: "A film is not read as a structure." };
   if (by !== "plugin") return withPluginOffered(await ownPicture(png, { scale: 1, x: 0, y: 0 }, [], (x, y, bond) => ({ sha256: picture.sha256, x, y, bond })));

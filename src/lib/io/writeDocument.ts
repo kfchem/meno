@@ -3,14 +3,12 @@
  * file exported, a style, a procedure, a picture, a PDF - whole, or not at
  * all (docs/FILE-IO.md, *Save and Export*; src-tauri/src/savefile.rs): a
  * save that fails part way leaves the file that was there as it was.
- * Every such file is written through here; and Meno's own files, kept in
- * its folders - its settings - through `writeAppFile`, the same way.
+ * Every such file is written through here; Meno's own files, kept in its
+ * folders, the platform writes the same way (lib/platform/app/appFile).
  */
 import { beingWritten } from "../doc/beingWritten";
 import { saveTokenFor } from "../pageBack";
 import { platform } from "../platform";
-import { writeAppFile as write } from "../platform/app/appFile";
-import { desktop } from "../platform/app/transport";
 import { targetOf } from "./chosen";
 
 /** A file to be added to a workspace's file from the disk as it is written (src-tauri keptjobs.rs `Appended`) - a job's, or the workspace's own (`media`): from its job's folder, from a workspace's file that holds it (`from`), from an output's own file (`at`), from the PDFs Meno holds (`pdf`), or from where Meno set it down as the page sent it for this save (`staged`). */
@@ -62,6 +60,3 @@ export async function writeDocumentNow(path: string, content: Uint8Array | strin
   // (noted as being written, so that Meno is not closed on it unsaid: lib/doc/closing)
   return beingWritten(path, () => files.write(targetOf(path), bytes, how));
 }
-
-/** One of Meno's own files, in its data folder (`data`) or its local one (`local`), written whole or not at all (lib/platform/app/appFile). */
-export const writeAppFile = (rel: string, text: string, folder: "data" | "local" = "data"): Promise<void> => write(desktop, rel, text, folder);

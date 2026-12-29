@@ -1,0 +1,9 @@
+computer_resources {}
+jobs_folder {}
+jobs_list {}
+jobs_finished_bytes {}
+jobs_folder_choose {"path":"/other"}
+jobs_folder_choose {"path":null}
+jobs_clear_finished {}
+jobs_list {}
+jobs_finished_bytes {}

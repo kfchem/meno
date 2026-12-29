@@ -4,7 +4,7 @@
  * already, and the rest fetched by the app - asking first, the first time -
  * and kept (src-tauri/src/ccd.rs).
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { platform } from "../platform";
 import { askToConnect, type ConsentRequest } from "./network";
 import { isComponentId, readComponent, type Component } from "../chem/ccd";
 
@@ -24,8 +24,6 @@ export const CCD_CONSENT: ConsentRequest = {
   hosts: CCD_HOSTS,
 };
 
-type Answer = { found: Record<string, string>; absent: string[]; missing: string[] };
-
 /**
  * The components named, as the dictionary defines them: those kept
  * already, and the rest fetched - asking first, the first time - and kept.
@@ -33,12 +31,13 @@ type Answer = { found: Record<string, string>; absent: string[]; missing: string
  * left out (`absent`).
  */
 export async function componentsNamed(names: readonly string[]): Promise<{ components: Map<string, Component>; absent: string[] } | null> {
-  if (!isTauri()) throw new Error("the dictionary is reached from the app only");
+  const network = platform().network;
+  if (!network) throw new Error("the dictionary is reached from the app only");
   const ids = [...new Set(names.filter(isComponentId))];
-  let answer = await invoke<Answer>("ccd_components", { ids, fetch: false });
+  let answer = await network.componentsKept(ids);
   if (answer.missing.length) {
     if (!(await askToConnect(CCD_CONSENT))) return null;
-    const fetched = await invoke<Answer>("ccd_components", { ids: answer.missing, fetch: true, hosts: CCD_CONSENT.hosts });
+    const fetched = await network.fetchComponents(answer.missing, CCD_CONSENT.hosts);
     answer = { found: { ...answer.found, ...fetched.found }, absent: fetched.absent, missing: [] };
   }
   const components = new Map<string, Component>();

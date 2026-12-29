@@ -48,6 +48,8 @@ vi.mock("../pyEnv", () => ({
   pluginFilesFolder: async () => null,
 }));
 
+(await import("../../test/appsJobs")).appsJobs();
+(await import("../../test/appsPlugins")).appsPlugins();
 const { workerOf, stopWorker, LONG_IDLE_MS } = await import("./process");
 
 /** A plugin as its manifest makes it: the roles it fills, the files it reads, which of its requests take long where it says. */

@@ -18,8 +18,7 @@
  * out, or what is not to be had, each job's record names, with its size.
  */
 import { keptAsSaid, type Unsaved } from "../utils/savedSaid";
-import { readTextFile } from "@tauri-apps/plugin-fs";
-import { clearSavedFolders, fileNow, jobFilesWhere, jobKept, openedKept, stageJobFile, unstageJobFiles, writeJobBack, type AskedJobFile, type ClearedSaved, type FoundJobFile, type JobFolderFiles, type NamedJobFile, type WrittenBack } from "../../../../lib/jobs";
+import { clearSavedFolders, fileNow, jobFilesWhere, jobKept, logWrittenBack, openedKept, stageJobFile, unstageJobFiles, writeJobBack, type AskedJobFile, type ClearedSaved, type FoundJobFile, type JobFolderFiles, type NamedJobFile, type WrittenBack } from "../../../../lib/jobs";
 import type { Appended } from "../../../../lib/io/writeDocument";
 import { ENTRY_BYTES, JOB_FILE_MEDIA, MOST_FILE, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type MenoFile } from "../../../../lib/doc/menoFile";
 import { kindInfo } from "./kinds";
@@ -580,8 +579,7 @@ export async function keptLogOf(job: string, record: KeptJob | undefined, savedP
   if (!back) return null;
   // (one there that is not it, changed since: never shown as what its program said)
   if (back.differs) return "(The log was changed outside Meno, in the folder Show files opens.)";
-  // (written beside its work folder, as its folder had it)
-  return readTextFile(back.work.replace(/[\\/]work[\\/]?$/, "") + (back.work.includes("\\") ? "\\" : "/") + "log.txt").catch(() => null);
+  return logWrittenBack(back).catch(() => null);
 }
 
 /**

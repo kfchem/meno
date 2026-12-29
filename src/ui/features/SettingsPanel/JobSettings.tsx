@@ -1,8 +1,7 @@
-import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { chooseJobsFolder, clearFinishedJobs, computerCores, coresCountedSaid, computerResources, finished, finishedJobsBytes, jobsFolder, keptText, limitsOf, listJobs, runningOf, type JobsFolder } from "../../../lib/jobs";
+import { askJobsFolder, chooseJobsFolder, clearFinishedJobs, computerCores, coresCountedSaid, computerResources, finished, finishedJobsBytes, jobsFolder, keptText, limitsOf, listJobs, runningOf, type JobsFolder } from "../../../lib/jobs";
 import type { Option, OptionValues } from "../../../lib/options";
+import { platform } from "../../../lib/platform";
 import { keepsJobFolders, QUIET_AFTER_MIN, QUIET_AFTER_MOST, useAppSettings, type CalculationSettings } from "../../../lib/settings/appSettings";
 import OptionRows from "../../options/OptionRows";
 
@@ -61,7 +60,7 @@ export default function JobSettings() {
   const setCalculations = useAppSettings((s) => s.setCalculations);
   const [computer, setComputer] = useState<{ cores: number; memory: number; physical?: number }>({ cores: computerCores(), memory: 0 });
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!platform().jobs) return;
     computerResources().then(setComputer, () => {});
   }, []);
   const limits = limitsOf(calculations, computer);
@@ -95,14 +94,14 @@ export default function JobSettings() {
   const [folder, setFolder] = useState<JobsFolder | null>(null);
   const [folderWhy, setFolderWhy] = useState<string | null>(null);
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!platform().jobs) return;
     jobsFolder().then(setFolder, () => {});
   }, []);
   const choose = async (own: boolean) => {
     setFolderWhy(null);
-    const path = own ? null : await openDialog({ directory: true, multiple: false, title: "Where jobs run" }).catch(() => null);
-    if (!own && typeof path !== "string") return;
-    chooseJobsFolder(path).then(setFolder, (e) => setFolderWhy(String(e)));
+    const chosen = own ? null : await askJobsFolder("Where jobs run").catch(() => null);
+    if (!own && chosen == null) return;
+    chooseJobsFolder(chosen).then(setFolder, (e) => setFolderWhy(String(e)));
   };
 
   // the finished jobs whose files are kept, and the bytes they hold
@@ -110,7 +109,7 @@ export default function JobSettings() {
   const [bytes, setBytes] = useState<number | null>(null);
   const [clearing, setClearing] = useState(false);
   const count = useCallback(() => {
-    if (!isTauri()) return;
+    if (!platform().jobs) return;
     listJobs().then(
       (jobs) => setKept(jobs.filter((j) => finished(j.state)).length),
       () => setKept(null),

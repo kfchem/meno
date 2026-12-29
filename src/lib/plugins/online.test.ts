@@ -4,6 +4,7 @@ import { CATALOGUE_PURPOSE, type CatalogueEntry } from "./catalogue";
 import { getPlugin, keptOnline, listOnline, removeFiles, useOnline, type PluginFiles } from "./online";
 import { listedName, setListedNames } from "./known";
 import { pluginName } from "../calc/catalog";
+import { pluginsBy } from "../../test/appsPlugins";
 
 const HEX = "b".repeat(64);
 const ENTRY = {
@@ -28,7 +29,7 @@ function backend(answer: () => unknown) {
     asked.push(args as { fetch: boolean });
     return answer();
   });
-  return { ask: ask as never, asked };
+  return { ask: pluginsBy(ask), asked };
 }
 
 /** A fresh launch: the catalogue not yet listed or fetched - the network allowed for it, from before. */
@@ -187,6 +188,7 @@ describe("a plugin got, taken into use", () => {
     const manifest = JSON.stringify({ ...MANIFEST, id: "sketch-new" });
     vi.doMock("@tauri-apps/api/core", () => ({ invoke: async (cmd: string) => (cmd === "plugins_installed" ? [{ id: "sketch-new", version: "0.2.0", dir: "/data/plugins/sketch-new/0.2.0", manifest, grammars: {} }] : null) }));
     vi.resetModules();
+    (await import("../../test/appsPlugins")).appsPlugins();
     const { PLUGIN_FILES: files } = await import("./online");
     const { anyPluginById } = await import("../calc/catalog");
     expect(anyPluginById("sketch-new")).toBeUndefined();

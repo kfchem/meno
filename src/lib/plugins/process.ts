@@ -30,9 +30,7 @@
  * runs no worker: whoever asks, none of it is started. A program outside
  * Meno starts its bridge, and Meno's backend listens for it itself.
  */
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { appLocalDataDir, join } from "@tauri-apps/api/path";
+import type { WorkerLine } from "../platform/types";
 import { ensurePyEnv, pluginFilesFolder, pyEnvReady } from "../pyEnv";
 import type { PythonPlugin } from "../calc/catalog";
 import { counter, ReaderClient, type Queue, type Watch } from "../calc/client";
@@ -41,6 +39,7 @@ import { searchFree } from "./searchFree";
 import { idleWatch, watchAll, type IdleWatch } from "./idle";
 import { longOf, twoKinds } from "./long";
 import { awake, type AwakeWatch } from "./awake";
+import { ofPlugins } from "./ofPlugins";
 import { liveJobsOf } from "../jobs";
 import { ChemClient } from "../roles/client";
 import { ROLES } from "./roles";
@@ -164,8 +163,6 @@ function slotOf(pool: () => Pool, long: boolean): Slot {
   return slot;
 }
 
-type Line = { id: string; line: string };
-
 /** How many of the last lines a worker wrote to its standard error are kept: the last says why one that stopped as it started did. */
 const ERR_LINES = 5;
 
@@ -174,7 +171,7 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
   if (!(await pyEnvReady(p.profile))) throw new Error(`${p.name} is not added: add it in Settings, Plugins.`);
   const python = await ensurePyEnv(p.profile);
   // (its worker in the folder of its version in use, in Meno's local data folder: lib/plugins/known)
-  const script = await join(await appLocalDataDir(), p.worker);
+  const script = await ofPlugins((o) => o.pathOf(p.worker));
   const files = await pluginFilesFolder(p);
   // (heard from before the worker's id is known, so that nothing it says
   // first is missed; kept to its own lines once it is)
@@ -187,8 +184,8 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
     saidReady = resolve;
     notReady = reject;
   });
-  const early: Line[] = [];
-  const hear = (m: Line) => {
+  const early: WorkerLine[] = [];
+  const hear = (m: WorkerLine) => {
     if (id === null) return void early.push(m);
     if (m.id !== id || stopped) return;
     idle.heard();
@@ -215,13 +212,14 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
     kept.end();
     if (slot.watch === own) slot.watch = null;
   };
-  const errs: Line[] = [];
-  const stopErr = await listen<string>("ext:stderr", (e) => {
-    const m: Line = JSON.parse(e.payload);
-    if (id === null || m.id === id) errs.push(m);
-    if (errs.length > ERR_LINES * 4) errs.splice(0, errs.length - ERR_LINES * 4);
-  });
-  const stopOut = await listen<string>("ext:stdout", (e) => hear(JSON.parse(e.payload)));
+  const errs: WorkerLine[] = [];
+  const stopErr = await ofPlugins((o) =>
+    o.onComplaint((m) => {
+      if (id === null || m.id === id) errs.push(m);
+      if (errs.length > ERR_LINES * 4) errs.splice(0, errs.length - ERR_LINES * 4);
+    }),
+  );
+  const stopOut = await ofPlugins((o) => o.onSaid(hear));
   const unhear = () => {
     stopOut();
     stopExit();
@@ -230,8 +228,8 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
   let wasReady = false;
   let exited = false;
   let running: Running | null = null;
-  const stopExit = await listen<string>("ext:exit", (e) => {
-    if (JSON.parse(e.payload).id !== id) return;
+  const stopExit = await ofPlugins((o) => o.onGone((gone) => {
+    if (gone !== id) return;
     exited = true;
     unwatch();
     unhear();
@@ -242,9 +240,9 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
     if (!wasReady) return notReady(new Error(`${p.name} stopped as it started${why ? `: ${why}` : ""}`));
     // (gone of itself: what it was on, and what waits, fail, saying so; started again when next asked)
     if (running) slot.queue.gone(running, `${p.name} stopped`);
-  });
+  }));
   try {
-    id = await invoke<string>("ext_spawn_sidecar", { payload: { entry: python, args: ["-u", script, ...(files ? [files] : [])] } });
+    id = await ofPlugins((o) => o.start(python, ["-u", script, ...(files ? [files] : [])]));
   } catch (e) {
     // (not started: nothing left listening)
     unwatch();
@@ -258,7 +256,7 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
     if (stopped || exited) return Promise.resolve();
     stopped = true;
     unwatch();
-    return invoke("ext_kill", { id: worker, ...(takenBack ? { takenBack } : {}) }).then(
+    return ofPlugins((o) => o.kill(worker, takenBack)).then(
       () => undefined,
       () => undefined,
     );
@@ -274,7 +272,7 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
       id: worker,
       version,
       // (a converse request goes by the one way the backend takes it, which adds the person's key: src-tauri/src/model.rs)
-      send: (line) => (CONVERSE.test(line) ? invoke("ext_converse", { id: worker, request: line }) : void invoke("ext_stdin", { id: worker, data: line + "\n" })),
+      send: (line) => (CONVERSE.test(line) ? ofPlugins((o) => o.converse(worker, line)) : void ofPlugins((o) => o.hand(worker, line + "\n"))),
       stop: kill,
     };
     return running;

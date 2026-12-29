@@ -1,0 +1,219 @@
+# not set up, its lock not there; then there
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+# false
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"uv/stamps/plugin-sketchkit.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}
+plugin:fs|exists {"path":"uv/plugin-sketchkit/venv/bin/python","options":{"baseDir":15}}
+# false
+# set up: no, and yes; and there
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"uv/stamps/plugin-sketchkit.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}
+plugin:fs|exists {"path":"uv/plugin-sketchkit/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|mkdir {"path":"env-stamps","options":{"baseDir":15,"recursive":true}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+plugin:fs|mkdir {"path":"env-stamps/uv","options":{"baseDir":15,"recursive":true}}
+# Download Sketchkit? No
+# "Setting up Sketchkit needs the network, and the download was declined. Do this again, and allow it."
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"uv/stamps/plugin-sketchkit.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}
+plugin:fs|exists {"path":"uv/plugin-sketchkit/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+# Download Sketchkit? Yes
+net_grant {"purpose":"python-env:plugin-sketchkit"}
+py_env_setup_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit","hosts":["releases.astral.sh","pypi.org","files.pythonhosted.org"]}}
+write_app_file {"bytes":99,"text":"{\n  \"lockSha\": \"c9cfb41de826021b24b7bb21a0576028fec449147fa913d6496fdeca943b2f3c\",\n  \"py\": \"3.12\"\n}"} {"headers":{"rel":"env-stamps%2Fuv%2Fplugin-sketchkit.json","base":"local"}}
+# "/data/uv/plugin-sketchkit/venv/bin/python"
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}
+plugin:fs|exists {"path":"uv/plugin-sketchkit/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}
+plugin:fs|exists {"path":"uv/plugin-sketchkit/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+# [true,"/data/uv/plugin-sketchkit/venv/bin/python"]
+# one with files besides, its questions gathered; then set up, how far its files have come told
+plugin:fs|exists {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-lumen.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"uv/stamps/plugin-lumen.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/lumen/0.5.0/requirements.lock","venvHome":"uv/plugin-lumen/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-lumen.json","pythonVersion":"3.12","purpose":"python-env:plugin-lumen","label":"Setting up Lumen"}}
+plugin:fs|exists {"path":"uv/plugin-lumen/venv/bin/python","options":{"baseDir":15}}
+plugin_files {"plugin":"lumen","fetch":false}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+# ["python-env:plugin-lumen"]
+plugin:fs|exists {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-lumen.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"uv/stamps/plugin-lumen.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/lumen/0.5.0/requirements.lock","venvHome":"uv/plugin-lumen/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-lumen.json","pythonVersion":"3.12","purpose":"python-env:plugin-lumen","label":"Setting up Lumen"}}
+plugin:fs|exists {"path":"uv/plugin-lumen/venv/bin/python","options":{"baseDir":15}}
+plugin_files {"plugin":"lumen","fetch":false}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+# Download Lumen? Yes
+net_grant {"purpose":"python-env:plugin-lumen"}
+py_env_setup_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/lumen/0.5.0/requirements.lock","venvHome":"uv/plugin-lumen/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-lumen.json","pythonVersion":"3.12","purpose":"python-env:plugin-lumen","label":"Setting up Lumen","hosts":["releases.astral.sh","pypi.org","files.pythonhosted.org","downloads.example.org"]}}
+write_app_file {"bytes":188,"text":"{\n  \"lockSha\": \"c9cfb41de826021b24b7bb21a0576028fec449147fa913d6496fdeca943b2f3c\",\n  \"py\": \"3.12\",\n  \"files\": [\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  ]\n}"} {"headers":{"rel":"env-stamps%2Fuv%2Fplugin-lumen.json","base":"local"}}
+plugin:event|listen {"event":"plugin-files:progress","target":{"kind":"Any"},"handler":1}
+plugin_files {"plugin":"lumen","fetch":true,"hosts":["downloads.example.org"]}
+# come: 0.25
+plugin:event|unlisten {"event":"plugin-files:progress","eventId":1}
+# "/data/uv/plugin-lumen/venv/bin/python"
+plugin_files {"plugin":"lumen","fetch":false}
+plugin:fs|exists {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-lumen.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"env-stamps/uv/plugin-lumen.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/lumen/0.5.0/requirements.lock","venvHome":"uv/plugin-lumen/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-lumen.json","pythonVersion":"3.12","purpose":"python-env:plugin-lumen","label":"Setting up Lumen"}}
+plugin:fs|exists {"path":"uv/plugin-lumen/venv/bin/python","options":{"baseDir":15}}
+plugin_files {"plugin":"lumen","fetch":false,"through":false}
+# ["/data/files/lumen",true]
+# one of the other maker's, its record kept in the old place; and one made of what is here
+plugin:fs|exists {"path":"plugins/tightbind/0.2.0/pixi.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/tightbind/0.2.0/pixi.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/pixi/plugin-tightbind.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"pixi/stamps/plugin-tightbind.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"pixi","lockPath":"plugins/tightbind/0.2.0/pixi.lock","venvHome":"pixi/plugin-tightbind","venvPythonRel":".pixi/envs/default/bin/python","stampPath":"env-stamps/pixi/plugin-tightbind.json","pythonVersion":"3.12","purpose":"python-env:plugin-tightbind","label":"Setting up Tightbind"}}
+plugin:fs|exists {"path":"pixi/plugin-tightbind/activation.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/pixi","options":{"baseDir":15}}
+plugin:fs|mkdir {"path":"env-stamps/pixi","options":{"baseDir":15,"recursive":true}}
+# Download Tightbind? Yes
+net_grant {"purpose":"python-env:plugin-tightbind"}
+py_env_setup_pixi {"payload":{"os":"macos","host":"pixi","lockPath":"plugins/tightbind/0.2.0/pixi.lock","venvHome":"pixi/plugin-tightbind","venvPythonRel":".pixi/envs/default/bin/python","stampPath":"env-stamps/pixi/plugin-tightbind.json","pythonVersion":"3.12","purpose":"python-env:plugin-tightbind","label":"Setting up Tightbind","hosts":["github.com","release-assets.githubusercontent.com","conda.anaconda.org"]}}
+write_app_file {"bytes":99,"text":"{\n  \"lockSha\": \"e8e2e85e57992d9a5599b00171889f34ecefccbdb9818d60431a0ff3874c4bfa\",\n  \"py\": \"3.12\"\n}"} {"headers":{"rel":"env-stamps%2Fpixi%2Fplugin-tightbind.json","base":"local"}}
+# "/data/pixi/plugin-tightbind/.pixi/envs/default/bin/python"
+plugin:fs|exists {"path":"plugins/tightbind/0.2.0/pixi.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/tightbind/0.2.0/pixi.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/pixi/plugin-tightbind.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"pixi/stamps/plugin-tightbind.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"pixi/stamps/plugin-tightbind.json","options":{"baseDir":15}}
+write_app_file {"bytes":99,"text":"{\n  \"lockSha\": \"e8e2e85e57992d9a5599b00171889f34ecefccbdb9818d60431a0ff3874c4bfa\",\n  \"py\": \"3.12\"\n}"} {"headers":{"rel":"env-stamps%2Fpixi%2Fplugin-tightbind.json","base":"local"}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"pixi","lockPath":"plugins/tightbind/0.2.0/pixi.lock","venvHome":"pixi/plugin-tightbind","venvPythonRel":".pixi/envs/default/bin/python","stampPath":"env-stamps/pixi/plugin-tightbind.json","pythonVersion":"3.12","purpose":"python-env:plugin-tightbind","label":"Setting up Tightbind"}}
+plugin:fs|exists {"path":"pixi/plugin-tightbind/activation.json","options":{"baseDir":15}}
+# true
+plugin:fs|exists {"path":"plugins/manyread/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/manyread/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-manyread.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"uv/stamps/plugin-manyread.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/manyread/0.3.0/requirements.lock","venvHome":"uv/plugin-manyread/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-manyread.json","pythonVersion":"3.12","purpose":"python-env:plugin-manyread","label":"Setting up Manyread"}}
+plugin:fs|exists {"path":"uv/plugin-manyread/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+py_env_setup_uv_here {"payload":{"os":"macos","host":"uv","lockPath":"plugins/manyread/0.3.0/requirements.lock","venvHome":"uv/plugin-manyread/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-manyread.json","pythonVersion":"3.12","purpose":"python-env:plugin-manyread","label":"Setting up Manyread"}}
+write_app_file {"bytes":99,"text":"{\n  \"lockSha\": \"c9cfb41de826021b24b7bb21a0576028fec449147fa913d6496fdeca943b2f3c\",\n  \"py\": \"3.12\"\n}"} {"headers":{"rel":"env-stamps%2Fuv%2Fplugin-manyread.json","base":"local"}}
+# "/data/uv/plugin-manyread/venv/bin/python"
+# one stopped as it is set up
+plugin:fs|exists {"path":"plugins/ncigrid/0.2.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/ncigrid/0.2.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-ncigrid.json","options":{"baseDir":15}}
+plugin:fs|exists {"path":"uv/stamps/plugin-ncigrid.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/ncigrid/0.2.0/requirements.lock","venvHome":"uv/plugin-ncigrid/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-ncigrid.json","pythonVersion":"3.12","purpose":"python-env:plugin-ncigrid","label":"Setting up NCIgrid interface"}}
+plugin:fs|exists {"path":"uv/plugin-ncigrid/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+# Set up the NCIgrid interface? Yes
+net_grant {"purpose":"python-env:plugin-ncigrid"}
+py_env_setup_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/ncigrid/0.2.0/requirements.lock","venvHome":"uv/plugin-ncigrid/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-ncigrid.json","pythonVersion":"3.12","purpose":"python-env:plugin-ncigrid","label":"Setting up NCIgrid interface","hosts":["releases.astral.sh","pypi.org","files.pythonhosted.org"]}}
+py_env_setup_stop {"purpose":"python-env:plugin-ncigrid"}
+# "its set-up was stopped."
+# a worker started and asked, one conversed with, one gone of itself, and stopped
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}
+plugin:fs|exists {"path":"uv/plugin-sketchkit/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}
+plugin:fs|exists {"path":"uv/plugin-sketchkit/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+plugin:path|resolve_directory {"directory":15}
+plugin:path|join {"paths":["/data","plugins/sketchkit/0.3.0/worker.py"]}
+plugin:event|listen {"event":"ext:stderr","target":{"kind":"Any"},"handler":2}
+plugin:event|listen {"event":"ext:stdout","target":{"kind":"Any"},"handler":3}
+plugin:event|listen {"event":"ext:exit","target":{"kind":"Any"},"handler":4}
+ext_spawn_sidecar {"payload":{"entry":"/data/uv/plugin-sketchkit/venv/bin/python","args":["-u","/data/plugins/sketchkit/0.3.0/worker.py"]}}
+# ["w1","1.2"]
+ext_stdin {"id":"w1","data":"{\"id\":1,\"op\":\"prepare\",\"step\":\"s\",\"entries\":[],\"options\":{}}\n"}
+# {"jobs":[]}
+ext_converse {"id":"w1","request":"{\"id\":2,\"op\":\"converse\"}"}
+# {"text":"hello"}
+plugin:event|unlisten {"event":"ext:stdout","eventId":3}
+plugin:event|unlisten {"event":"ext:exit","eventId":4}
+plugin:event|unlisten {"event":"ext:stderr","eventId":2}
+plugin:fs|exists {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-lumen.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"env-stamps/uv/plugin-lumen.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/lumen/0.5.0/requirements.lock","venvHome":"uv/plugin-lumen/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-lumen.json","pythonVersion":"3.12","purpose":"python-env:plugin-lumen","label":"Setting up Lumen"}}
+plugin:fs|exists {"path":"uv/plugin-lumen/venv/bin/python","options":{"baseDir":15}}
+plugin_files {"plugin":"lumen","fetch":false,"through":false}
+plugin:fs|exists {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/lumen/0.5.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-lumen.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"env-stamps/uv/plugin-lumen.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/lumen/0.5.0/requirements.lock","venvHome":"uv/plugin-lumen/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-lumen.json","pythonVersion":"3.12","purpose":"python-env:plugin-lumen","label":"Setting up Lumen"}}
+plugin:fs|exists {"path":"uv/plugin-lumen/venv/bin/python","options":{"baseDir":15}}
+plugin_files {"plugin":"lumen","fetch":false}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+plugin:path|resolve_directory {"directory":15}
+plugin:path|join {"paths":["/data","plugins/lumen/0.5.0/worker.py"]}
+plugin_files {"plugin":"lumen","fetch":false}
+plugin:event|listen {"event":"ext:stderr","target":{"kind":"Any"},"handler":5}
+plugin:event|listen {"event":"ext:stdout","target":{"kind":"Any"},"handler":6}
+plugin:event|listen {"event":"ext:exit","target":{"kind":"Any"},"handler":7}
+ext_spawn_sidecar {"payload":{"entry":"/data/uv/plugin-lumen/venv/bin/python","args":["-u","/data/plugins/lumen/0.5.0/worker.py","/data/files/lumen"]}}
+# "w2"
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}
+plugin:fs|exists {"path":"uv/plugin-sketchkit/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"plugins/sketchkit/0.3.0/requirements.lock","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+plugin:fs|read_text_file {"path":"env-stamps/uv/plugin-sketchkit.json","options":{"baseDir":15}}
+py_env_python_path_uv {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}
+plugin:fs|exists {"path":"uv/plugin-sketchkit/venv/bin/python","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps","options":{"baseDir":15}}
+plugin:fs|exists {"path":"env-stamps/uv","options":{"baseDir":15}}
+plugin:path|resolve_directory {"directory":15}
+plugin:path|join {"paths":["/data","plugins/sketchkit/0.3.0/worker.py"]}
+plugin:event|listen {"event":"ext:stderr","target":{"kind":"Any"},"handler":8}
+plugin:event|listen {"event":"ext:stdout","target":{"kind":"Any"},"handler":9}
+plugin:event|listen {"event":"ext:exit","target":{"kind":"Any"},"handler":10}
+ext_spawn_sidecar {"payload":{"entry":"/data/uv/plugin-sketchkit/venv/bin/python","args":["-u","/data/plugins/sketchkit/0.3.0/worker.py"]}}
+# "w3"
+ext_kill {"id":"w3"}
+ext_kill {"id":"w2"}
+# the computer kept awake for a long question, and let go
+worker_awake {"held":true}
+worker_awake {"held":false}
+# an environment taken away
+py_env_remove {"payload":{"os":"macos","host":"uv","lockPath":"plugins/sketchkit/0.3.0/requirements.lock","venvHome":"uv/plugin-sketchkit/venv","venvPythonRel":"bin/python","stampPath":"env-stamps/uv/plugin-sketchkit.json","pythonVersion":"3.12","purpose":"python-env:plugin-sketchkit","label":"Setting up Sketchkit"}}

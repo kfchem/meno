@@ -26,14 +26,14 @@ export const none: Platform = {
   open: null,
   // (lib/log)
   log: NOT_YET,
-  // (lib/plugins, lib/pyEnv, lib/runners)
-  plugins: NOT_YET,
-  // (lib/jobs)
-  jobs: NOT_YET,
+  // (lib/plugins, lib/pyEnv)
+  plugins: null,
+  // (lib/jobs, lib/runners)
+  jobs: null,
   // (conversation/outside)
   entrance: null,
   // (lib/net)
-  network: NOT_YET,
+  network: null,
   // (lib/update)
   update: NOT_YET,
 };

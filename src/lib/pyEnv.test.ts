@@ -69,6 +69,7 @@ vi.mock("./net/network", () => ({
   useNetwork: { getState: () => ({ connections: [], offline: offline.now }), subscribe: () => () => {} },
 }));
 
+(await import("../test/appsPlugins")).appsPlugins();
 const { ensurePyEnv, pyEnvReady, setUpFiles, setUpQuestions, useCheckingFiles } = await import("./pyEnv");
 // (what was said of a check of its files, as the check went)
 const checkingSeen: string[] = [];

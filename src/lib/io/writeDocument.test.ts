@@ -17,7 +17,14 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 const { appsDocuments, documentsBy } = await import("../../test/appsFiles");
 appsDocuments();
-const { writeAppFile, writeDocument, writeDocumentNow } = await import("./writeDocument");
+(await import("../../test/appsPlugins")).appsPlugins();
+const { platform } = await import("../platform");
+const { storage } = await import("../platform/app/storage");
+const { desktop } = await import("../platform/app/transport");
+/** Meno's own files, as the app writes them: its settings, and a record of an environment. */
+const settings = (text: string) => storage(desktop)!.write("settings", text);
+const kept = (at: string, text: string) => platform().plugins!.keep(at, text);
+const { writeDocument, writeDocumentNow } = await import("./writeDocument");
 const { namesBeingWritten } = await import("../doc/beingWritten");
 
 describe("a document written where the chemist chose", () => {
@@ -45,7 +52,7 @@ describe("a document written where the chemist chose", () => {
     const seen: (readonly string[])[] = [];
     during.look = () => void seen.push(namesBeingWritten());
     await writeDocument("C:\\w\\figure.png", new Uint8Array([1]));
-    await writeAppFile("settings.json", "{}");
+    await settings("{}");
     during.look = () => {};
     expect(seen).toEqual([["figure.png"], []]);
     expect(namesBeingWritten()).toEqual([]);
@@ -73,8 +80,8 @@ describe("a workspace's save under way", () => {
 describe("Meno's own files", () => {
   it("go to Meno's writer as their bytes, by a path inside the folder named", async () => {
     sent.length = 0;
-    await writeAppFile("settings.json", '{ "format": 1 }\n');
-    await writeAppFile("env-stamps/uv/plugin-\u03b1.json", "{}", "local");
+    await settings('{ "format": 1 }\n');
+    await kept("env-stamps/uv/plugin-\u03b1.json", "{}");
     expect(sent.map((s) => [s.cmd, decodeURIComponent(s.headers.rel), s.headers.base])).toEqual([
       ["write_app_file", "settings.json", "data"],
       ["write_app_file", "env-stamps/uv/plugin-\u03b1.json", "local"],
@@ -104,7 +111,7 @@ describe("what writes files", () => {
       .filter((path) => imported(readFileSync(path, "utf8")).some((name) => name === "*" || writes.has(name)))
       .map((path) => relative(src, path).split("\\").join("/"))
       .sort();
-    // (Meno's settings, and its environments' notes, too: writeAppFile)
+    // (Meno's settings, and its environments' notes, too: lib/platform/app/appFile)
     expect(writing).toEqual([]);
   });
 });

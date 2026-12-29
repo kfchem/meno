@@ -9,16 +9,16 @@
 import { looksOffered, renderOptions } from "../render/renderOptions";
 import { chosenFrom, presetOffer } from "../render/presets";
 import { absentName, anyPluginById, pluginById, PLUGINS, PLUGINS_ADDED_WHERE, presetsFor, UNNAMED_PLUGIN } from "../../../../lib/calc/catalog";
-import { addedNow, useReaders } from "../../../../lib/calc/workers";
+import { addedNow, useReaders } from "../../../../lib/plugins/added";
 import { defaultsFrom, valuesOf, type Option, type OptionValues } from "../../../../lib/options";
 import { RING_CONFORMERS, roundsAsked, roundsChosen, soughtOptions } from "../../../../lib/chem/conformersSought";
 import { isRole, roleOptionsRole } from "../../../../lib/plugins/roles";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { InstalledDecl } from "../../../../lib/plugins/manifest";
-import { tooOld, whereIs } from "../../../../lib/plugins/installed";
+import { tooOld, whereIs } from "../../../../lib/plugins/whereInstalled";
 import { systemHere } from "../../../../lib/plugins/here";
 import { offersOf } from "../../../../lib/plugins/catalogue";
-import { useOnline } from "../../../../lib/plugins/online";
+import { useOnline } from "../../../../lib/plugins/listed";
 import type { WorkflowSet, WorkflowStep } from "../store/types";
 import { exitOf, exitsOf, inputsOf, KINDS, kindInfo, madeName, MENO_DOES, needsOf, optionsOf, takenBy, takes, type StepKind, type StepPort, type ValueKind } from "./kinds";
 
