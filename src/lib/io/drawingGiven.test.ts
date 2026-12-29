@@ -29,7 +29,7 @@ const plain = () => ({
 const read = (raw: unknown) => {
   const got = drawingGiven(raw);
   if ("problem" in got) throw new Error(JSON.stringify(got));
-  return got as { record: Json & { atoms: Json[]; bonds: Json[] }; dropped: { things: Json; details: number; foreign: number } };
+  return got as typeof got & { record: { atoms: Json[]; bonds: Json[] } };
 };
 const problem = (raw: unknown) => {
   const got = drawingGiven(raw);
