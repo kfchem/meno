@@ -15,9 +15,9 @@ type Escaped = { key: string; target?: unknown; defaultPrevented: boolean; isCom
  */
 const sent = new WeakSet<object>();
 
-/** Sends Escape (`made`) to the window (`to`) as Meno's own: what a gesture's own Escape lets go of, let go. */
+/** Sends Escape (`made`) to where the page hears its keys (`to`: the window, or the page's host) as Meno's own: what a gesture's own Escape lets go of, let go. */
 export function sendEscape(
-  to: EventTarget = window,
+  to: Pick<EventTarget, "dispatchEvent"> = window,
   made: () => Event = () => new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }),
 ): void {
   const e = made();
@@ -100,6 +100,18 @@ export function escapeLeftForPanel(e: Escaped, s: EditorState, selected: boolean
   );
 }
 
+/**
+ * What an Escape just pressed is found to be once all have heard it: whether nothing smaller had it (`escapeLeftForPanel`).
+ * Null where it is known at once that it is not left. (What Escape lets go as it is pressed - a gesture, the view panned, a
+ * selection - is asked now, before it has been let go.)
+ */
+export function onceEscapeHeard(e: Escaped, store: { getState: () => EditorState }, asked?: () => boolean): (() => boolean) | null {
+  const st = store.getState();
+  if (sentByMeno(e) || gestureUnderWay(st) || viewPanning()) return null;
+  const selected = selectedOf(st).any || st.chosen3d != null || st.pdfSel != null || st.pdfBox != null;
+  return () => escapeLeftForPanel(e, store.getState(), selected, asked);
+}
+
 /** Escape shuts the panel beside the canvas (`close`), asked once the key has gone round the window, as the column's is. */
 export function shutPanelOnceHeard(
   e: Escaped,
@@ -108,11 +120,9 @@ export function shutPanelOnceHeard(
   later: (go: () => void) => void = (go) => void setTimeout(go, 0),
   asked?: () => boolean,
 ): void {
-  // (what Escape lets go as it is pressed - a gesture, the view panned, a selection - is asked now, before it has been let go)
-  const st = store.getState();
-  if (sentByMeno(e) || gestureUnderWay(st) || viewPanning()) return;
-  const selected = selectedOf(st).any || st.chosen3d != null || st.pdfSel != null || st.pdfBox != null;
+  const left = onceEscapeHeard(e, store, asked);
+  if (!left) return;
   later(() => {
-    if (escapeLeftForPanel(e, store.getState(), selected, asked)) close();
+    if (left()) close();
   });
 }

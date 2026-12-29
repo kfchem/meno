@@ -31,11 +31,15 @@ export type Heard =
  */
 const HAS_KEYS = "input, textarea, select, button, a[href], [contenteditable], [tabindex], [data-text-field], [role=button], [role=textbox], [role=menu], [role=menuitem], [role=dialog], [role=radio], [role=checkbox], [role=switch], [role=option], [role=slider]";
 
+/** What is marked as the page itself, where that is an element with the focus and not the window's body (an element of a site's page). */
+export const PAGE_ITSELF = "data-page-itself";
+
 /** Whether the page itself has the keys - the window, its body, or the canvas - not anything a key would go into (`HAS_KEYS`). */
 export function pageHasKeys(target: unknown): boolean {
   const el = target as { closest?: (selector: string) => unknown } | null | undefined;
   if (!el || typeof el.closest !== "function") return true;
-  return !el.closest(HAS_KEYS);
+  const at = el.closest(HAS_KEYS) as Partial<Element> | null | undefined;
+  return !at || !!at.hasAttribute?.(PAGE_ITSELF);
 }
 
 const isSpace = (key: string) => key === " " || key === "Spacebar";

@@ -31,11 +31,11 @@ import { textTakerOf, type OpenedText } from "./ui/views/texts";
 import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
 import { closedByKey, isCloseTabKey } from "./lib/doc/closeTab";
-import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, undoIntent } from "./lib/doc/shortcuts";
+import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "./lib/doc/shortcuts";
+import { stepByKey } from "./lib/doc/undoKey";
 import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
 import { useNamesBeingWritten } from "./lib/doc/beingWritten";
 import { editFromMenu, editMenuState, fieldStep, tellCloseMenu, tellEditMenu, watchCloseMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
-import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
 import { openEachOnce, saverAsOf, saverOf, setTabsListed, slidesPdfOf } from "./lib/doc/savers";
 import { useFilesAsked } from "./ui/layouts/commands";
@@ -50,8 +50,6 @@ import { textOf } from "./lib/io/text";
 import { kindOfFile } from "./lib/calc/probe";
 import { addedReaders } from "./lib/calc/workers";
 import { ALL_PLUGINS, READERS } from "./lib/calc/catalog";
-import { useGuide } from "./lib/guide/guide";
-import GuideCard from "./ui/guide/GuideCard";
 import { computerResources, fileNow, limitsOf, writeJobLimits } from "./lib/jobs";
 import { madeStoreOf } from "./ui/features/Workspace/store";
 import { stopRenders } from "./ui/features/Workspace/render/renders";
@@ -236,21 +234,9 @@ export default function App() {
   }, [state.activeId]);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const intent = undoIntent({
-        key: e.key,
-        ctrlKey: e.ctrlKey,
-        metaKey: e.metaKey,
-        shiftKey: e.shiftKey,
-        target: e.target,
-      });
-      if (!intent) return;
       const id = activeIdRef.current;
-      const held = id ? documentsRef.current.get(id) : undefined;
-      if (!held) return;
       // (taken as every other way takes them - the page's hold first: lib/doc/takeSteps - and the key no one else's)
-      if (takeSteps(held.doc, intent === "undo" ? -1 : 1) === "nothing") return;
-      e.preventDefault();
-      e.stopPropagation();
+      stepByKey(e, id ? documentsRef.current.get(id)?.doc : undefined);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
@@ -914,22 +900,6 @@ export default function App() {
   const openFilesRef = useRef(openFiles);
   openFilesRef.current = openFiles;
   useEffect(() => useFilesAsked.subscribe((s, prev) => s.asked !== prev.asked && void openFilesRef.current([...s.files])), []);
-  // (the first steps shown with no workspace in front - from Settings, General - brought to one: what they point at is a workspace's)
-  const stateNow = useRef(state);
-  stateNow.current = state;
-  useEffect(
-    () =>
-      useGuide.subscribe((g, prev) => {
-        if (g.open == null || prev.open != null) return;
-        const s = stateNow.current;
-        if (s.activeId && s.tabsById[s.activeId]?.content.kind === "workspace") return;
-        const workspace = [...s.tabOrder].reverse().find((id) => s.tabsById[id]?.content.kind === "workspace");
-        if (workspace) dispatch({ type: "SELECT_TAB", id: workspace });
-        else ctlNow.current.add();
-      }),
-    [],
-  );
-
   const resolveView = useCallback(
     (kind: string): ViewEntry | Promise<ViewEntry> => {
       if (kind in viewRegistry) return viewRegistry[kind as TabKind];
@@ -1018,7 +988,6 @@ export default function App() {
           void ctl.openByKind?.("settings", { label: "Settings" });
         }}
       />
-      <GuideCard />
       <ConsentDialog />
       <FirstSetUpCard />
       <UpdateNotice />

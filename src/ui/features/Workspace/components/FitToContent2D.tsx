@@ -12,8 +12,9 @@ import { useDrawingStyle } from "../useDrawingStyle";
 import { chemistry } from "../../../../lib/chem/molecule";
 import { style3dOf } from "../style3dOf";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
-import { eyeOf, middleAfterPan } from "../utils/page";
-import { besideColumn, setViewGoal, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
+import { boxFitted, eyeOf, middleAfterPan } from "../utils/page";
+import { besideColumn, letViewGoalGo, setViewGoal, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
+import { canvasSeen } from "../utils/seenFrom";
 import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
 import { viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
@@ -243,7 +244,7 @@ export default function FitToContent2D({
     const pad = Math.max(0, Math.min(paddingPx, Math.min(w, h) * 0.45));
     // (and the notice laid over the canvas's top, where one stands now: what is shown, and its handle and button, kept clear below it -
     //  read where it is laid out; the view is not fitted again as one comes or goes)
-    const noticeEl = gl.domElement.closest("[data-guide='page']")?.querySelector("[data-fit-top]");
+    const noticeEl = gl.domElement.closest("[data-place='page']")?.querySelector("[data-fit-top]");
     const noticeBox = noticeEl?.getBoundingClientRect();
     const space = fitSpace(w, h, pad, noticeBox && noticeBox.height > 0 ? noticeBox.bottom : null, canvasBox.top);
     const fitFrom = (over?: { x: number; y: number }, more?: PageBox | null) => {
@@ -259,9 +260,7 @@ export default function FitToContent2D({
         minY = Math.min(minY, b.minY);
         maxY = Math.max(maxY, b.maxY);
       }
-      const zx = space.across / Math.max(maxX - minX, 1e-3);
-      const zy = space.down / Math.max(maxY - minY, 1e-3);
-      return { zoom: Math.max(0.01, Math.min(zx, zy, maxFitZoom(style))), cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+      return boxFitted({ x0: minX, y0: minY, x1: maxX, y1: maxY }, space, maxFitZoom(style));
     };
     let seen = fitFrom();
     if (!isFinite(seen.cx)) return;
@@ -324,6 +323,22 @@ export default function FitToContent2D({
     autoFitSuspended,
     store,
   ]);
+  // (seen from where something else showed the same drawing: at once, and no fit of what it opened with - utils/seenFrom)
+  useEffect(() => {
+    const cam = camera as THREE.OrthographicCamera;
+    return canvasSeen(store, {
+      get: () => ({ x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 }),
+      set: ({ x, y, zoom }) => {
+        letViewGoalGo(cam);
+        cam.zoom = zoom;
+        cam.updateProjectionMatrix();
+        cam.position.set(x, y, cam.position.z);
+        setViewRelaid(cam);
+        fitted.current = true;
+        invalidate();
+      },
+    });
+  }, [camera, store, invalidate]);
   // What was just put down, shown: the view eased along to take it in, or
   // out as little as needed, in what the column leaves (utils/viewShow)
   const showRequest = useEditor((s) => s.showRequest);

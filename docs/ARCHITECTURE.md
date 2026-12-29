@@ -268,7 +268,8 @@ the host is the window (`windowHost`), so a listener is put on the window as it
 always was, with its own flags and in its own turn. For an element in a site's
 page the host is the element (`elementHost`): it hears only while the focus is
 inside it, and `blur` and `focus` are the focus going out of it and coming in.
-Nothing in the app makes such a host yet.
+Nothing in the app makes such a host; an element that edits does
+(`src/web/structure/editor.tsx`).
 
 - **A part drawn on the page** asks `useHost()`; what goes by the page's store
   instead - a drag, a guide, the view's pan and zoom, a talk being given - asks
@@ -297,8 +298,8 @@ Nothing in the app makes such a host yet.
 show structures: a custom element, its name held in one constant
 (`STRUCTURE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
 (`src`), a text written into it (`<script type="text/plain">`) or a picture made
-beforehand by `renderStructure`, which it keeps as it is. It shows and does not
-edit: `edit` is read and kept, and no more.
+beforehand by `renderStructure`, which it keeps as it is. By default it shows and
+does not edit (`edit`: *A structure edited in any page*, below).
 
 To a screen reader it is a picture called by its formula, or by the author's
 `label`; of several structures, each one's formula, as the app names structures
@@ -350,6 +351,67 @@ faces are made by script and added to the document's set (`faces.ts`), once, und
 their own names. Added, a face is fetched only when a letter asks for it: the
 italic for italics, the Japanese one for Japanese letters. A drawing is shown once
 its faces are there. Meno's colours are held on the element, not on the page.
+
+### A structure edited in any page
+
+With `edit="on"` the element's drawing can be changed, on the app's own page; any
+other word is "off", the default, looking only. The element draws nothing of its
+own to say which: no icon, no button.
+`src/web/structure/editor.tsx` mounts `Workspace` in the element's root, over the
+picture. Nothing the app does is written again for it. `Workspace` takes what of
+the app's page it has by one prop, `parts` (`Workspace/pageParts.ts`): "all", the
+app's, or "drawing", the 2D page alone, with no files saved, opened or dropped, no
+column, no conversation, calculation or slide, nothing made in 3D and nothing kept
+for another time - so no menu offers an export, a render, a slide, a step or a
+table there. A part drawn on the page asks `useWholePage()`; what is left out
+is not there, rather than greyed.
+
+- **Fetched when it is reached into.** The pointer over the element, or the focus
+  coming to it, fetches the editor by the one import of it there is
+  (`tiers.test.ts`). Till it is drawn the picture stays. The least room to draw in
+  is 240 x 180 px, which an element with `edit="on"` takes by itself.
+- **The switch.** The page is seen from where every atom lies where the picture has
+  it, at the picture's bond length (`utils/seenFrom.ts`: `seeFrom` sets a page's view
+  at once, by its store; `seenAsIn` works out from where). It fades in over the
+  picture only once `Workspace` has told `wholeDrawn`: the first frame drawn since it
+  came in front with nothing on its way and every letter set
+  (`components/wholeFrame.tsx`; what waits for its letters says so in its
+  `userData`). Given back, the picture written anew is laid under the page atom on
+  atom, the page fades off it, and only then does the picture go to its own place,
+  where the page had been panned or zoomed. The element keeps its size throughout.
+- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`.
+  Built with the parts that show, the modules both run on would carry what only the
+  editor calls of them, to every page that only shows a structure.
+- **One page drawn at a time.** The app's pages share one renderer (`pageRenderer.ts`),
+  so of several elements the one reached into last has its page; the others show the
+  picture of what they hold, their documents, undo and selection kept. So however
+  many there are, the site's page holds one WebGL context of Meno's.
+- **What it is given.** The drawing the picture was made from is put down as a paste
+  is, and its history begins there. `smiles` and `molfile` are then had at once;
+  `get` gives what is drawn now; `undo`, `redo`, `clear` and `cleanUp` do what the
+  app's do. `change` is told once for each step made, taken back or done again,
+  `editchange` as `edit` changes. With `edit` turned off the picture is written anew.
+- **Keys** are heard by the element's host while the focus is inside it: from a
+  press or a tap on it, or Enter on the element reached by Tab. The undo keys are
+  the app's own (`lib/doc/undoKey.ts`), and the save key is the site's. An Escape
+  with nothing under way gives them back, the focus then on the element itself, from
+  where Tab goes on; what is under way - a gesture, words typed, a menu, a
+  selection - it ends first (`columnEscape.ts` `onceEscapeHeard`, which shuts the
+  app's panels by the same rule). So does a click elsewhere, and Tab leaves
+  always. A key the page did something with, or that types, is no key of the site's
+  as well. Where what had the focus is taken away - a menu shut, a field done with -
+  the page has it again, as the app's window does.
+- **The wheel and fingers** are the page's only while it has the keys (`Host.hears`):
+  before that the site scrolls as over a picture, also by a finger begun on the
+  element (`pageTouches.ts`, which decides whose a touch is on the element as it
+  does on the app's window). A pinch zooms the page and never the site
+  (`lib/page/noPageZoom.ts`, put on the window by the app). A pointer passing over
+  another element leaves the one being worked in its page.
+- **The site's selection and clipboard** are its own: what keeps Select all and Copy
+  from the app's own words is heard on the element's host, so only with the focus in
+  it.
+- **Nothing is kept** in the browser's storage, and no file is asked for: the
+  platform it runs on is a browser page's without either.
 
 ### What is laid over a page
 
@@ -413,7 +475,9 @@ src/
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
                           kindTold.ts: what a file is among kinds given, without those registered;
                           structures.ts: Meno's own reading of MOL, SD, RXN, XYZ and PDB files, run in
-                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); drawingGiven.ts: the
+                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); structures3d.ts: of files
+                          with places in 3D - PDB, XYZ, and a MOL or SD file's records in 3D (ctRecords.ts) - reaching
+                          no layout engine, SMILES reader or drawing's reader (structures3d.test.ts); drawingGiven.ts: the
                           fields a drawing a plugin's reader gives may hold, and its check; picturesGiven.ts: the
                           pictures handed over with it, gathered in parts and checked; writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
@@ -437,8 +501,6 @@ src/
   lib/calc/               readers of calculation output: the catalog, reading, promises, Meno's own reading
   lib/plugins/            plugins' manifests (data), read and checked; the plugins Meno knows of, found in their folders;
                           the roles and kinds of step Meno defines; each plugin's one worker (process.ts), its queue (queue.ts)
-  lib/guide/              Meno's first steps (steps.ts) and the one shown (guide.ts)
-  ui/guide/               the first steps, shown in Meno's own card beside the part each points at (GuideCard)
   lib/jobs.ts             jobs: programs run for a workflow's steps, apart from Meno (src-tauri/src/jobs.rs)
   lib/log.ts              the page's errors and warnings into Meno's log (see *Meno's log*)
   lib/chem/elements.ts    the one element table: symbol, number, name, colour, van der Waals and covalent radii, each column's source cited
@@ -1244,7 +1306,9 @@ What is left before the editor counts as finished, and in what order, is in
   rest, pictures - follows the camera's eye (`utils/page.ts#eyeOf`, none
   for an orthographic camera; `seenAt`), so a view that is to show depth
   can have a perspective camera instead (`PageCamera`, which keeps
-  `camera.zoom`'s meaning on the page). A point of the screen is taken to
+  `camera.zoom`'s meaning on the page). The zoom a box fits a room of the
+  screen at is `utils/page.ts#boxFitted`: the page's fit, and a molecule's
+  shown outside it (`components/Shown3D`). A point of the screen is taken to
   the page with `utils/page.ts#pageAt`, never by unprojecting alone. Page layers keep to the page (z within a few
   thousandths) and are ordered by drawing order. Each visual layer
   is its own component in `components/` (`Bonds2D`, `Atoms2D`, `Wedges2D`,
@@ -1466,6 +1530,19 @@ What is left before the editor counts as finished, and in what order, is in
     cards). `render3d` draws a picture's the same way, instanced, with
     every ball and stick casting, and a screen shade at full resolution
     per tile, each tile drawn with a margin as wide as the shade looks.
+  - Outside the page: `components/Shown3D` shows one molecule on a canvas of
+    its own, drawn by the page's own `Molecule3DView` and turned by a drag at
+    the style's speed, with its coasting. It is given all it shows - the
+    molecule, its style and look, how it is turned at first, its size, which
+    camera sees it - and asks no store for any of it. The camera is a
+    perspective one as far off as the molecule needs however it is turned
+    (`StyleEditor/framing`), or the page's orthographic one at the zoom that
+    fits it so (`utils/page.ts#boxFitted`). Settings' preview
+    (`StyleEditor/Preview3D`) is this with its sample, seen in perspective.
+    However many are shown, the pictures' one renderer draws them. What it
+    draws with still reaches the stores by itself: `KeyLight3D` the
+    settings, for a very large drawing's notice, and `Molecule3DView` the
+    workspace's, for whether a talk is given.
   - The pointer: hovered, its outline lights up faintly and the atom under
     the pointer swells on a spring. A drag on it - its atoms, bonds or
     within its rings - turns it, with inertia; on one selected, it moves
@@ -1953,6 +2030,10 @@ the kinds the plugins here or on offer online (their catalogue entries'
     the drawing, laid out, a reaction's arrow and "+" signs, and the
     molecules in 3D with their frames and energies - as `structures` in its
     answer. The page checks it (`checkedStructures`) as it would a plugin's.
+    What has places in 3D is read by `lib/io/structures3d.ts`, which can be
+    imported without the layout engine, the SMILES reader and the drawing's
+    readers: `readPdbStructures`, `readXyzStructures`, and `readCtRecords`,
+    a MOL or SD file's records, those drawn flat only named (`flatAt`).
   - The cube (`lib/calc/cube.ts`), from the layout Gaussian's documentation
     gives: a cube's molecule, in ångströms, and its grids as a list, each a
     promise, shown as it comes (a list's `shown`, opened by `shownLists` as

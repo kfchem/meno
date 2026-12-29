@@ -3030,7 +3030,7 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   reference for Gaussian - never from another program's code or from
   memory. The code says which part of the specification each rule comes
   from.
-- **What is read, for now** (`lib/chem/pdb.ts`, `lib/io/structures.ts`):
+- **What is read, for now** (`lib/chem/pdb.ts`, `lib/io/structures3d.ts`):
   - every ATOM and HETATM record, all its fields kept - name, residue,
     chain, occupancy and the rest - though Meno shows only the atoms;
   - an atom's element from its element columns, or - where they are

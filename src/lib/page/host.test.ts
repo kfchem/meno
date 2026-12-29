@@ -35,6 +35,7 @@ class Node_ {
   send(type: string, more: object = {}) {
     let stopped = false;
     const e = Object.assign(new Event(type, { cancelable: true }), more, { stopPropagation: () => void (stopped = true) });
+    Object.defineProperty(e, "target", { value: this });
     const way = this.way();
     for (const [nodes, capture] of [[way, true], [[...way].reverse(), false]] as const)
       for (const n of nodes) {
@@ -139,16 +140,18 @@ describe("a page's host in an element of a site's page", () => {
     expect(seen).toEqual(["focus", "wheel"]);
   });
 
-  it("is left as the focus goes out of it, or the window's does, and not as it goes from one thing inside to another", () => {
+  it("is left as the focus goes out of it, or the window's does, and not as it goes from one thing inside to another", async () => {
     const { theirs, canvas, field, root, host } = site();
     const seen = told(host);
     Node_.focus(root, canvas);
     Node_.focus(root, field);
     expect(seen).toEqual(["focus"]);
     Node_.focus(root, theirs);
+    await 0;
     expect(seen).toEqual(["focus", "blur"]);
     Node_.focus(root, field);
     Node_.focus(root, null);
+    await 0;
     expect(seen).toEqual(["focus", "blur", "focus", "blur"]);
   });
 
@@ -197,6 +200,40 @@ describe("a page's host in an element of a site's page", () => {
     canvas.send("wheel");
     expect(n).toBe(1);
     expect(el.on.length).toBe(0);
+  });
+
+  it("is not left as what had the focus in it is taken away under it, a menu shut", async () => {
+    const { host, root, field, canvas } = site();
+    const seen: string[] = [];
+    host.addEventListener("blur", () => seen.push("blur"));
+    Node_.focus(root, field);
+    // (gone from the page by the time the script that took it away is done)
+    Object.assign(field, { isConnected: false });
+    Node_.focus(root, null);
+    await 0;
+    expect(seen).toEqual([]);
+    // (nor where the focus is back in it by then)
+    Node_.focus(root, canvas);
+    Node_.focus(root, null);
+    Node_.focus(root, canvas);
+    await 0;
+    expect(seen).toEqual([]);
+  });
+
+  it("hears an Escape Meno sends itself whatever has the focus, and a site's own key never", () => {
+    const { host, root, theirs, el, canvas } = site();
+    Object.assign(el, { dispatchEvent: (e: Event) => (el.on.filter((l) => l.type === e.type).forEach((l) => l.f(e)), true) });
+    const seen: string[] = [];
+    host.addEventListener("keydown", (e) => seen.push((e as unknown as { by: string }).by), true);
+    const key = (by: string) => Object.assign(new Event("keydown"), { by }) as unknown as KeyboardEvent;
+    Node_.focus(root, theirs);
+    canvas.send("keydown", { by: "the site" });
+    host.dispatchEvent(key("Meno"));
+    canvas.send("keydown", { by: "the site" });
+    expect(seen).toEqual(["Meno"]);
+    expect(host.hears()).toBe(false);
+    Node_.focus(root, canvas);
+    expect(host.hears()).toBe(true);
   });
 
   it("says what has the keys, inside it and nowhere else; two elements keep to themselves", () => {
