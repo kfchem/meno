@@ -653,8 +653,12 @@ they hang from.
   the N's side and 128.8 on the other. A ring fused on at a link
   (chlorophyll's ring E) is set
   at the bottom, by the lower right corner; with none, the square stands
-  with the weight of the groups off its rings at the bottom (heme's two
-  propionic acids hang down), and of the ways as low, seen from either
+  with its acids at the bottom (heme's two propionic acids hang down): an
+  acid's carbon, or an ester's or an amide's, that a chain of carbon
+  holds to the ring, whatever heavier group the ring has besides (heme c's
+  two cysteines, each on by an S; heme a's long chain). Of the ways as low
+  in that, with the weight of all the groups off its rings at the bottom;
+  and of the ways as low, seen from either
   face, as its groups read clockwise from the left place of the upper left
   pyrrole: at the first place where two ways differ, the one with the
   lighter group there. So haem b, a coproporphyrin and a uroporphyrin have
@@ -688,13 +692,15 @@ they hang from.
   *What hangs from the square* (`tetrapyrroleGroups.ts`) - a haem's acids and
   vinyls, a uroporphyrin's eight acids; a group of six atoms in a row or more
   is a long chain (above) - can lie two ways, turned over in the bond that
-  holds it, and which is chosen for all of them together: first nothing
+  holds it, and which is chosen for all of them together, each acid's C=O
+  the upper of its two: first nothing
   within 1.5 bonds of anything else, the H of a label counted; then two alike
   either side of a link each other's mirror image; then as far apart as they
   go. So haem b's two acids turn away from each other, over the methyls beside
-  them. Then every acid's or amide's C=O at a group's end is the upper of its
-  two, as an acid's is elsewhere, and set back only where its OH or NH2 would
-  lie nearer something than it did: one of the eight in uroporphyrin III.
+  them. Every acid's or amide's C=O at a group's end is the upper of its
+  two, as an acid's is elsewhere - all eight in uroporphyrin I and III - and
+  goes below only where its OH or NH2 would lie plainly nearer something than
+  above (`CLEARER`): one of the eight where all are acetic acids.
 
   What else the metal holds is drawn so (2026-12-27):
   - *Inside the square* where it has room there: straight up from the
@@ -826,7 +832,7 @@ they hang from.
   group of its own: huperzine A's three-atom bridge laid round its
   ethylidene carbon left the ethylidene on the bridge; laid across the
   face of the ring, it leaves it room.
-- **A one-atom bridge inside its ring**: where one atom bridges a ring of five or six, and the system has a ring more fused onto that bicycle (solanoeclepin A's [2.2.1] bicycle and its oxa-[3.2.1] bicycle, benzonorbornene, tricyclo[5.2.1.0(1,6)]decane), the ring round the bridge, the cycle of the bicycle that leaves the bridge out, is drawn as a regular polygon, the base the rest of the system is fused onto, and the bridge sits inside it, 0.3 of a bond off the line between its bridgeheads, toward the ring's middle (for a ring whose bridgeheads stand across from each other, a 1,4 bridge of a hexagon, toward the side with more room). Of two one-atom bridges across one ring, the barer, the one with fewer bonds of its own, goes inside; the other is on the ring. A bicycle on its own and a cage are drawn as before (norbornane, camphor, adamantane). The bridge is a layer in front of the ring or behind it, as its stereocentres have it, its bridgeheads wedged on their bonds into it, no H drawn at them (but where *Flat* is asked, below: cocaine and scopolamine have one); a bond behind is drawn broken where a bond in front crosses it. A bridge with one group, a ketone's O, sends it straight away from the bridgeheads across the middle of the ring's far bond, on the bridge's side of the ring (in front of that bond with a bridge in front, behind it with a bridge behind), its bond 1.3 long, so that the group stands 0.6 of a bond or more clear of that bond: 0.65 past a pentagon's, 0.73 past a hexagon's. A drawing with a bridge inside that has more faults, or reads fewer stereocentres, than the drawing without one is not kept: the drawing without it is.
+- **A one-atom bridge inside its ring**: where one atom bridges a ring of five or six, and the system has a ring more fused onto that bicycle (solanoeclepin A's [2.2.1] bicycle and its oxa-[3.2.1] bicycle, benzonorbornene, tricyclo[5.2.1.0(1,6)]decane), the ring round the bridge, the cycle of the bicycle that leaves the bridge out, is drawn as a regular polygon, the base the rest of the system is fused onto, and the bridge sits inside it, 0.3 of a bond off the line between its bridgeheads, toward the ring's middle (for a ring whose bridgeheads stand across from each other, a 1,4 bridge of a hexagon, toward the side with more room). Of two one-atom bridges across one ring, the barer, the one with fewer bonds of its own, goes inside; the other is on the ring. A bicycle on its own and a cage are drawn as before (norbornane, camphor, adamantane). The bridge is a layer in front of the ring or behind it, as its stereocentres have it, its bridgeheads wedged on their bonds into it, no H drawn at them (but where *Flat* is asked, below: scopolamine has one at each); a bond behind is drawn broken where a bond in front crosses it. A bridge with one group, a ketone's O, sends it straight away from the bridgeheads across the middle of the ring's far bond, on the bridge's side of the ring (in front of that bond with a bridge in front, behind it with a bridge behind), its bond 1.3 long, so that the group stands 0.6 of a bond or more clear of that bond: 0.65 past a pentagon's, 0.73 past a hexagon's. A drawing with a bridge inside that has more faults, or reads fewer stereocentres, than the drawing without one is not kept: the drawing without it is.
 - **A macrocycle bridged across a small ring** - a tetrahydropyran bridged
   2,5 by a long chain, a paracyclophane: the small ring regular, the
   macrocycle round it taking the strain (GR-3.3.4). Where its shape, placed
@@ -1537,7 +1543,27 @@ they hang from.
   chain with double bonds too is left as it was. Nor is it one chain where
   a ceramide's or a glyceride's two lie side by side, or where a chain
   hangs on a ring by its end, as a prostaglandin's. Three chains as long as
-  each other on one carbon (trioctylmethanol) have no main one. A chain of
+  each other on one carbon (trioctylmethanol) have no main one. **Any long
+  chain that is the whole drawing** - eight carbons or more, nothing on it
+  of more than four heavy atoms, no cross in it (`metrics.ts`
+  `loneChainOf`) - is read with its steps taken out as an acid's is: an
+  alkene, oleyl alcohol, its nitrile or its acetate is one step and no
+  other bend, and one whose double bond is in its middle or whose ends are
+  alike - (Z)-9-octadecene, (Z)-9-tricosene - is drawn as any other, never
+  folded there to be its own mirror image or bent a second time to answer
+  the step (`engine.ts` `liesInSteps`). **A triple bond in it** is one long
+  bond of the zigzag, 30 degrees off the level, the chain level again past
+  it (`assemble.ts` `zigzagsPast`): 9-octadecyne, a diyne, an allene's
+  middle too. Laid level itself it made a V of the chain. With fewer than
+  three carbons on a side, a four-bonded atom beside it (a silylated
+  alkyne, an alkynediol), or a branch on the end of a row of double bonds
+  (3,6-dimethyl-3,4,5-octatriene), it stays level. **A carbon with two ends on it**
+  carries a chain of eight carbons or more on in its zigzag, its two ends
+  60 degrees apart on the wider side (`mainChain.ts` `endsOnChain`), as the
+  same carbon is drawn where its configuration is given. A part laid out
+  alone, whose chain goes on past it, is told by the whole structure
+  whether it is such a carbon (`LayoutAtom.longChain`), so that a part
+  cleaned up with the rest held is drawn as the whole is. A chain of
   two halves alike lies level too, its own copy turned half round about its
   middle bond (*Symmetry made plain*, above): squalane, hexadecane, a long
   diacid. A triple bond runs straight, and so
@@ -1555,7 +1581,9 @@ they hang from.
   Z the bent drawing shows, and a sulfine's C=S=O; so is an N with no
   charge between two double bonds (an azide drawn without its charges).
 - **At an atom in no ring**: its bonds evenly spread - three at 120 degrees,
-  four at 90. A tert-butyl is drawn as it always is: its three methyls
+  four at 90, but for a carbon with two ends on it that a long chain runs
+  through (*Chains*, above): 120 between the chain's two, 60 between the
+  ends, 90 beside (GR-4.1.3). A tert-butyl is drawn as it always is: its three methyls
   fanned 60 degrees apart about the line of the bond into it, 120 from
   that bond - and so is any such trident, a carbon, silicon or nitrogen
   with three like ends and a fourth bond to an atom that goes on - a
@@ -3254,6 +3282,16 @@ row is offered for a whole structure holding a bridged ring system.
   a drawing, morphine's too, is not one in perspective (`wayRound.ts`
   `atomsInDepth`): it is turned as any flat one, and turned over its
   bridge in front is behind.
+- The two bridgeheads of an N, an O or an S inside its ring are marked in
+  one way (`engine.ts` `bridgeheadsMarked`). Where one would have its mark
+  on its bond into the bridge and the other on an H drawn for it, both have
+  it on the bridge, wedges where the bridge is in front and hashes where it
+  is behind, and no H (IUPAC 2006 ST-1.3.3: the bridging bonds marked):
+  cocaine, tropine, epibatidine. Two H's stay as they are (scopolamine), and
+  so do a mark on a group out of the rings (camphor's and fenchone's methyl)
+  and the marks at a CH2 (norborneol): the wide ends of two wedges meet there
+  at no letter and run into one shape, which *Read as structure* takes for
+  more than one atom.
 - A bond the chemist drew bold as a near edge of the cage is plain in the
   flat drawing, as it said only the depth that is gone.
 - **Where the best of them has any of the first three, it is refused**

@@ -426,11 +426,14 @@ function withKeys(
   return { scope, ownerOf, keys: new Map(scope.map((a) => [a, keyOf(a)])) };
 }
 
-/** The faults on the chairs of a drawing as it stands, nothing turned (`ChairFault`): a label on a label, or on a bond not its own. */
-export function chairFaults(p: ChairPicture): ChairFault[] {
+/**
+ * The faults on the chairs of a drawing as it stands, nothing turned (`ChairFault`): a label on a label, or on a bond not its own - nearer
+ * than `clearance`, a share of a bond, the page's unless given; 0, one that lies on the other.
+ */
+export function chairFaults(p: ChairPicture, clearance: number = LABEL_CLEARANCE): ChairFault[] {
   if (!p.units.length) return [];
   const { scope, keys } = withKeys(p, chairsOf(p), p.x, p.y);
-  return labelFaults(p, p.x, p.y, scope, keys);
+  return labelFaults(p, p.x, p.y, scope, keys, p.reads ?? [], false, clearance);
 }
 
 /** The point of the segment from `p` to `q` nearest `a`. */
@@ -518,8 +521,9 @@ function labelFaults(
   reads: readonly (LabelSide | undefined)[] = p.reads ?? [],
   /** Only the bonds between atoms of `scope`. */
   closed = false,
+  clearance: number = LABEL_CLEARANCE,
 ): ChairFault[] {
-  const c = LABEL_CLEARANCE * p.L;
+  const c = clearance * p.L;
   const inScope = new Set(scope);
   const marked = scope.filter((a) => labelled(p.el[a]));
   const boxes = new Map(marked.map((a) => [a, labelBoxes(p, px, py, a, reads[a])]));

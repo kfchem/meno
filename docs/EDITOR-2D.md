@@ -2526,7 +2526,10 @@ on a page), and the **Newman projection** (`newman`).
   the link's bond to it, or a galactose's O6 its O4, where clearing it would put a label onto the flat unit (cellotetraose, its
   reducing end or a middle unit drawn first: its C3 hydroxyl on the link's O and the flat unit's bonds beyond, 0.25 of a bond into
   it, measured, as before; lactose, its galactose drawn first: O4 and O6 0.32 of a bond into each other, measured, as before, and
-  never brought closer by what clears another label); once that unit is drawn as a chair too, they are clear. Groups whose atoms come to lie over each
+  never brought closer by what clears another label); once that unit is drawn as a chair too, they are clear. A ring that is no
+  sugar's has its groups turned clear the same way where two of its labels lie on each other (scyllo-inositol and myo-inositol, a
+  hexachlorocyclohexane: measured before, neighbouring OH up to half a letter into each other); where none do, each group stands on its
+  place. Groups whose atoms come to lie over each
   other are left for the chemist - as is a ring joined at a ring atom where the first chair's bond leaves the second no clear place
   (4,4'-dimethylbicyclohexyl: the methyl of one 0.06 bond from a ring atom of the other).
 - **Draw flat gives back the flat drawing** a ring was drawn as a chair from (`projections/flatAgain`, `utils/flatMemory`). As *Draw as
