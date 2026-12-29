@@ -501,8 +501,6 @@ src/
   lib/calc/               readers of calculation output: the catalog, reading, promises, Meno's own reading
   lib/plugins/            plugins' manifests (data), read and checked; the plugins Meno knows of, found in their folders;
                           the roles and kinds of step Meno defines; each plugin's one worker (process.ts), its queue (queue.ts)
-  lib/guide/              Meno's first steps (steps.ts) and the one shown (guide.ts)
-  ui/guide/               the first steps, shown in Meno's own card beside the part each points at (GuideCard)
   lib/jobs.ts             jobs: programs run for a workflow's steps, apart from Meno (src-tauri/src/jobs.rs)
   lib/log.ts              the page's errors and warnings into Meno's log (see *Meno's log*)
   lib/chem/elements.ts    the one element table: symbol, number, name, colour, van der Waals and covalent radii, each column's source cited

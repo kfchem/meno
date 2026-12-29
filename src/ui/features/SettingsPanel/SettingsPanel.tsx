@@ -14,7 +14,6 @@ import PointerSettings from "./PointerSettings";
 import CanvasSettings from "./CanvasSettings";
 import ColourSettings from "./ColourSettings";
 import WorkspaceSizeSettings from "./WorkspaceSizeSettings";
-import FirstStepsSettings from "./FirstStepsSettings";
 import LogSettings from "./LogSettings";
 import LicenceSettings from "./LicenceSettings";
 import LabelSettings from "./LabelSettings";
@@ -107,7 +106,6 @@ export default function SettingsPanel() {
           <section className={SECTION}>
             <h2 className="text-base font-semibold text-gh-black">General</h2>
             <p className="mt-1 mb-4 text-sm text-gh-gray">How Meno works as a whole. Changes are saved as you make them.</p>
-            <FirstStepsSettings />
             <PointerSettings />
             <CanvasSettings />
             <LabelSettings />
@@ -217,7 +215,7 @@ export default function SettingsPanel() {
           <section className={SECTION}>
             <h2 className="text-base font-semibold text-gh-black">Plugins</h2>
             <p className="mt-1 mb-4 text-sm text-gh-gray">
-              What Meno does beyond itself: read files, make sense of a structure, make it in 3D, run calculations - and its first steps.
+              What Meno does beyond itself: read files, make sense of a structure, make it in 3D, run calculations.
               A plugin that runs a program is downloaded when it is added, or first needed - Meno asks first - and any can be taken away again.
             </p>
             <PluginSettings />

@@ -14,7 +14,6 @@ import { withRules } from "./menuRules";
 import { ICONS_WIDEST, MENU_ICON, iconLines, iconsWidth, oneLineWidth } from "./menuIconLines";
 import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, type BondKindName } from "./utils/bondKinds";
 import { swallowPress } from "./utils/press";
-import { guideNotice } from "../../../lib/guide/guide";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName } from "./utils/orbitals";
 import ScrollRail from "../../controls/ScrollRail";
@@ -929,8 +928,6 @@ export default function PartMenu({
   // (made again as each structure's identity is answered while it is open, where it lists *Join as conformers* - chem/identityOff: a
   //  large molecule's constitution, still being worked out as it opened, may say since that the molecules are not one compound)
   useIdentitiesAnswered((s) => (joinKnownNot ? s.answered : 0));
-  // (opened: a guide's step waiting for it goes on)
-  useEffect(() => guideNotice("menu"), []);
   useEffect(() => {
     if (leaving) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1897,7 +1894,6 @@ export default function PartMenu({
       {...RISE}
       {...held}
       role="menu"
-      data-guide="menu"
       aria-label={
         structures
           ? "Structure"

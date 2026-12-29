@@ -244,7 +244,7 @@ export default function FitToContent2D({
     const pad = Math.max(0, Math.min(paddingPx, Math.min(w, h) * 0.45));
     // (and the notice laid over the canvas's top, where one stands now: what is shown, and its handle and button, kept clear below it -
     //  read where it is laid out; the view is not fitted again as one comes or goes)
-    const noticeEl = gl.domElement.closest("[data-guide='page']")?.querySelector("[data-fit-top]");
+    const noticeEl = gl.domElement.closest("[data-place='page']")?.querySelector("[data-fit-top]");
     const noticeBox = noticeEl?.getBoundingClientRect();
     const space = fitSpace(w, h, pad, noticeBox && noticeBox.height > 0 ? noticeBox.bottom : null, canvasBox.top);
     const fitFrom = (over?: { x: number; y: number }, more?: PageBox | null) => {
