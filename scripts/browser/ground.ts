@@ -224,7 +224,7 @@ async function main(): Promise<number> {
             const [from, there] = [await read(page, seen.shown), await read(page, seen.selected)];
             let off = 0;
             for (const c of new Set(seen.coming)) off = Math.max(off, outside(await read(page, c), from, there, withinDrawn(drawn.get(which[0])!, from.width)));
-            held(`${kind}: its selection comes with no pixel lighter than it is to be`, off <= 8, `${off} of 255, ${new Set(seen.coming).size} frames told apart`);
+            held(`${kind}: its selection comes with no pixel lighter than it is to be`, off <= 3, `${off} of 255, ${new Set(seen.coming).size} frames told apart`);
           }
           if (to && name === "dark") writeFileSync(join(to, `P-G-${kind}.png`), Buffer.from(seen[kind === "ring" ? "selected" : "shown"], "base64"));
         }
