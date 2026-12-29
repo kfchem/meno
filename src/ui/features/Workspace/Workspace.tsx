@@ -73,7 +73,7 @@ import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { useSaveKey } from "./saveKey";
-import { PagePartsGiven, partsHere, usePartsGiven, type PageParts } from "./pageParts";
+import { PagePartsGiven, PageUseGiven, partsHere, usePartsGiven, type PageParts, type PageUse } from "./pageParts";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
@@ -2430,7 +2430,7 @@ function WorkspaceContent({
       : []),
     // (a talk given from the slides on the page: docs/PRESENTING.md)
     ...(slideCount ? [{ name: "Present", part: "slides" as const, keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }, { name: "Steps", part: "slides" as const, keys: "", run: () => store.getState().showStepList(true) }] : []),
-    { name: "Fit to content", part: "drawing", keys: shortcutLabel("1"), run: requestFit, divider: true },
+    { name: "Fit to content", part: "drawing", changes: false, keys: shortcutLabel("1"), run: requestFit, divider: true },
     ...(texts.length || lostTexts || reading
       ? [
           textsOpen
@@ -4513,6 +4513,7 @@ export default function Workspace({
   document,
   nameTab,
   parts = "all",
+  use = "edited",
   wholeDrawn,
 }: {
   tabId: string;
@@ -4532,6 +4533,8 @@ export default function Workspace({
   nameTab?: (label: string) => void;
   /** The parts of the app's page it has, by name: every one, or the one or those named, as in a page that is not Meno's (./pageParts). A list always the same one. */
   parts?: PageParts;
+  /** Whether it is edited, as Meno's own always is, or looked at: what it was given left as it is (./pageParts). */
+  use?: PageUse;
   /** Told once each time it comes in front (`active`), after the first frame drawn whole, its letters too: what stood in its place may go. Always the same function. */
   wholeDrawn?: () => void;
 }) {
@@ -4551,6 +4554,7 @@ export default function Workspace({
   }, [talking]);
   return (
     <PagePartsGiven.Provider value={given}>
+    <PageUseGiven.Provider value={use}>
     <EditorProvider tabId={tabId} document={document}>
       <div className="w-full h-full flex">
         {/* the canvas, and over its right side the column of texts and PDFs (docs/PDF.md, *One canvas*) */}
@@ -4621,6 +4625,7 @@ export default function Workspace({
         </AnimatePresence>
       </div>
     </EditorProvider>
+    </PageUseGiven.Provider>
     </PagePartsGiven.Provider>
   );
 }

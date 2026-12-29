@@ -482,6 +482,10 @@ part there is, now and later, as the app is - or with the names of some, as the
 element is with "drawing". The drawing is the page itself and always there. A part that is not there is not greyed: nothing
 of it is offered, and no key is taken for it.
 
+A workspace is also told its use (`use`, `PageUse`): edited, as the app always is, or looked at. On a page looked at the lists
+offer only the entries that say they change nothing given (`changes: false`) - copied, exported, turned, measured, selected; an
+entry that says nothing of it counts as changing, and a menu left with no entry is not drawn.
+
 - **A part's record** says what it brings and what of the platform it cannot be
   without (`needs`): where the shell has no PDF reader there is no `pdfs`, whatever
   was asked for. `partsHere` works out once, as a workspace is mounted, which parts

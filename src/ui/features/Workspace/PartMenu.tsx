@@ -1,5 +1,5 @@
 import type { TableLines } from "../../../lib/chem/tableWords";
-import { ofPart, useOffered, type OfPart, type PagePart } from "./pageParts";
+import { ofPart, useOffered, usePageUse, type OfPart, type PagePart } from "./pageParts";
 import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { compoundNumberTyped } from "../../../lib/chem/reactionScheme";
 import { AnimatePresence, motion } from "motion/react";
@@ -957,6 +957,7 @@ export default function PartMenu({
   const { leaving, held } = useLeaving();
   const page = usePage();
   const offered = useOffered();
+  const looking = usePageUse() === "looked at";
   const in3d = (name: string): Item[] => [{ part: "molecules", name, keys: "", run: onMake3d, icon: MENU_ICONS.make3d }];
   // (made again as each structure's identity is answered while it is open, where it lists *Join as conformers* - chem/identityOff: a
   //  large molecule's constitution, still being worked out as it opened, may say since that the molecules are not one compound)
@@ -1094,13 +1095,13 @@ export default function PartMenu({
     ? [
         // (the other look, one step away: the 3D style's secondary, or back to its primary)
         { name: molecule3d.otherLook.name, keys: "", run: molecule3d.otherLook.run, icon: MENU_ICONS[molecule3d.otherLook.atoms] },
-        { name: "Turn once", keys: "", run: molecule3d.onTurnOnce, icon: MENU_ICONS.turnOnce },
+        { name: "Turn once", changes: false, keys: "", run: molecule3d.onTurnOnce, icon: MENU_ICONS.turnOnce },
       ]
     : [];
   const measureItems: Item[] = molecule3d
     ? [
         ...(molecule3d.chosen >= 2 && molecule3d.chosen <= 4
-          ? [{ name: measureName[molecule3d.chosen], keys: "", run: molecule3d.onMeasure }]
+          ? [{ name: measureName[molecule3d.chosen], changes: false, keys: "", run: molecule3d.onMeasure }]
           : []),
         ...(molecule3d.chosen >= 2 && molecule3d.chosen <= 4 && molecule3d.onSetChosen
           ? [{ name: SET_NAME[molecule3d.chosen], keys: "", run: molecule3d.onSetChosen }]
@@ -1146,6 +1147,7 @@ export default function PartMenu({
           ...(molecule3d.overlay
             ? [
                 {
+                  changes: false,
                   name: `Show ${molecule3d.overlay.on ? "one" : "all"} ${molecule3d.overlay.conformers ? "conformer" : "frame"}${molecule3d.overlay.on ? "" : "s"}`,
                   keys: "",
                   run: () => molecule3d.overlay!.set(!molecule3d.overlay!.on),
@@ -1161,7 +1163,7 @@ export default function PartMenu({
         ]),
         ...group([
           // (in words, beside turning it like the drawing: no picture of it reads at a glance - the maintainer, 2026-10-28)
-          { name: "Reset orientation", keys: "", run: molecule3d.onResetTurn },
+          { name: "Reset orientation", changes: false, keys: "", run: molecule3d.onResetTurn },
           ...(molecule3d.onTurnLikeDrawing ? [{ name: "Turn like the drawing", keys: "", run: molecule3d.onTurnLikeDrawing }] : []),
         ]),
         // (made again, or drawn; what its file leaves out, completed)
@@ -1177,7 +1179,7 @@ export default function PartMenu({
           ...(molecule3d.stack ? [{ name: molecule3d.stack.spread ? "Stack again" : "Lay out as a grid", keys: "", run: molecule3d.stack.run }] : []),
         ]),
         ...group([
-          ...(molecule3d.lists ?? []).map((l) => ({ part: "results" as const, name: l.name, keys: "", run: l.open })),
+          ...(molecule3d.lists ?? []).map((l) => ({ part: "results" as const, name: l.name, changes: false, keys: "", run: l.open })),
           ...(molecule3d.output ? [{ part: "results" as const, name: `Show ${molecule3d.output.name}`, keys: "", run: molecule3d.output.show }] : []),
         ]),
       ]
@@ -1383,7 +1385,7 @@ export default function PartMenu({
 
   const rows: Item[] =
     target.kind === "measure3d"
-      ? [del("Delete measurement"), ...(measure3d ? [{ name: SET_NAME[measure3d.atoms], keys: "", run: measure3d.onSet }] : [])]
+      ? [{ ...del("Delete measurement"), changes: false }, ...(measure3d ? [{ name: SET_NAME[measure3d.atoms], keys: "", run: measure3d.onSet }] : [])]
       : target.kind === "molecule3d" && molecule3d && target.parts3d
       ? [
           // an atom or a bond of it right-clicked: what acts on the atoms and bonds selected in it, and nothing of the molecule's -
@@ -1395,7 +1397,7 @@ export default function PartMenu({
           ...(molecule3d.taken
             ? [
                 { name: "Cut", keys: shortcut("X"), run: molecule3d.onCut, icon: MENU_ICONS.cut },
-                { name: "Copy", keys: shortcut("C"), run: molecule3d.onCopy, icon: MENU_ICONS.copy },
+                { name: "Copy", changes: false, keys: shortcut("C"), run: molecule3d.onCopy, icon: MENU_ICONS.copy },
                 del("Delete"),
               ]
             : []),
@@ -1414,7 +1416,7 @@ export default function PartMenu({
           // of it last
           ...moleculeRow,
           { name: "Cut", keys: keys ? shortcut("X") : "", run: molecule3d.onCut, icon: MENU_ICONS.cut },
-          { name: "Copy", keys: keys ? shortcut("C") : "", run: molecule3d.onCopy, icon: MENU_ICONS.copy },
+          { name: "Copy", changes: false, keys: keys ? shortcut("C") : "", run: molecule3d.onCopy, icon: MENU_ICONS.copy },
           del("Delete molecule", keys),
           ...moleculeOwn,
           ...group([
@@ -1424,7 +1426,7 @@ export default function PartMenu({
             ...magnifyItems.map((i) => ({ ...i, divider: false })),
             ...lieOwn(),
             // (a picture of it is made to be exported; and it taken into a workflow)
-            ...(onExport ? [{ part: "files" as const, name: "Export…", keys: "", run: onExport }] : []),
+            ...(onExport ? [{ part: "files" as const, name: "Export…", changes: false, keys: "", run: onExport }] : []),
             ...(onUseAsInput ? [{ part: "steps" as const, name: "Use as input", keys: "", run: onUseAsInput }] : []),
           ]),
         ]
@@ -1592,7 +1594,7 @@ export default function PartMenu({
           }),
           { name: "Select what is on it", keys: "", run: printFrame.onSelectOn },
           // (a column written at its own width: presenting/columnPicture)
-          ...(onExport && isColumn(printFrame.paper) ? [{ name: "Export…", keys: "", run: onExport }] : []),
+          ...(onExport && isColumn(printFrame.paper) ? [{ name: "Export…", changes: false, keys: "", run: onExport }] : []),
         ]
       : target.kind === "slide" && slide
       ? [
@@ -1606,7 +1608,7 @@ export default function PartMenu({
           choiceItem(slideShapeChoice(slide)),
           { name: "Select what is on it", keys: "", run: slide.onSelectOn },
           { name: "Steps", keys: "", run: slide.onSteps },
-          ...(onExport ? [{ part: "files" as const, name: "Export…", keys: "", run: onExport }] : []),
+          ...(onExport ? [{ part: "files" as const, name: "Export…", changes: false, keys: "", run: onExport }] : []),
           // (all the talk's, a page each: docs/PRESENTING.md, *Slides as a PDF*)
           { name: "Slides as PDF…", keys: "", run: slide.onPdf },
         ]
@@ -1670,7 +1672,7 @@ export default function PartMenu({
           ...(setCleanUp ? [{ name: "Clean up its structures", keys: setCleanUp.key ? cleanUpKey : "", run: setCleanUp.run }] : []),
           ...(onOpenAsTable ? [{ name: "Open as a table", keys: "", run: onOpenAsTable }] : []),
           // (what it holds on the page written, or a picture of it - as the menus of what lies in it have it)
-          ...(onExport ? [{ part: "files" as const, name: "Export…", keys: "", run: onExport }] : []),
+          ...(onExport ? [{ part: "files" as const, name: "Export…", changes: false, keys: "", run: onExport }] : []),
           ...(setHoldsOwn ? [] : [{ ...del("Delete set"), divider: !!onOpenAsTable }]),
           ...(onSaveProcedure ? [{ name: "Save as procedure…", keys: "", run: onSaveProcedure }] : []),
           ...(keepInFile ? [{ name: "Don't keep in the file", keys: "", run: () => keepInFile.set(!keepInFile.kept), checked: !keepInFile.kept, divider: true }] : []),
@@ -1700,8 +1702,8 @@ export default function PartMenu({
       : target.kind === "chip"
       ? [
           // (what it says, as text - its results, why it failed - and its energies as a table: copied from here, as no words on the page are selected)
-          ...(target.copy ? [{ name: "Copy", keys: "", run: () => void copyText(target.copy!.all) }] : []),
-          ...(target.copy?.energies ? [{ name: "Copy energies", keys: "", run: () => void copyText(target.copy!.energies!) }] : []),
+          ...(target.copy ? [{ name: "Copy", changes: false, keys: "", run: () => void copyText(target.copy!.all) }] : []),
+          ...(target.copy?.energies ? [{ name: "Copy energies", changes: false, keys: "", run: () => void copyText(target.copy!.energies!) }] : []),
         ]
       : target.kind === "push" && orbital
         ? [
@@ -1741,7 +1743,7 @@ export default function PartMenu({
       : pageSelection
         ? [paste]
       : target.kind == null
-        ? [paste, { name: "Select all", keys: shortcut("A"), run: clipboard.onSelectAll, icon: MENU_ICONS.selectAll }, ...canvas]
+        ? [paste, { name: "Select all", changes: false, keys: shortcut("A"), run: clipboard.onSelectAll, icon: MENU_ICONS.selectAll }, ...canvas]
       : atomsAndBonds
         ? partsOwn
       : target.kind === "atom" && ownRule
@@ -1847,7 +1849,7 @@ export default function PartMenu({
   const selIcons: Entry[] = entriesOf("drawing", here
     ? [
         { name: "Cut", keys: keys ? shortcut("X") : "", run: clipboard.onCut, icon: MENU_ICONS.cut },
-        { name: "Copy", keys: keys ? shortcut("C") : "", run: clipboard.onCopy, icon: MENU_ICONS.copy },
+        { name: "Copy", changes: false, keys: keys ? shortcut("C") : "", run: clipboard.onCopy, icon: MENU_ICONS.copy },
         // (on empty space: the selection's own clean up, 3D and colour - whole structures' are their own, before these)
         ...(fromPage && !structures && drawing
           ? [
@@ -1869,8 +1871,8 @@ export default function PartMenu({
         ...(fromPage && !structures && drawing ? withOptions : []),
         ...(structures ? [] : partsItems),
         ...(structures ? [] : pageMapItems),
-        ...(drawing ? [{ name: "Copy as SMILES", keys: "", run: clipboard.onCopySmiles }] : []),
-        ...(onExport ? [{ part: "files" as const, name: "Export…", keys: "", run: onExport }] : []),
+        ...(drawing ? [{ name: "Copy as SMILES", changes: false, keys: "", run: clipboard.onCopySmiles }] : []),
+        ...(onExport ? [{ part: "files" as const, name: "Export…", changes: false, keys: "", run: onExport }] : []),
         ...(onRender ? [{ part: "molecules" as const, name: "Render…", keys: "", run: onRender }] : []),
         // (how it lies on the page: lined up, over the rest or under it, turned over - with no drawing in it, lined up and what is made round it, one group)
         ...group([...lineUpItem(), ...orderItems]),
@@ -1919,11 +1921,13 @@ export default function PartMenu({
   const firstLine = scope ? scope.count : null;
   const stepNote = target.kind === "step" ? step?.note : undefined;
   // (words' size, line spacing and typeface, under the icons)
-  const font = target.kind === "caption" ? words?.font : undefined;
+  const font = target.kind === "caption" && !looking ? words?.font : undefined;
   const run = (item: Item) => () => {
     if (!item.keep) onClose();
     item.run();
   };
+  // (on a page looked at, nothing left that it may do: no menu)
+  if (looking && !own.length && !selIcons.length && !selList.length) return null;
   return (
     <ChoicesOpen value={{ open: choosing, setOpen: setChoosing }}>
     <motion.div

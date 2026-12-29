@@ -72,18 +72,21 @@ const ROW: (OfPart & { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "mar
   {
     id: "bond",
     part: "drawing",
+    changes: true,
     name: "Bond",
     icon: <path d="M3.5 14 L16.5 6.5" />,
   },
   {
     id: "chain",
     part: "drawing",
+    changes: true,
     name: "Chain",
     icon: <path d="M2 13.5 L6 7.5 L10 13.5 L14 7.5 L18 13.5" />,
   },
   {
     id: "smiles",
     part: "drawing",
+    changes: true,
     name: "SMILES",
     // (a ring, and the caret it is typed at)
     icon: (
@@ -96,12 +99,14 @@ const ROW: (OfPart & { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "mar
   {
     id: "text",
     part: "drawing",
+    changes: true,
     name: "Text",
     icon: <path d="M5 4.5 H15 M10 4.5 V16" />,
   },
   {
     id: "arrow",
     part: "drawing",
+    changes: true,
     name: "Arrow",
     icon: (
       <>
@@ -113,6 +118,7 @@ const ROW: (OfPart & { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "mar
   {
     id: "scheme",
     part: "drawing",
+    changes: true,
     name: "Scheme",
     // (a "+" and a curved arrow: what a scheme has besides its structures and words)
     icon: (
@@ -126,6 +132,7 @@ const ROW: (OfPart & { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "mar
   {
     id: "marks",
     part: "drawing",
+    changes: true,
     name: "Marks on the page",
     // (a square and a circle, one over the other)
     icon: (
@@ -138,6 +145,7 @@ const ROW: (OfPart & { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "mar
   {
     id: "projections",
     part: "drawing",
+    changes: true,
     name: "Projections",
     // (a chair seen from its other side, at the size of the row's other icons: the chair's own icon, below, is its mirror)
     icon: <path d="M17.5 6.5 L13.8 13.5 L8.2 11.9 L2.5 13.5 L6.2 6.5 L11.8 8.1 Z" />,
@@ -145,6 +153,7 @@ const ROW: (OfPart & { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "mar
   {
     id: "conversation",
     part: "conversations",
+    changes: true,
     name: "Conversation",
     // (a word balloon: what is said, in a frame of its own)
     icon: <path d="M3.5 5 H16.5 V13 H9.5 L6 16 V13 H3.5 Z" />,
@@ -156,12 +165,14 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   {
     id: "plus",
     part: "drawing",
+    changes: true,
     name: "Plus",
     icon: <path d="M10 4 V16 M4 10 H16" />,
   },
   {
     id: "push",
     part: "drawing",
+    changes: true,
     name: "Electron-pushing arrow",
     // (a curved arrow, as the menus show one)
     icon: (
@@ -174,6 +185,7 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   {
     id: "link",
     part: "drawing",
+    changes: true,
     name: "Arrow between atoms",
     // (a thin arc from one atom to another, an open head at each end, as the menus show one)
     icon: (
@@ -187,12 +199,14 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   {
     id: "orbitals",
     part: "drawing",
+    changes: true,
     name: "Orbital",
     icon: ORBITALS_ICON,
   },
   {
     id: "table",
     part: "drawing",
+    changes: true,
     name: "Table",
     // (a table as it is first put down: three columns, three rows)
     icon: (
@@ -205,6 +219,7 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   {
     id: "cycle",
     part: "drawing",
+    changes: true,
     name: "Catalytic cycle",
     // (a circle of curved arrows, as a cycle is drawn)
     icon: (
@@ -219,6 +234,7 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   {
     id: "slide",
     part: "slides",
+    changes: true,
     name: "Slide",
     // (a frame, its number at its corner, as the page shows a slide)
     icon: (
@@ -231,6 +247,7 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   {
     id: "print",
     part: "slides",
+    changes: true,
     name: "Print frame",
     // (a sheet of paper standing, its corner turned, as a print frame is first put down: docs/PRESENTING.md, *Print frames*)
     icon: (
@@ -243,6 +260,7 @@ const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbita
   {
     id: "column",
     part: "slides",
+    changes: true,
     name: "Column print frame",
     // (a frame as wide as a journal's column, its height going on down with what is in it: docs/PRESENTING.md, *A column*)
     icon: (
@@ -259,6 +277,7 @@ const PROJECTIONS: typeof ROW = [
   {
     id: "chair",
     part: "drawing",
+    changes: true,
     name: "Chair",
     // (what it does a second time, said as the pointer rests on it: the view from the other side)
     tip: "Chair. Chosen again on the chair just put down: the view from the other side",
@@ -268,6 +287,7 @@ const PROJECTIONS: typeof ROW = [
   {
     id: "haworth",
     part: "drawing",
+    changes: true,
     name: "Haworth ring",
     // (what it does a second time, said as the pointer rests on it: a ring of five, a furanose's)
     tip: "Haworth ring. Chosen again on the ring just put down: a ring of five",
@@ -277,6 +297,7 @@ const PROJECTIONS: typeof ROW = [
   {
     id: "newman",
     part: "drawing",
+    changes: true,
     name: "Newman projection",
     // (a circle, three bonds meeting at its centre and three starting at its rim)
     icon: (
@@ -302,7 +323,7 @@ const OPENS = ["smiles", "scheme", "marks", "projections"] as const;
 const opens = (id: string): id is (typeof OPENS)[number] => (OPENS as readonly string[]).includes(id);
 
 /** The button that opens who does calculations, after the row: what it puts on the page is a workflow's steps. */
-const CALCULATIONS: OfPart = { part: "steps" };
+const CALCULATIONS: OfPart = { part: "steps", changes: true };
 
 /**
  * What a double-click on empty space opens there: a bond, a chain, a

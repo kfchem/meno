@@ -58,15 +58,18 @@ export function partsHere(parts: PageParts, shell: Pick<Platform, Ability> = pla
 export type OfPart = {
   /** The part it is of; of several, it is there only with all of them. */
   part: PagePart | readonly PagePart[];
-  /** Whether it changes what the page holds; unset, not said yet - to be taken as if it did. */
+  /** Whether it changes what the page was given; unset, taken as if it did. A molecule turned, its frames gone through and a measurement put on it or taken off change nothing given. */
   changes?: boolean;
 };
 
-/** Whether an entry is offered on a page with the parts `given`. */
+/** What a page is used for: edited, as Meno's own always is; or looked at, what it was given staying as it is. */
+export type PageUse = "edited" | "looked at";
+
+/** Whether an entry is offered on a page with the parts `given`, put to `use`: on one looked at, only what is said to change nothing. */
 export const offeredWith =
-  (given: PartsGiven) =>
-  ({ part }: OfPart): boolean =>
-    typeof part === "string" ? given.has(part) : part.every((p) => given.has(p));
+  (given: PartsGiven, use: PageUse = "edited") =>
+  ({ part, changes = true }: OfPart): boolean =>
+    (use === "edited" || !changes) && (typeof part === "string" ? given.has(part) : part.every((p) => given.has(p)));
 
 /** `entries`, each that names no part of its own being of `part`. */
 export const ofPart = <T extends Partial<OfPart>>(part: OfPart["part"], entries: readonly T[]): (T & OfPart)[] => entries.map((entry) => ({ ...entry, part: entry.part ?? part }));
@@ -76,8 +79,13 @@ export const PagePartsGiven = createContext<PartsGiven>(EVERY_PART);
 /** The parts the page drawn in has. */
 export const usePartsGiven = (): PartsGiven => useContext(PagePartsGiven);
 
+/** What the page drawn in is used for: said once, by Workspace's `use`. */
+export const PageUseGiven = createContext<PageUse>("edited");
+export const usePageUse = (): PageUse => useContext(PageUseGiven);
+
 /** Whether an entry is offered on the page drawn in. */
 export function useOffered(): (entry: OfPart) => boolean {
   const given = usePartsGiven();
-  return useMemo(() => offeredWith(given), [given]);
+  const use = usePageUse();
+  return useMemo(() => offeredWith(given, use), [given, use]);
 }
