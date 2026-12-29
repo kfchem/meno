@@ -3785,7 +3785,7 @@ function WorkspaceContent({
             const st = store.getState();
             const structure = structureOfMenu(menu);
             const at: NearlyAt | null =
-              structure != null ? { atoms: new Set(fragmentOf(st.model, structure)) } : (menu.kind === "caption" || menu.kind === "arrow" || menu.kind === "shape") && menu.id != null ? { kind: menu.kind, id: menu.id } : null;
+              structure != null ? { atoms: new Set(fragmentOf(st.model, structure)) } : (menu.kind === "caption" || menu.kind === "arrow" || menu.kind === "shape" || menu.kind === "push" || menu.kind === "ink") && menu.id != null ? { kind: menu.kind, id: menu.id } : null;
             return at && nearlySaid(st, at) ? () => st.setNearlyChecked(at) : undefined;
           })()}
           labels={(() => {

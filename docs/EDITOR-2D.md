@@ -5475,7 +5475,12 @@ All hover-based, as above.
     its two ends references (docs/REFERENCES.md, *Relations*): only its ends
     and what the chemist chose of it are kept, the curve laid by Meno's rule
     each time (`lib/chem/pushArrow`, `lib/chem/relation`, `utils/pushes`,
-    `utils/relations`, `PushArrows2D`, `PushDraw2D`; `relations`).
+    `utils/relations`, `PushArrows2D`, `PushDraw2D`; `relations`). What the
+    pointer ties an end to is one rule, here and for a curved arrow a file
+    draws (`lib/chem/relationEnds`; docs/PLUGINS.md, *Curved arrows*). One
+    tied for a file's has the small mark at the top right of its curve till
+    its head, its dots or what it is on is changed, or it is said to have been
+    checked; moved, bent or coloured, it keeps it.
 - **Arrows between atoms.** A thin curved arrow tying one atom to another,
   which says nothing by itself: what it shows - two H's near in space, a
   coupling, a correlation of any kind - is the chemist's, in words beside

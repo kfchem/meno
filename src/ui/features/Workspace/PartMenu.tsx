@@ -1593,7 +1593,7 @@ export default function PartMenu({
           { name: "Select what is in them", keys: "", run: unit.onSelect },
         ]
       : target.kind === "ink"
-      ? [...colour, del("Delete writing"), ...lieOwn()]
+      ? [...colour, del("Delete writing"), ...lieOwn(), ...nearlyItem(true)]
       : target.kind === "conversation" && conversation
       ? [
           // (what a click on its tab and the key do there: read in the column, deleted - not while it talks, as the key does not)
@@ -1683,7 +1683,7 @@ export default function PartMenu({
             ...colour,
             del("Delete arrow", keys),
             ...(link.onUnside ? [{ name: "Lay as Meno does", keys: "", run: link.onUnside, divider: true }] : []),
-            ...group(lieOwn()),
+            ...group([...lieOwn(), ...nearlyItem()]),
           ]
       : target.kind === "push" && push
         ? [
@@ -1694,7 +1694,7 @@ export default function PartMenu({
             ...(push.source ? [choiceItem(pushSourceChoice(push.source))] : []),
             ...(push.pair ? [{ name: "Lone pair", keys: "", run: () => push.pair!.set(!push.pair!.shown), checked: push.pair.shown, keep: true }] : []),
             ...(push.onUnbend ? [{ name: "Bend as Meno does", keys: "", run: push.onUnbend }] : []),
-            ...group(lieOwn()),
+            ...group([...lieOwn(), ...nearlyItem()]),
           ]
       : target.kind === "ring"
         ? [...colour, ...labelWeightItems({ divider: true }), ...ringRows]

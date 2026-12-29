@@ -1811,8 +1811,8 @@ Asked to `read` a file of such a kind, the worker answers:
 
 - **`drawing`**: the drawing, in the form of Meno's own record -
   `{format: "meno-structure", version, bondPt, labelPt?, atoms, bonds, captions?,
-  arrows?, pluses?, shapes?, inks?, relations?, aromaticRings?,
-  ringFills?, pictures?}`. `version` is the form of the record it is written in: Meno
+  arrows?, pluses?, shapes?, inks?, relations?, curvedArrows?,
+  aromaticRings?, ringFills?, pictures?}`. `version` is the form of the record it is written in: Meno
   converts an earlier one, and refuses a newer.
 - **`notCarried`**, where the file holds what the drawing does not: a list
   of `{what, count, how, as?, on?}`.
@@ -1822,9 +1822,9 @@ Asked to `read` a file of such a kind, the worker answers:
     what) or `damaged` (it could not be read, and is left out).
   - `on`, of an entry that is `nearly`, may say which things of the
     drawing it is of, by the ids they have there: `{atoms?, bonds?,
-    captions?, arrows?, shapes?}`, a list each. Besides the corner's
+    captions?, arrows?, shapes?, inks?}`, a list each. Besides the corner's
     notice, the structure those atoms and bonds are of, the words, the
-    arrow or the shape then carries Meno's one small mark at its top right,
+    arrow, the shape or the handwriting (`inks`) then carries Meno's one small mark at its top right,
     its tip saying *From <file>: <count> <what> as <as>.* - the count only
     where all of the entry is on one thing. It goes when a thing named is
     edited, or by *Checked against the file* in the thing's menu. An id
@@ -1916,6 +1916,41 @@ The parts are read, put together and checked on the page's thread, one line
 at a time; a picture's SHA-256 is worked out by the browser off it, and it is
 decoded as it is drawn, as any picture is.
 
+**Curved arrows.** A file may draw a curved arrow as a line and no more,
+on nothing it names. A reader hands it over as that, in `curvedArrows`, at
+most 10,000, and says nothing of what it means:
+
+| Field | | What it is | Where it does not read |
+| --- | --- | --- | --- |
+| `id` | must | a whole number, once in the list | the arrow is left out, and counted |
+| `from`, `to` | must | `{x, y}`: the two ends of its line | left out |
+| `heads` | may | two booleans, whether there is a head at `from` and at `to`; unsaid, at `to` alone; not both false | left out |
+| `half` | may | `true`: half a head, a fishhook | the field is dropped |
+| `through` | may | `{x, y}`: a point its line passes about halfway | dropped |
+| `dash` | may | `true` | dropped |
+| `color` | may | its colour | dropped |
+
+Meno ties its ends to what lies under them, by the rule and the distances a
+person's pointer ties one by (`lib/chem/relationEnds`): the atom within 0.35
+of a bond, else the bond within a quarter of one, else, for a head, the gap
+between two atoms not bonded (`lib/io/curvesTied`).
+
+- **A head at one end**: an electron-pushing arrow, from an atom or a bond to
+  an atom, a bond or a gap, its head half where `half`, its curve through
+  `through` at its middle. It has no dashes.
+- **A head at both ends, each on an atom**: an arrow between those two atoms,
+  its heads filled, dashed where `dash`, on the side of them `through` is on.
+  It has no half heads, and how far it bows is Meno's.
+- **Anything else** - an end on nothing, both ends on one atom, two heads and
+  an end on a bond - is left out, and said in the corner.
+
+Each one tied is Meno's arrow near the file's, not the file's own: it
+carries the small mark (*From <file>: 1 curved arrow as an electron-pushing
+arrow tied to what lies under its ends.*), and what it could not keep - the
+dashes, the half heads - is said there. An end on the H's written in a label
+is tied to the label's atom, where that is within reach. `curvedArrows`
+itself is never kept: on the page and in its file they are relations.
+
 **Where it goes.** What a drawing holds - its structures, words, arrows,
 shapes, handwriting, orbitals and pictures - is put down as one block, its parts as
 they lie to each other in the file, where the box round all of it is free.
@@ -1927,7 +1962,8 @@ they lie to each other in the file, where the box round all of it is free.
 | The file is of the kind | Meno, by the kind's marks, before the plugin is asked | another kind's file |
 | What the file says, and what Meno has no place for | the plugin | said in `notCarried` |
 | The answer is the record, of a form Meno reads; `bondPt`; every atom's `id`, `x`, `y`, `el` and every bond's `id`, `a`, `b`, `order`; the limits | Meno | the whole is refused, in words |
-| Every other field, and each arrow, plus sign, caption, shape, piece of handwriting and relation | Meno | dropped alone, and counted |
+| Every other field, and each arrow, plus sign, caption, shape, piece of handwriting, relation and curved arrow | Meno | dropped alone, and counted |
+| What a curved arrow's ends lie on | Meno, as for a person's pointer | left out alone, and counted |
 | Each picture: its fields, its parts, its length, its header, its pixels | Meno | left out alone, and counted as damaged |
 | A field no table lists; a list a drawing does not hold (molecules in 3D, a workflow) | Meno | dropped, and counted |
 | Whether the compound is the file's | the plugin's own tests | Meno cannot tell |
