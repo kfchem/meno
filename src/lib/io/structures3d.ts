@@ -14,7 +14,7 @@ import type { ParsedAtom, ParsedBond } from "../chem/molecule";
 import { inOneCopy, readPdb, type PdbAtom, type PdbEntry, type PdbLinkEnd, type PdbModel, type PdbUnreadableAtom } from "../chem/pdb";
 import { withRecords } from "../chem/entryRecords";
 import { inOnePlace } from "../chem/onePlace";
-import { biopolymerOf, entryResidues, namedWater, withLinkedWaters, type Biopolymer } from "../chem/biopolymer";
+import { biopolymerOf, entryResidues, namedWater, withLinkedWaters } from "../chem/biopolymer";
 import { withUnseen } from "../chem/chainEnds";
 import { bondsOfEntry } from "../chem/residueBonds";
 import { noMolecules } from "./ctRecords";
