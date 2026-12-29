@@ -2,6 +2,7 @@ import RoleOffer from "./RoleOffer";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePage } from "../../page";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 import { CalculationsGlyph } from "./workflow/icons";
@@ -406,6 +407,7 @@ export default function QuickAdd({
   }, [seen, leaving, show]);
   // (what a name looked up from it hears of it: Escape lets the look-up go, any other closing only closes - ./quickAddSmiles)
   const [ask] = useState(quickAddAsk);
+  const page = usePage();
   useEffect(() => {
     if (leaving) quickAddClosed(ask, "elsewhere", onGoesOn);
   }, [leaving, ask, onGoesOn]);
@@ -421,6 +423,8 @@ export default function QuickAdd({
         quickAddClosed(ask, by, onGoesOn);
         onClose();
       },
+      undefined,
+      (e) => page.has(e),
     );
     window.addEventListener("pointerdown", outside, true);
     host.addEventListener("wheel", outside, true);
@@ -430,7 +434,7 @@ export default function QuickAdd({
       host.removeEventListener("wheel", outside, true);
       host.removeEventListener("keydown", onKey, true);
     };
-  }, [onClose, leaving, ask, onGoesOn, host]);
+  }, [onClose, leaving, ask, onGoesOn, page, host]);
   // (a key typed with no icon chosen: the SMILES field opens with it - typing is what a first-time chemist tries - an input
   //  method's composing there: ./quickAddLeave `typedIntoQuickAdd`)
   const [seed, setSeed] = useState<{ text: string; n: number; enter?: true } | null>(given ? { text: given, n: 0, enter: true } : null);

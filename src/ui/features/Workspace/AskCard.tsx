@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInFront } from "../../layouts/inFront";
+import { heardAt } from "../../page";
 import { askPress } from "./askPress";
 import { useHost } from "../../../lib/page/host";
 import { typesInto } from "../../../lib/page/typesInto";
@@ -51,7 +52,8 @@ export default function AskCard({
   useEffect(() => {
     if (!inFront) return;
     const onKey = (e: KeyboardEvent) => {
-      const typing = typesInto(e.target) && !box.current?.contains(e.target as Node);
+      const at = heardAt(e);
+      const typing = typesInto(at) && !box.current?.contains(at as Node);
       const does = askPress(e, picked, typing);
       if (!does) return;
       e.preventDefault();
@@ -61,7 +63,7 @@ export default function AskCard({
       else (does === "plain" ? plainRef : mainRef).current?.focus();
     };
     const onPress = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) onLetGo();
+      if (!box.current?.contains(heardAt(e) as Node)) onLetGo();
     };
     host.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onPress, true);

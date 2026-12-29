@@ -28,7 +28,7 @@ describe("the guide among the window's layers", () => {
     // (the window's own, as the canvas's is: inside the app's, a fixed box of its own, it lay under the canvas's whatever its number)
     const source = readFileSync(join(process.cwd(), "src/ui/layouts/QuestionLayer.tsx"), "utf8");
     expect(source).toMatch(/createPortal\(/);
-    expect(source).toMatch(/document\.body,\n\s*\);/);
+    expect(source).toMatch(/page\.layer,\n\s*\);/);
     expect(source).toMatch(/className="fixed inset-0[^"]*" style=\{\{ zIndex: QUESTION_LAYER \}\}/);
     // (over the whole window, it takes the pointer only where a question is: empty, it never stands in the way of a click; a question in it, its own)
     expect(source).toContain('className="fixed inset-0 pointer-events-none [&>*]:pointer-events-auto"');

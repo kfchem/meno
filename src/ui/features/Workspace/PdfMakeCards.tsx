@@ -7,6 +7,7 @@ import Takes from "../../controls/Takes";
 import { boxPicture, type HeldPdf } from "../../../lib/pdf/reader";
 import { clickedPages, makePdf, numberedName, numberText, pagesName, pagesTyped, type PageNumbers, type PageTake } from "../../../lib/pdf/make";
 import { addsToSelection, IS_MAC } from "../../../lib/doc/shortcuts";
+import { heardAt } from "../../page";
 import { DURATION, EASE, RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 import type { PdfItem } from "./store/types";
@@ -92,7 +93,7 @@ function Card({ label, width, height, at, onClose, children }: { label: string; 
       onClose();
     };
     const onPress = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
+      if (!ref.current?.contains(heardAt(e) as Node)) onClose();
     };
     host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);

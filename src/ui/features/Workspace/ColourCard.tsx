@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { heardAt } from "../../page";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 import { useAppSettings } from "../../../lib/settings/appSettings";
@@ -75,7 +76,7 @@ export default function ColourCard({
       onClose();
     };
     const onPress = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
+      if (!ref.current?.contains(heardAt(e) as Node)) onClose();
     };
     host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);

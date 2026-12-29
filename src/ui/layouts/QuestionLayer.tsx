@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { QUESTION_LAYER } from "../guide/layers";
+import { usePage } from "../page";
 
 /**
  * Where a question about the whole window is asked - may it use the
@@ -15,12 +16,13 @@ import { QUESTION_LAYER } from "../guide/layers";
  * question's (layouts/asking).
  */
 export default function QuestionLayer({ children }: { children: ReactNode }) {
-  // (with no page to put it on - drawn on the server, in a test - the question as it is, in place)
+  const page = usePage();
+  // (with no document to put it on - drawn on the server, in a test - the question as it is, in place)
   if (typeof document === "undefined") return <>{children}</>;
   return createPortal(
     <div className="fixed inset-0 pointer-events-none [&>*]:pointer-events-auto" style={{ zIndex: QUESTION_LAYER }}>
       {children}
     </div>,
-    document.body,
+    page.layer,
   );
 }

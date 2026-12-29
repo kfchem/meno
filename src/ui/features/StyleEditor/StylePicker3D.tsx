@@ -17,6 +17,7 @@ import {
 } from "../../../lib/chem/style3d";
 import Takes from "../../controls/Takes";
 import { useHost } from "../../../lib/page/host";
+import { usePage } from "../../page";
 import { DURATION, EASE } from "../../theme/motion";
 import CardMenu from "./CardMenu";
 import { givenRole, styleMenuItems3d } from "./styleMenus";
@@ -62,6 +63,7 @@ export default function StylePicker3D({
   const root = useRef<HTMLDivElement>(null);
   const slots = useRef<Record<Role3D, HTMLElement | null>>({ primary: null, secondary: null });
   const flip = useFlip(root);
+  const page = usePage();
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<Role3D | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -293,7 +295,7 @@ export default function StylePicker3D({
             <Picture choice={choice} id={drag.id} style={style} />
             <div className="px-2 pb-1.5 text-xs font-medium text-gh-black truncate">{styleName3d(choice, drag.id)}</div>
           </div>,
-          document.body,
+          page.layer,
         )}
       {menu && (
         <StyleMenu

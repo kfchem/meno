@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { heardAt, usePage } from "../../page";
 import { withRules } from "../Workspace/menuRules";
 import { useHost } from "../../../lib/page/host";
 
@@ -25,6 +26,7 @@ export default function CardMenu({
 }) {
   const host = useHost();
   const ref = useRef<HTMLDivElement>(null);
+  const page = usePage();
   const [place, setPlace] = useState({ left: at.x, top: at.y });
   useLayoutEffect(() => {
     const b = ref.current?.getBoundingClientRect();
@@ -48,7 +50,7 @@ export default function CardMenu({
       buttons[next]?.focus();
     };
     const onPress = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
+      if (!ref.current?.contains(heardAt(e) as Node)) onClose();
     };
     host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
@@ -86,6 +88,6 @@ export default function CardMenu({
         </div>
       ))}
     </div>,
-    document.body,
+    page.layer,
   );
 }
