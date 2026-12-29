@@ -83,7 +83,7 @@ import { laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
 import { ALIKE_NOT_SHAPED, cameNoNearer, DoesNotFold, laidToShape, NOT_SHAPED, shapeLostBy } from "./toShape";
 import { partSelected } from "./partSelected";
 import { labelJudged, piecesAsked } from "./piecesAsked";
-import { type CleanUpAsked, CleanUpRefused, NotAllAsAsked, PLACED } from "./cleanUpSaid";
+import { type CleanUpAsked, CleanUpRefused, DRAWN_FLAT, NotAllAsAsked, PLACED } from "./cleanUpSaid";
 
 
 /**
