@@ -13,7 +13,7 @@ import { TAU, follow } from "../../../theme/motion";
 import { glideSpeed, recentMoves, type Move } from "../../../../lib/input/glide";
 import { fingersStep, makesPinch, pinchedView, type Pt } from "../../../../lib/input/pinch";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { gestureUnderWay, isMadeByMeno, madeByMeno, releaseHeldPresses } from "../store/gesture";
+import { boxBegun, gestureUnderWay, isMadeByMeno, madeByMeno, releaseHeldPresses } from "../store/gesture";
 import { movedUnderPress, stillPointer, viewMoved, type View } from "../../../../lib/input/stillPointer";
 import { MOV_PX } from "../constants";
 import { partUnder } from "../utils/labelHits";
@@ -510,6 +510,7 @@ export function PanZoom2D() {
     const onLedDown = (e: PointerEvent) => {
       if (led && led.id !== e.pointerId) return;
       led = null;
+      boxBegun.by = null;
       const st = store.getState();
       if (!lookedAt(store) || e.button !== 0 || !beganOnPage(e.target) || viewDriven(camera) || st.hovered3d != null) return;
       store.getState().notePress();
@@ -519,7 +520,7 @@ export function PanZoom2D() {
       if (!led || e.pointerId !== led.id || isMadeByMeno(e)) return;
       if (!led.view) {
         const st = store.getState();
-        if (st.boxSelect.active || (e.buttons === 0 && e.pointerType !== "touch")) return void (led = null);
+        if (boxBegun.by === led.id || (e.buttons === 0 && e.pointerType !== "touch")) return void (led = null);
         if (Math.hypot(e.clientX - led.x, e.clientY - led.y) < MOV_PX) return e.stopImmediatePropagation();
         // (what it began ended by its own Escape and its own release, then the selection as it was)
         if (gestureUnderWay(st)) sendEscape(host);

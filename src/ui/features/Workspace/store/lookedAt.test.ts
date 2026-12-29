@@ -23,7 +23,7 @@ function given() {
   connectStoreToDocument(store, doc);
   const a = store.getState().addAtom(0, 0, "C");
   store.getState().addAtomBonded(a, 1, 0);
-  store.getState().addCaption({ x: 3, y: 0 }, "words");
+  store.getState().addCaption(3, 0, "words");
   doc.reset({ ...doc.getState(), molecules3d: [{ id: 90, ...WATER, at: { x: 5, y: 5 } }] } as never);
   return { doc, store };
 }

@@ -41,9 +41,11 @@ const KEPT = [
   "showInStack", "showHeld", "showRecord", "setOverlay3d", "openList3d", "chooseRow3d", "pointRow3d", "closeList3d", "setLook3d",
   "switchLook3d", "measureChosen3d", "measure3d", "removeMeasure3d",
   // copied, exported, undone
-  "askPdfMenu", "askExport", "writing", "holdUndo", "justExpanded",
+  "askPdfMenu", "askExport", "writing", "holdUndo", "justExpanded", "askPerson",
   // what the page is given, taken in, and what a reader learns of it by itself
   "openModel", "openWorkspace", "markLeftOnOpen", "markLeftKept", "markOpenedOver", "learnMolecule3d", "joinReadings",
+  // worked out ahead, nothing written
+  "relayoutAhead",
 ] as const satisfies readonly Call[];
 
 type HeldBack = Exclude<Call, (typeof KEPT)[number]>;
