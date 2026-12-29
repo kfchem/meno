@@ -187,8 +187,8 @@ describe("how tall an open list is (Select)", () => {
     expect(rowsShown(10)).toBe(9.5);
     expect(rowsShown(30)).toBe(9.5);
     expect(rowsShown(3)).toBe(3);
-    // (its rows 2rem each, the padding above them and the line round it, at nine and a half rows: half the tenth, no more)
-    expect(LIST_MOST_HEIGHT).toBe("calc(9.5 * 2rem + 0.25rem + 2px)");
+    // (its rows 32px each, the padding above them and the line round it, at nine and a half rows: half the tenth, no more)
+    expect(LIST_MOST_HEIGHT).toBe("calc(9.5 * 32px + 4px + 2px)");
   });
 
   it("is held to that and to the room where it was put, and to no fixed height that cuts a row of nine", () => {

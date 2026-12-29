@@ -122,5 +122,6 @@ export function laidOnFreeIds(laid: LaidAnew, from: number, by: number): LaidAne
     },
     labels: laid.labels.map((l) => ({ ...l, at: on(l.at), atoms: l.atoms.map(on) })),
     drawnOut: laid.drawnOut.map((l) => ({ at: on(l.at), from: on(l.from) })),
+    ...(laid.step ? { step: laid.step } : {}),
   };
 }

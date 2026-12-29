@@ -17,13 +17,14 @@ export type Asked3D = { chem: ChemClient; stereo: StereoAsked; options: OptionVa
 /**
  * The plugin that fills the stereoisomers role, found and started by the first thing asked of it, and never by a drawing that leaves
  * nothing open: what is open Meno reads itself (chem/menoIsomers), so that ethanol, or a structure with its wedges drawn, is made with
- * the plugin that makes structures in 3D alone - and where none is here, that is the one said to be needed.
+ * the plugin that makes structures in 3D alone - and where none is here, that is the one said to be needed. Of a drawing that leaves
+ * something open too: a structure in 3D is what was asked for, so where neither is here the one that makes it is named and offered first.
  */
 export function stereoAsked(signal?: AbortSignal): StereoAsked {
   let worker: Promise<ChemClient> | null = null;
   return {
     request: async (op, args, ask, heard) => {
-      worker ??= chemWorker("stereoisomers").then((chem) => (signal ? chem.asking({ signal }) : chem));
+      worker ??= (rolePlugin("stereoisomers") || rolePlugin("conformers") ? chemWorker("stereoisomers") : chemWorker("conformers")).then((chem) => (signal ? chem.asking({ signal }) : chem));
       return (await worker).request(op, args, ask, heard);
     },
   };

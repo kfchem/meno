@@ -30,7 +30,7 @@ import { drawnBox } from "../../../../utils/importers";
 import { noteRoom } from "../utils/figureNotes";
 import { movedBy } from "../utils/renumbered";
 import { cornersOf } from "../utils/selection";
-import { cardRect } from "../pageGl/conversationCard";
+import { cardRect } from "../pageGl/conversationFrame";
 import { drawnIn, inside, recordNumber, structuresOf, setMembers, type Frame } from "./entries";
 import { BETWEEN, CARD_H, CARD_W, SET_PAD, SET_TOP } from "./look";
 import { exitsOf } from "./kinds";

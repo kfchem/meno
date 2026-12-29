@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { notLet } from "./turn";
 import { answerLine, callJson, callLine, callSaid, exchangeRows, foundRows, heardParagraphs, NOT_DONE, refusalSaid, SAID } from "./said";
 import { NO_ROOM } from "./change";
 
@@ -162,6 +163,8 @@ describe("a refusal, as the person reads it", () => {
     expect(refusalSaid('Give its arguments as an object: {"id": "structure:12"}')).toBe("Give its arguments as an object");
     // (as an older workspace saved it)
     expect(refusalSaid('Give atom:9\'s label, as the person types one: {"id": "atom:9", "label": "OH"}')).toBe("Give atom:9's label, as the person types one");
+    // (the switch that lets it change the page: said to the person as theirs to turn on, never of "the person")
+    expect(answerLine({ by: "tool", tool: "put", answer: notLet("propose", { read: true, propose: false }), ok: false, at: 1 })).toBe('Not done: "May propose changes there" is off. Double-click this conversation\'s card or tab to turn it on');
     // (none to leave out: as it is)
     expect(refusalSaid("There is no such object")).toBe("There is no such object");
     // (what is quoted is no form and no sentence's end)

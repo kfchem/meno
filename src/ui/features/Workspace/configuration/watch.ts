@@ -42,6 +42,7 @@ import { onceStill } from "../utils/pageMoving";
  */
 export const MENO_MOVES: Readonly<Record<string, string>> = {
   "clean up": "Clean-up",
+  "draw flat": "Draw flat",
   "turn over": "Turn over",
   "turn selection": "Rotate",
   "expand abbreviation": "Expand",

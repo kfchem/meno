@@ -15,8 +15,9 @@ import { anyPluginById, type Plugin } from "../../lib/calc/catalog";
 import { addPlugin } from "../../lib/calc/workers";
 import { addOnline } from "../../lib/calc/addOnline";
 import type { OpenedText } from "./texts";
-import { isMarkdown } from "../../lib/text/markdown";
-import { colouringFor, SHELL_NAMES } from "../../lib/text/colouring";
+import { textOf } from "../../lib/io/text";
+import { isMarkdown } from "../../lib/text/isMarkdown";
+import { isColoured, SHELL_NAMES } from "../../lib/text/colouredAs";
 
 /** What a file opens as: a tab of `kind`, named for the file, holding `data`. */
 export type Opened = { kind: TabKind; label: string; data: Record<string, unknown> };
@@ -29,12 +30,12 @@ const EXT_TEXT = new Set([
 /**
  * Whether a file opened as a text is shown as what it is, so that nothing is
  * said of it: a plain text (a note, a table, code) and any text Meno colours
- * - by its name, or its first line (lib/text/colouring). A calculation's log
+ * - by its name, or its first line (lib/text/colouredAs). A calculation's log
  * or output never is: a plugin may read it.
  */
 function shownAsItIs(name: string, head: string): boolean {
   if (/\.(log|out)$/i.test(name)) return false;
-  return EXT_TEXT.has(name.split(".").pop()?.toLowerCase() ?? "") || colouringFor(name, head) !== null;
+  return EXT_TEXT.has(name.split(".").pop()?.toLowerCase() ?? "") || isColoured(name, head);
 }
 
 /**
@@ -194,6 +195,15 @@ export function workspaceOfFile(bytes: Uint8Array, name = "This workspace", from
     if (apart && elsewhere.length) file.letGo(elsewhere);
   });
   return file.workspace;
+}
+
+/** The workspace a file is, its JSON: a workspace's file, or a text that is one; none for any other. Thrown, naming it and saying why, where it is one that does not read. */
+export function workspaceIn(name: string, bytes: Uint8Array): string | null {
+  const text = workspaceOfFile(bytes, name) ?? textOf(bytes);
+  const kind = kindOf(name, text);
+  const unread = unreadWorkspaceSaid(name, text, kind);
+  if (unread) throw new Error(unread);
+  return kind?.id === MENO_KINDS.workspace.id ? text : null;
 }
 
 /**

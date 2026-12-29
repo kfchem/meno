@@ -25,12 +25,14 @@ import { style3dOf } from "../../src/ui/features/Workspace/style3dOf";
 import { captionBox, type Box } from "../../src/ui/features/Workspace/utils/extent";
 import { footOf, importedScheme } from "../../src/ui/features/Workspace/utils/freePlace";
 import { editorModelOf, processFileContent, type ProcessedFileResult } from "../../src/ui/features/Workspace/utils/io";
+// (a Markdown text's sheet is measured by a part of the page: there from the start here, as in the app)
+import "../../src/ui/features/Workspace/parts/all";
 import { sheetNameRoom, sheetOf } from "../../src/ui/features/Workspace/utils/textSheets";
 import { workspaceFile } from "../../src/ui/features/Workspace/utils/workspace";
 import { sendPieces } from "../../src/ui/features/Workspace/workflow/keptJobs";
 import { withFilesAdded } from "../../src/lib/doc/menoFile";
 import { xyzFrames } from "../../src/utils/structureParsers";
-import { isMarkdown } from "../../src/lib/text/markdown";
+import { isMarkdown } from "../../src/lib/text/isMarkdown";
 import { heldTo, type Path, type Schema } from "../figure/manifest";
 import v1 from "./manifest-v1.schema.json";
 

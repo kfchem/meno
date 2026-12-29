@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { figureReadOff } from "./structuresOff";
 import type { FigurePngJob } from "./structuresRead";
+import "../parts/all";
 
 /** A worker played here: which it is, and what it was given - answering when told to. */
 const made: FakeWorker[] = [];

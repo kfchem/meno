@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import "../parts/all";
 
 // (the app's reader played here: a figure drawn - empty, unless a test sets one - or one that cannot be read)
 const answers: ((ok: boolean) => void)[] = [];

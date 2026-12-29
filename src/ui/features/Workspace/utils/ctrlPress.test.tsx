@@ -181,7 +181,8 @@ describe("the listener that tells it", () => {
     expect(importsOf("../../../../main.tsx").slice(0, 3)).toEqual(["./touchesFirst", "./ctrlPressFirst", "./releasesFirst"]);
     // (and nothing it imports has a listener of its own, or imports a module that could)
     expect(importsOf("../../../../ctrlPressFirst.ts")).toEqual(["./lib/doc/shortcuts", "./ui/features/Workspace/utils/ctrlPress"]);
-    expect(importsOf("./ctrlPress.ts")).toEqual(["../../../../lib/doc/shortcuts", "../components/pageTouches"]);
+    expect(importsOf("./ctrlPress.ts")).toEqual(["../../../../lib/doc/shortcuts", "../../../../lib/page/heardAt", "../components/pageTouches"]);
+    expect(importsOf("../../../../lib/page/heardAt.ts")).toEqual([]);
     expect(importsOf("../../../../lib/doc/shortcuts.ts")).toEqual([]);
     expect(importsOf("../components/pageTouches.ts")).toEqual([]);
   });

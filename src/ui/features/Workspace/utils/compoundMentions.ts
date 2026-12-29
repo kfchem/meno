@@ -10,7 +10,7 @@
  * number of that shape is, for the chemist who asks.
  */
 import { setBold, wordAt, type PageText } from "../../../../lib/pdf/text";
-import { DISPLAY_ITEMS, labelText, mayBeHours } from "./pageStructures";
+import { DISPLAY_ITEMS, labelText, mayBeHours } from "./compoundWords";
 
 /** The words that name what a number after them is: a compound, and what a scheme calls one. */
 const NAMING = /^(compounds?|products?|intermediates?|substrates?|adducts?|derivatives?)$/i;

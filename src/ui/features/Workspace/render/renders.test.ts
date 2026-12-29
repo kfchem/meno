@@ -60,8 +60,9 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
 import { PX } from "../workflow/look";
 import { pictureBytes } from "../../../../lib/picture/held";
 import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "../utils/molecule3d";
-import { boxOf, madeOf, moleculeNames, moveRender, progressOf, rendersOf, startRender, stopRender, stopRenders, withWords } from "./renders";
+import { boxOf, madeOf, moleculeNames, moveRender, rendersOf, startRender, stopRender, stopRenders, withWords } from "./renders";
 import { askOf, renderOptions } from "./renderOptions";
+import { progressOf } from "./renderer";
 import type { RenderAsk } from "./renderScene";
 import { valuesOf } from "../../../../lib/options";
 import { freePlace, pageBoxes } from "../utils/freePlace";

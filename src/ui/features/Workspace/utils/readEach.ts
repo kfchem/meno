@@ -9,9 +9,11 @@ import { isMenoFile } from "../../../../lib/doc/menoFile";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { MARK_REACH, MENO_KINDS } from "../../../../lib/io/kinds";
 import { startOfFile, textOfFile } from "../../../../lib/io/text";
-import { isMarkdown } from "../../../../lib/text/markdown";
+import { isMarkdown } from "../../../../lib/text/isMarkdown";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorModelOf, openedPlace, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
+import { NOT_SHOWN, whereToCome } from "../parts/needs";
+import { toCome } from "../parts/registry";
 import { readRecord } from "./copyPaste";
 import { drawingOfFile } from "./drawingFiles";
 import { putAndShown } from "./arrivalView";
@@ -24,6 +26,8 @@ import { holdPdfBytes } from "../../../../lib/pdf/reader";
 import { pictureToAdd } from "./pictures";
 import { heldEach } from "./heldEach";
 import { askToOpenFiles, opensAsWorkspace } from "../../../layouts/commands";
+import { leftOutSaid } from "./readNotes";
+import { readKept, readWorkspace } from "./workspace";
 import { centredAt, drawnInStyle } from "./copyPaste";
 import { isBlankDocument, schemeOf } from "../document";
 import type { Drawn, EditorState, Molecule3D } from "../store/types";
@@ -55,11 +59,17 @@ export async function readOne(f: File, path?: string, on?: object): Promise<File
   if (isPictureName(f.name) || f.type === "image/png" || f.type === "image/jpeg") return { kind: "picture", file: f };
   // (the maintainer, 2026-10-12: a workspace file opened as Open opens it, in a tab of its own - not pasted in part)
   if (opensAsWorkspace(isMenoFile(new Uint8Array(await f.slice(0, 128).arrayBuffer())), kind?.id, MENO_KINDS.workspace.id)) return { kind: "workspace", file: f };
-  if (!kind && opensAsText(f.name, head)) return { kind: "text", file: f, head, text: await textOfFile(f), ...(isMarkdown(f.name) ? { markdown: true as const } : {}) };
+  if (!kind && opensAsText(f.name, head)) {
+    const text = await textOfFile(f);
+    const lost = await sheetsToCome();
+    return lost ? { kind: "failed", name: f.name, error: lost } : { kind: "text", file: f, head, text, ...(isMarkdown(f.name) ? { markdown: true as const } : {}) };
+  }
   // (a kind that is bytes: the file's bytes, never made a text)
   const text = kind?.bytes ? "" : await textOfFile(f);
   if (kind?.id === MENO_KINDS.record.id) {
     const drawn = readRecord(text);
+    const lost = drawn?.sheets?.length ? await sheetsToCome() : null;
+    if (lost) return { kind: "failed", name: f.name, error: lost };
     return drawn ? { kind: "record", name: f.name, drawn } : { kind: "failed", name: f.name, error: new Error(`${f.name} could not be read.`) };
   }
   try {
@@ -69,6 +79,9 @@ export async function readOne(f: File, path?: string, on?: object): Promise<File
     return { kind: "failed", name: f.name, error };
   }
 }
+
+/** What draws and measures a text's sheet, waited for only where it is still to come (../parts/column): why it could not be had, or null. */
+const sheetsToCome = async (): Promise<unknown> => (toCome("column") ? whereToCome("column").then(() => null, (why: unknown) => why) : null);
 
 /** Why a file could not be read, naming it where its reader's words do not. */
 export function failedSaid(name: string, error: unknown): string {
@@ -119,6 +132,22 @@ export function openStructure(st: EditorState, result: ProcessedFileResult): voi
   st[add ? "appendModel" : "openModel"](editorModelOf(shifted), importedScheme(result, dx, dy, style3dOf(st)));
 }
 
+/**
+ * A workspace's file opened, `saved` its JSON, as all there is on the page: where its document starts (`start`) - nothing to undo,
+ * nothing unsaved -, else one step. Its texts and pictures are read from its file, held as it was opened. What is to be said of what
+ * of it could not be read, if anything; thrown, where it reads as no workspace.
+ */
+export async function openSaved(store: { getState: () => EditorState }, saved: string, start: boolean): Promise<string | null> {
+  const read = readWorkspace(saved);
+  if (!read) throw new Error("The workspace could not be read.");
+  const { ws, missing } = await readKept(read);
+  // (the part that draws a text or a PDF of it, waited for only where it is still to come: nothing of it is seen later than the rest)
+  if (toCome("column") && (ws.texts.length || ws.pdfs.some((p) => p.reading))) await whereToCome("column", start ? NOT_SHOWN : undefined);
+  store.getState().openWorkspace(ws, start);
+  // (and what its file held that could not be read, left out: said now, and on every save)
+  return [missing.length ? `${missing.join(", ")} could not be read from the workspace.` : null, leftOutSaid(ws.leftOut)].filter(Boolean).join(" ") || null;
+}
+
 /** The drawing a reader gave of the file a canvas is opened with: where its document starts, as a structure's file is (store `openModel`) - nothing to undo, nothing unsaved -, in the workspace's style, its middle at the page's, seen whole; on a canvas drawn on as it was read, put beside that (`putOpened`). */
 export function openGiven(store: { getState: () => EditorState }, drawn: Drawn): void {
   const st = store.getState();
@@ -159,7 +188,7 @@ type Text = Extract<FileRead, { kind: "text" }>;
  * Several files, each put down (`readOne` read them) - all that lands without
  * a question as ONE step to undo (store `asOneStep`): PDFs, pictures and
  * texts each in a row where they were dropped, clear of what lies there
- * (`texts`, as the canvas holds them); workspaces each in a tab of its own;
+ * (`texts`, as the canvas holds them); workspaces each in a tab of its own (or as `workspaces` opens them);
  * a record's drawing and a structure's file each in free space from `at`,
  * one beside the other. Those that cannot be read named together
  * (`failed`, none where all were), keeping none of the rest off the page.
@@ -172,7 +201,7 @@ export async function putSeveral(
   get: () => EditorState,
   reads: readonly FileRead[],
   at: Pt,
-  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null>; unpointed?: boolean },
+  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null>; unpointed?: boolean; workspaces?: (files: File[]) => void | Promise<void> },
 ): Promise<boolean> {
   const failed: string[] = [];
   const of = <K extends FileRead["kind"]>(kind: K) => reads.filter((r): r is Extract<FileRead, { kind: K }> => r.kind === kind);
@@ -185,7 +214,7 @@ export async function putSeveral(
   const pictures = images.flatMap((h) => (h.picture ? [h.picture] : []));
   // workspace files: opened as Open opens them - each in a tab of its own (the maintainer, 2026-10-12)
   const workspaces = of("workspace");
-  if (workspaces.length) askToOpenFiles(workspaces.map((r) => r.file));
+  if (workspaces.length) await (to.workspaces ?? askToOpenFiles)(workspaces.map((r) => r.file));
   for (const r of of("failed")) failed.push(failedSaid(r.name, r.error));
   const texts = of("text");
   const records = of("record");

@@ -86,8 +86,9 @@ import { askerFor } from "../../workflow/configurationsAsker";
 import type { AskedAnswer, DrawnModel, DrawnRecord, EditorState, JobSeen, Model, WorkspaceText, Molecule3D, StepJob, StepRan, StepRunning, Turn3D, WorkflowStep } from "../types";
 import { askOf, CANVAS_LOOK, finishEntry, looksOffered } from "../../render/renderOptions";
 import { handOff, stepRefused, withPresets } from "../../render/presets";
-import { progressOf, SCENE } from "../../render/renders";
-import { renderScene } from "../../render/renderScene";
+import { progressOf, SCENE } from "../../render/renderer";
+import { notFetched } from "../../parts/asked";
+import { need, part } from "../../parts/registry";
 import { style3dOf } from "../../style3dOf";
 import { holdPicture } from "../../../../../lib/picture/held";
 import { entryCarried, picturesSaid, placePictures, renderEntries, type Rendered } from "../../workflow/renderStep";
@@ -2153,6 +2154,14 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const jobs: StepJob[] = [];
     ready.of(entries.length);
     try {
+      // (what writes the scenes: there from the start in the app, and waited for where it is fetched)
+      const { renderScene } =
+        part("renders") ??
+        (await ready.unless(
+          need("renders").catch(() => {
+            throw new Error(notFetched("renders"));
+          }),
+        ));
       const client = await ready.unless(pluginClient(plugin));
       for (const [i, e] of entries.entries()) {
         if (gone(id) || ready.halted()) break;
@@ -2648,10 +2657,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       // (done where anything was - or where a run that stopped left the geometry it reached, for a run again to start
       //  from: a step after it starts there, never running this one again first)
       const ok = worked.length > 0 || reached > 0;
-      // (a search says how many conformers it found, of how many compounds)
+      // (a search says how many conformers it found, of how many compounds: those it found any of, as its set counts them)
+      const searched = total - failures.length - aside;
       const found =
         kind === "conformers"
-          ? `${clock(took)} \u00b7 ${worked.length} conformer${worked.length === 1 ? "" : "s"}${total > 1 ? ` of ${total} compounds` : ""}`
+          ? `${clock(took)} \u00b7 ${worked.length} conformer${worked.length === 1 ? "" : "s"}${searched > 1 ? ` of ${searched} compounds` : ""}`
           : doneSaid(worked, total, took);
       // (reaction paths one of whose sides stopped before its end: kept, their ends where they stopped - said, their warnings with it)
       const stopped = worked.filter((w) => w.stopped).length;

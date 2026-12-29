@@ -5,6 +5,7 @@
  * bond already, NBoc on a C=N, states no side, so none is written (docs/EDITOR-2D.md, *What a label does not say*). Known answers: E of
  * an aldimine R-N=CH-R' is trans, Z is cis, the groups across the double bond the only one at each end.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import type { Contraction } from "../../../../lib/chem/contract";

@@ -45,9 +45,6 @@ export type Item = { task: boolean | null; blocks: Block[]; src: number };
 /** A Markdown text read. */
 export type MarkdownDoc = { blocks: Block[] };
 
-/** Whether a text's name says it is Markdown. */
-export const isMarkdown = (name: string) => /\.(md|markdown)$/i.test(name);
-
 const parser = markdownParser.configure([GFM, Footnotes]);
 
 /** A Markdown text read for what it says. */

@@ -4,8 +4,8 @@
 // button a press is (ctrlPressFirst), so that the button found up ends the
 // press before anything else hears the pointer (store/gesture
 // `watchReleases`). It is put on here, by the module main.tsx imports
-// third; the module it imports has no imports of its own to run
-// (releasesFirst.test).
+// third; the module it imports runs only what tells the node an event began
+// on, which has no imports of its own (releasesFirst.test).
 import { watchReleases } from "./ui/features/Workspace/store/gesture";
 
 if (typeof window !== "undefined") watchReleases(window);

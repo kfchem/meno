@@ -1,4 +1,5 @@
 /** What a conversation's tool calls did, as the exchange says it (ConversationBody): what it is on the page, never how Meno does it. */
+import { asSentence } from "./sentence";
 import type { Said, SentPicture, ToolCall } from "./types";
 
 /** A command's arguments, as a model gives them. */
@@ -203,8 +204,11 @@ export const READ_KIND: Readonly<Record<string, string>> = { structure: "a struc
 /** The thing a call named, by its kind, as a refusal says it to the person: "the structure", "the words" - never its name. */
 export const theSaid = (kind: string): string => `the ${(READ_KIND[kind] ?? "a thing").replace(/^an? /, "")}`;
 
-/** Words as a sentence begins them. */
-export const asSentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+export { asSentence };
+
+/** Why a change is refused where the conversation may not propose any, as the model is told it; and as the person reads it, whose switch it is. */
+export const MAY_NOT_PROPOSE = "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens";
+const SWITCH_OFF = '"May propose changes there" is off. Double-click this conversation\'s card or tab to turn it on';
 
 /**
  * A refusal as the person reads it: what was wrong, without the form that works after it - a call written out, which is the model's
@@ -212,6 +216,7 @@ export const asSentence = (words: string): string => words.charAt(0).toUpperCase
  * anew: {...}"), that sentence goes with it.
  */
 export function refusalSaid(why: string): string {
+  if (why === MAY_NOT_PROPOSE) return SWITCH_OFF;
   // (what is quoted in it - a name, a label - is no part of its sentences: a "{" or a ". " in one is no form, nor a sentence's end)
   const bare = why.replace(/"(?:[^"\\]|\\.)*"/g, (q) => "-".repeat(q.length));
   const at = bare.indexOf("{");

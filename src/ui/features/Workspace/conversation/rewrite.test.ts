@@ -5,6 +5,7 @@
  * its R or S following the new priorities. Every atom kept by its name and in its place; what a SMILES does not write kept where
  * untouched; drawn H's kept where their atom still carries them; what went with it by the page's rules named.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { identity } from "../../../../lib/chem/identity";

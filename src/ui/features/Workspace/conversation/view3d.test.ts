@@ -4,6 +4,7 @@
  * own controls end in; `read` gives back what is set. Each change waits in the turn's one change set: Discard, and Keep then undo, put
  * the page and how it shows its molecules back. What lies outside the frame, and what cannot be so, refused in words.
  */
+import "../parts/all";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoked = vi.hoisted(() => vi.fn(async () => undefined));

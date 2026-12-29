@@ -26,7 +26,7 @@ import { VIBRATION_PERIOD, vibrationOffsets } from "../utils/vibration3d";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "../utils/measure3d";
 import { COLORS } from "../../../theme/colors";
 import type { PresetHandOff } from "./presets";
-import type { FilmStep } from "./filmSteps";
+import { FILM_MOST_FRAMES, type FilmStep } from "./filmSteps";
 import type { Carried3D, Molecule3D } from "../store/types";
 
 /**
@@ -108,8 +108,6 @@ const SURFACE_OPACITY = 0.6;
 const SURFACE_ROUGHNESS = 0.55;
 /** The most points a film's ribbons come to, all its moments told: past it, a moving ribbon is written every so many frames. */
 export const RIBBON_FILM_MOST_POINTS = 1_500_000;
-/** The most frames a film may have: a minute at 60 a second. */
-export const FILM_MOST_FRAMES = 3600;
 
 const k = WORLD_PER_ANGSTROM;
 

@@ -25,7 +25,7 @@ export default function TextFind({ shown }: { shown?: WorkspaceText }) {
     if (id == null) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "f") return;
-      if (!(document.activeElement as HTMLElement | null)?.closest('aside[aria-label="Texts"]')) return;
+      if (!host.active()?.closest('aside[aria-label="Texts"]')) return;
       e.preventDefault();
       e.stopPropagation();
       openTextFind(store);

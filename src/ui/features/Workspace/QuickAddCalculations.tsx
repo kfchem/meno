@@ -58,7 +58,7 @@ export default function QuickAddCalculations({
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       if (typedIn(e.target as HTMLElement | null)) return;
       const rows = keyRows([...(list.current?.querySelectorAll<HTMLButtonElement>("button[data-row]") ?? [])], (b) => !!b.closest("[inert]"));
-      const to = rowAfter(rows.length, rows.indexOf(document.activeElement as HTMLButtonElement), e.key as "ArrowUp" | "ArrowDown");
+      const to = rowAfter(rows.length, rows.indexOf(host.active() as HTMLButtonElement), e.key as "ArrowUp" | "ArrowDown");
       const next = to == null ? undefined : rows[to];
       if (!next) return;
       e.preventDefault();
