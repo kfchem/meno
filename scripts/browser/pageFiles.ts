@@ -64,6 +64,14 @@ async function fetchedOnce(page: Page, out: string, name: string, built: readonl
   }
 }
 
+/** That a structure read out of a picture brings the workers that read it and nothing its size is not reckoned from. `asked`: what was asked for meanwhile, the page's own files being had from the pages before. */
+export function readFetched(asked: readonly string[], built: readonly Built[], held: Held): void {
+  const reckoned = fetchedFor(PAGES["a structure read out of a picture"], built);
+  const fetched = asked.filter((a) => a.endsWith(".js")).map((a) => a.replace("/meno/", ""));
+  const more = fetched.filter((file) => !reckoned.includes(file));
+  held(`a structure read out of a picture fetches its two workers, and nothing but the ${reckoned.length} files its size is reckoned from${more.length ? `; more: ${more.join(", ")}` : ""}`, ["picture", "structures"].every((worker) => fetched.some((file) => file.startsWith(`editing/${worker}Worker-`))) && !more.length);
+}
+
 /** That every worker built starts and answers right, on the site at `url`. */
 async function eachWorkerAsked(page: Page, out: string, url: string, built: readonly Built[], held: Held): Promise<void> {
   // (their questions are the app's own modules, some of which hold files as a build puts them in: loaded as a build loads them)

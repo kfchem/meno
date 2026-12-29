@@ -33,7 +33,7 @@ import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
-import { pageFilesHeld } from "./pageFiles";
+import { pageFilesHeld, readFetched } from "./pageFiles";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O";
@@ -1323,7 +1323,9 @@ async function main(): Promise<number> {
         await copiedAndPasted(page);
         await inAForm(page, at.url, asked);
         await partsFetched(page, { looked, asked }, built, held);
+        const before = asked.length;
         await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
+        readFetched(asked.slice(before), built, held);
         await stylesOpened(page, `${at.url}styles/`, NAME, held);
         await textsFetched(page, at.url, NAME, errors, held);
         await workflowFetched(page, at.url, NAME, errors, held);
