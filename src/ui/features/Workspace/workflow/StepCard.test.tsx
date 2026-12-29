@@ -136,6 +136,11 @@ describe("an opened card on a page given to be looked at", () => {
     expect(buttons(html)).toEqual(["Close"]);
   });
 
+  it("is said to have no options, but where how it was set is known by its run alone, and said in its line", () => {
+    expect(card({ optionList: [] })).toContain("No options");
+    expect(card({ optionList: [], setAs: true, how: "2400 px" })).not.toContain("No options");
+  });
+
   it("edited, as in the app, has all of it; and what running again would drop only where it can run", () => {
     const html = card({});
     expect(html).not.toMatch(/<fieldset disabled/);

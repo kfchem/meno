@@ -120,4 +120,15 @@ describe("a workflow that has been run", () => {
     expect(steps.filter((s) => s.ran?.jobs || s.running).map(logHad)).toEqual([true, true, true, true]);
     expect(runViews({ steps, jobsSeen: {}, readying: {}, menoWorking: {}, passes: {}, quietAfter: 10 }).get(left.id)!.waiting).toBe(true);
   });
+
+  it("says of a step that takes nothing in, where no plugin can be had, that it is done while it is set as its run was, and changed once it is not", async () => {
+    put();
+    setPlatform(page());
+    const d = await opened(await withSteps());
+    const made = (options: Record<string, string>) => {
+      const s = { id: 900, kind: "generate", by: "not-here", x: 0, y: 90, options, ran: { at: 1, ok: true, said: "3 structures", input: "of its plugin's version", options: { count: "3", seed: "7" } } } as unknown as NonNullable<Doc["steps"]>[number];
+      return stateOf({ ...d, steps: [...d.steps!, s] }, s, "not-here");
+    };
+    expect([made({ count: "3" }), made({ count: "4" })]).toEqual(["done", "changed"]);
+  });
 });

@@ -138,8 +138,11 @@ export async function stepsShown(page: Page, bytes: Uint8Array, read: Read, held
   await enter("worked");
   await rest(500);
   await handled("worked");
+  const runsAsked = () => page.evaluate<boolean>(`performance.getEntriesByType("resource").some((e) => /editing\\/calculations-/.test(e.name))`);
+  const asked = await runsAsked();
   const logs = await menuAt("worked", await onCard("worked", done), "Show log");
   held(`a log the file has is shown (${logs.join(", ")})`, await came(() => has("worked", `[...root.querySelectorAll("button")].some((b) => b.getAttribute("aria-label") === "Close Conformers log")`), 5_000));
+  held("what runs steps is fetched for a log alone, and by nothing before it", !asked && (await runsAsked()));
   await key("z", CTRL);
   const tabAt = await place("worked", chart.x0, chart.y1, 24, 9);
   const to = { x: tabAt.x + 120, y: tabAt.y + 60 };
