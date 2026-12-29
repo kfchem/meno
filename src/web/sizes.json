@@ -2,7 +2,7 @@
   "parts": {
     "element": 7740,
     "editor": 1966500,
-    "calculations": 70000,
+    "calculations": 70500,
     "cleaning": 3910,
     "column": 116500,
     "conversations": 85000,
@@ -20,7 +20,7 @@
     "writer": 25940,
     "engine": 199500,
     "layoutWorker": 520,
-    "complexesKept": 70000
+    "complexesKept": 70500
   },
   "pages": {
     "a picture made beforehand": 7740,
