@@ -183,12 +183,15 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     window.requestAnimationFrame = (f) => (window.asked++, ask(f));
     for (const el of document.querySelectorAll("#more > *")) el.setAttribute("turning", "on");
   })()`);
-  /** Whether it is seen to turn, half a second on. */
+  /** Whether it is seen to turn within half a second, or within as long again: what is seen of a symmetric molecule can be as much at two turns of it. */
   const turns = async (id: string) => {
     const one = await ofMolecule(id);
-    await rest(500);
-    const two = await ofMolecule(id);
-    return Math.abs(one.sum - two.sum) > 0.001 * one.sum;
+    for (let looks = 0; looks < 2; looks++) {
+      await rest(500);
+      const two = await ofMolecule(id);
+      if (Math.abs(one.sum - two.sum) > 0.001 * one.sum || Math.abs(one.x0 - two.x0) > 1 || Math.abs(one.x1 - two.x1) > 1) return true;
+    }
+    return false;
   };
   await reach("last");
   held("with turning, one touched before stays as it is", !(await turns("last")));
