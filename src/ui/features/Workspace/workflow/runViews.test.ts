@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { JobSeen, WorkflowStep } from "../store/types";
 import { cardState } from "./cardState";
-import { runViews, type RunsUnderWay } from "./runViews";
+import { runViews, stopAllNote, type RunsUnderWay } from "./runViews";
 
 const step = (over: Partial<WorkflowStep> = {}): WorkflowStep => ({ id: 1, kind: "optimise", by: "tightbind", x: 0, y: 0, ...over }) as WorkflowStep;
 const seen = (states: string): Record<string, JobSeen> =>
@@ -36,5 +36,17 @@ describe("what a step under way says", () => {
     expect(says({ ...repeat, passes: { 1: { pass: 2, of: 3 } } })).toBe("Running \u00b7 pass 2 of 3");
     expect(says({ ...repeat, passes: { 1: { pass: 2 } } })).toBe("Running \u00b7 pass 2");
     expect(says({ ...repeat, passes: { 1: { pass: 2, of: 3, stopping: true } } })).toBe("Stopping after the jobs running");
+  });
+});
+
+describe("Stop all, before it is pressed", () => {
+  const running = (jobs: string[]) => step({ running: { jobs: jobs.map((id) => ({ id })) } as unknown as WorkflowStep["running"] });
+
+  it("says how many jobs are done that stopping does not bring in, and nothing while none is", () => {
+    expect(stopAllNote([running(ids(10))], seen("dddddddddr"))).toBe("9 of 10 done are not brought in, but taken up by the next run");
+    expect(stopAllNote([running(ids(2)), step()], seen("dr"))).toBe("1 of 2 done is not brought in, but taken up by the next run");
+    expect(stopAllNote([running(ids(2))], seen("rw"))).toBeUndefined();
+    expect(stopAllNote([running(ids(2))], {})).toBeUndefined();
+    expect(stopAllNote([step()], {})).toBeUndefined();
   });
 });

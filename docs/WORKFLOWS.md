@@ -1750,7 +1750,7 @@ Conformers go through a workflow as any set does (decided):
 | | *Show log*, *Show files*, *Options…*, *Delete step* |
 | | *Don't keep raw outputs* - a step a plugin does: its jobs' files kept in the workspace's file are what they were given, what Meno read back and their logs (docs/FILE-IO.md, *A step's jobs*) |
 | The menu on empty space | *Run all* - every step on the page that is not done - not run, changed, failed or stopped - and every step after one, in order; no other |
-| | *Stop all* - while any runs |
+| | *Stop all* - while any runs: each stopped as by its own *Stop*; where jobs of theirs are done, how many, and that they are not brought in but taken up by the next run, is said beside it before it is pressed (`stopAllNote`) |
 
 No key starts a run (decided: menus, at first). Steps run in the order
 their wires give; steps that do not depend on one another may run at
