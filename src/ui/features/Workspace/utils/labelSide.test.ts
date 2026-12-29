@@ -7,6 +7,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { cleanUp } from "../chem/cleanUp";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { seenPlaces } from "../projections/chair";
 import { haworthDrawing } from "../projections/haworth";
 import { haworthLabelsStepped } from "../projections/haworthLabels";
@@ -187,7 +188,7 @@ describe("a label's side set, with its structure turned or turned over", () => {
     expect(label(store)).toMatchObject({ side: "below", stack: "below" });
   });
 
-  it("an OMe set right, turned over left to right: left, MeO; a quarter turned: right as it was, a group's label has no H to stack", () => {
+  it("an OMe set right, turned over left to right: left, MeO; a quarter turned: right as it was, its group with no line of its own", () => {
     const a = methanol("right", "OMe");
     expect(label(a.store)).toMatchObject({ side: "right", text: "OMe" });
     a.store.getState().turnSelectionOver("vertical");
@@ -195,6 +196,37 @@ describe("a label's side set, with its structure turned or turned over", () => {
     const b = methanol("right", "OMe");
     turn(b.store, 90);
     expect(label(b.store).side).toBe("right");
+  });
+
+  /** An N at the origin, its label `el`, on two carbons at `ways` (degrees, y up): a ring's atom, its side set; all of it selected. */
+  function between(el: string, side: Model["atoms"][number]["labelSide"], ways: readonly [number, number]) {
+    const at = ways.map((d) => ({ x: L * Math.cos((d * Math.PI) / 180), y: L * Math.sin((d * Math.PI) / 180) }));
+    const { doc, store } = canvas({ atoms: [atom(1, "C", at[0].x, at[0].y), atom(2, el, 0, 0, { labelSide: side }), atom(3, "C", at[1].x, at[1].y)], bonds: [bond(101, 1, 2), bond(102, 2, 3)] });
+    store.getState().setSel({ atoms: new Set([1, 2, 3]), bonds: new Set([101, 102]) });
+    return { doc, store };
+  }
+
+  it("an NBoc set above, its bonds at 216 and 324 degrees, turned a quarter clockwise: right, NBoc; anticlockwise: left, BocN; back again: above", () => {
+    // (above, 90 degrees, goes to 0: right. The bonds to 126 and 234, 54 from left, 126 from right: right free. Anticlockwise its mirror image)
+    const a = between("NBoc", "above", [216, 324]);
+    expect(label(a.store)).toMatchObject({ side: "above", text: "NBoc", stack: "above" });
+    turn(a.store, -90);
+    expect(label(a.store)).toEqual({ side: "right", text: "NBoc", stack: undefined });
+    turn(a.store, 90);
+    expect(label(a.store)).toMatchObject({ side: "above", stack: "above" });
+    const b = between("NBoc", "above", [216, 324]);
+    turn(b.store, 90);
+    expect(label(b.store)).toEqual({ side: "left", text: "BocN", stack: undefined });
+  });
+
+  it("an NMe set above, turned over top to bottom: below, one step; left to right: above still", () => {
+    const { doc, store } = between("NMe", "above", [216, 324]);
+    store.getState().turnSelectionOver("horizontal");
+    expect(label(store)).toMatchObject({ side: "below", text: "NMe", stack: "below" });
+    doc.undo();
+    expect(label(store)).toMatchObject({ side: "above", stack: "above" });
+    store.getState().turnSelectionOver("vertical");
+    expect(label(store)).toMatchObject({ side: "above", stack: "above" });
   });
 
   it("undone, its places and its side as they were, the turn one step; a label with no side set gets none", () => {
@@ -207,6 +239,54 @@ describe("a label's side set, with its structure turned or turned over", () => {
     plain.store.getState().turnSelectionOver("vertical");
     turn(plain.store, 90);
     expect(plain.store.getState().model.atoms.some((a) => "labelSide" in a)).toBe(false);
+  });
+});
+
+describe("a group's label set to a line over its atom, NMOM", () => {
+  // (a five-ring, regular, its N at the top: the angle inside 108 degrees, so the N's bonds at 216 and 324)
+  const R = L / (2 * Math.sin(Math.PI / 5));
+  const ring = (el: string, more: Partial<Model["atoms"][number]> = {}): Model => ({
+    atoms: Array.from({ length: 5 }, (_, k) => atom(k + 1, k ? "C" : el, R * Math.cos(Math.PI / 2 - (2 * Math.PI * k) / 5), R * Math.sin(Math.PI / 2 - (2 * Math.PI * k) / 5), k ? {} : more)),
+    bonds: Array.from({ length: 5 }, (_, k) => bond(101 + k, k + 1, ((k + 1) % 5) + 1)),
+  });
+  const sideOf = (m: Model) => m.atoms.find((a) => a.id === 1)?.labelSide;
+
+  it("offered above and below, set in one step, and let go with the bond that comes to stand there, in that bond's step", () => {
+    const { doc, store } = canvas(ring("NMOM"));
+    expect(labelSidesOf(store.getState().model, 1, opts)).toEqual(["above", "below"]);
+    store.getState().setLabelSides([1], "above");
+    expect(sideOf(store.getState().model)).toBe("above");
+    store.getState().addAtomBonded(1, 0, R + L, "C", 1);
+    expect(sideOf(store.getState().model)).toBeUndefined();
+    doc.undo();
+    expect(sideOf(store.getState().model)).toBe("above");
+  });
+
+  it("kept through a save and its opening", () => {
+    expect(sideOf(readDrawn(JSON.parse(JSON.stringify(ring("NMOM", { labelSide: "above" }))))!)).toBe("above");
+  });
+
+  it("kept by Clean-up with the labels kept, where its drawing leaves that side free; the side its drawing closes let go; as an NH's is", async () => {
+    // (Clean-up by itself writes an N-MOM as an N and its MOM: no such label is left to have a side)
+    for (const el of ["N", "NMOM"]) {
+      for (const side of ["above", "below"] as const) {
+        const { store } = canvas(ring(el, { labelSide: side }));
+        await cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, labels: "kept" });
+        const after = store.getState().model;
+        expect(after.atoms.find((a) => a.id === 1)?.el).toBe(el);
+        expect([el, side, sideOf(after)]).toEqual([el, side, labelSidesOf(after, 1, opts)?.includes(side) ? side : undefined]);
+        // (at least one of the two is kept: the ring's two bonds, 108 degrees apart, never close both)
+        if (side === "above") expect([el, sideOf(after)]).toEqual([el, "above"]);
+      }
+    }
+  });
+
+  it("measured as drawn: its box a line over the N or a line under it", () => {
+    const style = styleOf(DEFAULT_STYLE_CHOICE);
+    const [up, down] = (["above", "below"] as const).map((side) => labelBoxes(ring("NMOM", { labelSide: side }), style)[0]);
+    // (the N is at the ring's top, at R: as far over it as under it)
+    expect(up.y1 - R).toBeGreaterThan(R - up.y0 + 0.5);
+    expect(R - down.y0).toBeGreaterThan(down.y1 - R + 0.5);
   });
 });
 
