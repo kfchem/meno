@@ -418,34 +418,41 @@ async function inSpace(page: Page): Promise<void> {
   const s = await reach("twelve");
   const ink = async (id: string) => inkIn(page, await boxOf(id));
   const same = (p: Ink, q: Ink) => Math.abs(p.sum - q.sum) < 0.002 * q.sum && Math.hypot(p.x - q.x, p.y - q.y) < 0.2;
-  /** Its ink with the pointer away from it, its chip shut again. */
+  /** Its ink with the pointer away from it. */
   const alone = async (id: string) => {
     await mouse("mouseMoved", { x: 2, y: 2 });
     await rest(700);
     return ink(id);
   };
-  // (its chip pressed opens as a slider)
+  /** The same once it stays as it is and `is` so, six seconds at the most: on a busy machine a molecule come to is drawn a while after. */
+  const settled = async (id: string, is: (seen: Ink) => boolean = () => true) => {
+    let [was, seen] = [await alone(id), await ink(id)];
+    for (let i = 0; i < 12 && !(same(was, seen) && is(seen)); i++) {
+      await rest(500);
+      [was, seen] = [seen, await ink(id)];
+    }
+    return seen;
+  };
   const slide = async (from: number, to: number) => {
-    await press({ x: s.x + 170, y: s.y + 168 });
-    await rest(300);
     await mouse("mouseMoved", { x: s.x + from, y: s.y + 169 });
     await mouse("mousePressed", { x: s.x + from, y: s.y + 169 }, { button: "left", clickCount: 1 });
-    for (let i = 1; i <= 8; i++) await mouse("mouseMoved", { x: s.x + from + ((to - from) * i) / 8, y: s.y + 169 }, { button: "left", buttons: 1 });
-    await rest(200);
+    for (let i = 1; i <= 4; i++) await mouse("mouseMoved", { x: s.x + from + ((to - from) * i) / 8, y: s.y + 169 }, { button: "left", buttons: 1 });
+    // (held still a while, it is open yet and goes on with the pointer)
+    await rest(700);
     await mouse("mouseMoved", { x: s.x + to, y: s.y + 169 }, { button: "left", buttons: 1 });
     await mouse("mouseReleased", { x: s.x + to, y: s.y + 169 }, { button: "left", clickCount: 1 });
   };
+  // (its chip pressed opens as a slider, and stays open; as it is given it shows its first)
+  await press({ x: s.x + 170, y: s.y + 168 });
+  const first = await settled("twelve");
   await slide(110, 292);
+  const last = await settled("twelve", (seen) => !same(first, seen));
   await slide(290, 100);
-  const first = await alone("twelve");
-  await slide(110, 292);
-  const last = await alone("twelve");
-  await slide(290, 100);
-  const again = await alone("twelve");
+  const again = await settled("twelve", (seen) => same(first, seen));
   held(`a file of twelve molecules is one stack, gone through on its slider to the last and back (ink ${[first, last, again].map((n) => n.sum.toFixed(0)).join(", ")})`, !same(first, last) && same(first, again));
   await slide(110, 292);
   await page.evaluate("document.activeElement.blur()");
-  const left = await alone("twelve");
+  const left = await settled("twelve", (seen) => same(last, seen));
   await reach("steps");
   await rest(1500);
   const still = await ink("twelve");
