@@ -13,13 +13,14 @@ const WORKER_WRITTEN = /new URL\("(\.[\w./-]*Worker\.ts)", import\.meta\.url\)/g
  * imports a later one, and a worker, those of least being first, loads little it has no use for. A new worker is named here.
  */
 const WORKERS_FILES: readonly (readonly [file: string, workers: readonly string[]])[] = [
+  ["small", ["decode", "menoFile", "occlusion"]],
   ["atoms", ["atomMap", "cageTip", "copies", "deciding", "hydrogens", "identity", "pageConformers", "productsMap", "rounds", "superpose"]],
   ["structure", ["atomsShared", "formulaRead"]],
-  ["layout", ["layout"]],
-  ["asked", ["builtin"]],
+  ["layout", ["builtin", "layout"]],
   ["written", ["cip", "grammar", "rewrite"]],
   ["conformers", ["growing"]],
-  ["small", ["decode", "menoFile", "occlusion", "surface"]],
+  // (what draws in 3D, which this imports and does not run, is in the file before)
+  ["surface", ["surface"]],
   ["read", ["picture", "structures"]],
 ];
 /** The rest of the page, after them all: what no worker may import, as it runs only in a page. */
@@ -28,16 +29,17 @@ const PAGE_FILE = "page";
 const LATER = { name: "later", test: /\/(conversation\/(look|written)|calc\/menoAlone)\.ts$/, priority: 0 };
 
 type Graph = { getModuleInfo(id: string): { importers: readonly string[] } | null };
+type Taken = (id: string, graph: Graph) => boolean;
 
-/** The files the page's modules are put in, few, each being asked for by itself: `page`, how the modules the page begins at end. */
-export function filesOfThePage(page: readonly string[]) {
-  const files = [...WORKERS_FILES.map(([file, workers]) => ({ file, begins: workers.map((w) => `/${w}Worker.ts`) })), { file: PAGE_FILE, begins: page }];
-  const groups = files.map(({ file, begins }, k) => ({
-    // (named: what those it begins at import themselves; the build puts all that this needs with it)
-    name: (id: string, graph: Graph) => (graph.getModuleInfo(id)?.importers.some((by) => begins.some((end) => by.endsWith(end))) ? file : null),
-    priority: files.length - k,
-  }));
-  return [...groups, LATER];
+/** What the modules that end as one of `begins` import themselves; the build puts all that needs in the same file. */
+const importedBy = (begins: readonly string[]): Taken => (id, graph) => !!graph.getModuleInfo(id)?.importers.some((by) => begins.some((end) => by.endsWith(end)));
+
+const workersOf = (workers: readonly string[]) => workers.map((w) => `/${w}Worker.ts`);
+
+/** The files the page's modules are put in, few, each being asked for by itself: `page`, how the module the page begins at ends. */
+export function filesOfThePage(page: string) {
+  const files: { file: string; taken: Taken }[] = [...WORKERS_FILES.map(([file, workers]) => ({ file, taken: importedBy(workersOf(workers)) })), { file: PAGE_FILE, taken: importedBy([page]) }];
+  return [...files.map(({ file, taken }, k) => ({ name: (id: string, graph: Graph) => (taken(id, graph) ? file : null), priority: files.length - k })), LATER];
 }
 
 /**

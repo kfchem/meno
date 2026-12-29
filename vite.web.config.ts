@@ -3,11 +3,11 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin, type Rolldown } from "vite";
-import { filesOfThePage, workersOfThesePages } from "./vite.workers";
+import { filesOfThePage, workersOfThesePages } from "./vite.workers.ts";
 
 /** The parts built apart from those that show: how `element.ts` asks for each, its file, and the folder it is built into. */
 const APART = [
-  { written: 'import("./editor")', name: "editor", from: "src/web/workspace/editor.tsx", folder: "editing", groups: filesOfThePage(["/web/workspace/editor.tsx"]) },
+  { written: 'import("./editor")', name: "editor", from: "src/web/workspace/editor.tsx", folder: "editing", groups: filesOfThePage("/web/workspace/editor.tsx") },
   { written: 'import("./copying")', name: "copying", from: "src/web/workspace/copying.ts", folder: "copying", groups: [] },
 ];
 
