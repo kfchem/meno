@@ -68,8 +68,8 @@ export function templateTaken(st: Page, of: TemplateOf): Drawn | null {
     .map(({ from: _f, ...c }) => c);
   return {
     // (a mark of the figure it was read from is this page's; that nobody gave a metal's arrangement is the drawing's, or its lines would give it)
-    atoms: part.atoms.map(({ seen: _s, unsure, stack: _k, ...a }) => (arrangementMarked({ ...a, unsure }, part.atoms, part.bonds) ? { ...a, unsure: { said: [arrangementSaid(a.el)], as: unsure!.as } } : a)),
-    bonds: inLineOpen(part).bonds.map(({ unsure: _u, ...b }) => b),
+    atoms: part.atoms.map(({ seen: _s, unsure, nearly: _n, stack: _k, ...a }) => (arrangementMarked({ ...a, unsure }, part.atoms, part.bonds) ? { ...a, unsure: { said: [arrangementSaid(a.el)], as: unsure!.as } } : a)),
+    bonds: inLineOpen(part).bonds.map(({ unsure: _u, nearly: _n, ...b }) => b),
     ...(part.relations?.length ? { relations: part.relations } : {}),
     ...(part.ringFills ? { ringFills: part.ringFills } : {}),
     ...(part.aromaticRings ? { aromaticRings: part.aromaticRings } : {}),

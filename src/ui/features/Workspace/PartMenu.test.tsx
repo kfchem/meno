@@ -1448,6 +1448,17 @@ describe("frames and molecules taken as conformers, on the menu", () => {
     expect(onStructure({ labels }, "2 structures").listed).toEqual(SELECTION_ROWS);
   });
 
+  it("says what was read nearly was checked, among the rows of the structure, the words, the arrow or the shape it is of", () => {
+    const row = "Checked against the file";
+    expect(onStructure({ nearly: none }).listed).toEqual([row, ...SELECTION_ROWS]);
+    expect(onStructure({ nearly: none }, "2 structures").listed).toEqual(SELECTION_ROWS);
+    const shape = { stroke: null, dash: false, setDash: none, onDash: none } as never;
+    for (const [kind, more] of [["atom", {}], ["bond", {}], ["caption", {}], ["arrow", {}], ["shape", { shape }]] as const) {
+      expect(menu(target({ kind, id: 1 }), { ...more, nearly: none }).listed, kind).toContain(row);
+      expect(menu(target({ kind, id: 1 }), more).listed, kind).not.toContain(row);
+    }
+  });
+
   it("on a cycle, dims the row adding an arrow of a way one near there already goes, and keeps the other way's", () => {
     const cycle = { onIn: none, onOut: none, ccw: false, onTurn: none, gap: 0.5, setGap: none };
     const at = (extra: object) => menu(target({ kind: "cycle", id: 1 }), { cycle: { ...cycle, ...extra } }).html;

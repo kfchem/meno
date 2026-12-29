@@ -376,10 +376,18 @@ describe("an answer made to do harm", () => {
 describe("what a reader says it did not carry", () => {
   it("is read as names and counts, each on one line and cut to length", () => {
     expect(notCarriedGiven([{ what: "spectra", count: 2, how: "left-out" }, { what: "half arrows", count: 1, how: "nearly", as: "plain arrows", on: { arrows: [1] } }, { what: " a\n\u202Eb\u0000 c ", count: 1, how: "damaged", as: "x" }])).toEqual({
-      list: [{ what: "spectra", count: 2, how: "left-out" }, { what: "half arrows", count: 1, how: "nearly", as: "plain arrows" }, { what: "a b c", count: 1, how: "damaged" }],
+      list: [{ what: "spectra", count: 2, how: "left-out" }, { what: "half arrows", count: 1, how: "nearly", as: "plain arrows", on: { arrows: [1] } }, { what: "a b c", count: 1, how: "damaged" }],
       more: 0,
     });
     expect(notCarriedGiven([{ what: "\u{1F9EA}".repeat(500), count: 1, how: "left-out" }]).list[0].what).toBe("\u{1F9EA}".repeat(NAME_MOST));
+  });
+
+  it("reads which things an entry drawn nearly is of, by the ids the record has them by, and lets go of what names none", () => {
+    const on = (v: unknown, how = "nearly", ids?: ReadonlyMap<number, number>) => notCarriedGiven([{ what: "a", count: 1, how, on: v }], ids).list[0].on;
+    expect(on({ atoms: [1, 1, "2", null, 3], bonds: [1, 7], captions: [], pluses: [1], shapes: 4 })).toEqual({ atoms: [1, 3], bonds: [1, 7] });
+    expect(on({ atoms: [1], bonds: [1, 7] }, "nearly", new Map([[1, 11]]))).toEqual({ atoms: [1], bonds: [11] });
+    for (const none of [undefined, null, [], "all", {}, { atoms: ["1"] }]) expect(on(none)).toBeUndefined();
+    for (const how of ["left-out", "damaged"]) expect(on({ atoms: [1] }, how)).toBeUndefined();
   });
 
   it("counts what does not read, and what is past the first 200", () => {

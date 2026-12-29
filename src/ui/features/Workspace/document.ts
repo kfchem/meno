@@ -20,6 +20,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../lib/ch
 import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementMarked } from "./utils/arrangement";
 import { doubtsOf } from "./utils/labelMarks";
+import { nearlyOff, type NearlyAt } from "./utils/nearlyRead";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
 import { formingKey, isForming, stereoShownOf } from "./utils/molecule3d";
@@ -426,6 +427,26 @@ export function setLabelsChecked(doc: WorkspaceDocument, ids: readonly number[])
     return rest;
   });
   return { ...doc, model: { ...doc.model, atoms } };
+}
+
+/** `doc` with what was read nearly of a structure, words, an arrow or a shape (utils/nearlyRead) said to have been checked: nothing said of it any more. */
+export function setNearlyChecked(doc: WorkspaceDocument, at: NearlyAt): WorkspaceDocument {
+  if ("atoms" in at) {
+    const { atoms, bonds } = doc.model;
+    if (!atoms.some((a) => at.atoms.has(a.id) && a.nearly) && !bonds.some((b) => at.atoms.has(b.a) && b.nearly)) return doc;
+    return { ...doc, model: { ...doc.model, atoms: atoms.map((a) => (at.atoms.has(a.id) ? nearlyOff(a) : a)), bonds: bonds.map((b) => (at.atoms.has(b.a) ? nearlyOff(b) : b)) } };
+  }
+  const off = <T extends { id: number; nearly?: Atom["nearly"] }>(list: readonly T[] | undefined): T[] | null => (list?.some((x) => x.id === at.id && x.nearly) ? list.map((x) => (x.id === at.id ? nearlyOff(x) : x)) : null);
+  if (at.kind === "caption") {
+    const captions = off(doc.captions);
+    return captions ? { ...doc, captions } : doc;
+  }
+  if (at.kind === "arrow") {
+    const arrows = off(doc.arrows);
+    return arrows ? { ...doc, arrows } : doc;
+  }
+  const shapes = off(doc.shapes);
+  return shapes ? { ...doc, shapes } : doc;
 }
 
 /** `doc` with its stacks of drawings kept whole as an edit leaves them (utils/stacks `settledRecords`). */

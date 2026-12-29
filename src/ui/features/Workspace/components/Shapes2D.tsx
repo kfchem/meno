@@ -53,6 +53,7 @@ import {
 } from "../../../../lib/chem/shapes";
 import { pageAt } from "../utils/page";
 import { guideScale, guideSides } from "../utils/guiding";
+import { nearlyOfThing, shapeNow } from "../utils/nearlyRead";
 import { dragSelection } from "../utils/dragSelection";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { HeldGlow } from "./HeldLight";
@@ -486,7 +487,7 @@ const ShapeItem = memo(function ShapeItem({
         {glowing && <LightAlong along={() => outlinesOf(look, pointPx)} made={`${JSON.stringify(look)}@${pointPx}`} width={lineWidthOf(look, pointPx)} chosen={selected} to={selected ? CHOSEN : hovered ? LIT : 0} strength={way?.strength} gone={() => setGlowing(false)} />}
         {/* (made anew as it is there whole: its line opaque from then on) */}
         <ShapeLook key={way ? "on its way" : "there"} s={look} pointPx={pointPx} ink={ink} opacity={way?.strength} eases={!!way} />
-        {s.kind === "brackets" && (word || wrong) && <BracketsWord s={word === look.word ? look : { ...look, word }} wrong={wrong} strength={way?.strength} />}
+        {s.kind === "brackets" && <BracketsWord s={word === look.word ? look : { ...look, word }} wrong={wrong} read={s} strength={way?.strength} />}
       </group>
       {going && <BoxEase key={`${s.x0},${s.y0},${s.x1},${s.y1}`} from={shownBox} to={s} onStep={setShownBox} />}
       {easing && <RoundEase from={shownRound} to={toRound} onStep={setShownRound} />}
@@ -503,7 +504,7 @@ const ShapeItem = memo(function ShapeItem({
 const NO_NOTES: readonly string[] = [];
 
 /** What is written at the upper right of brackets, and - where it says a charge that is not the one inside - the mark that says so, after it. */
-function BracketsWord({ s, wrong, strength }: { s: Shape; wrong?: string; /** How strong, while what they came or went with is on its way. */ strength?: number }) {
+function BracketsWord({ s, wrong, read, strength }: { s: Shape; wrong?: string; /** The brackets as they are kept: what of their file they are drawn near to (utils/nearlyRead). */ read: Shape; /** How strong, while what they came or went with is on its way. */ strength?: number }) {
   const { opts } = useDrawnLayout();
   const fonts = useTypefaces(opts.fontFamily ?? "Arial");
   // (while it is written anew, the field stands where it did: components/BracketWord2D)
@@ -511,7 +512,11 @@ function BracketsWord({ s, wrong, strength }: { s: Shape; wrong?: string; /** Ho
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: set again as the typeface's letters come in
   const words = useMemo(() => (writing ? [] : [shapeWord(s, opts)].flatMap((t) => t ?? [])), [s, opts, fonts, writing]);
   const box = words.length ? shapeWordBox(words[0], opts) : null;
-  const notes = useMemo(() => (wrong ? [wrong] : NO_NOTES), [wrong]);
+  const store = useEditorStore();
+  const near = useMemo(() => nearlyOfThing(read.nearly, () => shapeNow(read)), [read]);
+  const notes = useMemo(() => (wrong || near.length ? [...(wrong ? [wrong] : []), ...near] : NO_NOTES), [wrong, near]);
+  const id = read.id;
+  const onMenu = useCallback((e: MouseEvent) => store.getState().askPdfMenu({ id, clientX: e.clientX, clientY: e.clientY, kind: "shape" }), [store, id]);
   // (as strong as what they came or went with, from the first; a word that never did is asked nothing at a frame - as Captions2D's)
   const [fadeIn] = useState(strength == null);
   const strong = useRef(1);
@@ -521,7 +526,7 @@ function BracketsWord({ s, wrong, strength }: { s: Shape; wrong?: string; /** Ho
   return (
     <>
       <WholeTexts2D texts={words} fadeIn={fadeIn} opacity={eased ? strong : undefined} />
-      <NoticeAt at={[box?.x1 ?? s.x1, box ? Math.max(box.y1, s.y1) : s.y1, 0]} notes={notes} />
+      <NoticeAt at={[box?.x1 ?? s.x1, box ? Math.max(box.y1, s.y1) : s.y1, 0]} notes={notes} onMenu={near.length ? onMenu : undefined} />
     </>
   );
 }

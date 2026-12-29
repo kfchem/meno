@@ -1820,8 +1820,17 @@ Asked to `read` a file of such a kind, the worker answers:
     is "spectra"), of 60 letters at most.
   - `how` is `left-out`, `nearly` (drawn as something near it, `as` saying
     what) or `damaged` (it could not be read, and is left out).
-  - `on` may say which things of the drawing it is of. Meno does not
-    show it yet.
+  - `on`, of an entry that is `nearly`, may say which things of the
+    drawing it is of, by the ids they have there: `{atoms?, bonds?,
+    captions?, arrows?, shapes?}`, a list each. Besides the corner's
+    notice, the structure those atoms and bonds are of, the words, the
+    arrow or the shape then carries Meno's one small mark at its top right,
+    its tip saying *From <file>: <count> <what> as <as>.* - the count only
+    where all of the entry is on one thing. It goes when a thing named is
+    edited, or by *Checked against the file* in the thing's menu. An id
+    that is none of the drawing's is let go, and nothing said of it; `on`
+    of an entry left out or damaged is not read. Meno names the bonds it
+    drew single itself (order 4, below) in the same way.
   - The first 200 are read, and the others counted.
 
 **Every field, with its kind and its range, is in one table**:

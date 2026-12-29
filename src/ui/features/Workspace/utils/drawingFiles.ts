@@ -4,7 +4,8 @@
  * may be (lib/io/drawingGiven), read by the record's own reader as a copy
  * is - so that it is put down as a copy is, in the workspace's style, laid
  * out as the file has it - and what of the file is not on the page as it
- * was there said once, in the corner.
+ * was there said once, in the corner; what is drawn as something near it,
+ * by the mark of the thing it is, too (./nearlyRead).
  */
 import type { Dropped, NotCarried } from "../../../../lib/io/drawingGiven";
 import type { Kind } from "../../../../lib/io/kinds";
@@ -14,6 +15,7 @@ import type { Drawn } from "../store/types";
 import { atomAs } from "./atomAs";
 import { readRecord } from "./copyPaste";
 import { H_CHOSEN_SAID } from "./fileDrawn";
+import { nearlyPut } from "./nearlyRead";
 import { leftOutList, leftOutSaid, leftTogether, type LeftOut } from "./readNotes";
 
 /** What file `name` holds - `held`, its text, or its bytes where its kind is bytes - as its reader's drawing: what is not on the page as the file has it said, on the page of the workspace it is read for (`on`, its store: ./io `processFileContent`). */
@@ -29,7 +31,9 @@ export async function drawingOfFile(name: string, held: string | Uint8Array, kin
   }
   const said = notAsInFile(name || "the file", dropped, notCarried, leftOut);
   if (said) useNotices.on(on).getState().show({ id: `left-out ${name}`, ...said });
-  return starts.length ? { ...drawn, starts } : drawn;
+  // (and what is drawn as something near it, on the things it is of: said by their mark till they are changed - ./nearlyRead)
+  const marked = nearlyPut(drawn, notCarried.list, name || "the file");
+  return starts.length ? { ...marked, starts } : marked;
 }
 
 /** How many things are named before the rest are counted. */

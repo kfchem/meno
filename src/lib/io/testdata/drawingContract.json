@@ -1526,6 +1526,18 @@
   "A stroke's points are three numbers each: x, y and the pressure, from 0 to 1.",
   "Only an arrow of no kind with one head has branches.",
   "An orbital on an atom is of an atom's form, on a bond of a bond's; on neither, it has a place (at).",
-  "A ring's atoms are joined in it: each to two others of it at least."
- ]
+  "A ring's atoms are joined in it: each to two others of it at least.",
+  "An entry of notCarried whose how is nearly may say which things of the drawing it is of, by their ids (on: a list for each kind, of those in notCarried.on): Meno marks them. An id that is none of the drawing's is let go."
+ ],
+ "notCarried": {
+  "most": 200,
+  "name": 60,
+  "on": [
+   "atoms",
+   "bonds",
+   "captions",
+   "arrows",
+   "shapes"
+  ]
+ }
 }

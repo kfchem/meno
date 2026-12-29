@@ -3,6 +3,7 @@
  * what it finds there - pure, over the editor's model (the clipboard
  * itself is lib/clipboard).
  */
+import { nearlyKept } from "./nearlyRead";
 import { keptBondRead, keptCentreRead } from "../configuration/kept";
 import { crossingsHeld } from "../chem/crossings";
 import { groupsSettled } from "../chem/groupsSince";
@@ -348,7 +349,7 @@ function arrowLookOf(look: unknown): ArrowLook | null {
 
 /** An arrow as it reads: its kind, heads, longer line, dashes, weight, corners, branches, colour and what it sets for itself kept only where each is one Meno knows. */
 function withArrowForm(a: Arrow): Arrow {
-  const { kind, heads, full, longer, dash, weight, corners, branches, color, look, atomMap, ...rest } = a;
+  const { kind, heads, full, longer, dash, weight, corners, branches, color, look, atomMap, nearly, ...rest } = a;
   const own = arrowLookOf(look);
   // (its atom map read whole as one between structures is, or left out and said: chem/structureMaps)
   const map = atomMap == null ? null : readMap(atomMap);
@@ -369,6 +370,7 @@ function withArrowForm(a: Arrow): Arrow {
     ...(isColour(color) ? { color } : {}),
     ...(own ? { look: own } : {}),
     ...(map ? { atomMap: map } : {}),
+    ...nearlyKept(nearly),
   };
 }
 
@@ -567,6 +569,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         })(),
         // (as they stand since their arrow was taken from them: ./wordsStand)
         ...(c.grid ? {} : standsRead(c.stands, c.text)),
+        ...nearlyKept(c.nearly),
       }
     );
   }, "caption", at.caption);
@@ -641,8 +644,9 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     return out;
   };
   // (where it was read from a figure, and what was unsure of it then, only where they read as such)
-  const withRead = <T extends { seen?: unknown; unsure?: unknown }>(x: T): T => {
-    const out = { ...x };
+  const withRead = <T extends { seen?: unknown; unsure?: unknown; nearly?: unknown }>(x: T): T => {
+    const { nearly, ...given } = x;
+    const out = { ...given, ...nearlyKept(nearly) } as T;
     const s = x.seen as Partial<FigureSpot> | undefined;
     if (!s || typeof s.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(s.sha256) || (s.page !== undefined && (!Number.isInteger(s.page) || (s.page as number) < 0)) || !isNum(s.x) || !isNum(s.y) || !isNum(s.bond) || s.bond <= 0) delete out.seen;
     // (said to be checked only where it was: utils/figureNotes)
@@ -819,6 +823,7 @@ function readShape(raw: unknown, pointPx: number): Shape | null {
           ...(Array.isArray(s.around) && s.around.length && s.around.every(isNum) ? { around: [...new Set(s.around as number[])] } : {}),
         }
       : {}),
+    ...nearlyKept(s.nearly),
   };
 }
 
