@@ -1830,6 +1830,11 @@ Asked to `read` a file of such a kind, the worker answers:
 fields in words. A test keeps the two the same. The plugins' repository
 holds a copy of that file for its own tests.
 
+A bond that stands for more than one order says so beside its `order`, by
+`query`: `single-or-double`, `single-or-aromatic`, `double-or-aromatic` or
+`any`. They are Meno's own words for a query bond, as it draws and writes
+one; a reader only names them.
+
 **Who checks what:**
 
 | Checked | By | What does not pass |
