@@ -11,7 +11,6 @@ import type { DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import type { Editor } from "./editor";
 import type { Pictured } from "./picture";
-import { SWITCH_ICONS } from "../../ui/theme/switchIcons";
 
 /** What the element is called in a page. A working name, held here alone. */
 export const STRUCTURE_ELEMENT = "meno-structure";
@@ -22,8 +21,8 @@ export type StructureFault = { code: "structure" | "file" | "part"; said: string
 export interface StructureElement extends HTMLElement {
   /** The structure as text, told by what it holds: a SMILES, a molfile, an RXN file. Set, it is shown in place of what the attributes give, until one of them changes. */
   value: string;
-  /** The `edit` attribute: "on", the visitor may change the drawing, on the app's own page, from when they reach into it; "ask", once they have pressed the mark at its top right, and till they press it again. */
-  edit: "off" | "on" | "ask";
+  /** The `edit` attribute: "on", the visitor may change the drawing, on the app's own page, from when they reach into it. Anything else is "off", looking only. */
+  edit: "off" | "on";
   /** The structure as it is being edited, at once; null before a visitor has reached into it, or where it has none of that kind - `get` waits, and says why. */
   readonly smiles: string | null;
   readonly molfile: string | null;
@@ -73,8 +72,8 @@ const LOOK = `
 .frame { position: relative; width: 100%; height: 100%; }
 .frame > svg, ::slotted(svg) { display: block; max-width: 100%; max-height: 100%; }
 .given { width: 100%; height: 100%; }
-:host(:is([edit="on"], [edit="ask"])) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
-:host(:is([edit="on"], [edit="ask"])) .frame { display: grid; place-items: center; min-width: inherit; min-height: inherit; }
+:host([edit="on"]) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
+:host([edit="on"]) .frame { display: grid; place-items: center; min-width: inherit; min-height: inherit; }
 .page { position: absolute; inset: 0; outline: none; opacity: 0; visibility: hidden; transition: opacity ${DURATION.move}s ${easing}, visibility ${DURATION.move}s; }
 .page.shown { opacity: 1; visibility: visible; transition: opacity ${DURATION.move}s ${easing}; }
 .frame > svg:not([width]) { width: 100%; height: 100%; }
@@ -84,15 +83,6 @@ const LOOK = `
   font: 600 12px/16px "IBM Plex Sans", "IBM Plex Sans JP", sans-serif; text-align: center; cursor: default; z-index: 1; }
 .mark:focus-visible { outline: 1px solid var(--meno-highlight); outline-offset: 1px; }
 .mark[hidden] { display: none; }
-.switch { position: absolute; top: 0; right: 0; width: 24px; height: 24px; padding: 4px; border: 0; border-radius: 4px; background: var(--meno-paper); color: var(--meno-ink);
-  font: 12px/16px "IBM Plex Sans", "IBM Plex Sans JP", sans-serif; cursor: pointer; z-index: 1; }
-.switch:focus-visible { outline: 1px solid var(--meno-highlight); outline-offset: -1px; }
-.switch[hidden] { display: none; }
-.switch:not([hidden]) ~ .mark { right: 28px; }
-.switch > svg { position: absolute; inset: 4px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity ${DURATION.base}s ${easing}; }
-.switch[data-on="false"] > .pencil, .switch[data-on="true"] > .tick { opacity: 1; }
-.switch > .tip { top: 28px; box-shadow: 0 0 0 1px var(--meno-highlight); }
-.switch:hover > .tip, .switch:focus-visible > .tip { opacity: 1; visibility: visible; }
 .faulted { min-width: 16px; min-height: 16px; }
 .tip { position: absolute; top: 20px; right: 0; width: max-content; max-width: 280px; padding: 4px 8px; border-radius: 4px; background: var(--meno-paper); color: var(--meno-ink);
   box-shadow: 0 0 0 1px var(--meno-attention); font-weight: 400; text-align: left; opacity: 0; visibility: hidden; transition: opacity ${DURATION.base}s ${easing}, visibility ${DURATION.base}s; }
@@ -154,16 +144,6 @@ export async function shownFrom(text: string, options: Parameters<typeof import(
   return shown;
 }
 
-/** One of the mark's icons, its lines `d`. */
-function iconOf(name: string, d: string): SVGElement {
-  const [icon, lines] = ["svg", "path"].map((tag) => document.createElementNS("http://www.w3.org/2000/svg", tag));
-  lines.setAttribute("d", d);
-  icon.setAttribute("viewBox", "0 0 24 24");
-  icon.setAttribute("class", name);
-  icon.append(lines);
-  return icon;
-}
-
 /** The element whose page is drawn now: the app's pages share one renderer, which is with one of them at a time; the others show their pictures. */
 let drawing: (HTMLElement & { rest(): Promise<void> }) | null = null;
 const goesTo = (one: NonNullable<typeof drawing>) => void (drawing = one);
@@ -192,9 +172,6 @@ function made(): CustomElementConstructor {
     #page = document.createElement("div");
     #editor: Editor | null = null;
     #coming: Promise<void> | null = null;
-    /** The one mark of `edit="ask"`, and whether the visitor has editing on by it. */
-    #switch = document.createElement("button");
-    #on = false;
     /** Whether the page is to have the keys as soon as it is there: pressed, or Enter, on the picture. */
     #keys = false;
 
@@ -212,19 +189,15 @@ function made(): CustomElementConstructor {
       this.#tip.className = "tip";
       this.#mark.append("!", this.#tip);
       this.#page.className = "page";
-      this.#switch.className = "switch";
-      this.#switch.type = "button";
-      this.#switch.append(...Object.entries(SWITCH_ICONS).map(([name, d]) => iconOf(name, d)), Object.assign(document.createElement("span"), { className: "tip" }));
-      this.#switch.addEventListener("click", () => this.#turned(!this.#on));
-      this.#marked();
-      root.append(this.#frame, this.#page, this.#switch, this.#mark);
+      this.#inside.role = "img";
+      root.append(this.#frame, this.#page, this.#mark);
       // (the focus may be on it with the site's keys still the site's: a press or Enter gives them to the page, and a finger that only scrolls by brings nothing)
       this.addEventListener("pointerenter", (e) => void (e.pointerType === "touch" || this.#reach()));
       this.addEventListener("focusin", () => void this.#reach());
       this.addEventListener("focusout", () => (this.#keys = false));
       this.addEventListener("click", () => void this.#reach(true));
       this.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" || this.shadowRoot!.activeElement || !this.#may()) return;
+        if (e.key !== "Enter" || this.shadowRoot!.activeElement || this.edit !== "on") return;
         e.preventDefault();
         void this.#reach(true);
       });
@@ -265,12 +238,11 @@ function made(): CustomElementConstructor {
       if (this.isConnected) this.#ask();
     }
 
-    get edit(): "off" | "on" | "ask" {
-      const said = this.getAttribute("edit");
-      return said === "on" || said === "ask" ? said : "off";
+    get edit(): "off" | "on" {
+      return this.getAttribute("edit") === "on" ? "on" : "off";
     }
 
-    set edit(to: "off" | "on" | "ask") {
+    set edit(to: "off" | "on") {
       this.setAttribute("edit", to);
     }
 
@@ -315,39 +287,10 @@ function made(): CustomElementConstructor {
       void this.#reach(true);
     }
 
-    #may(): boolean {
-      return this.edit === "on" || this.#on;
-    }
-
     /** `edit` changed: told, and the page put by, its document kept for the next time. */
     #switched(): void {
-      this.#on = false;
       void this.rest();
-      this.#marked();
-      if (this.#beganWith) this.#told(this.edit);
-    }
-
-    /** The visitor pressed the mark: the page in the picture's place, with the keys, or the picture in its. */
-    #turned(on: boolean): void {
-      this.#on = on;
-      this.#marked();
-      this.#told(on ? "on" : "off");
-      if (on) void this.#reach(true);
-      else void this.rest();
-    }
-
-    #told(edit: string): void {
-      this.dispatchEvent(new CustomEvent("editchange", { detail: { edit }, bubbles: true, composed: true }));
-    }
-
-    /** The mark as it stands: there for "ask" alone, saying what a press of it does. */
-    #marked(): void {
-      const says = this.#on ? "Done editing" : "Edit the structure";
-      this.#switch.hidden = this.edit !== "ask";
-      this.#switch.dataset.on = String(this.#on);
-      this.#switch.ariaLabel = this.#switch.lastElementChild!.textContent = says;
-      // (a picture's own parts are not told to a screen reader: with the mark on it, it is a group)
-      this.#inside.role = drawing === this ? "application" : this.edit === "ask" ? "group" : "img";
+      if (this.#beganWith) this.dispatchEvent(new CustomEvent("editchange", { detail: { edit: this.edit }, bubbles: true, composed: true }));
     }
 
     #zoom(): number {
@@ -357,13 +300,13 @@ function made(): CustomElementConstructor {
 
     /** The visitor has reached into it: the app's page fetched where it was not yet, and drawn over the picture. */
     async #reach(keys = false): Promise<void> {
-      if (!this.#may()) return;
+      if (this.edit !== "on") return;
       if (keys) this.#keys = true;
       if (drawing === this) return this.#keyed();
       const { width, height } = this.getBoundingClientRect();
       if (width < ROOM.width || height < ROOM.height) return;
       await (this.#coming ??= this.#opened().finally(() => (this.#coming = null)));
-      if (!this.#editor || !this.isConnected || !this.#may() || drawing === this) return;
+      if (!this.#editor || !this.isConnected || this.edit !== "on" || drawing === this) return;
       // (another being worked in keeps its page, till this one is pressed)
       if (!this.#keys && drawing?.shadowRoot!.activeElement) return;
       void drawing?.rest();
@@ -373,7 +316,7 @@ function made(): CustomElementConstructor {
       // (not before: a press on one still fading is the picture's under it)
       this.#page.inert = false;
       this.#page.classList.add("shown");
-      this.#marked();
+      this.#inside.role = "application";
       this.#keyed();
     }
 
@@ -396,8 +339,6 @@ function made(): CustomElementConstructor {
           this.dispatchEvent(new CustomEvent("change", { detail: { empty: structures === 0, structures }, bubbles: true, composed: true }));
         });
       } catch {
-        this.#on = false;
-        this.#marked();
         this.#say(EDITING_NOT_HAD, false);
         this.dispatchEvent(new CustomEvent<StructureFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
       }
@@ -410,7 +351,7 @@ function made(): CustomElementConstructor {
       const had = this.#page.contains(this.shadowRoot!.activeElement);
       if (had) super.focus({ preventScroll: true });
       this.#page.inert = true;
-      this.#marked();
+      this.#inside.role = "img";
       const { picture, over } = this.#editor.rest(this.#zoom());
       const written = this.#written(picture);
       await this.#put(...written, this.#turn.signal, true);
