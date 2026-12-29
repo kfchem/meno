@@ -3,7 +3,7 @@
  * document and the page: what a reader found, that one could not read it,
  * and that nothing reads it.
  */
-import type { Dropped, NotCarried } from "../io/drawingGiven";
+import type { Dropped, HChosen, NotCarried } from "../io/drawingGiven";
 import { checkedStructures, type StructureRead } from "../io/structures";
 import type { ReaderOutput } from "./output";
 
@@ -28,5 +28,5 @@ export function structuresFound(out: ReaderOutput | undefined, reader: string, c
   return checkedStructures(out.structures, called);
 }
 
-/** A drawing read from a file: a record made of what a drawing may hold and no more, what of the answer was dropped, and what the reader says it did not carry. */
-export type DrawingOfFile = { record: Record<string, unknown>; dropped: Dropped; notCarried: { list: NotCarried[]; more: number } };
+/** A drawing read from a file: a record made of what a drawing may hold and no more, what of the answer was dropped, what the reader says it did not carry - and, with it, what Meno drew as the nearest there is - and the H the file does not place (`chosen`). */
+export type DrawingOfFile = { record: Record<string, unknown>; dropped: Dropped; notCarried: { list: NotCarried[]; more: number }; chosen: HChosen[] };

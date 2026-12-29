@@ -1835,6 +1835,30 @@ A bond that stands for more than one order says so beside its `order`, by
 `any`. They are Meno's own words for a query bond, as it draws and writes
 one; a reader only names them.
 
+**Aromatic bonds.** A bond the file calls aromatic, not saying it single or
+double, has the `order` 4, as in a MOL file: a value of `order`, not a mark
+beside it, so that a bond never says two orders. The reader works nothing
+out. Meno gives each ring system its single and double bonds as it does a
+MOL file's (`lib/io/drawingSettled.ts`, by `lib/chem/perception/kekule`). A
+nitrogen whose H the file states, or writes in its label (NH), keeps it.
+Where the file does not say which of several nitrogens has the H, Meno puts
+it on one and says so on that atom. A ring system that cannot have single
+and double bonds in turn - five carbons alone - has all its aromatic bonds
+drawn single, and Meno says so in the corner with what the reader says.
+
+**Hydrogens the file states.** `hydrogens`, on an atom, is how many it
+carries that are no atoms of the drawing. (`hCount` is another thing: a
+query's least count.) Where Meno counts as many, nothing is kept of it.
+Where it does not, the atom carries what the file states: a carbon of two
+bonds with `hydrogens: 1` is a CH, of valence 3. It goes with an element's
+symbol alone: a group's label writes its own.
+
+Both hold for the atoms and bonds of an abbreviation's group too.
+
+**Where it goes.** What a drawing holds - its structures, words, arrows,
+shapes, handwriting and orbitals - is put down as one block, its parts as
+they lie to each other in the file, where the box round all of it is free.
+
 **Who checks what:**
 
 | Checked | By | What does not pass |

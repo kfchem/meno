@@ -6,7 +6,7 @@ import type { Drawn, EditorState } from "../store/types";
 import { conversationRooms, outOfRooms } from "./conversationRooms";
 import type { Box } from "./extent";
 import { drawnFoot, freeRoomFor, roomInFrame, standing } from "./freePlace";
-import { centredAt } from "./copyPaste";
+import { centredAt, drawnInStyle } from "./copyPaste";
 
 type Pt = { x: number; y: number };
 
@@ -77,7 +77,7 @@ export function sheetPlace<S extends { x: number; y: number; w: number; h: numbe
  */
 export function unpointedPaste(st: EditorState, middle: Pt, what?: Drawn | Box, again = false): Pt {
   const style = styleOf(st.docStyle);
-  const drawing = what && !("x0" in what) ? drawnFoot(centredAt(what, middle), middle, style) : null;
+  const drawing = what && !("x0" in what) ? drawnFoot(drawnInStyle(centredAt(what, middle), st.docStyle), middle, style) : null;
   if (drawing && !again) return freeRoomFor(st, drawing, middle, style);
   return outOfRooms(conversationRooms(st), drawing ?? (what as Box | undefined) ?? about(1), middle);
 }
