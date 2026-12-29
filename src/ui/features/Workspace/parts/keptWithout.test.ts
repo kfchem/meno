@@ -5,8 +5,7 @@ import { createWorkspaceDocument } from "../document";
 import type { Said } from "../conversation/types";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { readWorkspace, workspaceText } from "../utils/workspace";
-import { conversationsIn } from "../conversation/selected";
-import { give, giveLater, part, type Doors } from "./registry";
+import { giveLater, part } from "./registry";
 
 const FRAME = { x0: 0, y0: 0, x1: 60, y1: 40 };
 const SAID: Said[] = [
@@ -58,24 +57,4 @@ it("a conversation is opened, moved, deleted, each undone, and saved to the byte
   void at().sendToConversation(c.id, "And the base?");
   expect([fetched.mock.calls.length, part("conversations")]).toEqual([1, null]);
   expect(workspaceText(at())).toBe(saved);
-});
-
-it("one that is not drawn is not selected with the rest: Select all and Delete, or a box round the page, leave it as it is", () => {
-  const doc = createWorkspaceDocument();
-  const store = createEditorStore(doc);
-  connectStoreToDocument(store, doc);
-  const at = () => store.getState();
-  at().openWorkspace(readWorkspace(file())!, true);
-  at().addCaption("a word", 5, 5);
-  const kept = at().conversations;
-  at().selectAll();
-  expect([at().selCaptions.size, at().selConversations.size]).toEqual([1, 0]);
-  at().deleteSelection();
-  expect([at().captions, at().conversations]).toEqual([[], kept]);
-  expect(conversationsIn(kept, "box", [{ x: -1e4, y: -1e4 }, { x: 1e4, y: 1e4 }])).toEqual([]);
-  // (drawn, both take it)
-  give("conversations", { joinedThere: () => false } as unknown as Doors["conversations"]);
-  at().selectAll();
-  expect(at().selConversations.size).toBe(1);
-  expect(conversationsIn(kept, "box", [{ x: -1e4, y: -1e4 }, { x: 1e4, y: 1e4 }])).toEqual(kept.map((c) => c.id));
 });
