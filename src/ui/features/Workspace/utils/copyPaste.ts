@@ -297,6 +297,16 @@ const THINGS = { arrows: 0, pluses: 0, captions: 0, molecules3d: 0, pictures: 0,
   0
 >;
 
+/** What a copy may hold that a page of drawings alone has no place for (../pageParts "drawing"): molecules in 3D, pictures, PDFs, texts, slides, a workflow's parts. */
+const NOT_DRAWN = ["molecules3d", "pictures", "pdfs", "sheets", "slides", "apart", "flow"] as const satisfies readonly (keyof Drawn)[];
+
+/** `part` with only what a page of drawings alone holds; and whether anything of it was left out. */
+export function drawnAlone<D extends Drawn>(part: D): { drawn: D; left: boolean } {
+  const drawn = { ...part };
+  for (const k of NOT_DRAWN) delete drawn[k];
+  return { drawn, left: hasFlow(part) || NOT_DRAWN.some((k) => k !== "flow" && k !== "apart" && !!part[k]?.length) };
+}
+
 /** Whether a part holds anything at all: atoms, a workflow's parts, an orbital on no atom or bond, or any other thing, alone. */
 export const holdsAnything = (part: Drawn): boolean => part.atoms.length > 0 || hasFlow(part) || freeOrbitals(part.relations ?? []).length > 0 || (Object.keys(THINGS) as (keyof typeof THINGS)[]).some((k) => (part[k]?.length ?? 0) > 0);
 

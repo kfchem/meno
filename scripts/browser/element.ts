@@ -592,6 +592,104 @@ async function keysAndFingers(page: Page): Promise<void> {
   await page.evaluate("getSelection().removeAllRanges()");
 }
 
+/** The clipboard by the keys: what is copied in one element pasted into another as it was drawn, what other programs have of it, and what is brought from elsewhere. */
+async function copiedAndPasted(page: Page): Promise<void> {
+  // (leave to look at the clipboard for the check alone: the element is tried with it and without)
+  const leave = (setting: "granted" | "denied") => page.send("Browser.setPermission", { permission: { name: "clipboard-read" }, setting });
+  await leave("denied");
+  await page.evaluate(`(async () => {
+    const more = document.getElementById("more");
+    more.replaceChildren();
+    scrollTo(0, 0);
+    for (const [id, smiles] of [["from", "OCC"], ["to", ""]]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("smiles", smiles);
+      el.setAttribute("edit", "on");
+      el.style.cssText = "width: 300px; height: 240px";
+      more.append(el);
+      await el.ready;
+    }
+  })()`);
+  const has = (code: string) => page.evaluate<boolean>(`((from, to) => ${code})(document.getElementById("from"), document.getElementById("to"))`);
+  const key = async (name: string, command?: string) => {
+    const code = { key: name, code: `Key${name.toUpperCase()}`, modifiers: command ? 2 : 0, windowsVirtualKeyCode: name === "Delete" ? 46 : name.toUpperCase().charCodeAt(0) };
+    await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...code, ...(command ? { commands: [command] } : {}) });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...code });
+  };
+  const enter = async (id: string) => {
+    const b = await page.evaluate<{ x: number; y: number; height: number }>(`(({ x, y, height }) => ({ x, y, height }))(document.getElementById("${id}").getBoundingClientRect())`);
+    const at = { x: b.x + 14, y: b.y + b.height - 14 };
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at, button: "none" });
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+    await until(`the keys in "${id}"`, () => has(`${id}.shadowRoot.activeElement?.className.includes("shown")`));
+  };
+  // (turned on its side: laid out anew from the SMILES it would lie as every ethanol does)
+  const turned = "\n  a drawing\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 O   0  0\n    0.0000    1.5000    0.0000 C   0  0\n    0.0000    3.0000    0.0000 C   0  0\n  1  2  1  0\n  2  3  1  0\nM  END\n";
+  await page.evaluate(`(async (el) => { el.value = ${JSON.stringify(turned)}; await el.ready; })(document.getElementById("from"))`);
+  await enter("from");
+  await key("a", "selectAll");
+  await key("c", "copy");
+  // (its height over its width: a line that stands)
+  const stands = (id: string) => page.evaluate<number>(`((lines) => { const at = lines.map((l) => l.trim().split(/ +/)).filter((w) => /^[A-Z][a-z]?$/.test(w[3] ?? "")).map((w) => [+w[0], +w[1]]); const wide = (i) => Math.max(...at.map((a) => a[i])) - Math.min(...at.map((a) => a[i])); return wide(1) / Math.max(wide(0), 1e-3); })((document.getElementById("${id}").molfile ?? "").split("\\n"))`);
+  await enter("to");
+  await key("v", "paste");
+  await until("the paste", () => has(`!!to.smiles`));
+  const how = await stands("to");
+  held(`what is copied in one element is pasted into another as it was drawn, with no leave to read the clipboard (${how.toFixed(1)} times as high as wide)`, how > 100 && (await has(`to.smiles === from.smiles`)));
+  await key("z", "undo");
+  held("the paste is one step to undo", await has(`!to.smiles`));
+
+  await leave("granted");
+  const there = await page.evaluate<{ types: string[]; text: string; record: boolean; own: string }>(`(async () => {
+    const [item] = await navigator.clipboard.read();
+    const own = item.types.includes("text/html");
+    const png = item.types.includes("image/png") ? await (await item.getType("image/png")).text() : "";
+    return { types: item.types, text: await (await item.getType("text/plain")).text(), record: png.includes("meno-structure"), own: own ? atob(/base64,([\\w+/=]*)/.exec(await (await item.getType("text/html")).text())?.[1] ?? "") : "" };
+  })()`);
+  console.log(`on the browser's clipboard: ${there.types.join(", ")}; Meno's record in the PNG as the browser keeps it: ${there.record ? "yes" : "no"}`);
+  held(`other programs have its SMILES (${there.text}) and a PNG, and Meno its record`, there.text === (await page.evaluate<string>(`document.getElementById("from").smiles`)) && there.types.includes("image/png") && there.own.includes('"atoms"'));
+
+  // On a page of its own, which knows nothing of the copy but what the browser hands it: the first page's element left, the site opened anew
+  const away = await stands("from");
+  await leave("denied");
+  await page.evaluate("location.reload()");
+  await until("the page anew", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}") && !document.getElementById("to")`));
+  await page.evaluate(`(async () => {
+    const more = document.getElementById("more");
+    for (const id of ["from", "to"]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("edit", "on");
+      el.style.cssText = "width: 300px; height: 240px";
+      more.append(el);
+      await el.ready;
+    }
+  })()`);
+  await enter("to");
+  await key("v", "paste");
+  await until("the paste on another page", () => has(`!!to.smiles`));
+  held(`pasted on another page it is as it was drawn (${(await stands("to")).toFixed(1)}, ${away.toFixed(1)} times as high as wide)`, (await stands("to")) > 100);
+  await key("z", "undo");
+  await leave("granted");
+
+  // From elsewhere: a SMILES in words, and a record that holds a picture alone
+  await page.evaluate(`navigator.clipboard.writeText("CCCl")`);
+  await key("v", "paste");
+  await until("a SMILES from elsewhere to be pasted", () => has(`to.smiles === "CCCl" || to.smiles === "ClCC"`));
+  held("a SMILES copied elsewhere is pasted as its structure", true);
+  await enter("to");
+  await key("a", "selectAll");
+  await key("x", "cut");
+  await until("the cut", () => has(`!to.smiles`));
+  await until("what is cut on the clipboard", () => page.evaluate<boolean>(`navigator.clipboard.readText().then((t) => /^(CCCl|ClCC)$/.test(t))`));
+  held("Cut takes it off the page and puts it on the clipboard", true);
+  await page.evaluate(`navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([JSON.stringify({ format: "meno-structure", version: 1, atoms: [], bonds: [], sheets: [{ name: "a", text: "words", at: { x: 0, y: 0, w: 100, h: 100 } }] })], { type: "text/plain" }) })])`);
+  await key("v", "paste");
+  await new Promise((go) => setTimeout(go, 600));
+  const said = await page.evaluate<string>(`document.getElementById("to").shadowRoot.querySelector(".page").textContent + [...document.getElementById("to").shadowRoot.children].map((c) => c.textContent).join(" ")`);
+  held("what is no drawing is not put on the page, and that is said", (await has(`!to.smiles`)) && said.includes("nothing on the clipboard that reads as a drawing"));
+  await page.send("Browser.resetPermissions");
+}
+
 /** A page with one SMILES in it, which takes the element from the site `files`. */
 const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
@@ -673,6 +771,7 @@ async function main(): Promise<number> {
         await switched(page);
         await besideEachOther(page);
         await keysAndFingers(page);
+        await copiedAndPasted(page);
         await laidOutAnyway(page, out, own, errors, built);
       },
       browserOptions(),

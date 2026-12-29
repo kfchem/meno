@@ -166,9 +166,11 @@ answered by a promise, and `platform.test.ts` holds it to that.
 The clipboard (`clipboard`) and what is dragged in from other programs
 (`drops`), both asked for by `lib/clipboard` and `lib/drop` in Meno's own
 terms, `ClipItem` and `Flavor`: in the app the system's clipboard and the
-shell's reading of a drag; in a page, and where no shell has said which it is, a
-clipboard of Meno's own that lasts while the page is open and never holds
-files, and no `drops`: only what the page's own drag events carry. Which kinds a
+shell's reading of a drag; in a page the browser's clipboard, a copy kept on the
+page as well (`page/clipboard.ts`; *A structure edited in any page*), and where no
+shell has said which it is, a clipboard of Meno's own that lasts while it runs;
+neither holds files, and there are no `drops`: only what the page's own drag
+events carry. Which kinds a
 copy has, how they are framed and that a paste waits for a copy being made
 (`copying`) are `lib/clipboard`'s, the same in every shell.
 
@@ -411,6 +413,23 @@ is not there, rather than greyed.
 - **The site's selection and clipboard** are its own: what keeps Select all and Copy
   from the app's own words is heard on the element's host, so only with the focus in
   it.
+- **Copy, Cut and Paste** are the app's (`clipboardActions.ts`), for the element that
+  has the keys. The page's clipboard takes a `smiles` beside the record, so a copy is
+  a SMILES in plain text, a PNG, and HTML that holds that PNG whole
+  (`lib/pictureHtml.ts`): a browser writes a PNG anew, without the record in it, and
+  keeps HTML. The app reads the record out of that HTML too, where the PNG beside it
+  has none. The page keeps its last copy whole besides, known again by its words and
+  the size of its picture, so a paste on the same page needs nothing of the browser
+  but that. A paste's key is held until the browser's own paste event tells what is
+  pasted, for which it asks no leave; one that tells nothing within 300 ms, and the
+  menu's Paste, read the clipboard, for which it may ask. Where the browser refuses a
+  copy, the words and the record go by a copy event, or stay on this page alone, and
+  the app says that there is no picture.
+- **What a paste brings** beyond drawings - molecules in 3D, pictures, PDFs, texts,
+  slides, a workflow's parts - is not put on the page (`copyPaste.ts` `drawnAlone`):
+  the rest is, and that something was left out is said where the app says what a paste
+  could not read; of a copy with no drawing in it, that nothing reads as one. A list of
+  SMILES and a text of coordinates, which the app shows first, are words there.
 - **Nothing is kept** in the browser's storage, and no file is asked for: the
   platform it runs on is a browser page's without either.
 

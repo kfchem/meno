@@ -1370,7 +1370,7 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), openFilesAt, (structures, at) =>
+  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), whole ? openFilesAt : undefined, !whole ? undefined : (structures, at) =>
     setCoords({
       structures,
       at,
@@ -1385,7 +1385,8 @@ function WorkspaceContent({
     works,
     tabId,
     viewBox,
-    (list, at, asText) => setListed((was) => ({ list, at, asText, n: (was?.n ?? 0) + 1 })),
+    whole ? (list, at, asText) => setListed((was) => ({ list, at, asText, n: (was?.n ?? 0) + 1 })) : undefined,
+    !whole,
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {

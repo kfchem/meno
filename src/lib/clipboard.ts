@@ -14,7 +14,8 @@ import { platform } from "./platform";
  * - `mol`: a MOL file, for other chemistry programs;
  * - `rxn`: an RXN file, likewise, for a reaction;
  * - `smiles`: a SMILES, as text - on a Mac under the type name
- *   "org.opensmiles.smiles". Only ever read;
+ *   "org.opensmiles.smiles". Only ever read, but where the platform says it
+ *   takes one: a browser's clipboard, which has it as its plain text;
  * - `text`: plain text;
  * - `html`: a piece of HTML, as text, beside the plain text that says the same: a table's cells (lib/htmlTable). Read from anywhere, it is
  *   data and never shown as it is; one longer than Meno reads is as none;

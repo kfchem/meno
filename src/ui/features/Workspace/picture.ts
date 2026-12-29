@@ -42,6 +42,7 @@ import { plexReady } from "./pageGl/valueChips";
 import { breath } from "./utils/breath";
 import { withLetters } from "./utils/withLetters";
 import { useAppSettings } from "../../../lib/settings/appSettings";
+import { pictureInHtml } from "../../../lib/pictureHtml";
 import { pictureCopiedAt } from "../../../lib/settings/copiedPicture";
 
 /** What a copy says where its molecules in 3D cannot be drawn: no picture of it made, its record and text forms copied. */
@@ -301,6 +302,10 @@ export async function drawnPng(part: Drawn, aromatic: PictureState, style: Drawi
 
 /** The structure a picture on the clipboard carries, if it carries one. */
 export async function structureInPicture(item: ClipItem): Promise<Drawn | null> {
+  if (item.flavor === "html") {
+    const png = pictureInHtml(item.text ?? "");
+    return png && fromPng(png);
+  }
   if (!item.bytes) return null;
   if (item.flavor === "png") return fromPng(item.bytes);
   if (item.flavor === "object") return fromObject(item.bytes);

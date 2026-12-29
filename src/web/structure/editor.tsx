@@ -13,11 +13,12 @@ import { DEFAULT_WORKSPACE_3D } from "../../lib/chem/workspaceStyle3d";
 import { styleOf } from "../../lib/chem/style";
 import { stepByKey } from "../../lib/doc/undoKey";
 import { takeSteps } from "../../lib/doc/takeSteps";
-import { keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
+import { clipboardIntent, isTextTarget, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
 import { elementHost, giveHost, HostGiven, type Host } from "../../lib/page/host";
 import { noPageZoom } from "../../lib/page/noPageZoom";
 import { setPlatform } from "../../lib/platform";
 import { page as browserPage } from "../../lib/platform/page";
+import { clipboard } from "../../lib/platform/page/clipboard";
 import { loadAppSettings } from "../../lib/settings/appSettings";
 import { layerIn, Page, PageContext } from "../../ui/page";
 import { cursorCss } from "../../ui/theme/cursors";
@@ -60,10 +61,16 @@ export type Editor = {
 let sheets: CSSStyleSheet[] | null = null;
 let begun: Promise<unknown> | null = null;
 
+/** The browser's clipboard, one for all of them. */
+const clip = clipboard();
+
+/** How long a paste's key waits, in ms, for the browser to say what is pasted: one that tells nothing of it is asked. */
+const PASTE_TOLD_WITHIN = 300;
+
 /** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage, and there are no files. */
 function ready(): Promise<unknown> {
   if (!begun) {
-    setPlatform({ ...browserPage(), storage: null, files: null });
+    setPlatform({ ...browserPage(), clipboard: clip, storage: null, files: null });
     for (const [style, file] of [
       ["normal", new URL("../../assets/fonts/IBMPlexSans-Medium.woff2", import.meta.url)],
       ["italic", new URL("../../assets/fonts/IBMPlexSans-MediumItalic.woff2", import.meta.url)],
@@ -127,6 +134,31 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
   });
   kept.observe(place, { childList: true, subtree: true });
   off.push(() => kept.disconnect());
+
+  // A paste's key goes on to the page with what the browser's own paste brings, which needs no leave to be read
+  let pasting: { key: KeyboardEvent; waits: ReturnType<typeof setTimeout> } | null = null;
+  const pasted = () => {
+    if (!pasting) return;
+    clearTimeout(pasting.waits);
+    const { key } = pasting;
+    pasting = null;
+    host.dispatchEvent(key);
+  };
+  on(root, "keydown", (e) => {
+    if (!e.isTrusted || !host.hears() || clipboardIntent(e) !== "paste") return;
+    e.stopImmediatePropagation();
+    if (pasting) clearTimeout(pasting.waits);
+    const { key, code, ctrlKey, metaKey, repeat } = e;
+    pasting = { key: new KeyboardEvent("keydown", { key, code, ctrlKey, metaKey, repeat, bubbles: true, cancelable: true }), waits: setTimeout(pasted, PASTE_TOLD_WITHIN) };
+  }, true);
+  on(root, "paste", (e) => {
+    if (!pasting || isTextTarget(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.clipboardData) clip.given(e.clipboardData);
+    pasted();
+  });
+  off.push(() => pasting && clearTimeout(pasting.waits));
 
   // An Escape's way out: asked as it is pressed, and once all of the page has heard it
   let left: (() => boolean) | null = null;
