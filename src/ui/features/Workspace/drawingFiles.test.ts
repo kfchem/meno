@@ -166,6 +166,39 @@ describe("a file of a kind whose reader gives a drawing", () => {
     expect(st().fitNonce).toBe(fits);
   });
 
+  it("parts far apart are put as one block, clear of what lies there: a ring and a circle, never either side of a molecule", async () => {
+    /** A six-ring about (x, 0), its atoms from `from`. */
+    const ring = (x: number, from: number) => ({
+      atoms: Array.from({ length: 6 }, (_, i) => ({ id: from + i, x: x + 1.8 * Math.sin((i * Math.PI) / 3), y: 1.8 * Math.cos((i * Math.PI) / 3), el: "C" })),
+      bonds: Array.from({ length: 6 }, (_, i) => ({ id: from + i, a: from + i, b: from + ((i + 1) % 6), order: 1 })),
+    });
+    const bare = { captions: [], arrows: [], shapes: [], relations: [] };
+    answer = { drawing: drawing({ ...bare, ...ring(0, 1) }) };
+    const there = await recordOf();
+    // (a drawing whose bonds are of another printed length too: its block measured as the page has it)
+    for (const bondPt of [28.8, 14.4]) {
+      answer = { drawing: drawing({ ...bare, bondPt, ...ring(0, 1), shapes: [{ id: 1, kind: "ellipse", x0: 7.8, y0: -1.2, x1: 10.2, y1: 1.2 }] }) };
+      const drawn = await recordOf();
+      for (const how of ["opened", "among several"] as const) {
+        const { store, st } = editor();
+        putOpened(store, there, { x: 0, y: 0 });
+        const theirs = st().model.atoms;
+        if (how === "opened") putOpened(store, drawn, { x: 0, y: 0 }, true);
+        else await putSeveral(st, [{ kind: "record", name: "one.doodle", drawn, given: true }], { x: 0, y: 0 }, { texts: () => {}, failed: () => {}, ask: async () => null });
+        const mine = st().model.atoms.slice(6);
+        const [circle] = st().shapes;
+        const xs = [...mine.map((a) => a.x), circle.x0, circle.x1];
+        const ys = [...mine.map((a) => a.y), circle.y0, circle.y1];
+        const apart = theirs.every((a) => a.x < Math.min(...xs) || a.x > Math.max(...xs)) || theirs.every((a) => a.y < Math.min(...ys) || a.y > Math.max(...ys));
+        expect(apart, `${how}, ${bondPt}`).toBe(true);
+        // (and the two stand as they did to each other: the circle's middle 9 from the ring's, five bonds of the ring's own)
+        const bond = Math.hypot(mine[1].x - mine[0].x, mine[1].y - mine[0].y);
+        const middle = mine.reduce((s, a) => s + a.x / 6, 0);
+        expect(((circle.x0 + circle.x1) / 2 - middle) / bond, `${how}, ${bondPt}`).toBeCloseTo(5, 6);
+      }
+    }
+  });
+
   it("a drawing of an earlier form is brought to this Meno's by the record's own converters", async () => {
     // (a phosphine's pair lent to a metal, kept as a plain bond by form 3: a coordination bond since)
     const lent = {

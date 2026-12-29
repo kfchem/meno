@@ -1,4 +1,4 @@
-import { arrowBox, besidesBoxes, captionBox, type Box } from "./extent";
+import { arrowBox, besidesBoxes, captionBox, orbitalBox, shapeFrame, type Box } from "./extent";
 import { labelBoxes, labelledPart } from "./labelBoxes";
 import { conversationRooms, cycleRooms, holds, nearestWithin, outOfRooms, touching } from "./conversationRooms";
 import { cardRect } from "../pageGl/conversationCard";
@@ -17,6 +17,9 @@ import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, rowAbout, rowAfter, 
 import { openedAsStack } from "./stacks";
 import { greatest } from "../../../../lib/chem/lists";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
+import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
+import { freeOrbitals } from "../../../../lib/chem/relation";
+import { bondLinePtOf } from "../../../../lib/chem/shapes";
 import { firstTurn } from "./firstTurn";
 import { chipsRoom, seenFrame as seenBox, type ChipsAround } from "../workflow/selectionSet";
 import { drawnIn } from "./chipsPlace";
@@ -197,7 +200,7 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
-/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs and words, where it has any - as `footOf` takes a file's. */
+/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs, words, shapes, writing by hand and orbitals free of it, where it has any: all of it one block, as `centredAt` puts it down. */
 export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
   const pad = NOMINAL_BOND_LENGTH / 2;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -212,6 +215,13 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
   for (const p of model.pluses ?? []) take({ x0: p.x - pad, y0: p.y - pad, x1: p.x + pad, y1: p.y + pad });
   for (const c of model.captions ?? []) take(captionBox(c, editorLayoutOptions(style)));
   for (const b of (model.arrows ?? []).map(arrowBox)) take({ x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad });
+  const opts = editorLayoutOptions(style);
+  for (const s of model.shapes ?? []) take(shapeFrame(s));
+  for (const o of freeOrbitals(model.relations ?? [])) take(orbitalBox(o, opts));
+  for (const k of model.inks ?? []) {
+    const b = strokesBounds(k.strokes, inkWidth(k, opts.pointPx ?? 0, bondLinePtOf(opts)) / 2);
+    if (b) take(b);
+  }
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
