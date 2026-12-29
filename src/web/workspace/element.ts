@@ -1,8 +1,8 @@
 /**
  * An element that shows a structure in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure shown in any page*): the drawing the
  * app makes, like a picture - the page scrolls over it, no key is taken and nothing of the page's is changed. By itself it reads its
- * attributes and keeps a picture written into it beforehand; what draws one (./picture), what reads a file (./reader) and what lays
- * one out (./layout) are fetched when something given needs them. Nothing here touches a page as the module loads, so that it may be imported where there is none.
+ * attributes and keeps a picture written into it beforehand; what draws one (./picture), what reads a file (./reader), what lays one
+ * out (./layout) and what writes one as text (./writer) are fetched when something given or asked needs them. Nothing here touches a page as the module loads, so that it may be imported where there is none.
  */
 import { clipboardIntent } from "../../lib/doc/shortcuts";
 import { COLORS } from "../../ui/theme/colors";
@@ -646,7 +646,7 @@ function made(): CustomElementConstructor {
       if (edits) return kind === "svg" ? (edits.picture(1)?.svg ?? null) : edits.text(kind);
       if (!this.#now || kind === "svg") return this.#now && this.#now.svg;
       const drawn = this.#now.drawn ?? (await this.#drawnBeside());
-      return (await part(import("./layout"))).drawnText(drawn, kind);
+      return (await part(import("./writer"))).drawnText(drawn, kind);
     }
 
     /** The drawing of what the attributes give beside a picture made beforehand, which is kept as it is. */

@@ -42,11 +42,11 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a molfile": ["element", "picture", "reader"],
   "a SMILES": ["element", "picture", "layout", "layoutWorker"],
   "a SMILES, no worker let start": ["element", "picture", "layout"],
-  "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker"],
+  "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker", "writer"],
   "the app's page by itself, no part fetched": ["editing/editor"],
   "a structure looked at": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a drawing edited": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
-  "a drawing cleaned up": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE, "editing/cleaning", "editing/layOut", "editing/layoutWorker"],
+  "a drawing cleaned up": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE, "editing/cleaning", "editing/layOut"],
   "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/menoAlone"],
   "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/pictureReading", "editing/pictureWorker"],
 };

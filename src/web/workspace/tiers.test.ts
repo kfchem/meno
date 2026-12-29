@@ -28,6 +28,8 @@ it("what draws a picture loads nothing that lays one out or reads a file, and no
 it("what lays a structure out loads nothing that reads a file, and what reads one nothing that lays out", () => {
   expect(reached("web/workspace/layout.ts", (m) => READS(m) && !m.endsWith("locants.ts")).apart).toEqual([]);
   expect(reached("web/workspace/reader.ts", (m) => APP(m) || LAYS_OUT(m)).apart).toEqual([]);
+  // (nor what writes a drawing as text: that is fetched where its text is asked for)
+  expect(reached("web/workspace/layout.ts", (m) => /\/chem\/drawnText\.ts$/.test(m)).apart).toEqual([]);
 }, measured(1_500));
 
 /** What copies a structure only looked at, which the element alone asks for, by one import made with the first copy. */
@@ -58,7 +60,7 @@ it("nothing it loads to show a structure, whatever is given, is of the app's pag
   expect(apart.filter((way) => !way.includes(EDITS) && !way.includes(COPIES))).toEqual([]);
   expect(apart.filter((way) => way.endsWith(EDITS))).toEqual([`web/workspace/meno-workspace.ts > web/workspace/element.ts > ${EDITS}`]);
   expect(apart.filter((way) => way.endsWith(COPIES))).toEqual([`web/workspace/meno-workspace.ts > web/workspace/element.ts > ${COPIES}`]);
-  for (const file of ["picture.ts", "reader.ts", "layout.ts", "faces.ts", "renderStructure.ts"]) expect(reached(`web/workspace/${file}`, (m) => m === EDITS || m === COPIES).apart).toEqual([]);
+  for (const file of ["picture.ts", "reader.ts", "layout.ts", "writer.ts", "faces.ts", "renderStructure.ts"]) expect(reached(`web/workspace/${file}`, (m) => m === EDITS || m === COPIES).apart).toEqual([]);
   expect(readFileSync(new URL("./element.ts", import.meta.url), "utf8").split('import("./editor")')).toHaveLength(2);
   expect(lost).toEqual([]);
   // (every part followed)

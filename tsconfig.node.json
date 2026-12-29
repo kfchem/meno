@@ -12,5 +12,5 @@
     "emitDeclarationOnly": true,
     "allowSyntheticDefaultImports": true
   },
-  "include": ["vite.config.ts", "vite.web.config.ts", "vite.workers.ts"]
+  "include": ["vite.config.ts", "vite.web.config.ts", "vite.shared.ts", "vite.workers.ts"]
 }
