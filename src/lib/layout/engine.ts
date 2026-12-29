@@ -64,7 +64,7 @@ import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
 import { groupDepths as drawnGroupDepths, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
 import { hydrogensWhereUnread, wedgesForFlat } from "./wedgesForFlat";
-import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
+import { axisWedge, placeStereo, type Stereo, type Tetrahedral, type Wedge } from "./stereo";
 import { facesKept, facesOf } from "./facesKept";
 import { etaSpins, lanternOrder, PAIR_DEPTH, placeEta, placeUnit, twiceOrder, unitVariants } from "./hapto";
 import type { Point } from "./geometry";
@@ -1205,7 +1205,9 @@ function flatOffers(mol: Molecule, i: number): SystemLayout[] {
   const was = inside.on;
   try {
     inside.on = true;
-    const within = all();
+    // (not of a carbon: the wide ends of two wedges meet there at no letter, and run into one shape)
+    const heads = bridgesInside(mol, mol.systems[i]).flatMap((u) => (mol.el[u.bridge] === "C" ? [] : [u.heads]));
+    const within = all().map((laid) => ({ ...laid, heads }));
     inside.on = false;
     const cage = cageFlat(mol, mol.systems[i]);
     return [...within, ...all(), ...(cage ? [{ pos: cage.pos, depth: cage.depth, marks: cage.marks, ...(cage.facing ? { facing: cage.facing } : {}) }] : [])];
@@ -1681,6 +1683,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const bridgedFlat = new Set<number>();
   // (and of a cage laid flat, the bonds its centres' marks go on: cageFlat.ts)
   const marksInto = new Map<number, readonly number[]>();
+  // (and of a system laid flat because asked, the bridgeheads of each N, O or S inside its ring)
+  const headPairs: (readonly number[])[] = [];
   const laidFlat = new Set<number>();
   // (and the ring that shows which side of it is to be seen, where one side reads better)
   const facing: (readonly number[])[] = [];
@@ -1781,6 +1785,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     if (laid.depth?.size && !laid.solid && !laid.solidAtoms) bridgedFlat.add(i);
     if (laid.marks) laidFlat.add(i);
     laid.marks?.forEach((to, a) => marksInto.set(a, to));
+    if (laid.heads) headPairs.push(...laid.heads);
     if (laid.facing) facing.push(laid.facing);
     if (laid.asAlone) {
       asAlone.add(i);
@@ -2880,7 +2885,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const drawnAtoms: DrawnAtom[] = input.atoms.map((a, i) => ({ x: x[i], y: y[i], el: a.el, hs: mol.hs[i], ...(a.charge ? { charge: a.charge } : {}) }));
   // (and of a bridge drawn inside its ring, the bridgeheads marked on their bonds into it first: bridgeInside.ts)
   const insideHeads = new Set([...bridgedFlat].flatMap((i) => (bridged.has(mol.systems[i].atoms[0]) ? insideUnits(mol, mol.systems[i]).flatMap((u) => u.heads) : [])));
-  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, bridgeheadsMarked(input, mol, x, y, depth, solid, final, tetra, bridged, insideHeads, marksInto), 1);
+  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, bridgeheadsMarked(input, mol, x, y, depth, solid, final, tetra, bridged, insideHeads, marksInto, headPairs), 1);
   // (none for an allene's axis that sets nothing - an end of two alike groups, 2-methylpenta-2,3-diene's, given by a SMILES or
   //  read from 3D: such a wedge states nothing, and Meno reads none there - chem/perception/symmetry `settingCisTrans`)
   for (const axis of settingAxes(input)) {
@@ -2916,7 +2921,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
  * The centres' wedges and H's as `placeStereo` puts them, a bridgehead's wedge on its bond into the bridge drawn across its flat
  * rings (`bridged`) - kept only where no centre then reads otherwise than with the marks put with no bridge known, as Meno reads the
  * drawing (`misreadCentres`), with its depth and with every depth taken as 0 (a cage's centres, shown by its depth alone, are read
- * flat as neither); else those marks.
+ * flat as neither); else those marks. `pairs`: the two bridgeheads of an N, O or S inside its ring where flat is asked, marked in one way:
+ * where one has its mark on the bridge and the other on an H drawn for it - a tropane's - both have it on the bridge (ST-1.3.3).
  */
 function bridgeheadsMarked(
   input: LayoutInput,
@@ -2930,11 +2936,17 @@ function bridgeheadsMarked(
   bridged: ReadonlyMap<number, number>,
   insideHeads: ReadonlySet<number> = new Set(),
   into: ReadonlyMap<number, readonly number[]> = new Map(),
+  pairs: readonly (readonly number[])[] = [],
 ): Stereo {
   if (!bridged.size) return placeStereo(mol, pos, tetra);
-  const marked = placeStereo(mol, pos, tetra, undefined, undefined, bridged, insideHeads, into);
-  const intoBridge = marked.wedges.some((w) => w.to >= 0 && bridged.has(w.from) && bridged.has(w.to) && bridged.get(w.from) !== bridged.get(w.to));
-  if (!intoBridge) return marked;
+  const intoBridgeAt = ({ from, to }: Wedge) => to >= 0 && bridged.has(from) && bridged.has(to) && bridged.get(from) !== bridged.get(to);
+  const placed = (heads: ReadonlySet<number>) => placeStereo(mol, pos, tetra, undefined, undefined, bridged, heads, into);
+  let marked = placed(insideHeads);
+  // (one bridgehead on its bond into the bridge and the other on an H drawn for it: both on the bridge)
+  const has = (c: number, on: (w: Wedge) => boolean) => marked.wedges.some((w) => w.from === c && on(w));
+  const uneven = pairs.filter((heads) => heads.some((c) => has(c, intoBridgeAt)) && heads.some((c) => has(c, (w) => w.to === -1)));
+  if (uneven.length) marked = placed(new Set([...insideHeads, ...uneven.flat()]));
+  if (!marked.wedges.some(intoBridgeAt)) return marked;
   const plain = placeStereo(mol, pos, tetra);
   const misread = (z: (number | null)[], stereo: Stereo) => misreadCentres(input, { x, y, depth: z, solid, bold: [], toward: [], dashed: [], ...stereo });
   const reads = [depth, depth.map((z) => (z == null ? null : 0))].every((z) => {
@@ -3203,6 +3215,8 @@ type SystemLayout = {
   asAlone?: true;
   /** A cage laid flat (cageFlat.ts): the bonds its centres' marks go on. */
   marks?: ReadonlyMap<number, readonly number[]>;
+  /** Laid flat because asked: the two bridgeheads of each of its bridges of one N, O or S inside their rings, to be marked in one way. */
+  heads?: readonly (readonly number[])[];
   /** The atoms of one of its rings in order, where the system is to be seen from the side they run round from as laid. */
   facing?: readonly number[];
 };
