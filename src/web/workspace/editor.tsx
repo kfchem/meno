@@ -361,7 +361,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
         seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
       return new Promise((go) => {
         whole = () => {
-          turned.front(true);
+          turned.drawn(true);
           go();
         };
         draw(true);
@@ -369,7 +369,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     },
     rest(zoom, stays) {
       whole = () => {};
-      turned.front(false);
+      turned.drawn(stays);
       place.toggleAttribute(STILL_KEPT, stays);
       const made = picture(zoom);
       const from = seenFrom(store);

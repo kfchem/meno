@@ -43,7 +43,7 @@ function turning() {
 describe("molecules turning by themselves", () => {
   it("go once round in 20 seconds about the upright, each from as it stood", () => {
     const { it, state, draw } = turning();
-    it.front(true);
+    it.drawn(true);
     sight(true);
     // (a quarter of the way round, 5 s, in steps of 20 ms)
     for (let now = 1000; now <= 6000; now += 20) draw(now);
@@ -53,16 +53,16 @@ describe("molecules turning by themselves", () => {
     state.turns3d[2].forEach((v, i) => expect(v).toBeCloseTo([half, 0, -half, 0][i], 9));
   });
 
-  it("ask for no frame out of sight, behind, where less motion is asked for, or where the author does not ask", () => {
+  it("ask for no frame out of sight, with their page not drawn, where less motion is asked for, or where the author does not ask", () => {
     const { it, on, draw } = turning();
     expect(draw(0)).toBe(0);
-    it.front(true);
+    it.drawn(true);
     expect(draw(0)).toBe(0);
     sight(true);
     expect(draw(20)).toBe(1);
     for (const [off, back] of [
       [() => sight(false), () => sight(true)],
-      [() => it.front(false), () => it.front(true)],
+      [() => it.drawn(false), () => it.drawn(true)],
       [() => ((less.matches = true), less.dispatchEvent(new Event("change"))), () => ((less.matches = false), less.dispatchEvent(new Event("change")))],
       [() => ((on.attribute = null), changed()), () => ((on.attribute = "on"), changed())],
     ]) {
@@ -77,12 +77,12 @@ describe("molecules turning by themselves", () => {
 
   it.each(["pointerdown", "keydown", "wheel"])("stop for good at the visitor's first %s in the element", (type) => {
     const { it, el, draw } = turning();
-    it.front(true);
+    it.drawn(true);
     sight(true);
     expect(draw(20)).toBe(1);
     el.dispatchEvent(new Event(type));
-    it.front(false);
-    it.front(true);
+    it.drawn(false);
+    it.drawn(true);
     sight(true);
     changed();
     expect(draw(40)).toBe(0);
@@ -90,7 +90,7 @@ describe("molecules turning by themselves", () => {
 
   it("go on from where they stood after a frame long in coming, by no leap", () => {
     const { it, state, draw } = turning();
-    it.front(true);
+    it.drawn(true);
     sight(true);
     draw(10);
     draw(1010);

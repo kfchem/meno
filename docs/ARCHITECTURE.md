@@ -449,8 +449,8 @@ set and typed. What needs saying of the file is said by the app's own notices.
   the last frame. None takes its turn while a visitor is at another. With an `<img>` it
   waits for the visitor.
 - **Turning.** With `turning="on"` the molecules turn by themselves, each once round in 20
-  seconds, about the upright through its middle, while their page is the one in front - the
-  others stand at their last frame - and in sight. The visitor's first press, key or wheel in
+  seconds, about the upright through its middle, while in sight: beside the page in front
+  too, each drawn on the one renderer in turn (`STILL_KEPT`). The visitor's first press, key or wheel in
   the element ends it for good; pointing at it does not. Where the visitor asks for less
   motion (`prefers-reduced-motion`) nothing turns. Nothing written is no turning.
 - **What it gives.** `get("sdf")` gives each molecule as a record, as Export does; a

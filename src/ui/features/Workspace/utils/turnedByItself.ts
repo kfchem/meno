@@ -11,13 +11,13 @@ const UPRIGHT = new Vector3(0, 1, 0);
 
 /**
  * The molecules in 3D of `store` turned by themselves, each about its own middle, where the author of `el`, an element of a site's page, asks for it (`attribute` is "on"):
- * from when their page is in front till it is not, and for good till the visitor's first press, key or wheel in `el`. Never
+ * while their page is drawn, in front or beside the one in front, and for good till the visitor's first press, key or wheel in `el`. Never
  * where the visitor asks for less motion, and nothing is asked of the browser while `el` is out of sight. It is told
- * whether the page is in front (`front`); `gone` ends it.
+ * whether the page is drawn (`drawn`); `gone` ends it.
  */
-export function turnedByItself(el: HTMLElement, attribute: string, store: { getState: () => EditorState }): { front(is: boolean): void; gone(): void } {
+export function turnedByItself(el: HTMLElement, attribute: string, store: { getState: () => EditorState }): { drawn(is: boolean): void; gone(): void } {
   const less = matchMedia("(prefers-reduced-motion: reduce)");
-  let [inFront, seen, touched, frame, last] = [false, false, false, 0, 0];
+  let [isDrawn, seen, touched, frame, last] = [false, false, false, 0, 0];
   const step = (now: number) => {
     const by = (Math.min(last ? now - last : 0, TURN_STEP_MOST) / TURNS_ROUND_IN) * 2 * Math.PI;
     last = now;
@@ -28,7 +28,7 @@ export function turnedByItself(el: HTMLElement, attribute: string, store: { getS
     frame = requestAnimationFrame(step);
   };
   const look = () => {
-    const turns = inFront && seen && !touched && !less.matches && el.getAttribute(attribute) === "on";
+    const turns = isDrawn && seen && !touched && !less.matches && el.getAttribute(attribute) === "on";
     if (turns === !!frame) return;
     if (!turns) cancelAnimationFrame(frame);
     last = 0;
@@ -49,12 +49,12 @@ export function turnedByItself(el: HTMLElement, attribute: string, store: { getS
   for (const name of TOUCHES) el.addEventListener(name, touch, { capture: true, passive: true });
   less.addEventListener("change", look);
   return {
-    front(is) {
-      inFront = is;
+    drawn(is) {
+      isDrawn = is;
       look();
     },
     gone() {
-      inFront = false;
+      isDrawn = false;
       look();
       sight.disconnect();
       asked.disconnect();

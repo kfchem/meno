@@ -180,6 +180,9 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await until("the one put in anew", () => has("last", `!!root.querySelector(".page.shown")`));
   await rest(500);
   held("one not touched turns by itself, the others as they were left", (await turns("last")) && !(await turns("edited")) && !(await turns("looked")));
+  await reach("looked");
+  held("and goes on turning beside one that is reached into", await turns("last"));
+  await away();
   await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   held("not where the visitor asks for less motion", !(await turns("last")));
   await page.send("Emulation.setEmulatedMedia", { features: [] });
