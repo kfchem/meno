@@ -1,0 +1,45 @@
+# the list kept from before read, nothing asked
+catalogue_get {"fetch":false}
+# {"state":"listed","plugins":["manyread"],"kept":"the one from before"}
+# listed as Settings opens, never allowed; then asked for: no, and yes
+# List the plugins online? No
+catalogue_get {"fetch":false}
+# {"state":"listed","plugins":["manyread"],"kept":"the one from before"}
+# List the plugins online? Yes
+net_grant {"purpose":"plugin-catalogue"}
+catalogue_get {"fetch":true}
+# {"state":"listed","plugins":["manyread"]}
+# one got; and one whose files are not those listed
+plugin_stage {"id":"manyread","version":"0.3.0"}
+plugin_commit {"stage":"/stage/0.3.0"}
+plugins_installed {}
+# ["manyread"]
+plugin_stage {"id":"manyread","version":"9.9.9"}
+plugin_discard {"stage":"/stage/9.9.9"}
+# "Manyread was not got: its files are not the plugin the list offered."
+# its files taken away
+plugin_files_remove {"id":"manyread"}
+plugins_installed {}
+# []
+# plugins set up here before: none, as Meno starts
+plugins_set_up_before {}
+write_app_file {"bytes":66,"text":"{\n  \"format\": 1,\n  \"plugins\": {\n    \"usedBeforeAsked\": true\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
+plugins_set_up_before {}
+# []
+# programs installed separately looked for, and one located by the person
+program_where {"plugin":"quanta","name":"quanta","located":null}
+program_where {"plugin":"quanta","name":"gone","located":null}
+# ["/opt/quanta",null]
+program_where {"plugin":"quanta","name":"quanta","located":null}
+plugin:dialog|open {"options":{"title":"Locate Quanta","multiple":false,"directory":false}}
+program_where {"plugin":"quanta","name":"quanta","located":"/other/quanta","exact":true}
+# "/other/quanta"
+write_app_file {"bytes":130,"text":"{\n  \"format\": 1,\n  \"plugins\": {\n    \"programs\": {\n      \"quanta:quanta\": \"/other/quanta\"\n    },\n    \"usedBeforeAsked\": true\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
+program_where {"plugin":"quanta","name":"quanta","located":"/other/quanta"}
+# "/other/quanta"
+# a model's key kept, asked after and forgotten; and nowhere to keep one
+model_key_set {"plugin":"talker","key":"made up"}
+model_key_held {"plugin":"talker"}
+model_key_forget {"plugin":"talker"}
+model_key_held {"plugin":"nowhere"}
+# [null,{"held":true},null,{"why":"no safe place for a key"}]

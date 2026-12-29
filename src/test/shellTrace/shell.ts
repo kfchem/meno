@@ -82,6 +82,7 @@ export function standInShell(answers: Answers = {}): StandIn {
       unregisterCallback: (id: number) => void callbacks.delete(id),
       metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
     },
+    __TAURI_OS_PLUGIN_INTERNALS__: { platform: "macos", arch: "aarch64" },
     __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: (event: string, id: number) => void heard.get(event)?.delete(id) },
   });
   vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2020, 0, 1) });

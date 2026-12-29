@@ -1,7 +1,7 @@
 # What reaches the desktop shell
 
 A fixed set of runs (`runs.tsx`) - Meno starting and its settings changed, a
-first start, typefaces, the clipboard, Office, PDFs, the window, a workspace
+first start, typefaces, the clipboard, Office, PDFs, the window, plugins, a workspace
 saved and exported - each done through the functions the interface calls,
 against a stand-in for the desktop shell (`shell.ts`). The stand-in writes down
 each command that reaches it, with its arguments and headers, in order. It

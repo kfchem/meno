@@ -41,6 +41,23 @@ function pageThings(): ArrayBuffer {
   return out.buffer;
 }
 
+/** What is in Meno's local data folder as a plugin is set up, by its path there; what the shell does as it is asked for a step of it, given by the run. */
+const plugged = { there: new Map<string, string>(), fetching: () => {}, spawned: 0, tell: (() => {}) as StandIn["tell"], stopped: () => {} };
+type EnvAsked = { payload: { venvHome: string; venvPythonRel: string } };
+/** A made-up plugin of the tests (src/test/plugins), as its folder holds it. */
+const MANYREAD = Object.values(import.meta.glob<string>("/src/test/plugins/manyread/manifest.json", { eager: true, query: "?raw", import: "default" }))[0];
+
+/** `what` done, each question the network is asked for by it answered `yes`. */
+async function answered<T>(lines: string[], yes: boolean, what: () => Promise<T>): Promise<T> {
+  const { useNetwork } = await import("../../lib/net/network");
+  const stop = useNetwork.subscribe((s) => {
+    if (!s.asking) return;
+    lines.push(`# ${s.asking.title} ${yes ? "Yes" : "No"}`);
+    s.asking.answer(yes);
+  });
+  return what().finally(stop);
+}
+
 async function started(): Promise<void> {
   const { installLog } = await import("../../lib/log");
   installLog();
@@ -996,6 +1013,173 @@ export const RUNS: Record<string, Run> = {
       lines.push(`# found: ${await findOutput(source)}; held: ${(await outputOf(source))?.name}`);
       const other = await findOutput({ name: "y.out", sha256: SHA }).catch((e: Error) => e.message);
       lines.push(`# ${other}`);
+    },
+  },
+  "the plugins online listed, one got and taken away, a program located and a key kept": {
+    answers: {
+      catalogue_get: async (a: { fetch: boolean }) => {
+        const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(MANYREAD)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+        const { id, version, name } = JSON.parse(MANYREAD) as Record<string, string>;
+        const entry = { id, version, name, licence: "MIT", contract: 1, systems: [], roles: [], kinds: [], reads: [], source: { url: `https://github.com/example/plugins/releases/download/${id}-v${version}/${id}-${version}.tar.gz`, sha256: SHA, bytes: 10 }, manifestSha256: digest };
+        return { catalogue: { schema: 1, issued: "2020-01-01T00:00:00Z", plugins: [entry] }, fetchedAt: "2020-01-01T00:00:00Z", ...(a.fetch ? {} : { kept: "the one from before" }) };
+      },
+      plugin_stage: (a: { version: string }) => ({ stage: `/stage/${a.version}`, manifest: a.version === "9.9.9" ? "{}" : MANYREAD }),
+      plugin_commit: () => void plugged.there.set("manyread", ""),
+      plugin_files_remove: () => void plugged.there.delete("manyread"),
+      plugins_installed: () => (plugged.there.has("manyread") ? [{ id: "manyread", version: (JSON.parse(MANYREAD) as { version: string }).version, dir: "/data/plugins/manyread", manifest: MANYREAD, grammars: {} }] : []),
+      plugins_set_up_before: [],
+      program_where: (a: { name: string; located: string | null }) => (a.name === "gone" ? null : { path: a.located ?? `/opt/${a.name}`, version: "2.1" }),
+      "plugin:dialog|open": "/other/quanta",
+      model_key_held: (a: { plugin: string }) => {
+        if (a.plugin === "nowhere") throw new Error("no safe place for a key");
+        return true;
+      },
+    },
+    go: async ({ step, lines }) => {
+      plugged.there.clear();
+      const online = await import("../../lib/plugins/online");
+      const known = await import("../../lib/plugins/known");
+      const now = (what: unknown) => void lines.push(`# ${JSON.stringify(what)}`);
+      const listed = () => {
+        const { state, catalogue, kept, problem } = online.useOnline.getState();
+        now({ state, plugins: catalogue?.plugins.map((p) => p.id), kept, problem });
+      };
+      step("the list kept from before read, nothing asked");
+      await online.keptOnline();
+      listed();
+      step("listed as Settings opens, never allowed; then asked for: no, and yes");
+      await online.listOnline();
+      await answered(lines, false, () => online.listOnline(true));
+      listed();
+      await answered(lines, true, () => online.listOnline(true));
+      listed();
+      step("one got; and one whose files are not those listed");
+      const entry = online.useOnline.getState().catalogue!.plugins[0];
+      await online.getPlugin(entry);
+      now(known.MANIFESTS.map((m) => m.id));
+      now(await online.getPlugin({ ...entry, version: "9.9.9" }).catch((e: Error) => e.message));
+      step("its files taken away");
+      await online.removeFiles(entry.id);
+      now(known.MANIFESTS.map((m) => m.id));
+      step("plugins set up here before: none, as Meno starts");
+      const { getUsedBefore } = await import("../../lib/plugins/usedBefore");
+      await getUsedBefore((title, text) => now([title, text]));
+      await pause(SAVED);
+      const { DEPS } = await import("../../lib/plugins/firstSetUp");
+      now(await DEPS.setUpBefore());
+      step("programs installed separately looked for, and one located by the person");
+      const { locate, lookFor, lookForAll } = await import("../../lib/plugins/installed");
+      const quanta = { name: "quanta", label: "Quanta", files: { macos: "quanta", linux: "quanta", windows: "quanta.exe" } };
+      now([await lookFor("quanta", "quanta"), await lookFor("quanta", "gone")]);
+      await lookForAll([{ id: "quanta", installed: [quanta, { name: "elsewhere", label: "Elsewhere", files: { windows: "e.exe" } }] as never }]);
+      now(await locate("quanta", quanta as never));
+      await pause(SAVED);
+      now(await lookFor("quanta", "quanta"));
+      step("a model's key kept, asked after and forgotten; and nowhere to keep one");
+      const { forgetKey, keepKey, keyHeld } = await import("../../lib/roles/modelKey");
+      now([await keepKey("talker", " made up "), await keyHeld("talker"), await forgetKey("talker"), await keyHeld("nowhere")]);
+    },
+  },
+  "the environment of a plugin set up, its worker asked, and both taken away": {
+    answers: {
+      "plugin:fs|exists": (a: { path: string }) => plugged.there.has(a.path),
+      "plugin:fs|mkdir": (a: { path: string }) => void plugged.there.set(a.path, ""),
+      "plugin:fs|read_text_file": (a: { path: string }) => {
+        if (!plugged.there.has(a.path)) throw new Error("no such file");
+        return new TextEncoder().encode(plugged.there.get(a.path)).buffer;
+      },
+      write_app_file: (b: Uint8Array, o: { headers: { rel: string } }) => void plugged.there.set(decodeURIComponent(o.headers.rel), new TextDecoder().decode(b)),
+      py_env_python_path_uv: (a: EnvAsked) => `/data/${a.payload.venvHome}/${a.payload.venvPythonRel}`,
+      py_env_setup_uv: async (a: EnvAsked) => {
+        if (a.payload.venvHome.includes("ncigrid")) {
+          await new Promise<void>((done) => (plugged.stopped = done));
+          throw new Error("stopped");
+        }
+        plugged.there.set(`${a.payload.venvHome}/${a.payload.venvPythonRel}`, "");
+      },
+      py_env_setup_uv_here: (a: EnvAsked) => (plugged.there.set(`${a.payload.venvHome}/${a.payload.venvPythonRel}`, ""), true),
+      py_env_setup_pixi: (a: EnvAsked) => void plugged.there.set(`${a.payload.venvHome}/activation.json`, ""),
+      py_env_setup_stop: () => plugged.stopped(),
+      plugin_files: (a: { plugin: string; fetch: boolean }) => {
+        if (a.fetch) {
+          plugged.fetching();
+          plugged.there.set(`files of ${a.plugin}`, "");
+        }
+        return { folder: `/data/files/${a.plugin}`, missing: plugged.there.has(`files of ${a.plugin}`) ? [] : ["a file"], bytes: 1 };
+      },
+      "plugin:path|resolve_directory": "/data",
+      "plugin:path|join": (a: { paths: string[] }) => a.paths.join("/"),
+      // (each worker says it is ready, once its listeners have its id)
+      ext_spawn_sidecar: () => {
+        const id = `w${++plugged.spawned}`;
+        setTimeout(() => plugged.tell("ext:stdout", JSON.stringify({ id, line: '{"event":"ready","version":"1.2"}' })), 5);
+        return id;
+      },
+      ext_stdin: (a: { id: string; data: string }) => void setTimeout(() => plugged.tell("ext:stdout", JSON.stringify({ id: a.id, line: JSON.stringify({ id: (JSON.parse(a.data) as { id: number }).id, ok: true, result: { jobs: [] } }) })), 5),
+      ext_converse: (a: { id: string; request: string }) => void setTimeout(() => plugged.tell("ext:stdout", JSON.stringify({ id: a.id, line: JSON.stringify({ id: (JSON.parse(a.request) as { id: number }).id, ok: true, result: { text: "hello" } }) })), 5),
+      jobs_list: [],
+    },
+    go: async ({ step, lines, tell }) => {
+      Object.assign(plugged, { there: new Map<string, string>(), spawned: 0, tell });
+      await import("../pluginsInPlace");
+      const { PLUGINS } = await import("../../lib/calc/catalog");
+      const env = await import("../../lib/pyEnv");
+      const plugin = (id: string) => PLUGINS.find((p) => p.id === id)!;
+      const now = (what: unknown) => void lines.push(`# ${JSON.stringify(what)}`);
+      const why = (e: Error) => e.message;
+      const lock = "made-up==1.0 \\\n    --hash=sha256:00\n";
+      const [uv, files, pixi, alone, halted] = ["sketchkit", "lumen", "tightbind", "manyread", "ncigrid"].map(plugin);
+      step("not set up, its lock not there; then there");
+      now(await env.pyEnvReady(uv.profile));
+      for (const p of [uv, files, pixi, alone, halted]) plugged.there.set(p.lock, p === pixi ? "environments:\n\npackages:\n" : lock);
+      now(await env.pyEnvReady(uv.profile));
+      step("set up: no, and yes; and there");
+      now(await answered(lines, false, () => env.ensurePyEnv(uv.profile).catch(why)));
+      now(await answered(lines, true, () => env.ensurePyEnv(uv.profile)));
+      now([await env.pyEnvReady(uv.profile), await env.ensurePyEnv(uv.profile)]);
+      step("one with files besides, its questions gathered; then set up, how far its files have come told");
+      now((await env.setUpQuestions(files.profile)).map((q) => q.purpose));
+      plugged.fetching = () => {
+        tell("plugin-files:progress", { plugin: files.id, done: 1, total: 4 });
+        lines.push(`# come: ${env.useDownloads.getState()[files.id]}`);
+      };
+      now(await answered(lines, true, () => env.ensurePyEnv(files.profile)));
+      now([await env.pluginFilesFolder(files), await env.pyEnvReady(files.profile)]);
+      step("one of the other maker's, its record kept in the old place; and one made of what is here");
+      now(await answered(lines, true, () => env.ensurePyEnv(pixi.profile)));
+      const [record] = [...plugged.there.keys()].filter((k) => k === `env-stamps/pixi/${pixi.profile}.json`);
+      plugged.there.set(`pixi/stamps/${pixi.profile}.json`, plugged.there.get(record)!);
+      plugged.there.delete(record);
+      now(await env.pyEnvReady(pixi.profile));
+      now(await env.ensurePyEnv(alone.profile, { fromHere: true }));
+      step("one stopped as it is set up");
+      const going = answered(lines, true, () => env.ensurePyEnv(halted.profile).catch(why));
+      await pause(30);
+      await env.stopSetUp(halted.profile);
+      now(await going);
+      step("a worker started and asked, one conversed with, one gone of itself, and stopped");
+      const { stopWorker, workerOf } = await import("../../lib/plugins/process");
+      const worker = await workerOf(uv);
+      now([worker.id, worker.version]);
+      now(await worker.reader.prepare("s", [], {}));
+      now(await worker.chem.request("converse", {}));
+      tell("ext:stderr", JSON.stringify({ id: worker.id, line: "no more" }));
+      tell("ext:exit", JSON.stringify({ id: worker.id, code: 1 }));
+      now((await workerOf(files)).id);
+      now((await workerOf(uv)).id);
+      for (const p of [uv, files]) await stopWorker(p.id);
+      step("the computer kept awake for a long question, and let go");
+      const { awake } = await import("../../lib/plugins/awake");
+      const real = setTimeout;
+      vi.stubGlobal("setTimeout", (f: () => void, ms: number) => real(f, ms >= 1000 ? 1 : ms));
+      const watch = awake.watch();
+      watch.sent(1);
+      await pause(20);
+      watch.settled(1);
+      await pause(20);
+      vi.stubGlobal("setTimeout", real);
+      step("an environment taken away");
+      await env.removePyEnv(uv.profile);
     },
   },
 };

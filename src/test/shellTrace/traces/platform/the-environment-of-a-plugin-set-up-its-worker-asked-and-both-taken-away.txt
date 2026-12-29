@@ -1,0 +1,4 @@
+net_grant {"purpose":"python-env:plugin-sketchkit"}
+net_grant {"purpose":"python-env:plugin-lumen"}
+net_grant {"purpose":"python-env:plugin-tightbind"}
+net_grant {"purpose":"python-env:plugin-ncigrid"}

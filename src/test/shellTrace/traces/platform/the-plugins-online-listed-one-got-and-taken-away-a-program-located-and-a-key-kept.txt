@@ -1,0 +1,3 @@
+net_grant {"purpose":"plugin-catalogue"}
+write_app_file {"bytes":66,"text":"{\n  \"format\": 1,\n  \"plugins\": {\n    \"usedBeforeAsked\": true\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
+write_app_file {"bytes":130,"text":"{\n  \"format\": 1,\n  \"plugins\": {\n    \"programs\": {\n      \"quanta:quanta\": \"/other/quanta\"\n    },\n    \"usedBeforeAsked\": true\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
