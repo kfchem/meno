@@ -62,7 +62,7 @@ describe("the number of an R atom behind a label", () => {
   });
 
   it("is never the charge's figure: the minus of an N with R(22) is one, in its circle", () => {
-    expect(drawn("NR22-", group("N", [22])).item.runs!.at(-1)).toMatchObject({ text: "\u2212", mark: "charge" });
+    expect(drawn("NR22-", group("N", [22])).item.runs!.slice(-1)[0]).toMatchObject({ text: "\u2212", mark: "charge" });
   });
 
   it("is lowered, as any count, with no such R atom behind the label", () => {
@@ -82,9 +82,9 @@ describe("the number of an R atom behind a label", () => {
   it("is the label's own, a small raised figure where the lone R atom has its", () => {
     const t = drawn("NR2", group("N", [2])).item;
     const alone = buildTextLabels([{ id: 1, x: 0, y: 0, el: "R#", rgroups: [2] }] as Atom[], OPTIONS, []).find((l) => l.atom === 0)!;
-    expect(t.runs!.at(-1)).toEqual(alone.runs!.at(-1));
+    expect(t.runs!.slice(-1)[0]).toEqual(alone.runs!.slice(-1)[0]);
     const set = labelSetOf(OPTIONS);
-    const [two, own] = [t, alone].map((l) => placeLabel(l, OPTIONS.fontPx, set).at(-1)!);
+    const [two, own] = [t, alone].map((l) => placeLabel(l, OPTIONS.fontPx, set).slice(-1)[0]!);
     expect(two.y).toBeCloseTo(own.y, 12);
     expect(two.size).toBe(own.size);
     // (as wide as with the figure low)
