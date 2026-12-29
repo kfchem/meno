@@ -31,8 +31,8 @@ import { onceEscapeHeard } from "../../ui/features/Workspace/columnEscape";
 import { beganOnPage, ownTouches } from "../../ui/features/Workspace/components/pageTouches";
 import { pressHeld } from "../../ui/features/Workspace/components/pressHeld";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
-import { PARTS, partsHere, type PagePart, type PageParts, type PageUse } from "../../ui/features/Workspace/pageParts";
-import { STILL_KEPT } from "../../ui/features/Workspace/utils/pageRenderer";
+import { PARTS, partsHere, type PageGround, type PagePart, type PageParts, type PageUse } from "../../ui/features/Workspace/pageParts";
+import { pagesSeenThrough, STILL_KEPT } from "../../ui/features/Workspace/utils/pageRenderer";
 import { drawnOf, exportedDrawn, structureFileText } from "../../ui/features/Workspace/fileActions";
 import { connectStoreToDocument, storeOf } from "../../ui/features/Workspace/store";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
@@ -46,6 +46,7 @@ import { panelOpen } from "../../ui/features/Workspace/usePanelEscape";
 import { PAGE_ITSELF, pageHasKeys } from "../../ui/features/Workspace/utils/spaceTwice";
 import { turnedByItself } from "../../ui/features/Workspace/utils/turnedByItself";
 import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
+import { COLORS } from "../../ui/theme/colors";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { pictureOf } from "./picture";
 
@@ -85,6 +86,8 @@ export type Editor = {
   /** Whether it was last shown to be looked at: what it was given is held as it is. */
   kept(): boolean;
   picture(zoom: number): ReturnType<typeof pictureOf> | null;
+  /** What the page and the pictures given lie on from now: the white eased in, or off. */
+  ground(to: PageGround): void;
   /** One step back (-1) or forward (1). */
   step(n: 1 | -1): void;
   clear(): void;
@@ -111,6 +114,7 @@ const PASTE_TOLD_WITHIN = 300;
 /** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage, and there are no files. */
 function ready(): Promise<unknown> {
   if (!begun) {
+    pagesSeenThrough();
     setPlatform({ ...browserPage(), clipboard: clip, storage: null, files: null });
     for (const [style, file] of [
       ["normal", new URL("../../assets/fonts/IBMPlexSans-Medium.woff2", import.meta.url)],
@@ -240,7 +244,7 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
 }
 
 /** `given` opened in `place`, an element in a root of its own, in the style named, with the parts `written` by its author; `changed` is told of each step made, taken back or done again, with how many structures there are. */
-export async function editorIn(place: HTMLElement, given: Given, preset: string, written: string | null, changed: (structures: number) => void): Promise<Editor> {
+export async function editorIn(place: HTMLElement, given: Given, preset: string, written: string | null, ground: PageGround, changed: (structures: number) => void): Promise<Editor> {
   await ready();
   const parts = partsNamed(written);
   const root = place.getRootNode() as ShadowRoot;
@@ -257,7 +261,11 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   doc.reset(doc.getState());
 
   const inner = place.appendChild(document.createElement("div"));
-  inner.style.cssText = "position:absolute;inset:0;overflow:hidden";
+  inner.style.cssText = `position:absolute;inset:0;overflow:hidden;transition:background-color ${DURATION.move}s cubic-bezier(${EASE.join()})`;
+  // (what the page is laid on once it has no paper of its own; one that had none keeps none, on white as on nothing)
+  const lies = (on: PageGround) => (inner.style.backgroundColor = on === "white" ? COLORS.background : "transparent");
+  lies(ground);
+  let paper = ground === "white";
   const layer = place.appendChild(layerIn(root));
   const page = new Page(layer);
   const host = elementHost(place, inner);
@@ -322,7 +330,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   const react = createRoot(inner);
   const style2d = () => styleOf(doc.getState().style);
   const picture = (zoom: number) => {
-    const made = pictureOf(now(), style2d(), zoom);
+    const made = pictureOf(now(), style2d(), zoom, ground);
     return partPictured(made.svg) && made;
   };
   const turned = turnedByItself(root.host as HTMLElement, "turning", store);
@@ -330,20 +338,31 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   /** One waiting for its page to be whole, told: it is, or is put by before it came. */
   let waited = () => {};
   const wholeDrawn = () => whole();
-  const draw = (on: boolean, seenBeside = false) =>
+  let drawnNow: [on: boolean, seenBeside: boolean] | null = null;
+  const draw = (on: boolean, seenBeside = false) => {
+    drawnNow = [on, seenBeside];
     react.render(
       <PageContext.Provider value={page}>
         <HostGiven value={host}>
-          <Workspace tabId="structure" document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} seenBeside={seenBeside} />
+          <Workspace tabId="structure" document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} seenBeside={seenBeside} ground={paper ? "white" : "transparent"} />
         </HostGiven>
       </PageContext.Provider>,
     );
+  };
   return {
     text,
     more,
     empty: () => structureCount(now()) === 0 && !more(),
     kept,
     picture,
+    ground(to) {
+      ground = to;
+      if (paper && to === "transparent") {
+        paper = false;
+        if (drawnNow) draw(...drawnNow);
+      }
+      lies(to);
+    },
     step: (n) => void takeSteps(doc, n),
     clear() {
       if (kept()) return;
