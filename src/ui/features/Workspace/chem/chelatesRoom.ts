@@ -10,6 +10,7 @@
  */
 import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
 import { CHELATE_OPENED, layout2D, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
+import { segmentsCross } from "../../../../lib/layout/geometry";
 import { isMetal } from "../../../../lib/layout/perceive";
 import * as ownMath from "../../../../lib/ownMath";
 import { onto, reached } from "./shapesLaid";
@@ -25,6 +26,9 @@ const MEET = 0.75;
 const NAMES_MEET = 1.5;
 /** How far from 60 degrees apart, in radians, six donors may stand and still be on three lines. */
 const EVEN = (10 * Math.PI) / 180;
+/** How far from its metal's bond a donor's group beside that bond is turned where ligands lie on each other, and how far from each other its groups and its ring stay at least. */
+const BESIDE_METAL = (2 * Math.PI) / 3;
+const LEAST_BETWEEN = Math.PI / 3;
 
 /** `laid`, each ligand holding two donors of a six-bond metal on three lines, in a ring of five or six with it, given its room. */
 export function chelatesRoom(input: LayoutInput, laid: Layout2D): Layout2D {
@@ -39,26 +43,108 @@ export function chelatesRoom(input: LayoutInput, laid: Layout2D): Layout2D {
     const way = (v: number) => ownMath.atan2(laid.y[v] - laid.y[m], laid.x[v] - laid.x[m]);
     const ways = round.map(way).sort((p, q) => p - q);
     if (!ways.every((t, i) => Math.abs((i + 1 < 6 ? ways[i + 1] : ways[0] + 2 * Math.PI) - t - Math.PI / 3) <= EVEN)) return;
-    const pairs = round.flatMap((p) => {
-      const unit = reached(near, p, new Set([m]));
-      const others = round.filter((d) => d !== p && unit.has(d));
-      return others.length !== 1 || others[0] < p ? [] : [[p, others[0]]];
-    });
-    if (!pairs.length) return;
     const given = out;
-    const drawn = new Map<number, Layout2D>();
-    const openedTo = (rings: number) => pairs.reduce((l, [p, q]) => opened(input, near, l, m, p, q, rings, drawn) ?? l, given);
-    const ligands = pairs.map(([p]) => reached(near, p, new Set([m])));
-    const names = new Set(ligands.flatMap((l) => [...l].filter((a) => near[a].length === 1 && (abbreviationStructure(input.atoms[a].el)?.atoms.length ?? 0) > 1)));
-    out = openedTo(RINGS_OPENED);
-    if (!onEachOther(out, ligands, names)) return;
-    // (a group that reaches onto the next ligand - a tert-butyl at position 5 of a bipyridine, the CF3 of two ppy: the bonds longer yet, the first length that parts them; where none does, as they were)
-    for (const rings of RINGS_WIDER) {
-      const wider = openedTo(rings);
-      if (!onEachOther(wider, ligands, names)) return void (out = wider);
-    }
+    out = pairsOpened(input, near, given, m, round);
+    // (what still lies on itself then: from the drawing as it was, every chelate opened)
+    const whole = [...reached(near, m, new Set())].filter((a) => a !== m);
+    const left = lyingOn(input, near, out, whole);
+    const wider = left ? squeezedOpened(input, near, given, m, round) : null;
+    if (wider && lyingOn(input, near, wider, whole) < left) out = wider;
   });
   return out;
+}
+
+/** `given` with each ligand of `m` that holds two of its donors `round`, in a ring of five or six with it, given its room. */
+function pairsOpened(input: LayoutInput, near: readonly (readonly number[])[], given: Layout2D, m: number, round: readonly number[]): Layout2D {
+  const pairs = round.flatMap((p) => {
+    const unit = reached(near, p, new Set([m]));
+    const others = round.filter((d) => d !== p && unit.has(d));
+    return others.length !== 1 || others[0] < p ? [] : [[p, others[0]]];
+  });
+  if (!pairs.length) return given;
+  const drawn = new Map<number, Layout2D>();
+  const openedTo = (rings: number) => pairs.reduce((l, [p, q]) => opened(input, near, l, m, p, q, rings, drawn) ?? l, given);
+  const ligands = pairs.map(([p]) => reached(near, p, new Set([m])));
+  const names = new Set(ligands.flatMap((l) => [...l].filter((a) => near[a].length === 1 && (abbreviationStructure(input.atoms[a].el)?.atoms.length ?? 0) > 1)));
+  const out = openedTo(RINGS_OPENED);
+  if (!onEachOther(out, ligands, names)) return out;
+  // (a group that reaches onto the next ligand - a tert-butyl at position 5 of a bipyridine, the CF3 of two ppy: the bonds longer yet, the first length that parts them; where none does, as they were)
+  for (const rings of RINGS_WIDER) {
+    const wider = openedTo(rings);
+    if (!onEachOther(wider, ligands, names)) return wider;
+  }
+  return out;
+}
+
+/**
+ * `laid` with every chelate of `m` opened - of four or seven atoms too (a dppm's, a dppb's), and each of the two that a ligand of three
+ * donors in a row closes (triphos's) - for a drawing that lies on itself without; null where it has none to open,
+ * or its donors close on each other. A donor with two groups has the one beside the metal's bond up to 120 degrees from that bond, as far as leaves
+ * 60 between the rest, the other halfway from it to the ring: turned outward from the next ligand. The middle donor of three has its one group straight out.
+ */
+function squeezedOpened(input: LayoutInput, near: readonly (readonly number[])[], laid: Layout2D, m: number, round: readonly number[]): Layout2D | null {
+  const drawn = new Map<number, Layout2D>();
+  const rings = round.flatMap((p) => round.flatMap((q) => (q > p && reached(near, p, new Set([m, ...round.filter((d) => d !== p && d !== q)])).has(q) ? [[p, q] as const] : [])));
+  // (three donors that close on each other - a triazacyclononane's - stand on no three spokes side by side)
+  const closes = (d: number) => rings.filter((r) => r.includes(d)).length;
+  if (!rings.length || round.some((d) => closes(d) > 2) || (rings.length > 2 && round.every((d) => closes(d) !== 1))) return null;
+  let out = laid;
+  for (const [p, q] of rings) out = opened(input, near, out, m, p, q, RINGS_OPENED, drawn, true) ?? out;
+  return groupsOutward(near, out, m, round, rings);
+}
+
+/** How many pairs of `atoms`, not bound to each other, lie on each other - nearer than `MEET` where both are written, than half a bond else - and how many bonds of them cross. */
+function lyingOn(input: LayoutInput, near: readonly (readonly number[])[], laid: Layout2D, atoms: readonly number[]): number {
+  const at = (a: number): Pt => ({ x: laid.x[a], y: laid.y[a] });
+  let n = 0;
+  atoms.forEach((a, i) => {
+    for (const b of atoms.slice(i + 1)) if (!near[a].includes(b) && ownMath.hypot(laid.x[a] - laid.x[b], laid.y[a] - laid.y[b]) < (input.atoms[a].el !== "C" && input.atoms[b].el !== "C" ? MEET : 0.5)) n++;
+  });
+  const bonds = atoms.flatMap((a) => near[a].flatMap((b) => (b > a || !atoms.includes(b) ? [[a, b] as const] : [])));
+  bonds.forEach(([a, b], i) => {
+    for (const [c, d] of bonds.slice(i + 1)) if (a !== c && a !== d && b !== c && b !== d && segmentsCross(at(a), at(b), at(c), at(d))) n++;
+  });
+  return n;
+}
+
+/** `laid` with the groups each donor of the chelates `rings` of `m` carries out of them turned as `squeezedOpened` says. */
+function groupsOutward(near: readonly (readonly number[])[], laid: Layout2D, m: number, round: readonly number[], rings: readonly (readonly [number, number])[]): Layout2D {
+  const x = [...laid.x];
+  const y = [...laid.y];
+  let hydrogens = laid.hydrogens;
+  const way = (a: number, d: number) => ownMath.atan2(y[a] - y[d], x[a] - x[d]);
+  for (const d of new Set(rings.flat())) {
+    const others = new Set([m, ...round.filter((v) => v !== d)]);
+    const inRing = near[d].filter((v) => v !== m && [...others].some((o) => o !== m && reached(near, v, new Set([m, d])).has(o)));
+    const groups = near[d].filter((v) => v !== m && !inRing.includes(v));
+    const turned = new Map<number, number>();
+    if (inRing.length === 2 && groups.length === 1) turned.set(groups[0], way(m, d) + Math.PI);
+    else if (inRing.length === 1 && groups.length === 2) {
+      // (round from the metal's bond on the side away from the ring: `room` to the ring's own bond)
+      const t = ownMath.atan2(ownMath.sin(way(inRing[0], d) - way(m, d)), ownMath.cos(way(inRing[0], d) - way(m, d)));
+      const sign = t > 0 ? -1 : 1;
+      const room = 2 * Math.PI - Math.abs(t);
+      const beside = Math.max(room / 3, Math.min(BESIDE_METAL, room - 2 * LEAST_BETWEEN));
+      const from = (v: number) => {
+        const a = sign * (way(v, d) - way(m, d));
+        return ownMath.atan2(ownMath.sin(a - Math.PI), ownMath.cos(a - Math.PI));
+      };
+      const [one, two] = [...groups].sort((p, q) => from(p) - from(q));
+      turned.set(one, way(m, d) + sign * beside);
+      turned.set(two, way(m, d) + (sign * (beside + room)) / 2);
+    }
+    for (const [v, to] of turned) {
+      const by = to - way(v, d);
+      const [c, s, o] = [ownMath.cos(by), ownMath.sin(by), { x: x[d], y: y[d] }];
+      // (a bond drawn out to give its group room there is one long again)
+      const back = Math.max(0, ownMath.hypot(x[v] - o.x, y[v] - o.y) - 1);
+      const move = (p: Pt): Pt => ({ x: o.x + (p.x - o.x) * c - (p.y - o.y) * s - back * ownMath.cos(to), y: o.y + (p.x - o.x) * s + (p.y - o.y) * c - back * ownMath.sin(to) });
+      const own = reached(near, v, new Set([d]));
+      for (const a of own) ({ x: x[a], y: y[a] } = move({ x: x[a], y: y[a] }));
+      hydrogens = hydrogens.map((h) => (own.has(h.on) ? { ...h, at: move(h.at) } : h));
+    }
+  }
+  return { ...laid, x, y, hydrogens };
 }
 
 /** Whether an atom of one of the `ligands` lies on one of another, or a bond of the one across a bond of the other: two atoms nearer than `MEET`, two of the `names` than `NAMES_MEET`. */
@@ -107,9 +193,11 @@ function asAlone(input: LayoutInput, near: readonly (readonly number[])[], laid:
 }
 
 /** `given` with the donors `p` and `q` of `m` out along their spokes - to `rings` bonds where they lie in rings of their own - and the ring between them closed again, or null where it is as wide already, or is a ring of another size. */
-function opened(input: LayoutInput, near: readonly (readonly number[])[], given: Layout2D, m: number, p: number, q: number, rings: number, drawn: Map<number, Layout2D>): Layout2D | null {
+function opened(input: LayoutInput, near: readonly (readonly number[])[], given: Layout2D, m: number, p: number, q: number, rings: number, drawn: Map<number, Layout2D>, anySize = false): Layout2D | null {
   const ring = wayRound(near, m, p, q);
-  if (ring.length !== 4 && ring.length !== 5) return null;
+  if (ring.length < (anySize ? 3 : 4) || ring.length > (anySize ? 6 : 5)) return null;
+  // (a ligand's third donor is no part of what these two carry)
+  const third = anySize ? near[m].filter((d) => d !== p && d !== q) : [];
   // (the runs of the ring's atoms that a ring of the ligand's own holds together: each moves as one)
   const runs: number[][] = [[p]];
   for (let k = 1; k < ring.length; k++) {
@@ -140,12 +228,14 @@ function opened(input: LayoutInput, near: readonly (readonly number[])[], given:
   // (a bond that no ring of the ligand's own holds is one long, as the layout has every bond: it was stretched where the ring was squeezed)
   const long = (k: number) => (runs.some((r) => r.includes(ring[k]) && r.includes(ring[k + 1])) ? apart(ring[k], ring[k + 1]) : 1);
   const first = (long(0) + long(ring.length - 2)) / 2;
-  const next = ring.length === 4 ? long(1) : (long(1) + long(2)) / 2;
-  const aside = ring.length === 4 ? next / 2 : next * ownMath.sin(Math.PI / 3);
+  const next = ring.length === 3 ? 0 : ring.length === 4 ? long(1) : (long(1) + long(ring.length - 3)) / 2;
+  // (of four, the two in the middle as a regular hexagon's side, the two beside them at its next corners)
+  const aside = ring.length === 6 ? long(2) / 2 + next / 2 : ring.length === 5 ? next * ownMath.sin(Math.PI / 3) : next / 2;
   if (Math.abs(half - aside) >= first) return null;
   const up = Math.sqrt(first * first - (half - aside) * (half - aside));
   const to = new Map([[p, P], [q, Q], [ring[1], at(-aside, up)], [ring[ring.length - 2], at(aside, up)]]);
   if (ring.length === 5) to.set(ring[2], at(0, up + next / 2));
+  if (ring.length === 6) for (const [k, s] of [[2, -1], [3, 1]]) to.set(ring[k], at((s * long(2)) / 2, up + next * ownMath.sin(Math.PI / 3)));
 
   const x = [...laid.x];
   const y = [...laid.y];
@@ -160,7 +250,9 @@ function opened(input: LayoutInput, near: readonly (readonly number[])[], given:
     return side(laid) !== side(given);
   };
   for (const run of runs) {
-    const own = reached(near, run[0], new Set([m, ...ring.filter((v) => !run.includes(v))]));
+    const own = reached(near, run[0], new Set([m, ...third, ...ring.filter((v) => !run.includes(v))]));
+    // (the other ring of a donor of two is set by its own turn, not carried round with this one)
+    for (const v of near[run[0]]) if (own.has(v) && !run.includes(v) && third.some((t) => reached(near, v, new Set([m, run[0]])).has(t))) for (const a of reached(near, v, new Set([m, run[0], ...third]))) own.delete(a);
     const [u, v] = [run[0], run[run.length - 1]];
     const k = ring.indexOf(u);
     // (an atom alone, turned with the corner the ring makes at it; more, as the line from the first to the last goes)
