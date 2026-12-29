@@ -70,7 +70,7 @@ Not read: an SD file's data items - the `> <name>` fields after each
 record's M  END, among them the energy Meno writes for each frame of a
 molecule in 3D saved with all its frames (`readSDfile`) - but a record
 in 3D's `Charge` and `Multiplicity`, which Meno writes and reads back
-(docs/FILE-IO.md, lib/io/structures `speciesItems`); V3000 3D blocks
+(docs/FILE-IO.md, lib/io/ctRecords `speciesItems`); V3000 3D blocks
 and templates (SCSR), RDfiles and XDfiles.
 
 A connection table that ends before the atoms and bonds its counts line
@@ -95,7 +95,7 @@ gives that atom's mass itself, which is read for any element
 Of an SD file's several records, one refused so is left out, and the
 others are opened; a notice names each left out, by its number and why,
 as a trajectory's frames left out are said (the maintainer, 2026-10-14:
-`recordsLeftOut`, `lib/io/structures.ts`). A file whose only record is
+`recordsLeftOut`, `lib/io/ctRecords.ts`). A file whose only record is
 refused, or none of whose records reads, is refused, naming the first.
 
 An Sgroup that names an atom or a bond its table has not - in V2000's
@@ -156,6 +156,7 @@ leaves it its drawing's.
 | What | How | Why |
 |---|---|---|
 | An Rgroup (R# with M  RGP / RGROUPS) | R with its number superscript: R¹, R¹,². Typed as R1. | GR-9.1: a superscript number; a subscript is not acceptable, being read as a count. |
+| An Rgroup in a label that holds more: R2N, an abbreviation whose atoms are an N and the Rgroup 2 | Its number superscript there too: R²N; a count beside it subscript, (R¹O)₂CH, R¹₂N. Told by the atoms behind the label (`abbrev`, `lib/chem/rNumbers.ts`), and only where the label's words name each numbered Rgroup behind it as often as it is there: R2N over an N with R¹ and R² is two R's, R₂N, as is R2N with nothing behind it. Turned round at a left end as a label Meno reads is, R² one unit (NR² is R²N), where it begins with the one atom it is bonded by. | GR-9.1: lowered, the number is a count, and R₂N another compound. |
 | An atom list (L with M  ALS, or V3000's [..]) | The list in brackets, [N,O]; NOT [N,O] for a NOT list. | GR-9.1: a list in a label is enclosed in brackets. |
 | An alias (A line) | The atom is drawn as - and taken to be - its alias, its letters' case as written: CO is carbon monoxide, Co cobalt, HO a hydroxy. One in small letters only is read as an element's symbol where it is one (co is Co), as a label typed so is. | |
 | A contracted abbreviation (SUP not expanded, or the old G line) | One atom, labelled, where the group's first attachment is, holding the atoms and bonds it stands for (`abbrev`); its bonds out leave from it, each by the atom of the group the file's own bond is at - not by the order the group lists its bonds or its attachment points in. A group bonded twice to one atom is drawn out, and so is a metal's ring whose bond to the metal names a ring atom that is bonded out itself. *Expand abbreviation*, in its menu, draws them out, turned with its bond (docs/EDITOR-2D.md, *A group held under its label*). | |

@@ -4,21 +4,26 @@
  * attributes and keeps a picture written into it beforehand; what draws one (./picture), what reads a file (./reader) and what lays
  * one out (./layout) are fetched when something given needs them. Nothing here touches a page as the module loads, so that it may be imported where there is none.
  */
+import { clipboardIntent } from "../../lib/doc/shortcuts";
 import { COLORS } from "../../ui/theme/colors";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { facesInPlace } from "./faces";
 import type { DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
-import type { Editor } from "./editor";
+import type * as Edits from "./editor";
 import type { Pictured } from "./picture";
 
 /** What the element is called in a page. A working name, held here alone. */
-export const STRUCTURE_ELEMENT = "meno-structure";
+export const WORKSPACE_ELEMENT = "meno-workspace";
 
 /** What an `error` event tells: what kind of fault, and the sentence the element's mark shows. */
-export type StructureFault = { code: "structure" | "file" | "part"; said: string };
+export type WorkspaceFault = { code: "structure" | "file" | "part"; said: string };
 
-export interface StructureElement extends HTMLElement {
+/**
+ * With a `name` it is a field of the form around it: the form is sent the structure as SMILES, or as a molfile where `form-value` says so, puts
+ * it back to what the attributes give when it is reset, and `disabled`, its own or a fieldset's, leaves it to be looked at alone.
+ */
+export interface WorkspaceElement extends HTMLElement {
   /** The structure as text, told by what it holds: a SMILES, a molfile, an RXN file. Set, it is shown in place of what the attributes give, until one of them changes. */
   value: string;
   /** The `edit` attribute: "on", the visitor may change the drawing, on the app's own page, from when they reach into it. Anything else is "off", looking only. */
@@ -31,6 +36,11 @@ export interface StructureElement extends HTMLElement {
   redo(): void;
   clear(): void;
   cleanUp(): Promise<void>;
+  /**
+   * The drawing copied, whole, as the Copy key copies it while it is only looked at; while a visitor works in it, what that key would copy
+   * there. Whether the browser's clipboard has it: a browser may let a page write there only from a person's press. Never refused.
+   */
+  copy(): Promise<boolean>;
   /** Whether no structure is shown. */
   readonly empty: boolean;
   /** Settled once what was given last is shown, its typeface in place, or its fault is said. Never refused. */
@@ -46,7 +56,7 @@ export interface StructureElement extends HTMLElement {
 type Shown = { svg: string; drawn?: Drawn; named?: string };
 
 /** The attributes that change what is drawn. */
-const DRAWN_BY = ["smiles", "src", "zoom", "ink", "drawing-style"];
+const DRAWN_BY = ["smiles", "src", "zoom", "drawing-style"];
 
 /** The kinds of text and picture it gives. */
 const GIVEN_AS: readonly string[] = ["svg", "smiles", "molfile", "sdf", "rxn"];
@@ -69,15 +79,14 @@ const LOOK = `
   outline: 1px solid transparent; outline-offset: 1px; transition: outline-color ${DURATION.base}s ${easing}; }
 :host(:focus), :host(:focus-within) { outline-color: var(--meno-highlight); }
 :host([hidden]) { display: none; }
-.frame { position: relative; width: 100%; height: 100%; }
+.frame, .given { position: relative; width: 100%; height: 100%; display: grid; grid: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .frame > svg, ::slotted(svg) { display: block; max-width: 100%; max-height: 100%; }
-.given { width: 100%; height: 100%; }
 :host([edit="on"]) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
-:host([edit="on"]) .frame { display: grid; place-items: center; min-width: inherit; min-height: inherit; }
+:host([edit="on"]) .frame { min-width: inherit; min-height: inherit; }
 .page { position: absolute; inset: 0; outline: none; opacity: 0; visibility: hidden; transition: opacity ${DURATION.move}s ${easing}, visibility ${DURATION.move}s; }
 .page.shown { opacity: 1; visibility: visible; transition: opacity ${DURATION.move}s ${easing}; }
 .frame > svg:not([width]) { width: 100%; height: 100%; }
-.frame > .waiting, .frame > .leaving { position: absolute; inset: 0 auto auto 0; }
+.frame > .waiting, .frame > .leaving { position: absolute; inset: 0; margin: auto; }
 .frame > .waiting { visibility: hidden; }
 .mark { position: absolute; top: 0; right: 0; width: 16px; height: 16px; border-radius: 8px; background: var(--meno-attention); color: var(--meno-paper);
   font: 600 12px/16px "IBM Plex Sans", "IBM Plex Sans JP", sans-serif; text-align: center; cursor: default; z-index: 1; }
@@ -147,11 +156,14 @@ export async function shownFrom(text: string, options: Parameters<typeof import(
 /** The element whose page is drawn now: the app's pages share one renderer, which is with one of them at a time; the others show their pictures. */
 let drawing: (HTMLElement & { rest(): Promise<void> }) | null = null;
 const goesTo = (one: NonNullable<typeof drawing>) => void (drawing = one);
+/** What edits, once it is fetched: it copies too, by modules it has already. */
+let editing: typeof Edits | null = null;
 
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
-  return class extends HTMLElement implements StructureElement {
-    static observedAttributes = [...DRAWN_BY, "label", "edit"];
+  return class extends HTMLElement implements WorkspaceElement {
+    static observedAttributes = [...DRAWN_BY, "label", "edit", "name", "form-value"];
+    static formAssociated = true;
 
     #frame = document.createElement("div");
     /** What is written inside the element in its page, shown until something is drawn. */
@@ -170,10 +182,16 @@ function made(): CustomElementConstructor {
     #settled: Promise<void> = Promise.resolve();
     /** Where the app's page is mounted, over the picture; and it, once it is there, or on its way. */
     #page = document.createElement("div");
-    #editor: Editor | null = null;
+    #editor: Edits.Editor | null = null;
     #coming: Promise<void> | null = null;
     /** Whether the page is to have the keys as soon as it is there: pressed, or Enter, on the picture. */
     #keys = false;
+    /** Whether what it holds was changed since it was given. */
+    #changed = false;
+    #disabled = false;
+    /** What its form had of it as the attributes give it, and how often the form was told. */
+    #first: string | null = null;
+    #tellings = 0;
 
     constructor() {
       super();
@@ -197,7 +215,12 @@ function made(): CustomElementConstructor {
       this.addEventListener("focusout", () => (this.#keys = false));
       this.addEventListener("click", () => void this.#reach(true));
       this.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" || this.shadowRoot!.activeElement || this.edit !== "on") return;
+        // (only looked at: the whole of it, but where words of the page's are selected, which are the page's to copy)
+        if (clipboardIntent(e) === "copy" && drawing !== this && this.#now && getSelection()?.isCollapsed !== false) {
+          e.preventDefault();
+          return void this.copy();
+        }
+        if (e.key !== "Enter" || this.shadowRoot!.activeElement || !this.#may()) return;
         e.preventDefault();
         void this.#reach(true);
       });
@@ -225,8 +248,45 @@ function made(): CustomElementConstructor {
       if (before === now) return;
       if (name === "label") return this.#named();
       if (name === "edit") return this.#switched();
+      if (name === "name" || name === "form-value") return void (this.#beganWith && this.#settled.then(() => this.#field()));
       if (name === "smiles" || name === "src") this.#set = null;
       if (this.#beganWith) this.#ask();
+    }
+
+    formDisabledCallback(disabled: boolean): void {
+      this.#disabled = disabled;
+      void this.rest();
+    }
+
+    formResetCallback(): void {
+      if (!this.#changed && this.#set === null) return;
+      this.#set = null;
+      this.#inside.setFormValue(this.#first, null);
+      this.#ask();
+    }
+
+    /** (a page gone back to, or opened again: `state` is what #field kept beside the value) */
+    formStateRestoreCallback(state: unknown): void {
+      if (typeof state === "string") this.value = state;
+    }
+
+    /** Its form told what it is sent: the structure held, "" where there is none, and nothing where it has none of that kind or what was given is not shown. */
+    async #field(): Promise<void> {
+      if (!this.getAttribute("name")) return;
+      const telling = ++this.#tellings;
+      const kind = this.getAttribute("form-value") === "molfile" ? "molfile" : "smiles";
+      const none = this.#frame.classList.contains("faulted") ? null : "";
+      const text = this.empty ? none : this.#editor ? this.#atOnce(kind) : await this.#text(kind).catch(() => null);
+      if (telling !== this.#tellings) return;
+      // (as it lies, for a browser that fills the form in again; of what the attributes give, nothing)
+      this.#inside.setFormValue(text, !this.#changed ? this.#set : this.empty ? "" : (this.#atOnce("rxn") ?? this.#atOnce("molfile")));
+      if (!this.#changed && this.#set === null) this.#first = text;
+    }
+
+    /** Changed: its form is told at once. */
+    #edited(): void {
+      this.#changed = true;
+      void this.#field();
     }
 
     get value(): string {
@@ -247,7 +307,7 @@ function made(): CustomElementConstructor {
     }
 
     get empty(): boolean {
-      return this.#now === null;
+      return this.#editor ? this.#editor.empty() : this.#now === null;
     }
 
     get smiles(): string | null {
@@ -268,23 +328,44 @@ function made(): CustomElementConstructor {
 
     undo(): void {
       this.#editor?.step(-1);
+      if (this.#editor) this.#edited();
     }
 
     redo(): void {
       this.#editor?.step(1);
+      if (this.#editor) this.#edited();
     }
 
     clear(): void {
       this.#editor?.clear();
+      if (this.#editor) this.#edited();
     }
 
     async cleanUp(): Promise<void> {
       await this.#editor?.cleanUp();
+      if (this.#editor) this.#edited();
+    }
+
+    async copy(): Promise<boolean> {
+      try {
+        if (drawing === this) return await this.#editor!.copy();
+        await this.ready;
+        if (!this.#now) return false;
+        const drawn = this.#now.drawn ?? (await this.#drawnBeside());
+        return await (editing ?? (await import("./copying"))).copied(drawn, this.getAttribute("drawing-style") ?? "meno");
+      } catch (e) {
+        console.warn("The structure is not copied.", e);
+        return false;
+      }
     }
 
     focus(options?: FocusOptions): void {
       super.focus(options);
       void this.#reach(true);
+    }
+
+    #may(): boolean {
+      return !this.#disabled && this.edit === "on";
     }
 
     /** `edit` changed: told, and the page put by, its document kept for the next time. */
@@ -300,13 +381,13 @@ function made(): CustomElementConstructor {
 
     /** The visitor has reached into it: the app's page fetched where it was not yet, and drawn over the picture. */
     async #reach(keys = false): Promise<void> {
-      if (this.edit !== "on") return;
+      if (!this.#may()) return;
       if (keys) this.#keys = true;
       if (drawing === this) return this.#keyed();
       const { width, height } = this.getBoundingClientRect();
       if (width < ROOM.width || height < ROOM.height) return;
       await (this.#coming ??= this.#opened().finally(() => (this.#coming = null)));
-      if (!this.#editor || !this.isConnected || this.edit !== "on" || drawing === this) return;
+      if (!this.#editor || !this.isConnected || !this.#may() || drawing === this) return;
       // (another being worked in keeps its page, till this one is pressed)
       if (!this.#keys && drawing?.shadowRoot!.activeElement) return;
       void drawing?.rest();
@@ -330,17 +411,26 @@ function made(): CustomElementConstructor {
     async #opened(): Promise<void> {
       await this.ready;
       if (this.#editor || this.#mark.hidden === false) return;
+      const { signal } = this.#turn;
       try {
-        const { editorIn } = await import("./editor");
+        editing = await import("./editor");
         const drawn = this.#now ? (this.#now.drawn ?? (await this.#drawnBeside())) : null;
-        this.#editor = await editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", (structures) => {
+        const editor = await editing.editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", (structures) => {
           // (changed by the site while its picture is shown: the picture anew)
           if (drawing !== this) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
+          this.#edited();
           this.dispatchEvent(new CustomEvent("change", { detail: { empty: structures === 0, structures }, bubbles: true, composed: true }));
         });
+        // (something else was given meanwhile: a page of that)
+        if (signal.aborted) {
+          editor.gone();
+          return await this.#opened();
+        }
+        this.#editor = editor;
       } catch {
+        if (signal.aborted) return await this.#opened();
         this.#say(EDITING_NOT_HAD, false);
-        this.dispatchEvent(new CustomEvent<StructureFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
+        this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
       }
     }
 
@@ -373,6 +463,10 @@ function made(): CustomElementConstructor {
     async get(kind: "svg" | DrawnTextKind): Promise<string | null> {
       if (!GIVEN_AS.includes(kind)) throw new Error(`There is no "${String(kind)}" to be had. There are: ${GIVEN_AS.join(", ")}.`);
       await this.ready;
+      return this.#text(kind);
+    }
+
+    async #text(kind: "svg" | DrawnTextKind): Promise<string | null> {
       if (this.#editor) return kind === "svg" ? (this.#editor.picture(1)?.svg ?? null) : this.#editor.text(kind);
       if (!this.#now || kind === "svg") return this.#now && this.#now.svg;
       const drawn = this.#now.drawn ?? (await this.#drawnBeside());
@@ -419,6 +513,7 @@ function made(): CustomElementConstructor {
     async #draw(signal: AbortSignal): Promise<void> {
       const first = !this.#beganWith;
       this.#beganWith = true;
+      this.#changed = false;
       // (something else is given: what was edited goes with its page)
       await this.#dropped();
       if (signal.aborted) return;
@@ -430,23 +525,26 @@ function made(): CustomElementConstructor {
           await facesInPlace(before);
           if (signal.aborted) return;
           this.#now = { svg: before.outerHTML };
-          return this.#shown([]);
+          return await this.#shown([]);
         }
         const given = await this.#asGiven(signal);
         if (signal.aborted) return;
-        if (!given) return await this.#put(null, null, signal);
+        if (!given) {
+          await this.#put(null, null, signal);
+          this.#say("", false);
+          return await this.#field();
+        }
         const zoom = this.getAttribute("zoom");
         const shown = await shownFrom(given.text, {
           style: this.getAttribute("drawing-style") ?? undefined,
           zoom: zoom === null || zoom === "fit" ? 1 : Number(zoom),
-          ink: this.getAttribute("ink") === "page" ? "page" : "paper",
           name: given.name,
           signal,
         });
         if (signal.aborted) return;
         if (shown.svg === null) return await this.#fault({ code: "structure", said: shown.why }, signal);
         await this.#put(shown, this.#pictureIn(shown.svg), signal);
-        if (!signal.aborted) this.#shown(shown.said);
+        if (!signal.aborted) await this.#shown(shown.said);
       } catch (e) {
         if (signal.aborted) return;
         await this.#fault({ code: e instanceof NotHad ? e.code : "structure", said: e instanceof Error ? e.message : String(e) }, signal);
@@ -512,19 +610,21 @@ function made(): CustomElementConstructor {
         frame.animate([from, to].map(({ width, height }) => ({ width: `${width}px`, height: `${height}px` })), timing);
     }
 
-    /** Told that what was given is shown, with what is to be said of it. */
-    #shown(said: readonly string[]): void {
+    /** Told that what was given is shown, with what is to be said of it: its form first. */
+    async #shown(said: readonly string[]): Promise<void> {
       this.#say(said.join(" "), false);
+      await this.#field();
       if (this.#saidReady) return;
       this.#saidReady = true;
       this.dispatchEvent(new CustomEvent("ready", { bubbles: true, composed: true }));
     }
 
     /** Nothing drawn, and why. */
-    async #fault(fault: StructureFault, signal: AbortSignal): Promise<void> {
+    async #fault(fault: WorkspaceFault, signal: AbortSignal): Promise<void> {
       await this.#put(null, null, signal);
       this.#say(fault.said, true);
-      this.dispatchEvent(new CustomEvent<StructureFault>("error", { detail: fault, bubbles: true, composed: true }));
+      void this.#field();
+      this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: fault, bubbles: true, composed: true }));
     }
 
     #say(said: string, faulted: boolean): void {
@@ -543,7 +643,7 @@ function made(): CustomElementConstructor {
 }
 
 /** Makes the element known to the page, where there is one and it is not known yet. */
-export function defineStructureElement(): void {
-  if (typeof customElements === "undefined" || customElements.get(STRUCTURE_ELEMENT)) return;
-  customElements.define(STRUCTURE_ELEMENT, made());
+export function defineWorkspaceElement(): void {
+  if (typeof customElements === "undefined" || customElements.get(WORKSPACE_ELEMENT)) return;
+  customElements.define(WORKSPACE_ELEMENT, made());
 }

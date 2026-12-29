@@ -1,7 +1,7 @@
 /**
  * A flat drawing laid out and written as a picture, wherever it is shown: the app's own (./drawingLayout, which hands in what lays
- * its molecules in 3D out) and a structure's in a page (src/web/structure). Nothing drawn in 3D is reached from here, nor from what
- * it calls (src/web/structure/reach.test.ts; docs/ARCHITECTURE.md, *Meno in a browser page*).
+ * its molecules in 3D out) and a structure's in a page (src/web/workspace). Nothing drawn in 3D is reached from here, nor from what
+ * it calls (src/web/workspace/reach.test.ts; docs/ARCHITECTURE.md, *Meno in a browser page*).
  */
 import { seenDrawing } from "./utils/stacks";
 import { linkOutlines, linkStrokes, pushMeasures, pushOutlines, pushStroke } from "../../../lib/chem/pushArrow";
@@ -309,8 +309,11 @@ const noSolids: SolidsLaid<never> = (model) => {
   return [];
 };
 
+/** A flat drawing laid out for its picture: of a stack of drawings, the record it shows. */
+export const flatLayout = (model: Drawn, aromatic: PictureState, style: DrawingStyle) => layoutWith(seenDrawing(model), aromatic, style, [], noSolids);
+
 /** A flat drawing as SVG, as ./drawingLayout `drawingSvg` writes it: of a stack of drawings, the record it shows. */
 export function flatSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false): string {
-  const { layout, opts } = layoutWith(seenDrawing(model), aromatic, style, [], noSolids);
+  const { layout, opts } = flatLayout(model, aromatic, style);
   return pictureSvg(layout, opts, letters);
 }

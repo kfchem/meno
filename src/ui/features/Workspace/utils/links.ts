@@ -3,6 +3,7 @@ import { pointAt, type PushEndAt, type PushMeasures, type PushShape } from "../.
 import { boxClear, laidOf, linkShape, writtenH, TIP_BARE_CLEAR, TIP_LABEL_CLEAR, type LinkEndAt, type LinkLaid, type LinkScene } from "../../../../lib/chem/relationArrow";
 import { linkArrows, linkHeads, type Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
+import { atomNear } from "../../../../lib/chem/relationEnds";
 import type { HydrogenSaid } from "../../../../lib/chem/hydrogenSaid";
 import type { Bond } from "../store/types";
 
@@ -137,15 +138,7 @@ export function linkTargetAt(
   fontSize: number,
   bondLength: number,
 ): Ref | null {
-  let id = hovered.atomId;
-  if (id == null) {
-    let best: { id: number; d: number } | null = null;
-    for (const a of atoms) {
-      const d = Math.hypot(a.x - p.x, a.y - p.y);
-      if (d < 0.35 * bondLength && (!best || d < best.d)) best = { id: a.id, d };
-    }
-    id = best?.id ?? null;
-  }
+  const id = hovered.atomId ?? atomNear(p, atoms, bondLength);
   if (id == null) return null;
   const i = atoms.findIndex((a) => a.id === id);
   const label = i >= 0 ? drawn.texts.find((t) => t.atom === i) : undefined;

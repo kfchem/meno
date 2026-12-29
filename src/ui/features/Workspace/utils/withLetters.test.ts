@@ -3,7 +3,7 @@ import type { Layout, LayoutOptions, TextItem } from "../../../../lib/chem/layou
 
 /* What a picture's words are set in is read before it is drawn, and it is laid out again only where one had not been. */
 const fonts = vi.hoisted(() => ({ asked: [] as string[], unread: new Set<string>(), missing: new Set<string>(), version: 0, state: {} as Record<string, string> }));
-vi.mock("../../../fonts/typefaces", () => {
+vi.mock("../../../fonts/typefaceFiles", async (actual) => {
   const read = async (name: string) => {
     fonts.asked.push(name);
     if (fonts.unread.delete(name)) fonts.version++;
@@ -15,8 +15,8 @@ vi.mock("../../../fonts/typefaces", () => {
     needsFallback: (texts: string[]) => texts.some((t) => /[^\x20-\x7e]/.test(t)),
     typefaceRead: read,
     cutRead: (family: string, as: object) => read(cutName(family, as)),
-    cutName,
-    useLabelFonts: { getState: () => ({ version: fonts.version, state: fonts.state }) },
+    cutsIn: (await actual<typeof import("../../../fonts/typefaceFiles")>()).cutsIn,
+    labelFonts: { getState: () => ({ version: fonts.version, state: fonts.state }) },
   };
 });
 const { withLetters } = await import("./withLetters");

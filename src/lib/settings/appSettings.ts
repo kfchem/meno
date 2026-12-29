@@ -1,4 +1,5 @@
 import { platform } from "../platform";
+import { PICTURE_DPI } from "./pictureDpi";
 import { MOST_WORKSPACE_FILE } from "../doc/menoFile";
 import { create } from "zustand";
 import { DEFAULT_STYLE_CHOICE, type OwnStyle2D, type StyleChoice } from "../chem/style";
@@ -252,7 +253,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   abbreviations: [],
   files: { read: {}, also: {} },
   plugins: { removed: [], roles: {}, programs: {} },
-  pictures: { dpi: 600 },
+  pictures: { dpi: PICTURE_DPI },
   pointer: { wheelUp: "in" },
   canvas: { resolution: "display" },
   labels: { smart: true },

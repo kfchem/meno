@@ -338,7 +338,7 @@ worked out from its geometry.
 
 ## A plugin to suggest for a file
 
-A plugin brings no guide, suggests no plugin and names no other plugin's kinds of file: it runs its program and converts what it wrote, and nothing else (the maintainer, 2026-10-31). The Getting started plugin, which brought Meno's first steps and a catalogue of plugins to suggest, is gone: the first steps are Meno's own (WORKSPACE.md, *First steps*), shown from Settings, *General*.
+A plugin brings no guide, suggests no plugin and names no other plugin's kinds of file: it runs its program and converts what it wrote, and nothing else (the maintainer, 2026-10-31). The Getting started plugin, which brought a first-run guide and a catalogue of plugins to suggest, is gone, and Meno has no first-run guide.
 
 Which plugins to suggest for a file no plugin added reads is worked out from what each plugin Meno knows of says it reads - its kinds, each told by its own marks, as a kind of a plugin added is (`lib/io/kinds` `offeredKinds`). Such a file is told as that kind, and Meno says which plugins would read it ("water.out (ORCA output): ORCA interface or cclib would read it."), each with Add, the file read again once one is added. The plugin whose program writes the kind (its `writtenBy`) is named first, the others in Meno's order. None of them is started or asked: only what its manifest says is looked at.
 
@@ -1811,8 +1811,8 @@ Asked to `read` a file of such a kind, the worker answers:
 
 - **`drawing`**: the drawing, in the form of Meno's own record -
   `{format: "meno-structure", version, bondPt, labelPt?, atoms, bonds, captions?,
-  arrows?, pluses?, shapes?, inks?, relations?, aromaticRings?,
-  ringFills?, pictures?}`. `version` is the form of the record it is written in: Meno
+  arrows?, pluses?, shapes?, inks?, relations?, curvedArrows?,
+  groups?, aromaticRings?, ringFills?, pictures?}`. `version` is the form of the record it is written in: Meno
   converts an earlier one, and refuses a newer.
 - **`notCarried`**, where the file holds what the drawing does not: a list
   of `{what, count, how, as?, on?}`.
@@ -1822,13 +1822,15 @@ Asked to `read` a file of such a kind, the worker answers:
     what) or `damaged` (it could not be read, and is left out).
   - `on`, of an entry that is `nearly`, may say which things of the
     drawing it is of, by the ids they have there: `{atoms?, bonds?,
-    captions?, arrows?, shapes?}`, a list each. Besides the corner's
+    captions?, arrows?, shapes?, inks?}`, a list each. Besides the corner's
     notice, the structure those atoms and bonds are of, the words, the
-    arrow or the shape then carries Meno's one small mark at its top right,
+    arrow, the shape or the handwriting (`inks`) then carries Meno's one small mark at its top right,
     its tip saying *From <file>: <count> <what> as <as>.* - the count only
     where all of the entry is on one thing. It goes when a thing named is
     edited, or by *Checked against the file* in the thing's menu. An id
-    that is none of the drawing's is let go, and nothing said of it; `on`
+    that is none of the drawing's is let go, and nothing said of it; what is
+    said of brackets Meno draws itself (`groups`, below) is said of the
+    atoms they are round; `on`
     of an entry left out or damaged is not read. Meno names the bonds it
     drew single itself (order 4, below) in the same way.
   - The first 200 are read, and the others counted.
@@ -1863,6 +1865,15 @@ bonds with `hydrogens: 1` is a CH, of valence 3. It goes with an element's
 symbol alone: a group's label writes its own.
 
 Both hold for the atoms and bonds of an abbreviation's group too.
+
+**An R atom's number in a label.** A label that is an R atom and more in one
+- an amine's N with the substituent R² - is given as its letters, `el`
+"R2N", with the group in `abbrev`: an N and an atom `R#` with `rgroups` [2].
+Meno draws the number raised, R²N, because that atom is behind the label.
+Given without it the label is an N with two R's, R₂N, another compound; so a
+reader that knows which R atoms a label holds gives them. The label's words
+name every numbered R atom behind it, each as often as it is there
+((R1O)2CH: R¹ twice), or no number is raised.
 
 **Where words are.** A caption has a place, one of two: `x` and `y`, its
 middle, or `start`, `{x, y}`, where its words start - the left end of the
@@ -1916,6 +1927,101 @@ The parts are read, put together and checked on the page's thread, one line
 at a time; a picture's SHA-256 is worked out by the browser off it, and it is
 decoded as it is drawn, as any picture is.
 
+**Curved arrows.** A file may draw a curved arrow as a line and no more,
+on nothing it names. A reader hands it over as that, in `curvedArrows`, at
+most 10,000, and says nothing of what it means:
+
+| Field | | What it is | Where it does not read |
+| --- | --- | --- | --- |
+| `id` | must | a whole number, once in the list | the arrow is left out, and counted |
+| `from`, `to` | must | `{x, y}`: the two ends of its line | left out |
+| `heads` | may | two booleans, whether there is a head at `from` and at `to`; unsaid, at `to` alone; not both false | left out |
+| `half` | may | `true`: half a head, a fishhook | the field is dropped |
+| `through` | may | `{x, y}`: a point its line passes about halfway | dropped |
+| `dash` | may | `true` | dropped |
+| `color` | may | its colour | dropped |
+
+Meno ties its ends to what lies under them, by the rule and the distances a
+person's pointer ties one by (`lib/chem/relationEnds`): the atom within 0.35
+of a bond, else the bond within a quarter of one, else, for a head, the gap
+between two atoms not bonded (`lib/io/curvesTied`).
+
+- **A head at one end**: an electron-pushing arrow, from an atom or a bond to
+  an atom, a bond or a gap, its head half where `half`, its curve through
+  `through` at its middle. It has no dashes.
+- **A head at both ends, each on an atom**: an arrow between those two atoms,
+  its heads filled, dashed where `dash`, on the side of them `through` is on.
+  It has no half heads, and how far it bows is Meno's.
+- **Anything else** - an end on nothing, both ends on one atom, two heads and
+  an end on a bond - is left out, and said in the corner.
+
+Each one tied is Meno's arrow near the file's, not the file's own: it
+carries the small mark (*From <file>: 1 curved arrow as an electron-pushing
+arrow tied to what lies under its ends.*), and what it could not keep - the
+dashes, the half heads - is said there. An end on the H's written in a label
+is tied to the label's atom, where that is within reach. `curvedArrows`
+itself is never kept: on the page and in its file they are relations.
+
+**What brackets say.** Where a file states what its brackets are round - a
+repeat unit, a part there three times, a component of a mixture - a reader
+hands that over in `groups`, at most 500 of them, holding at most 100,000
+atoms together, one in several counted in each. It says what the file
+states; what it means for the compound is Meno's.
+
+| Field | | What it is | Where it does not read |
+| --- | --- | --- | --- |
+| `id` | must | a whole number, once in the list | the group is left out, and counted; its brackets stay |
+| `atoms` | must | the ids of its atoms, each once, all of the drawing | left out |
+| `kind` | must | one of those below | left out |
+| `count` | may | with `unit` and `times`: what stands at its lower right as the file has it, "n", "3" or "1.5", up to 20 letters | the field is dropped |
+| `joined` | may | `head-to-head`, or `either` where the file says it may be both; unsaid, head to tail | dropped |
+| `order` | may | with `component`: its place, 1 to 999 | dropped |
+| `round` | may | `true`: round brackets | dropped |
+| `in` | may | the id of the group it lies in, not itself by any way round; at most 16 in one another | dropped |
+| `shapes` | may | the ids of the shapes of kind `brackets` it is drawn with, up to 8 | an id of no such shape is dropped alone |
+
+Meno makes each its own mark on those atoms (`lib/io/groupsMarked`), the one
+a MOL file's groups are, written to a MOL or an SD file and read back as it is:
+
+| `kind` | What it says | Meno's mark, as a MOL file names it |
+| --- | --- | --- |
+| `unit` | a repeat unit | SRU |
+| `times` | a part there a known number of times | SRU, with that count |
+| `monomer`, `mer` | a polymer by its monomer, or by its repeating part | MON, MER |
+| `copolymer`, `alternating`, `random`, `block` | a copolymer, and of which kind | COP, with ALT, RAN or BLO |
+| `crosslink`, `graft`, `modification` | those parts of a polymer | CRO, GRA, MOD |
+| `component` | a component, by its place (`order`) | COM |
+| `mixture`, `formulation` | components in no order, or in one | MIX, FOR |
+| `generic` | brackets that say no more | GEN |
+| `anyPolymer` | a polymer of any kind | ANY |
+
+- **The compound is the whole one.** A unit whose count is a whole number is
+  there so many times: the formula, the SMILES, the 3D structure, and what a
+  plugin is given to work a mass out of, are those of all of them
+  (EDITOR-2D.md, *Brackets round a repeat unit*). With any other count - "n",
+  "1.5", none - and for a polymer given by its monomers or its parts, the
+  structure is in the state *repeat count not stated*, and has none of them.
+- **A count is never made up.** Where the file gives none the reader gives
+  none; words near a bracket stay words.
+- **What cannot be repeated as it is drawn** - a unit that one bond leaves, or
+  three; two units with only some of their atoms in common - is taken as the
+  file has it, and Meno says why it has no formula, as of one drawn in Meno.
+  A unit that may be joined either way has its formula, which is the same
+  both ways, and no SMILES or 3D structure, with the reason said.
+- **A group in another** has its atoms in that one too, whether the reader
+  lists them there or not: so a unit there three times in one there twice is
+  there six times.
+- **A label** in a group stands in it with all it stands for. A group of some
+  of the atoms behind a label cannot be given: its brackets are given as
+  shapes, and the rest said in `notCarried`.
+- **The brackets are Meno's own**, drawn for every kind above, where the bonds
+  out of the group are: the shapes it names are taken away, so that none stands
+  twice. A shape with a word that is not the count stays, as the word would be
+  lost with it.
+
+`groups` itself is never kept: on the page and in its file they are marks on
+the atoms.
+
 **Where it goes.** What a drawing holds - its structures, words, arrows,
 shapes, handwriting, orbitals and pictures - is put down as one block, its parts as
 they lie to each other in the file, where the box round all of it is free.
@@ -1927,7 +2033,10 @@ they lie to each other in the file, where the box round all of it is free.
 | The file is of the kind | Meno, by the kind's marks, before the plugin is asked | another kind's file |
 | What the file says, and what Meno has no place for | the plugin | said in `notCarried` |
 | The answer is the record, of a form Meno reads; `bondPt`; every atom's `id`, `x`, `y`, `el` and every bond's `id`, `a`, `b`, `order`; the limits | Meno | the whole is refused, in words |
-| Every other field, and each arrow, plus sign, caption, shape, piece of handwriting and relation | Meno | dropped alone, and counted |
+| Every other field, and each arrow, plus sign, caption, shape, piece of handwriting, relation and curved arrow | Meno | dropped alone, and counted |
+| What a curved arrow's ends lie on | Meno, as for a person's pointer | left out alone, and counted |
+| Each group in brackets: its atoms, its kind | Meno | left out alone, and counted, its brackets kept as they are drawn |
+| What a group's count comes to, and whether it can be repeated as it is drawn | Meno, as of its own | the state it is in is said, and no formula stated |
 | Each picture: its fields, its parts, its length, its header, its pixels | Meno | left out alone, and counted as damaged |
 | A field no table lists; a list a drawing does not hold (molecules in 3D, a workflow) | Meno | dropped, and counted |
 | Whether the compound is the file's | the plugin's own tests | Meno cannot tell |
@@ -2457,8 +2566,7 @@ By the maintainer, 2026-10-10:
    one worker for each plugin; the same checks in Meno and its backend.
    The plugins Meno carries were rewritten in it, and behave as before.
 10. **The first-run guide was a plugin**, Getting started, from
-    2026-10-10; since 2026-10-31 the first steps are Meno's own, shown
-    when asked from Settings, *General* (WORKSPACE.md, *First steps*).
+    2026-10-10, until 2026-10-31. Meno has no first-run guide.
 11. **The plugins to suggest are worked out from what each plugin says it
     reads** (2026-10-31; before, from Getting started's catalogue): what a
     file is, where no plugin added reads it, is told by the kinds the

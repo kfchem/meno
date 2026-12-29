@@ -2,7 +2,7 @@
  * Meno with no shell: a script, a test, a worker. Nothing is kept, nothing
  * is there but a clipboard of its own, while it runs.
  */
-import { clipboard } from "../page/clipboard";
+import { clipboard } from "./clipboard";
 import { NOT_YET, type Platform } from "../types";
 
 export const none: Platform = {
@@ -10,7 +10,7 @@ export const none: Platform = {
   storage: null,
   // (ui/fonts/typefaces)
   typefaces: null,
-  // (a clipboard of its own, as a page has)
+  // (a clipboard of its own)
   clipboard: clipboard(),
   // (nothing dragged in from other programs)
   drops: null,

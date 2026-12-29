@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { drawnText, type DrawnTextKind } from "../../src/ui/features/Workspace/chem/drawnText";
-import { shownFrom, STRUCTURE_ELEMENT as NAME } from "../../src/web/structure/element";
-import { renderStructure, type StructureOptions } from "../../src/web/structure/renderStructure";
+import { shownFrom, WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
+import { renderStructure, type StructureOptions } from "../../src/web/workspace/renderStructure";
 import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } from "../figure/still/browser";
 import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
@@ -55,7 +55,7 @@ const pageOf = (picture: string) => `<!doctype html>
 <style>body { height: 5000px; margin: 20px; font: 18px Georgia, serif; color: rgb(200, 30, 30); }</style></head>
 <body><p>A page of its own.</p><input id="field"><div><${NAME} id="made">${picture}</${NAME}></div><div id="more"></div>
 <script>window.keys = 0; addEventListener("keydown", () => { window.keys += 1; });</script>
-<script type="module" src="/meno/meno-structure.js"></script></body></html>`;
+<script type="module" src="/meno/meno-workspace.js"></script></body></html>`;
 
 /** All that is held of the element on the page at `url`; the picture it made there of the SMILES. */
 async function checked(page: Page, url: string, asked: string[]): Promise<string> {
@@ -86,13 +86,13 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   const alanine = await made(ALANINE);
   held("a picture made beforehand is kept", await page.evaluate<boolean>(`document.getElementById("made").get("svg").then((s) => s.includes("<text") && !!document.querySelector("#made > svg"))`));
   await sized("made", alanine);
-  held(`it takes the element and one typeface, nothing else (${parts().join(", ")})`, parts().every((p) => ["meno-structure", "element", "IBMPlexSans-Regular.woff2"].includes(p)) && parts().includes("IBMPlexSans-Regular.woff2"));
+  held(`it takes the element and one typeface, nothing else (${parts().join(", ")})`, parts().every((p) => ["meno-workspace", "element", "IBMPlexSans-Regular.woff2"].includes(p)) && parts().includes("IBMPlexSans-Regular.woff2"));
 
   const reaction = readFileSync(join(ROOT, "src/samples/diels-alder.rxn"), "utf8");
-  const inInk = await made(reaction, { ink: "page" });
-  heldSame("a file's picture, in the page's ink,", await put("file", { src: "/files/a.rxn", ink: "page" }), inInk);
-  await sized("file", inInk);
-  held("no paper is drawn in the page's ink, and the lines are of its colour", await page.evaluate<boolean>(`(() => { const svg = document.getElementById("file").shadowRoot.querySelector("svg"); return !svg.querySelector("rect") && getComputedStyle(svg.querySelector("line")).stroke === "rgb(200, 30, 30)"; })()`));
+  const filed = await made(reaction);
+  heldSame("a file's picture", await put("file", { src: "/files/a.rxn" }), filed);
+  await sized("file", filed);
+  held("it is on its paper, its lines in the style's colour whatever the page's words are in", await page.evaluate<boolean>(`(() => { const svg = document.getElementById("file").shadowRoot.querySelector("svg"); return !!svg.querySelector("rect") && getComputedStyle(svg.querySelector("line")).stroke === "rgb(20, 20, 20)"; })()`));
   held("a file that gives places takes no layout", parts().includes("picture") && !parts().some((p) => /^layout/.test(p)));
 
   const aspirin = await made(ASPIRIN);
@@ -136,6 +136,7 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   held("what is no reaction has no RXN file, and says so", (await given("smiles", "rxn")).startsWith("refused: An RXN file holds a reaction"));
   held("a picture alone has no structure to give, and says so", (await given("made", "smiles")).startsWith("refused: Only a picture is written here"));
   held("a new SMILES takes the place of the one shown", (await page.evaluate<string>(`(() => { const el = document.getElementById("smiles"); el.setAttribute("smiles", "CCO"); return el.get("svg"); })()`)) === (await made("CCO")));
+  await inTheMiddle(page, box);
   await until("the picture before it to be gone", () => page.evaluate<boolean>(`document.getElementById("smiles").shadowRoot.querySelectorAll(".frame svg").length === 1`));
 
   await page.evaluate(`document.getElementById("field").focus()`);
@@ -176,6 +177,42 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   const away = [...went.filter((w) => !w.startsWith(`${origin}/`) && !w.startsWith("data:")), ...asked.filter((a) => !/^\/(meno\/|files\/a\.rxn$|$)/.test(a))];
   held(`nothing but the element's own files and the file named was asked for${away.length ? `: ${away.join(", ")}` : ""}`, away.length === 0);
   return own ?? "";
+}
+
+/** What is held of where a picture that is only looked at stands in a box of the site's: a larger one, one too small for it, and none. */
+async function inTheMiddle(page: Page, box: (id: string) => Promise<{ x: number; y: number; width: number; height: number }>): Promise<void> {
+  const natural = /width="([^"]+)" height="([^"]+)"/.exec(await made("OCC(N)C(=O)O"))!.slice(1).map(Number);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 2, mobile: false });
+  await page.evaluate(`(async () => {
+    const own = ${JSON.stringify(await made("OCC(N)C(=O)O"))};
+    const held = Object.assign(document.createElement("div"), { id: "boxes" });
+    document.body.prepend(held);
+    for (const [id, size, inside] of [["roomy", "width: 420px; height: 260px", ""], ["roomy-made", "width: 420px; height: 260px", own], ["tight", "width: 40px; height: 200px", ""], ["low", "width: 200px; height: 20px", ""], ["bare", "", ""]]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id, innerHTML: inside });
+      el.style.cssText = size;
+      if (!inside) el.setAttribute("smiles", "OCC(N)C(=O)O");
+      held.append(el);
+      await el.ready;
+    }
+    await new Promise((go) => setTimeout(go, 400));
+  })()`);
+  const pictured = (id: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`((el) => (({ x, y, width, height }) => ({ x, y, width, height }))((el.shadowRoot.querySelector(".frame > svg") ?? el.querySelector("svg")).getBoundingClientRect()))(document.getElementById("${id}"))`);
+  for (const id of ["roomy", "roomy-made"]) {
+    const [at, ink] = [await box(id), await inkIn(page, await box(id))];
+    // (its paper is a margin alike on every side of the ink)
+    const [x, y] = [(ink.x0 + ink.x1) / 2 - at.width / 2, (ink.y0 + ink.y1) / 2 - at.height / 2];
+    held(`in a larger box the drawing stands in the middle ("${id}": its ink's middle ${x.toFixed(2)}, ${y.toFixed(2)} px from the box's)`, Math.abs(x) <= 0.5 && Math.abs(y) <= 0.5);
+    const p = await pictured(id);
+    held(`and as large as it is (${p.width.toFixed(1)} x ${p.height.toFixed(1)} px)`, Math.abs(p.width - natural[0]) < 0.1 && Math.abs(p.height - natural[1]) < 0.1);
+  }
+  for (const id of ["tight", "low"]) {
+    const [at, p] = [await box(id), await pictured(id)];
+    held(`in a box too small for it it is no larger than the box, in its middle ("${id}": ${p.width.toFixed(1)} x ${p.height.toFixed(1)} in ${at.width} x ${at.height} px)`, p.width < at.width + 0.1 && p.height < at.height + 0.1 && Math.abs(p.x + p.width / 2 - at.x - at.width / 2) < 0.1 && Math.abs(p.y + p.height / 2 - at.y - at.height / 2) < 0.1);
+  }
+  const bare = await box("bare");
+  held(`with no size given it is as large as its drawing (${bare.width.toFixed(1)} x ${bare.height.toFixed(1)} px)`, Math.abs(bare.width - natural[0]) < 0.1 && Math.abs(bare.height - natural[1]) < 0.1);
+  await page.evaluate(`document.getElementById("boxes").remove()`);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
 }
 
 /** What is held of an element that may be edited: the app's page in it, worked by the pointer and the keys as a visitor works it. */
@@ -221,10 +258,8 @@ async function edited(page: Page, asked: string[]): Promise<void> {
   // (ethane lies level in the middle, as the picture had it, its right end half a bond, 9.6 px, from there: a double-click on an atom draws a bond out of it)
   const end = { x: middle.x + 9.6, y: middle.y };
   await mouse("mouseMoved", end);
-  for (const clickCount of [1, 2]) {
-    await mouse("mousePressed", end, { button: "left", clickCount });
-    await mouse("mouseReleased", end, { button: "left", clickCount });
-  }
+  // (no frame waited for between them: where one takes long the button would be held, which is no click)
+  for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...end, button: "left", clickCount });
   const drawn = await page.evaluate<boolean>(`(async () => { for (let i = 0; i < 100 && ${el}.smiles !== "CCC"; i++) await new Promise((go) => setTimeout(go, 20)); return ${el}.smiles === "CCC"; })()`);
   held("a bond is drawn out of an atom by the pointer", drawn);
   await until("the change to be told", () => page.evaluate<boolean>(`window.told.some(([name, detail]) => name === "change" && detail.structures === 1 && !detail.empty)`));
@@ -586,10 +621,310 @@ async function keysAndFingers(page: Page): Promise<void> {
   await page.evaluate("getSelection().removeAllRanges()");
 }
 
+/** The clipboard by the keys: what is copied in one element pasted into another as it was drawn, what other programs have of it, and what is brought from elsewhere. */
+async function copiedAndPasted(page: Page): Promise<void> {
+  // (leave to look at the clipboard for the check alone: the element is tried with it and without)
+  const leave = (setting: "granted" | "denied") => page.send("Browser.setPermission", { permission: { name: "clipboard-read" }, setting });
+  await leave("denied");
+  await page.evaluate(`(async () => {
+    const more = document.getElementById("more");
+    more.replaceChildren();
+    scrollTo(0, 0);
+    for (const [id, smiles] of [["from", "OCC"], ["to", ""]]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("smiles", smiles);
+      el.setAttribute("edit", "on");
+      el.style.cssText = "width: 300px; height: 240px";
+      more.append(el);
+      await el.ready;
+    }
+  })()`);
+  const has = (code: string) => page.evaluate<boolean>(`((from, to) => ${code})(document.getElementById("from"), document.getElementById("to"))`);
+  const key = async (name: string, command?: string) => {
+    const code = { key: name, code: `Key${name.toUpperCase()}`, modifiers: command ? 2 : 0, windowsVirtualKeyCode: name === "Delete" ? 46 : name.toUpperCase().charCodeAt(0) };
+    await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...code, ...(command ? { commands: [command] } : {}) });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...code });
+  };
+  const enter = async (id: string) => {
+    const b = await page.evaluate<{ x: number; y: number; height: number }>(`(({ x, y, height }) => ({ x, y, height }))(document.getElementById("${id}").getBoundingClientRect())`);
+    const at = { x: b.x + 14, y: b.y + b.height - 14 };
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at, button: "none" });
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+    await until(`the keys in "${id}"`, () => has(`${id}.shadowRoot.activeElement?.className.includes("shown")`));
+  };
+  // (turned on its side: laid out anew from the SMILES it would lie as every ethanol does)
+  const turned = "\n  a drawing\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 O   0  0\n    0.0000    1.5000    0.0000 C   0  0\n    0.0000    3.0000    0.0000 C   0  0\n  1  2  1  0\n  2  3  1  0\nM  END\n";
+  // (given as it is reached into, while its page to draw on is still being made: the page holds what was given last)
+  await page.evaluate(`(async (el) => { el.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" })); el.value = ${JSON.stringify(turned)}; await el.ready; })(document.getElementById("from"))`);
+  await enter("from");
+  await key("a", "selectAll");
+  await key("c", "copy");
+  // (its height over its width: a line that stands)
+  const stands = (id: string) => page.evaluate<number>(`((lines) => { const at = lines.map((l) => l.trim().split(/ +/)).filter((w) => /^[A-Z][a-z]?$/.test(w[3] ?? "")).map((w) => [+w[0], +w[1]]); const wide = (i) => Math.max(...at.map((a) => a[i])) - Math.min(...at.map((a) => a[i])); return wide(1) / Math.max(wide(0), 1e-3); })((document.getElementById("${id}").molfile ?? "").split("\\n"))`);
+  const given = await stands("from");
+  held(`what is given while the page to draw on is being made is what it holds (${given.toFixed(1)} times as high as wide)`, given > 100);
+  await enter("to");
+  await key("v", "paste");
+  await until("the paste", () => has(`!!to.smiles`));
+  const how = await stands("to");
+  held(`what is copied in one element is pasted into another as it was drawn, with no leave to read the clipboard (${how.toFixed(1)} times as high as wide)`, how > 100 && (await has(`to.smiles === from.smiles`)));
+  await key("z", "undo");
+  held("the paste is one step to undo", await has(`!to.smiles`));
+
+  await leave("granted");
+  const there = await page.evaluate<{ types: string[]; text: string; record: boolean; own: string }>(`(async () => {
+    const [item] = await navigator.clipboard.read();
+    const own = item.types.includes("text/html");
+    const png = item.types.includes("image/png") ? await (await item.getType("image/png")).text() : "";
+    return { types: item.types, text: await (await item.getType("text/plain")).text(), record: png.includes("meno-structure"), own: own ? atob(/base64,([\\w+/=]*)/.exec(await (await item.getType("text/html")).text())?.[1] ?? "") : "" };
+  })()`);
+  console.log(`on the browser's clipboard: ${there.types.join(", ")}; Meno's record in the PNG as the browser keeps it: ${there.record ? "yes" : "no"}`);
+  held(`other programs have its SMILES (${there.text}) and a PNG, and Meno its record`, there.text === (await page.evaluate<string>(`document.getElementById("from").smiles`)) && there.types.includes("image/png") && there.own.includes('"atoms"'));
+
+  // On a page of its own, which knows nothing of the copy but what the browser hands it: the first page's element left, the site opened anew
+  const away = await stands("from");
+  await leave("denied");
+  await page.evaluate("location.reload()");
+  await until("the page anew", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}") && !document.getElementById("to")`));
+  await page.evaluate(`(async () => {
+    const more = document.getElementById("more");
+    for (const id of ["from", "to"]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("edit", "on");
+      el.style.cssText = "width: 300px; height: 240px";
+      more.append(el);
+      await el.ready;
+    }
+  })()`);
+  await enter("to");
+  await key("v", "paste");
+  await until("the paste on another page", () => has(`!!to.smiles`));
+  held(`pasted on another page it is as it was drawn (${(await stands("to")).toFixed(1)}, ${away.toFixed(1)} times as high as wide)`, (await stands("to")) > 100);
+  await key("z", "undo");
+  await leave("granted");
+
+  // From elsewhere: a SMILES in words, and a record that holds a picture alone
+  await page.evaluate(`navigator.clipboard.writeText("CCCl")`);
+  await key("v", "paste");
+  await until("a SMILES from elsewhere to be pasted", () => has(`to.smiles === "CCCl" || to.smiles === "ClCC"`));
+  held("a SMILES copied elsewhere is pasted as its structure", true);
+  await enter("to");
+  await key("a", "selectAll");
+  await key("x", "cut");
+  await until("the cut", () => has(`!to.smiles`));
+  await until("what is cut on the clipboard", () => page.evaluate<boolean>(`navigator.clipboard.readText().then((t) => /^(CCCl|ClCC)$/.test(t))`));
+  held("Cut takes it off the page and puts it on the clipboard", true);
+  await page.evaluate(`navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([JSON.stringify({ format: "meno-structure", version: 1, atoms: [], bonds: [], sheets: [{ name: "a", text: "words", at: { x: 0, y: 0, w: 100, h: 100 } }] })], { type: "text/plain" }) })])`);
+  await key("v", "paste");
+  await new Promise((go) => setTimeout(go, 600));
+  const said = await page.evaluate<string>(`document.getElementById("to").shadowRoot.querySelector(".page").textContent + [...document.getElementById("to").shadowRoot.children].map((c) => c.textContent).join(" ")`);
+  held("what is no drawing is not put on the page, and that is said", (await has(`!to.smiles`)) && said.includes("nothing on the clipboard that reads as a drawing"));
+
+  // Only looked at, on a page that has fetched nothing yet: the key after a click, and the page's own button
+  await page.evaluate("location.reload()");
+  await until("the page anew, to look at", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}") && !document.getElementById("to")`));
+  await page.evaluate(`(async () => {
+    const more = document.getElementById("more");
+    const button = Object.assign(document.createElement("button"), { id: "press", textContent: "Copy", onclick: () => { window.copied = undefined; void document.getElementById(window.copies).copy().then((v) => (window.copied = v)); } });
+    button.style.cssText = "display: block; width: 80px; height: 40px";
+    window.copies = "from";
+    more.append(button);
+    for (const id of ["from", "to"]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      if (id === "to") el.setAttribute("edit", "on");
+      el.style.cssText = "width: 300px; height: 240px";
+      if (id === "from") el.value = ${JSON.stringify(turned)};
+      more.append(el);
+      await el.ready;
+    }
+    await navigator.clipboard.writeText("before");
+  })()`);
+  const click = async (id: string) => {
+    const at = await page.evaluate<{ x: number; y: number }>(`((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }))(document.getElementById("${id}").getBoundingClientRect())`);
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at, button: "none" });
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+  };
+  /** What is on the browser's clipboard: its words, how large its picture is, and whether the HTML has Meno's record. */
+  const onIt = () =>
+    page.evaluate<{ text: string; size: string; record: boolean }>(`(async () => {
+      const [item] = await navigator.clipboard.read();
+      const of = async (kind) => (item.types.includes(kind) ? item.getType(kind) : new Blob());
+      const png = new Uint8Array(await (await of("image/png")).arrayBuffer());
+      const html = await (await of("text/html")).text();
+      return { text: await (await of("text/plain")).text(), size: String(png.slice(16, 24)), record: atob(/base64,([\\w+/=]*)/.exec(html)?.[1] ?? "").includes('"atoms"') };
+    })()`);
+  const whole = (c: { text: string; size: string; record: boolean }, smiles: string) => c.text === smiles && c.size !== "" && c.record;
+  const fetched = (folder: string) => page.evaluate<number>(`performance.getEntriesByType("resource").filter((r) => r.name.includes("/meno/${folder}/")).length`);
+  const smiles = await page.evaluate<string>(`document.getElementById("from").get("smiles")`);
+  held("nothing of what copies is fetched before the first copy", (await fetched("copying")) === 0);
+  await click("from");
+  await key("c", "copy");
+  await until("what is only looked at on the clipboard", async () => (await onIt()).text !== "before");
+  const looked = await onIt();
+  held(`a structure only looked at is copied by the key after a click: its SMILES (${looked.text}), a PNG, and HTML with Meno's record`, whole(looked, smiles));
+  held("nothing of what edits is fetched for it, and nothing is shown", (await fetched("editing")) === 0 && (await fetched("copying")) > 0 && (await has(`from.shadowRoot.querySelector(".mark").hidden`)));
+  await page.evaluate(`navigator.clipboard.writeText("before")`);
+  await click("press");
+  await until("the button's copy", () => page.evaluate<boolean>("window.copied !== undefined"));
+  const pressed = await onIt();
+  held("copy() from a button's press puts the same there, and says so", (await page.evaluate<boolean>("window.copied === true")) && JSON.stringify(pressed) === JSON.stringify(looked));
+  await leave("denied");
+  await enter("to");
+  await key("v", "paste");
+  await until("the paste of what was looked at", () => has(`!!to.smiles`));
+  held(`pasted into an element it stands as it was drawn (${(await stands("to")).toFixed(1)} times as high as wide)`, (await stands("to")) > 100);
+  await toldNoPaste(page, key);
+  await leave("granted");
+  await key("a", "selectAll");
+  await page.evaluate(`(window.copies = "to", navigator.clipboard.writeText("before"))`);
+  await click("press");
+  await until("the button's copy of what is worked on", () => page.evaluate<boolean>("window.copied !== undefined"));
+  const worked = await onIt();
+  held(`copy() of an element being worked in copies what is selected there, its picture as large as the one looked at (${worked.size})`, (await page.evaluate<boolean>("window.copied === true")) && whole(worked, smiles) && worked.size === looked.size);
+  console.log(`copy() called by no press, where the browser forbids nothing: ${await page.evaluate<boolean>(`document.getElementById("from").copy()`)}`);
+  await page.evaluate(`Object.defineProperty(navigator.clipboard, "write", { value: () => Promise.reject(new DOMException("no press", "NotAllowedError")), configurable: true }), document.execCommand = () => false, 0`);
+  held("where the browser lets nothing be put there copy() says false, and is not refused", (await page.evaluate<string>(`document.getElementById("from").copy().then(String, () => "refused")`)) === "false");
+  await page.send("Browser.resetPermissions");
+}
+
+/** The Paste key where the browser tells of no paste and its clipboard is not to be read, in the element "to" being worked in: what the page's own last copy holds, at the first press; with none, nothing, then or later. */
+async function toldNoPaste(page: Page, key: (name: string, command?: string) => Promise<void>): Promise<void> {
+  const drawn = () => page.evaluate<string>(`document.getElementById("to").smiles`);
+  const press = async () => {
+    await key("v", "none");
+    await new Promise((go) => setTimeout(go, 800));
+    return drawn();
+  };
+  const emptied = async () => {
+    await key("a", "selectAll");
+    await key("Delete");
+    await until("the page of drawings empty", async () => !(await drawn()));
+  };
+  const was = await drawn();
+  await page.evaluate(`(window.untold = (e) => (e.preventDefault(), e.stopImmediatePropagation()), addEventListener("paste", window.untold, true))`);
+  await emptied();
+  const first = await press();
+  console.log(`told of no paste, a copy made on the page: ${JSON.stringify([first, await press()])}`);
+  held("where the browser tells of no paste, the first press of the key pastes the page's own last copy", first === was);
+  await emptied();
+  await page.evaluate(`(window.kept = window[Symbol.for("meno.copied")], delete window[Symbol.for("meno.copied")])`);
+  const none = [await press(), await press()];
+  await page.evaluate(`(window[Symbol.for("meno.copied")] = window.kept, 0)`);
+  const after = await press();
+  console.log(`told of no paste, no copy made on the page: ${JSON.stringify(none)}; once there is one: ${after}`);
+  held("with no copy made on the page nothing is pasted, and the next press after a copy pastes it", none.every((n) => !n) && after === was);
+  await page.evaluate(`removeEventListener("paste", window.untold, true)`);
+  await emptied();
+  await key("v", "paste");
+  await until("the paste told again", async () => (await drawn()) === was);
+}
+
+/** A page whose form has elements for fields, and one that is none. */
+const FORM_PAGE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>A form</title><link rel="icon" href="data:,"></head>
+<body><form id="form" action="/form/"><fieldset id="set">
+<${NAME} id="drawn" name="compound" smiles="CC" edit="on" style="width: 480px; height: 320px"></${NAME}>
+<${NAME} id="untouched" name="untouched" smiles="CCO" edit="on"></${NAME}></fieldset>
+<${NAME} id="file" name="file" src="/files/a.rxn" form-value="molfile"></${NAME}>
+<${NAME} id="nameless" smiles="CCO"></${NAME}>
+<${NAME} id="unread" name="unread" smiles="C1CC"></${NAME}>
+<${NAME} id="nothing" name="nothing"></${NAME}></form>
+<script type="module" src="/meno/meno-workspace.js"></script></body></html>`;
+
+/** The element as a form's field, as a visitor and the site's script work a form: what is sent, reset, disabled, and filled in again by the browser. */
+async function inAForm(page: Page, url: string, asked: string[]): Promise<void> {
+  const el = 'document.getElementById("drawn")';
+  const opened = async () => {
+    await until("the form's page", () => page.evaluate<boolean>(`location.pathname === "/form/" && document.readyState === "complete" && !!customElements.get("${NAME}")`));
+    // (what the browser fills in again comes once the page is read)
+    await page.evaluate(`(async () => {
+      await new Promise((go) => setTimeout(go, 100));
+      await Promise.all([...document.querySelectorAll("${NAME}")].map((el) => el.ready));
+      window.sent = () => Object.fromEntries(new FormData(document.getElementById("form")));
+      window.atChange = [];
+      document.getElementById("form").addEventListener("change", (e) => window.atChange.push([e.target.id, window.sent().compound]));
+    })()`);
+  };
+  const sent = () => page.evaluate<Record<string, string>>("window.sent()");
+  const mouse = async (type: string, at: { x: number; y: number }, more: object = {}) => {
+    await page.send("Input.dispatchMouseEvent", { type, ...at, button: "none", ...more });
+    await page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))");
+  };
+  const over = async (dx = 0) => {
+    const at = await page.evaluate<{ x: number; y: number }>(`(({ x, y, width, height }) => ({ x: x + width / 2 + ${dx}, y: y + height / 2 }))(${el}.getBoundingClientRect())`);
+    await mouse("mouseMoved", { x: 2, y: 2 });
+    await mouse("mouseMoved", at);
+    return at;
+  };
+  const pageShown = () => page.evaluate<boolean>(`!!${el}.shadowRoot.querySelector(".page.shown canvas")`);
+  /** A bond drawn out of the right end of the ethane in it. */
+  const drawn = async () => {
+    await over();
+    await until("the app's page in the form", pageShown);
+    const end = await over(9.6);
+    // (no frame waited for between them: where one takes long the button would be held, which is no click)
+    for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...end, button: "left", clickCount });
+    await until("the bond, and its form told", () => page.evaluate<boolean>(`window.sent().compound === "CCC" && window.atChange.length > 0`));
+  };
+
+  await page.send("Page.navigate", { url: `${url}form/` });
+  await opened();
+  const first = await sent();
+  const file = await shownFrom(readFileSync(join(ROOT, "src/samples/diels-alder.rxn"), "utf8"), {});
+  if (file.svg === null) throw new Error(file.why);
+  held(`a form is sent the SMILES of each element with a name (${first.compound}, ${first.untouched}), or the molfile where that is asked for`, first.compound === "CC" && first.untouched === (await page.evaluate<string>(`document.getElementById("untouched").get("smiles")`)) && sameAs(first.file.replace(/\r\n/g, "\n"), drawnText(file.drawn, "molfile")).same);
+  held(`one with no name is no field, one whose structure was not read sends nothing, one given nothing an empty value (${Object.keys(first).join(", ")})`, Object.keys(first).join() === "compound,untouched,file,nothing" && first.nothing === "");
+  await page.evaluate(`${el}.setAttribute("form-value", "molfile")`);
+  await until("the molfile as the field's value", async () => (await sent()).compound.includes("M  END"));
+  await page.evaluate(`${el}.removeAttribute("form-value")`);
+  await until("the SMILES again", async () => (await sent()).compound === "CC");
+
+  await drawn();
+  const told = await page.evaluate<string>("JSON.stringify(window.atChange)");
+  held(`what is drawn is the field's value by the time the change is told (${told})`, told === '[["drawn","CCC"]]');
+  held("a change by the site's script is its value at once", await page.evaluate<boolean>(`(() => { ${el}.clear(); const none = window.sent().compound; const empty = ${el}.empty; ${el}.undo(); return none === "" && empty && window.sent().compound === "CCC" && !${el}.empty; })()`));
+
+  held("a form reset has the value it was given at once", await page.evaluate<boolean>(`(() => { document.getElementById("form").reset(); return window.sent().compound === "CC"; })()`));
+  held("and the element shows it again, its picture in the page's place", await page.evaluate<boolean>(`(async () => { await ${el}.ready; return (await ${el}.get("smiles")) === "CC" && !${el}.shadowRoot.querySelector(".page.shown") && ${el}.shadowRoot.querySelectorAll(".frame > svg:not(.leaving) line").length === 1; })()`));
+  await drawn();
+
+  await page.evaluate(`document.getElementById("set").disabled = true`);
+  await until("the picture in the page's place", async () => !(await pageShown()));
+  held("disabled, by its fieldset, it is not sent and shows what was drawn", await page.evaluate<boolean>(`(async () => !("compound" in window.sent()) && !("untouched" in window.sent()) && (await ${el}.get("smiles")) === "CCC")()`));
+  const at = await over();
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at, { button: "left", clickCount: 1 });
+  await new Promise((go) => setTimeout(go, 400));
+  held("nor can it be reached into", !(await pageShown()));
+  await page.evaluate(`document.getElementById("set").disabled = false`);
+  held("enabled again it is sent as it was drawn", (await sent()).compound === "CCC");
+
+  /** Its atoms' places, from the first of them: a file read is put in the middle of the page. */
+  const lies = () => page.evaluate<string>(`${el}.get("molfile").then((text) => { const at = text.split("\\n").map((l) => l.trim().split(/ +/)).filter((w) => /^[A-Z][a-z]?$/.test(w[3] ?? "")); return at.map((w) => [0, 1].map((i) => (w[i] - at[0][i]).toFixed(3)).join(" ")).join(", "); })`);
+  const before = await lies();
+  await page.evaluate(`location.href = "/"`);
+  await until("another page", () => page.evaluate<boolean>(`location.pathname === "/" && document.readyState === "complete"`));
+  await page.evaluate("history.back()");
+  await opened();
+  const [again, after] = [(await sent()).compound, await lies()];
+  held(`gone back to, the form is filled in again: it has what was drawn (${again}), as it lay (${after})`, again === "CCC" && after === before && after.split(", ").length === 3);
+  held("what was not changed is as the page gives it", await page.evaluate<boolean>(`document.getElementById("file").value === "" && window.sent().untouched === "CCO"`));
+  await page.evaluate(`document.getElementById("form").reset()`);
+  await until("what the page gives", async () => (await sent()).compound === "CC");
+  await page.evaluate(`${el}.ready`);
+  await page.evaluate(`(() => { ${el}.value = "CCN"; return ${el}.ready; })()`);
+  await page.evaluate(`document.getElementById("form").requestSubmit()`);
+  const wanted = () => asked.find((a) => a.startsWith("/form/?"));
+  await until("the form to be sent", async () => !!wanted());
+  const got = new URL(wanted()!, url).searchParams;
+  held(`the site is sent it (compound=${got.get("compound")})`, got.get("compound") === "CCN" || got.get("compound") === "NCC");
+  await until("the page the form went to", () => page.evaluate<boolean>(`location.search !== ""`));
+  held("of all that was done on this site nothing is kept in the browser's storage", await page.evaluate<boolean>("localStorage.length === 0 && sessionStorage.length === 0"));
+}
+
 /** A page with one SMILES in it, which takes the element from the site `files`. */
 const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
-<body><${NAME} id="smiles" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-structure.js"></script></body></html>`;
+<body><${NAME} id="smiles" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-workspace.js"></script></body></html>`;
 
 /** The pages that do not let the layout's worker start as the app's does: the same drawing in each, and a fault said only where the layout itself is not to be had. */
 async function laidOutAnyway(page: Page, out: string, own: string, errors: string[], built: readonly Built[]): Promise<void> {
@@ -653,6 +988,8 @@ async function main(): Promise<number> {
     mkdirSync(join(out, "files"));
     cpSync(join(ROOT, "src/samples/diels-alder.rxn"), join(out, "files/a.rxn"));
     writeFileSync(join(out, "index.html"), pageOf(await made(ALANINE)));
+    mkdirSync(join(out, "form"));
+    writeFileSync(join(out, "form/index.html"), FORM_PAGE);
     const asked: string[] = [];
     const at = await served(out, asked, KEPT);
     server = at.server;
@@ -667,9 +1004,12 @@ async function main(): Promise<number> {
         await switched(page);
         await besideEachOther(page);
         await keysAndFingers(page);
+        await copiedAndPasted(page);
+        await inAForm(page, at.url, asked);
         await laidOutAnyway(page, out, own, errors, built);
       },
-      browserOptions(),
+      // (a page gone back to is opened again, not kept as it was: the browser then fills its form in)
+      [...browserOptions(), "--disable-features=BackForwardCache"],
     );
   } catch (e) {
     errors.push(e instanceof Error ? e.message : String(e));

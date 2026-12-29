@@ -1,6 +1,6 @@
 /**
  * A flat drawing as text, by the one writer of each kind: what Export writes into a file (../fileActions `structureFileText`), what Copy as
- * SMILES copies (../clipboardActions), and what a page that shows the drawing gives of it (src/web/structure). No file, no clipboard and no
+ * SMILES copies (../clipboardActions), and what a page that shows the drawing gives of it (src/web/workspace). No file, no clipboard and no
  * store is reached from here.
  */
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
@@ -8,7 +8,7 @@ import { NOT_STATED_WHY } from "../../../../lib/chem/ligandsNotStated";
 import { writeMolfile, writeSdf } from "../../../../lib/chem/molWriter";
 import type { Drawn, Model } from "../store/types";
 import { seenDrawing } from "../utils/stacks";
-import { structuresIn } from "./cleanUp";
+import { structuresIn } from "./structuresIn";
 import { forFlatReaders } from "./drawing";
 import { metalsWhy, smilesToCopy } from "./drawnSmiles";
 import { notStatedIn } from "./notStatedIn";

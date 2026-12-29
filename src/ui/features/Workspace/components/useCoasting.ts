@@ -1,6 +1,6 @@
 /**
  * The frame that turns every molecule let go while turning (utils/coast): on the page (Molecules3D), in a talk
- * (presenting/Presenter) and in Settings' preview (StyleEditor/Preview3D), each with its own coasts. It runs at
+ * (presenting/Presenter) and outside the page, as in Settings' preview (./Shown3D), each with its own coasts. It runs at
  * FRAME_ORDER `turning` - after the camera, before the molecules are placed - so that a coasting molecule is drawn
  * in the frame that turns it, as a dragged one is, never a frame late.
  */

@@ -61,7 +61,7 @@ describe("the notices of the element for any page", () => {
   it("are pointed to by the first line of every built file but the typefaces and the texts themselves", () => {
     const rest = built.files.filter((f) => !/\.(woff2?|ttf|txt)$/.test(f.name) && f.name !== "LICENSE");
     // (the entry, the parts fetched when needed, the part that edits and its workers among them)
-    for (const kind of [/^meno-structure\.js$/, /^parts\//, /^editing\//, /^assets\/\w+Worker-/]) expect(rest.some((f) => kind.test(f.name)), String(kind)).toBe(true);
+    for (const kind of [/^meno-workspace\.js$/, /^parts\//, /^copying\//, /^editing\//, /^editing\/\w+Worker-/]) expect(rest.some((f) => kind.test(f.name)), String(kind)).toBe(true);
     expect(rest.filter((f) => !f.text?.startsWith("/*! Licences: THIRD-PARTY-NOTICES.txt */\n")).map((f) => f.name)).toEqual([]);
   });
 });

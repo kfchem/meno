@@ -2,6 +2,12 @@
   "shows": {
     "npm": [
       {
+        "name": "opentype.js",
+        "version": "2.0.0",
+        "license": "MIT",
+        "lock": "node_modules/opentype.js"
+      },
+      {
         "name": "rolldown",
         "version": "1.2.12",
         "license": "MIT",
@@ -12,6 +18,12 @@
         "version": "8.3.2",
         "license": "MIT",
         "lock": "node_modules/vite"
+      },
+      {
+        "name": "zustand",
+        "version": "5.0.15",
+        "license": "MIT",
+        "lock": "node_modules/zustand"
       }
     ],
     "beside": [

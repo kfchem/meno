@@ -8,7 +8,7 @@
  */
 import { drawnVolume, insidePolygon } from "./geometry";
 import { cellsOf, type Cells } from "./cells";
-import { atomDepth, boxesDepth, hydrogenSpot, isName, namesLaid, rowSideFree, segmentMeetsBox, type LabelSide } from "./names";
+import { atomDepth, boxesDepth, hydrogenSpot, isName, namesLaid, rowSideFree, segmentMeetsBox, twoLineBoxes, type LabelSide } from "./names";
 
 // (where a label's H goes is the names' business too: there for all that ask here)
 export { hydrogenSpot } from "./names";
@@ -604,6 +604,8 @@ export function ringIrregularity(
  * its count. A charged carbon, a bare vertex, has none here.
  */
 export function inkBoxes(el: string, hs: number, ways: readonly { x: number; y: number }[], side?: LabelSide): { x0: number; x1: number; y0: number; y1: number }[] {
+  // (a name set by hand on two lines, NMOM: its atom's symbol, and the group over or under it)
+  if ((side === "above" || side === "below") && isName(el)) return Object.values(twoLineBoxes(el, side));
   return inkBoxesWith(el, hs, () => (ways.length || side ? hydrogenSpot(ways, side) : { x: 0.5, y: 0 }));
 }
 

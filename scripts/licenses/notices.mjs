@@ -185,16 +185,16 @@ export async function bundledNpm(root = ROOT) {
 /**
  * What the files of the element for any page hold, built as `npm run
  * build-web` builds them, into a folder of its own: for the part that shows
- * and for the part that edits, its npm packages and the notices kept in
- * files of their own that go with it (`besideOf`); and the files themselves,
- * the text of each but the typefaces with it.
+ * (with what copies it) and for the part that edits, its npm packages and the
+ * notices kept in files of their own that go with it (`besideOf`); and the
+ * files themselves, the text of each but the typefaces with it.
  */
 export async function bundledElement(root = ROOT) {
   const shows = nothingYet();
   const edits = nothingYet();
-  // (the part that edits is a build within that one: vite.web.config.ts gives it the plugins that `api.inEditor` brings)
-  const inEditor = { name: "meno-notices-editor", api: { inEditor: () => recording(edits) } };
-  const { output } = await builtAside(root, "vite.web.config.ts", [...recording(shows), inEditor]);
+  // (what edits and what copies are builds within that one: vite.web.config.ts gives each the plugins that `api.inApart` brings)
+  const apart = { name: "meno-notices-apart", api: { inApart: (folder) => recording(folder === "editing" ? edits : shows) } };
+  const { output } = await builtAside(root, "vite.web.config.ts", [...recording(shows), apart]);
   for (const [part, held] of Object.entries({ shows, edits })) if (!held.modules.size) throw new Error(`nothing was noted of the part of the element that ${part}`);
   const part = (held) => ({ npm: packagesIn(held, root), beside: besideOf(held, root) });
   const text = (o) => (o.type === "chunk" ? o.code : Buffer.from(o.source).toString("utf8"));
@@ -600,15 +600,15 @@ export function composeElement({ shows, edits }, standard) {
   const text = [
     "THIRD-PARTY NOTICES",
     "",
-    "These are the notices of Meno's element for web pages: meno-structure.js",
+    "These are the notices of Meno's element for web pages: meno-workspace.js",
     "and the files it fetches, in the folders beside it. Meno is licensed under",
     "the Apache License 2.0 (LICENSE, beside this file). The element's files",
     "carry software by others, each under its own licence. This file gives, for",
     "each such package, its name, version and licence, where its source is",
     "kept, and the licence and notice files that come with it:",
     "",
-    `  Part 1. npm packages in the part that shows a structure (${shows.npm.length})`,
-    `  Part 2. npm packages in the part that edits one, in editing/ and assets/ (${edits.npm.length})`,
+    `  Part 1. npm packages in the part that shows a structure and copies it (${shows.npm.length})`,
+    `  Part 2. npm packages in the part that edits one, in editing/ (${edits.npm.length})`,
     "",
     ...NOT_AGAIN,
     "",
@@ -619,7 +619,7 @@ export function composeElement({ shows, edits }, standard) {
     "Written by scripts/licenses/notices.mjs (npm run notices) from a build of",
     "the element.",
     "",
-    ...part("Part 1. npm packages in the part that shows a structure", shows),
+    ...part("Part 1. npm packages in the part that shows a structure and copies it", shows),
     ...part("Part 2. npm packages in the part that edits one", edits),
   ].join("\n");
   const kept = ({ npm, beside }) => ({ npm: npm.map(recorded), beside });

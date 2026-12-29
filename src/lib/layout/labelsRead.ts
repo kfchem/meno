@@ -10,6 +10,7 @@ import { doubleBondSides } from "../chem/doubleSides";
 import { labelFont, letterPlaces } from "../chem/labelFonts";
 import { DEFAULT_STYLE_CHOICE, layoutOptionsFor, styleOf } from "../chem/style";
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
+import type { AbbreviationStructure } from "../chem/molecule";
 import type { LabelSide } from "./names";
 import type { Point } from "./geometry";
 import * as ownMath from "../ownMath";
@@ -23,8 +24,8 @@ const ZOOM = 40;
  */
 export const LANDS_WITHIN = 0.02;
 
-/** An atom of the drawing read: where it is, what it is, how many H it carries, and the way its label is put to read. */
-export type ReadAtom = { x: number; y: number; el: string; hs: number; charge?: number; side?: LabelSide; reads?: LabelSide };
+/** An atom of the drawing read: where it is, what it is, how many H it carries, the way its label is put to read, and what stands behind it where that says how it is written. */
+export type ReadAtom = { x: number; y: number; el: string; hs: number; charge?: number; side?: LabelSide; reads?: LabelSide; behind?: AbbreviationStructure };
 /** A bond of the drawing read, by its atoms' places, with its wedge where it has one (narrow at `narrow`). */
 export type ReadBond = { a: number; b: number; order: number; stereo?: "up" | "down"; narrow?: number };
 
@@ -257,6 +258,7 @@ function drawnOf(atoms: readonly ReadAtom[], bonds: readonly ReadBond[]): { draw
       ...(a.el !== "C" && usual !== a.hs ? { valence: sums[i] + a.hs } : {}),
       ...(a.side ? { labelSide: a.side } : {}),
       ...(a.reads ? { reads: a.reads } : {}),
+      ...(a.behind ? { abbrev: a.behind } : {}),
     } as Atom;
   });
   const drawnBonds: Bond[] = bonds.map((b, k) => ({
@@ -361,7 +363,7 @@ function landed(
  * the part of the drawing round them (`labelsLandingNear`).
  */
 export function landingOf(
-  atoms: readonly { el: string; hs?: number; charge?: number; labelSide?: LabelSide }[],
+  atoms: readonly { el: string; hs?: number; charge?: number; labelSide?: LabelSide; behind?: AbbreviationStructure }[],
   bonds: readonly { a: number; b: number; order: number }[],
   at: (a: number) => Point,
   stereo: { wedges: readonly { from: number; to: number; stereo: "up" | "down" }[]; hydrogens: readonly { on: number; at: Point }[] },
@@ -378,6 +380,7 @@ export function landingOf(
     ...(a.charge ? { charge: a.charge } : {}),
     ...(a.labelSide ? { side: a.labelSide } : {}),
     ...(reads?.[i] ? { reads: reads[i] } : {}),
+    ...(a.behind ? { behind: a.behind } : {}),
   }));
   const drawnBonds: ReadBond[] = bonds.map((b) => ({ a: b.a, b: b.b, order: b.order }));
   const drawnH = new Map<number, number>();

@@ -4,12 +4,12 @@ import { act } from "react";
 import { createRoot, extend } from "@react-three/fiber";
 import { connectStoreToDocument, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
-import { useClipboardActions } from "./clipboardActions";
+import { NOTHING_DRAWN_TO_PASTE, ONLY_DRAWN_PASTED, useClipboardActions } from "./clipboardActions";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { SEVERAL_SMILES } from "./chem/fromClipboard";
 import { resolve } from "./chem/resolve";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
-import { PASTE_STEP } from "./utils/copyPaste";
+import { PASTE_STEP, recordText } from "./utils/copyPaste";
 import { tooManyCells, tooManyLetters } from "./utils/textOnPage";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import type { SmilesList } from "./utils/smilesList";
@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 /** What a paste of `text` at (3, 4) - or, of null, of what is on the clipboard - does to an empty page: its atoms, its words, the coordinates shown, and what is said. */
-async function pasted(text: string | null, also: Parameters<typeof writeClipboard>[0] = [], seen?: () => { x0: number; y0: number; x1: number; y1: number }) {
+async function pasted(text: string | null, also: Parameters<typeof writeClipboard>[0] = [], seen?: () => { x0: number; y0: number; x1: number; y1: number }, drawings = false) {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
@@ -44,7 +44,7 @@ async function pasted(text: string | null, also: Parameters<typeof writeClipboar
   const lists: { list: SmilesList; asText: () => void }[] = [];
   const out: { clip?: ReturnType<typeof useClipboardActions> } = {};
   function Probe() {
-    out.clip = useClipboardActions(store, (m, at, lit) => (said.push(m), about.push([at, lit])), undefined, (s) => shown.push(...s), undefined, undefined, undefined, undefined, seen, (list, _at, asText) => lists.push({ list, asText }));
+    out.clip = useClipboardActions(store, (m, at, lit) => (said.push(m), about.push([at, lit])), undefined, (s) => shown.push(...s), undefined, undefined, undefined, undefined, seen, (list, _at, asText) => lists.push({ list, asText }), drawings);
     return null;
   }
   const canvas = { style: {}, width: 10, height: 10, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -362,5 +362,28 @@ describe("what is said of a SMILES as it is pasted", () => {
     const p = await pasted("CO", [{ flavor: "meno", text: JSON.stringify(copy) }]);
     expect([p.said.length, p.about]).toEqual([1, [[[], []]]]);
     expect(p.said[0]).toMatch(/left out/);
+  });
+});
+
+describe("a paste on a page of drawings alone (./pageParts)", () => {
+  const text = { name: "Notes", text: "words", at: { x: 0, y: 0, w: 100, h: 100 } } as never;
+  const carbon = { id: 1, x: 0, y: 0, el: "C" } as never;
+  const record = (atoms: never[]) => [{ flavor: "meno" as const, text: recordText({ atoms, bonds: [], sheets: [text] }) }];
+
+  it("takes the drawing out of a copy that holds more, and says that the rest was left out", async () => {
+    await writeClipboard(record([carbon]));
+    const p = await pasted(null, [], undefined, true);
+    expect(p.atoms).toHaveLength(1);
+    expect(p.said).toEqual([ONLY_DRAWN_PASTED]);
+  });
+
+  it("takes nothing of a copy that holds no drawing, nor a picture, and says so", async () => {
+    asked.pictures = 0;
+    await writeClipboard(record([]));
+    const p = await pasted(null, [], undefined, true);
+    expect([p.atoms.length, p.said]).toEqual([0, [NOTHING_DRAWN_TO_PASTE]]);
+    await writeClipboard([]);
+    const none = await pasted(null, [], undefined, true);
+    expect([none.said, asked.pictures]).toEqual([[NOTHING_DRAWN_TO_PASTE], 0]);
   });
 });

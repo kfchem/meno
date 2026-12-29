@@ -13,7 +13,6 @@ import { drawnBy } from "../../../../lib/settings/drawnBy";
 import type { Layout2D } from "../../../../lib/layout/engine";
 import type { WorkspaceDocument } from "../document";
 import { emptyWorkspaceDocument } from "../emptyDocument";
-import { endpointsHeld } from "./endpointsHeld";
 import { expandAbbreviation, writtenAsLabels, type LabelDrawnOut, type WrittenAsLabel } from "./labelsWritten";
 import { relayout, type Relayout } from "./relayout";
 import type { Atom, EditorState, Model, Sel } from "../store/types";
@@ -29,7 +28,8 @@ import { matchesOf, type Matched } from "./keptMatched";
 import { clearingAtMetals, fourForms, inputLaid, layoutJob, movedBy, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
 import { eachOn, fragmentsHolding, fragmentsOf, neighboursIn, piecesOf, structuresApart } from "./pieces";
-import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
+import { heldTogether, partOf } from "./structuresIn";
+import { atLabelOfSeveral } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { bridgedRingAtoms, NOT_DRAWN_FLAT, withRingsAsAsked } from "./perspectiveAsked";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
@@ -85,6 +85,7 @@ import { ALIKE_NOT_SHAPED, cameNoNearer, DoesNotFold, laidToShape, NOT_SHAPED, s
 
 export { partFormula } from "./formulasWritten";
 export { fragmentOf, fragmentsHolding, fragmentsOf } from "./pieces";
+export { partOf, structuresIn } from "./structuresIn";
 
 /**
  * The pieces a Clean-up of `around` takes - those holding it, or every one on the page - each as it is (`partOf`): each with a bond,
@@ -98,35 +99,6 @@ export function piecesAsked(model: Model, around: number | Iterable<number> | nu
       : fragmentsHolding(model, typeof around === "number" ? [around] : around, false);
   const each = eachOn(model, ids);
   return ids.map((p, i) => heldTogether(model, p, each[i])).filter((part) => part.bonds.length > 0 || (lone && loneLabel(part)));
-}
-
-/** Some of a structure: these atoms, and the bonds between them. */
-export const partOf = (model: Model, ids: Set<number>): Model => heldTogether(model, ids, { atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds });
-
-/** `partOf`, of its atoms and the bonds that are on them, already found. */
-function heldTogether(model: Model, ids: ReadonlySet<number>, { atoms, bonds }: Model): Model {
-  // (a haptic bond whose ring is not all in the part binds none in it; a residue under its label, taken with only what is at its C=O,
-  //  still bonded by that: chem/heldGroup)
-  return endpointsHeld(
-    heldWaysKept(model, {
-      atoms,
-      bonds: bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
-    }),
-  );
-}
-
-/**
- * The structures that hold these atoms, each as a part of the drawing - as *3D structure* makes them (chem/make3d), and as a drawing's
- * atoms are numbered in their own order (utils/drawnNumbers): one function, so that the two agree. A hydrogen bond is no bond of a
- * structure: the drawing's pieces that hold these atoms are taken by every bond drawn - a water a hydrogen bond holds comes with them -
- * and each is then split by the structure's bonds, so what a hydrogen bond alone joins - an enol and a water, an acid's dimer, a salt's
- * ion - is two structures, and neither holds it (CTFILE.md, *Bonds*).
- */
-export function structuresIn(model: Model, atoms: Iterable<number>): Model[] {
-  const structure = { ...model, bonds: model.bonds.filter((b) => !b.hydrogen) };
-  return fragmentsHolding(model, atoms)
-    .flatMap((ids) => fragmentsHolding(structure, ids))
-    .map((ids) => partOf(structure, ids));
 }
 
 /**

@@ -1,10 +1,11 @@
 /** What the check of sizes works out (sizes.ts), without a build, to be tested. */
 
-/** The part a built file is of, by its name without its mark: the entry and what loads with it are one, the element; and all the files of what edits, those it loads later too, are one, the editor. */
+/** The part a built file is of, by its name without its mark: the entry and what loads with it are one, the element; all the files of what edits, those it loads later too, are one, the editor, and all of what copies; the workers of each are another. */
 export function partOf(file: string): string {
-  if (/^editing[\\/]/.test(file)) return "editor";
+  const apart = /^(editing|copying)[\\/]/.exec(file)?.[1];
+  if (apart) return (apart === "editing" ? "editor" : apart) + (/worker-[\w-]{8}\.js$/i.test(file) ? "Workers" : "");
   const name = file.split(/[\\/]/).pop()!.replace(/\.js$/, "");
-  return name === "meno-structure" ? "element" : name.replace(/-[\w-]{8}$/, "");
+  return name === "meno-workspace" ? "element" : name.replace(/-[\w-]{8}$/, "");
 }
 
 /** A built module: its file, and those it imports as it loads, both under the build's folder. */

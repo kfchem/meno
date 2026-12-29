@@ -67,7 +67,7 @@ describe("what waits for the user's first action (Meno's question about keeping 
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it("never in the middle of something - the pointer still held, a guide open - but a beat after it ends", () => {
+  it("never in the middle of something - the pointer still held, a menu open - but a beat after it ends", () => {
     const run = vi.fn();
     const w = world();
     w.set(true);

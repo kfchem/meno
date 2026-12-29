@@ -1,6 +1,8 @@
-import { cutParts, labelFont, type Cut } from "../../../../lib/chem/labelFonts";
+import { cutParts, labelFont } from "../../../../lib/chem/labelFonts";
 import { runFont, type LabelSet, type PlacedRun, type TextItem } from "../../../../lib/chem/layout2d";
 import { cutName } from "../../../fonts/typefaces";
+
+export { cutsIn } from "../../../fonts/typefaceFiles";
 
 /**
  * How bold and italic runs are drawn on the canvas: in the typeface's own
@@ -12,18 +14,6 @@ import { cutName } from "../../../fonts/typefaces";
 
 /** Letters of a run drawn alike: where they start, the file they are drawn from - unset, the labels' own - and whether they are leaned or thickened to stand in for a cut's. */
 export type DrawnLetters = { text: string; x: number; font?: string; italic: boolean; bold: boolean };
-
-/** The cuts that `items`, set in `family`, are set in, each once: some of their letters bold, or italic. */
-export function cutsIn(items: readonly TextItem[], family: string): { family: string; as: Cut }[] {
-  const out = new Map<string, { family: string; as: Cut }>();
-  for (const t of items)
-    for (const r of t.runs ?? []) {
-      if (r.mark || !(r.bold || r.italic)) continue;
-      const of = { family: r.family ?? family, as: { bold: !!r.bold, italic: !!r.italic } };
-      out.set(cutName(of.family, of.as), of);
-    }
-  return [...out.values()];
-}
 
 /** Whether every cut `t`, set in `family`, needs is known among `urls` (`useCutUrls`): with one still being read, it is left as it was until it is. */
 export const cutsKnown = (t: TextItem, family: string, urls: Readonly<Record<string, string | null>>) =>

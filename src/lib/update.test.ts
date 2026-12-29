@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useNetwork } from "./net/network";
 import { answerUpdateQuestion, EVERY_MS, pageBusy, lookDue, looksDaily, mayLook, noticeShown, readySaid, UPDATE_CONSENT, UPDATE_PURPOSE, useUpdate, useUpdateDownloads, useUpdateQuestion, type UpdateState } from "./update";
-import { useGuide } from "./guide/guide";
 import { useFirstSetUp } from "./plugins/firstSetUp";
 import { DEFAULT_APP_SETTINGS, useAppSettings } from "./settings/appSettings";
 
@@ -197,21 +196,17 @@ describe("looking once a day, by the wall clock", () => {
     }
   });
 
-  it("waits while something is under way: the pointer held is busy, a guide open is busy, another card showing is busy, an idle page is not", () => {
+  it("waits while something is under way: the pointer held is busy, another card showing is busy, an idle page is not", () => {
     // (no page here: a document with nothing focused and no menu or Quick Add open)
     vi.stubGlobal("HTMLElement", class {});
     vi.stubGlobal("document", { activeElement: null, querySelector: () => null });
     const idle = () => {
-      useGuide.setState({ open: null });
       useFirstSetUp.setState({ phase: "none" }, true);
       useNetwork.setState({ asking: null });
     };
     idle();
     expect(pageBusy(false)).toBe(false);
     expect(pageBusy(true)).toBe(true);
-    useGuide.setState({ open: 0 });
-    expect(pageBusy(false)).toBe(true);
-    idle();
     useFirstSetUp.setState({ phase: "offered" }, true);
     expect(pageBusy(false)).toBe(true);
     idle();

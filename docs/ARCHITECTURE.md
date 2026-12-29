@@ -85,7 +85,8 @@ change lasts while the page is open.
 
 The typefaces of the computer's own (`typefaces`): their list and each one's
 file, in the app; none in a page. Which come with Meno, and what stands in for
-one that is not there, is `ui/fonts/typefaces.ts`'s.
+one that is not there, is `ui/fonts/typefaceFiles.ts`'s; `typefaces.ts` beside it is
+what components ask, and the canvas's text renderer.
 
 The window (`window`): made full screen for a talk (`fullScreen`), the talk's
 screen and the presenter's changed over (`swapScreens`), and whether it can be
@@ -166,9 +167,11 @@ answered by a promise, and `platform.test.ts` holds it to that.
 The clipboard (`clipboard`) and what is dragged in from other programs
 (`drops`), both asked for by `lib/clipboard` and `lib/drop` in Meno's own
 terms, `ClipItem` and `Flavor`: in the app the system's clipboard and the
-shell's reading of a drag; in a page, and where no shell has said which it is, a
-clipboard of Meno's own that lasts while the page is open and never holds
-files, and no `drops`: only what the page's own drag events carry. Which kinds a
+shell's reading of a drag; in a page the browser's clipboard, a copy kept on the
+page as well (`page/clipboard.ts`; *A structure edited in any page*), and where no
+shell has said which it is, a clipboard of Meno's own that lasts while it runs;
+neither holds files, and there are no `drops`: only what the page's own drag
+events carry. Which kinds a
 copy has, how they are framed and that a paste waits for a copy being made
 (`copying`) are `lib/clipboard`'s, the same in every shell.
 
@@ -183,7 +186,7 @@ molecules in 3D look - they ask of `src/lib/settings/drawnBy.ts`, which the
 settings' store tells where to read, and which has Meno's own until then.
 
 A structure given as text is drawn for a page by one function, `renderStructure`
-(`src/web/structure/renderStructure.ts`): a SMILES, a molfile or an RXN file, told
+(`src/web/workspace/renderStructure.ts`): a SMILES, a molfile or an RXN file, told
 by what it holds as Open tells it, comes back as the SVG the app exports of it, or
 as a sentence saying why there is none - whole, or not at all. It needs no window
 and fetches nothing; its letters are text, their typeface named only, so a page
@@ -192,7 +195,7 @@ that shows it has the style's typeface itself, or the reader's nearest stands in
 - `src/web` defines no chemistry and no drawing: it calls Meno's modules.
   `src/web/boundary.test.ts` refuses either there, and holds how many lines of
   code it may have.
-- `src/web/structure/reach.test.ts` follows its imports: no file, no store,
+- `src/web/workspace/reach.test.ts` follows its imports: no file, no store,
   nothing of the shell, no React and nothing drawn in 3D.
 - A structure whose atoms have their places is read and drawn with nothing that
   lays one out reached, and the same test holds it: what a label stands for is read
@@ -269,7 +272,7 @@ always was, with its own flags and in its own turn. For an element in a site's
 page the host is the element (`elementHost`): it hears only while the focus is
 inside it, and `blur` and `focus` are the focus going out of it and coming in.
 Nothing in the app makes such a host; an element that edits does
-(`src/web/structure/editor.tsx`).
+(`src/web/workspace/editor.tsx`).
 
 - **A part drawn on the page** asks `useHost()`; what goes by the page's store
   instead - a drag, a guide, the view's pan and zoom, a talk being given - asks
@@ -294,12 +297,14 @@ Nothing in the app makes such a host; an element that edits does
 
 ### A structure shown in any page
 
-`src/web/structure/meno-structure.ts` is what a page that is not Meno's loads to
+`src/web/workspace/meno-workspace.ts` is what a page that is not Meno's loads to
 show structures: a custom element, its name held in one constant
-(`STRUCTURE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
+(`WORKSPACE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
 (`src`), a text written into it (`<script type="text/plain">`) or a picture made
 beforehand by `renderStructure`, which it keeps as it is. By default it shows and
 does not edit (`edit`: *A structure edited in any page*, below).
+In a box larger than its drawing, looked at or edited, the drawing stands in the
+middle, no larger than its own size but with `zoom="fit"`.
 
 To a screen reader it is a picture called by its formula, or by the author's
 `label`; of several structures, each one's formula, as the app names structures
@@ -309,6 +314,27 @@ pressed then is the page's still. `get` gives the picture, or the structure as
 SMILES, a molfile, an SD file or an RXN file, in the words of Export and Copy as
 SMILES (`Workspace/chem/drawnText.ts`, which both call): a promise, what writes
 it being fetched when it is asked for. What has none of a kind says why.
+
+While it is only looked at, the Copy key copies the whole drawing once the element has
+the focus, as a click gives it; nothing is shown. It is what the app's Copy puts on a
+page's clipboard (*A structure edited in any page*), by the same code: the forms and
+their writing (`Workspace/copyForms.ts`), the PNG with Meno's record in it
+(`Workspace/copiedPng.ts`) and the clipboard (`lib/platform/page/clipboard.ts`). Where
+words of the page's are selected, the key is the page's. `copying.ts` holds the rest of
+it, fetched with the first copy and built by itself into `dist-web/copying/`, as what
+edits is into a folder of its own; nothing of what edits is fetched for it, and it
+reaches no 3D engine, no React and no worker (`tiers.test.ts`): the record and the flat
+files are `utils/copyRecord.ts`'s, molecules in 3D written by `copyPaste.ts` in the app
+alone. Once what edits is on the page, that copies, by its own modules. A picture
+made beforehand copies the structure written beside it (`smiles`, `src` or a text); with
+none beside it there is no structure to copy, and the clipboard is left as it was.
+
+`copy()` does the same for the page's script, or, while a visitor works in the element,
+what the Copy key would copy there. It is a promise of whether the browser's clipboard
+has the copy, its words at least, and is never refused: what is wrong goes to the
+console. A browser may let a page write its clipboard only from a person's press, so
+call it from one, a button's click; called outside one it gives `false` where the
+browser refuses, the copy then kept for a paste on this page alone.
 
 `npm run build-web` (`vite.web.config.ts`) builds it into `dist-web/`, apart from
 the app's build: ES modules, with the typefaces beside them, each found from where
@@ -353,12 +379,28 @@ their own names. Added, a face is fetched only when a letter asks for it: the
 italic for italics, the Japanese one for Japanese letters. A drawing is shown once
 its faces are there. Meno's colours are held on the element, not on the page.
 
+With a `name` the element is a field of the form around it (a form-associated
+custom element). The form is sent the structure as SMILES, or with
+`form-value="molfile"` as a molfile, by the same writers as `get`: from when `ready`
+is settled, and after each change by the time `change` is told; a call of `clear`,
+`undo`, `redo` or, once settled, `cleanUp` is in it at once. An element with nothing
+on it sends an empty value; one whose structure was not read, or has none of that
+kind, sends nothing, so that a site is never told of an empty drawing that is not
+one. Without a `name` it sends nothing and fetches nothing for it; with one, what
+writes the text is fetched as the page opens. A form's reset puts back what the
+attributes give, as a field's does, not what the page's script set by `value`.
+Disabled, by its own attribute or a `fieldset`'s, it is looked at alone: the page
+goes and the drawing stays. Where the browser fills a form in again, a page gone back
+to, what was drawn comes back as it lay, but not its undo: the browser is given a
+molfile, or an RXN file of a reaction, to keep, and nothing of an element that was not
+changed.
+
 ### A structure edited in any page
 
 With `edit="on"` the element's drawing can be changed, on the app's own page; any
 other word is "off", the default, looking only. The element draws nothing of its
 own to say which: no icon, no button.
-`src/web/structure/editor.tsx` mounts `Workspace` in the element's root, over the
+`src/web/workspace/editor.tsx` mounts `Workspace` in the element's root, over the
 picture. Nothing the app does is written again for it. `Workspace` takes what of
 the app's page it has by one prop, `parts` (`Workspace/pageParts.ts`): "all", the
 app's, or "drawing", the 2D page alone, with no files saved, opened or dropped, no
@@ -380,7 +422,8 @@ is not there, rather than greyed.
   `userData`). Given back, the picture written anew is laid under the page atom on
   atom, the page fades off it, and only then does the picture go to its own place,
   where the page had been panned or zoomed. The element keeps its size throughout.
-- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`.
+- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`,
+  its workers with it, which have a ceiling of their own (`editorWorkers`).
   Built with the parts that show, the modules both run on would carry what only the
   editor calls of them, to every page that only shows a structure.
 - **One page drawn at a time.** The app's pages share one renderer (`pageRenderer.ts`),
@@ -411,6 +454,24 @@ is not there, rather than greyed.
 - **The site's selection and clipboard** are its own: what keeps Select all and Copy
   from the app's own words is heard on the element's host, so only with the focus in
   it.
+- **Copy, Cut and Paste** are the app's (`clipboardActions.ts`), for the element that
+  has the keys. The page's clipboard takes a `smiles` beside the record, so a copy is
+  a SMILES in plain text, a PNG, and HTML that holds that PNG whole
+  (`lib/pictureHtml.ts`): a browser writes a PNG anew, without the record in it, and
+  keeps HTML. The app reads the record out of that HTML too, where the PNG beside it
+  has none. The page keeps its last copy whole besides, one for
+  every element whether looked at or edited, known again by its words and
+  the size of its picture, so a paste on the same page needs nothing of the browser
+  but that. A paste's key is held until the browser's own paste event tells what is
+  pasted, for which it asks no leave; one that tells nothing within 300 ms, and the
+  menu's Paste, read the clipboard, for which it may ask. Where the browser refuses a
+  copy, the words and the record go by a copy event, or stay on this page alone, and
+  the app says that there is no picture.
+- **What a paste brings** beyond drawings - molecules in 3D, pictures, PDFs, texts,
+  slides, a workflow's parts - is not put on the page (`copyPaste.ts` `drawnAlone`):
+  the rest is, and that something was left out is said where the app says what a paste
+  could not read; of a copy with no drawing in it, that nothing reads as one. A list of
+  SMILES and a text of coordinates, which the app shows first, are words there.
 - **Nothing is kept** in the browser's storage, and no file is asked for: the
   platform it runs on is a browser page's without either.
 
@@ -469,15 +530,17 @@ src/
   lib/page/               host.ts: where a page hears its keys, the wheel and the focus (*Where a page hears
                           its keys*); typesInto.ts: whether a key is typed into something
   web/                    what shows Meno's drawings in a page, calling Meno's modules alone (*Meno in a browser page*):
-                          structure/renderStructure.ts, a structure given as text, as the app's SVG;
-                          structure/meno-structure.ts, the element that shows one in any page; sizes.json, its parts' ceilings;
+                          workspace/renderStructure.ts, a structure given as text, as the app's SVG;
+                          workspace/meno-workspace.ts, the element that shows one in any page; sizes.json, its parts' ceilings;
                           THIRD-PARTY-NOTICES.txt, the notices of the packages its files hold (npm run notices)
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
                           kindTold.ts: what a file is among kinds given, without those registered;
                           structures.ts: Meno's own reading of MOL, SD, RXN, XYZ and PDB files, run in
-                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); drawingGiven.ts: the
+                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); structures3d.ts: of files
+                          with places in 3D - PDB, XYZ, and a MOL or SD file's records in 3D (ctRecords.ts) - reaching
+                          no layout engine, SMILES reader or drawing's reader (structures3d.test.ts); drawingGiven.ts: the
                           fields a drawing a plugin's reader gives may hold, and its check; picturesGiven.ts: the
                           pictures handed over with it, gathered in parts and checked; writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
@@ -501,8 +564,6 @@ src/
   lib/calc/               readers of calculation output: the catalog, reading, promises, Meno's own reading
   lib/plugins/            plugins' manifests (data), read and checked; the plugins Meno knows of, found in their folders;
                           the roles and kinds of step Meno defines; each plugin's one worker (process.ts), its queue (queue.ts)
-  lib/guide/              Meno's first steps (steps.ts) and the one shown (guide.ts)
-  ui/guide/               the first steps, shown in Meno's own card beside the part each points at (GuideCard)
   lib/jobs.ts             jobs: programs run for a workflow's steps, apart from Meno (src-tauri/src/jobs.rs)
   lib/log.ts              the page's errors and warnings into Meno's log (see *Meno's log*)
   lib/chem/elements.ts    the one element table: symbol, number, name, colour, van der Waals and covalent radii, each column's source cited
@@ -1308,7 +1369,9 @@ What is left before the editor counts as finished, and in what order, is in
   rest, pictures - follows the camera's eye (`utils/page.ts#eyeOf`, none
   for an orthographic camera; `seenAt`), so a view that is to show depth
   can have a perspective camera instead (`PageCamera`, which keeps
-  `camera.zoom`'s meaning on the page). A point of the screen is taken to
+  `camera.zoom`'s meaning on the page). The zoom a box fits a room of the
+  screen at is `utils/page.ts#boxFitted`: the page's fit, and a molecule's
+  shown outside it (`components/Shown3D`). A point of the screen is taken to
   the page with `utils/page.ts#pageAt`, never by unprojecting alone. Page layers keep to the page (z within a few
   thousandths) and are ordered by drawing order. Each visual layer
   is its own component in `components/` (`Bonds2D`, `Atoms2D`, `Wedges2D`,
@@ -1387,7 +1450,7 @@ What is left before the editor counts as finished, and in what order, is in
   prefix, R, S, E or Z - is drawn in the typeface's own file of it: Meno's
   own for IBM Plex Sans, the system's for one of the system's (`font_file`),
   read as the first letter is set so and never before
-  (`ui/fonts/typefaces.ts` `requestCut`). Until it is read, what was drawn
+  (`ui/fonts/typefaceFiles.ts` `requestCut`). Until it is read, what was drawn
   stays as it was, and a label new to the page is not drawn; then it fades
   in, so no letter is seen in one form and then the other
   (`components/letterCuts.ts`). A typeface with no such file, and a letter
@@ -1424,7 +1487,7 @@ What is left before the editor counts as finished, and in what order, is in
   the calculation readers (`lib/calc`).
 - **Templates**: a chemist's own drawings kept by a name (`utils/templates.ts`,
   `SaveTemplatePanel`), each in Settings (`appSettings.ts#SavedTemplate`) as
-  the record a copy writes (`utils/copyPaste.ts`), and put down as a paste is
+  the record a copy writes (`utils/copyRecord.ts`), and put down as a paste is
   by its name typed in Quick Add's field (`utils/quickAddSmiles.ts#templateTyped`) -
   docs/EDITOR-2D.md, *Templates*.
 - **Chemistry**: RDKit's marks on the structure, in `chem/` and
@@ -1530,6 +1593,19 @@ What is left before the editor counts as finished, and in what order, is in
     cards). `render3d` draws a picture's the same way, instanced, with
     every ball and stick casting, and a screen shade at full resolution
     per tile, each tile drawn with a margin as wide as the shade looks.
+  - Outside the page: `components/Shown3D` shows one molecule on a canvas of
+    its own, drawn by the page's own `Molecule3DView` and turned by a drag at
+    the style's speed, with its coasting. It is given all it shows - the
+    molecule, its style and look, how it is turned at first, its size, which
+    camera sees it - and asks no store for any of it. The camera is a
+    perspective one as far off as the molecule needs however it is turned
+    (`StyleEditor/framing`), or the page's orthographic one at the zoom that
+    fits it so (`utils/page.ts#boxFitted`). Settings' preview
+    (`StyleEditor/Preview3D`) is this with its sample, seen in perspective.
+    However many are shown, the pictures' one renderer draws them. What it
+    draws with still reaches the stores by itself: `KeyLight3D` the
+    settings, for a very large drawing's notice, and `Molecule3DView` the
+    workspace's, for whether a talk is given.
   - The pointer: hovered, its outline lights up faintly and the atom under
     the pointer swells on a spring. A drag on it - its atoms, bonds or
     within its rings - turns it, with inertia; on one selected, it moves
@@ -2017,6 +2093,10 @@ the kinds the plugins here or on offer online (their catalogue entries'
     the drawing, laid out, a reaction's arrow and "+" signs, and the
     molecules in 3D with their frames and energies - as `structures` in its
     answer. The page checks it (`checkedStructures`) as it would a plugin's.
+    What has places in 3D is read by `lib/io/structures3d.ts`, which can be
+    imported without the layout engine, the SMILES reader and the drawing's
+    readers: `readPdbStructures`, `readXyzStructures`, and `readCtRecords`,
+    a MOL or SD file's records, those drawn flat only named (`flatAt`).
   - The cube (`lib/calc/cube.ts`), from the layout Gaussian's documentation
     gives: a cube's molecule, in ångströms, and its grids as a list, each a
     promise, shown as it comes (a list's `shown`, opened by `shownLists` as
