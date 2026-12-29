@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import type { JobSeen, WorkflowStep } from "../store/types";
 import { cardState } from "./cardState";
-import { runViews, stopAllNote, type RunsUnderWay } from "./runViews";
+import { stopAllNote } from "./earlierRuns";
+import { runViews, type RunsUnderWay } from "./runViews";
 
 const step = (over: Partial<WorkflowStep> = {}): WorkflowStep => ({ id: 1, kind: "optimise", by: "tightbind", x: 0, y: 0, ...over }) as WorkflowStep;
 const seen = (states: string): Record<string, JobSeen> =>

@@ -4,7 +4,8 @@
  * run the chemist keeps; a run drops the others, and the menu that starts
  * it says which, and what they gave, before it is pressed.
  */
-import type { StepRunKept, WorkflowSet, WorkflowStep } from "../store/types";
+import { finished } from "../../../../lib/jobs";
+import type { JobSeen, StepRunKept, WorkflowSet, WorkflowStep } from "../store/types";
 import { passSaid, type PassUnderWay } from "./cardState";
 import { allToRun, resultsOf, stepsAfter, stepsRun, type Flow } from "./flow";
 import { kindInfo } from "./kinds";
@@ -105,4 +106,14 @@ export function runNote(doc: Parameters<typeof stepsRun>[0], id: number, now = D
 export function runAllNote(doc: Parameters<typeof allToRun>[0], now = Date.now()): string | undefined {
   const all = droppedBy(doc, allToRun(doc), now);
   return all ? `Drops ${all} from this workspace` : undefined;
+}
+
+/**
+ * What *Stop all* says before it is pressed: how many of the running steps' jobs are done, which a step stopped does not bring in - its next
+ * run takes them up again (docs/WORKFLOWS.md, *Stop*). None where none is done yet.
+ */
+export function stopAllNote(steps: readonly Pick<WorkflowStep, "running">[], jobsSeen: Readonly<Record<string, Pick<JobSeen, "state"> | undefined>>): string | undefined {
+  const jobs = steps.flatMap((s) => s.running?.jobs ?? []);
+  const done = jobs.filter((j) => finished(jobsSeen[j.id]?.state ?? "waiting")).length;
+  return done ? `${done} of ${jobs.length} done ${done === 1 ? "is" : "are"} not brought in, but taken up by the next run` : undefined;
 }

@@ -59,13 +59,3 @@ export function runViews({ steps, jobsSeen, readying, menoWorking, passes, quiet
   for (const [id, pass] of Object.entries(passes)) out.set(Number(id), { waiting: false, view: { ended: 0, total: 0, pass } });
   return out;
 }
-
-/**
- * What *Stop all* says before it is pressed: how many of the running steps' jobs are done, which a step stopped does not bring in - its next
- * run takes them up again (docs/WORKFLOWS.md, *Stop*). None where none is done yet.
- */
-export function stopAllNote(steps: readonly Pick<WorkflowStep, "running">[], jobsSeen: Readonly<Record<string, Pick<JobSeen, "state"> | undefined>>): string | undefined {
-  const jobs = steps.flatMap((s) => s.running?.jobs ?? []);
-  const done = jobs.filter((j) => finished(jobsSeen[j.id]?.state ?? "waiting")).length;
-  return done ? `${done} of ${jobs.length} done ${done === 1 ? "is" : "are"} not brought in, but taken up by the next run` : undefined;
-}
