@@ -48,7 +48,7 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a drawing edited": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/menoAlone"],
   // (what draws a workflow is asked for ahead by the menu of a page being edited)
-  "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/workflow", "editing/pictureReading", "editing/pictureWorker", "editing/structuresWorker"],
+  "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/workflow", "editing/pictureReading", "editing/pictureWorker"],
 };
 
 /** The files a page of `asked` parts fetches of `built`, each once. */

@@ -615,8 +615,8 @@ another time is not there with any.
   of its workers is built whole: a file shared with the page holds all the page calls of
   it, and the worker would take in more than it runs and answer later, for nothing. A
   visitor fetches them over a line, so there the four largest workers (what lays out, what
-  a molecule is read by, what drafts a conversation's rewrite, what reads structures out
-  of pictures) import the page's files, for some 400 kB each not fetched a second time,
+  a molecule is read by, what drafts a conversation's rewrite, what reads the structures
+  of a PDF's figures) import the page's files, for some 400 kB each not fetched a second time,
   and each is a thread of its own as before. The others stay whole there too, for little
   to fetch, or because they would answer later by more than the fetch takes:
   `vite.workers.ts` names every worker, with the reason. The build ends at one it does not
