@@ -26,6 +26,7 @@ import { stepMapAt } from "./cycleMaps";
 import type { Block } from "./blocks3d";
 import { drawnAt } from "./testdata/reactionStep";
 import { useAtomMaps } from "./useAtomMaps";
+import "../../../../testing/cleaningThere";
 
 /** A stand-in for the plugin that makes a structure in 3D: the atoms and bonds it is sent, flat, C, N and O given the hydrogens they lack. */
 function inSpace({ molblock }: Block) {

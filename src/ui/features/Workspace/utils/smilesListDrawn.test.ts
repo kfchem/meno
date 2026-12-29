@@ -3,6 +3,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { OPEN_NOT_TOLD, OPEN_NOT_TOLD_SAID, type Arrived, type OpenTold } from "../chem/openSaid";
 import { smilesListIn } from "./smilesList";
 import { opensOfAll, smilesListDrawn } from "./smilesListDrawn";
+import "../../../../testing/cleaningThere";
 
 // What becomes of each line of a list of SMILES as it is laid out, and what is said of them: the layout stood in for where it is to fail,
 // or to come with something to say.
