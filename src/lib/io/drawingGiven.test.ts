@@ -130,7 +130,7 @@ describe("a drawing a reader gives, held to its fields", () => {
   it("is made anew of what was given: nothing dropped where every field reads", () => {
     const d = plain();
     const got = read(d);
-    expect(got).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [] });
+    expect(got).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [], starts: [] });
     expect(got.record.atoms[0]).not.toBe(d.atoms[0]);
   });
 
@@ -139,8 +139,9 @@ describe("a drawing a reader gives, held to its fields", () => {
     for (const [name, spec] of Object.entries(DRAWING_FIELDS)) {
       if (spec.is === "rings" || name === "pluses") continue;
       // (an orbital's place: with the orbitals, below)
+      // (where words are, by their middle or their start: below)
       // (the hydrogens stated: ./drawingSettled.test - what is kept of them is the atom's valence, where Meno counts otherwise)
-      expect(new Set(Object.keys(FIELDS[name].fields)), name).toEqual(new Set(may(spec as Spec).filter((k) => !(name === "relations" && k === "at") && k !== "hydrogens")));
+      expect(new Set(Object.keys(FIELDS[name].fields)), name).toEqual(new Set(may(spec as Spec).filter((k) => !(name === "relations" && k === "at") && k !== "hydrogens" && !(name === "captions" && ["x", "y", "start"].includes(k)))));
     }
   });
 
@@ -199,7 +200,7 @@ describe("a drawing a reader gives, held to its fields", () => {
       aromaticRings: { "1-2-3": true },
       ringFills: { "1-2-3": "#ffeeaa" },
     };
-    expect(read(d)).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [] });
+    expect(read(d)).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [], starts: [] });
     const wrong = read({ ...plain(), aromaticRings: { "3-2-1": true, "1-2-4": true, "1-2-99": true, "1-2": true }, ringFills: { "1-2-3": "yellow" } });
     expect(wrong.record).not.toHaveProperty("aromaticRings");
     expect(wrong.record).not.toHaveProperty("ringFills");
@@ -266,6 +267,20 @@ describe("a drawing a reader gives, held to its fields", () => {
     const cells = of({ text: `a${"\t".repeat(200)}${"\n".repeat(200)}`, grid: {} });
     expect((cells.record.captions as Json[])[0]).not.toHaveProperty("grid");
     expect(cells.dropped.details).toBe(1);
+  });
+
+  it("takes words by their middle or by where they start: one of the two", () => {
+    const of = (place: Json) => read({ ...plain(), captions: [{ id: 7, text: "made up", ...place }] });
+    const start = of({ start: { x: 3, y: 4 } });
+    expect(start.record.captions).toEqual([{ id: 7, x: 3, y: 4, text: "made up" }]);
+    expect(start.starts).toEqual([7]);
+    expect(start.dropped).toEqual(NOTHING);
+    // (both: the middle, the start dropped; half a middle beside a start: that dropped; no place, or none that reads: left out)
+    const both = of({ x: 1, y: 2, start: { x: 3, y: 4 } });
+    expect([both.record.captions, both.starts, both.dropped.details]).toEqual([[{ id: 7, x: 1, y: 2, text: "made up" }], [], 1]);
+    const half = of({ x: 1, start: { x: 3, y: 4 } });
+    expect([half.record.captions, half.starts, half.dropped.details]).toEqual([[{ id: 7, x: 3, y: 4, text: "made up" }], [7], 1]);
+    for (const none of [{}, { x: 1 }, { start: { x: 3 } }]) expect(of(none)).toMatchObject({ starts: [], dropped: { things: { captions: 1 }, details: 0 } });
   });
 
   it("takes nothing a drawing does not hold, and counts it", () => {
@@ -361,10 +376,18 @@ describe("an answer made to do harm", () => {
 describe("what a reader says it did not carry", () => {
   it("is read as names and counts, each on one line and cut to length", () => {
     expect(notCarriedGiven([{ what: "spectra", count: 2, how: "left-out" }, { what: "half arrows", count: 1, how: "nearly", as: "plain arrows", on: { arrows: [1] } }, { what: " a\n\u202Eb\u0000 c ", count: 1, how: "damaged", as: "x" }])).toEqual({
-      list: [{ what: "spectra", count: 2, how: "left-out" }, { what: "half arrows", count: 1, how: "nearly", as: "plain arrows" }, { what: "a b c", count: 1, how: "damaged" }],
+      list: [{ what: "spectra", count: 2, how: "left-out" }, { what: "half arrows", count: 1, how: "nearly", as: "plain arrows", on: { arrows: [1] } }, { what: "a b c", count: 1, how: "damaged" }],
       more: 0,
     });
     expect(notCarriedGiven([{ what: "\u{1F9EA}".repeat(500), count: 1, how: "left-out" }]).list[0].what).toBe("\u{1F9EA}".repeat(NAME_MOST));
+  });
+
+  it("reads which things an entry drawn nearly is of, by the ids the record has them by, and lets go of what names none", () => {
+    const on = (v: unknown, how = "nearly", ids?: ReadonlyMap<number, number>) => notCarriedGiven([{ what: "a", count: 1, how, on: v }], ids).list[0].on;
+    expect(on({ atoms: [1, 1, "2", null, 3], bonds: [1, 7], captions: [], pluses: [1], shapes: 4 })).toEqual({ atoms: [1, 3], bonds: [1, 7] });
+    expect(on({ atoms: [1], bonds: [1, 7] }, "nearly", new Map([[1, 11]]))).toEqual({ atoms: [1], bonds: [11] });
+    for (const none of [undefined, null, [], "all", {}, { atoms: ["1"] }]) expect(on(none)).toBeUndefined();
+    for (const how of ["left-out", "damaged"]) expect(on({ atoms: [1] }, how)).toBeUndefined();
   });
 
   it("counts what does not read, and what is past the first 200", () => {

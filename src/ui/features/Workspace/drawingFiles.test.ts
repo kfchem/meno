@@ -19,6 +19,17 @@ import { atomAs } from "./utils/atomAs";
 import { notAsInFile } from "./utils/drawingFiles";
 import { H_CHOSEN_SAID } from "./utils/fileDrawn";
 import type { Drawn } from "./store/types";
+import { labelSetOf, placeLabel } from "../../../lib/chem/layout2d";
+import { wordsLabelSet, wordsSet, wordsFontPx } from "../../../lib/chem/captions";
+import { ACS_1996, styleOf } from "../../../lib/chem/style";
+import { editorLayoutOptions } from "./layoutOptions";
+import { writeMolfile } from "../../../lib/chem/molWriter";
+import { drawingSvg } from "./drawingLayout";
+import { recordText, readRecord } from "./utils/copyPaste";
+import { structureNoteSays, structureNotesOf } from "./utils/layoutNotes";
+import { arrowNow, captionNow, nearlyKey, nearlyOfThing, nearlyOff, nearlySaid, shapeNow } from "./utils/nearlyRead";
+import { partTaken } from "./utils/partTaken";
+import { readWorkspace, workspaceText } from "./utils/workspace";
 
 const asked: { kind: string; name: string; text: string }[] = [];
 let answer: unknown;
@@ -302,6 +313,51 @@ describe("aromatic bonds and stated hydrogens, on the page", () => {
   });
 });
 
+describe("words given by where they start, on the page", () => {
+  /** Words from (4, 3), put down beside an atom at the origin; and each of their lines as drawn: the first letter's pen, on its baseline, from that atom. */
+  const linesOf = async (words: object, bondPt?: number) => {
+    answer = { drawing: drawing({ atoms: [{ id: 1, x: 0, y: 0, el: "Cl" }], bonds: [], arrows: [], shapes: [], relations: [], captions: [{ id: 5, start: { x: 4, y: 3 }, ...words }], ...(bondPt ? { bondPt } : {}) }), notCarried: [] };
+    const { store, st } = editor();
+    putOpened(store, await recordOf(), { x: 20, y: -7 }, true);
+    const [c] = st().captions;
+    const opts = editorLayoutOptions(styleOf(st().docStyle));
+    const set = labelSetOf(opts);
+    const lines = new Map<number, { x: number; y: number }>();
+    for (const t of wordsSet(c, opts, set).items) {
+      const run = placeLabel(t, wordsFontPx(c, opts), wordsLabelSet(c, set))[0];
+      if (!lines.has(t.y) || run.x < lines.get(t.y)!.x) lines.set(t.y, { x: run.x - st().model.atoms[0].x, y: run.y - st().model.atoms[0].y });
+    }
+    return { c, st, lines: [...lines.entries()].sort((a, b) => b[0] - a[0]).map(([, p]) => p) };
+  };
+  /** (4, 3) of the file as the workspace has it: at its own bond's length. */
+  const same = (st: { docStyle: Parameters<typeof bondPtOf>[0] }) => bondPtOf(st.docStyle);
+  const near = (p: { x: number; y: number }, x: number, y: number) => {
+    expect(p.x).toBeCloseTo(x, 6);
+    expect(p.y).toBeCloseTo(y, 6);
+  };
+
+  it("one line, two lines, a size of its own, lines to the right or centred: the first begins there", async () => {
+    const bondPt = same(editor().st());
+    for (const words of [{ text: "Made up" }, { text: "Made up", size: 24 }, { text: "Made up words\nand", align: "left" }, { text: "Made\nup words here", align: "right" }, { text: "Made\nup words here" }, { text: "Made up words here and there", width: 4, align: "left" }, { text: "Made\tup\nof\tcells", grid: {} }]) {
+      const { lines } = await linesOf(words, bondPt);
+      near(lines[0], 4, 3);
+      for (const l of lines.slice(1)) expect(l.y).toBeLessThan(3);
+    }
+    const right = (await linesOf({ text: "Made\nup words here", align: "right" }, bondPt)).lines;
+    expect(right[1].x).toBeLessThan(4 - 1);
+    expect(notices()).toEqual([]);
+  });
+
+  it("from a file whose bond is printed longer: at the same place among its parts, its size by the same ratio", async () => {
+    const bondPt = 2 * same(editor().st());
+    const { c, lines, st } = await linesOf({ text: "Made up", size: 24 }, bondPt);
+    near(lines[0], 4, 3);
+    expect(c.size).toBeCloseTo(12, 6);
+    expect(st()).not.toHaveProperty("starts");
+    expect(c).not.toHaveProperty("start");
+  });
+});
+
 describe("what of a file is not on the page as the file has it", () => {
   it("is said once, in the corner, by what the reader calls it and what Meno dropped", async () => {
     answer = {
@@ -323,6 +379,140 @@ describe("what of a file is not on the page as the file has it", () => {
     expect(notAsInFile("a.doodle", none, { list, more: 3 })?.text).toBe("Left out: 1 kind 1, 1 kind 2, 1 kind 3, 1 kind 4, 1 kind 5 and 5 more. The rest of a.doodle opened.");
     expect(notAsInFile("a.doodle", none, { list: [], more: 0 })).toBeNull();
     expect(notAsInFile("a.doodle", none, { list: [{ what: "wavy wedges", count: 1, how: "nearly" }], more: 0 })).toEqual({ title: "Part of the file drawn otherwise", text: "Drawn as the nearest there is: 1 wavy wedges. The rest of a.doodle opened." });
+  });
+});
+
+describe("what a reader drew nearly, on the thing it is of", () => {
+  const near = (what: string, on: object, more: object = {}) => ({ what, count: 1, how: "nearly", as: "a plain one", on, ...more });
+  const put = async (...notCarried: object[]) => {
+    answer = { drawing: drawing(), notCarried };
+    const e = editor();
+    putOpened(e.store, await recordOf(), { x: 0, y: 0 }, true);
+    const model = () => e.st().model;
+    /** What each structure's mark says, by how many atoms it has. */
+    const marks = () => structureNotesOf(model()).map((n) => structureNoteSays(n, "").warnings);
+    const bond = (between: [number, number]) => model().bonds.find((b) => b.a === model().atoms[between[0]].id && b.b === model().atoms[between[1]].id)!;
+    return { ...e, model, marks, bond };
+  };
+  const WAVY = "From one.doodle: 1 odd bond as a plain one.";
+
+  it("a bond: its structure's mark says it, the corner too - though the bonds were numbered anew, their ids being atoms' as well", async () => {
+    const { marks, model, bond } = await put(near("odd bond", { bonds: [3] }));
+    expect(marks()).toEqual([[WAVY]]);
+    expect(model().bonds.filter((b) => b.nearly)).toEqual([bond([1, 3])]);
+    expect(notices()).toEqual([{ title: "Part of the file drawn otherwise", text: "Drawn as the nearest there is: 1 odd bond as a plain one. The rest of one.doodle opened." }]);
+  });
+
+  it("goes as that part is edited, and an undo brings it back; an edit elsewhere, a move or a colour leaves it", async () => {
+    const { marks, bond, st, doc } = await put(near("odd bond", { bonds: [3] }));
+    const key = nearlyKey(st().model);
+    st().setBondOrder(bond([0, 1]).id, 2);
+    st().colourParts({ atoms: st().model.atoms.map((a) => a.id), bonds: st().model.bonds.map((b) => b.id) }, "color", "#123456");
+    doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + 3 })) } }));
+    expect(marks()).toEqual([[WAVY]]);
+    expect(nearlyKey(st().model)).toBe(key);
+    st().setBondOrder(bond([1, 3]).id, 2);
+    expect(marks()).toEqual([]);
+    expect(nearlyKey(st().model)).not.toBe(key);
+    doc.undo();
+    expect(marks()).toEqual([[WAVY]]);
+  });
+
+  it("an entry of several parts goes with any one of them, changed or deleted; another entry stays, and one mark says all", async () => {
+    const { marks, bond, model, doc } = await put(near("odd bonds", { bonds: [1, 3] }, { count: 2, as: "plain ones" }), near("odd atom", { atoms: [5] }));
+    const [both, atom] = ["From one.doodle: 2 odd bonds as plain ones.", "From one.doodle: 1 odd atom as a plain one."];
+    expect(marks()).toHaveLength(1);
+    expect(new Set(marks()[0])).toEqual(new Set([both, atom]));
+    const { id, b: end } = bond([0, 1]);
+    doc.edit("delete", (d) => ({ ...d, model: { atoms: d.model.atoms.filter((a) => a.id !== model().atoms[0].id), bonds: d.model.bonds.filter((x) => x.id !== id) } }));
+    expect(end).toBeDefined();
+    expect(marks()).toEqual([[atom]]);
+    doc.undo();
+    expect(new Set(marks()[0])).toEqual(new Set([both, atom]));
+  });
+
+  it("words, an arrow and a shape each say it themselves; more than one thing in an entry, no count", async () => {
+    const { st, doc, marks } = await put(near("odd things", { captions: [1], arrows: [1], shapes: [1] }, { count: 7, as: undefined }));
+    const line = ["From one.doodle: odd things, drawn as the nearest there is."];
+    const says = () => {
+      const { captions: [c], arrows: [a], shapes: [s] } = st();
+      return [nearlyOfThing(c.nearly, () => captionNow(c)), nearlyOfThing(a.nearly, () => arrowNow(a)), nearlyOfThing(s.nearly, () => shapeNow(s))];
+    };
+    expect(says()).toEqual([line, line, line]);
+    expect(marks()).toEqual([]);
+    st().setArrowForm([st().arrows[0].id], { color: "#00ff00" });
+    expect(says()).toEqual([line, line, line]);
+    st().setArrowForm([st().arrows[0].id], { dash: true });
+    expect(says()).toEqual([line, [], line]);
+    doc.edit("write", (d) => ({ ...d, captions: d.captions!.map((c, i) => (i ? c : { ...c, text: "other words" })) }));
+    expect(says()).toEqual([[], [], line]);
+    doc.undo();
+    doc.undo();
+    expect(says()).toEqual([line, line, line]);
+  });
+
+  it("said to have been checked, it goes in one step, and an undo brings it back", async () => {
+    const { st, doc, marks, model } = await put(near("odd bond", { bonds: [3] }), near("odd words", { captions: [1] }), near("odd arrow", { arrows: [1] }), near("odd shape", { shapes: [1] }));
+    const all = [{ atoms: new Set(model().atoms.map((a) => a.id)) }, { kind: "caption", id: st().captions[0].id }, { kind: "arrow", id: st().arrows[0].id }, { kind: "shape", id: st().shapes[0].id }] as const;
+    for (const at of all) {
+      const depth = doc.history().undoDepth;
+      expect(nearlySaid(st(), at)).toBe(true);
+      st().setNearlyChecked(at);
+      expect([nearlySaid(st(), at), doc.history().undoDepth]).toEqual([false, depth + 1]);
+      // (nothing more to say: no step)
+      st().setNearlyChecked(at);
+      expect(doc.history().undoDepth).toBe(depth + 1);
+      doc.undo();
+      expect(nearlySaid(st(), at)).toBe(true);
+    }
+    expect(marks()).toEqual([[WAVY]]);
+  });
+
+  it("is saved with the page and opened with it, and goes with a copy", async () => {
+    const { st, store } = await put(near("odd bond", { bonds: [3] }), near("odd words", { captions: [1] }), near("odd arrow", { arrows: [1] }), near("odd shape", { shapes: [1] }));
+    const kept = (d: Pick<Drawn, "atoms" | "bonds" | "captions" | "arrows" | "shapes">) => [d.bonds, d.captions!, d.arrows!, d.shapes!].map((l) => (l as { nearly?: { what: string }[] }[]).flatMap((x) => x.nearly?.map((n) => n.what) ?? []));
+    const each = [["odd bond"], ["odd words"], ["odd arrow"], ["odd shape"]];
+    const ws = readWorkspace(workspaceText(st()))!;
+    expect(kept(ws.drawn)).toEqual(each);
+    expect(structureNotesOf(ws.drawn).map((n) => n.nearly)).toEqual([[WAVY]]);
+    st().selectAll();
+    const copy = readRecord(recordText(partTaken(st())!.part))!;
+    expect(kept(copy)).toEqual(each);
+    store.getState().pasteModel(copy);
+    expect(structureNotesOf(st().model).map((n) => n.nearly)).toEqual([[WAVY], [WAVY]]);
+    // (what does not read as one is let go, the thing kept)
+    const odd = JSON.parse(recordText(copy)) as Drawn;
+    (odd.bonds[0] as { nearly?: unknown }).nearly = [{ from: 3 }, null, "x"];
+    expect(readRecord(JSON.stringify(odd))!.bonds[0]).not.toHaveProperty("nearly");
+  });
+
+  it("no picture and no structure file holds anything of it", async () => {
+    const { st } = await put(near("odd bond", { bonds: [3] }), near("odd words", { captions: [1] }), near("odd arrow", { arrows: [1] }), near("odd shape", { shapes: [1] }));
+    st().selectAll();
+    const { part } = partTaken(st())!;
+    const without: Drawn = { ...part, atoms: part.atoms.map(nearlyOff), bonds: part.bonds.map(nearlyOff), captions: part.captions!.map(nearlyOff), arrows: part.arrows!.map(nearlyOff), shapes: part.shapes!.map(nearlyOff) };
+    expect(recordText(part)).not.toBe(recordText(without));
+    const look = { aromaticEnabled: false, aromaticRings: {} };
+    expect(drawingSvg(part, look, ACS_1996)).toBe(drawingSvg(without, look, ACS_1996));
+    expect(drawingSvg(part, look, ACS_1996)).not.toContain("one.doodle");
+    const molfile = (d: Drawn) => writeMolfile(d, { title: "t", version: "V2000" });
+    expect(molfile(part).replace(/^.*\n.*\n/, "")).toBe(molfile(without).replace(/^.*\n.*\n/, ""));
+  });
+
+  it("naming nothing there, or left out or damaged, marks nothing, and the drawing is as it was", async () => {
+    const { marks, st } = await put(near("odd bond", { bonds: [99], atoms: [77], captions: [55], arrows: ["1"], pluses: [1] }), near("odd bond", {}), near("odd bond", { bonds: [3] }, { how: "left-out" }), near("odd bond", { bonds: [3] }, { how: "damaged" }));
+    expect(marks()).toEqual([]);
+    expect(JSON.stringify([st().model, st().captions, st().arrows, st().shapes])).not.toContain("nearly");
+    expect(nearlyKey(st().model)).toBe("");
+    expect(st().model.bonds).toHaveLength(4);
+  });
+
+  it("bonds Meno drew single itself, of a ring that cannot have its double bonds, are said by the ring's mark", async () => {
+    const ids = [1, 2, 3, 4, 5];
+    answer = { drawing: drawing({ atoms: ids.map((id) => ({ id, x: 2 * Math.cos(id * 1.2566), y: 2 * Math.sin(id * 1.2566), el: "C" })), bonds: ids.map((id) => ({ id, a: id, b: (id % 5) + 1, order: 4 })), relations: undefined }) };
+    const e = editor();
+    putOpened(e.store, await recordOf(), { x: 0, y: 0 }, true);
+    expect(structureNotesOf(e.st().model).map((n) => n.nearly)).toEqual([["From one.doodle: 5 aromatic bonds as single bonds."]]);
   });
 });
 

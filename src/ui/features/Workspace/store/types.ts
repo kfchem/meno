@@ -133,6 +133,8 @@ export type Atom = EditorAtom & {
   seen?: FigureSpot;
   /** What was unsure of it as it was read from a figure: marked until it is changed. */
   unsure?: Unsure;
+  /** What of its file it is drawn near to, not as: said by its structure's mark till it is changed. */
+  nearly?: NearlyRead[];
   /** The stack of drawings it is in, with the record it is of (utils/stacks). */
   stack?: AtomStack;
   /**
@@ -212,6 +214,12 @@ export type Unsure = {
   /** Of an atom put an H its file does not place: the others of its ring system that could carry it, by id (workflow/carriersAsked). */
   or?: number[];
 };
+/**
+ * What of a file a thing was read from is drawn as something near it (utils/nearlyRead), kept on each atom, bond, words, arrow or shape it
+ * names: the file, what it is there, how many, what it is drawn as; how many atoms and bonds of its structure have it (`of`); and what the
+ * thing was as it was read (`was`) - said while each is still that.
+ */
+export type NearlyRead = { from: string; what: string; count?: number; as?: string; of?: number; was: string };
 /** Where a mark was put by hand: its middle, from what it is of - an atom, a bond's middle - in ems of the drawing's labels. */
 export type MarkAt = { x: number; y: number };
 export type Bond = BondChem & {
@@ -267,12 +275,15 @@ export type Bond = BondChem & {
   highlight?: string;
   /** What was unsure of it as it was read from a figure: marked until it is changed. */
   unsure?: Unsure;
+  /** What of its file it is drawn near to, not as: said by its structure's mark till it is changed. */
+  nearly?: NearlyRead[];
   /** What it holds of a flat drawing remembered as *Draw as chair* turned a ring of its structure into a chair (`Atom.flatKept`). */
   flatKept?: FlatKeptBond[];
 };
 
 import type { FlowParts } from "../workflow/parts";
 import type { GuideMarks } from "../presenting/guides";
+import type { NearlyAt } from "../utils/nearlyRead";
 
 /**
  * A change of configuration an edit made (configuration/watch): its words, and the structure it was said of, tied to it as it was right
@@ -310,6 +321,8 @@ export type Arrow = ArrowForm & Levelled & {
   color?: string;
   /** Its reaction's atom map, where one was made (chem/atomMap). */
   atomMap?: ArrowAtomMap;
+  /** What of its file it is drawn near to, not as: said by its mark till it is changed. */
+  nearly?: NearlyRead[];
 };
 /**
  * A drawn reaction's atom map, kept on its arrow (docs/ATOM-MAPPING.md, *On
@@ -419,6 +432,8 @@ export type Caption = Levelled & {
   grid?: WordsGrid;
   /** How they stand since their arrow was taken from them, or they from it (docs/EDITOR-2D.md, *An arrow and the words over it are two things*): as they were laid by it. */
   stands?: WordsStand;
+  /** What of their file they are drawn near to, not as: said by their mark till they are changed. */
+  nearly?: NearlyRead[];
 };
 /**
  * How words lie that an arrow no longer lays: where their lines begin
@@ -609,7 +624,7 @@ export type ColumnFrame = Slide & { paper: Column };
  * round atoms (`around`, by id) lie round them wherever they go, until
  * moved or sized by hand (utils/bracketsRound). Each lies over those before it.
  */
-export type Shape = ShapeGeometry & Levelled & { id: number; stroke?: string; fill?: string; word?: string; around?: number[] };
+export type Shape = ShapeGeometry & Levelled & { id: number; stroke?: string; fill?: string; word?: string; around?: number[]; /** What of its file it is drawn near to, not as: said by its mark till it is changed. */ nearly?: NearlyRead[] };
 /**
  * A change to a shape: where it lies, its corners' radius (0, square), its
  * line's width in points (null, as the drawing's bonds), dashed or not, its
@@ -1564,6 +1579,8 @@ export type Drawn = Model & {
   bondPt?: number;
   /** How large the style it was copied in set its labels, in pt (restyle `labelPtOf`): words given no size are kept that large where pasted. */
   labelPt?: number;
+  /** Of a file's drawing, the captions whose place is where their words start - the left end of the first line's baseline - not their middle, by id: their middles are worked out as it is put down, in the workspace's style (utils/copyPaste `drawnInStyle`). Never kept or copied. */
+  starts?: readonly number[];
   relations?: readonly Relation[];
   ringFills?: RingFills;
   /** The aromatic rings drawn with a circle, by ring key (`RingCircles`). */
@@ -1720,8 +1737,8 @@ export type EditorState = {
    * to follow it; a structure's, by the mark beside it (an atom of it); a molecule in 3D's, by its mark - it selected, as a right-click
    * on it selects it; or a conversation's, by its frame - never selected.
    */
-  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "molecule3d" | "conversation"; link?: PdfLink } | null;
-  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
+  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "caption" | "shape" | "molecule3d" | "conversation"; link?: PdfLink } | null;
+  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "caption" | "shape" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
   /**
    * What the canvas is asked to export from outside it - rows chosen in the table of a PDF's compounds - in its own card, a kind of
    * file suggested (`as`): opened there, beside the button that asks (`by`, on the screen), and the ask gone.
@@ -1732,6 +1749,8 @@ export type EditorState = {
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
   /** The labels among these atoms that an earlier Meno's file left in doubt (utils/labelMarks) said to have been checked: one step to undo. */
   setLabelsChecked: (atoms: readonly number[]) => void;
+  /** What of a structure, of words, an arrow or a shape was read nearly said to have been checked (utils/nearlyRead): its mark goes. */
+  setNearlyChecked: (at: NearlyAt) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */
   pdfWords: WordsFlight | null;
   setPdfWords: (words: WordsFlight | null) => void;

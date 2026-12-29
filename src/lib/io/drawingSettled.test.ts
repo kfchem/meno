@@ -77,7 +77,7 @@ describe("aromatic bonds of a drawing given", () => {
     const got = read(drawing(new Array(11).fill("C"), [...ring(1, 2, 3, 4, 5), [5, 6, 1], ...ring(6, 7, 8, 9, 10, 11)]));
     expect(got.orders.slice(0, 6)).toEqual([1, 1, 1, 1, 1, 1]);
     expect(got.doubled).toEqual([6, 7, 8, 9, 10, 11]);
-    expect(got.nearly).toEqual([{ what: "aromatic bonds", count: 5, how: "nearly", as: "single bonds" }]);
+    expect(got.nearly).toEqual([{ what: "aromatic bonds", count: 5, how: "nearly", as: "single bonds", on: { bonds: [101, 102, 103, 104, 105] } }]);
   });
 
   it("a cyclopentadienide, its charge drawn on a carbon: two double bonds, nothing said", () => {

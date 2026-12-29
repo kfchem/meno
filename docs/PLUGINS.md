@@ -1820,8 +1820,17 @@ Asked to `read` a file of such a kind, the worker answers:
     is "spectra"), of 60 letters at most.
   - `how` is `left-out`, `nearly` (drawn as something near it, `as` saying
     what) or `damaged` (it could not be read, and is left out).
-  - `on` may say which things of the drawing it is of. Meno does not
-    show it yet.
+  - `on`, of an entry that is `nearly`, may say which things of the
+    drawing it is of, by the ids they have there: `{atoms?, bonds?,
+    captions?, arrows?, shapes?}`, a list each. Besides the corner's
+    notice, the structure those atoms and bonds are of, the words, the
+    arrow or the shape then carries Meno's one small mark at its top right,
+    its tip saying *From <file>: <count> <what> as <as>.* - the count only
+    where all of the entry is on one thing. It goes when a thing named is
+    edited, or by *Checked against the file* in the thing's menu. An id
+    that is none of the drawing's is let go, and nothing said of it; `on`
+    of an entry left out or damaged is not read. Meno names the bonds it
+    drew single itself (order 4, below) in the same way.
   - The first 200 are read, and the others counted.
 
 **Every field, with its kind and its range, is in one table**:
@@ -1854,6 +1863,17 @@ bonds with `hydrogens: 1` is a CH, of valence 3. It goes with an element's
 symbol alone: a group's label writes its own.
 
 Both hold for the atoms and bonds of an abbreviation's group too.
+
+**Where words are.** A caption has a place, one of two: `x` and `y`, its
+middle, or `start`, `{x, y}`, where its words start - the left end of the
+first line's baseline. A file that says where its words begin gives that,
+since how far they run is known only in the typeface and size they are set
+in, which are the workspace's: Meno works the middle out as it puts them
+down (`lib/chem/captions` `wordsStart`). `start` is the same point however
+the lines are aligned: of words centred or to the right, the left end of
+the first line as it lies, not of the widest one. The lines after it lie
+below. With both places the start is dropped and counted; with neither the
+caption is left out.
 
 **Where it goes.** What a drawing holds - its structures, words, arrows,
 shapes, handwriting and orbitals - is put down as one block, its parts as

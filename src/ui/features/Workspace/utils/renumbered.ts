@@ -40,6 +40,8 @@ export const ATOM: Carried<Atom> = {
   level: SAME,
   // (told apart within a structure; its places are the page's as it was then)
   flatKept: SAME,
+  // (what of its file it is drawn near to names no atom: ./nearlyRead)
+  nearly: SAME,
 };
 
 export const BOND: Carried<Bond> = {
@@ -58,6 +60,8 @@ export const BOND: Carried<Bond> = {
   // (what a bond was as it was read names no atom: utils/figures `bondAs`)
   unsure: SAME,
   flatKept: SAME,
+  // (what of its file it is drawn near to names no atom: ./nearlyRead)
+  nearly: SAME,
 };
 
 /**
