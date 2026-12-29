@@ -1758,10 +1758,17 @@ describe("a neighbour of a label taken over the line of what is told across it, 
     }
   });
 
-  it("a butatriene with one end whole under a label, that end turned over in its place: neither, though no atom on the page went anywhere", async () => {
-    const drawn = drawnOf({ smiles: "CCC(C)=C=C=C(C)CC" });
+  it.each([
+    ["cis", "CC/C(C)=C=C=C(C)\\CC", "c"],
+    ["trans", "CC/C(C)=C=C=C(C)/CC", "t"],
+  ])("a butatriene given %s, one end whole under a label, that end turned over in its place: neither, though no atom on the page went anywhere", async (_, smiles, said) => {
+    // (its configuration given, and its double bonds put level, whichever way it is laid out)
+    const laid = drawnOf({ smiles });
+    const [from, to] = [laid.atoms[2], laid.atoms[6]];
+    const [length, dx, dy] = [Math.hypot(to.x - from.x, to.y - from.y), to.x - from.x, to.y - from.y];
+    const drawn = { ...laid, atoms: laid.atoms.map((a) => ({ ...a, x: ((a.x - from.x) * dx + (a.y - from.y) * dy) / length, y: ((a.y - from.y) * dx - (a.x - from.x) * dy) / length })) };
     const held = await opened(blockOf(drawn, [{ inside: [0, 1, 2, 3], label: "Aa", points: [2] }], { v3: true }));
-    expect(await readers(held)).toEqual(["c"]);
+    expect(await readers(held)).toEqual([said]);
     const idOf = (i: number) => held.atoms.find((a) => Math.hypot(a.x - drawn.atoms[i].x, a.y - drawn.atoms[i].y) < 0.02)!.id;
     const p = page(held);
     p.g().turnOver(new Set([2, 4, 5, 6].map(idOf)), "horizontal");

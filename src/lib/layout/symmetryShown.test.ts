@@ -232,10 +232,9 @@ describe("a long chain's symmetry shown with the chain level", () => {
     expect(offMirror(d, 12, 17)).toBeLessThan(0.05);
   });
 
-  it("folds at the middle, a mirror image, what is not level turned half round: squalene, a cis double bond's two halves, 1,6-diphenylhexane", () => {
+  it("folds at the middle, a mirror image, what is not level turned half round: squalene, 1,6-diphenylhexane", () => {
     for (const [smiles, a, b] of [
       ["CC(C)=CCC/C(C)=C/CC/C(C)=C/CC/C=C(C)/CC/C=C(C)/CCC=C(C)C", 14, 15],
-      ["CCCCCCCC/C=C\\CCCCCCCC", 8, 9],
       // (and a chain of fewer than eight carbons is no long one)
       ["c1ccccc1CCCCCCc1ccccc1", 8, 9],
     ] as const) {

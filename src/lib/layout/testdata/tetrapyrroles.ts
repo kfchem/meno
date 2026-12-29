@@ -15,12 +15,17 @@ export function porphyrin(groups: readonly string[], metal = "", holds = "*"): s
 }
 
 const [METHYL, VINYL, ACETIC, PROPIONIC, CYSTEINE] = ["C", "C=C", "CC(=O)O", "CCC(=O)O", "[C@@H](C)SC[C@H](N)C(=O)O"];
+/** The chain on ring A of haems a and o: an alcohol, and three isoprene units on from it. */
+const HYDROXYFARNESYL = "C(O)CC/C=C(C)/CC/C=C(C)/CCC=C(C)C";
 /** The groups of nature's porphyrins, as `porphyrin` takes them. */
 export const GROUPS = {
   "haem b": [METHYL, VINYL, METHYL, VINYL, METHYL, PROPIONIC, PROPIONIC, METHYL],
   "haem c": [METHYL, CYSTEINE, METHYL, CYSTEINE, METHYL, PROPIONIC, PROPIONIC, METHYL],
+  "haem a": [METHYL, HYDROXYFARNESYL, METHYL, VINYL, METHYL, PROPIONIC, PROPIONIC, "C=O"],
   "coproporphyrin I": [METHYL, PROPIONIC, METHYL, PROPIONIC, METHYL, PROPIONIC, METHYL, PROPIONIC],
   "coproporphyrin III": [METHYL, PROPIONIC, METHYL, PROPIONIC, METHYL, PROPIONIC, PROPIONIC, METHYL],
+  "heptacarboxylic porphyrin III": [METHYL, PROPIONIC, ACETIC, PROPIONIC, ACETIC, PROPIONIC, PROPIONIC, ACETIC],
+  "uroporphyrin I": [ACETIC, PROPIONIC, ACETIC, PROPIONIC, ACETIC, PROPIONIC, ACETIC, PROPIONIC],
   "uroporphyrin III": [ACETIC, PROPIONIC, ACETIC, PROPIONIC, ACETIC, PROPIONIC, PROPIONIC, ACETIC],
 } as const;
 

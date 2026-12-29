@@ -33,7 +33,7 @@ import { aromaticIn } from "../../../../lib/chem/aromaticity";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { segmentsCross } from "../../../../lib/layout/geometry";
 import { smallestRings } from "../../../../lib/layout/rings";
-import { chairsPlaced, GROUP_TURN, linkAngleHeld } from "../../../../lib/layout/chairTurns";
+import { chairFaults, chairsPlaced, GROUP_TURN, linkAngleHeld, type ChairPicture } from "../../../../lib/layout/chairTurns";
 import { isName } from "../../../../lib/layout/names";
 import { readAs } from "../chem/drawing";
 import { identityText } from "../../../../lib/chem/identity";
@@ -401,8 +401,9 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
       }
     }
   }
-  // (a sugar unit's groups turned clear of the labels they meet, as every chair of a sugar is: the one place - lib/layout/chairTurns)
-  if (unit) {
+  // (the chair's groups turned clear of the labels they meet, a sugar's as every chair of a sugar is, and any other ring's where two of its
+  //  labels lie on each other - an inositol's: the one place - lib/layout/chairTurns)
+  {
     const now = withChair(part, { atoms: [...atoms.values()], bonds: [] });
     const at2 = new Map(now.atoms.map((a, i) => [a.id, i]));
     const neighbours = now.atoms.map((): number[] => []);
@@ -416,9 +417,12 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
       orders[j] += b.order;
     }
     const hs = now.atoms.map((a, i) => (isName(readAs(a)) ? 0 : implicitHydrogens(readAs(a), orders[i], a.charge ?? 0, a.radical)));
-    // (the ring from C-1 round to the ring O, last)
-    const from = ring.indexOf(unit.c1);
-    const way = ring[(from + 1) % 6] === unit.o ? -1 : 1;
+    // (the ring from C-1 round to the ring O, last; one that is no sugar's from its atom furthest right, clockwise, by its lie alone)
+    const xOf = (id: number) => atoms.get(id)!.x;
+    const yOf = (id: number) => atoms.get(id)!.y;
+    const from = unit ? ring.indexOf(unit.c1) : ring.reduce((k, id, i) => (xOf(id) > xOf(ring[k]) ? i : k), 0);
+    const next = (step: number) => ring[(from + step + 6) % 6];
+    const way = unit ? (next(1) === unit.o ? -1 : 1) : yOf(next(1)) < yOf(next(-1)) ? 1 : -1;
     const ordered = ring.map((_, i) => ring[(from + way * i + 6) % 6]);
     // (with every other sugar's chair drawn before, as it stands - its links as drawn, each of its groups turned no further off its place
     //  in all than Clean-up turns one - so that a label of the new chair and one of a chair beside it are kept apart as on Clean-up's
@@ -429,7 +433,7 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
     const offPlace = offPlacesOf(now, before, at2);
     const middle = { x: ordered.reduce((t, id) => t + atoms.get(id)!.x, 0) / 6, y: ordered.reduce((t, id) => t + atoms.get(id)!.y, 0) / 6 };
     const around = now.atoms.flatMap((a, i) => (Math.hypot(a.x - middle.x, a.y - middle.y) <= 4 * length ? [i] : []));
-    const placed = chairsPlaced({
+    const picture: ChairPicture = {
       x: now.atoms.map((a) => a.x),
       y: now.atoms.map((a) => a.y),
       el: now.atoms.map((a) => readAs(a)),
@@ -442,7 +446,8 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
       around,
       offPlace,
       asDrawn: true,
-    });
+    };
+    const placed = unit || chairFaults(picture, 0).some((f) => f.kind === "labels") ? chairsPlaced(picture) : { ...picture, reads: now.atoms.map((a) => a.reads) };
     // (the turns move only free groups of the chairs, which reach no ring: never a side holding another ring's projection; and a label of
     //  one read the other way where only that clears it, HO for OH)
     now.atoms.forEach((a, i) => {

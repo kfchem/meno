@@ -22,6 +22,7 @@ import {
   type Point,
 } from "./geometry";
 import { metalSlots } from "./hapto";
+import { endsOnChain } from "./mainChain";
 import { isMetal, key, METAL_BOND, orderOf, squarePlanarMetal, straightThrough, threeRingTip, twoLonePairsOnFour, type Molecule } from "./perceive";
 import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
@@ -77,6 +78,23 @@ export function sidesOf(mol: Molecule): Map<string, number> {
     }
   }
   return out;
+}
+
+/**
+ * Whether a longest path (`path`) goes on by three carbons at least on either side of the straight run its atom `i` is in, the first of
+ * them no four-bonded one, nor the end of a row of double bonds with a branch on it, whose two groups lie alike about a level run: an
+ * alkyne's two chains, or an allene's.
+ */
+function zigzagsPast(mol: Molecule, path: readonly number[], i: number): boolean {
+  const past = (step: 1 | -1) => {
+    let run = 0;
+    while (straightThrough(mol, path[i + step * run])) run++;
+    let carbons = 0;
+    while (mol.el[path[i + step * (run + carbons)]] === "C") carbons++;
+    const first = path[i + step * run];
+    return { carbons, bonds: mol.neighbours[first].length, most: orderOf(mol, first, path[i + step * (run - 1)]) === 2 ? 2 : 3 };
+  };
+  return [past(-1), past(1)].every(({ carbons, bonds, most }) => carbons >= 3 && bonds <= most);
 }
 
 /**
@@ -207,6 +225,8 @@ export function grow(
     // lone pair, or by a triple one: an allene's, a ketene's, CO2's middle -
     // as it is in a chain; SO2's S, with its lone pair, bent)
     const linear = along.length === 2 && straightThrough(mol, middle);
+    // (in a long chain that goes on either side of it as a zigzag, along one of the zigzag's bonds, so that the chain lies level)
+    const aslant = linear && zigzagsPast(mol, path, i);
     // (a trident fanned, the bond into it level to the right)
     const fanEnds = tridentEnds(mol, middle);
     const fan = fanEnds ? mol.neighbours[middle].find((v) => !fanEnds.includes(v))! : -1;
@@ -216,7 +236,9 @@ export function grow(
         : fan >= 0
           ? [0, Math.PI, (2 * Math.PI) / 3, (4 * Math.PI) / 3]
           : between || linear
-            ? [Math.PI, 0]
+            ? aslant
+              ? [(5 * Math.PI) / 6, -Math.PI / 6]
+              : [Math.PI, 0]
             : cross && along.length === 2
               ? [Math.PI, 0, Math.PI / 2, -Math.PI / 2]
               : deg === 2
@@ -1022,7 +1044,8 @@ function metalSquareX(mol: Molecule, a: number): boolean {
 
 /**
  * A stereocentre of four bonds in no ring - CH3-CFClBr's carbon, a
- * quaternary carbon in a chain: drawn as its configuration is best shown
+ * quaternary carbon in a chain - or an atom of four single bonds that a long
+ * chain runs through with two ends on it (`endsOnChain`): drawn as its configuration is best shown
  * (Brecher 2006, ST-1.1.1; Brecher 2008, GR-4.1.3), two bonds in the page
  * a third of a turn apart and, opposite them, the two that will carry a
  * solid and a hashed wedge, a sixth of a turn apart - never as a cross,
@@ -1031,13 +1054,29 @@ function metalSquareX(mol: Molecule, a: number): boolean {
  */
 export function isFourCentre(mol: Molecule, a: number): boolean {
   return (
-    mol.tetra.has(a) &&
+    (mol.tetra.has(a) || onLongChain(mol, a)) &&
     mol.systemOf[a] < 0 &&
     mol.neighbours[a].length === 4 &&
     !isMetal(mol.el[a]) &&
     !mol.neighbours[a].some((v) => isMetal(mol.el[v])) &&
     !isCross(mol, a)
   );
+}
+
+/** Whether a long chain runs through an atom of four single bonds with two ends on it (`endsOnChain`). */
+export function onLongChain(mol: Molecule, a: number): boolean {
+  if (mol.neighbours[a].length !== 4 || mol.neighbours[a].some((b) => orderOf(mol, a, b) !== 1)) return false;
+  const inRing = { has: (b: number) => mol.ringsOf[b].length > 0 };
+  const chain = {
+    neighbours: mol.neighbours,
+    carbon: (b: number) => mol.el[b] === "C",
+    inRing,
+    heavy: (b: number) => mol.el[b] !== "H",
+    straight: (b: number) => straightThrough(mol, b),
+    onward: (b: number) => mol.onward.has(b),
+    said: (b: number) => mol.longChain.get(b),
+  };
+  return endsOnChain(chain, a) != null;
 }
 
 /**
