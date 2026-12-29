@@ -129,7 +129,7 @@ describe("files in a browser page", () => {
 
   it("have no path, no telling what is there and no folder: those are not there to be asked, and Meno goes without", async () => {
     const files = await pageFiles();
-    expect(Object.keys(files).sort()).toEqual(["askOpen", "askSave", "read", "write"]);
+    expect(Object.keys(files).sort()).toEqual(["askOpen", "askSave", "read", "takesWhole", "write"]);
     const { page } = await import("./page");
     expect(page().open!.folderOf).toBeUndefined();
     const { setPlatform } = await import("./index");

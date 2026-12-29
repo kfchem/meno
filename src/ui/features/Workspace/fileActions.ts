@@ -3,10 +3,11 @@ import { askWhere, isThere } from "../../../lib/io/chosen";
 import { withLinkGroups } from "../../../lib/chem/linkSgroups";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
-import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierUnsaved, jobFilesNoRoomUnsaved, jobsNotFoundUnsaved, jobsToKeep, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
+import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierUnsaved, jobFilesNoRoomUnsaved, jobsNotFoundUnsaved, jobsToKeep, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, piecesPutIn, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
+import { platform } from "../../../lib/platform";
 import { beingWritten, tabWrites, type Asking } from "../../../lib/doc/beingWritten";
 import { savingTab } from "../../../lib/doc/saving";
 import { whileSaving } from "../../../lib/pageBack";
@@ -819,11 +820,15 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           const { bytes, notKept, nowhere, lastHolds, overHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:
           //  what is sent is only what the answer keeps, and nothing is set down for a save cancelled)
-          await sendPieces(at.jobs);
-          await sendPieces(at.file);
+          // (or put in here, by a page whose shell adds nothing to what it writes)
+          const whole = !!platform().files?.takesWhole;
+          if (!whole) {
+            await sendPieces(at.jobs);
+            await sendPieces(at.file);
+          }
           const done = await writtenWhere(
             path,
-            bytes,
+            whole ? await piecesPutIn(bytes, [at.file, at.jobs]) : bytes,
             {
               // (never a file another tab saves to, or is saving to)
               heldBy: (real) => heldElsewhere(real, tabId),
@@ -835,7 +840,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               keepOld: (real) => keepsOld(real, at.savedPath, lastHolds, at.leftOnOpen, overHolds),
             },
             // (its own files and its steps' job files, each added by Meno from where it is as it is written)
-            [...appended, ...at.jobs.appended],
+            whole ? [] : [...appended, ...at.jobs.appended],
           );
           return { ...done, notKept, nowhere };
         };
