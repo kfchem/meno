@@ -19,6 +19,9 @@ export async function wholeFiles(root: string, dir: string): Promise<Made["read"
   const vite = await createServer({ root, server: { middlewareMode: true, hmr: false, watch: null }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
   try {
     const { whole, read } = (await vite.ssrLoadModule("/scripts/browser/page/whole.ts")) as Made;
+    await vite.ssrLoadModule("/src/test/pluginsInPlace.ts");
+    const { withSteps } = (await vite.ssrLoadModule("/scripts/browser/page/steps.ts")) as { withSteps(): Promise<Uint8Array> };
+    writeFileSync(join(dir, "steps.meno"), await withSteps());
     writeFileSync(join(dir, "whole.meno"), await whole(false));
     writeFileSync(join(dir, "with-pdf.meno"), await whole(true));
     // (one of an address that does not say what it is)

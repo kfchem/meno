@@ -428,6 +428,31 @@ to, what was drawn comes back as it lay, but not its undo: the browser is given 
 molfile, or an RXN file of a reaction, to keep, and nothing of an element that was not
 changed.
 
+### Steps and results in any page
+
+A workspace's file with a workflow that has been run stands on an element's page as
+it was left: its sets, wires and cards, the tables, energy diagrams, lists, molecules
+and pictures its steps gave. Nothing is run there: a page in a browser has no jobs, so
+the part `calculations` is not there, and with it no Run, Stop or Adopt, nor *Show files*, which
+opens a folder.
+
+- **What a step says.** Whether what comes into a step is still what it ran on is told by
+  a key (`workflow/flow.ts` `inputKey`), and its options are in it, whose defaults its
+  plugin says. Where no plugin can be had (`workflow/doers.ts` `beyondReach`: the shell
+  has none, and the step's is not known) they are taken from its run, which keeps
+  them all, with the step's own over them. So a step done, failed or stopped says so
+  still, and one set otherwise, or given another input, says that it has changed. In
+  a shell that has plugins nothing of this holds.
+- **Looked at**, a card is opened, its options and its runs read, and shut. What would
+  change them cannot be pressed (`StepCard` `looked`), as the store would do nothing.
+- **What cannot be told there**: the name of a plugin, and in words the options its step
+  ran with: neither is in the file. The card says what the app says of a plugin it does not
+  know. A step made from a plugin's look is said to have changed, as that plugin's
+  version is not in the file.
+- Parts left out leave the document whole: it is drawn and saved with its steps and results.
+
+`npm run browser-element -- steps` opens such a file, looked at and edited.
+
 ### A structure looked at in any page
 
 Looking is the app's own page too, with `use="looked at"` (*The parts of the page*):

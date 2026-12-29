@@ -89,11 +89,11 @@ export async function withSteps(): Promise<Uint8Array> {
     d = withStepRuns(d, done, [{ at: 1_600_000_000_000, ok: true, said: "2 conformers", input: "before", options: {}, kind: "conformers", jobs: ["job-0"] }]);
     const changed = step("conformers", 0, -46, drawn, "sketchkit");
     d = ranHere(d, changed, { said: "3 conformers", input: "before" });
-    const failed = step("conformers", 12, -46, drawn, "sketchkit");
+    const failed = step("conformers", 26, -46, drawn, "sketchkit");
     d = ranHere(d, failed, { ok: false, said: "The program ended with an error.", jobs: ["job-2"] });
-    const stopped = step("conformers", 24, -46, drawn, "sketchkit");
+    const stopped = step("conformers", 52, -46, drawn, "sketchkit");
     d = ranHere(d, stopped, { ok: false, stopped: true, said: "Stopped", jobs: ["job-3"] });
-    step("conformers", 36, -46, drawn, "sketchkit");
+    step("conformers", 78, -46, drawn, "sketchkit");
     // a picture a Render gave
     const render = step("render", 48, -14, species, "lumen");
     d = ranHere(d, render, { said: "1 picture" });
