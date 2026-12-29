@@ -10,6 +10,8 @@ import { skeletonWhy } from "../../../lib/chem/skeleton";
 import { AS_DRAWN, namedSaid, type PictureDrawn } from "../../../lib/picture/askedWidth";
 import ExportSize from "./ExportSize";
 import { tooLarge } from "./utils/pictureTooLarge";
+import type { CardNote } from "./utils/leftOutOfFile";
+import { NamedText } from "../../abbreviations/FormulaText";
 import { exportCardStyle, type CardBeside } from "./components/cardBeside";
 import { useHost } from "../../../lib/page/host";
 
@@ -66,7 +68,7 @@ export default function ExportCard({
   /** What is said of the skeletons among them as they are written, and whether the file marks them as such (utils/completeness `skeletonsWritten`). */
   bare: (ids: readonly number[], marked: boolean) => string | null;
   /** What is to be known of a kind of file before it is written, as its options (`values`) now are, in plain words over them, a sentence for each thing: how many records it has, what it does not hold or say. None where it says it all. */
-  said?: (writerId: string, values: OptionValues) => readonly string[];
+  said?: (writerId: string, values: OptionValues) => readonly CardNote[];
   /** How a kind of picture draws what is written, before it is made: how large, and the sizes on it. */
   measure?: (writerId: string) => Promise<PictureDrawn>;
   /** The width of the column of the page that is written, as it is said (presenting/columnPicture): it is the picture's, with none to choose. */
@@ -191,7 +193,7 @@ export default function ExportCard({
       {notes.length > 0 && (
         <div role="note" className="mb-3 space-y-1.5 text-xs text-gh-gray">
           {notes.map((s) => (
-            <p key={s}>{s}</p>
+            <p key={typeof s === "string" ? s : `${s.named}${s.then}`}>{typeof s === "string" ? s : <><NamedText text={s.named} />{s.then}</>}</p>
           ))}
         </div>
       )}

@@ -1158,6 +1158,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   atom is, so that its letters are read (LOOK.md, *Highlights*), and
   said, its number, and one row of choices that opens in place - each
   stereoisomer as a drawing, *Both* or *Every stereoisomer*, *Set aside*.
+  Opened past the canvas's edge, they are not cut off there unseen: the view
+  eases along by what the row lies past it, the zoom as it is, and stays.
   An answer lies on the question's own drawing (workflow/answerOn): its atoms
   where the row has them and as large as they are there, so that only what is
   asked about differs - which N has the H, which way a wedge points, a charge.
@@ -1824,8 +1826,12 @@ no step after it would have anything to work on.
 
 The time goes on by one timer for the page (`ui/controls/seconds`), which
 stands only while something says how long it has gone on; as a second
-passes, that line alone is drawn again (`pageGl/RunningClocks`). It is not
-said again in the tip of the card's state, where it would stand still.
+passes, that line alone is drawn again (`pageGl/RunningClocks`).
+
+The tip of the card's state says what the card has no room for - its line
+whole, where the card cuts it or leaves its reasons out - and what the run
+named; not again what the card says whole, nor how long it has run, which
+would stand still there. None shows while a card is moved.
 
 ### A job that writes nothing
 
