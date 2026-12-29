@@ -154,6 +154,8 @@ export type Presented = { made: boolean; top: number; presenter: boolean };
 export type Window = {
   /** The window over the whole of its screen for a talk, or back as it was. */
   fullScreen(on: boolean): Promise<Presented>;
+  /** `heard` told each time the full screen made for a talk is left by the person's own way out of it, which is told as no key, until what it gives is called; there where the shell has such a way. */
+  onFullScreenLeft?(heard: () => void): () => void;
   /** The talk and the presenter's view each on the other's screen; not there where the two are not the shell's to place. */
   swapScreens?(): Promise<Presented>;
   /** `heard` told whether the window can be seen, now - before this is answered - and at each change, until what it gives is called; not there where the shell has no word on it. */

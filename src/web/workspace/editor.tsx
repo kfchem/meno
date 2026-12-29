@@ -21,6 +21,7 @@ import { noPageZoom } from "../../lib/page/noPageZoom";
 import { platform, setPlatform } from "../../lib/platform";
 import { page as browserPage } from "../../lib/platform/page";
 import { clipboard } from "../../lib/platform/page/clipboard";
+import { window as talkWindow } from "../../lib/platform/page/window";
 import { loadAppSettings } from "../../lib/settings/appSettings";
 import { layerIn, Page, PageContext } from "../../ui/page";
 import { cursorCss } from "../../ui/theme/cursors";
@@ -115,6 +116,10 @@ export type Editor = {
 /** (one for every element's root: Meno's look, and its pointers) */
 let sheets: CSSStyleSheet[] | null = null;
 let begun: Promise<unknown> | null = null;
+/** The element whose page is in front: a talk is given there, in its own full screen. */
+let inFront: Element | null = null;
+/** An element full screen, for a talk: the talk goes to the screen's edges, whatever edge and corners its author gives it. */
+const FULL = ":host(:fullscreen) { border: 0 !important; border-radius: 0 !important; outline: 0 !important; } :host(:fullscreen) .page > * { border-radius: 0 !important; }";
 /** How many pages there have been: each known by a name of its own, as the app's tabs are. */
 let pages = 0;
 
@@ -127,7 +132,7 @@ const PASTE_TOLD_WITHIN = 300;
 /** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage. */
 function ready(): Promise<unknown> {
   if (!begun) {
-    setPlatform({ ...browserPage(), clipboard: clip, storage: null });
+    setPlatform({ ...browserPage(), clipboard: clip, storage: null, window: talkWindow(() => inFront) });
     for (const [style, file] of [
       ["normal", new URL("../../assets/fonts/IBMPlexSans-Medium.woff2", import.meta.url)],
       ["italic", new URL("../../assets/fonts/IBMPlexSans-MediumItalic.woff2", import.meta.url)],
@@ -141,7 +146,7 @@ function ready(): Promise<unknown> {
 function looks(): CSSStyleSheet[] {
   if (!sheets) {
     const pointers = new CSSStyleSheet();
-    pointers.replaceSync(cursorCss());
+    pointers.replaceSync(cursorCss() + FULL);
     sheets = [sheetInRoot(css), pointers];
   }
   return sheets;
@@ -331,6 +336,12 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     return true;
   });
 
+  // (a talk in the element's own box, which no full screen was given: over with the keys gone from it to elsewhere on the site's page)
+  const keysGone = () => {
+    if (document.hasFocus() && !root.host.matches(":fullscreen")) store.getState().endPresenting();
+  };
+  host.addEventListener("blur", keysGone);
+
   const now = () => drawnOf(store.getState());
   const more = () => MORE.some((kind) => !!doc.getState()[kind]?.length);
   const text = (kind: DrawnTextKind) => {
@@ -399,6 +410,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     },
     show(to, frame, shown, zoom) {
       use = to;
+      inFront = root.host;
       openKeyOff();
       if (takesFiles && to === "edited") openKeyOff = hearOpenKey(pageKeysOf(host), () => void choose());
       keepSize(root.host as HTMLElement, frame);
@@ -420,6 +432,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     rest(zoom, stays) {
       whole = () => {};
       waited();
+      store.getState().endPresenting();
       turned.drawn(stays);
       place.toggleAttribute(STILL_KEPT, stays);
       const made = picture(zoom);
@@ -444,6 +457,8 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       turned.gone();
       unheard();
       openKeyOff();
+      host.removeEventListener("blur", keysGone);
+      if (inFront === root.host) inFront = null;
       forgetFiles(tabId);
       unkeyed();
       react.unmount();

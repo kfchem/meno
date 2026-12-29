@@ -93,7 +93,8 @@ screen and the presenter's changed over (`swapScreens`), and whether it can be
 seen (`onSeen`); and what a talk's window and the presenter's view say to each
 other (`say`, `onSaid`: `ui/presenter/link.ts`). A page has its own full screen,
 or a second window where there is a second screen, a channel of the browser's
-between the two, and neither of the others.
+between the two, and neither of the others; and it tells of its full screen left by the
+browser's own way out (`onFullScreenLeft`), which comes to a page as no key.
 
 Structures in Office documents (`office`, asked by `lib/ole.ts`): the app's
 alone, and null in a page, which no document hands one.
@@ -503,6 +504,27 @@ sentence; so is it without the part `files`.
 - **Exported** by the menu of what is selected, as in the app, the plugins' kinds aside.
 - **Looked at**, an element takes no file and saves none: its save and open keys and a
   drop on it are the site's, and *Export* and *Save picture* stay where the menu has them.
+
+### A talk in any page
+
+Slides on an element's page are gone through as in the app (docs/PRESENTING.md), looked at or
+edited: *Present* in the menu on empty space, *Present from here* on a slide, and the app's
+keys while the element has them. `presenting/Presenter.tsx` gives the talk, and nothing of it
+is written again; what is the page's is where it is given.
+
+- **The element's own full screen.** `lib/platform/page/window.ts` is given the element whose
+  page is in front (`editor.tsx` `inFront`) and makes that alone full screen, as the browser
+  does it, never the site's document. There it goes to the screen's edges, without the border
+  and corners its author gives it.
+- **No second window.** The presenter's view is a page of Meno's own, which a site has not:
+  with a second screen too the talk is given on one, the notes while S is held.
+- **Over with Escape, or as full screen is left.** A browser's Escape out of full screen
+  reaches no page as a key, so the window's part tells of it (`onFullScreenLeft`), and the
+  talk ends; so it does in Meno opened whole in a browser. The site's page is then as it was,
+  scrolled as far down, and the element has the keys it had.
+- **Where the browser gives no full screen** - a phone's, a frame that does not allow it - the
+  talk is given in the element's own box, at its size. It ends with Escape too, and once the
+  keys have gone from the element to elsewhere on the site's page, as by a tap there.
 
 ### A structure edited in any page
 

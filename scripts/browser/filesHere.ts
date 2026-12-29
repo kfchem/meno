@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { createServer } from "vite";
 import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
 import type { Page } from "../figure/still/browser";
+import { CTRL, differs, handsOn, rest, SHIFT } from "./hands";
 import { came, until } from "./served";
 
 type Made = { whole(pdf: boolean): Promise<Uint8Array>; read(bytes: Uint8Array): Record<string, unknown> };
@@ -28,74 +29,20 @@ export async function wholeFiles(root: string, dir: string): Promise<Made["read"
   }
 }
 
-const CTRL = 2;
-const SHIFT = 8;
-
 export async function filesHere(page: Page, dir: string, read: Made["read"], held: (what: string, holds: boolean) => void): Promise<void> {
-  const rest = (ms: number) => new Promise((go) => setTimeout(go, ms));
-  const has = (id: string, code: string) => page.evaluate<boolean>(`((el, root) => ${code})(document.getElementById("${id}"), document.getElementById("${id}").shadowRoot)`);
-  const mouse = (type: string, at: { x: number; y: number }, more: object = {}) => page.send("Input.dispatchMouseEvent", { type, ...at, button: "none", ...more });
-  const press = async (at: { x: number; y: number }, button = "left") => {
-    await mouse("mouseMoved", at);
-    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at, { button, clickCount: 1 });
-  };
-  const key = async (name: string, modifiers = 0) => {
-    const code = { key: name, modifiers, windowsVirtualKeyCode: name === "Escape" ? 27 : name.toUpperCase().charCodeAt(0) };
-    for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, ...code });
-  };
-  const corner = (id: string) => page.evaluate<{ x: number; y: number }>(`(({ x, y }) => ({ x: x + 8, y: y + 8 }))(document.getElementById("${id}").getBoundingClientRect())`);
+  const { has, mouse, press, key, corner, enter, said, pressed, put, catchFiles, written, saved } = handsOn(page);
   const shown = (id: string) => until(`the page of "${id}"`, () => has(id, `!!root.querySelector(".page.shown:not([inert])")`));
-  /** Pressed on nothing: it has the keys. */
-  const enter = async (id: string) => {
-    await press(await corner(id));
-    await until(`the keys in "${id}"`, () => has(id, `!!root.activeElement && !!root.querySelector(".page.shown:not([inert])")`));
-  };
-  /** The files written since this was last asked, by their names, and by which way. */
-  const written = () => page.evaluate<{ name: string; by: string; bytes: string }[]>(`Promise.all(window.wrote.splice(0).map(async ({ name, by, blob }) => ({ name, by, bytes: btoa([...new Uint8Array(await blob.arrayBuffer())].map((b) => String.fromCharCode(b)).join("")) })))`);
-  /** The words on its page, and its mark's. */
-  const said = (id: string) => page.evaluate<string>(`[...document.getElementById("${id}").shadowRoot.querySelectorAll(".page, .mark:not([hidden])")].map((e) => e.textContent).join(" | ").replace(/\\s+/g, " ").slice(0, 600)`);
   const save = async (id: string, modifiers = CTRL) => {
     await enter(id);
-    await key(modifiers & SHIFT ? "S" : "s", modifiers);
-    if (!(await came(() => page.evaluate<boolean>("window.wrote.length > 0"), 10_000))) throw new Error(`"${id}" was not saved: ${await said(id)}`);
-    const [one] = await written();
-    return { ...one, holds: read(Buffer.from(one.bytes, "base64")) };
+    return saved(id, read, modifiers);
   };
   const given = read(await page.evaluate<string>(`fetch("/files/whole.meno").then((r) => r.arrayBuffer()).then((b) => btoa([...new Uint8Array(b)].map((x) => String.fromCharCode(x)).join("")))`).then((b) => Buffer.from(b, "base64")));
   const told = (what: Record<string, unknown>) => JSON.stringify(what);
-  /** Where the two differ, for what is said of a check that does not hold. */
-  const differs = (a: Record<string, unknown>, b: Record<string, unknown>) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).join(", ") || "nothing";
-
-  /** Elements put into the page, by id, each with its attributes, 340 by 240. */
-  const put = (them: Record<string, Record<string, string>>) =>
-    page.evaluate(`(async () => {
-      document.activeElement.blur();
-      const more = document.getElementById("more");
-      more.replaceChildren();
-      more.style.cssText = "width: 720px; display: flex; flex-wrap: wrap";
-      scrollTo(0, 0);
-      for (const [id, given] of Object.entries(${JSON.stringify(them)})) {
-        const el = Object.assign(document.createElement("${NAME}"), { id });
-        for (const [name, value] of Object.entries(given)) el.setAttribute(name, value);
-        el.style.cssText = "display: block; width: 340px; height: 240px; margin: 4px";
-        more.append(el);
-        await el.ready;
-      }
-    })()`);
-
   await mouse("mouseMoved", { x: 2, y: 2 });
-  // (a download caught as it is made: a browser without a window has nowhere to put it)
+  await catchFiles();
   await page.evaluate(`(() => {
-    window.wrote = [];
     window.keysHeard = [];
     addEventListener("keydown", (e) => window.keysHeard.push([e.key, e.defaultPrevented]));
-    delete window.showSaveFilePicker;
-    window.showSaveFilePicker = undefined;
-    const { createObjectURL } = URL;
-    const made = new Map();
-    URL.createObjectURL = (blob) => { const url = createObjectURL.call(URL, blob); made.set(url, blob); return url; };
-    const { click } = HTMLAnchorElement.prototype;
-    HTMLAnchorElement.prototype.click = function () { return this.download ? void window.wrote.push({ name: this.download, by: "download", blob: made.get(this.href) }) : click.call(this); };
   })()`);
 
   // ---- by its address
@@ -126,23 +73,6 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   await key("a", CTRL);
   await rest(200);
   await press({ x: plain.x + 171.6, y: plain.y + 112 }, "right");
-  /** What says `words` on its page or over it - `within` a part of that -, pressed once it is there. */
-  const pressed = async (id: string, words: string, within = "") => {
-    const where = `[...document.getElementById("${id}").shadowRoot.querySelectorAll("${within} :is(button, [role=menuitem])")].filter((b) => b.textContent.trim() === "${words}").at(-1)`;
-    if (!(await came(() => page.evaluate<boolean>(`!!${where}`), 10_000))) throw new Error(`"${words}" is not offered in "${id}": ${await said(id)}`);
-    // (a menu in a small element is gone through by its own scroll)
-    await page.evaluate(`${where}.scrollIntoView({ block: "nearest" })`);
-    // (pressed where it has come to rest, and is what is there)
-    const at = () => page.evaluate<{ x: number; y: number } | null>(`((b) => { if (!b) return null; const { x, y, width, height } = b.getBoundingClientRect(); const at = { x: x + width / 2, y: y + height / 2 }; return b.contains(b.getRootNode().elementFromPoint(at.x, at.y)) ? at : null; })(${where})`);
-    let last = await at();
-    await until(`"${words}" at rest`, async () => {
-      await rest(150);
-      const [before, now] = [last, await at()];
-      last = now;
-      return !!now && before?.x === now.x && before.y === now.y;
-    });
-    await press(last!);
-  };
   await pressed("plain", "Export…");
   // (then the card's own button, of the same words)
   await pressed("plain", "Export…", "[aria-labelledby=export-title]");

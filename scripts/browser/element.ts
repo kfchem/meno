@@ -6,7 +6,7 @@
  * a SMILES is laid out all the same, to the byte. Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -21,6 +21,7 @@ import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { asItIsLeft, ETHANE } from "./asItIsLeft";
 import { filesHere, wholeFiles } from "./filesHere";
+import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
@@ -1275,16 +1276,18 @@ async function main(): Promise<number> {
       "true",
       async (page) => {
         await errorsHeard(page, errors);
-        if (process.argv.includes("files")) {
+        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held) };
+        const one = Object.entries(alone).find(([name]) => process.argv.includes(name));
+        if (one) {
           await page.send("Page.navigate", { url: at.url });
           await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
-          return await filesHere(page, join(out, "files"), read, held);
+          return await one[1]();
         }
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
         await inSpace(page);
         await asItIsLeft(page, held);
-        await filesHere(page, join(out, "files"), read, held);
+        for (const each of Object.values(alone)) await each();
         await edited(page);
         await switched(page);
         await besideEachOther(page);
