@@ -217,7 +217,7 @@ export type Molecule3DViewProps = {
   turn: Turn3D | undefined;
   /**
    * How it is turned, read as each frame is drawn, in place of `turn`: a turn that changes all the time, changed
-   * without anything drawn again but the frame (StyleEditor/Preview3D's samples).
+   * without anything drawn again but the frame (./Shown3D).
    */
   turning?: { readonly current: THREE.Quaternion };
   /**

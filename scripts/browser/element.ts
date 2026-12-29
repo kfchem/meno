@@ -258,10 +258,8 @@ async function edited(page: Page, asked: string[]): Promise<void> {
   // (ethane lies level in the middle, as the picture had it, its right end half a bond, 9.6 px, from there: a double-click on an atom draws a bond out of it)
   const end = { x: middle.x + 9.6, y: middle.y };
   await mouse("mouseMoved", end);
-  for (const clickCount of [1, 2]) {
-    await mouse("mousePressed", end, { button: "left", clickCount });
-    await mouse("mouseReleased", end, { button: "left", clickCount });
-  }
+  // (no frame waited for between them: where one takes long the button would be held, which is no click)
+  for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...end, button: "left", clickCount });
   const drawn = await page.evaluate<boolean>(`(async () => { for (let i = 0; i < 100 && ${el}.smiles !== "CCC"; i++) await new Promise((go) => setTimeout(go, 20)); return ${el}.smiles === "CCC"; })()`);
   held("a bond is drawn out of an atom by the pointer", drawn);
   await until("the change to be told", () => page.evaluate<boolean>(`window.told.some(([name, detail]) => name === "change" && detail.structures === 1 && !detail.empty)`));
@@ -656,12 +654,15 @@ async function copiedAndPasted(page: Page): Promise<void> {
   };
   // (turned on its side: laid out anew from the SMILES it would lie as every ethanol does)
   const turned = "\n  a drawing\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 O   0  0\n    0.0000    1.5000    0.0000 C   0  0\n    0.0000    3.0000    0.0000 C   0  0\n  1  2  1  0\n  2  3  1  0\nM  END\n";
-  await page.evaluate(`(async (el) => { el.value = ${JSON.stringify(turned)}; await el.ready; })(document.getElementById("from"))`);
+  // (given as it is reached into, while its page to draw on is still being made: the page holds what was given last)
+  await page.evaluate(`(async (el) => { el.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" })); el.value = ${JSON.stringify(turned)}; await el.ready; })(document.getElementById("from"))`);
   await enter("from");
   await key("a", "selectAll");
   await key("c", "copy");
   // (its height over its width: a line that stands)
   const stands = (id: string) => page.evaluate<number>(`((lines) => { const at = lines.map((l) => l.trim().split(/ +/)).filter((w) => /^[A-Z][a-z]?$/.test(w[3] ?? "")).map((w) => [+w[0], +w[1]]); const wide = (i) => Math.max(...at.map((a) => a[i])) - Math.min(...at.map((a) => a[i])); return wide(1) / Math.max(wide(0), 1e-3); })((document.getElementById("${id}").molfile ?? "").split("\\n"))`);
+  const given = await stands("from");
+  held(`what is given while the page to draw on is being made is what it holds (${given.toFixed(1)} times as high as wide)`, given > 100);
   await enter("to");
   await key("v", "paste");
   await until("the paste", () => has(`!!to.smiles`));
@@ -861,7 +862,8 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
     await over();
     await until("the app's page in the form", pageShown);
     const end = await over(9.6);
-    for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, end, { button: "left", clickCount });
+    // (no frame waited for between them: where one takes long the button would be held, which is no click)
+    for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...end, button: "left", clickCount });
     await until("the bond, and its form told", () => page.evaluate<boolean>(`window.sent().compound === "CCC" && window.atChange.length > 0`));
   };
 

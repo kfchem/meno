@@ -106,7 +106,7 @@ import TextColumn from "./TextColumn";
 import PageEdge from "./PageEdge";
 import { CornerPill, InCorner, phraseOf, PillWords } from "../../CornerStack";
 import ConfirmDiscard from "../../layouts/ConfirmDiscard";
-import AboveGuide from "../../layouts/AboveGuide";
+import OverCanvas from "../../layouts/OverCanvas";
 import NameDialog from "../../layouts/NameDialog";
 import { ErrorBoundary, StoppedCard } from "../../layouts/ErrorBoundary";
 import { flowOf, partsBounds, procedureParts, type FlowParts } from "./workflow/parts";
@@ -258,8 +258,6 @@ import CaptionTyping2D from "./components/CaptionTyping2D";
 import { ChargeHolds2D } from "./components/MarkHold2D";
 import Workflow2D from "./components/Workflow2D";
 import PageScale from "./components/PageScale";
-import GuideStructure from "./components/GuideStructure";
-import { guideNotice } from "../../../lib/guide/guide";
 import { selectionFrame, tableOfFrame } from "./workflow/selectionSet";
 import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
@@ -468,7 +466,6 @@ function WorkspaceContent({
   // the column over the canvas's right side, and the layer the page's HTML goes in, cut off where it begins
   const cover = useEditor((s) => s.cover);
   const [htmlLayer, setHtmlLayer] = useState<HTMLDivElement | null>(null);
-  const guideStructure = useRef<HTMLDivElement>(null);
   // (where PDFs opened go: the middle of what is in view, as a paste - set once the events are known)
   const pdfTarget = useRef<() => { x: number; y: number }>(() => ({ x: 0, y: 0 }));
   const {
@@ -544,8 +541,6 @@ function WorkspaceContent({
   const onItsWayHere = useWaitedFor(tabId);
   // (each frame its members' room, and what was let go over one eased out of it: as each pointer is let go - workflow/fitFrames)
   useEffect(() => store.getState().watchFrames(), [store]);
-  // (a structure selected: a guide's step waiting for it goes on)
-  useEffect(() => store.subscribe((s, prev) => void (s.sel.atoms.size && !prev.sel.atoms.size && guideNotice("selected"))), [store]);
   // (a tab's own, unless it is a document's, holds texts opened while it is in front: ui/views/texts)
   useEffect(
     () =>
@@ -2464,7 +2459,7 @@ function WorkspaceContent({
   return (
     <div
       ref={dropRef}
-      data-guide="page"
+      data-place="page"
       className={`flex-1 min-w-0 h-full relative select-none${fadeIn ? " meno-fade-in" : ""}`}
       onMouseDownCapture={handleMouseDownCapture}
       onMouseMove={handleWrapperMouseMove}
@@ -2536,7 +2531,7 @@ function WorkspaceContent({
       </div>
       {/* an empty page: one quiet line in the middle of what is seen - not while anything is on its way to it, a card
           says what could not be read, Quick Add or a menu is open, something is dragged over, a talk is given, or something is in hand
-          (docs/WORKSPACE.md, *First steps*) */}
+          (docs/WORKSPACE.md, *An empty page*) */}
       <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} drops={whole} />
       {/* a file dropped being read: a quiet mark where it was dropped - come after a moment, so that a quick one shows
           none - until what it brings is placed, or the card saying why not takes its place */}
@@ -2604,8 +2599,8 @@ function WorkspaceContent({
       <StructureFlight />
       {/* (a compound's structure by its number in a PDF's text: components/CompoundCard) */}
       <CompoundCard />
-      {/* (what the chemist opens over the canvas - its questions, cards and menus - above the first-run guide: ui/guide/layers) */}
-      <AboveGuide over={dropRef} shown={active} measureKey={`${styleOpen}:${textsOpen}`}>
+      {/* (what the chemist opens over the canvas - its questions, cards and menus - in a layer of the window's own: layouts/OverCanvas) */}
+      <OverCanvas over={dropRef} shown={active} measureKey={`${styleOpen}:${textsOpen}`}>
       <AnimatePresence>
         {coords && (
           <CoordinatesCard
@@ -3792,7 +3787,7 @@ function WorkspaceContent({
             const st = store.getState();
             const structure = structureOfMenu(menu);
             const at: NearlyAt | null =
-              structure != null ? { atoms: new Set(fragmentOf(st.model, structure)) } : (menu.kind === "caption" || menu.kind === "arrow" || menu.kind === "shape") && menu.id != null ? { kind: menu.kind, id: menu.id } : null;
+              structure != null ? { atoms: new Set(fragmentOf(st.model, structure)) } : (menu.kind === "caption" || menu.kind === "arrow" || menu.kind === "shape" || menu.kind === "push" || menu.kind === "ink") && menu.id != null ? { kind: menu.kind, id: menu.id } : null;
             return at && nearlySaid(st, at) ? () => st.setNearlyChecked(at) : undefined;
           })()}
           labels={(() => {
@@ -4184,7 +4179,7 @@ function WorkspaceContent({
         />
       )}
       </AnimatePresence>
-      </AboveGuide>
+      </OverCanvas>
       {/* (a molecule in 3D made again from its changed drawing: asked of the plugin here) */}
       <Remake3D.Provider value={remake3d}>
       <PageHtmlLayer.Provider value={htmlLayer}>
@@ -4341,8 +4336,6 @@ function WorkspaceContent({
         </DrawnLayoutProvider>
         {/* the page's scale, for chips drawn on it in HTML */}
         <PageScale />
-        {/* where a guide's step points at a structure (lib/guide) */}
-        <GuideStructure place={guideStructure} />
         {/* Molecules in 3D standing on the page (before PanZoom2D: a press on one is theirs) */}
         <Molecules3D style={style3d} />
         <PanZoom2D />
@@ -4357,8 +4350,6 @@ function WorkspaceContent({
       </PageHtmlLayer.Provider>
       {/* the page's HTML, cut off where the column begins (coverLayer) */}
       <div ref={setHtmlLayer} data-presenting={talking || undefined} className={`absolute inset-0 pointer-events-none ${PAGE_HTML_LAYER}`} style={pageHtmlLayerStyle(cover)} />
-      {/* where a guide's step points at a structure: kept over it (GuideStructure) */}
-      <div ref={guideStructure} data-guide="structure" className="absolute left-0 top-0 pointer-events-none" style={{ display: "none" }} />
       {/* what a talk is given on: over everything while it is (docs/PRESENTING.md) */}
       <PresentLayer />
       </Remake3D.Provider>

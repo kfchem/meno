@@ -1,4 +1,4 @@
-import { labelSidesFree, type LayoutOptions } from "../../../../lib/chem/layout2d";
+import { groupSides, labelSidesFree, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../lib/layout/names";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 import type { Model } from "../store/types";
@@ -22,6 +22,19 @@ export function labelSidesIn(model: Pick<Model, "atoms" | "bonds">, ids: Iterabl
     asked,
   );
   return new Map([...free].map(([i, sides]) => [model.atoms[i].id, sides]));
+}
+
+/** The sides the label of each atom of `ids` takes where it is a group's, however its bonds lie (lib/chem/layout2d `groupSides`). An element's is not in it. */
+export function groupSidesIn(model: Pick<Model, "atoms" | "bonds">, ids: Iterable<number>): Map<number, LabelSide[]> {
+  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const asked = [...new Set(ids)].flatMap((id) => (index.has(id) ? [index.get(id)!] : []));
+  if (!asked.length) return new Map();
+  const sides = groupSides(
+    model.atoms.map((a) => layoutAtomOf(a)),
+    layoutBonds(model.bonds, index),
+    asked,
+  );
+  return new Map([...sides].map(([i, s]) => [model.atoms[i].id, s]));
 }
 
 /** The sides the label of atom `id` can be set to run to (`labelSidesIn`): null where it has none. */

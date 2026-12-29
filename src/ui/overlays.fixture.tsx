@@ -19,7 +19,7 @@ import AskCard from "./features/Workspace/AskCard";
 import CornersCard from "./features/Workspace/CornersCard";
 import IconTips, { ICON_TIP_REST_MS } from "./features/Workspace/components/IconTips";
 import MagnifiedMark from "./features/Workspace/components/MagnifiedMark";
-import AboveGuide from "./layouts/AboveGuide";
+import OverCanvas from "./layouts/OverCanvas";
 import QuestionLayer from "./layouts/QuestionLayer";
 import SaveButton from "./layouts/SaveButton";
 import UndoButton from "./layouts/UndoButton";
@@ -188,7 +188,7 @@ export const OVER: Overlay[] = [
     },
     laid: (o) => o.all("div").find((d) => /^fixed z-50 pointer-events-none/.test(d.className)),
   },
-  { name: "what is opened over a canvas", what: () => <AboveGuide over={canvas} shown><b /></AboveGuide>, laid: (o) => o.all("b")[0]?.parentNode ?? undefined },
+  { name: "what is opened over a canvas", what: () => <OverCanvas over={canvas} shown><b /></OverCanvas>, laid: (o) => o.all("b")[0]?.parentNode ?? undefined },
   { name: "a question", what: () => <QuestionLayer><b /></QuestionLayer>, laid: (o) => o.all("b")[0]?.parentNode ?? undefined },
 ];
 

@@ -17,7 +17,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { create } from "zustand";
 import { allowAnswered, askToConnect, useNetwork, type ConsentRequest, type NetTask } from "./net/network";
 import { useAppSettings } from "./settings/appSettings";
-import { useGuide } from "./guide/guide";
 import { afterFirstAction } from "./firstAction";
 import { useFirstSetUp } from "./plugins/firstSetUp";
 import { useChem } from "./roles/worker";
@@ -271,13 +270,13 @@ export async function answerUpdateQuestion(yes: boolean): Promise<void> {
 
 /**
  * Whether something is under way on the page, so that Meno's own question waits for it to rest (lib/firstAction): the
- * pointer held (`pressed`), a guide open, a text field or Quick Add or a menu open, a plugin being set up or started,
+ * pointer held (`pressed`), a text field or Quick Add or a menu open, a plugin being set up or started,
  * the first start's card or a question over the page showing.
  */
 export function pageBusy(pressed: boolean): boolean {
-  if (pressed || useGuide.getState().open != null) return true;
+  if (pressed) return true;
   const typing = document.activeElement instanceof HTMLElement && (document.activeElement.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName));
-  if (typing || document.querySelector('[data-guide="quick-add"], [role="menu"]')) return true;
+  if (typing || document.querySelector('[data-place="quick-add"], [role="menu"]')) return true;
   const chem = useChem.getState().state;
   if (chem === "setting-up" || chem === "starting" || settingUp() != null) return true;
   return useFirstSetUp.getState().phase !== "none" || useNetwork.getState().asking != null;
@@ -325,7 +324,7 @@ export function startUpdates(): () => void {
         window.addEventListener("pointerup", up, true);
         window.addEventListener("pointercancel", up, true);
         for (const e of events) window.addEventListener(e, changed, true);
-        const stops = [useGuide, useChem, useReaders, useFirstSetUp, useNetwork].map((store) => (store.subscribe as (f: () => void) => () => void)(changed));
+        const stops = [useChem, useReaders, useFirstSetUp, useNetwork].map((store) => (store.subscribe as (f: () => void) => () => void)(changed));
         return () => {
           window.removeEventListener("pointerdown", down, true);
           window.removeEventListener("pointerup", up, true);

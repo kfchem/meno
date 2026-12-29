@@ -94,7 +94,6 @@ export default function TopBar({ ctl, mac = IS_MAC }: { ctl: TabsController; mac
         <SaveButton save={save} saveAs={saveAs} slidesPdf={slidesPdf} open={openFiles} />
         <button
           aria-label="Settings"
-          data-guide="settings"
           title="Settings"
           onMouseDown={stop}
           onClick={() => openByKind?.("settings", { label: "Settings" })}

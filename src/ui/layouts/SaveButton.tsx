@@ -30,7 +30,6 @@ export default function SaveButton({ save, saveAs, slidesPdf, open }: { save?: (
         aria-disabled={!save}
         aria-haspopup="menu"
         aria-expanded={shown}
-        data-guide="save"
         title={`Save (${shortcutLabel("S")})`}
         onMouseDown={stop}
         onPointerDown={(e) => {

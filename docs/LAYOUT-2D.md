@@ -2838,7 +2838,10 @@ bond that rises steeply to the right the rest would run along it
 it is drawn in. Its atom and its bonds stay where they are, and a row that
 lies on none stays a row, as CO does in a chain and NBoc at a ring's foot;
 so NMe in a chain is a row in Meno's own style and two lines in the ACS's,
-whose letters are wider. The layout reckons the row where it
+whose letters are wider. Set by hand over or under its symbol (*Label
+side*, docs/EDITOR-2D.md), it is drawn there whatever its row meets, and the
+layout reckons both its lines there (`lib/layout/names` `twoLineBoxes`);
+with none set, the layout reckons the row where it
 lays such a label; Clean-up draws most of them out. A piece of a chain,
 OCH2O or CONH, is always a row: its last atom has the bond at the row's
 end, so that only its two neighbours moved apart, or the piece drawn out,

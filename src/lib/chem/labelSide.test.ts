@@ -1,9 +1,11 @@
 // Held beside layout2d.test.ts: the side an atom's label runs to, set by the chemist (`Atom.labelSide`) - left (HO, MeO) or right
 // (OH, OMe), or its H on a line above or below its symbol - over the side its bonds would give it; unset, as the bonds give it.
 import { describe, expect, it } from "vitest";
-import { buildTextLabels, labelSidesFree, type Atom, type Bond } from "./layout2d";
+import { buildTextLabels, groupSides, labelHulls, labelSetOf, labelSidesFree, placeLabel, type Atom, type Bond } from "./layout2d";
 import { acsWorldOptions } from "./acs";
-import { hydrogenSpot, namesLaid } from "../layout/names";
+import { hydrogenSpot, nameBox, namesLaid } from "../layout/names";
+import { inkBoxes } from "../layout/metrics";
+import { ABBREVIATIONS } from "./abbreviations";
 import { labelRead } from "./abbreviationPlace";
 import { readsFromFirst } from "./labelOnBonds";
 
@@ -312,6 +314,111 @@ describe("a group's label set to a side", () => {
   });
 });
 
+/** An atom labelled `el` at the origin on carbons at `ways` (degrees, y up), a bond long each, `more` of the atom; and past them, `beyond`: a carbon on the k-th of them, where it stands. */
+const onWays = (el: string, ways: readonly number[], more: Partial<Atom> = {}, beyond: readonly [number, number, number][] = []): { atoms: Atom[]; bonds: Bond[] } => ({
+  atoms: [
+    { id: 1, x: 0, y: 0, el, ...more },
+    ...ways.map((d, k) => ({ id: k + 2, x: L * Math.cos((d * Math.PI) / 180), y: L * Math.sin((d * Math.PI) / 180), el: "C" })),
+    ...beyond.map(([, x, y], k) => ({ id: 20 + k, x, y, el: "C" })),
+  ],
+  bonds: [...ways.map((_, k): Bond => ({ a1: 0, a2: k + 1, order: 1 })), ...beyond.map(([from], k): Bond => ({ a1: from + 1, a2: ways.length + 1 + k, order: 1 }))],
+});
+const sidesOn = (el: string, ways: readonly number[]) => {
+  const { atoms, bonds } = onWays(el, ways);
+  return labelSidesFree(atoms, bonds, opts(), [0]).get(0);
+};
+const drawnOn = (el: string, ways: readonly number[], labelSide?: Atom["labelSide"]) => {
+  const { atoms, bonds } = onWays(el, ways, labelSide ? { labelSide } : {});
+  return label(atoms, bonds);
+};
+
+describe("an atom written with the group it carries, NMOM, set to have it on a line above or below", () => {
+  // A regular five-ring's angle is 108 degrees, so an N at its top has its bonds 54 either side of straight down: at 270 - 54 = 216 and
+  // 270 + 54 = 324 degrees. Off the four ways: above (90) 126 from both, below (270) 54 from both, left (180) 36 from the one at 216,
+  // right (0) 36 from the one at 324. Nearer than 45 is closed: above and below are free, left and right are not.
+  const TOP = [216, 324];
+
+  it("an imidazole's N-MOM at the ring's top: above and below free; above, the MOM a line over the N, its first letter over it", () => {
+    expect(sidesOn("NMOM", TOP)).toEqual(["above", "below"]);
+    expect(drawnOn("NMOM", TOP, "above")).toEqual({ text: "NMOM", atom: "N", stack: "above" });
+    const { atoms, bonds } = onWays("NMOM", TOP, { labelSide: "above" });
+    const t = buildTextLabels(atoms, opts(), bonds)[0];
+    const set = labelSetOf(opts());
+    const [n, mom] = placeLabel(t, 1, set);
+    expect([n.text, mom.text]).toEqual(["N", "MOM"]);
+    expect(mom.y - n.y).toBeCloseTo(set.stackSpacing, 9);
+    // (the N's ink about the atom, all of the MOM's over it: an N is its capital's height, 0.7 of its size, centred on the atom)
+    const ink = labelHulls(t, 1, set);
+    const spans = ink.map((hull) => [Math.min(...hull.map((p) => p.y)), Math.max(...hull.map((p) => p.y))]);
+    expect(spans.filter(([lo, hi]) => lo < 0 && hi > 0)).toHaveLength(1);
+    expect(spans.filter(([lo]) => lo > 0.4)).toHaveLength(3);
+  });
+
+  it("the same with a third bond straight up: above not offered, and set there drawn as its bonds give it", () => {
+    expect(sidesOn("NMOM", [...TOP, 90])).toEqual(["below"]);
+    expect(drawnOn("NMOM", [...TOP, 90], "above")).toEqual(drawnOn("NMOM", [...TOP, 90]));
+  });
+
+  it("N-MOM at a pyrrolidine's foot, its bonds at 36 and 144 degrees, set below: the MOM under the N", () => {
+    // (turned over: 90 - 54 and 90 + 54; below 126 from both, above 54)
+    expect(sidesOn("NMOM", [36, 144])).toEqual(["above", "below"]);
+    expect(drawnOn("NMOM", [36, 144], "below")).toEqual({ text: "NMOM", atom: "N", stack: "below" });
+  });
+
+  it("an N with both its bonds on its right, read leftward by them (MeN): set above, the N on its atom still and the Me over it", () => {
+    // (an aziridine's: 60 degrees between them, at 330 and 30; above 60 from the nearer)
+    expect(sidesOn("NMe", [330, 30])).toEqual(["left", "above", "below"]);
+    expect(drawnOn("NMe", [330, 30])).toMatchObject({ text: "MeN", atom: "N", stack: undefined });
+    expect(drawnOn("NMe", [330, 30], "above")).toEqual({ text: "NMe", atom: "N", stack: "above" });
+  });
+
+  it("set where the drawing puts it by itself: the same label, run for run", () => {
+    // (the N at a chain's peak, a carbon beyond the right one straight up from it, across the row of NMOM: at 1.3, from -0.75 to 0.75)
+    const beyond: [number, number, number][] = [[1, L * Math.cos(Math.PI / 6), L / 2]];
+    const by = onWays("NMOM", [210, 330], {}, beyond);
+    const set = onWays("NMOM", [210, 330], { labelSide: "above" }, beyond);
+    const own = buildTextLabels(by.atoms, opts(), by.bonds)[0];
+    expect(own.stack).toBe("above");
+    expect(buildTextLabels(set.atoms, opts(), set.bonds)[0]).toEqual(own);
+  });
+
+  it("with a charge set at it, NMe2 and a +: the charge with it, and drawn once", () => {
+    const { atoms, bonds } = onWays("NMe2", TOP, { labelSide: "above", charge: 1 });
+    const texts = buildTextLabels(atoms, opts(), bonds);
+    expect(texts[0]).toMatchObject({ stack: "above" });
+    expect(texts.flatMap((t) => t.runs ?? []).filter((r) => r.mark === "charge")).toHaveLength(1);
+  });
+
+  it("not a group on one bond (OMe, CO2Et, NMe on a C=N), a name of its own (Boc, R), one written to its atom (Ph3P), or a chain's piece (OCH2O): left and right alone, set above drawn as their bonds give it", () => {
+    // (one bond straight down: left, right and above clear of it)
+    for (const el of ["OMe", "CO2Et", "NMe", "NMOM", "Boc", "Ph3P"]) {
+      expect([el, sidesOn(el, [270])]).toEqual([el, ["left", "right"]]);
+      expect(drawnOn(el, [270], "above")).toEqual(drawnOn(el, [270]));
+    }
+    expect(sidesOn("R", [270])).toBeUndefined();
+    // (two bonds straight up and down: left and right clear of both)
+    for (const el of ["Boc", "OCH2O"]) expect([el, sidesOn(el, [90, 270])]).toEqual([el, ["left", "right"]]);
+    for (const el of ["Boc", "OCH2O"]) {
+      expect(sidesOn(el, TOP)).toBeUndefined();
+      expect(drawnOn(el, TOP, "above")).toEqual(drawnOn(el, TOP));
+    }
+  });
+
+  it("every label of the dictionary, on two bonds: on two lines set by hand where it takes a line above, and nowhere else; and by itself only where it takes one", () => {
+    const beyond: [number, number, number][] = [[1, L * Math.cos(Math.PI / 6), L / 2]];
+    let taking = 0;
+    for (const { label: el } of ABBREVIATIONS) {
+      const plain = onWays(el, [210, 330], {}, beyond);
+      const takes = !!groupSides(plain.atoms, plain.bonds, [0]).get(0)?.includes("above");
+      if (takes) taking++;
+      const set = onWays(el, [210, 330], { labelSide: "above" }, beyond);
+      expect([el, buildTextLabels(set.atoms, opts(), set.bonds)[0].stack]).toEqual([el, takes ? "above" : undefined]);
+      if (buildTextLabels(plain.atoms, opts(), plain.bonds)[0].stack) expect([el, takes]).toEqual([el, true]);
+    }
+    expect(taking).toBeGreaterThan(0);
+  });
+});
+
 describe("the sides a label can be set to", () => {
   const atoms = (el: string, more: Partial<Atom> = {}): Atom[] => [
     { id: 1, x: 0, y: 0, el, ...more },
@@ -343,5 +450,17 @@ describe("Clean-up's reckoning of a label set to a side", () => {
     const g = { x: [0, 1], y: [0, 0], edges: [[0, 1] as const], elements: ["OMe", "C"] };
     expect(namesLaid(g, 1).get(0)?.left).toBe(true);
     expect(namesLaid({ ...g, sides: ["right", undefined] }, 1).get(0)?.left).toBe(false);
+  });
+
+  it("a name on two lines: its box over its atom, the line's height more, and no further to the side than its group; its ink the N, and the group over it", () => {
+    // (NMOM on its row: half a letter and three of 0.42, 0.25 + 1.26 = 1.51 to the right. Over the N the MOM begins half a letter to the
+    //  N's left: 1.26 - 0.17 = 1.09. The line is 0.6 up, each 0.3 either way: from -0.3 to 0.9)
+    const near = (b: { x0: number; x1: number; y0: number; y1: number }) => [b.x0, b.x1, b.y0, b.y1].map((v) => Math.round(v * 100) / 100);
+    expect(near(nameBox("NMOM", false))).toEqual([-0.25, 1.51, -0.3, 0.3]);
+    expect(near(nameBox("NMOM", false, "above"))).toEqual([-0.25, 1.09, -0.3, 0.9]);
+    expect(near(nameBox("NMOM", false, "below"))).toEqual([-0.25, 1.09, -0.9, 0.3]);
+    const g = { x: [0, -0.8, 0.8], y: [0, -0.6, -0.6], edges: [[0, 1], [0, 2]] as const, elements: ["NMOM", "C", "C"] };
+    expect(near(namesLaid({ ...g, sides: ["above", undefined, undefined] }, 1).get(0)!.box)).toEqual([-0.25, 1.09, -0.3, 0.9]);
+    expect(inkBoxes("NMOM", 0, [], "above").map(near)).toEqual([[-0.25, 0.25, -0.3, 0.3], [-0.25, 1.09, 0.3, 0.9]]);
   });
 });
