@@ -42,6 +42,13 @@ it("a document needs the parts that draw what it holds, of those the page has", 
   })();
   expect(flowed.map((d) => [d.sets!.length, d.steps?.length ?? 0])).toEqual([[1, 0], [0, 1]]);
   for (const doc of flowed) expect(needsOf(doc, new Set(["drawing"]))).toEqual(["workflow"]);
+  // (a slide or a print frame, on a page given without the slides too: it is drawn there)
+  const framed = [{}, { paper: { size: "a4" as const } }].map((of) => {
+    const doc = createWorkspaceDocument();
+    createEditorStore(doc).getState().addSlide({ x: 0, y: 0, w: 32, h: 18, ...of });
+    return doc.getState();
+  });
+  for (const doc of framed) expect(needsOf(doc, new Set(["drawing"]))).toEqual(["presenting"]);
   // (a browser's page has no conversations: kept, not drawn, and nothing asked for)
   expect(needsOf(talked, partsHere("all", page()))).toEqual([]);
   expect(needsOf(talked, partsHere("drawing"))).toEqual([]);

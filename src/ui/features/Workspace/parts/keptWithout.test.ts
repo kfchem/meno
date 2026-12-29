@@ -6,6 +6,9 @@ import type { Said } from "../conversation/types";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { tableOfText } from "../../../../lib/table";
+import { addSlideStep, changeToSlide } from "../presenting/slideSteps";
+import { centredAt } from "../utils/copyPaste";
+import { partTaken } from "../utils/partTaken";
 import type { FlowParts } from "../workflow/parts";
 import { giveLater, part } from "./registry";
 
@@ -141,4 +144,63 @@ it("a step with what it gave is opened, moved, wired, put down again, deleted, e
   expect(at().jobsKept(at().steps[0])).toBe(false);
   expect([part("calculations"), part("workflow")]).toEqual([null, null]);
   expect(fetched).not.toHaveBeenCalled();
+});
+
+it("slides with their steps, a print frame and a column are opened, moved, copied, reordered, deleted, each undone and done again, and saved to the byte as with their part, which is neither there nor asked for", async () => {
+  const fetched = vi.fn(() => new Promise<never>(() => {}));
+  giveLater("presenting", fetched);
+  const page = () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    return { doc, at: store.getState };
+  };
+  const made = page();
+  made.at().addBondedPair({ x: 0, y: 0 }, { x: 2, y: 0 });
+  made.at().addBondedPair({ x: 60, y: 0 }, { x: 62, y: 0 });
+  const [one, , two] = made.at().model.atoms.map((a) => ({ structure: a.id }));
+  const [first, second] = [made.at().addSlide({ x: 0, y: 0, w: 32, h: 18 })!, made.at().addSlide({ x: 60, y: 0, w: 32, h: 18, around: true })!];
+  made.at().addSlide({ x: 0, y: 90, w: 30, h: 42, paper: { size: "a4" } });
+  made.at().addSlide({ x: 0, y: 160, w: 30, h: 20, paper: { width: 84 } });
+  made.doc.edit("steps", (d) => changeToSlide(addSlideStep(d, first, { motion: "in", things: [one] }), second, { fade: 0.5, pairs: [{ from: one, into: two }] }));
+  made.at().noteSlide(second, "Said here.");
+  const given = workspaceText(made.at());
+  expect(given).toContain("Said here.");
+  /** All that is done with them on a page of their file: what the file would be after each, and again as each is undone and done again. */
+  const way = (): string[] => {
+    const { doc, at } = page();
+    at().openWorkspace(readWorkspace(given)!, true);
+    const out = [workspaceText(at())];
+    const told = (act: () => unknown) => {
+      act();
+      out.push(workspaceText(at()));
+      const [was, is] = out.slice(-2);
+      expect(is).not.toBe(was);
+      doc.undo();
+      // (but the number the next thing would have: one taken back leaves its own unused)
+      const numbered = (text: string) => text.replace(/"nextId":\d+/, "");
+      expect(numbered(workspaceText(at()))).toBe(numbered(was));
+      doc.redo();
+      expect(workspaceText(at())).toBe(is);
+    };
+    told(() => at().updateSlide(first, { x: 5, y: -3 }));
+    told(() => at().orderSlide(second, 0));
+    // (what a copy takes of a slide with what lies on it, put down beside it)
+    at().selectOnSlide(first);
+    const { part: taken } = partTaken(at())!;
+    expect(taken.slides).toHaveLength(1);
+    told(() => at().pasteModel(centredAt(taken, { x: 0, y: 60 })));
+    told(() => at().removeSlide(second));
+    at().selectAll();
+    told(() => at().deleteSelection());
+    expect(at().slides).toEqual([]);
+    return out;
+  };
+  const without = way();
+  expect(JSON.parse(without[0])).toEqual(JSON.parse(given));
+  expect(part("presenting")).toBeNull();
+  expect(fetched).not.toHaveBeenCalled();
+  await import("../../../../testing/slidesThere");
+  expect(part("presenting")).not.toBeNull();
+  expect(way()).toEqual(without);
 });
