@@ -579,8 +579,7 @@ export function PanZoom2D() {
     // drei's Html lays what has no layer of its own)
     const box = events.connected instanceof HTMLElement ? events.connected : dom;
     // (no pan or zoom of the system's own from a touch or a pen over the page - which would take the pointers back as they go: the pinch
-    // is the view's; what is laid on the page in its own layer keeps its own, so that a list there still scrolls under a finger -
-    // but for a set's table or chart, which has nothing to scroll: SetFrame)
+    // is the view's; what is laid on the page in its own layer keeps its own, so that a list there still scrolls under a finger)
     // (a page that has not the keys leaves a finger over it to the site it is in: that scrolls)
     const touchTaken = () => {
       dom.style.touchAction = box.style.touchAction = host.hears() ? "none" : "auto";

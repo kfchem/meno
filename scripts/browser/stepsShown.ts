@@ -183,13 +183,11 @@ export async function stepsShown(page: Page, bytes: Uint8Array, read: Read, held
   await page.evaluate("scrollTo(0, 0)");
   await finger(await place("fingered", table.x1 + 6, table.y1 - 3), 0);
   await until("the page of the one tapped", () => has("fingered", `!!root.activeElement && !!root.querySelector(".page.shown:not([inert])")`));
-  // (over a table and a diagram too, laid on the page in HTML: nothing in them scrolls - workflow/SetFrame)
-  for (const [what, at] of Object.entries(OVER)) {
-    const [from, was, before] = [await at(), await onCard("fingered", checked), await scrolled()];
-    await finger(from, -60);
-    const now = await onCard("fingered", checked);
-    held(`after a tap, one over ${what} moves the page's own view (${(now.y - was.y).toFixed(0)} px), and the site stays`, now.y - was.y < -20 && (await scrolled()) === before);
-  }
+  // (over what is laid on the page in HTML - a table, a diagram - it is the site's still: that keeps its own touches, components/PanZoom2D)
+  const [was, before] = [await onCard("fingered", checked), await scrolled()];
+  await finger(was, -60);
+  const now = await onCard("fingered", checked);
+  held(`after a tap, one over a step's card moves the page's own view (${(now.y - was.y).toFixed(0)} px), and the site stays`, now.y - was.y < -20 && (await scrolled()) === before);
   await page.send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 1000, deviceScaleFactor: 1, mobile: false });
 
   for (const parts of ["drawing files", "files steps", "files results"]) {
