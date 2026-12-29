@@ -645,7 +645,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     for (const k of gone.current) batch?.fadeKey(k, 0);
   });
   // (whether any letter is still on its way - its file read, set, brought in: asked by who waits for a whole frame, components/wholeFrame)
-  const coming = useRef(() => false);
+  const coming = useRef((): boolean => false);
   coming.current = () => !!batch && (seen.current.level < 1 || batch.setting() || !items.every((t) => lettersKnown(t)));
   const [yet] = useState<NotWholeYet>(() => ({ notWholeYet: () => coming.current() }));
   if (!batch) return items.length ? <Coming /> : null;
