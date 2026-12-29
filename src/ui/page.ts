@@ -28,6 +28,10 @@ export class Page {
   get root(): Document | ShadowRoot {
     return this.over ? (this.over.getRootNode() as Document | ShadowRoot) : document;
   }
+  /** How wide what the page is shown in is, in CSS pixels, known before anything is drawn on it: the element of its own root, or the app's window. */
+  get width(): number {
+    return (this.over && (this.root as ShadowRoot).host?.clientWidth) || window.innerWidth;
+  }
   /** Where what never leaves the page's root is heard: something scrolled, the pointer going from one part to another. */
   get within(): Window | Document | ShadowRoot {
     return this.over ? this.root : window;
