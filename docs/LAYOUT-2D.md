@@ -3540,6 +3540,14 @@ round, as elements either).
 - **A metal's bonds are long.** A bond between a metal and a ligand is
   drawn 1.4 bond lengths long (Pd-P is 2.3 Å against C-C's 1.5 Å), which
   gives the ligands room - but in a chelate's ring, which is drawn regular.
+- **Two metals bound to each other with four ligands of one atom on each**
+  - octachlorodirhenate, [Re2Cl8]2- - are drawn as the symmetric thing they
+  are (`chem/metalPairEven.ts`, after the layout, on every path): the bond
+  between them level and 1.9 bonds long, each metal's four bonds, 1.25
+  long, in one fan away from the other metal at 90 and 150 degrees from it
+  above and below, and the one half the mirror image of the other. Two
+  metals whose four differ, or that other ligands hold, are laid out as
+  before.
 - **A metal with six bonds is drawn as the text draws an octahedron**
   (Brecher 2006, ST-2.11; its own samples, SF6 and PCl6-): three lines
   through it, 60 degrees apart, one of them upright, plain bonds - the

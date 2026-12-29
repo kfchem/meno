@@ -35,6 +35,7 @@ import { shapeDrawn } from "../../../../lib/chem/perception/shapeDrawn";
 import { spokesAt, shapesOfDrawing } from "./shapesOfDrawing";
 import { shapeLaid, type ShapeToLay } from "./shapesLaid";
 import { chelatesRoom } from "./chelatesRoom";
+import { metalPairEven } from "./metalPairEven";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
 import { atOnce, type Steps } from "../utils/inTurns";
@@ -567,7 +568,7 @@ export function* relayingFrom(model: Model, part: Model, job: LayoutJob, given: 
   const opposite = shown.size ? new Set(ids.flatMap((_, i) => ((keptAsDrawn?.has(i) ?? true) && !shown.has(i) ? [i] : []))) : keptAsDrawn;
   yield;
   const lined = octahedraKept(job, opposite && !opposite.size ? bare : oppositesKept(ids.map((id) => byId.get(id)!), input, bare, opposite, labels, job.hydrogenBonds));
-  const shaped = shapesLaid(job, chelatesRoom(input, lined));
+  const shaped = shapesLaid(job, chelatesRoom(input, metalPairEven(input, lined)));
   const laid = shaped === bare ? given : labelsClear(input, shaped);
   yield;
   // (a six-bond metal with a tridentate - three of its donors in one ligand - laid out other than as three lines through it: the
