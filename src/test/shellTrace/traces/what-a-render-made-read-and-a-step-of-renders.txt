@@ -5,8 +5,8 @@ job_folder {"id":"job-1"}
 plugin:path|join {"paths":["/jobs/job-1","film.mp4"]}
 plugin:fs|read_file {"path":"/jobs/job-1/film.mp4"}
 job_folder {"id":"job-1"}
-plugin:path|join {"paths":["/jobs/job-1","film.mov"]}
-plugin:fs|read_file {"path":"/jobs/job-1/film.mov"}
+plugin:path|join {"paths":["/jobs/job-1","clear-film.mov"]}
+plugin:fs|read_file {"path":"/jobs/job-1/clear-film.mov"}
 job_remove {"id":"job-1"}
 # on the page: Render.mp4 video/mp4, another for slides
 # a step's picture
