@@ -23,8 +23,10 @@ import { LINE_WITHIN, restraintSaid } from "../../../../lib/steps/restraints";
 import type { JobFile } from "../../../../lib/jobs";
 import { BONDS_CHANGED, bondsChanged, changedText } from "../../../../lib/chem/bondsChanged";
 import { NEW_GEOMETRY } from "./copies";
-import { CALC_CARRIED, calcProperties, setEntries, withoutCarried, type SetEntry } from "./entries";
-import { convergedAt, convergedOf, heldSaid } from "./converged";
+import { CALC_CARRIED, setEntries, type SetEntry } from "./entries";
+import { calcProperties, withoutCarried } from "./entriesMade";
+import { convergedOf } from "./converged";
+import { convergedAt, heldSaid } from "./convergedSaid";
 import { ASIDE, asks, asksHydrogens, EVERY, SEVERAL, type Open } from "./asked";
 import { inputOf, repeatHolding, type Flow } from "./flow";
 import { levelKey, levelSaid, MATCH_CHOSEN, matchChosen, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
@@ -1197,7 +1199,7 @@ export function seedsSaid(tally: readonly SeedTally[], most = SEEDS_NAMED): stri
 export const notFound = (label: string) => `${label} is not found: locate it in Settings, Plugins`;
 /** An energy in hartrees as a card says it, as everywhere Meno writes one: −42.108710 Eh. */
 export const hartrees = (e: number) => valueText(e, { quantity: "energy" });
-/** What a step that ran jobs says it did: how long, and the number it is for - its entry's energy, said to be its electronic energy (E), or how many came out of how many - and, where any converged holding atoms or restraints, so (converged `heldSaid`). */
+/** What a step that ran jobs says it did: how long, and the number it is for - its entry's energy, said to be its electronic energy (E), or how many came out of how many - and, where any converged holding atoms or restraints, so (convergedSaid `heldSaid`). */
 export function doneSaid(worked: readonly Worked[], total: number, took: number): string {
   const held = heldSaid(worked);
   const said = total === 1 && worked.length === 1 && worked[0].energy != null ? `${clock(took)} · E ${hartrees(worked[0].energy)}` : `${clock(took)} · ${worked.length} of ${total}`;

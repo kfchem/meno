@@ -14,7 +14,7 @@ import { tag } from "../../../../lib/nodes/tag";
 import { merge } from "../../../../lib/nodes/merge";
 import { matchedOn, noneHasSaid, valuesOn } from "../../../../lib/nodes/match";
 import { rebonded } from "../../../../lib/steps/rebond";
-import { constitutionOf } from "../../../../lib/nodes/group";
+import { constitutionOf } from "../../../../lib/nodes/constitution";
 import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { identityAsked, identityKnown } from "../chem/identityOff";
@@ -24,7 +24,8 @@ import { measured, measurementName, measurementsTyped } from "../../../../lib/st
 import { speciesNeeds, speciesTyped, withSpecies } from "../../../../lib/steps/species";
 import { NONE_FOUND, restraintRows, restraintsTable, torsionRowsFromReference, torsionRowsTyped, torsionsUnlike, torsionUnlikeText, type NothingRow, type RestraintRow } from "../../../../lib/steps/restraints";
 import type { OptionValues } from "../../../../lib/options";
-import { atomMapNeeds, compareTorsionsNeeds, FLOOR_REFUSED, kindInfo, ONE_EXIT, REACH_REFUSED, restraintsTyped, torsionsRead } from "./kinds";
+import { kindInfo, ONE_EXIT } from "./kinds";
+import { atomMapNeeds, compareTorsionsNeeds, FLOOR_REFUSED, REACH_REFUSED, restraintsTyped, torsionsRead } from "./kindSaid";
 import { boundValue, type Bound } from "../../../../lib/boundOptions";
 import { bondChangesTable, CHANGE, CHANGE_WORDS, MAPPED_ENTRY, renumberedEntry } from "../../../../lib/steps/reaction";
 import { MODE_NAMES, modeOnAtomsEntry } from "../../../../lib/steps/modeOnAtoms";

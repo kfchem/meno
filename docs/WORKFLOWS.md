@@ -4624,7 +4624,7 @@ page could not be read after one run.
     its letters, under each input's name (`inputBacks`, `wireRibbon`). That
     is so of the wires alone: nothing is painted there, and a drawing, a set
     or words under a name are seen whole.
-  - **A lane of its own** (look `wireLanes`). Wires out of one port are
+  - **A lane of its own** (wireLanes `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
     they share - they are one run, a bus, moved together and never put in
     lanes apart, and they part where their ways do, with no step. Wires
@@ -4675,7 +4675,7 @@ page could not be read after one run.
     shorter, and never back the frame after.
     Placement keeps clear of the same routes, and a change of way on the
     page is eased, never a jump: its ends stay on their ports while it
-    eases, only the rest moving (look `wireToward`), and a wire dragged by
+    eases, only the rest moving (wireLanes `wireToward`), and a wire dragged by
     its card is not eased at all (`shapeMoved`). What is drawn is worked
     out as it is drawn, from where the wire is to be then (look
     `WireEasing`), not set aside for the next frame: an update set aside
@@ -4727,7 +4727,7 @@ page could not be read after one run.
   dozen drug-sized structures, and many more small ones. The rest are
   **held in the set**, after them, off the page
   (`WorkflowSet.drawnCollection`). Its count line says how many it shows of how
-  many: "50 of 120 structures shown" (entries `countSaid`).
+  many: "50 of 120 structures shown" (entriesMade `countSaid`).
 - **Holding is the display alone.** All of them stay the set's, in order:
   the step after it is given each, those on the page then those held
   (flow `inputOf`, run `inputEntries`, and a plugin's step alike); the

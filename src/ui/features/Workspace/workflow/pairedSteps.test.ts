@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SetEntry } from "./entries";
 import { wireRefusal } from "./flow";
 import { kindInfo } from "./kinds";
+import { kindSaid } from "./kindSaid";
 import { runMenoPair } from "./meno";
 import { addMolecule3d, emptyWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
@@ -185,15 +186,15 @@ describe("what the steps of two inputs say on their cards", () => {
       ["compare-bonding", ["Molecules", "Reference"]],
     ] as const)
       expect(kindInfo(kind).inputs?.map((p) => p.name)).toEqual(inputs);
-    expect(kindInfo("merge").needs?.({ keep: "one", property: "" })).toBe("Name the property to keep one of each");
-    expect(kindInfo("rebond").how?.({ pairs: "property", property: "id" })).toBe("Paired on id");
+    expect(kindSaid("merge").needs?.({ keep: "one", property: "" })).toBe("Name the property to keep one of each");
+    expect(kindSaid("rebond").how?.({ pairs: "property", property: "id" })).toBe("Paired on id");
     // (what was chosen, defaults unsaid)
-    expect(kindInfo("compare-bonding").how?.({ reference: "each", writes: "matches", rs: true })).toBe("R or S");
-    expect(kindInfo("compare-bonding").how?.({ reference: "each", writes: "matches" })).toBe("against each reference");
-    expect(kindInfo("compare-bonding").how?.({ reference: "property", property: "product", rs: true, ez: true, atoms: "3" })).toBe("matched on product; R or S and E or Z; passing over atoms 3");
-    expect(kindInfo("compare-bonding").how?.({ reference: "each", writes: "is", elements: "Pd" })).toBe("the match as is; passing over Pd");
-    expect(kindInfo("compare-bonding").how?.({ reference: "each", writes: "matches", numbered: true })).toBe("every centre by number");
-    expect(kindInfo("compare-bonding").how?.({ reference: "each", writes: "matches", rs: true, ez: true, numbered: true })).toBe("R or S, E or Z and every centre by number");
+    expect(kindSaid("compare-bonding").how?.({ reference: "each", writes: "matches", rs: true })).toBe("R or S");
+    expect(kindSaid("compare-bonding").how?.({ reference: "each", writes: "matches" })).toBe("against each reference");
+    expect(kindSaid("compare-bonding").how?.({ reference: "property", property: "product", rs: true, ez: true, atoms: "3" })).toBe("matched on product; R or S and E or Z; passing over atoms 3");
+    expect(kindSaid("compare-bonding").how?.({ reference: "each", writes: "is", elements: "Pd" })).toBe("the match as is; passing over Pd");
+    expect(kindSaid("compare-bonding").how?.({ reference: "each", writes: "matches", numbered: true })).toBe("every centre by number");
+    expect(kindSaid("compare-bonding").how?.({ reference: "each", writes: "matches", rs: true, ez: true, numbered: true })).toBe("R or S, E or Z and every centre by number");
   });
 });
 
@@ -380,10 +381,10 @@ describe("Compare bonding's reach", () => {
     // (out of range: refused by the step itself, whatever sent it)
     expect(runMenoPair("compare-bonding", { entries: [h2o2], holds: "molecules" }, { entries: [h2o2], holds: "molecules" }, { reach: 2.5 })).toEqual({ ok: false, said: "Bonded within must be from 1 to 2 times the sum of the covalent radii" });
     expect(runMenoPair("compare-bonding", { entries: [h2o2], holds: "molecules" }, { entries: [h2o2], holds: "molecules" }, { floor: -0.1 })).toEqual({ ok: false, said: "At least over the sum must be from 0 to 1 Å" });
-    expect(kindInfo("compare-bonding").how?.({ reference: "each", writes: "matches", reach: 1.1, floor: 0 })).toBe("bonded within 1.1 \u00d7 covalent radii, at least +0 \u00c5");
-    expect(kindInfo("compare-bonding").how?.({ reference: "each", writes: "matches", floor: 0.3 })).toBe("bonded within 1.2 \u00d7 covalent radii, at least +0.3 \u00c5");
-    expect(kindInfo("compare-bonding").how?.({ reference: "each", writes: "matches", reach: 1.1 })).toBe("bonded within 1.1 \u00d7 covalent radii");
-    expect(kindInfo("compare-bonding").how?.({ reference: "each", writes: "matches", reach: 1.2 })).toBe("against each reference");
+    expect(kindSaid("compare-bonding").how?.({ reference: "each", writes: "matches", reach: 1.1, floor: 0 })).toBe("bonded within 1.1 \u00d7 covalent radii, at least +0 \u00c5");
+    expect(kindSaid("compare-bonding").how?.({ reference: "each", writes: "matches", floor: 0.3 })).toBe("bonded within 1.2 \u00d7 covalent radii, at least +0.3 \u00c5");
+    expect(kindSaid("compare-bonding").how?.({ reference: "each", writes: "matches", reach: 1.1 })).toBe("bonded within 1.1 \u00d7 covalent radii");
+    expect(kindSaid("compare-bonding").how?.({ reference: "each", writes: "matches", reach: 1.2 })).toBe("against each reference");
   });
 });
 

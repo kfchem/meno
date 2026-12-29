@@ -10,7 +10,7 @@
  */
 import type { WorkspaceDocument } from "../document";
 import { CHECKED, PAIR, RADICAL } from "./answers";
-import { CARRIER, UNSAID } from "./checkStructures";
+import { CARRIER, UNSAID } from "./checkOptions";
 import { kindInfo, type StepKind } from "./kinds";
 import type { AnsweredQuestion, AskedAnswer, AskedQuestion, DrawnRecord, ProposedAnswer, StepRan, WorkflowStep } from "../store/types";
 import type { OptionValues } from "../../../../lib/options";

@@ -2,20 +2,21 @@ import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import type { WorkflowStep } from "../store/types";
 import StepCard, { type StepCardProps } from "./StepCard";
-import { howOf, kindInfo, needsOf, optionsOf, type StepKind } from "./kinds";
+import { kindInfo, optionsOf, type StepKind } from "./kinds";
+import { howOf, needsOf, kindSaid } from "./kindSaid";
 import { speciesSet } from "./structureSteps";
 import { filter, filterNeeds } from "../../../../lib/nodes/filter";
 import { tag, tagNeeds } from "../../../../lib/nodes/tag";
 import { readLists } from "./enumerate";
 import { NO_POSITIONS } from "./substituents";
-import { notReadyFor } from "./doers";
+import { notReadyFor } from "./stepNeeds";
 import { cardState } from "./cardState";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer draws the card.
 
 const step = (kind: StepKind, options: Record<string, string> = {}): WorkflowStep => ({ id: 1, kind, x: 0, y: 0, options }) as WorkflowStep;
 
-/** A step's card, its inputs there and its state Ready, saying what Workflow2D has it say where it cannot run (doers `notReadyFor`). */
+/** A step's card, its inputs there and its state Ready, saying what Workflow2D has it say where it cannot run (stepNeeds `notReadyFor`). */
 function card(s: WorkflowStep, more: Partial<StepCardProps> = {}): string {
   const info = kindInfo(s.kind);
   const noop = () => {};
@@ -24,7 +25,7 @@ function card(s: WorkflowStep, more: Partial<StepCardProps> = {}): string {
       step={s}
       info={info}
       who="Meno"
-      how={howOf(info.options ?? [], s.options, info.how)}
+      how={howOf(info.options ?? [], s.options, kindSaid(info.kind).how)}
       state="ready"
       open={false}
       inputs={[]}
@@ -72,7 +73,7 @@ describe("what a step still needs before it can run", () => {
   it("is said for Tag with no name, in one phrase: its card's, its how's and its run's", () => {
     expect(tagNeeds(" ")).toBe("Name the tag");
     expect(tag([], { name: " " })).toEqual({ ok: false, said: "Name the tag" });
-    expect(kindInfo("tag").how!({ name: "" })).toBe("Name the tag");
+    expect(kindSaid("tag").how!({ name: "" })).toBe("Name the tag");
   });
 
   it("is said for Enumerate with no lists, an empty one, or no positions or groups - as its run says them", () => {

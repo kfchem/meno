@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { follow, TAU } from "../../../theme/motion";
-import { CARD_W, goneRound, setGives, stepTakes, WIRE_ROOM, wireRoute } from "./look";
+import { CARD_W, setGives, stepTakes, WIRE_ROOM, wireRoute } from "./look";
+import { goneRound } from "./wireLanes";
 
 const p = { x: 0, y: 0 };
 const q = { x: 30, y: 0 };

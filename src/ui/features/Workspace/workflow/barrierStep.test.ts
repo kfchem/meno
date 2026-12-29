@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { geometryKey, type Property } from "../../../../lib/entry";
-import { convergedAt, type ConvergedHow } from "./converged";
+import type { ConvergedHow } from "./converged";
+import { convergedAt } from "./convergedSaid";
 import type { SetEntry } from "./entries";
-import { kindInfo, needsOf } from "./kinds";
+import { kindInfo } from "./kinds";
+import { needsOf } from "./kindSaid";
 import { runMenoPair } from "./meno";
 
 // (the numbers, made up, in hartrees, as TB2 at 298.15 K and 1 atm with quasi-RRHO might give them - ammonia's

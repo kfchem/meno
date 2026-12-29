@@ -3,7 +3,7 @@ import { COLORS } from "../../../theme/colors";
 import { CURSORS } from "../../../theme/cursors";
 import { dropOn, giveKey, portColours, portControl, portCount, portOfKey, portParts, sourcesSaid, takeKey } from "./ports";
 import { inputsOf, KINDS } from "../workflow/kinds";
-import { COUNT_PX, countRoom, INPUT_NAME_OUT, inputLead, portDown, PX } from "../workflow/look";
+import { countRoom, INPUT_NAME_OUT, inputLead, portDown, PX, COUNT_PX } from "../workflow/look";
 import { cardFace } from "./cardFace";
 import { textWidth } from "./texts";
 import { controlSize } from "./units";

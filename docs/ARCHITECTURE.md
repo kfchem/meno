@@ -761,6 +761,15 @@ kept and done in its order as it comes. Those with a door:
   set, a step and a wire are, and the port that makes a selection an input, with a wire pulled out of it (`components/SelectionPort2D`,
   `wireDrawn`): pulled before the part has come, the set is made and the wire let go where it was, as it comes.
 
+What a step says of itself is of the last two alike: how it does its work and what it still needs of its options, each kind's in words of
+its own (`workflow/kindSaid`, `stepNeeds`), and the files those words come from (`barrierStep`, `substituents`, `lib/nodes`,
+`lib/energyDiagram` ...). A card says it and a run refuses by it; a page with no step asks for none of it, and the store asks it of the door
+as a step is put down (`optionsNeed`). The page keeps the record of each kind (`workflow/kinds`: what it takes and gives, its name, its
+options), by which a step is copied, saved and read back. A file goes to a page whole or not at all, so what the page asks of such a file
+stands in one of its own: `entries` beside `entriesMade` (what a run makes of a set's entries), `converged` beside `convergedSaid`,
+`checkOptions`, `stereoOptions`, `positions`, `enumerateRead`, `stereoColumn`, `lib/steps/numbering`, `lib/nodes/constitution`,
+`lib/energyDiagramKept`. A new kind's words go in `kindSaid`, never in its record.
+
 How they are kept:
 
 - **One source, two lists.** `parts/all.ts` gives every door as it is loaded; `Workspace/index.ts`, which the app takes its page from,
@@ -786,7 +795,7 @@ How they are kept:
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.
   `parts/apart.test.ts` holds that what the element loads with the page reaches none of a part's own, and that nothing outside a part
-  imports a file inside it; the app's own window (`App.tsx`, `main.tsx`, Settings) is named there. `src/web/sizes.json` has a ceiling for each part
+  imports a file inside it; files of more than one part, which no page may load, are listed there too (`OFF_THE_PAGE`); the app's own window (`App.tsx`, `main.tsx`, Settings) is named there. `src/web/sizes.json` has a ceiling for each part
   and one for the page by itself.
 
 ### What is laid over a page

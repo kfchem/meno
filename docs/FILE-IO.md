@@ -2066,7 +2066,7 @@ work.meno (zip)
     failure and imaginary frequencies, goes with its frames wherever a
     molecule is made of some of them - a step's results (*Remove duplicates*,
     *Choose one*'s two exits, *Energy window*'s rest, *As conformers*) and
-    rows of a set's table taken out (workflow/entries `marksOf`).
+    rows of a set's table taken out (workflow/entriesMade `marksOf`).
   - **Nothing more is left out than what does not read.** A conformer or
     frame that does not read is left out with its own energy, number, share,
     degeneracy and symmetry number. Every other frame keeps its own, and its results of

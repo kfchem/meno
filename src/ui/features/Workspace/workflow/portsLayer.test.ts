@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { PORTS_Z, underCard } from "./look";
+import { PORTS_Z } from "./look";
+import { underCard } from "./wireLanes";
 
 /** Every `zIndexRange={[a, b]}` laid over the page under `dir`, but the ports' own: its file and its greatest. */
 function ranges(dir: string): { file: string; most: number }[] {

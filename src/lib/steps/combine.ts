@@ -32,7 +32,7 @@
 import { geometryKey, type Entry, type EntryBond, type Geometry, type Property, type Restraint } from "../entry";
 import { speciesOf } from "../io/writers";
 import { isMeasurementName, measurementAtoms, measurementName } from "./measure";
-import { NUMBERING, OWN_NUMBERING, oneNumbering } from "./restraints";
+import { NUMBERING, OWN_NUMBERING, oneNumbering } from "./numbering";
 
 /** A property's restraints, where it holds them. */
 const restraintsIn = (p: Property): { restraints: Restraint[]; start?: number[]; numbering?: string } | null =>

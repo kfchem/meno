@@ -19,7 +19,7 @@ import { captionSize, lensDpi, lensPictureOf } from "../utils/lensPicture";
 import { setName } from "./doers";
 import { drawingKey, setMembers } from "./entries";
 import { chooseRows } from "./setTable";
-import { STEREO_NOT_WRITTEN } from "./structuresTable";
+import { STEREO_NOT_WRITTEN } from "./stereoColumn";
 import { COMPOUND_ORDER, compoundOrder, orderPressed, type CompoundColumn, type CompoundOrder } from "./compoundOrder";
 import SortChevron from "./SortChevron";
 

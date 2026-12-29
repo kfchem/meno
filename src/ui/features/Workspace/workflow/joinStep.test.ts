@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Property } from "../../../../lib/entry";
 import type { SetEntry } from "./entries";
-import { howOf, kindInfo, needsOf } from "./kinds";
+import { kindInfo } from "./kinds";
+import { howOf, needsOf, kindSaid } from "./kindSaid";
 import { runMenoPair } from "./meno";
 import { SET_ASIDE } from "./setAside";
 
@@ -66,7 +67,7 @@ describe("Join, as a step", () => {
 
   it("says on its card what it does, and what it still needs before it can run", () => {
     const info = kindInfo("join");
-    expect(howOf(info.options!, { on: "path", carry: "species as first end; g" }, info.how)).toBe("species as first end, g, matched on path");
+    expect(howOf(info.options!, { on: "path", carry: "species as first end; g" }, kindSaid(info.kind).how)).toBe("species as first end, g, matched on path");
     expect(needsOf({ kind: "join", options: {} })).toBe("Name the property to match on");
     expect(needsOf({ kind: "join", options: { on: "path" } })).toBe("Name what to put on");
     expect(needsOf({ kind: "join", options: { on: "path", carry: "a as x; b as x" } })).toBe('"x" is put on twice');

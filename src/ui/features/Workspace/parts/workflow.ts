@@ -5,8 +5,11 @@
  * copies and saves them, and has the port that makes a selection an input (components/SelectionPort2D).
  */
 import Workflow2D from "../components/Workflow2D";
+import { optionsNeed } from "../workflow/stepNeeds";
 
 export const workflow = {
   /** On the page: all of it. */
   Drawn: Workflow2D,
+  /** What a step still needs of its options, as its card would say it: the card of one put down needing something is opened. */
+  optionsNeed,
 };

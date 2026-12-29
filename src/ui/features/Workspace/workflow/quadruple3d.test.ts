@@ -9,7 +9,7 @@ import { writeMolfile, writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { BOND_FIELD } from "../../../../lib/chem/quadrupleSgroup";
 import { moleculesAsTable } from "../../../../lib/table";
-import { constitutionGroupKey } from "../../../../lib/nodes/group";
+import { constitutionGroupKey } from "../../../../lib/nodes/constitution";
 import type { Conformers } from "../../../../lib/roles/client";
 import { keptMap, mappedPairSdf } from "../chem/atomMap";
 import { drawnSmiles } from "../chem/drawnSmiles";

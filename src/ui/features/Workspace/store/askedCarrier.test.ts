@@ -12,7 +12,7 @@ import { drawnOf, processFileContent } from "../utils/io";
 import { askedAs, waitingAt, wordsForAll, wordsOf } from "../workflow/asked";
 import { answersOn } from "../workflow/answerOn";
 import { carrierOpen } from "../workflow/carriersAsked";
-import { CARRIER, CHECK_OPTIONS } from "../workflow/checkStructures";
+import { CARRIER, CHECK_OPTIONS } from "../workflow/checkOptions";
 import { setMembers } from "../workflow/entries";
 import { inputKey, resultOf } from "../workflow/flow";
 import { connectStoreToDocument, createEditorStore } from ".";

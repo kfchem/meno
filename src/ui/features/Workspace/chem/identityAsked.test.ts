@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { constitutionKey, identity } from "../../../../lib/chem/identity";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import type { Bond, Drawn } from "../store/types";
-import { drawnHash, drawnHashesAsked, placedRecord, recordNow, structureInputOf, whenDrawnKnown } from "../workflow/entries";
+import { drawnHash, drawnHashesAsked, placedRecord, recordNow, structureInputOf } from "../workflow/entries";
+import { whenDrawnKnown } from "../workflow/entriesMade";
 import { setRecordsAsked } from "../fileActions";
 import { forgetIdentities, identityKnown, IN_PLACE_MOST } from "./identityOff";
 

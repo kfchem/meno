@@ -12,7 +12,8 @@ import { LEFT_WITH } from "../../../../lib/whyCounted";
 import type { Molecule3D, WorkflowStep } from "../store/types";
 import { checked, CHECKS, type Check, type ReadAtom, type ReadStructure } from "./checkStructures";
 import { stepValues } from "./doers";
-import { nameOf, notDescribedWhy } from "./entries";
+import { nameOf } from "./entries";
+import { notDescribedWhy } from "./entriesMade";
 
 /** How many molecules in 3D a step's line names, the rest counted. */
 const NAMED = 5;

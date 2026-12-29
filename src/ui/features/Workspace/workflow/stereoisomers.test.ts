@@ -3,8 +3,10 @@ import type { ChemClient } from "../../../../lib/roles/client";
 import { v2000 } from "../../../../lib/chem/testdata/v2000";
 import { HEXAGON, v3000 } from "../../../../lib/chem/testdata/v3000";
 import { drawnGroupsOf } from "../../../../lib/chem/stereoOpen";
-import { STEREO_OPTIONS, stereoisomersAnswer, stereoisomersHow } from "./stereoisomers";
-import { howOf, kindInfo, optionsOf } from "./kinds";
+import { stereoisomersAnswer, stereoisomersHow } from "./stereoisomers";
+import { STEREO_OPTIONS } from "./stereoOptions";
+import { optionsOf } from "./kinds";
+import { howOf, kindSaid } from "./kindSaid";
 import { asAnswered } from "./programs";
 import { askedAs, questionOn, readAsked, wordsOf } from "./asked";
 
@@ -35,7 +37,7 @@ const byHand = (c: Configured) => (c.centres[0].sense > 0 ? { smiles: "C[C@H](O)
 
 describe("Stereoisomers, Meno's", () => {
   it("says on its card what each of its numbers bounds, never a bare number (docs/WORKFLOWS.md, *Stereoisomers*)", () => {
-    expect(kindInfo("stereoisomers").how).toBe(stereoisomersHow);
+    expect(kindSaid("stereoisomers").how).toBe(stereoisomersHow);
     expect(howOf(STEREO_OPTIONS, {}, stereoisomersHow)).toBe("Stereo left open: Every stereoisomer \u00b7 at most 32 stereoisomers of one \u00b7 30 s to look at one");
     expect(howOf(STEREO_OPTIONS, { open: "aside", most: 8, within: 5 }, stereoisomersHow)).toBe("Stereo left open: Set aside \u00b7 at most 8 stereoisomers of one \u00b7 5 s to look at one");
   });

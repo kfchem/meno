@@ -9,7 +9,8 @@
 import { readStructures, type StructureKind } from "../io/structures";
 import { cubeGrid, readCube } from "./cube";
 import { readWfx, wfxGrid } from "./wfx";
-import { drawnOrbital, expansionOf } from "./expansion";
+import { expansionOf } from "./expansion";
+import { drawnOrbital } from "./expansionDrawn";
 import type { MENO_READ_KINDS } from "./menoKinds";
 import type { XyzWays } from "../io/kinds";
 import type { GridPlace } from "./grids";

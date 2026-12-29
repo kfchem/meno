@@ -11,7 +11,8 @@ import type { AskedAnswer, Atom, Bond, Model } from "../store/types";
 import { atomAs } from "../utils/atomAs";
 import { chosenBy } from "./answers";
 import type { Open } from "./asked";
-import { drawnHash, drawnHashesAsked, madeFrom, type DrawnEntry } from "./entries";
+import { drawnHash, drawnHashesAsked, type DrawnEntry } from "./entries";
+import { madeFrom } from "./entriesMade";
 
 /** The property a structure has whose H the person placed: how it is drawn since, and who chose it. */
 export const CARRIER_CHOSEN = "carrier_chosen";
@@ -136,7 +137,7 @@ export const CARRIER_TOO_MANY = "an H on an aromatic ring that the file does not
  * A structure as answered: drawn with its H where the person says (`now`),
  * and that they did on its record. Drawn as it was, it is itself; drawn
  * otherwise it is another structure, and what was worked out of the one it
- * came in as is that one's (entries `madeFrom`).
+ * came in as is that one's (entriesMade `madeFrom`).
  */
 export function carrierPlaced(e: DrawnEntry, now: Model, given: AskedAnswer): DrawnEntry {
   const chosen = { [CARRIER_CHOSEN]: { value: `${given.choice}, ${chosenBy(given)}`, unit: "none" as const, label: true as const, status: "computed" as const } };
