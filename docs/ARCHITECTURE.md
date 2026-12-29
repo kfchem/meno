@@ -614,7 +614,8 @@ How they are kept:
   and the types ask both for every door.
 - **The records stay with the page.** What reads, settles, moves, selects, undoes and saves a part's things is the page's own (of
   conversations `conversation/ops`, `saved`, `scope`, `selected` ...), so a document is kept whole, to the byte, with a part never there
-  (`parts/keptWithout.test.ts`). A thing whose part is not there is not drawn.
+  (`parts/keptWithout.test.ts`). A thing whose part is not there is not drawn, and what is not drawn is not selected: Select all, a box and
+  a lasso leave it (`conversation/selected` `inSight`), so nothing is moved or deleted unseen.
 - **Nothing comes later than the rest.** `parts/needs.ts` says which parts a document needs to be shown, those that draw what it holds, and
   the element mounts its page once all of them are there: till then its picture stands. One that does not come is a fault of the element's,
   `part`, as its file's not coming is, and the page is not shown.

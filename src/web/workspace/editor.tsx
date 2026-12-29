@@ -356,8 +356,11 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     step: (n) => void takeSteps(doc, n),
     clear() {
       if (kept()) return;
-      store.getState().selectAll();
-      store.getState().deleteSelection();
+      const page = store.getState();
+      page.selectAll();
+      // (all it holds, what is not drawn here with it: the site asked, who sees none of it)
+      page.selectConversations(page.conversations.map((c) => c.id), true);
+      page.deleteSelection();
     },
     cleanUp: async () => void (kept() || (await cleanUp(store))),
     copy,

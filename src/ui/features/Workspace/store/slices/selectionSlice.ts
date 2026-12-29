@@ -3,7 +3,7 @@ import { EditorState, type Sel, type SelFlow } from "../types";
 import { StoreApi } from "zustand";
 import { fragmentOf } from "../../chem/cleanUp";
 import { atomsTaken, pathBetween } from "../../utils/selection";
-import { selectable } from "../../conversation/selected";
+import { inSight, selectable } from "../../conversation/selected";
 import { smartSelection, type HeldThing } from "../../utils/smartSelect";
 import { selectionHeld } from "../oneSelection";
 import { freeSelected } from "../../utils/orbitals";
@@ -246,7 +246,7 @@ export function createSelectionSlice(set: SetState) {
           selCycles: new Set(prev.cycles.map((c) => c.id)),
           selFlow: { sets: new Set(prev.sets.map((b) => b.id)), steps: new Set(prev.steps.map((s) => s.id)), wires: new Set(prev.wires.map((w) => w.id)) },
           // (each conversation by its card: one of the whole page has none, and is no thing on the page to select)
-          selConversations: new Set(prev.conversations.filter(selectable).map((c) => c.id)),
+          selConversations: new Set(inSight(prev.conversations).map((c) => c.id)),
           selPushes: new Set(prev.relations.map((r) => r.id)),
           selMarks: new Set(marks),
         };
