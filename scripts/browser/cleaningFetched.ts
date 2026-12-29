@@ -5,6 +5,7 @@
  * the drawing is the same as with the part there. How long the first takes over a line of 50 Mbit/s is printed.
  */
 import type { Page } from "../figure/still/browser";
+import { HOLD_MOST, ticking } from "./partsFetched";
 import { heldBack } from "./rowsPressed";
 import { came, until } from "./served";
 
@@ -88,5 +89,10 @@ export async function cleaningFetched(page: Page, url: string, name: string, err
   }
   await page.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await page.send("Network.setCacheDisabled", { cacheDisabled: false });
+  const file = await page.evaluate<string>(`performance.getEntriesByType("resource").map((r) => r.name).find((f) => f.includes("/editing/cleaning-"))`);
+  await go();
+  const [still, longest, whole] = await ticking(page, file);
+  console.log(`cleaning, with nothing of it there: fetched and read in within ${whole.toFixed(1)} ms, the page held ${longest.toFixed(1)} ms at the longest (${still.toFixed(1)} ms with nothing coming)`);
+  held(`cleaning, with nothing of it there, holds the page no longer than ${HOLD_MOST} ms as it is read in`, longest <= Math.max(HOLD_MOST, 2 * still));
   console.log(`Clean up over 50 Mbit/s: ${waits[0].toFixed(0)} ms the first time, its part fetched; ${waits[1].toFixed(0)} ms the next`);
 }

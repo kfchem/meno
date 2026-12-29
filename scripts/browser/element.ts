@@ -1314,8 +1314,9 @@ async function main(): Promise<number> {
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
         await inSpace(page);
-        await asItIsLeft(page, held);
+        // (before a page is edited, and a menu of one opened)
         const looked = [...asked];
+        await asItIsLeft(page, held);
         for (const each of Object.values(alone)) await each();
         await edited(page);
         await switched(page);

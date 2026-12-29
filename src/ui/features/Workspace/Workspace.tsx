@@ -1609,7 +1609,7 @@ function WorkspaceContent({
   // and what a double-click on empty space can put down there (QuickAdd)
   const quickAdd = useEditor((s) => s.quickAdd);
   // (what is typed there is laid out)
-  useAhead("cleaning", !!quickAdd);
+  useAhead("cleaning", !!quickAdd && edited);
   // the pen's card, while writing with a mouse or a trackpad (docs/PRESENTING.md, *Handwriting*)
   const inkMode = useEditor((s) => s.inkMode);
   const endInk = useCallback(() => store.getState().setInkMode(null), [store]);
