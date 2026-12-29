@@ -1995,9 +1995,10 @@ a MOL file's groups are, written to a MOL or an SD file and read back as it is:
 - **A count is never made up.** Where the file gives none the reader gives
   none; words near a bracket stay words.
 - **What cannot be repeated as it is drawn** - a unit that one bond leaves, or
-  three; two units with only some of their atoms in common; one that may be
-  joined either way - is taken as the file has it, and Meno says why it has no
-  formula, as of one drawn in Meno.
+  three; two units with only some of their atoms in common - is taken as the
+  file has it, and Meno says why it has no formula, as of one drawn in Meno.
+  A unit that may be joined either way has its formula, which is the same
+  both ways, and no SMILES or 3D structure, with the reason said.
 - **A group in another** has its atoms in that one too, whether the reader
   lists them there or not: so a unit there three times in one there twice is
   there six times.

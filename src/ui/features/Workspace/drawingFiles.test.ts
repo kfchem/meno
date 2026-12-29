@@ -696,7 +696,8 @@ describe("what a file's brackets say, on the page", () => {
     // (CH3-[CH2-CHCl]2-CH3, the Cl on the third atom: C 2 + 2 x 2 = 6, H 2 x 3 + 2 x 3 = 12, Cl 2. Head to tail the two CHCl are apart, head to head they are joined)
     const pair = (joined?: string) => modelOf(["C", "C", "C", "C"], [{ id: 1, atoms: [2, 3, 5], kind: "unit", count: "2", ...(joined ? { joined } : {}) }], { atoms: [{ id: 5, x: 3.12, y: -1.8, el: "Cl" }], bonds: [{ id: 4, a: 3, b: 5, order: 1 }] });
     const [tail, head, either] = [await pair(), await pair("head-to-head"), await pair("either")];
-    expect([tail, head].map(formula)).toEqual(["C6H12Cl2", "C6H12Cl2"]);
+    // (its formula is the same whichever way it is joined)
+    expect([tail, head, either].map(formula)).toEqual(["C6H12Cl2", "C6H12Cl2", "C6H12Cl2"]);
     expect(identityOfStructure(tail).text).toBe(whole("CCC(Cl)CC(Cl)C"));
     expect(identityOfStructure(head).text).toBe(whole("CCC(Cl)C(Cl)CC"));
     expect(repeatsWhy(either)).toBe(REPEATS_WHY.ends);
