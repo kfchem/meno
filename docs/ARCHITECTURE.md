@@ -309,6 +309,9 @@ Nothing in the app makes such a host; an element that edits does
 
 ### A structure shown in any page
 
+What a site's author writes is told in the manual's page `web-pages`, whose examples are
+run as they stand there (docs/MANUAL.md); how it is made, here.
+
 `src/web/workspace/meno-workspace.ts` is what a page that is not Meno's loads to
 show structures: a custom element, its name held in one constant
 (`WORKSPACE_ELEMENT`). It is given a SMILES (`smiles`), a file of the site's own
