@@ -67,7 +67,7 @@ export const workersOfThesePages = (apart: readonly string[] = []): Plugin => ({
     handler(code, importer) {
       const written = code.replace(WORKER_WRITTEN, (whole, id: string, name: string) => {
         if (SHARING.includes(name)) return `new URL(import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: "chunk", id, importer, name: `${name}Worker`, preserveSignature: false })})`;
-        if (!Object.hasOwn(WHOLE, name)) this.error(`${name}Worker is not named in vite.workers.ts: put it in SHARING, to import the page's files, or in WHOLE, to be built by itself`);
+        if (!(name in WHOLE)) this.error(`${name}Worker is not named in vite.workers.ts: put it in SHARING, to import the page's files, or in WHOLE, to be built by itself`);
         return whole;
       });
       return written === code ? null : { code: written, map: null };
@@ -81,7 +81,7 @@ export const workersOfThesePages = (apart: readonly string[] = []): Plugin => ({
         if (!/\.[cm]?[jt]sx?$/.test(file.fileName) || apart.some((folder) => file.fileName.startsWith(`${folder}/`))) continue;
         const worker = /(\w+?)Worker(?:Whole)?-[\w-]{8}\.js$/.exec(file.fileName)?.[1] ?? "";
         const named = () => files.some((by) => by.type === "chunk" && by.code.includes(file.fileName.split("/").pop()!));
-        if (!Object.hasOwn(WHOLE, worker) && !(SHARING.includes(worker) && !named()))
+        if (!(worker in WHOLE) && !(SHARING.includes(worker) && !named()))
           this.error(`${file.fileName} was built whole, beside the page's files: a worker's address is written new URL("./someWorker.ts", import.meta.url)`);
       } else if (/Worker\.ts$/.test(file.facadeModuleId ?? "")) {
         const taken = new Set([file.fileName]);

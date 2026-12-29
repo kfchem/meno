@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
 import type { Page } from "../figure/still/browser";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
+import { OFFERED_BY_THE_PAGE } from "./partsFetched";
 import { came, served, until } from "./served";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -64,11 +65,12 @@ async function fetchedOnce(page: Page, out: string, name: string, built: readonl
   }
 }
 
-/** That a structure read out of a picture brings the worker that reads it and nothing its size is not reckoned from. `asked`: what was asked for meanwhile, the page's own files being had from the pages before. */
+/** That a structure read out of a picture brings the worker that reads it and nothing its size is not reckoned from, but for what the page's menu may ask for ahead meanwhile. `asked`: what was asked for meanwhile, the page's own files being had from the pages before. */
 export function readFetched(asked: readonly string[], built: readonly Built[], held: Held): void {
   const reckoned = fetchedFor(PAGES["a structure read out of a picture"], built);
   const fetched = asked.filter((a) => a.endsWith(".js")).map((a) => a.replace("/meno/", ""));
-  const more = fetched.filter((file) => !reckoned.includes(file));
+  const ahead = fetchedFor(OFFERED_BY_THE_PAGE, built);
+  const more = fetched.filter((file) => !reckoned.includes(file) && !ahead.includes(file));
   held(`a structure read out of a picture fetches its worker, and nothing but the ${reckoned.length} files its size is reckoned from${more.length ? `; more: ${more.join(", ")}` : ""}`, fetched.some((file) => file.startsWith("editing/pictureWorker-")) && !more.length);
 }
 

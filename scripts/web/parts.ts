@@ -11,7 +11,7 @@ export function partOf(file: string): string {
   // (a part of the app's page with a door of its own, by its door: src/ui/features/Workspace/parts)
   const door = apart === "editing" && apartName(file)?.slice("editing/".length);
   if (door && door in PART_FILES) return door;
-  if (door && Object.hasOwn(BESIDE_A_DOOR, door)) return BESIDE_A_DOOR[door];
+  if (door && door in BESIDE_A_DOOR) return BESIDE_A_DOOR[door];
   if (apart) return (apart === "editing" ? "editor" : apart) + (/worker(whole)?-[\w-]{8}\.js$/i.test(file) ? "Workers" : "");
   const name = file.split(/[\\/]/).pop()!.replace(/\.js$/, "");
   return name === "meno-workspace" ? "element" : name.replace(/-[\w-]{8}$/, "");
@@ -47,8 +47,7 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a structure looked at": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a drawing edited": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/menoAlone"],
-  // (what draws a workflow is asked for ahead by the menu of a page being edited)
-  "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/workflow", "editing/pictureReading", "editing/pictureWorker"],
+  "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/pictureReading", "editing/pictureWorker"],
 };
 
 /** The files a page of `asked` parts fetches of `built`, each once. */
