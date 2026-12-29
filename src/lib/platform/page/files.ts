@@ -26,6 +26,8 @@ const isCalledOff = (e: unknown) => e instanceof Error && e.name === "AbortError
 export function files(): FilesPart {
   if (typeof document === "undefined") return null;
   const held = new Map<string, Held>();
+  // (the fields whose choosers stand open: in no page, so held here, or the browser may let go of one, and of the answer with it)
+  const asking = new Set<HTMLInputElement>();
   // (each a key of its own, its name last)
   const give = (one: Held): Picked => {
     const key = `${held.size + 1}/${one.name}`;
@@ -61,8 +63,13 @@ export function files(): FilesPart {
         input.type = "file";
         input.multiple = many;
         input.accept = (kinds ?? []).flatMap((k) => k.extensions.map((e) => `.${e}`)).join(",");
-        input.addEventListener("change", () => done(input.files?.length ? [...input.files].map((file) => give({ name: file.name, file })) : null));
-        input.addEventListener("cancel", () => done(null));
+        const told = (chosen: Parameters<typeof done>[0]) => {
+          asking.delete(input);
+          done(chosen);
+        };
+        input.addEventListener("change", () => told(input.files?.length ? [...input.files].map((file) => give({ name: file.name, file })) : null));
+        input.addEventListener("cancel", () => told(null));
+        asking.add(input);
         input.click();
       });
     },

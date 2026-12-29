@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { captionLines, captionRuns, captionSet, captionWords, wordsSet } from "./captions";
 import { ACS_LABEL_SET } from "./layout2d";
+import { smilesWord } from "./smilesWords";
 
 const shown = (line: string) =>
   captionRuns(line)
@@ -29,6 +30,15 @@ const FORMULAS: [string, string][] = [
 describe("a SMILES among words", () => {
   it("is set as it is typed, whatever its rings are numbered", () => {
     for (const s of SMILES) expect(shown(s), s).toBe(s);
+  });
+
+  it("is set as it is typed with a slip in it too: a ring or a branch left open, a bond too many", () => {
+    for (const s of ["C1CCCCC", "CN1C=NC2=C1C(=O)N(C(=O)N2C", "CC1CCC(CC1C(=O)O", "C1CCCCC1C2CC", "FC(F)(F)C1CCNCC", "OC1CCCCC1(C)(C)C"]) expect(shown(s), s).toBe(s);
+    expect(shown("made C1CCCCC from C6H12O6 (C1CCCCC).")).toBe("made C1CCCCC from C|_6|H|_12|O|_6| (C1CCCCC).");
+    // (as before: atoms numbered each, a count of several figures, a share of one, an element no SMILES writes bare)
+    const before = { "C10F21I": "C|_10|F|_21|I", "C15F31CO2": "C|_15|F|_31|CO|_2", "C2-C3": "C|_2|-C|_3" };
+    for (const [typed, set] of Object.entries(before)) expect(shown(typed), typed).toBe(set);
+    for (const typed of ["C1-C2-C3-C4-C5", "C1N2O3", "Ba1-xKxFe2As2", "C1H2CCCC"]) expect(smilesWord(typed), typed).toBe(false);
   });
 
   it("is told beside a name, a formula and what ends the sentence", () => {

@@ -159,6 +159,8 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
     const before = choosers.length;
     await button("open");
     await until("the browser's chooser, by the site's button", async () => choosers.length > before);
+    // (a person takes their time over it, and the browser meanwhile lets go of what nothing holds: the field the answer comes to stays)
+    await page.send("HeapProfiler.collectGarbage");
     return choosers[choosers.length - 1].backendNodeId;
   };
   const { object } = await page.send<{ object: { objectId: string } }>("DOM.resolveNode", { backendNodeId: await asked() });
