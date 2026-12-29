@@ -12,14 +12,16 @@ import css from "../../App.css?inline";
 import { DEFAULT_WORKSPACE_3D } from "../../lib/chem/workspaceStyle3d";
 import { styleOf } from "../../lib/chem/style";
 import { lastCopy } from "../../lib/clipboard";
+import { saverOf } from "../../lib/doc/savers";
 import { stepByKey } from "../../lib/doc/undoKey";
 import { takeSteps } from "../../lib/doc/takeSteps";
 import { clipboardIntent, COPY_KEY, isTextTarget, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
 import { elementHost, giveHost, HostGiven, type Host } from "../../lib/page/host";
 import { noPageZoom } from "../../lib/page/noPageZoom";
-import { setPlatform } from "../../lib/platform";
+import { platform, setPlatform } from "../../lib/platform";
 import { page as browserPage } from "../../lib/platform/page";
 import { clipboard } from "../../lib/platform/page/clipboard";
+import { window as talkWindow } from "../../lib/platform/page/window";
 import { loadAppSettings } from "../../lib/settings/appSettings";
 import { layerIn, Page, PageContext } from "../../ui/page";
 import { cursorCss } from "../../ui/theme/cursors";
@@ -31,29 +33,36 @@ import { onceEscapeHeard } from "../../ui/features/Workspace/columnEscape";
 import { beganOnPage, ownTouches } from "../../ui/features/Workspace/components/pageTouches";
 import { pressHeld } from "../../ui/features/Workspace/components/pressHeld";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
-import { PARTS, partsHere, type PagePart, type PageParts, type PageUse } from "../../ui/features/Workspace/pageParts";
-import { STILL_KEPT } from "../../ui/features/Workspace/utils/pageRenderer";
+import { PARTS, partsHere, type PageGround, type PagePart, type PageParts, type PageUse } from "../../ui/features/Workspace/pageParts";
+import { pagesSeenThrough, STILL_KEPT } from "../../ui/features/Workspace/utils/pageRenderer";
+import { askSave, hearOpenKey, keysOf as pageKeysOf } from "../../ui/features/Workspace/saveKey";
 import { drawnOf, exportedDrawn, structureFileText } from "../../ui/features/Workspace/fileActions";
 import { connectStoreToDocument, storeOf } from "../../ui/features/Workspace/store";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { anySelected } from "../../ui/features/Workspace/store/slices/selectionSlice";
 import { extentIn, style3dOf } from "../../ui/features/Workspace/style3dOf";
 import { processFileContent } from "../../ui/features/Workspace/utils/io";
-import { openStructure } from "../../ui/features/Workspace/utils/readEach";
+import { openSaved, openStructure } from "../../ui/features/Workspace/utils/readEach";
 import Workspace from "../../ui/features/Workspace/Workspace";
 import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
 import { panelOpen } from "../../ui/features/Workspace/usePanelEscape";
 import { PAGE_ITSELF, pageHasKeys } from "../../ui/features/Workspace/utils/spaceTwice";
 import { turnedByItself } from "../../ui/features/Workspace/utils/turnedByItself";
 import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
+import { COLORS } from "../../ui/theme/colors";
 import { DURATION, EASE } from "../../ui/theme/motion";
+import { forgetFiles, giveFiles } from "../../ui/views/files";
+import { arrivedAt } from "../../ui/views/onItsWay";
+import { openable, workspaceIn } from "../../ui/views/openFile";
 import { pictureOf } from "./picture";
 
 /** What copies one only looked at, of this part's own modules: nothing is fetched again for it once this is there. */
 export { copied } from "./copying";
 
 /** What an element's page begins with: a drawing its picture was made from, a file read as the app reads one, or nothing. */
-export type Given = { drawn: Drawn } | { file: { text: string; name?: string } } | null;
+export type Given = { drawn: Drawn } | { file: GivenFile } | null;
+/** A file given: its text and, where it was fetched, its bytes. */
+export type GivenFile = { text: string; name?: string; bytes?: Uint8Array };
 
 /** What a page may hold that no picture of the drawing shows. */
 const MORE = ["molecules3d", "pictures", "texts", "pdfs", "slides", "sets", "steps", "conversations"] as const;
@@ -69,14 +78,23 @@ export function partsNamed(written: string | null): PageParts {
   for (const name of names) {
     if (here.has(name as PagePart) || said.has(name)) continue;
     said.add(name);
-    const why = !(name in PARTS) ? `There are: ${Object.keys(PARTS).join(", ")}; or "picture" alone.` : name === "files" ? "No file is opened or saved here yet." : "It needs a program of the computer's, which a page in a browser has none of.";
+    const why = !(name in PARTS) ? `There are: ${Object.keys(PARTS).join(", ")}; or "picture" alone.` : "It needs a program of the computer's, which a page in a browser has none of.";
     console.warn(`meno-workspace: the part "${name}" is not here. ${why}`);
   }
   return known;
 }
 
+/** Of PDFs on a page where none can be read: said to the console, once. Each keeps its place there, a blank sheet with its name. */
+function sayPdfs(held: readonly unknown[] = []): void {
+  if (!held.length || said.has("a PDF") || partsHere("all").has("pdfs")) return;
+  said.add("a PDF");
+  console.warn("meno-workspace: a PDF is not shown here, as a page in a browser cannot read one yet. Its place on the page is kept.");
+}
+
 /** A drawing on its page: what it holds now, what the element's methods do to it, and its page shown or put by. */
 export type Editor = {
+  /** What is to be said of the file given: what of it could not be read, if anything. */
+  said: string | null;
   text(kind: DrawnTextKind): string;
   /** Whether nothing is on it. */
   empty(): boolean;
@@ -85,12 +103,19 @@ export type Editor = {
   /** Whether it was last shown to be looked at: what it was given is held as it is. */
   kept(): boolean;
   picture(zoom: number): ReturnType<typeof pictureOf> | null;
+  /** What the page and the pictures given lie on from now: the white eased in, or off. */
+  ground(to: PageGround): void;
   /** One step back (-1) or forward (1). */
   step(n: 1 | -1): void;
   clear(): void;
   cleanUp(): Promise<void>;
   /** What the Copy key copies there - of one looked at with nothing selected, the whole: whether the browser's clipboard has it. */
   copy(): Promise<boolean>;
+  /** Files put on it as the app opens them: a workspace in place of all there is, anything else beside it; each a step to undo. Whether any was. */
+  open(files: readonly File[]): Promise<boolean>;
+  /** What the open and the save key do: whether it was done. Asked for a file where it has no part for one, it says so. */
+  choose(): Promise<boolean>;
+  save(): Promise<boolean>;
   /** Its page brought in front, put to `use`: as it was left, where it is still seen so; else every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
   show(use: PageUse, frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
   /** Its page put at rest, its document, undo and selection kept: still seen as it was - for as long as it is not in front, where `stays` -, or till the picture given, null where there is nothing on it, is laid over it. */
@@ -101,6 +126,17 @@ export type Editor = {
 /** (one for every element's root: Meno's look, and its pointers) */
 let sheets: CSSStyleSheet[] | null = null;
 let begun: Promise<unknown> | null = null;
+/** The element whose page is in front: a talk is given there, in its own full screen. */
+let inFront: Element | null = null;
+/**
+ * What Meno's page is in the app, on a page of its own, it is in an element: nothing a site writes on what is round it - its colour, its letters'
+ * size and spacing - comes down to it. And the fingers on it are the site's, to scroll by, until it has the keys.
+ */
+const OWN = ".page { all: initial; font: 400 16px/1.5 var(--font-sans); } .page:not(:focus-within) * { touch-action: auto !important; }";
+/** An element full screen, for a talk: the talk goes to the screen's edges, whatever edge and corners its author gives it. */
+const FULL = ":host(:fullscreen) { border: 0 !important; border-radius: 0 !important; outline: 0 !important; } :host(:fullscreen) .page > * { border-radius: 0 !important; }";
+/** How many pages there have been: each known by a name of its own, as the app's tabs are. */
+let pages = 0;
 
 /** The browser's clipboard, one for all of them. */
 const clip = clipboard();
@@ -108,10 +144,11 @@ const clip = clipboard();
 /** How long a paste's key waits, in ms, for the browser to say what is pasted: one that tells nothing of it is asked. */
 const PASTE_TOLD_WITHIN = 300;
 
-/** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage, and there are no files. */
+/** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage. */
 function ready(): Promise<unknown> {
   if (!begun) {
-    setPlatform({ ...browserPage(), clipboard: clip, storage: null, files: null });
+    pagesSeenThrough();
+    setPlatform({ ...browserPage(), clipboard: clip, storage: null, window: talkWindow(() => inFront) });
     for (const [style, file] of [
       ["normal", new URL("../../assets/fonts/IBMPlexSans-Medium.woff2", import.meta.url)],
       ["italic", new URL("../../assets/fonts/IBMPlexSans-MediumItalic.woff2", import.meta.url)],
@@ -125,7 +162,7 @@ function ready(): Promise<unknown> {
 function looks(): CSSStyleSheet[] {
   if (!sheets) {
     const pointers = new CSSStyleSheet();
-    pointers.replaceSync(cursorCss());
+    pointers.replaceSync(cursorCss() + OWN + FULL);
     sheets = [sheetInRoot(css), pointers];
   }
   return sheets;
@@ -167,7 +204,9 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
   };
   place.setAttribute(PAGE_ITSELF, "");
   // (first of all on it: whose a touch is)
-  off.push(ownTouches(host.fingers as Window, document, beganOnPage, { hears: host.hears, lost: window }));
+  // (and before it has the keys all of it is the site's, the column too: a finger's, and the wheel's)
+  off.push(ownTouches(host.fingers as Window, document, (target) => beganOnPage(target) || !host.hears(), { hears: host.hears, lost: window }));
+  on(place, "wheel", (e) => void (host.hears() || e.stopImmediatePropagation()), true);
   const take = () => void (host.hears() || place.focus({ preventScroll: true }));
   on(place, "pointerdown", (e) => void (e.pointerType === "touch" || take()), true);
   // (a finger's: once it is a tap, no scroll of the site's)
@@ -240,9 +279,10 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
 }
 
 /** `given` opened in `place`, an element in a root of its own, in the style named, with the parts `written` by its author; `changed` is told of each step made, taken back or done again, with how many structures there are. */
-export async function editorIn(place: HTMLElement, given: Given, preset: string, written: string | null, changed: (structures: number) => void): Promise<Editor> {
+export async function editorIn(place: HTMLElement, given: Given, preset: string, written: string | null, ground: PageGround, changed: (structures: number) => void): Promise<Editor> {
   await ready();
   const parts = partsNamed(written);
+  const tabId = `structure-${++pages}`;
   const root = place.getRootNode() as ShadowRoot;
   root.adoptedStyleSheets = [...new Set([...looks(), ...root.adoptedStyleSheets])];
   const style = { preset, changes: {} };
@@ -257,16 +297,25 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   doc.reset(doc.getState());
 
   const inner = place.appendChild(document.createElement("div"));
-  inner.style.cssText = "position:absolute;inset:0;overflow:hidden";
+  inner.style.cssText = `position:absolute;inset:0;overflow:hidden;transition:background-color ${DURATION.move}s cubic-bezier(${EASE.join()})`;
+  // (what the page is laid on once it has no paper of its own; one that had none keeps none, on white as on nothing)
+  const lies = (on: PageGround) => (inner.style.backgroundColor = on === "white" ? COLORS.background : "transparent");
+  lies(ground);
+  let paper = ground === "white";
   const layer = place.appendChild(layerIn(root));
   const page = new Page(layer);
   const host = elementHost(place, inner);
   giveHost(store, host);
+  let said: string | null = null;
   // (a file: opened as a tab is with one, seen whole)
   if (given && "file" in given) {
-    const { text, name = "" } = given.file;
+    const { text, name = "", bytes } = given.file;
     try {
-      openStructure(store.getState(), await processFileContent(name, text, undefined, undefined, store));
+      const saved = workspaceIn(name, bytes ?? new TextEncoder().encode(text));
+      if (saved) said = await openSaved(store, saved, true);
+      else openStructure(store.getState(), await processFileContent(name, text, undefined, undefined, store));
+      // (Save suggests its name)
+      if (name) store.getState().markOpenedOver(name);
       store.getState().requestFit();
     } catch (e) {
       for (const own of [inner, layer]) own.remove();
@@ -275,6 +324,24 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       unconnect();
     }
   } else unconnect();
+  sayPdfs(doc.getState().pdfs);
+  const open = async (files: readonly File[]) => {
+    const given = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
+    const before = doc.getState();
+    giveFiles(tabId, given);
+    await arrivedAt(tabId);
+    sayPdfs(doc.getState().pdfs);
+    return doc.getState() !== before;
+  };
+  const choose = async () => {
+    if (!takesFiles) throw new Error('This element has not the part "files", which opens and saves them.');
+    const files = platform().files!;
+    const picked = await files.askOpen({ title: "Open", many: true, kinds: [{ name: "Files Meno opens", extensions: openable().map((ending) => ending.slice(1)) }] });
+    return !!picked && open(await Promise.all(picked.map(async ({ target, name }) => new File([(await files.read(target)) as BlobPart], name))));
+  };
+  const takesFiles = partsHere(parts).has("files");
+  /** The open key, heard while the page is edited. */
+  let openKeyOff = () => {};
   let use: PageUse = "edited";
   const kept = () => use === "looked at";
   /** The Copy key told the page; whether the browser's clipboard has what was copied. */
@@ -292,6 +359,12 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     void copy();
     return true;
   });
+
+  // (a talk in the element's own box, which no full screen was given: over with the keys gone from it to elsewhere on the site's page)
+  const keysGone = () => {
+    if (document.hasFocus() && !root.host.matches(":fullscreen")) store.getState().endPresenting();
+  };
+  host.addEventListener("blur", keysGone);
 
   const now = () => drawnOf(store.getState());
   const more = () => MORE.some((kind) => !!doc.getState()[kind]?.length);
@@ -322,7 +395,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   const react = createRoot(inner);
   const style2d = () => styleOf(doc.getState().style);
   const picture = (zoom: number) => {
-    const made = pictureOf(now(), style2d(), zoom);
+    const made = pictureOf(now(), style2d(), zoom, ground);
     return partPictured(made.svg) && made;
   };
   const turned = turnedByItself(root.host as HTMLElement, "turning", store);
@@ -330,20 +403,32 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   /** One waiting for its page to be whole, told: it is, or is put by before it came. */
   let waited = () => {};
   const wholeDrawn = () => whole();
-  const draw = (on: boolean, seenBeside = false) =>
+  let drawnNow: [on: boolean, seenBeside: boolean] | null = null;
+  const draw = (on: boolean, seenBeside = false) => {
+    drawnNow = [on, seenBeside];
     react.render(
       <PageContext.Provider value={page}>
         <HostGiven value={host}>
-          <Workspace tabId="structure" document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} seenBeside={seenBeside} />
+          <Workspace tabId={tabId} document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} seenBeside={seenBeside} ground={paper ? "white" : "transparent"} inPlace />
         </HostGiven>
       </PageContext.Provider>,
     );
+  };
   return {
+    said,
     text,
     more,
     empty: () => structureCount(now()) === 0 && !more(),
     kept,
     picture,
+    ground(to) {
+      ground = to;
+      if (paper && to === "transparent") {
+        paper = false;
+        if (drawnNow) draw(...drawnNow);
+      }
+      lies(to);
+    },
     step: (n) => void takeSteps(doc, n),
     clear() {
       if (kept()) return;
@@ -352,8 +437,17 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     },
     cleanUp: async () => void (kept() || (await cleanUp(store))),
     copy,
+    open,
+    choose,
+    save: async () => {
+      const save = saverOf(tabId);
+      return !!save && askSave(pageKeysOf(host), { save, saveAs: save }, "save");
+    },
     show(to, frame, shown, zoom) {
       use = to;
+      inFront = root.host;
+      openKeyOff();
+      if (takesFiles && to === "edited") openKeyOff = hearOpenKey(pageKeysOf(host), () => void choose());
       keepSize(root.host as HTMLElement, frame);
       keepWithin(root.host as HTMLElement, inner);
       const made = picture(1);
@@ -373,6 +467,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     rest(zoom, stays) {
       whole = () => {};
       waited();
+      store.getState().endPresenting();
       turned.drawn(stays);
       place.toggleAttribute(STILL_KEPT, stays);
       const made = picture(zoom);
@@ -396,6 +491,10 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       waited();
       turned.gone();
       unheard();
+      openKeyOff();
+      host.removeEventListener("blur", keysGone);
+      if (inFront === root.host) inFront = null;
+      forgetFiles(tabId);
       unkeyed();
       react.unmount();
       for (const own of [inner, layer]) own.remove();

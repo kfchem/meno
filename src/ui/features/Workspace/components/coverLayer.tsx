@@ -17,8 +17,8 @@ import type { EditorState } from "../store/types";
 import { styleOf } from "../../../../lib/chem/style";
 import { pageBoxes } from "../utils/freePlace";
 import { selectedBox, type Box } from "../utils/extent";
-import { keptWhole, roomGoing, roomGone, seenWhole, stillThere, type Room } from "../utils/viewRoom";
-import { besideColumn, setViewGoal, setViewHeld, setViewRelaid, viewDriven, viewGoalOf, viewHeldOf, type ViewGoal } from "./viewGoal";
+import { keptWhole, LEAST_OPENED, roomGoing, roomGone, seenWhole, stillThere, type Room } from "../utils/viewRoom";
+import { besideColumn, setViewGoal, setViewHeld, setViewRelaid, viewAsOpened, viewDriven, viewGoalOf, viewHeldOf, type ViewGoal } from "./viewGoal";
 
 /** The layer the page's HTML goes in, cut off where the column begins: its element, once it is there. */
 export const PageHtmlLayer = createContext<HTMLElement | null>(null);
@@ -185,6 +185,7 @@ export function followRoom(store: Pick<StoreApi<EditorState>, "getState" | "subs
             before,
             { ...now, cover: columnAhead(st, now.w) },
             goal?.beside != null || resized ? [] : [() => thingsOn(st), () => [selectedBox(st, styleOf(st.docStyle), view.zoom)].filter((b) => b != null)],
+            viewAsOpened(cam, view) ? LEAST_OPENED : undefined,
           );
     const next = roomGone(going, now);
     setViewHeld(cam, { held: next, room: now });

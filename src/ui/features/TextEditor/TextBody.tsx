@@ -17,11 +17,12 @@ import { selFrom, selTo } from "../../../lib/text/editing";
 import { BAR_HIT_PX, scrollOfThumb } from "./editor";
 import { fingerScroll } from "../Workspace/components/fingerScroll";
 
-/** `write`: a text just made to be written in, given the keys as it shows - `onWrite` told once it has them. */
-type Props = { entry: ColumnTextEntry; value: string; onChange: (v: string) => void; write?: boolean; onWrite?: () => void; name?: string };
+/** `asRead`: its words are read and copied, and not changed. `write`: a text just made to be written in, given the keys as it shows - `onWrite` told once it has them. */
+type Props = { entry: ColumnTextEntry; value: string; onChange: (v: string) => void; asRead?: boolean; write?: boolean; onWrite?: () => void; name?: string };
 
-export default function TextBody({ entry, value, onChange, write = false, onWrite, name = "Text" }: Props) {
+export default function TextBody({ entry, value, onChange, asRead = false, write = false, onWrite, name = "Text" }: Props) {
   const ed = entry.ed;
+  ed.asRead = asRead;
   const boxRef = useRef<HTMLDivElement>(null);
   const textMenu = useTextMenu.on(usePage());
   // (typed through an EditContext on the text's own element, where the webview has one; else a textarea)

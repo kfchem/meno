@@ -12,7 +12,7 @@ import type { DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
 import type { PageUse } from "../../ui/features/Workspace/pageParts";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import type * as Edits from "./editor";
-import type { Pictured } from "./picture";
+import type { Ground, Pictured } from "./picture";
 
 /** What the element is called in a page. A working name, held here alone. */
 export const WORKSPACE_ELEMENT = "meno-workspace";
@@ -42,6 +42,14 @@ export interface WorkspaceElement extends HTMLElement {
    * there. Whether the browser's clipboard has it: a browser may let a page write there only from a person's press. Never refused.
    */
   copy(): Promise<boolean>;
+  /**
+   * What the open and the save key do, for a button of the page's own: the browser's chooser, and what is chosen put on the page; what is on
+   * it saved as a workspace's file, where it was saved last or where the browser asks. Whether it was done: false where it was called off.
+   * To be called from a person's press, without which a browser asks for no file. Of one only looked at, or without the part `files`,
+   * nothing is saved, as by the key, and `open` is refused, saying why.
+   */
+  open(): Promise<boolean>;
+  save(): Promise<boolean>;
   /** Whether no structure is shown. */
   readonly empty: boolean;
   /** Settled once what was given last is shown, its typeface in place, or its fault is said. Never refused. */
@@ -54,10 +62,13 @@ export interface WorkspaceElement extends HTMLElement {
 }
 
 /** What is shown; of a picture made beforehand, nothing but the picture. */
-type Shown = { svg: string; drawn?: Drawn; named?: string };
+type Shown = { svg: string; on?: (ground: Ground) => string; drawn?: Drawn; named?: string };
 
 /** The attributes that change what is drawn. */
 const DRAWN_BY = ["smiles", "src", "zoom", "drawing-style", "parts"];
+
+/** The words given as a ground that are none, each said once. */
+const noGrounds = new Set<string>();
 
 const NO_PICTURE = "What is shown here is no drawing alone, and has no picture of one to be given.";
 
@@ -69,6 +80,7 @@ const UNNAMED = "Chemical structure";
 
 const PART_NOT_HAD = "A part of Meno could not be loaded, so the structure is not shown.";
 const PAGE_NOT_HAD = "The page to look at the structure on could not be loaded. The structure stays a picture.";
+const ONLY_LOOKED_AT = 'This element is only looked at, and opens no file: that takes edit="on".';
 const EDITING_NOT_HAD = "Editing could not be loaded. The structure can still be looked at and copied.";
 
 const easing = `cubic-bezier(${EASE.join()})`;
@@ -80,9 +92,10 @@ const ROOM = { width: 240, height: 180 };
 const LOOK = `
 :host { --meno-attention: ${COLORS.attention}; --meno-highlight: ${COLORS.highlight}; --meno-paper: ${COLORS.background}; --meno-ink: ${COLORS.ink};
   display: inline-block; position: relative; box-sizing: border-box; max-width: 100%; vertical-align: middle; line-height: normal;
-  outline: 1px solid transparent; outline-offset: 1px; transition: outline-color ${DURATION.base}s ${easing}; }
+  outline: 1px solid transparent; outline-offset: 1px; transition: outline-color ${DURATION.base}s ${easing}, background-color ${DURATION.move}s ${easing}; }
 :host(:focus), :host(:focus-within) { outline-color: var(--meno-highlight); }
 :host([hidden]) { display: none; }
+.both { width: 100%; height: 100%; min-width: inherit; min-height: inherit; border-radius: inherit; }
 .frame, .given { position: relative; width: 100%; height: 100%; display: grid; grid: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .frame > svg, ::slotted(svg), ::slotted(img) { display: block; max-width: 100%; max-height: 100%; }
 :host([edit="on"]) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
@@ -90,6 +103,11 @@ const LOOK = `
 .room { border-radius: inherit; min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
 .page { position: absolute; inset: 0; outline: none; opacity: 0; visibility: hidden; transition: opacity ${DURATION.move}s ${easing}, visibility ${DURATION.move}s; }
 .page.shown { opacity: 1; visibility: visible; transition: opacity ${DURATION.move}s ${easing}; }
+:host([ground="transparent"][edit="on"]), :host([ground="transparent"]) .room { background: none; }
+:host([ground="transparent"]) .both { isolation: isolate; }
+:host([ground="transparent"]) .frame { transition: opacity ${DURATION.move}s ${easing}; }
+:host([ground="transparent"]) .frame:has(+ .page.shown) { opacity: 0; }
+:host([ground="transparent"]) .page { mix-blend-mode: plus-lighter; }
 .frame > svg:not([width]) { width: 100%; height: 100%; }
 .frame > .waiting, .frame > .leaving { position: absolute; inset: 0; margin: auto; }
 .frame > .waiting { visibility: hidden; }
@@ -201,7 +219,7 @@ function inTurn(shows: () => Promise<void>): void {
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
   return class extends HTMLElement implements WorkspaceElement {
-    static observedAttributes = [...DRAWN_BY, "label", "edit", "name", "form-value"];
+    static observedAttributes = [...DRAWN_BY, "label", "edit", "name", "form-value", "ground"];
     static formAssociated = true;
 
     #frame = document.createElement("div");
@@ -215,7 +233,7 @@ function made(): CustomElementConstructor {
     /** What is shown: its picture, and the drawing and what it is called where they are known. */
     #now: Shown | null = null;
     /** The file given, where only the app's page shows it: molecules in 3D, several records. */
-    #file: { text: string; name?: string } | null = null;
+    #file: Edits.GivenFile | null = null;
     #beganWith = false;
     #saidReady = false;
     #asked = false;
@@ -249,12 +267,28 @@ function made(): CustomElementConstructor {
       this.#mark.append("!", this.#tip);
       this.#page.className = "page";
       this.#inside.role = "img";
-      root.append(this.#frame, this.#page, this.#mark);
+      // (the picture and the page over it, each fading as the other comes: on no ground the two add up to the drawing all the while, by themselves, whatever the site lays behind)
+      const both = document.createElement("div");
+      both.className = "both";
+      both.append(this.#frame, this.#page);
+      root.append(both, this.#mark);
       // (the focus may be on it with the site's keys still the site's: a press or Enter gives them to the page, and a finger that only scrolls by brings nothing)
       this.addEventListener("pointerenter", (e) => void (e.pointerType === "touch" || this.#reach()));
       this.addEventListener("focusin", () => void this.#reach());
       this.addEventListener("focusout", () => (this.#keys = false));
       this.addEventListener("click", () => void this.#reach(true));
+      // (files dragged over it bring the page, as the pointer does; dropped before it is there to take them, they are opened once it is)
+      this.addEventListener("dragover", (e) => {
+        if (!this.#takes(e)) return;
+        e.preventDefault();
+        void this.#reach(true);
+      });
+      this.addEventListener("drop", (e) => {
+        if (!this.#takes(e)) return;
+        e.preventDefault();
+        const files = [...e.dataTransfer!.files];
+        void this.#reach(true).then(() => this.#editor?.open(files));
+      });
       this.addEventListener("keydown", (e) => {
         // (only looked at: the whole of it, but where words of the page's are selected, which are the page's to copy)
         if (clipboardIntent(e) === "copy" && (this.#use() === "looked at" ? !this.shadowRoot!.activeElement : drawing !== this) && !this.empty && getSelection()?.isCollapsed !== false) {
@@ -290,13 +324,14 @@ function made(): CustomElementConstructor {
       if (name === "label") return this.#named();
       if (name === "edit") return this.#switched();
       if (name === "name" || name === "form-value") return void (this.#beganWith && this.#settled.then(() => this.#field()));
+      if (name === "ground") return void (this.#beganWith && this.#settled.then(() => this.#grounded()));
       if (name === "smiles" || name === "src") this.#set = null;
       if (this.#beganWith) this.#ask();
     }
 
     formDisabledCallback(disabled: boolean): void {
       this.#disabled = disabled;
-      void this.rest(!!this.#editor?.more());
+      void this.rest(this.#onPageAlone());
     }
 
     formResetCallback(): void {
@@ -405,6 +440,18 @@ function made(): CustomElementConstructor {
       }
     }
 
+    async open(): Promise<boolean> {
+      if (this.#use() !== "edited") throw new Error(ONLY_LOOKED_AT);
+      await this.#reach();
+      return drawing === this && this.#editor!.choose();
+    }
+
+    async save(): Promise<boolean> {
+      if (this.#use() !== "edited") return false;
+      await this.#reach();
+      return drawing === this && this.#editor!.save();
+    }
+
     focus(options?: FocusOptions): void {
       super.focus(options);
       void this.#reach(true);
@@ -424,6 +471,17 @@ function made(): CustomElementConstructor {
       return this.#changed || this.#use() === "edited" ? this.#editor : null;
     }
 
+    /** Whether what it holds is shown on its page alone, by no picture. */
+    #onPageAlone(): boolean {
+      return !!(this.#file || this.#editor?.more());
+    }
+
+    /** Whether files dragged over it are the app's: edited, with the part they are of. One looked at leaves them to the site. */
+    #takes(e: DragEvent): boolean {
+      const parts = this.getAttribute("parts")?.split(/[\s,]+/).filter(Boolean) ?? [];
+      return !e.defaultPrevented && this.#use() === "edited" && !!e.dataTransfer?.types.includes("Files") && (!parts.length || parts.includes("all") || parts.includes("files"));
+    }
+
     /** Told once it is seen: the app's page is fetched, and what only that shows, with no picture of its author's, is shown in its turn. */
     seen(): void {
       // (not to be had: said once a visitor reaches for it)
@@ -439,8 +497,36 @@ function made(): CustomElementConstructor {
 
     /** `edit` changed: told, and the page put by, its document kept for the next time. */
     #switched(): void {
-      void this.rest(!!this.#editor?.more());
+      void this.rest(this.#onPageAlone());
       if (this.#beganWith) this.dispatchEvent(new CustomEvent("editchange", { detail: { edit: this.edit }, bubbles: true, composed: true }));
+    }
+
+    /** What it lies on, as the attribute says; a word that is neither is said, once. */
+    #ground(): Ground {
+      const ground = this.getAttribute("ground") || "white";
+      if (ground === "white" || ground === "transparent") return ground;
+      if (!noGrounds.has(ground)) console.warn(`meno-workspace: there is no ground "${ground}", and it is white. There are: white, transparent.`);
+      noGrounds.add(ground);
+      return "white";
+    }
+
+    /** `ground` changed: the page told, and the picture's paper laid under it or taken away, all that is drawn as it was. */
+    #grounded(): void {
+      const ground = this.#ground();
+      this.#editor?.ground(ground);
+      const svg = this.#now?.on?.(ground);
+      if (!svg || svg === this.#now!.svg) return;
+      this.#now!.svg = svg;
+      const shown = this.#frame.querySelector(":scope > svg:not(.leaving)");
+      const timing = { duration: DURATION.move * 1000, easing };
+      if (ground === "white") {
+        const paper = this.#pictureIn(svg).firstElementChild!;
+        shown?.prepend(paper);
+        paper.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+      } else {
+        const paper = shown?.firstElementChild;
+        paper?.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: "forwards" }).finished.then(() => paper.remove(), () => paper.remove());
+      }
     }
 
     #zoom(): number {
@@ -477,7 +563,8 @@ function made(): CustomElementConstructor {
       // (one still only its last frame takes no focus)
       if (!this.#keys || this.#page.inert || !this.#page.classList.contains("shown")) return;
       this.#keys = false;
-      this.#page.focus({ preventScroll: true });
+      // (what of the page was pressed on has them already: a text's field)
+      if (!this.#page.contains(this.shadowRoot!.activeElement)) this.#page.focus({ preventScroll: true });
     }
 
     async #opened(): Promise<void> {
@@ -489,7 +576,7 @@ function made(): CustomElementConstructor {
       try {
         const { editorIn } = await fetched();
         const given = this.#file ? { file: this.#file } : this.#now && { drawn: this.#now.drawn ?? (await this.#drawnBeside()) };
-        const editor = await editorIn(this.#page, given, this.getAttribute("drawing-style") ?? "meno", this.getAttribute("parts"), (structures) => {
+        const editor = await editorIn(this.#page, given, this.getAttribute("drawing-style") ?? "meno", this.getAttribute("parts"), this.#ground(), (structures) => {
           // (changed by the site while its picture is shown: the picture anew)
           if (drawing !== this && !this.#page.classList.contains("shown")) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
           this.#edited();
@@ -501,6 +588,7 @@ function made(): CustomElementConstructor {
           return await this.#opened();
         }
         this.#editor = editor;
+        if (editor.said) this.#say(editor.said, false);
       } catch (e) {
         if (signal.aborted) return await this.#opened();
         if (this.#file && editing) return await this.#fault({ code: "structure", said: e instanceof Error ? e.message : String(e) }, signal);
@@ -514,7 +602,7 @@ function made(): CustomElementConstructor {
      * Its page at rest. One looked at, or with more on it than a drawing, `stays` as it is seen, the page's last frame; else the picture written anew of what it holds comes in
      * its place: laid under it atom on atom, then the page faded off it.
      */
-    async rest(stays = this.#use() === "looked at" || !!this.#editor?.more()): Promise<void> {
+    async rest(stays = this.#use() === "looked at" || this.#onPageAlone()): Promise<void> {
       if (!this.#editor || (drawing !== this && (stays || !this.#page.classList.contains("shown")))) return;
       if (drawing === this) {
         drawing = null;
@@ -632,6 +720,7 @@ function made(): CustomElementConstructor {
           style: this.getAttribute("drawing-style") ?? undefined,
           zoom: zoom === null || zoom === "fit" ? 1 : Number(zoom),
           name: given.name,
+          ground: this.#ground(),
           signal,
         });
         if (signal.aborted) return;
@@ -672,7 +761,7 @@ function made(): CustomElementConstructor {
     }
 
     /** What is to be drawn, and what it is called: `value`, the attributes, or a text written into the element, in turn; null where nothing is given. */
-    async #asGiven(signal: AbortSignal): Promise<{ text: string; name?: string } | null> {
+    async #asGiven(signal: AbortSignal): Promise<Edits.GivenFile | null> {
       const text = this.#set ?? this.getAttribute("smiles");
       if (text !== null) return text.trim() ? { text } : null;
       const src = this.getAttribute("src");
@@ -682,7 +771,10 @@ function made(): CustomElementConstructor {
           const url = new URL(src, this.baseURI);
           name = nameOf(url);
           const answer = await fetch(url, { signal });
-          if (answer.ok) return { text: await answer.text(), name };
+          if (answer.ok) {
+            const bytes = new Uint8Array(await answer.arrayBuffer());
+            return { text: new TextDecoder().decode(bytes), name, bytes };
+          }
         } catch {}
         throw new NotHad("file", `${name} could not be fetched.`);
       }

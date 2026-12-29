@@ -1,4 +1,5 @@
 import { stereoSaidRows } from "../utils/stereoSaid";
+import { useNoPaper } from "../pageParts";
 import { lowestElsewhere } from "../utils/lowest";
 import { longPressMs } from "../longPress";
 import PageHtml from "./PageHtml";
@@ -489,6 +490,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const chosenBand = useRef<THREE.Mesh>(null);
   const chosenBandGeo = useMemo(() => new THREE.BufferGeometry(), []);
   useEffect(() => () => chosenBandGeo.dispose(), [chosenBandGeo]);
+  const noPaper = useNoPaper();
   const chosenBandMat = useMemo(() => {
     const mat = grownMaterial(stoodBack, true);
     mat.color.set(blue(CHOSEN_BLUE));
@@ -1578,7 +1580,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
         }
       }
       const k = 1 - (1 - outlineAt(level.current, OUTLINE_BLUE)) * (1 - SELECTED_BLUE * Math.max(selLevel.current, holdMost));
-      const colour = blue(k);
+      // (on no paper it does not come out of white: the least blue it stands at, as strong as it has come)
+      const colour = blue(noPaper ? Math.max(k, SELECTED_BLUE) : k);
+      const strong = noPaper ? Math.min(1, k / SELECTED_BLUE) : 1;
+      for (const m of [atomHull.current.material as THREE.Material, bondHull.current?.material as THREE.Material | undefined, bentHullMat, hullMat]) if (m) m.opacity = strong;
       (atomHull.current.material as THREE.MeshBasicMaterial).color.copy(colour);
       if (bondHull.current) (bondHull.current.material as THREE.MeshBasicMaterial).color.copy(colour);
       bentHullMat.color.copy(colour);

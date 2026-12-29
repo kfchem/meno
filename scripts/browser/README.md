@@ -54,6 +54,19 @@ Then (`asItIsLeft.ts`) a grey molecule is left and come back to: the frame kept 
 colour of a light or a mark, is as large as it was in an element of another size and lies
 within the corners given; a press that comes with the pointer, or a finger's, turns the
 molecule or moves the view, never both; and `turning` begins and ends as it should.
+Then (`filesHere.ts`; alone: `npm run browser-element -- files`) a workspace's file with one of
+each kind of thing, made and read back by the app's own code run in Node (`page/whole.ts`), is
+given by its address, chosen in the browser's chooser and dropped, looked at, saved both ways a
+browser has, and a drawing exported: what is saved is what was given, and only the element with
+the keys answers them. The site's own buttons open and save by the element's `open()` and `save()`.
+Then (`talkHere.ts`; alone: `-- talk`) a talk is given in an element: on the whole screen, by
+the element's own full screen with a second screen there too, left by Escape and by the
+browser's own way, the site's page then as it was; and, full screen refused, in its box.
+Then (`columnHere.ts`; alone: `-- column`) the column and a menu are the same to the pixel
+whatever the size of the site's own letters; a file with its column open is seen whole beside
+it; and a text is read in the column, looked at, shut and opened again, and typed in where it
+is edited; in a narrow element the column stays in its box, and the wheel over it is the
+site's till the element has the keys. The three share a visitor's hands (`hands.ts`).
 On a page with a form, elements are its fields: what is sent, before and after a bond
 is drawn, reset, disabled by their fieldset, filled in again as the page is gone back
 to, and sent to the site.
@@ -64,6 +77,12 @@ asked one question (`workers.ts`), those too that nothing in an element comes to
 itself: its answer is Node's, or a structure known beforehand. And a structure and a
 molecule looked at and a drawing edited fetch the files their sizes are reckoned from
 (`npm run web-sizes`), each once.
+
+`npm run browser-ground` lays an element on a transparent ground over white, a
+dark, a middling and a patterned ground (docs/ARCHITECTURE.md, *A structure shown in
+any page*): over white it is as on white, elsewhere no edge is lighter than its ink,
+and its picture, its page and its selection come and go with no pixel off. With a
+folder named after `--` it writes three pictures there.
 
 `npm run browser-looked` mounts the app's page whole, given to be looked at
 (docs/ARCHITECTURE.md, *The parts of the page*), on a document that holds one of

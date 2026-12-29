@@ -184,7 +184,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const inView = sorted.slice(first, last).map((row, j) => ({ row, i: first + j }));
   const name = setName(set, steps);
   const style = styleOf(docStyle);
-  const grid = "minmax(6rem, auto) 7.5rem minmax(10rem, 1fr) minmax(6rem, auto)";
+  const grid = "minmax(96px, auto) 120px minmax(160px, 1fr) minmax(96px, auto)";
 
   const choose = (row: Row, e: React.MouseEvent) => {
     const next = chooseRows(sorted, chosen, anchor.current, row.at, { add: e.metaKey || e.ctrlKey, range: e.shiftKey });

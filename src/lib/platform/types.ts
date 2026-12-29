@@ -154,6 +154,8 @@ export type Presented = { made: boolean; top: number; presenter: boolean };
 export type Window = {
   /** The window over the whole of its screen for a talk, or back as it was. */
   fullScreen(on: boolean): Promise<Presented>;
+  /** `heard` told each time the full screen made for a talk is left by the person's own way out of it, which is told as no key, until what it gives is called; there where the shell has such a way. */
+  onFullScreenLeft?(heard: () => void): () => void;
   /** The talk and the presenter's view each on the other's screen; not there where the two are not the shell's to place. */
   swapScreens?(): Promise<Presented>;
   /** `heard` told whether the window can be seen, now - before this is answered - and at each change, until what it gives is called; not there where the shell has no word on it. */
@@ -188,6 +190,8 @@ export type Files = {
   askOpen(what: { title?: string; name?: string; many: boolean; kinds?: Kind[] }): Promise<Picked[] | null>;
   /** `bytes` written there, whole or not at all. `keepOld`: the file there first kept beside it. `save`: what `saving` gave for it. `appended`: files the shell adds to it itself. Where the old one is kept, and the file as it then is. */
   write(to: Target, bytes: Uint8Array, how?: { keepOld?: boolean; save?: number; appended?: Appended[] }): Promise<{ kept: string | null; now: FileNow | null }>;
+  /** There where it adds nothing to a file it writes: what a document keeps is put into its bytes by the page. */
+  takesWhole?: true;
   read(from: Target): Promise<Uint8Array>;
   /** The file `name` in `folder`, one the shell keeps (a job's); not there where it keeps none. */
   readIn?(folder: Target, name: string): Promise<Uint8Array>;

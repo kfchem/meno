@@ -7,6 +7,7 @@
  * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -20,6 +21,9 @@ import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } 
 import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { asItIsLeft, ETHANE } from "./asItIsLeft";
+import { columnHere } from "./columnHere";
+import { filesHere, wholeFiles } from "./filesHere";
+import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
@@ -508,6 +512,8 @@ async function inSpace(page: Page): Promise<void> {
 
 /** What is held of an element that may be edited: the app's page in it, worked by the pointer and the keys as a visitor works it. */
 async function edited(page: Page): Promise<void> {
+  // (the pointer off where it was last pressed: the element would come under it, and be reached into)
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
   const el = 'document.getElementById("edited")';
   await page.evaluate(`(async () => {
     document.getElementById("more").replaceChildren();
@@ -1263,6 +1269,7 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "files/steps.xyz"), STEPS);
     writeFileSync(join(out, "files/peroxide.xyz"), PEROXIDE);
     writeFileSync(join(out, "files/ethane.xyz"), ETHANE);
+    const read = await wholeFiles(ROOT, join(out, "files"));
     mkdirSync(join(out, "form"));
     writeFileSync(join(out, "form/index.html"), FORM_PAGE);
     const asked: string[] = [];
@@ -1274,10 +1281,18 @@ async function main(): Promise<number> {
       "true",
       async (page) => {
         await errorsHeard(page, errors);
+        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held) };
+        const one = Object.entries(alone).find(([name]) => process.argv.includes(name));
+        if (one) {
+          await page.send("Page.navigate", { url: at.url });
+          await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
+          return await one[1]();
+        }
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
         await inSpace(page);
         await asItIsLeft(page, held);
+        for (const each of Object.values(alone)) await each();
         await edited(page);
         await switched(page);
         await besideEachOther(page);

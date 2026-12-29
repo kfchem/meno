@@ -23,7 +23,8 @@ export function useCanvasSetup(
     (state: RootState) => {
       made.current = state;
       if (inFront.current) showPage(state.gl, () => drawNow(state), true);
-      state.gl.setClearColor("#ffffff", 1);
+      // (but on no paper: components/NoPaper)
+      if (!state.scene.userData.noPaper) state.gl.setClearColor("#ffffff", 1);
       state.gl.clear();
       // (its renderer made again, the graphics having let go of it: drawn again)
       viewOf(state.gl)?.onRenewed(() => state.invalidate());
