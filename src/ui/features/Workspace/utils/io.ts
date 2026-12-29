@@ -6,8 +6,7 @@ import { lookOf, rowAbout, solidOf } from "./molecule3d";
 import { extensionOf, kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
 import { calcOf, frameReads, marksOf, type CalcSource, type ReaderOutput } from "../../../../lib/calc/output";
 import { atomsTogether, bondsByDistance } from "../../../../utils/structureParsers";
-import { rememberOutput } from "../../../../lib/calc/asks";
-import { readOutput, readStructureFile } from "../../../../lib/calc/read";
+import { reading } from "../../../../lib/calc/reading";
 import type { StructureRead } from "../../../../lib/io/structures";
 import { alignedRecords, stackedRecords } from "./stacks";
 import { useNotices } from "../../../notices";
@@ -78,8 +77,8 @@ export async function processFileContent(
   // a calculation's output: read by the reader plugins that read its kind (lib/calc)
   if (kind.output) {
     // (kept for the session: what its promises are asked for from, and what readers reading it as well join it by)
-    const source = await rememberOutput(name, content, kind.id, path);
-    const { output, readers } = await readOutput(name, content, kind, source.sha256);
+    const source = await reading().remember(name, content, kind.id, path);
+    const { output, readers } = await reading().output(name, content, kind, source.sha256);
     return calcResult(output, readers, filename, source);
   }
   if (kind.id === MENO_KINDS.workspace.id || kind.id === MENO_KINDS.record.id) {
@@ -90,7 +89,7 @@ export async function processFileContent(
   // a structure's file: what it holds, as its reader gives it, checked -
   // its several records drawn flat a stack of drawings - and the records
   // of it left out, said in the corner
-  const read = await readStructureFile(filename, content, kind);
+  const read = await reading().structure(filename, content, kind);
   const { show } = useNotices.on(on).getState();
   if (read.recordsLeftOut?.length) show({ id: `left-out ${name}`, title: "Part of the file left out", text: recordsLeftOutSaid(name, read.recordsLeftOut) });
   if (read.itemsNotTaken?.length) show({ id: `not-taken ${name}`, title: "Part of the file not taken", text: itemsNotTakenSaid(name, read.itemsNotTaken) });

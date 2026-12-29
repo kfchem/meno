@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { addedNow, useReaders, type ReaderState } from "../plugins/added";
 import { setUpFailed } from "../plugins/failureSaid";
 import { ensurePyEnv, pyEnvReady, removePyEnv, setUpQuestions, SetUpStopped, stopSetUp } from "../pyEnv";
 import { ALL_PLUGINS, anyPluginById, DEPENDS_REFUSED, manifestOf, pluginName, pluginsUsedBy, pluginsUsing, READERS, runs, type Plugin, type PythonPlugin, type ReaderPlugin } from "./catalog";
@@ -27,14 +27,7 @@ import { stopJobsAndWait } from "../jobs";
  * there, and runs in the app (./builtin). The kinds a plugin brings are
  * registered while it is added, and only then (lib/io/kinds).
  */
-export type ReaderState = "absent" | "waiting" | "adding" | "added" | "removing";
-
-export const useReaders = create<{
-  /** Each reader's, by id; unknown until looked at. */
-  state: Record<string, ReaderState>;
-  /** What went wrong last, for a reader, in words. */
-  problem: Record<string, string>;
-}>(() => ({ state: {}, problem: {} }));
+export { addedNow, useReaders, type ReaderState };
 
 const setState = (id: string, state: ReaderState, problem?: string) => {
   useReaders.setState((s) => ({
@@ -106,12 +99,6 @@ let setUps: Promise<unknown> = Promise.resolve();
 /** Each plugin's set-up asked for last, by its number: one whose turn comes and is no longer it - skipped (`skipSetUp`), or asked for again since - is passed over. */
 const asked = new Map<string, number>();
 let lastAsked = 0;
-
-/** The plugins added now, by id. */
-export function addedNow(): Set<string> {
-  const now = useReaders.getState().state;
-  return new Set(Object.keys(now).filter((id) => now[id] === "added"));
-}
 
 /** A list in words: "a", "a and b", "a, b and c". */
 const listSaid = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);

@@ -14,7 +14,8 @@ import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { DrawingStyle } from "../../../../lib/chem/style";
-import { ChemRefusal, type ChemClient, type Conformers, type Like } from "../../../../lib/roles/client";
+import type { ChemClient, Conformers, Like } from "../../../../lib/roles/client";
+import { ChemRefusal } from "../../../../lib/roles/errors";
 import type { OptionValues } from "../../../../lib/options";
 import { conformersSoughtOf, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber } from "../../../../lib/chem/conformersSought";
 import { inRounds, roundsSaid, RoundsSearch, SEARCH_BUDGET_MS } from "./conformerRounds";
@@ -22,7 +23,7 @@ import { growingJudge, shownOf as pageShownOf, type GrowingJudge, type ShownWith
 import { configurationIn, lone, partsAlone, sameConfiguration, takesNoSearch, wholeOf } from "./partsAlone";
 import { roundsJudge } from "./roundsJudge";
 import { WITHIN_3D, type CalculationSettings, type ChemistrySettings } from "../../../../lib/settings/appSettings";
-import { pageThreadsOf } from "../../../../lib/jobs";
+import { pageThreadsOf } from "../../../../lib/cores";
 import { chemMolblock, isElementSymbol, molIndex } from "../../../../lib/roles/molblock";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { COORDINATION_BOND, type ParsedBond } from "../../../../lib/chem/molecule";

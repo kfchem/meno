@@ -1,4 +1,4 @@
-import { chemAtHand, chemWorker } from "../../../../lib/roles/worker";
+import { reading } from "../../../../lib/calc/reading";
 import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
 import { fragmentsHolding, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
@@ -133,15 +133,15 @@ export async function smilesBlock(text: string): Promise<string | null> {
 /**
  * A SMILES Meno read but could not lay out (`failed`, kept for whoever looks), drawn as the plugin that reads SMILES draws it - laid
  * out by Meno's engine from that drawing where it can be, else as it came, said so (`asCameSaid`) - only where that plugin is at hand
- * already: nothing set up or asked for it (lib/roles/worker `chemAtHand`). With none, or should it not draw it either, it fails with
+ * already: nothing set up or asked for it (lib/calc/reading `smilesAtHand`). With none, or should it not draw it either, it fails with
  * `NOT_LAID_OUT`, in place of a drawing.
  */
 async function asItCame(smiles: string, style: DrawingStyle | undefined, failed: unknown): Promise<Model & { asCame?: string; notShown?: NotShown }> {
   console.warn("Meno's engine could not lay the SMILES out", failed);
-  if (!(await chemAtHand("smiles").catch(() => false))) throw new Error(NOT_LAID_OUT);
+  if (!(await reading().smilesAtHand().catch(() => false))) throw new Error(NOT_LAID_OUT);
   let answer: { molblock: string; configuration?: IsomerConfiguration };
   try {
-    answer = await (await chemWorker("smiles")).request("from_smiles", { smiles });
+    answer = await reading().smilesDrawn(smiles);
   } catch (e) {
     console.warn("the plugin that reads SMILES did not draw it either", e);
     throw new Error(NOT_LAID_OUT);

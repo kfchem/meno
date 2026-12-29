@@ -50,6 +50,11 @@ import { setConnectionMaker } from "./connections";
 import { modelConnection, modelPurpose } from "./modelConnection";
 import { addConversation, updateConversation } from "./ops";
 import { callLine, exchangeRows } from "./said";
+import { appsJobs } from "../../../../test/appsJobs";
+import { appsPlugins } from "../../../../test/appsPlugins";
+
+appsJobs();
+appsPlugins();
 
 const plugin = { id: "talker", name: "Talker", profile: "plugin-talker", worker: "worker.py", roles: ["language-model"], reads: [], writes: [], long: [], roleHosts: { "language-model": ["api.example.com"] }, roleOptions: {} } as unknown as PythonPlugin;
 const NOT_READ = "This conversation may not read the page";

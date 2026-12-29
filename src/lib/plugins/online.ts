@@ -7,34 +7,14 @@
  * folder: it is added after, set up and asked of as any plugin is
  * (lib/calc/workers `addPlugin`).
  */
-import { invoke } from "@tauri-apps/api/core";
-import { create } from "zustand";
 import { askToConnect, useNetwork, type ConsentRequest } from "../net/network";
-import { acceptCatalogue, CATALOGUE_HOSTS, CATALOGUE_PURPOSE, type Catalogue, type CatalogueEntry } from "./catalogue";
+import { acceptCatalogue, CATALOGUE_HOSTS, CATALOGUE_PURPOSE, type CatalogueEntry } from "./catalogue";
 import { refreshPlugins, setListedNames } from "./known";
 import { acceptManifest } from "./manifest";
+import { onlineEntry, useOnline, type Online } from "./listed";
+import { ofPlugins, type OfPlugins } from "./ofPlugins";
 
-/**
- * The catalogue as Settings shows it:
- * - `unlisted`: none here yet, and none fetched (the network not allowed for it);
- * - `listing`: being fetched;
- * - `listed`: here - fetched now or kept from before (`kept` says why the newer one is not);
- * - `failed`: none here, and why (`problem`).
- */
-export type Online = {
-  state: "unlisted" | "listing" | "listed" | "failed";
-  catalogue?: Catalogue;
-  /** When it was fetched. */
-  fetchedAt?: string;
-  /** Why the one shown is the one kept from before, not one fetched now: offline, or the fetch failed. */
-  kept?: string;
-  problem?: string;
-};
-
-export const useOnline = create<Online>(() => ({ state: "unlisted" }));
-
-/** A plugin on offer in the list here, by its id; none, where none is listed or it is not in it. */
-export const onlineEntry = (id: string): CatalogueEntry | undefined => useOnline.getState().catalogue?.plugins.find((e) => e.id === id);
+export { onlineEntry, useOnline, type Online };
 
 /** What listing the plugins online asks, as any first use of the network is asked. */
 export const CATALOGUE_REQUEST: ConsentRequest = {
@@ -60,7 +40,7 @@ const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * asked, fetched or shown until the person asks. Offline, or where the
  * fetch fails, the one kept from before is shown, saying so.
  */
-export async function listOnline(again = false, ask: typeof invoke = invoke): Promise<void> {
+export async function listOnline(again = false, of: OfPlugins = ofPlugins): Promise<void> {
   if (useOnline.getState().state === "listing") return;
   if (!again && !useNetwork.getState().granted.includes(CATALOGUE_PURPOSE)) return;
   let fetch = again || !fetched;
@@ -74,7 +54,7 @@ export async function listOnline(again = false, ask: typeof invoke = invoke): Pr
   }
   let got: Got | null;
   try {
-    got = (await ask("catalogue_get", { fetch })) as Got | null;
+    got = await of((p) => p.listed(fetch));
   } catch (e) {
     useOnline.setState((s) => (s.catalogue ? { state: "listed", kept: said(e) } : { state: "failed", problem: `The plugins online could not be listed: ${said(e)}.` }));
     return;
@@ -93,9 +73,9 @@ export async function listOnline(again = false, ask: typeof invoke = invoke): Pr
  * start, not only once Settings is opened (lib/io/kinds `offeredKinds`).
  * None kept, or one listed already: nothing.
  */
-export async function keptOnline(ask: typeof invoke = invoke): Promise<void> {
+export async function keptOnline(of: OfPlugins = ofPlugins): Promise<void> {
   if (useOnline.getState().state !== "unlisted") return;
-  const got = (await (ask("catalogue_get", { fetch: false }) as Promise<Got | null>).catch(() => null)) ?? null;
+  const got = (await of((p) => p.listed(false)).catch(() => null)) ?? null;
   const read = got ? acceptCatalogue(got.catalogue) : null;
   if (!read || "why" in read || useOnline.getState().state !== "unlisted") return;
   setListedNames(read.catalogue.plugins);
@@ -117,9 +97,9 @@ export type PluginFiles = {
 
 /** The backend's own (`plugin_stage`, `plugin_commit`, `plugin_discard`). */
 export const PLUGIN_FILES: PluginFiles = {
-  stage: (id, version) => invoke("plugin_stage", { id, version }),
-  commit: (stage) => invoke("plugin_commit", { stage }),
-  discard: (stage) => invoke("plugin_discard", { stage }),
+  stage: (id, version) => ofPlugins((p) => p.stage(id, version)),
+  commit: (stage) => ofPlugins((p) => p.commit(stage)),
+  discard: (stage) => ofPlugins((p) => p.discard(stage)),
   // (the plugins in place read again, so that the one got is known at once: lib/plugins/known)
   reload: () => refreshPlugins(),
 };
@@ -162,7 +142,7 @@ export async function getPlugin(entry: CatalogueEntry, files: PluginFiles = PLUG
  * its folder) - then the plugins in place read again, so that it is gone at
  * once. It can be got again from the list, as any plugin is.
  */
-export async function removeFiles(id: string, remove = (id: string) => invoke<void>("plugin_files_remove", { id }), reload: () => Promise<void> = refreshPlugins): Promise<void> {
+export async function removeFiles(id: string, remove = (id: string) => ofPlugins((p) => p.removeFiles(id)), reload: () => Promise<void> = refreshPlugins): Promise<void> {
   await remove(id);
   await reload();
 }

@@ -41,6 +41,28 @@ function pageThings(): ArrayBuffer {
   return out.buffer;
 }
 
+/** What is in Meno's local data folder as a plugin is set up, by its path there; what the shell does as it is asked for a step of it, given by the run. */
+const plugged = { there: new Map<string, string>(), fetching: () => {}, spawned: 0, tell: (() => {}) as StandIn["tell"], halts: "none", stopped: () => {} };
+type EnvAsked = { payload: { venvHome: string; venvPythonRel: string } };
+/** Two of the tests' made-up plugins (src/test/plugins), each found by what it does: one that only reads files, of the most kinds, as its folder holds it; and the program, installed separately, of the one that has the most steps for its own. */
+type Declared = { id: string; version: string; name: string; reads?: unknown[]; steps?: unknown[]; installed?: { name: string; label: string; files: Record<string, string> }[] };
+const DECLARED = Object.values(import.meta.glob<string>("/src/test/plugins/*/manifest.json", { eager: true, query: "?raw", import: "default" })).map((text) => ({ text, is: JSON.parse(text) as Declared }));
+const most = (of: (p: Declared) => number) => DECLARED.reduce((a, b) => (of(b.is) > of(a.is) ? b : a));
+const READS = most((p) => (p.steps?.length ? 0 : (p.reads?.length ?? 0)));
+const RUNS_ONE = most((p) => (p.installed?.length ? (p.steps?.length ?? 0) : 0)).is;
+const PROGRAM = RUNS_ONE.installed![0];
+
+/** `what` done, each question the network is asked for by it answered `yes`. */
+async function answered<T>(lines: string[], yes: boolean, what: () => Promise<T>): Promise<T> {
+  const { useNetwork } = await import("../../lib/net/network");
+  const stop = useNetwork.subscribe((s) => {
+    if (!s.asking) return;
+    lines.push(`# ${s.asking.title} ${yes ? "Yes" : "No"}`);
+    s.asking.answer(yes);
+  });
+  return what().finally(stop);
+}
+
 async function started(): Promise<void> {
   const { installLog } = await import("../../lib/log");
   installLog();
@@ -805,6 +827,371 @@ export const RUNS: Record<string, Run> = {
       lines.push(`# done: ${store.getState().steps[0].ran?.ok} ${store.getState().steps[0].ran?.said}`);
       on();
       for (const m of ["../../lib/jobs", "../../lib/plugins/installed", "../../lib/calc/workers"]) vi.doUnmock(m);
+    },
+  },
+  "the network asked for, allowed, refused and worked without": {
+    answers: {
+      net_state: {
+        offline: false,
+        granted: ["app-update"],
+        tasks: [{ id: "t1", purpose: "app-update", label: "Meno", started: 1 }],
+        connections: [{ id: 1, taskId: "t1", host: "example.org", port: 443, started: 1, sent: 0, received: 0, outcome: "open" }],
+      },
+      ccd_components: (a: { ids: string[]; fetch: boolean }) => (a.fetch ? { found: { ATP: "no component" }, absent: ["ZZZ"], missing: [] } : { found: { HOH: "no component" }, absent: [], missing: a.ids.filter((id) => id !== "HOH") }),
+    },
+    go: async ({ step, lines, tell }) => {
+      const heard: ((e: unknown) => void)[] = [];
+      vi.stubGlobal("document", { addEventListener: (_: string, l: (e: unknown) => void) => void heard.push(l), removeEventListener: () => undefined });
+      const { allowAnswered, applyNetworkSettings, askToConnect, askToConnectAll, revoke, setOffline, startNetwork, useNetwork } = await import("../../lib/net/network");
+      const { componentsNamed } = await import("../../lib/net/components");
+      const now = () => {
+        const s = useNetwork.getState();
+        lines.push(`# offline ${s.offline}; allowed: ${s.granted.join(", ")}; tasks: ${Object.values(s.tasks).map((t) => `${t.id} ${t.outcome ?? "under way"}`).join(", ")}; connections: ${s.connections.map((c) => `${c.host} ${c.outcome}`).join(", ")}`);
+      };
+      /** `what` done, each question it asks answered `yes`. */
+      const answering = async <T,>(yes: boolean, what: () => Promise<T>): Promise<T> => {
+        const stop = useNetwork.subscribe((s) => {
+          if (!s.asking) return;
+          lines.push(`# ${s.asking.title} ${yes ? "Yes" : "No"}`);
+          s.asking.answer(yes);
+        });
+        return what().finally(stop);
+      };
+      const looked = async (names: string[]) => {
+        const got = await componentsNamed(names);
+        lines.push(`# ${got ? `${got.components.size} read, absent: ${got.absent.join(", ")}` : "not looked up"}`);
+      };
+      step("the record read, twice asked for, and kept up with");
+      await startNetwork();
+      await startNetwork();
+      now();
+      tell("net:task", { id: "t1", purpose: "app-update", label: "Meno", started: 1, ended: 2, outcome: "done" });
+      tell("net:connection", { id: 1, taskId: "t1", host: "example.org", port: 443, started: 1, ended: 2, sent: 1, received: 1, outcome: "done" });
+      tell("net:connection", { id: 2, host: "example.net", port: 443, started: 3, sent: 0, received: 0, outcome: "blocked" });
+      now();
+      step("the window kept from an address, and from no address");
+      for (const l of heard) for (const blockedURI of ["https://example.com/a", "inline"]) l({ blockedURI });
+      await pause(5);
+      step("Settings: two purposes allowed");
+      await applyNetworkSettings({ offline: false, granted: ["app-update", "plugin-catalogue"] });
+      now();
+      step("components Meno keeps, asking nothing");
+      await looked(["HOH", "HOH", "no name"]);
+      step("components to be fetched: no");
+      await answering(false, () => looked(["HOH", "ATP", "ZZZ"]));
+      now();
+      step("components to be fetched: yes, and not asked again");
+      await answering(true, () => looked(["HOH", "ATP", "ZZZ"]));
+      await answering(true, () => looked(["ATP"]));
+      now();
+      step("allowed no more, then offline: fetched none, and asked nothing");
+      await revoke("ccd");
+      await setOffline(true);
+      await answering(true, () => looked(["ATP"]));
+      lines.push(`# allowed on a card: ${await allowAnswered(["ccd"])}`);
+      now();
+      step("back, one question for two purposes, and a yes given on a card");
+      await setOffline(false);
+      const two = ["python-env:a", "python-env:b"].map((purpose) => ({ name: purpose, request: { purpose, title: purpose, detail: "", sources: [], hosts: ["example.org"] } }));
+      await answering(true, () => askToConnectAll("Set up two?", "", two));
+      await answering(true, () => askToConnect(two[0].request));
+      lines.push(`# allowed on a card: ${await allowAnswered(["plugin-catalogue"])}`);
+      now();
+    },
+  },
+  "jobs begun, followed, read, stopped and taken away": {
+    answers: {
+      job_start: (a: { payload: { program: string } }) => `job-${a.payload.program}`,
+      job_state: (a: { id: string }) => ({ id: a.id, plugin: "p", program: "p", state: "done", created: 1, ended: 2, code: 0 }),
+      // (a log in two pieces, then no more)
+      job_log: (a: { from: number }) => ({ text: ["one\n", "two\n"][a.from / 4] ?? "", next: Math.min(a.from + 4, 8) }),
+      job_files: ["work/out.txt"],
+      job_read: "what it wrote",
+      job_digest: "d".repeat(64),
+      job_folder: (a: { id: string }) => `/jobs/${a.id}`,
+      jobs_stop: (a: { ids: string[] }) => (a.ids.includes("job-gone") ? { "job-gone": "no job gone" } : {}),
+      jobs_list: [{ id: "job-a", plugin: "p", program: "a", state: "running", created: 1 }, { id: "job-b", plugin: "p", program: "b", state: "done", created: 1, ended: 2 }],
+      jobs_clear_finished: 2,
+      job_trim: 1024,
+      jobs_finished_bytes: 4096,
+      jobs_folder: { path: "/jobs", own: true, missing: false },
+      computer_resources: { cores: 8, physical: 4, memory: 16384 },
+      program_stamp: "/opt/p 12 3",
+    },
+    go: async ({ step, lines }) => {
+      const jobs = await import("../../lib/jobs");
+      const now = (what: unknown) => void lines.push(`# ${JSON.stringify(what)}`);
+      step("what this computer has, and what jobs may use of it");
+      now(await jobs.computerResources());
+      await jobs.writeJobLimits({ cores: 6, memory: 12288, awake: true });
+      now(await jobs.jobsFolder());
+      step("two begun: one asked for barely, one with all a job may be given");
+      now(await jobs.programStamp("/opt/p"));
+      now(await jobs.startJob({ plugin: "p", program: "a" }));
+      now(
+        await jobs.startJob({
+          plugin: "p", program: "b", args: ["-x", "1"], files: [{ name: "in.txt", text: "H 0 0 0\n" }], stdin: "in.txt", cores: 2, memory: 512, path: "/opt/p",
+          then: [{ program: "after", args: ["out.txt"] }], key: "k", label: "water Optimise", reads: ["out.txt"], needs: ["q"], presets: ["r"],
+        }),
+      );
+      step("one followed to its end, its log in pieces");
+      const followed = jobs.followJob("job-b", { log: (text) => now(text), state: (job) => now(job.state) }, 1);
+      now((await followed.done).state);
+      step("what it gave, and where it is");
+      now([await jobs.jobFiles("job-b"), await jobs.readJobFile("job-b", "work/out.txt"), await jobs.jobDigest("job-b"), await jobs.jobFolder("job-b")]);
+      step("a plugin's jobs that wait or run");
+      now((await jobs.liveJobsOf("p")).map((j) => j.id));
+      step("three stopped in one turn, one of them not there; then one, and one alone");
+      now((await Promise.allSettled(["job-a", "job-gone", "job-b"].map((id) => jobs.stopJob(id)))).map((s) => (s.status === "rejected" ? s.reason : "stopped")));
+      await jobs.stopJobsAndWait(["job-a"]);
+      await jobs.stopJobAlone("job-c");
+      step("room made: one trimmed, one taken away, and every finished one");
+      now([await jobs.trimJob("job-b"), await jobs.finishedJobsBytes()]);
+      await jobs.removeJob("job-b");
+      now(await jobs.clearFinishedJobs());
+    },
+  },
+  "the files of jobs kept with a workspace and written back": {
+    answers: {
+      job_kept: { files: [{ name: "log.txt", size: 4, sha256: SHA, deflated: 6, role: "log" }], unread: [] },
+      job_files_where: (a: { asked: unknown[] }) => a.asked.map((_, i) => (i ? null : { from: "/work/page.meno", via: "/work/page (old).meno" })),
+      kept_files_where: (a: { asked: unknown[] }) => ({ found: a.asked.map(() => null), holds: false }),
+      opened_kept: "/held/copy.meno",
+      job_write_back: (_: unknown, o: { headers: { job: string } }) => ({ work: `/jobs/${o.headers.job}/work`, differs: false }),
+      "plugin:fs|read_text_file": () => new TextEncoder().encode("what it said\n").buffer,
+      job_clear_saved: { gone: ["job-a"], left: [], at: { size: 10, mtime: 1 } },
+      file_now: { size: 10, mtime: 1 },
+    },
+    go: async ({ step, lines }) => {
+      const jobs = await import("../../lib/jobs");
+      const { keptLogOf } = await import("../../ui/features/Workspace/workflow/keptJobs");
+      const now = (what: unknown) => void lines.push(`# ${JSON.stringify(what)}`);
+      const bytes = new TextEncoder().encode("what it wrote\n");
+      step("what a job's folder gives, and where files asked for are");
+      now([await jobs.jobKept("job-a"), await jobs.jobKept("job-a", ["work/more.txt"])]);
+      const from = ["/work/page.meno"];
+      now(await jobs.jobFilesWhere("/work/page.meno", [{ sha256: SHA, job: "job-a", name: "log.txt", size: 4, from }, { sha256: "b".repeat(64), job: "job-a", name: "work/out.txt", size: 14, from }], true));
+      now(await jobs.keptFilesWhere("/work/new.meno", "/work/page.meno", from, [{ sha256: SHA, size: 4, at: "/data/x.out" }, { sha256: SHA, pdf: true }], false, ["b".repeat(64)]));
+      now(await jobs.keptFilesWhere("/work/new.meno", null, [], [{ sha256: "", of: "job-a" }], true));
+      step("one set down for a save, and taken away again");
+      await jobs.stageJobFile("save-1", SHA, bytes);
+      await jobs.unstageJobFiles("save-1");
+      step("a copy of the file opened");
+      now([await jobs.fileNow("/work/page.meno"), await jobs.openedKept("/work/page.meno", 10, 1, [{ sha256: SHA, size: 4 }]), await jobs.openedKept("/work/page.meno", 10, null, [])]);
+      step("written back out: from a file, a name that is not plain among them, from a copy beside it, from its bytes, and as it is there");
+      for (const source of [{ from: "/work/p\u00e4ge 1.meno" }, { from: "/work/page.meno", via: "/work/page (old).meno" }, { bytes }, { there: true as const }]) now(await jobs.writeJobBack("job-a", "work/out.txt", SHA, source));
+      step("a job's log read from the workspace's file");
+      now(await keptLogOf("job-a", { job: "job-a", files: [{ name: "log.txt", size: 4, sha256: SHA, role: "log" }] }, "/work/page.meno"));
+      step("the folders of what was saved cleared");
+      now(await jobs.clearSavedFolders("/work/page.meno", [{ job: "job-a", files: [{ name: "log.txt", sha256: SHA, size: 4 }] }]));
+    },
+  },
+  "the jobs in Settings, and an output looked for again": {
+    answers: {
+      computer_resources: { cores: 8, physical: 4, memory: 16384 },
+      jobs_folder: { path: "/jobs", own: true, missing: false },
+      jobs_list: [{ id: "job-b", plugin: "p", program: "b", state: "done", created: 1, ended: 2 }],
+      jobs_finished_bytes: 4096,
+      jobs_clear_finished: 1,
+      jobs_folder_choose: (a: { path: string | null }) => ({ path: a.path ?? "/jobs", own: a.path == null, missing: false }),
+      "plugin:dialog|open": (a: { options: { directory?: boolean } }) => (a.options.directory ? "/other" : "/data/moved.out"),
+      "plugin:fs|read_file": (a: { path: string }) => {
+        if (a.path !== "/data/moved.out") throw new Error("no such file");
+        return new TextEncoder().encode("an output\n").buffer;
+      },
+    },
+    go: async ({ step, lines }) => {
+      step("where jobs run, chosen and put back, and finished jobs cleared");
+      const settings = await partOfPage(async () => {
+        const { default: JobSettings } = await import("../../ui/features/SettingsPanel/JobSettings");
+        return <JobSettings />;
+      });
+      await pause(20);
+      await settings.press("Choose…");
+      await settings.press("Meno's own");
+      await settings.press("Clear");
+      await settings.gone();
+      step("an output no longer where it was, found by the chemist");
+      const { findOutput, outputOf, sha256Of } = await import("../../lib/calc/asks");
+      const source = { name: "x.out", path: "/data/x.out", sha256: await sha256Of("an output\n") };
+      lines.push(`# there: ${(await outputOf(source)) !== undefined}`);
+      lines.push(`# found: ${await findOutput(source)}; held: ${(await outputOf(source))?.name}`);
+      const other = await findOutput({ name: "y.out", sha256: SHA }).catch((e: Error) => e.message);
+      lines.push(`# ${other}`);
+    },
+  },
+  "the plugins online listed, one got and taken away, a program located and a key kept": {
+    answers: {
+      catalogue_get: async (a: { fetch: boolean }) => {
+        const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(READS.text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+        const { id, version, name } = READS.is;
+        const entry = { id, version, name, licence: "MIT", contract: 1, systems: [], roles: [], kinds: [], reads: [], source: { url: `https://github.com/example/plugins/releases/download/${id}-v${version}/${id}-${version}.tar.gz`, sha256: SHA, bytes: 10 }, manifestSha256: digest };
+        return { catalogue: { schema: 1, issued: "2020-01-01T00:00:00Z", plugins: [entry] }, fetchedAt: "2020-01-01T00:00:00Z", ...(a.fetch ? {} : { kept: "the one from before" }) };
+      },
+      plugin_stage: (a: { version: string }) => ({ stage: `/stage/${a.version}`, manifest: a.version === "9.9.9" ? "{}" : READS.text }),
+      plugin_commit: () => void plugged.there.set(READS.is.id, ""),
+      plugin_files_remove: () => void plugged.there.delete(READS.is.id),
+      plugins_installed: () => (plugged.there.has(READS.is.id) ? [{ id: READS.is.id, version: READS.is.version, dir: `/data/plugins/${READS.is.id}`, manifest: READS.text, grammars: {} }] : []),
+      plugins_set_up_before: [],
+      program_where: (a: { name: string; located: string | null }) => (a.name === "gone" ? null : { path: a.located ?? `/opt/${a.name}`, version: "2.1" }),
+      "plugin:dialog|open": () => `/other/${PROGRAM.name}`,
+      model_key_held: (a: { plugin: string }) => {
+        if (a.plugin === "nowhere") throw new Error("no safe place for a key");
+        return true;
+      },
+    },
+    go: async ({ step, lines }) => {
+      plugged.there.clear();
+      const online = await import("../../lib/plugins/online");
+      const known = await import("../../lib/plugins/known");
+      const now = (what: unknown) => void lines.push(`# ${JSON.stringify(what)}`);
+      const listed = () => {
+        const { state, catalogue, kept, problem } = online.useOnline.getState();
+        now({ state, plugins: catalogue?.plugins.map((p) => p.id), kept, problem });
+      };
+      step("the list kept from before read, nothing asked");
+      await online.keptOnline();
+      listed();
+      step("listed as Settings opens, never allowed; then asked for: no, and yes");
+      await online.listOnline();
+      await answered(lines, false, () => online.listOnline(true));
+      listed();
+      await answered(lines, true, () => online.listOnline(true));
+      listed();
+      step("one got; and one whose files are not those listed");
+      const entry = online.useOnline.getState().catalogue!.plugins[0];
+      await online.getPlugin(entry);
+      now(known.MANIFESTS.map((m) => m.id));
+      now(await online.getPlugin({ ...entry, version: "9.9.9" }).catch((e: Error) => e.message));
+      step("its files taken away");
+      await online.removeFiles(entry.id);
+      now(known.MANIFESTS.map((m) => m.id));
+      step("plugins set up here before: none, as Meno starts");
+      const { getUsedBefore } = await import("../../lib/plugins/usedBefore");
+      await getUsedBefore((title, text) => now([title, text]));
+      await pause(SAVED);
+      const { DEPS } = await import("../../lib/plugins/firstSetUp");
+      now(await DEPS.setUpBefore());
+      step("programs installed separately looked for, and one located by the person");
+      const { locate, lookFor, lookForAll } = await import("../../lib/plugins/installed");
+      const [of, name] = [RUNS_ONE.id, PROGRAM.name];
+      now([await lookFor(of, name), await lookFor(of, "gone")]);
+      await lookForAll([{ id: of, installed: [PROGRAM, { name: "elsewhere", label: "Elsewhere", files: { windows: "e.exe" } }] as never }]);
+      now(await locate(of, PROGRAM as never));
+      await pause(SAVED);
+      now(await lookFor(of, name));
+      step("a model's key kept, asked after and forgotten; and nowhere to keep one");
+      const { forgetKey, keepKey, keyHeld } = await import("../../lib/roles/modelKey");
+      now([await keepKey("talker", " made up "), await keyHeld("talker"), await forgetKey("talker"), await keyHeld("nowhere")]);
+    },
+  },
+  "the environment of a plugin set up, its worker asked, and both taken away": {
+    answers: {
+      "plugin:fs|exists": (a: { path: string }) => plugged.there.has(a.path),
+      "plugin:fs|mkdir": (a: { path: string }) => void plugged.there.set(a.path, ""),
+      "plugin:fs|read_text_file": (a: { path: string }) => {
+        if (!plugged.there.has(a.path)) throw new Error("no such file");
+        return new TextEncoder().encode(plugged.there.get(a.path)).buffer;
+      },
+      write_app_file: (b: Uint8Array, o: { headers: { rel: string } }) => void plugged.there.set(decodeURIComponent(o.headers.rel), new TextDecoder().decode(b)),
+      py_env_python_path_uv: (a: EnvAsked) => `/data/${a.payload.venvHome}/${a.payload.venvPythonRel}`,
+      py_env_setup_uv: async (a: EnvAsked) => {
+        if (a.payload.venvHome.includes(plugged.halts)) {
+          await new Promise<void>((done) => (plugged.stopped = done));
+          throw new Error("stopped");
+        }
+        plugged.there.set(`${a.payload.venvHome}/${a.payload.venvPythonRel}`, "");
+      },
+      py_env_setup_uv_here: (a: EnvAsked) => (plugged.there.set(`${a.payload.venvHome}/${a.payload.venvPythonRel}`, ""), true),
+      py_env_setup_pixi: (a: EnvAsked) => void plugged.there.set(`${a.payload.venvHome}/activation.json`, ""),
+      py_env_setup_stop: () => plugged.stopped(),
+      plugin_files: (a: { plugin: string; fetch: boolean }) => {
+        if (a.fetch) {
+          plugged.fetching();
+          plugged.there.set(`files of ${a.plugin}`, "");
+        }
+        return { folder: `/data/files/${a.plugin}`, missing: plugged.there.has(`files of ${a.plugin}`) ? [] : ["a file"], bytes: 1 };
+      },
+      "plugin:path|resolve_directory": "/data",
+      "plugin:path|join": (a: { paths: string[] }) => a.paths.join("/"),
+      // (each worker says it is ready, once its listeners have its id)
+      ext_spawn_sidecar: () => {
+        const id = `w${++plugged.spawned}`;
+        setTimeout(() => plugged.tell("ext:stdout", JSON.stringify({ id, line: '{"event":"ready","version":"1.2"}' })), 5);
+        return id;
+      },
+      ext_stdin: (a: { id: string; data: string }) => void setTimeout(() => plugged.tell("ext:stdout", JSON.stringify({ id: a.id, line: JSON.stringify({ id: (JSON.parse(a.data) as { id: number }).id, ok: true, result: { jobs: [] } }) })), 5),
+      ext_converse: (a: { id: string; request: string }) => void setTimeout(() => plugged.tell("ext:stdout", JSON.stringify({ id: a.id, line: JSON.stringify({ id: (JSON.parse(a.request) as { id: number }).id, ok: true, result: { text: "hello" } }) })), 5),
+      jobs_list: [],
+    },
+    go: async ({ step, lines, tell }) => {
+      Object.assign(plugged, { there: new Map<string, string>(), spawned: 0, tell });
+      await import("../pluginsInPlace");
+      const { PLUGINS } = await import("../../lib/calc/catalog");
+      const env = await import("../../lib/pyEnv");
+      const now = (what: unknown) => void lines.push(`# ${JSON.stringify(what)}`);
+      const why = (e: Error) => e.message;
+      const lock = "made-up==1.0 \\\n    --hash=sha256:00\n";
+      // (by what each has: more roles than one; files besides its packages; the other maker's; files read alone; a program of its own name, installed separately)
+      const [uv, files, pixi, alone, halted] = [
+        PLUGINS.find((p) => p.roles.length > 1),
+        PLUGINS.find((p) => p.downloads.length > 1),
+        PLUGINS.find((p) => p.env === "pixi" && p.reads.length > 1),
+        PLUGINS.find((p) => p.id === READS.is.id),
+        PLUGINS.find((p) => p.installed[0]?.name === p.id && !p.reads.length && !(DECLARED.find((d) => d.is.id === p.id)!.is as { depends?: unknown }).depends),
+      ].map((p) => p!);
+      plugged.halts = halted.id;
+      step("not set up, its lock not there; then there");
+      now(await env.pyEnvReady(uv.profile));
+      for (const p of [uv, files, pixi, alone, halted]) plugged.there.set(p.lock, p === pixi ? "environments:\n\npackages:\n" : lock);
+      now(await env.pyEnvReady(uv.profile));
+      step("set up: no, and yes; and there");
+      now(await answered(lines, false, () => env.ensurePyEnv(uv.profile).catch(why)));
+      now(await answered(lines, true, () => env.ensurePyEnv(uv.profile)));
+      now([await env.pyEnvReady(uv.profile), await env.ensurePyEnv(uv.profile)]);
+      step("one with files besides, its questions gathered; then set up, how far its files have come told");
+      now((await env.setUpQuestions(files.profile)).map((q) => q.purpose));
+      plugged.fetching = () => {
+        tell("plugin-files:progress", { plugin: files.id, done: 1, total: 4 });
+        lines.push(`# come: ${env.useDownloads.getState()[files.id]}`);
+      };
+      now(await answered(lines, true, () => env.ensurePyEnv(files.profile)));
+      now([await env.pluginFilesFolder(files), await env.pyEnvReady(files.profile)]);
+      step("one of the other maker's, its record kept in the old place; and one made of what is here");
+      now(await answered(lines, true, () => env.ensurePyEnv(pixi.profile)));
+      const [record] = [...plugged.there.keys()].filter((k) => k === `env-stamps/pixi/${pixi.profile}.json`);
+      plugged.there.set(`pixi/stamps/${pixi.profile}.json`, plugged.there.get(record)!);
+      plugged.there.delete(record);
+      now(await env.pyEnvReady(pixi.profile));
+      now(await env.ensurePyEnv(alone.profile, { fromHere: true }));
+      step("one stopped as it is set up");
+      const going = answered(lines, true, () => env.ensurePyEnv(halted.profile).catch(why));
+      await pause(30);
+      await env.stopSetUp(halted.profile);
+      now(await going);
+      step("a worker started and asked, one conversed with, one gone of itself, and stopped");
+      const { stopWorker, workerOf } = await import("../../lib/plugins/process");
+      const worker = await workerOf(uv);
+      now([worker.id, worker.version]);
+      now(await worker.reader.prepare("s", [], {}));
+      now(await worker.chem.request("converse", {} as never));
+      tell("ext:stderr", JSON.stringify({ id: worker.id, line: "no more" }));
+      tell("ext:exit", JSON.stringify({ id: worker.id, code: 1 }));
+      now((await workerOf(files)).id);
+      now((await workerOf(uv)).id);
+      for (const p of [uv, files]) await stopWorker(p.id);
+      step("the computer kept awake for a long question, and let go");
+      const { awake } = await import("../../lib/plugins/awake");
+      const real = setTimeout;
+      vi.stubGlobal("setTimeout", (f: () => void, ms: number) => real(f, ms >= 1000 ? 1 : ms));
+      const watch = awake.watch();
+      watch.sent(1);
+      await pause(20);
+      watch.settled(1);
+      await pause(20);
+      vi.stubGlobal("setTimeout", real);
+      step("an environment taken away");
+      await env.removePyEnv(uv.profile);
     },
   },
 };

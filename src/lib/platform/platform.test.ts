@@ -81,6 +81,13 @@ describe("the platform (docs/ARCHITECTURE.md, The platform)", () => {
     expect(Object.keys(none)).toEqual(Object.keys(app()));
   });
 
+  it("answers no call at once: what is known without one is this computer alone, for plugins", async () => {
+    standInShell();
+    const parts = [(await import("./app")).app(), (await import("./page")).page(), (await import("./none")).none].flatMap((p) => Object.entries(p));
+    const known = parts.flatMap(([part, of]) => Object.entries(of ?? {}).flatMap(([name, is]) => (typeof is === "function" ? [] : [`${part}.${name}`])));
+    expect(known).toEqual(["plugins.computer"]);
+  });
+
   it("is said by the page's entry before the app is loaded and Settings are read", () => {
     const main = readFileSync(new URL("../../main.tsx", import.meta.url), "utf8");
     const at = main.indexOf('import "./lib/platform/start";');

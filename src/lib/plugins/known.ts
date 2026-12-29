@@ -14,6 +14,7 @@
  */
 import { create } from "zustand";
 import { acceptManifest, newerOf, type Manifest } from "./manifest";
+import { ofPlugins } from "./ofPlugins";
 
 /** Where the plugins' folders are, in Meno's local data folder: a plugin's file is `plugins/<id>/<version>/<file>`. */
 export const PLUGINS_ROOT = "plugins";
@@ -103,8 +104,7 @@ export function placeOf(id: string): { version: string; dir: string } | undefine
 
 /** The plugins in place taken anew from Meno's backend (installed.rs `plugins_installed`). */
 export async function refreshPlugins(): Promise<void> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  setInstalled(await invoke<InstalledPlugin[]>("plugins_installed"));
+  setInstalled(await ofPlugins((p) => p.inPlace()));
 }
 
 /** A grammar in the folder of a plugin Meno knows of (lib/plugins/manifest `GrammarDecl`): its text, or none where the folder holds no such file. */

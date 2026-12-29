@@ -17,7 +17,7 @@ import { listedName, MANIFESTS, onPluginsChanged, PLUGINS_ROOT } from "../plugin
 import { dependencyOrder, dependentsOf, dependsRefused, filesRefused, filesTaken, missingWhy, stoppedWhy, type DependDecl, type InterfaceDecl } from "../plugins/depends";
 import type { RoleId } from "../plugins/roles";
 import type { AcceptsDecl } from "../plugins/accepts";
-import { MENO_READS } from "./menoReads";
+import { MENO_READ_KINDS } from "./menoKinds";
 import { cataloguedKinds, kindById, MENO_KINDS, registered, type Kind } from "../io/kinds";
 
 type Described = {
@@ -299,7 +299,7 @@ export const MENO: MenoReader = {
   description: "",
   licence: "",
   homepage: "",
-  reads: [MENO_KINDS.workspace.id, ...Object.keys(MENO_READS)],
+  reads: [MENO_KINDS.workspace.id, ...MENO_READ_KINDS],
   builtin: true,
 };
 

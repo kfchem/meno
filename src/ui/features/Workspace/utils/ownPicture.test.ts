@@ -15,6 +15,9 @@ vi.mock("../../../../lib/roles/worker", () => ({
 }));
 
 import { readPicture } from "./readFigure";
+import { appsPlugins } from "../../../../test/appsPlugins";
+
+appsPlugins();
 
 type Pt = [number, number];
 /** A picture `side` square of lines `w` wide, black on white, each pixel as much ink as of it is covered (sixteen samples). */

@@ -1,7 +1,6 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { anyPluginById, PLUGINS } from "../calc/catalog";
+import { platform } from "../platform";
 
 /**
  * What Meno does on the network, as the window sees it. The app keeps the
@@ -146,14 +145,10 @@ let started = false;
 
 /** Reads the app's record and keeps up with it. */
 export async function startNetwork(): Promise<void> {
-  if (started || !isTauri()) return;
+  const network = platform().network;
+  if (started || !network) return;
   started = true;
-  const state = await invoke<{
-    offline: boolean;
-    granted: string[];
-    tasks: NetTask[];
-    connections: NetConnection[];
-  }>("net_state").catch(() => null);
+  const state = await network.record().catch(() => null);
   if (!state) return;
   useNetwork.setState({
     available: true,
@@ -162,13 +157,12 @@ export async function startNetwork(): Promise<void> {
     tasks: Object.fromEntries(state.tasks.map((t) => [t.id, t])),
     connections: state.connections,
   });
-  await listen<NetTask>("net:task", (e) =>
-    useNetwork.setState((s) => ({
-      tasks: { ...s.tasks, [e.payload.id]: e.payload },
-    })),
-  );
-  await listen<NetConnection>("net:connection", (e) =>
-    upsertConnection(e.payload),
+  await network.watch(
+    (task) =>
+      useNetwork.setState((s) => ({
+        tasks: { ...s.tasks, [task.id]: task },
+      })),
+    upsertConnection,
   );
   // Whatever the window is kept from reaching goes on the record.
   document.addEventListener("securitypolicyviolation", (e) => {
@@ -193,7 +187,7 @@ function hostOf(uri: string): string | null {
 /** Puts on the record a connection that was not made. */
 export async function noteBlocked(host: string, reason: string): Promise<void> {
   if (!useNetwork.getState().available) return;
-  await invoke("net_note_blocked", { host, reason }).catch(() => undefined);
+  await platform().network?.noteBlocked(host, reason).catch(() => undefined);
 }
 
 /**
@@ -208,20 +202,18 @@ export async function applyNetworkSettings(settings: {
     offline: settings.offline,
     granted: [...settings.granted],
   });
-  if (!isTauri()) return;
-  await invoke("net_set_offline", { offline: settings.offline }).catch(
-    () => undefined,
-  );
+  const network = platform().network;
+  if (!network) return;
+  await network.setOffline(settings.offline).catch(() => undefined);
   for (const purpose of settings.granted) {
-    await invoke("net_grant", { purpose }).catch(() => undefined);
+    await network.grant(purpose).catch(() => undefined);
   }
 }
 
 /** Offline mode on or off. */
 export async function setOffline(offline: boolean): Promise<void> {
   useNetwork.setState({ offline });
-  if (isTauri())
-    await invoke("net_set_offline", { offline }).catch(() => undefined);
+  await platform().network?.setOffline(offline).catch(() => undefined);
 }
 
 /** Withdraws a purpose's leave to use the network. */
@@ -229,13 +221,13 @@ export async function revoke(purpose: string): Promise<void> {
   useNetwork.setState((s) => ({
     granted: s.granted.filter((p) => p !== purpose),
   }));
-  if (isTauri()) await invoke("net_revoke", { purpose }).catch(() => undefined);
+  await platform().network?.revoke(purpose).catch(() => undefined);
 }
 
 async function grant(purpose: string): Promise<void> {
   // (the app first: whatever the page does on seeing the purpose allowed -
   // a look for a newer Meno - is then let through)
-  if (isTauri()) await invoke("net_grant", { purpose }).catch(() => undefined);
+  await platform().network?.grant(purpose).catch(() => undefined);
   useNetwork.setState((s) =>
     s.granted.includes(purpose)
       ? s

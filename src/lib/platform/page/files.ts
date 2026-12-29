@@ -57,7 +57,7 @@ export function files(): FilesPart {
         const input = document.createElement("input");
         input.type = "file";
         input.multiple = many;
-        input.accept = kinds.flatMap((k) => k.extensions.map((e) => `.${e}`)).join(",");
+        input.accept = (kinds ?? []).flatMap((k) => k.extensions.map((e) => `.${e}`)).join(",");
         input.addEventListener("change", () => done(input.files?.length ? [...input.files].map((file) => give({ name: file.name, file })) : null));
         input.addEventListener("cancel", () => done(null));
         input.click();
