@@ -35,7 +35,7 @@ import { filesHere, wholeFiles } from "./filesHere";
 import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
-import { errorsHeard, served, until } from "./served";
+import { came, errorsHeard, served, until } from "./served";
 import { pageFilesHeld, readFetched } from "./pageFiles";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -581,10 +581,27 @@ async function edited(page: Page): Promise<void> {
   await click({ x: box.x + 12, y: box.y + 12 });
   await key("z", 2);
   held("the undo key pressed in it takes the bond back", await page.evaluate<boolean>(`${el}.smiles === "CC"`));
-  await page.evaluate(`${el}.redo()`);
 
-  await page.evaluate(`${el}.edit = "off"`);
-  await until("the picture of what was drawn", () => page.evaluate<boolean>(`${el}.shadowRoot.querySelectorAll(".frame > svg").length === 1 && !${el}.shadowRoot.querySelector(".page.shown")`));
+  // (at once after a change, which is told a frame later, once the picture is there: on a slow machine any switch comes so; the undo told first, as the two in one frame are no change)
+  await page.evaluate(`(async () => {
+    await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
+    const el = ${el}, root = el.shadowRoot, told = window.told.length;
+    window.picturesSeen = [];
+    let after = 0;
+    const look = () => {
+      if (!root.querySelector(".page.shown")) window.picturesSeen.push(root.querySelectorAll(".frame > svg").length);
+      if (window.told.slice(told).some(([name]) => name === "change")) after++;
+      window.switchedOff = after > 3 && !root.querySelector(".page.shown");
+      if (!window.switchedOff) requestAnimationFrame(look);
+    };
+    window.switchedOff = false;
+    el.redo();
+    el.edit = "off";
+    requestAnimationFrame(look);
+  })()`);
+  await until("the picture of what was drawn, and the change told", () => page.evaluate<boolean>("window.switchedOff"));
+  const seen = await page.evaluate<number[]>("window.picturesSeen");
+  held(`switched off as it was changed, one picture is seen in every frame from the page's last on, and none fades into itself (${seen.join(" ")})`, seen.length > 0 && seen.every((n) => n === 1));
   held("switched off it shows the picture of what was drawn, and gives it", (await page.evaluate<string>(`${el}.get("smiles")`)) === "CCC" && (await page.evaluate<number>(`${el}.shadowRoot.querySelectorAll(".frame > svg line").length`)) === 2);
   await page.evaluate(`${el}.edit = "on"`);
   await mouse("mouseMoved", { x: 2, y: 2 });
@@ -594,6 +611,28 @@ async function edited(page: Page): Promise<void> {
   held("each switch is told, and no error", await page.evaluate<boolean>(`JSON.stringify(window.told.filter(([name]) => name !== "change")) === '[["editchange",{"edit":"off"}],["editchange",{"edit":"on"}]]'`));
   await page.evaluate(`${el}.clear()`);
   held("cleared it is empty, one step to undo", await page.evaluate<boolean>(`(() => { const none = ${el}.smiles; ${el}.undo(); return !none && ${el}.smiles === "CC"; })()`));
+
+  // (changed while the picture waits for its letters, held back here till the change is told)
+  await mouse("mouseMoved", { x: 2, y: 2 });
+  await page.evaluate(`(async () => {
+    const el = Object.assign(document.createElement("${NAME}"), { id: "edited" });
+    el.setAttribute("smiles", "CCO");
+    el.setAttribute("edit", "on");
+    document.getElementById("more").replaceChildren(el);
+    await el.ready;
+    el.focus();
+  })()`);
+  await until("the page of a drawing with a letter", () => page.evaluate<boolean>(`!!${el}.shadowRoot.querySelector(".page.shown") && ${el}.smiles === "CCO"`));
+  await page.evaluate(`(() => {
+    const el = ${el}, fonts = document.fonts, load = fonts.load;
+    const told = new Promise((go) => el.addEventListener("change", () => requestAnimationFrame(go), { once: true }));
+    fonts.load = async (...of) => { await told; return load.apply(fonts, of); };
+    void told.then(() => { delete fonts.load; });
+    el.edit = "off";
+    el.clear();
+  })()`);
+  await until("the page put by", () => page.evaluate<boolean>(`!${el}.shadowRoot.querySelector(".page.shown")`));
+  held("changed while its picture is yet to come, the picture follows", await came(() => page.evaluate<boolean>(`${el}.empty && !${el}.shadowRoot.querySelector(".frame > svg line")`), 3000));
 }
 
 /** What is held of the switch between the picture and the page: the frames at the moment each takes the other's place, with nothing of the element's own drawn over either. */
