@@ -188,7 +188,7 @@ import { restraintRowsIn, restraintsTable } from "../../../../lib/steps/restrain
 import { resultsFrom } from "../workflow/earlierRuns";
 import { canStop } from "../workflow/leaves";
 import { runViews } from "../workflow/runViews";
-import { countOf, entryOfSet, setEntries, setMembers, setMolecules } from "../workflow/entries";
+import { countOf, countSaid, entryOfSet, setEntries, setMembers, setMolecules } from "../workflow/entries";
 import { forgetStereo } from "../workflow/configurations";
 import { heldFile } from "../../../../test/keptFilesHeld";
 import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
@@ -2903,6 +2903,28 @@ describe("a plugin's conformer search, and its duplicates", () => {
     const m = st().molecules3d[1];
     expect(m).toMatchObject({ conformerSet: true, numbers: [1, 2], energies: [-5.0703, -5.0705] });
     expect(m.frames).toHaveLength(1);
+  });
+
+  it("counts the compounds it found conformers of, as its set does, not those that failed", async () => {
+    const one = { program: "tightbind", args: [], files: [], reads: ["tbopt.log"] };
+    const said = async (did: number[], refused: number[]) => {
+      jobs.clear();
+      next = 1;
+      const { st } = waters(3);
+      const step = st().addStep("conformers", "sketchkit", 10, 20);
+      st().connect({ set: st().sets[0].id }, step);
+      worker.prepare.mockImplementationOnce(async () => ({ jobs: did.map((entry) => ({ entries: [entry], ...one })), refused: refused.map((entry) => ({ entry, why: "Bond orders unknown" })) }) as never);
+      const ran = st().runStep(step);
+      await settle();
+      await settle();
+      for (let n = 1; n <= did.length; n++) Object.assign(jobs.get(idOf(n))!, { state: "done", started: 1000, ended: 9000, files: { "tbopt.log": "-5.0705" } });
+      await st().lookAtJobs();
+      await ran;
+      const made = st().sets.find((b) => b.made?.step === step && b.made.holds === "conformers")!;
+      return [st().steps.find((s) => s.id === step)!.ran?.said, countSaid(made, countOf(st(), made))];
+    };
+    expect(await said([0, 2], [1])).toEqual(["0:08 \u00b7 4 conformers of 2 compounds \u00b7 1 of 3 failed (1: refused)", "4 conformers of 2 compounds"]);
+    expect(await said([1], [0, 2])).toEqual(["0:08 \u00b7 2 conformers \u00b7 2 of 3 failed (2: refused)", "2 conformers of 1 compound"]);
   });
 
   it("asks a search run as jobs for half its tries free of its own rules for torsions, with each molecule, where its plugin takes them so - and as it was where not", async () => {

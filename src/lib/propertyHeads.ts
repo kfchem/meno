@@ -15,3 +15,6 @@ const HEADS: Readonly<Record<string, string>> = {
 
 /** A property's name as a chemist writes it: "logP" for "logp"; any other as it is. */
 export const propertyHead = (name: string): string => (Object.prototype.hasOwnProperty.call(HEADS, name) ? HEADS[name] : name);
+
+/** Whether a name typed, key or head and whatever its capitals, is a number the Descriptors step works out: what a Filter without it says to put before it. */
+export const givenByDescriptors = (typed: string): boolean => Object.entries(HEADS).some(([key, head]) => [key, head.toLowerCase()].includes(typed.toLowerCase()));

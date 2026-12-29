@@ -63,6 +63,8 @@ export type MenuTarget = {
   lines?: CopyLine[];
   /** A PDF right-clicked on a link in it, on the page or in the column: the link, which its menu alone follows. */
   link?: PdfLink;
+  /** Asked for in the column: it stands over it, by the pointer (useMenuAt). */
+  overColumn?: boolean;
   /** A molecule in 3D's atom under the pointer as it was right-clicked, by index: which of its ligands the menu is about. */
   atom?: number;
   /** A molecule in 3D's bond under the pointer as it was right-clicked, by index (no atom under it). */
@@ -951,7 +953,7 @@ export default function PartMenu({
   // (the first number of a scheme's compounds, in a field under "Number compounds" as it is pressed)
   const [numbering, setNumbering] = useState(false);
   // opened at its point on the page, up and to the right; the view eases along where it would lie past the canvas (useMenuAt)
-  useMenuAt(ref, target, anchor);
+  useMenuAt(ref, target, anchor, target.overColumn);
   // (going, chosen from or closed: it does nothing more as it fades - theme/leaving)
   const { leaving, held } = useLeaving();
   const page = usePage();

@@ -41,7 +41,7 @@ export type Figure = {
   style?: string;
   /** False leaves out the hydrogens on carbon (the picture is then smaller than the molecule); true, the default, shows every atom. */
   hydrogens?: boolean;
-  /** The view: three atoms (their plane faces the eye, the first two lying left to right), or two (that pair lies left to right, the rest spread as far as it goes up and down); none, as Meno first shows the file opened (its principal axes). */
+  /** The view: three atoms (their plane faces the eye, the first two lying left to right), or two (that pair lies left to right, the rest spread as far as it goes up and down); none, as Meno first shows the file opened (its principal axes; a symmetric one turned so that no atom hides another). */
   view?: number[];
   /** False leaves out what Meno says of a molecule over its picture (its bond orders not known, as an XYZ file's are; its hydrogens on carbon hidden); true, the default, writes it. */
   notes?: boolean;

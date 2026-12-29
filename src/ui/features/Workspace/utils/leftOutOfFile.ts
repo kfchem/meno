@@ -75,14 +75,17 @@ export function leftOutOfFileSaid(writer: Pick<Writer, "id" | "by" | "name">, pa
   return names.length ? [`Not in the ${writer.name}: ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]}.`] : [];
 }
 
-const apart = new WeakMap<Drawn, string[]>();
+/** A sentence on Export's card: as it is, or begun by the names of structures, their formulas set as such (abbreviations/FormulaText `NamedText`). */
+export type CardNote = string | { named: string; then: string };
+
+const apart = new WeakMap<Drawn, CardNote[]>();
 
 /** What stands apart from the arrow of a reaction and so is not in its RXN file, in words, as the card says it before it is written: worked out once for each part chosen, of what is written of it (`written`). */
-export function apartFromArrowSaid(part: Drawn, written: () => Drawn): string[] {
+export function apartFromArrowSaid(part: Drawn, written: () => Drawn): CardNote[] {
   const known = apart.get(part);
   if (known) return known;
   const left = notInReaction(written(), true);
-  const said = left ? [left.said] : [];
+  const said = left ? [{ named: left.named, then: left.said.slice(left.named.length) }] : [];
   apart.set(part, said);
   return said;
 }
