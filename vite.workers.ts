@@ -16,12 +16,12 @@ const WORKER_WRITTEN = /new URL\("(\.[\w./-]*?(\w+)Worker\.ts)", import\.meta\.u
 export const SHARING: readonly string[] = ["builtin", "layout", "rewrite", "structures"];
 
 /**
- * The workers built whole, for one of three reasons. `little`: what it holds is under 31 kB gzipped, 5 ms of a line of 50 Mbit/s, and a
- * worker is not made later for that. `page`: every page would fetch three to six files more, cut where this worker too imports them, for
- * 39 to 93 kB spared to the few that come to need it. `late`: it imports modules that call for much it never runs, and would answer later
- * by more than its own file takes to come over that line.
+ * The workers built whole, for one of four reasons. `little`: what it holds is under 31 kB gzipped, 5 ms of a line of 50 Mbit/s, and a
+ * worker is not made later for that. `page`: every page would fetch two to five files more, cut where this worker too imports them, for 39
+ * to 93 kB spared to the few that come to need it. `column`: what it shares is the column's, which most pages never fetch. `late`: it
+ * imports modules that call for much it never runs, and would answer later by as long as its own file takes to come over that line, or longer.
  */
-export const WHOLE: Readonly<Record<string, "little" | "page" | "late">> = {
+export const WHOLE: Readonly<Record<string, "little" | "page" | "column" | "late">> = {
   atomMap: "little",
   atomsShared: "late",
   cageTip: "page",
@@ -30,7 +30,7 @@ export const WHOLE: Readonly<Record<string, "little" | "page" | "late">> = {
   deciding: "page",
   decode: "little",
   formulaRead: "page",
-  grammar: "page",
+  grammar: "column",
   growing: "late",
   hydrogens: "little",
   identity: "page",

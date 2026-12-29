@@ -82,7 +82,8 @@ Last (`pageFiles.ts`), each worker of the app's page is started from its built f
 asked one question (`workers.ts`), those too that nothing in an element comes to by
 itself: its answer is Node's, or a structure known beforehand. And a structure and a
 molecule looked at and a drawing edited fetch the files their sizes are reckoned from
-(`npm run web-sizes`), each once.
+(`npm run web-sizes`), each once. What a structure read out of a picture brings is held to its
+own list where one is read.
 
 `npm run browser-ground` lays an element on a transparent ground over white, a
 dark, a middling and a patterned ground (docs/ARCHITECTURE.md, *A structure shown in
