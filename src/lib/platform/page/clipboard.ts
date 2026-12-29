@@ -32,7 +32,6 @@ export function clipboard(): PageClipboard {
   const drop = () => void (held = null);
   const hold = (what: Promise<Held | "own">) => {
     held = what;
-    if (typeof window === "undefined") return;
     for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, drop, { capture: true, once: true });
   };
   return {
@@ -40,8 +39,7 @@ export function clipboard(): PageClipboard {
       own = items.slice();
       // (copied while a paste waited to read: it takes this)
       if (held) held = Promise.resolve("own" as const);
-      // (no browser at all, as in a script: this page's alone)
-      if (typeof document === "undefined" || (await written(items))) return;
+      if (await written(items)) return;
       // (without its picture, a browser's older way may do)
       if (items.some((i) => i.flavor === "png")) throw new Error(NOT_LET);
       if (writtenByEvent(items) || items.some((i) => i.flavor === "meno")) return;
@@ -63,7 +61,7 @@ export function clipboard(): PageClipboard {
       }
       return null;
     },
-    takes: async () => (typeof document === "undefined" ? null : TAKES),
+    takes: async () => TAKES,
     given(data) {
       // (read now: once its event is over it holds nothing)
       const [meno, text, html] = [OWN_KIND, "text/plain", "text/html"].map((kind) => data.getData(kind) || undefined);
