@@ -378,9 +378,11 @@ notices*). It comes in parts, each fetched when something given needs it:
 - the picture (`picture.ts`): what draws. Nothing that reads a file or lays a
   structure out.
 - the reader (`reader.ts`): a molfile or an RXN file, read.
-- the layout (`layout.ts`): a SMILES, or a file with no places; and the structure
-  as text, whose writers read labels by the layout. The engine is a file of its
-  own beside it, which the layout's worker takes too.
+- the layout (`layout.ts`): a SMILES, or a file with no places. The engine is a
+  file of its own beside it, which the layout's worker takes too, and so is what
+  the app's page has of it from the first (`layoutShared`).
+- the writer (`writer.ts`): the structure as text, fetched where its text is asked
+  for, by `get` or by the form it is a field of.
 
 The engine runs in the app's own layout worker (`Workspace/chem/layOut.ts`). A
 browser starts one only from the page's own site, and a page's policy may forbid
@@ -609,10 +611,19 @@ another time is not there with any.
   all of it eases as in the app, whose page is seen from the start. Given back, the picture written anew is laid under the page atom on
   atom, the page fades off it, and only then does the picture go to its own place,
   where the page had been panned or zoomed. The element keeps its size throughout.
-- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`,
-  its workers with it, which have a ceiling of their own (`editorWorkers`).
-  Built with the parts that show, the modules both run on would carry what only the
-  editor calls of them, to every page that only shows a structure.
+- **Built with the picture's parts, each module they share cut in two.** What only the
+  page asks for is in `dist-web/editing/`, its workers with it, which have a ceiling of
+  their own (`editorWorkers`); the parts in `parts/` that showed the picture are the
+  page's too, and no visitor fetches them twice. A bundler keeps a module in one file,
+  with all that anyone calls of it, so every page that shows a structure would fetch what
+  only the editor calls of the modules both run on. `vite.shared.ts` therefore cuts each,
+  between its statements, as the build reads it: what the picture calls, with all that
+  calls and all that is done as the module loads, and the rest, which imports that. Each
+  statement is in one of the two, as it was written, so what a module keeps is kept once
+  for the picture and the page. The sources, and the app's build, know nothing of it.
+  A part takes no file more than it did before it can be read in: the one helper of the
+  bundler's that they call is written into each, or a picture would wait for one more
+  answer from the site. What copies a structure only looked at is still built by itself.
 - **Its workers' files, cut otherwise than the app's.** The source is one; the two builds
   put it in files each for where it is run. The app reads its files off the disk, so each
   of its workers is built whole: a file shared with the page holds all the page calls of
