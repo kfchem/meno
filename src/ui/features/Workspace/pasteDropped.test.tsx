@@ -16,6 +16,7 @@ import { smilesArriving } from "./chem/fromSmiles";
 import { OPEN_NOT_TOLD_SAID, withoutStereoOpen } from "./chem/openSaid";
 import { putDownFound } from "./utils/quickAddSmiles";
 import { measured } from "../../../testing/timeouts";
+import "../../../testing/cleaningThere";
 
 // A SMILES pasted is on the page as soon as it is laid out, whatever is done there meanwhile - other drawings edited or deleted, the page
 // wiped - unless an undo takes the paste itself back, or the page is closed; and what stereo it leaves open is said once it is worked out,

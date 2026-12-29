@@ -6,6 +6,7 @@ import { pairingDrawn } from "../../../../lib/chem/arrangement";
 import type { Model } from "../store/types";
 import { readMarks } from "../utils/figures";
 import { ARRANGEMENT_SAID } from "../utils/arrangement";
+import "../../../../testing/cleaningThere";
 
 // A typed SMILES's mark at a metal (lib/chem/smiles, its `arrangements`; chem/fromSmiles `marksSet`, `marksKept`) through the typed
 // route itself: read by Meno's own reader and drawn by its engine, no plugin at hand (found in review).

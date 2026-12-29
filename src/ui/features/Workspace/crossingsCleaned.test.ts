@@ -31,6 +31,7 @@ import { emfRecords, layoutEmf } from "../../../lib/chem/emf";
 import { createSVG, layoutMolecule } from "../../../lib/chem/layout2d";
 import { ACS_1996 } from "../../../lib/chem/style";
 import { writeClipboard } from "../../../lib/clipboard";
+import "../../../testing/cleaningThere";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const smilesOf = (name: string) => bench.find((m) => m.name === name)!.smiles;

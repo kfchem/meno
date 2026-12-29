@@ -17,6 +17,7 @@ import { smilesArriving } from "./fromSmiles";
 import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
 import { resolve, type PeptideReading } from "./resolve";
+import "../../../../testing/cleaningThere";
 
 const style = styleOf(createWorkspaceDocument().getState().style);
 
