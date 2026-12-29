@@ -4381,7 +4381,9 @@ them again*; the maintainer's rulings of 2026-10-22):
   *Failed*, each entry as it came in - or as far as it came - saying why;
   what follows runs on what was done. It fails only where nothing was,
   saying why in the program's own words. The line counts the failures
-  by kind: *1 of 3 failed (1: not converged)*.
+  by kind: *1 of 3 failed (1: not converged)*, and gives the reason where
+  every one of them was refused for the same one: *2 of 3 failed (2:
+  refused: Bond orders unknown)*.
 - **An entry the chemist's answer set aside has not failed** (*A step that
   asks*: how one without hydrogens is protonated, which of several is meant):
   it comes out of the same second exit with why on it (`set_aside`), as out of
@@ -4399,8 +4401,12 @@ them again*; the maintainer's rulings of 2026-10-22):
   them over lines, a chip's cut at 80 characters with an ellipsis, whole
   in its tip and its record; the line says them once, where every such
   failure gave the same words. A conformer table's cell and Filter's
-  states say the kind alone. The other kinds say what happened already:
-  their words are in the record.
+  states say the kind alone. *Refused*, *not started* and *failed* do not
+  say what happened: on the step's line, not on a chip, their words follow
+  where all that failed did so for one reason. A reason too long for the
+  card's two lines is cut there with an ellipsis, what stands after it
+  kept, and is whole in the card's tip. The other kinds say what happened
+  already: their words are in the record.
 - **An optimisation that did not converge is not done** (until
   2026-10-22 it was passed on as a minimum): its path and the last
   geometry it reached go out of *Failed*, the failure on that geometry,
