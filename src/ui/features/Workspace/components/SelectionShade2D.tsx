@@ -8,6 +8,8 @@ import type { Model } from "../store/types";
 import { FIRST_STRENGTH } from "../utils/appear";
 import { roomFor, selectedParts, type ShadedPart } from "./selectionParts";
 import { UNDER_INK } from "../pageGl/levels";
+import { useNoPaper } from "../pageParts";
+import { cutOut } from "./cutOut";
 
 /** A part of the drawing shaded as selected, how far into view, and where it was last. */
 type Part = ShadedPart & { level: number };
@@ -22,8 +24,9 @@ const spot = new THREE.Vector3();
 const upright = new THREE.Vector3(0, 0, 1);
 
 /** An instanced mesh of `room` shadings of `geometry`, each its own colour, none of them picked. */
-function shadings(geometry: THREE.BufferGeometry, room: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ depthWrite: false, toneMapped: false, ...UNDER_INK }), room);
+function shadings(geometry: THREE.BufferGeometry, room: number, cutTo: THREE.Color | null): THREE.InstancedMesh {
+  const solid = new THREE.MeshBasicMaterial({ depthWrite: false, toneMapped: false, ...UNDER_INK });
+  const mesh = new THREE.InstancedMesh(geometry, cutTo ? cutOut(solid, cutTo) : solid, room);
   // (each instance's colour there before the material is first made, which reads it only then)
   mesh.setColorAt(0, white);
   mesh.count = 0;
@@ -77,6 +80,7 @@ export default function SelectionShade2D({
 }) {
   const clicked = useRef(click);
   clicked.current = click;
+  const noPaper = useNoPaper();
   const own = useMemo(() => (color ? new THREE.Color(color) : shade), [color]);
   /** The key of the atom whose shade spreads or draws back now, and how far: none once it is there. */
   const spreading = (): { key: string; f: number; back: boolean } | null => {
@@ -92,7 +96,7 @@ export default function SelectionShade2D({
   const r = DISC_OF_BOND * NOMINAL_BOND_LENGTH;
   const disc = useMemo(() => new THREE.CircleGeometry(r, 32), [r]);
   const band = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
-  const meshes = useRef<{ discs: THREE.InstancedMesh; bands: THREE.InstancedMesh } | null>(null);
+  const meshes = useRef<{ discs: THREE.InstancedMesh; bands: THREE.InstancedMesh; cutTo: THREE.Color | null } | null>(null);
   const group = useRef<THREE.Group>(null!);
 
   // each part as it is now, and where it stands; those let go kept till they are out of view
@@ -110,7 +114,7 @@ export default function SelectionShade2D({
     paint();
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now, invalidate]);
+  }, [now, invalidate, noPaper]);
 
   /** The instances written from the parts: where each stands, and its colour as far as it is in view. */
   const paint = () => {
@@ -118,13 +122,14 @@ export default function SelectionShade2D({
     let bands = 0;
     for (const e of parts.current.values()) e.atom || e.end ? discs++ : bands++;
     let m = meshes.current;
-    if (!m || m.discs.instanceMatrix.count < discs || m.bands.instanceMatrix.count < bands) {
+    const cutTo = noPaper ? own : null;
+    if (!m || m.cutTo !== cutTo || m.discs.instanceMatrix.count < discs || m.bands.instanceMatrix.count < bands) {
       if (m) for (const mesh of [m.discs, m.bands]) {
         group.current?.remove(mesh);
         (mesh.material as THREE.Material).dispose();
         mesh.dispose();
       }
-      m = { discs: shadings(disc, roomFor(discs)), bands: shadings(band, roomFor(bands)) };
+      m = { discs: shadings(disc, roomFor(discs), cutTo), bands: shadings(band, roomFor(bands), cutTo), cutTo };
       meshes.current = m;
       group.current?.add(m.discs, m.bands);
     }

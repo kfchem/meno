@@ -24,6 +24,16 @@ const offPaper = (svg: string) => {
 const why = async (input: string, options?: StructureOptions) => ((r) => (r.svg === null ? r.why : "drawn"))(await renderStructure(input, options));
 
 describe("a structure's picture for a page", () => {
+  it("lies on nothing where asked, and is the one on paper in all else", async () => {
+    for (const { smiles } of PICTURED.slice(0, 4)) {
+      const bare = await shown(smiles, { ground: "transparent" });
+      expect(bare).toBe(offPaper(await shown(smiles)));
+      expect(bare).not.toMatch(/#ffffff|"white"/);
+    }
+    expect(await shown("CO", { ground: "white" })).toBe(await shown("CO"));
+    expect(await shown("CO", { ground: "pink" as "white" })).toBe(await shown("CO"));
+  }, measured(4_000));
+
   it.each(PICTURED)("is the app's of $name", async ({ smiles, print }) => {
     expect(printOf(offPaper(await shown(smiles)))).toBe(print);
   }, measured(2_000));
