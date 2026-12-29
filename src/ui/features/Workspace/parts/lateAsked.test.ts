@@ -99,6 +99,7 @@ it("a slide stands round what was selected as it stands when its part comes, onc
   slide(there);
   expect(twice.st().slides).toEqual(there.st().slides);
   const { id: _, ...at } = there.st().slides[0];
+  expect(at.w / at.h).toBeCloseTo(16 / 9, 9);
   expect(moved.st().slides).toEqual([{ id: 1, ...at, x: at.x + 50 }]);
   expect(moved.st().sel.atoms.size).toBe(2);
   expect([gone.doc.getState() === was, gone.said]).toEqual([true, []]);

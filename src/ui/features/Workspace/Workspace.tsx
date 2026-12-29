@@ -3612,7 +3612,7 @@ function WorkspaceContent({
           onPrintFrameAround={
             menu.selection === "here"
               ? // (centred on it, standing or on its side as it is taller or wider: never larger than its paper, nor anything made smaller)
-                () => putAroundSelection(store, "print frame", printFrameAround, seenFrom)
+                () => putAroundSelection(store, "print frame", (room) => printFrameAround(room, pointOfStyle(store.getState().docStyle)), seenFrom)
               : undefined
           }
           onRender={(() => {

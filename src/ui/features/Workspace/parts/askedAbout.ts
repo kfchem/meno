@@ -5,7 +5,6 @@
  */
 import { styleOf } from "../../../../lib/chem/style";
 import { hostOf } from "../../../../lib/page/host";
-import { pointOfStyle } from "../restyle";
 import type { EditorStore } from "../store";
 import type { EditorState, Slide } from "../store/types";
 import { style3dOf } from "../style3dOf";
@@ -116,12 +115,12 @@ export function selectionMadeSet(store: EditorStore, frame: Frame, then: (set: n
   );
 }
 
-/** A slide or a print frame (`what`) put round the selection, `made` of the room it takes and of a point of the page's style: once what draws them is there. `seen`: the view's zoom, and the height it is seen from. */
-export function putAroundSelection(store: EditorStore, what: "slide" | "print frame", made: (room: Box, point: number) => Omit<Slide, "id">, seen: () => { zoom: number; eye?: number }): void {
+/** A slide or a print frame (`what`) put round the selection, `made` of the room it takes: once what draws them is there. `seen`: the view's zoom, and the height it is seen from. */
+export function putAroundSelection(store: EditorStore, what: "slide" | "print frame", made: (room: Box) => Omit<Slide, "id">, seen: () => { zoom: number; eye?: number }): void {
   onceThereAbout("presenting", store, what, (there) => {
     const st = store.getState();
     const { zoom, eye } = seen();
     const room = roomSelected(there ? { ...st, ...there } : st, styleOf(st.docStyle), zoom, eye);
-    return room && st.addSlide(made(room, pointOfStyle(st.docStyle)));
+    return room && st.addSlide(made(room));
   });
 }

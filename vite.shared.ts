@@ -4,14 +4,15 @@
  * calls of it: a page that shows a picture would fetch what only the page calls of the modules both use, a third more, and be seen later.
  * So each module the picture's parts use is cut in two here, between its statements: `first`, what they call and all that calls, and the
  * rest, which imports that and gives all the module gives. Each statement is there once, in one of the two, as it was written: nothing is
- * done in another way, and what a module keeps is kept once, for the picture and for the page. The app is built from the modules as they are.
+ * done in another way, and what a module keeps is kept once, for the picture and for the page. A module that would do as it loads what it does
+ * in another order that matters is not cut: the build stops and says which (`outOfOrder`). The app is built from the modules as they are.
  */
 import { readFileSync } from "node:fs";
-import { parseAst, transformWithOxc, type Plugin } from "vite";
+import { normalizePath, parseAst, transformWithOxc, type Plugin } from "vite";
 
 type Node = { type: string; start: number; end: number; [field: string]: unknown };
-/** A top statement of a module: its text without `export`, what it declares, the names it says, and those it gives a new value. */
-type Statement = { text: string; declares: string[]; says: Set<string>; sets: Set<string>; acts: boolean };
+/** A top statement of a module: its text without `export`, what it declares, the names it says, and those it gives a new value; as the module loads, the names it reads, and those of what it may change. */
+type Statement = { text: string; declares: string[]; says: Set<string>; sets: Set<string>; acts: boolean; reads: Set<string>; changes: Set<string> };
 /** Where a name of a module comes from: another module's `name`, all of it where that is "*". */
 type From = { source: string; name: string };
 export type Read = { statements: Statement[]; imports: Map<string, From>; exports: Map<string, string | From>; stars: string[]; bare: string[] };
@@ -41,6 +42,21 @@ function walk(node: Node, seen: (n: Node, nearer: ReadonlySet<string>) => void, 
   if (FUNCTION.test(node.type) || SCOPE.test(node.type)) nearer = new Set([...nearer, ...declaredIn(node)]);
   seen(node, nearer);
   for (const child of childrenOf(node)) walk(child, seen, nearer);
+}
+
+/** What a list, a map or a set is asked for that changes it. */
+const CHANGES = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear"]);
+
+/** The functions in `node` that are not run as it is: all but those called there and then, or given to what is called. */
+function notRun(node: Node, by?: Node): Node[] {
+  if (FUNCTION.test(node.type) && !/^(Call|New)Expression$/.test(by?.type ?? "")) return [node];
+  return childrenOf(node).flatMap((child) => notRun(child, node));
+}
+
+/** The name a thing is reached by: `a` of `a.b` and of `a[0].c`; none of what a call gives, which is another thing. */
+function rootOf(node: unknown): string | null {
+  if (!isNode(node)) return null;
+  return node.type === "Identifier" ? (node.name as string) : rootOf(node.type === "MemberExpression" ? node.object : node.type === "ChainExpression" ? node.expression : null);
 }
 
 /** The names a pattern binds, or gives a value. */
@@ -80,13 +96,22 @@ export function readModule(code: string): Read | null {
       continue;
     }
     const declares = declared.type === "VariableDeclaration" ? (declared.declarations as Node[]).flatMap((d) => boundIn(d.id as Node)) : /^(Function|Class)Declaration$/.test(declared.type) ? [nameOf(declared.id as Node)] : [];
-    const says = new Set<string>(), sets = new Set<string>();
+    const says = new Set<string>(), sets = new Set<string>(), reads = new Set<string>(), changes = new Set<string>();
+    const later = notRun(declared);
     walk(declared, (n, nearer) => {
-      if (n.type === "Identifier" && !nearer.has(n.name as string)) says.add(n.name as string);
+      const now = !later.some((f) => f.start <= n.start && n.end <= f.end);
+      if (n.type === "Identifier" && !nearer.has(n.name as string)) {
+        says.add(n.name as string);
+        if (now) reads.add(n.name as string);
+      }
+      // (what a value is given in, or is changed by a call of its own)
+      const at = n.type === "AssignmentExpression" ? n.left : n.type === "UpdateExpression" || (n.type === "UnaryExpression" && n.operator === "delete") ? n.argument : n.type === "CallExpression" && CHANGES.has(((n.callee as Node).property as Node | undefined)?.name as string) ? n.callee : null;
+      const root = now ? rootOf(at) : null;
+      if (root !== null && !nearer.has(root)) changes.add(root);
       const to = n.type === "AssignmentExpression" ? n.left : n.type === "UpdateExpression" ? n.argument : /^For(In|Of)Statement$/.test(n.type) ? n.left : null;
       if (isNode(to)) for (const name of to.type === "VariableDeclaration" ? [] : boundIn(to)) if (!nearer.has(name)) sets.add(name);
     });
-    read.statements.push({ text: before.trim() + (before.trim() ? "\n" : "") + code.slice(declared.start, declared.end), declares, says, sets, acts: !declares.length });
+    read.statements.push({ text: before.trim() + (before.trim() ? "\n" : "") + code.slice(declared.start, declared.end), declares, says, sets, acts: !declares.length, reads, changes: declares.length ? changes : reads });
     if (declared !== node) for (const name of declares) read.exports.set(name, name);
   }
   return read;
@@ -99,6 +124,24 @@ const plain = (id: string) => id.replace(/\?.*$/, "");
 type Module = Read & { id: string; needed: Set<string>; first: Set<Statement>; to: Map<string, string> };
 
 export type Cuts = Map<string, Module>;
+
+/**
+ * What of a module cut would be done in another order that matters: of a statement of the rest and a later one that now goes before it, the
+ * names one reads as the module loads and the other may change then. By the names said there alone: what a function called reads or changes
+ * is not followed. The names every module has, and those of functions the module declares, are none.
+ */
+export function outOfOrder(m: Pick<Module, "statements" | "imports" | "first">): string[] {
+  const own = new Set([...m.imports.keys(), ...m.statements.flatMap((s) => (s.reads.size ? s.declares : []))]);
+  const found = new Set<string>();
+  m.statements.forEach((rest, k) => {
+    if (m.first.has(rest)) return;
+    for (const first of m.statements.slice(k + 1)) {
+      if (!m.first.has(first)) continue;
+      for (const name of own) if ((rest.reads.has(name) && first.changes.has(name)) || (rest.changes.has(name) && first.reads.has(name))) found.add(`${rest.declares.join(", ")} (by ${name})`);
+    }
+  });
+  return [...found];
+}
 
 /** `begins`, each taken whole, and all they call: every module read, and which of its statements they need. */
 export async function cutsFrom(begins: readonly string[], resolve: (source: string, importer: string) => Promise<string | null>, load: (id: string) => Promise<string | null>): Promise<Cuts> {
@@ -159,7 +202,15 @@ export async function cutsFrom(begins: readonly string[], resolve: (source: stri
     // (a name is given a new value only in the module that declares it: what does so goes with it)
     for (const by of m.statements) if (s.declares.some((name) => by.sets.has(name))) await take(m, by);
   };
-  for (const id of begins) await need((await module(id))!, "*");
+  for (const id of begins) {
+    const m = await module(id);
+    if (!m) throw new Error(`${id}, which a part of the picture begins at, is no module that can be cut`);
+    await need(m, "*");
+  }
+  for (const m of cuts.values()) {
+    const names = outOfOrder(m);
+    if (names.length) throw new Error(`${m.id}: cut in two, it would work out after what now comes before it, as the module loads: ${names.join("; ")}. Say it below what changes it, or in a function`);
+  }
   return cuts;
 }
 
@@ -255,7 +306,8 @@ export function sharedFirst(parts: readonly FirstPart[], { apart, both, page }: 
       }
     },
     buildEnd() {
-      const onPage = new Set([page]);
+      // (as the bundler writes a path, on Windows too)
+      const onPage = new Set([normalizePath(page)]);
       for (const id of onPage) for (const next of this.getModuleInfo(id)?.importedIds ?? []) onPage.add(next);
       for (const { name, there } of parts) if (there) for (const [id, part] of partOf) if (part === name && onPage.has(id)) partOf.set(id, there);
     },
