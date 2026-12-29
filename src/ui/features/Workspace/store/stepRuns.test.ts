@@ -188,7 +188,8 @@ import { restraintRowsIn, restraintsTable } from "../../../../lib/steps/restrain
 import { resultsFrom } from "../workflow/earlierRuns";
 import { canStop } from "../workflow/leaves";
 import { runViews } from "../workflow/runViews";
-import { countOf, countSaid, entryOfSet, setEntries, setMembers, setMolecules } from "../workflow/entries";
+import { countOf, entryOfSet, setEntries, setMembers, setMolecules } from "../workflow/entries";
+import { countSaid } from "../workflow/entriesMade";
 import { forgetStereo } from "../workflow/configurations";
 import { heldFile } from "../../../../test/keptFilesHeld";
 import { BONDS_CHANGED } from "../../../../lib/chem/bondsChanged";
