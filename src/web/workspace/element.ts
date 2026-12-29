@@ -627,7 +627,10 @@ function made(): CustomElementConstructor {
 
     /** The picture of what its page holds now, in place of the one shown. */
     #anew(): void {
-      void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
+      const picture = this.#editor!.picture(this.#zoom());
+      // (a change is told a frame after it was made: its picture may be there already, and does not fade into itself)
+      if (picture && picture.svg === this.#now?.svg && !this.#frame.querySelector(":scope > .waiting")) return;
+      void this.#put(...this.#written(picture), this.#turn.signal);
     }
 
     #written(shown: Shown | null): [Shown | null, Element | null] {
@@ -800,10 +803,7 @@ function made(): CustomElementConstructor {
       }
       const from = frame.getBoundingClientRect();
       const timing = { duration: DURATION.move * 1000, easing };
-      const same = !atOnce && !!shown && shown.svg === this.#now?.svg && !!frame.querySelector(":scope > svg:not(.waiting, .leaving)");
       this.#now = shown;
-      // (a change is told a frame after it was made: its picture may be there already, and does not fade into itself)
-      if (same) return picture?.remove();
       for (const old of [...frame.children]) {
         if (old === picture || (!atOnce && old.classList.contains("leaving"))) continue;
         if (atOnce) {
