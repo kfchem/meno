@@ -38,7 +38,7 @@ import { gridRead } from "../../../../lib/chem/tableWords";
 import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
-import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperNumber, PaperSize } from "../store/types";
+import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Model, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperNumber, PaperSize } from "../store/types";
 import type { PagePart, PartsGiven } from "../pageParts";
 import { COLUMN_LEAST, COLUMN_MOST, PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
@@ -278,7 +278,7 @@ export function keptOf<D extends Drawn>(part: D, given: PartsGiven): { drawn: D;
   const drawn = { ...part };
   for (const kind of out) delete drawn[kind];
   // (where a slide's steps come from is nothing a person copied; a workflow's parts are something only where there is one of them)
-  return { drawn, left: out.some((kind) => (kind === "flow" ? hasFlow(part) : kind !== "apart" && !!(part[kind] as readonly unknown[]).length)) };
+  return { drawn, left: out.some((kind) => (kind === "flow" ? hasFlow(part) : kind !== "apart" && !!(part[kind] as unknown as readonly unknown[]).length)) };
 }
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);

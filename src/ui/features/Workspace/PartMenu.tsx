@@ -132,6 +132,10 @@ type Item = Partial<OfPart> & { name: string; keys: string; run: () => void; not
 
 /** An item as the menu lists it, its part said. */
 type Entry = Item & OfPart;
+/** `items` as listed: each that says no part of its own of `part`. */
+const entriesOf = (part: OfPart["part"], items: readonly Item[]): Entry[] => ofPart(part, items);
+/** What a reaction written in 3D is of: made in 3D, and a file. */
+const WRITTEN_IN_3D: OfPart["part"] = ["molecules", "files"];
 
 /** The part of the page each menu is of, by what it is on: what its items are of that say no other. */
 const MENU_PART: Record<NonNullable<MenuTarget["kind"]> | "page", PagePart> = {
@@ -296,10 +300,10 @@ function mapShownItems(
       ? [m.standing === "ready" ? { name: "Renumber atoms", keys: "", run: m.onRenumber, ...(m.numbering ? { note: m.numbering } : {}) } : { name: "Renumber atoms (needs every atom mapped)", keys: "", run: () => {}, disabled: true }]
       : []),
     ...(m.standing === "ready"
-      ? [{ part: ["molecules", "files"], name: m.paired ? `Export reaction in 3D… (${m.paired} ${m.paired === 1 ? "pair" : "pairs"} of conformers)` : "Export reaction in 3D…", keys: "", run: m.onExport }]
+      ? [{ part: WRITTEN_IN_3D, name: m.paired ? `Export reaction in 3D… (${m.paired} ${m.paired === 1 ? "pair" : "pairs"} of conformers)` : "Export reaction in 3D…", keys: "", run: m.onExport }]
       : [
           { name: m.unpaired ?? "Not every atom mapped", keys: "", run: () => {}, disabled: true },
-          { part: ["molecules", "files"], name: "Export reaction in 3D… (needs every atom mapped)", keys: "", run: () => {}, disabled: true },
+          { part: WRITTEN_IN_3D, name: "Export reaction in 3D… (needs every atom mapped)", keys: "", run: () => {}, disabled: true },
         ]),
     // (the atoms it pairs that have no number in 3D; the sides' conformers, said: how many pairs there are, before any is made; those not
     //  numbered; then paired, as said)
@@ -1812,7 +1816,7 @@ export default function PartMenu({
   // (a thing's own items reach every selected thing of its kind - an atom's charge, a bond's kind, a shape's line, words' bold -
   //  and what is about the one thing stays its own; clean up, 3D, colour and Delete reach the whole selection: each said for what
   //  it reaches where the selection holds more - "Charge one up on 3 atoms", "Delete selection" - docs/EDITOR-2D.md, *Selecting*)
-  const ownRows: Entry[] = ofPart(MENU_PART[target.kind ?? "page"], rows).filter(offered).map((i): Entry => {
+  const ownRows: Entry[] = entriesOf(MENU_PART[target.kind ?? "page"], rows).filter(offered).map((i): Entry => {
     // (and an atom's or a bond's of a molecule in 3D: its own rows the molecule's, acting on it alone)
     if (!scope?.more || target.kind == null || target.parts3d) return i;
     // (several of one kind: the first line counts them, and each row keeps its plain name - Delete is just that)
@@ -1827,7 +1831,7 @@ export default function PartMenu({
   //  selection's rows - where the others have it - are not on its menu)
   // (and, several of what stands alone on the page chosen - words, arrows - a box round them, above the brackets: with a selection of
   //  several kinds, and whole structures, it is among the selection's rows)
-  const steps: Entry[] = ownRule && (alone || molecule) && onStep ? [...ownRows, ...ofPart("slides", [choiceItem(stepChoice(onStep, onMorph))]).filter(offered)] : ownRows;
+  const steps: Entry[] = ownRule && (alone || molecule) && onStep ? [...ownRows, ...entriesOf("slides", [choiceItem(stepChoice(onStep, onMorph))]).filter(offered)] : ownRows;
   const boxed = ownRule && alone && menuOf === "kind" && onBoxAround;
   const under = steps.findIndex((i) => i.name.startsWith("Brackets around"));
   const boxAt = under < 0 ? steps.length : under;
@@ -1840,7 +1844,7 @@ export default function PartMenu({
   const here = target.selection === "here" && (!ownRule || structures || pageSelection || alone);
   const listsSelection = here && (!ownRule || structures || pageSelection);
   const ownNames = new Set(own.map((i) => i.name));
-  const selIcons: Entry[] = ofPart("drawing", here
+  const selIcons: Entry[] = entriesOf("drawing", here
     ? [
         { name: "Cut", keys: keys ? shortcut("X") : "", run: clipboard.onCut, icon: MENU_ICONS.cut },
         { name: "Copy", keys: keys ? shortcut("C") : "", run: clipboard.onCopy, icon: MENU_ICONS.copy },
@@ -1858,9 +1862,9 @@ export default function PartMenu({
   ).filter((i) => offered(i) && !ownNames.has(i.name));
   const lies = !!lineUp || orderItems.length > 0;
   // (a rule over the first of `items` that is offered, where `when` says)
-  const led = (when: boolean, items: Item[]): Item[] => ofPart("drawing", items).filter(offered).map((i, k) => (k === 0 && when ? { ...i, divider: true } : i));
+  const led = (when: boolean, items: Item[]): Item[] => entriesOf("drawing", items).filter(offered).map((i, k) => (k === 0 && when ? { ...i, divider: true } : i));
   const selList: Entry[] = listsSelection
-    ? ofPart("drawing", [
+    ? entriesOf("drawing", [
         // (on empty space: the selection's own clean up with options first, under its Clean-up among the icons)
         ...(fromPage && !structures && drawing ? withOptions : []),
         ...(structures ? [] : partsItems),
@@ -1888,7 +1892,7 @@ export default function PartMenu({
           ...(onPdfsCompounds ? [{ part: "pdfs" as const, name: "Compounds as a set", keys: "", run: onPdfsCompounds }] : []),
           ...(onCombinePdfs ? [{ part: "pdfs" as const, name: "Combine into one PDF", keys: "", run: onCombinePdfs }] : []),
         ]),
-        ...(target.kind == null ? group([...ofPart("molecules", [...(onJoinConformers ? [joinItem(onJoinConformers)] : []), ...superposeItems(onSuperpose, superposition)])]) : []),
+        ...(target.kind == null ? group([...entriesOf("molecules", [...(onJoinConformers ? [joinItem(onJoinConformers)] : []), ...superposeItems(onSuperpose, superposition)])]) : []),
         ...led(true, [
           ...(onUseAsInput ? [{ part: "steps" as const, name: "Use as input", keys: "", run: onUseAsInput }] : []),
           ...(onSelectionAsTable ? [{ part: "steps" as const, name: "Open as a table", keys: "", run: onSelectionAsTable }] : []),
