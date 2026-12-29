@@ -59,7 +59,7 @@ is drawn, reset, disabled by their fieldset, filled in again as the page is gone
 to, and sent to the site.
 Then the files are served from another site, and a page's policy forbids
 workers: the SMILES is laid out all the same, to the byte.
-Last (`sharing.ts`), each worker of the app's page is started from its built file and
+Last (`pageFiles.ts`), each worker of the app's page is started from its built file and
 asked one question (`workers.ts`), those too that nothing in an element comes to by
 itself: its answer is Node's, or a structure known beforehand. And a structure and a
 molecule looked at and a drawing edited fetch the files their sizes are reckoned from

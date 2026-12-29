@@ -27,7 +27,7 @@ export type Built = { fileName: string; imports: readonly string[] };
 /** What every page asks for of the part that edits, looked at or edited: the page, what lays out and what shades a molecule in their workers, and what it fetches as it is mounted. */
 const THE_PAGE = ["editing/editor", "editing/layoutWorker", "editing/occlusionWorker", "editing/opentype", "editing/server.browser"];
 
-/** The parts a page asks for, by what is in it, and of a part built apart the files; each brings what it imports. A worker takes its files from the page's. */
+/** The parts a page asks for, by what is in it, and of a part built apart the files; each brings what it imports. A worker built with the page's files takes them from the page's. */
 export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a picture made beforehand": ["element"],
   "a molfile": ["element", "picture", "reader"],
@@ -36,7 +36,7 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker"],
   "a structure looked at": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a drawing edited": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
-  "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/later"],
+  "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/menoAlone"],
 };
 
 /** The files a page of `asked` parts fetches of `built`, each once. */

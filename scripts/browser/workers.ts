@@ -1,8 +1,7 @@
 /**
  * Every worker the element's page starts, with a real question for each and the answer it is to give: Node's own, by the function the worker
  * calls, or a structure known otherwise. Each is started in a browser from the built files and asked (element.ts), those too that nothing in
- * an element comes to by itself: a worker imports the page's own files there (vite.workers.ts), and one that needs what only a page has
- * fails as it starts. workers.test.ts holds the list to the workers the sources start.
+ * an element comes to by itself: one that needs what only a page has fails as it starts. workers.test.ts holds the list to the workers the sources start.
  */
 import { readFileSync } from "node:fs";
 import { menoAnswer } from "../../src/lib/calc/menoReads";

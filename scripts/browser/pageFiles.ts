@@ -1,6 +1,6 @@
 /**
- * What the app's page in an element fetches (vite.workers.ts): for a structure and a molecule looked at and a drawing edited, the files
- * its size is reckoned from (scripts/web/parts.ts) and no other, each once, the workers' among them; and every worker of the page started
+ * What the app's page in an element fetches (vite.web.config.ts): for a structure and a molecule looked at and a drawing edited, the files
+ * its size is reckoned from (scripts/web/parts.ts) and no other, each once, its workers among them; and every worker of the page started
  * from its built file, asked one question and right (workers.ts).
  */
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
@@ -28,7 +28,7 @@ const pageWith = (name: string, attributes: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
 <body><${name} id="el" ${attributes} style="display: block; width: 500px; height: 400px"></${name}><script type="module" src="/meno/meno-workspace.js"></script></body></html>`;
 
-/** That each page fetches what it is reckoned to, once: the page's own files, which its workers import too. */
+/** That each page fetches what it is reckoned to, once. */
 async function fetchedOnce(page: Page, out: string, name: string, built: readonly Built[], headers: Readonly<Record<string, string>>, held: Held): Promise<void> {
   for (const [what, attributes] of Object.entries(SHOWN)) {
     const folder = join(out, what.replaceAll(" ", "-"));
@@ -64,7 +64,7 @@ async function fetchedOnce(page: Page, out: string, name: string, built: readonl
   }
 }
 
-/** That every worker built starts and answers right: on the page at `url`, whose files they import. */
+/** That every worker built starts and answers right, on the site at `url`. */
 async function eachWorkerAsked(page: Page, out: string, url: string, built: readonly Built[], held: Held): Promise<void> {
   // (their questions are the app's own modules, some of which hold files as a build puts them in: loaded as a build loads them)
   const { WORKERS, askedInPage, answeredRight } = (await runnerImport<typeof import("./workers")>(join(ROOT, "scripts/browser/workers.ts"), { configFile: false, root: ROOT, logLevel: "error" })).module;
@@ -78,11 +78,11 @@ async function eachWorkerAsked(page: Page, out: string, url: string, built: read
     const asked = WORKERS[name]?.();
     if (!asked) continue;
     const { same, said } = answeredRight(await page.evaluate<string>(askedInPage(`${url}meno/${file}`, asked)), asked);
-    held(`${name}Worker, built of the page's files, answers right: ${said}`, same);
+    held(`${name}Worker, as built, answers right: ${said}`, same);
   }
 }
 
-export async function sharedFiles(page: Page, { out, url, name, built, headers, held }: { out: string; url: string; name: string; built: readonly Built[]; headers: Readonly<Record<string, string>>; held: Held }): Promise<void> {
+export async function pageFilesHeld(page: Page, { out, url, name, built, headers, held }: { out: string; url: string; name: string; built: readonly Built[]; headers: Readonly<Record<string, string>>; held: Held }): Promise<void> {
   await eachWorkerAsked(page, out, url, built, held);
   await fetchedOnce(page, out, name, built, headers, held);
 }
