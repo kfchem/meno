@@ -188,7 +188,7 @@ export async function putSeveral(
   get: () => EditorState,
   reads: readonly FileRead[],
   at: Pt,
-  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null>; unpointed?: boolean; workspaces?: (files: File[]) => void },
+  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null>; unpointed?: boolean; workspaces?: (files: File[]) => void | Promise<void> },
 ): Promise<boolean> {
   const failed: string[] = [];
   const of = <K extends FileRead["kind"]>(kind: K) => reads.filter((r): r is Extract<FileRead, { kind: K }> => r.kind === kind);
@@ -201,7 +201,7 @@ export async function putSeveral(
   const pictures = images.flatMap((h) => (h.picture ? [h.picture] : []));
   // workspace files: opened as Open opens them - each in a tab of its own (the maintainer, 2026-10-12)
   const workspaces = of("workspace");
-  if (workspaces.length) (to.workspaces ?? askToOpenFiles)(workspaces.map((r) => r.file));
+  if (workspaces.length) await (to.workspaces ?? askToOpenFiles)(workspaces.map((r) => r.file));
   for (const r of of("failed")) failed.push(failedSaid(r.name, r.error));
   const texts = of("text");
   const records = of("record");

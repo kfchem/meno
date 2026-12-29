@@ -437,16 +437,18 @@ export function useStructureEvents(
   };
 
   /** Workspaces' files opened as Open opens them; on a page with no tabs (`inPlace`) the first in place of all there is, one step to undo. */
-  const openWorkspaces = (files: File[]) => {
+  const openWorkspaces = async (files: File[]): Promise<void> => {
     if (!inPlace) return askToOpenFiles(files);
     const [file, ...others] = files;
-    void (async () => {
+    try {
       const said = await openSaved(store, workspaceIn(file.name, new Uint8Array(await file.arrayBuffer())) ?? "", false);
       store.getState().markOpenedOver(file.name);
       store.getState().requestFit();
       const notOpened = others.length ? `One workspace is open here at a time: ${others.map((f) => f.name).join(", ")} was not opened.` : null;
       if (said || notOpened) reportImportError("append", new Error([said, notOpened].filter(Boolean).join(" ")));
-    })().catch((e: unknown) => reportImportError("append", e));
+    } catch (e) {
+      reportImportError("append", e);
+    }
   };
 
   /** One file, as Open puts it: alone, it is said why it could not be read - and where a plugin added would read it, with those that would. */
@@ -476,7 +478,7 @@ export function useStructureEvents(
     // a workspace file: opened as Open opens it - in a tab of its own - not pasted in part (the maintainer, 2026-10-12)
     if (read.kind === "workspace") {
       setImportError(null);
-      openWorkspaces([read.file]);
+      await openWorkspaces([read.file]);
       return true;
     }
     // a text: held in the workspace, its sheet on the page where it was dropped - or clear of what lies there -, shown in its column

@@ -12,6 +12,7 @@ import css from "../../App.css?inline";
 import { DEFAULT_WORKSPACE_3D } from "../../lib/chem/workspaceStyle3d";
 import { styleOf } from "../../lib/chem/style";
 import { lastCopy } from "../../lib/clipboard";
+import { saverOf } from "../../lib/doc/savers";
 import { stepByKey } from "../../lib/doc/undoKey";
 import { takeSteps } from "../../lib/doc/takeSteps";
 import { clipboardIntent, COPY_KEY, isTextTarget, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
@@ -33,7 +34,7 @@ import { pressHeld } from "../../ui/features/Workspace/components/pressHeld";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
 import { PARTS, partsHere, type PagePart, type PageParts, type PageUse } from "../../ui/features/Workspace/pageParts";
 import { STILL_KEPT } from "../../ui/features/Workspace/utils/pageRenderer";
-import { hearOpenKey, keysOf as pageKeysOf } from "../../ui/features/Workspace/saveKey";
+import { askSave, hearOpenKey, keysOf as pageKeysOf } from "../../ui/features/Workspace/saveKey";
 import { drawnOf, exportedDrawn, structureFileText } from "../../ui/features/Workspace/fileActions";
 import { connectStoreToDocument, storeOf } from "../../ui/features/Workspace/store";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
@@ -49,6 +50,7 @@ import { turnedByItself } from "../../ui/features/Workspace/utils/turnedByItself
 import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { forgetFiles, giveFiles } from "../../ui/views/files";
+import { arrivedAt } from "../../ui/views/onItsWay";
 import { openable, workspaceIn } from "../../ui/views/openFile";
 import { pictureOf } from "./picture";
 
@@ -98,8 +100,11 @@ export type Editor = {
   cleanUp(): Promise<void>;
   /** What the Copy key copies there - of one looked at with nothing selected, the whole: whether the browser's clipboard has it. */
   copy(): Promise<boolean>;
-  /** Files put on it as the app opens them: a workspace in place of all there is, anything else beside it; each a step to undo. */
-  open(files: readonly File[]): Promise<void>;
+  /** Files put on it as the app opens them: a workspace in place of all there is, anything else beside it; each a step to undo. Whether any was. */
+  open(files: readonly File[]): Promise<boolean>;
+  /** What the open and the save key do: whether it was done. Asked for a file where it has no part for one, it says so. */
+  choose(): Promise<boolean>;
+  save(): Promise<boolean>;
   /** Its page brought in front, put to `use`: as it was left, where it is still seen so; else every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
   show(use: PageUse, frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
   /** Its page put at rest, its document, undo and selection kept: still seen as it was - for as long as it is not in front, where `stays` -, or till the picture given, null where there is nothing on it, is laid over it. */
@@ -292,11 +297,18 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       unconnect();
     }
   } else unconnect();
-  const open = async (files: readonly File[]) => giveFiles(tabId, await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+  const open = async (files: readonly File[]) => {
+    const given = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
+    const before = doc.getState();
+    giveFiles(tabId, given);
+    await arrivedAt(tabId);
+    return doc.getState() !== before;
+  };
   const choose = async () => {
+    if (!takesFiles) throw new Error('This element has not the part "files", which opens and saves them.');
     const files = platform().files!;
     const picked = await files.askOpen({ title: "Open", many: true, kinds: [{ name: "Files Meno opens", extensions: openable().map((ending) => ending.slice(1)) }] });
-    if (picked) await open(await Promise.all(picked.map(async ({ target, name }) => new File([(await files.read(target)) as BlobPart], name))));
+    return !!picked && open(await Promise.all(picked.map(async ({ target, name }) => new File([(await files.read(target)) as BlobPart], name))));
   };
   const takesFiles = partsHere(parts).has("files");
   /** The open key, heard while the page is edited. */
@@ -380,6 +392,11 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     cleanUp: async () => void (kept() || (await cleanUp(store))),
     copy,
     open,
+    choose,
+    save: async () => {
+      const save = saverOf(tabId);
+      return !!save && askSave(pageKeysOf(host), { save, saveAs: save }, "save");
+    },
     show(to, frame, shown, zoom) {
       use = to;
       openKeyOff();

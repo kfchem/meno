@@ -207,6 +207,40 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   await page.evaluate(`document.getElementById("dropped").redo()`);
   const again = await save("dropped");
   held(`saved again it is written to the same file, which is asked for once (${await page.evaluate<number>("window.asks")})`, (await page.evaluate<boolean>("window.asks === 1")) && again.by === "picker" && told(again.holds) === told(dropped.holds));
+
+  // ---- by buttons of the site's own, which a visitor with no keyboard has
+  await put({ own: { smiles: "CC", edit: "on" }, looking: { smiles: "CN" }, drawn: { smiles: "CO", edit: "on", parts: "drawing" } });
+  await mouse("mouseMoved", { x: 2, y: 2 });
+  const refused = (code: string) => page.evaluate<string>(`document.getElementById(${code}.then((did) => "did: " + did, (e) => e.message)`);
+  held(`one only looked at opens nothing for the site's script, saying so, and saves nothing, as by the key (${await refused('"looking").open()')})`, /only looked at/.test(await refused('"looking").open()')) && (await refused('"looking").save()')) === "did: false" && (await page.evaluate<boolean>("window.wrote.length === 0")));
+  await until("a press to be long ago", () => page.evaluate<boolean>("!navigator.userActivation.isActive"));
+  held(`asked for with no press, or without the part, it is refused in a sentence and nothing hangs (${await refused('"own").open()')} | ${await refused('"drawn").open()')})`, /presses/.test(await refused('"own").open()')) && /"files"/.test(await refused('"drawn").open()')));
+  await page.evaluate(`(() => {
+    for (const what of ["open", "save"]) {
+      const b = Object.assign(document.createElement("button"), { id: "own-" + what, textContent: what, onclick: () => { window.did = null; void document.getElementById("own")[what]().then((did) => (window.did = did)); } });
+      document.getElementById("more").append(b);
+    }
+  })()`);
+  const button = async (what: "open" | "save") => press(await page.evaluate<{ x: number; y: number }>(`(({ x, y }) => ({ x: x + 6, y: y + 6 }))(document.getElementById("own-${what}").getBoundingClientRect())`));
+  const did = async (what: boolean) => came(() => page.evaluate<boolean>(`window.did === ${what}`), 15_000);
+  /** What the browser's chooser was asked through, once more than before. */
+  const asked = async () => {
+    const before = choosers.length;
+    await button("open");
+    await until("the browser's chooser, by the site's button", async () => choosers.length > before);
+    return choosers.at(-1)!.backendNodeId;
+  };
+  const { object } = await page.send<{ object: { objectId: string } }>("DOM.resolveNode", { backendNodeId: await asked() });
+  await page.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: 'function () { this.dispatchEvent(new Event("cancel")); }' });
+  held("the site's button brings the same chooser; called off, nothing was opened", (await did(false)) && (await page.evaluate<boolean>(`document.getElementById("own").get("smiles").then((s) => s === "CC")`)));
+  await page.send("DOM.setFileInputFiles", { files: [join(dir, "whole.meno")], backendNodeId: await asked() });
+  await stands("own");
+  held("a file chosen, it is told once it is on the page", await did(true));
+  await button("save");
+  held("and its other button saves it, told once it is written", await did(true));
+  const [bySite] = await written();
+  const kept = read(Buffer.from(bySite.bytes, "base64"));
+  held(`whole, as the key does (${bySite.name}, ${bySite.by}; differs: ${differs(given, kept)})`, told({ ...kept, nextId: 0 }) === told({ ...given, nextId: 0 }));
   held("nothing is kept in the browser's storage", await page.evaluate<boolean>("localStorage.length === 0 && sessionStorage.length === 0"));
   await page.send("Page.setInterceptFileChooserDialog", { enabled: false });
 }

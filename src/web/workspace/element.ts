@@ -42,6 +42,14 @@ export interface WorkspaceElement extends HTMLElement {
    * there. Whether the browser's clipboard has it: a browser may let a page write there only from a person's press. Never refused.
    */
   copy(): Promise<boolean>;
+  /**
+   * What the open and the save key do, for a button of the page's own: the browser's chooser, and what is chosen put on the page; what is on
+   * it saved as a workspace's file, where it was saved last or where the browser asks. Whether it was done: false where it was called off.
+   * To be called from a person's press, without which a browser asks for no file. Of one only looked at, or without the part `files`,
+   * nothing is saved, as by the key, and `open` is refused, saying why.
+   */
+  open(): Promise<boolean>;
+  save(): Promise<boolean>;
   /** Whether no structure is shown. */
   readonly empty: boolean;
   /** Settled once what was given last is shown, its typeface in place, or its fault is said. Never refused. */
@@ -69,6 +77,7 @@ const UNNAMED = "Chemical structure";
 
 const PART_NOT_HAD = "A part of Meno could not be loaded, so the structure is not shown.";
 const PAGE_NOT_HAD = "The page to look at the structure on could not be loaded. The structure stays a picture.";
+const ONLY_LOOKED_AT = 'This element is only looked at, and opens no file: that takes edit="on".';
 const EDITING_NOT_HAD = "Editing could not be loaded. The structure can still be looked at and copied.";
 
 const easing = `cubic-bezier(${EASE.join()})`;
@@ -415,6 +424,18 @@ function made(): CustomElementConstructor {
         console.warn("The structure is not copied.", e);
         return false;
       }
+    }
+
+    async open(): Promise<boolean> {
+      if (this.#use() !== "edited") throw new Error(ONLY_LOOKED_AT);
+      await this.#reach();
+      return drawing === this && this.#editor!.choose();
+    }
+
+    async save(): Promise<boolean> {
+      if (this.#use() !== "edited") return false;
+      await this.#reach();
+      return drawing === this && this.#editor!.save();
     }
 
     focus(options?: FocusOptions): void {

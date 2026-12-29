@@ -53,8 +53,10 @@ export function files(): FilesPart {
         return give({ name: suggestedName });
       }
     },
-    askOpen: ({ many, kinds }) =>
-      new Promise((done) => {
+    askOpen: async ({ many, kinds }) => {
+      // (its chooser would not come, and nothing would say so)
+      if (navigator.userActivation?.isActive === false) throw new Error("A browser asks for a file only when a person presses something: call this from a button's click.");
+      return new Promise((done) => {
         const input = document.createElement("input");
         input.type = "file";
         input.multiple = many;
@@ -62,7 +64,8 @@ export function files(): FilesPart {
         input.addEventListener("change", () => done(input.files?.length ? [...input.files].map((file) => give({ name: file.name, file })) : null));
         input.addEventListener("cancel", () => done(null));
         input.click();
-      }),
+      });
+    },
     async write(to, bytes, { appended } = {}) {
       const { name, handle } = of(to);
       if (appended?.length) throw new Error("The files of its calculations cannot be written from here.");

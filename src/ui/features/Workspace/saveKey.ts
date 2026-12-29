@@ -54,6 +54,14 @@ export function hearOpenKey(page: Page, open: () => void): () => void {
   return () => page.removeEventListener("keydown", onKeyDown, true);
 }
 
+/** What the save keys do, whoever asks for it on `page`: whether it was saved. */
+export async function askSave(page: Pick<Page, "activeElement">, files: Files, as: "save" | "saveAs"): Promise<boolean> {
+  // (a question waits for its answer - a box over the window, or a save's own about its size: another save would only ask it again)
+  if (questionAsked() || files.sizeAsked) return false;
+  if (!keepTyped(page.activeElement)) return false;
+  return (await (as === "save" ? files.save() : files.saveAs())) === true;
+}
+
 /** The save keys heard on `page`, the document; what is given back stops it. */
 export function hearSaveKey(page: Page, files: () => Files): () => void {
   const onKeyDown = (e: KeyboardEvent) => {
@@ -64,10 +72,7 @@ export function hearSaveKey(page: Page, files: () => Files): () => void {
     // (never the webview's own, nor saved again and again as the keys are held)
     e.preventDefault();
     if (e.repeat) return;
-    // (a question waits for its answer - a box over the window, or a save's own about its size: another save would only ask it again)
-    if (questionAsked() || files().sizeAsked) return;
-    if (!keepTyped(page.activeElement)) return;
-    void (intent === "save" ? files().save() : files().saveAs());
+    void askSave(page, files(), intent);
   };
   page.addEventListener("keydown", onKeyDown, true);
   return () => page.removeEventListener("keydown", onKeyDown, true);

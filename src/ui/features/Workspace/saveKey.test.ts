@@ -3,7 +3,7 @@ import { PointerPage, pageEvent, type Part } from "../../../test/pointerPage";
 import { keptBy } from "../../controls/keptOnLeaving";
 import { askKeys } from "../../layouts/asking";
 import type { Host } from "../../../lib/page/host";
-import { hearOpenKey, hearSaveKey, keysOf } from "./saveKey";
+import { askSave, hearOpenKey, hearSaveKey, keysOf } from "./saveKey";
 
 /**
  * Ctrl/Cmd+S from wherever the keys are (docs/FILE-IO.md, *The save
@@ -169,4 +169,12 @@ it("in an element the save and open keys are heard on the element itself, which 
   expect([press("s"), press("o"), did]).toEqual([true, true, ["save", "open"]]);
   for (const f of stop) f();
   expect([press("s"), press("o"), did.length]).toEqual([false, false, 2]);
+});
+
+it("asked for by a page's own button, a save is the key's: whether it was saved, and nothing while a save asks about its size", async () => {
+  const asked: string[] = [];
+  const files = { save: async () => (asked.push("save"), true), saveAs: async () => (asked.push("save as"), false) };
+  const none = { activeElement: null };
+  expect([await askSave(none, files, "save"), await askSave(none, files, "saveAs"), await askSave(none, { ...files, sizeAsked: {} }, "save")]).toEqual([true, false, false]);
+  expect(asked).toEqual(["save", "save as"]);
 });

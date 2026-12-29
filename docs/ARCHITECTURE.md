@@ -470,7 +470,17 @@ With the part `files` - there too where nothing is written in `parts` - an eleme
 opens, saves and exports as the app does, by the browser's own means
 (`lib/platform/page/files.ts`). The keys are the app's, heard only by the element that has
 the keys (`Workspace/saveKey.ts` `keysOf`); its *Open*, *Save* and *Save as* have no button
-there, as those stand in the app's title bar, which is not the page's.
+there, as those stand in the app's title bar, which is not the page's. For a button of the
+site's own - a phone has no keys - `open()` and `save()` do what the two keys do
+(`hearOpenKey`'s chooser, `askSave`), and each is a promise of whether it was done:
+
+```html
+<button onclick="document.querySelector('meno-workspace').open()">Open</button>
+```
+
+To be called from a person's press, as a browser asks for a file only then. Of an element
+only looked at, `save()` writes nothing, as the key there, and `open()` is refused in a
+sentence; so is it without the part `files`.
 
 - **A workspace's file** (`.meno`) given by `src`, or its JSON by `value`, stands on the
   page whole: drawings, molecules, words, texts, tables, pictures, slides. It is told by
