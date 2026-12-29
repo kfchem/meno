@@ -351,6 +351,32 @@ which `scripts/licenses/notices.test.mjs` checks, in `npm test`:
   or updated;
 - it fails if a package recorded has no notice in the file.
 
+**The element for any page** (`npm run build-web`, docs/ARCHITECTURE.md, *A
+structure shown in any page*) has notices of its own, as its files are
+served without the app. The same command writes them, in the same form,
+from a build of the element read in the same way:
+`src/web/THIRD-PARTY-NOTICES.txt`, kept beside the element's sources since
+what is in `src-tauri/resources/licenses/` is carried by the app. It gives
+the npm packages of the part that shows a structure and of the part that
+edits one, its workers' included, each part apart; there is no Rust in it.
+Its head names the notices kept in files of their own that go with these
+files, each only where they hold what it is for: IBM Plex's where its
+typefaces are among them, Arimo's and ACCeL's where the source files that
+hold their work are (`OTHER_NOTICES` in the script). A typeface with no
+notice kept for it stops the script. `scripts/licenses/bundledElement.json`
+is its record.
+
+The build puts all of them into `dist-web/` with Meno's own `LICENSE`, so
+that whoever serves the files serves their licences too, and opens every
+script with one line that points there, `/*! Licences:
+THIRD-PARTY-NOTICES.txt */`, written after the scripts are made smaller.
+Run `npm run notices` when what the element holds changes: a package more
+or less in either part, or one of its versions.
+`scripts/licenses/elementNotices.test.mjs` builds the element and fails
+where a file of it holds a package the notices do not name, or they name
+one no file holds, by part; where a notice is not among the built files;
+and where a script does not open with the line.
+
 What it cannot see: a crate already in `Cargo.lock` that a change of
 features or of systems brings into the program or takes out of it, with
 the lock unchanged (Cargo's graph is not worked out in the test, as the

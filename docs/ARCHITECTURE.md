@@ -338,7 +338,8 @@ browser refuses, the copy then kept for a paste on this page alone.
 
 `npm run build-web` (`vite.web.config.ts`) builds it into `dist-web/`, apart from
 the app's build: ES modules, with the typefaces beside them, each found from where
-the module is. It comes in parts, each fetched when something given needs it:
+the module is, and the licences of all it holds (docs/RELEASING.md, *Third-party
+notices*). It comes in parts, each fetched when something given needs it:
 
 - the element (`element.ts`, `faces.ts`): attributes, what is shown, faults in a
   sentence. No chemistry and no drawing.
@@ -530,7 +531,8 @@ src/
                           its keys*); typesInto.ts: whether a key is typed into something
   web/                    what shows Meno's drawings in a page, calling Meno's modules alone (*Meno in a browser page*):
                           workspace/renderStructure.ts, a structure given as text, as the app's SVG;
-                          workspace/meno-workspace.ts, the element that shows one in any page; sizes.json, its parts' ceilings
+                          workspace/meno-workspace.ts, the element that shows one in any page; sizes.json, its parts' ceilings;
+                          THIRD-PARTY-NOTICES.txt, the notices of the packages its files hold (npm run notices)
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
