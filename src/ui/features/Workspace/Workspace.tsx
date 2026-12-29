@@ -74,7 +74,8 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { useSaveKey } from "./saveKey";
 import { lookedAt } from "./store/lookedAt";
-import { PagePartsGiven, PageUseGiven, partsHere, usePageUse, usePartsGiven, type PageParts, type PageUse } from "./pageParts";
+import NoPaper from "./components/NoPaper";
+import { PageGroundGiven, PagePartsGiven, PageUseGiven, partsHere, useNoPaper, usePageUse, usePartsGiven, type PageGround, type PageParts, type PageUse } from "./pageParts";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
@@ -464,6 +465,7 @@ function WorkspaceContent({
   /** Whether it fades into view: made again after it failed (CanvasBoundary). */
   fadeIn?: boolean;
 }) {
+  const noPaper = useNoPaper();
   const host = useHost();
   const given = usePartsGiven();
   // (on a page looked at a drop is the site's: what was given stays)
@@ -4225,7 +4227,7 @@ function WorkspaceContent({
         gl={gl}
         onCreated={onCreated}
       >
-        <color attach="background" args={["#ffffff"]} />
+        {noPaper ? <NoPaper /> : <color attach="background" args={["#ffffff"]} />}
         {/* Before every part with a step of its own in a frame: one that fails there fails alone */}
         <FramesAlone />
         {/* What WebGL draws on the page takes the pointer before anything else on the canvas, as the page's HTML did (pageGl/PageHits) */}
@@ -4518,6 +4520,7 @@ export default function Workspace({
   nameTab,
   parts = "all",
   use = "edited",
+  ground = "white",
   wholeDrawn,
   seenBeside,
   inPlace,
@@ -4547,6 +4550,8 @@ export default function Workspace({
   seenBeside?: boolean;
   /** Whether a workspace's file opened on it takes the place of all there is, one step to undo: a page with no tabs (web/workspace/editor). */
   inPlace?: boolean;
+  /** What the page lies on: its paper, or nothing (pageParts `PageGround`). */
+  ground?: PageGround;
 }) {
   const ownTab = document != null;
   const given = useMemo(() => partsHere(parts), [parts]);
@@ -4564,6 +4569,7 @@ export default function Workspace({
   }, [talking]);
   return (
     <PagePartsGiven.Provider value={given}>
+    <PageGroundGiven.Provider value={ground}>
     <PageUseGiven.Provider value={use}>
     <EditorProvider tabId={tabId} document={document}>
       <div className="w-full h-full flex">
@@ -4638,6 +4644,7 @@ export default function Workspace({
       </div>
     </EditorProvider>
     </PageUseGiven.Provider>
+    </PageGroundGiven.Provider>
     </PagePartsGiven.Provider>
   );
 }

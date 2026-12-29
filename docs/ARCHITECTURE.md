@@ -314,6 +314,23 @@ for a long list made by a program, or a site that must stay light.
 In a box larger than its drawing, looked at or edited, the drawing stands in the
 middle, no larger than its own size but with `zoom="fit"`.
 
+`ground` is what it lies on: "white", the default, or "transparent", the site's own
+ground, for its pictures and its page alike, looked at or edited. Nothing else changes
+with it, no colour of the drawing, an atom or a selection: another look is a style's. A
+picture is then written with no paper, as Copy writes one (`shownSvg`), and
+`renderStructure` takes `ground` too. The page is cleared to nothing (`NoPaper`), in a
+context made to be seen through, which the element alone asks for
+(`pagesSeenThrough`; the app's stays opaque). What on the page goes over from its white
+to a colour, so as to be even where its parts overlap, has its white cut out
+(`cutOut`); the shade of what is selected, where it lies over other things, is laid
+under what is drawn and only where there is room (`pageGl/levels`). Sheets, handles, a
+value's pill and the white round a molecule's R and S are things, and stay white, as
+in the app's own transparent picture; what fades with depth fades toward white, as
+there. While the picture and the page fade into each other the two are added up, so
+that no pixel leaves the drawing. Changed while it is shown, the white is eased in or
+off and the drawing, its undo and its selection stay. `npm run browser-ground` holds
+it to this over a dark, a middling and a patterned ground.
+
 To a screen reader it is a picture called by its formula, or by the author's
 `label`; of several structures, each one's formula, as the app names structures
 in a sentence (`Workspace/chem/formulasWritten.ts`: "C2H6O and H2O"). It takes the

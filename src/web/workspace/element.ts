@@ -12,7 +12,7 @@ import type { DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
 import type { PageUse } from "../../ui/features/Workspace/pageParts";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import type * as Edits from "./editor";
-import type { Pictured } from "./picture";
+import type { Ground, Pictured } from "./picture";
 
 /** What the element is called in a page. A working name, held here alone. */
 export const WORKSPACE_ELEMENT = "meno-workspace";
@@ -62,10 +62,13 @@ export interface WorkspaceElement extends HTMLElement {
 }
 
 /** What is shown; of a picture made beforehand, nothing but the picture. */
-type Shown = { svg: string; drawn?: Drawn; named?: string };
+type Shown = { svg: string; on?: (ground: Ground) => string; drawn?: Drawn; named?: string };
 
 /** The attributes that change what is drawn. */
 const DRAWN_BY = ["smiles", "src", "zoom", "drawing-style", "parts"];
+
+/** The words given as a ground that are none, each said once. */
+const noGrounds = new Set<string>();
 
 const NO_PICTURE = "What is shown here is no drawing alone, and has no picture of one to be given.";
 
@@ -89,9 +92,10 @@ const ROOM = { width: 240, height: 180 };
 const LOOK = `
 :host { --meno-attention: ${COLORS.attention}; --meno-highlight: ${COLORS.highlight}; --meno-paper: ${COLORS.background}; --meno-ink: ${COLORS.ink};
   display: inline-block; position: relative; box-sizing: border-box; max-width: 100%; vertical-align: middle; line-height: normal;
-  outline: 1px solid transparent; outline-offset: 1px; transition: outline-color ${DURATION.base}s ${easing}; }
+  outline: 1px solid transparent; outline-offset: 1px; transition: outline-color ${DURATION.base}s ${easing}, background-color ${DURATION.move}s ${easing}; }
 :host(:focus), :host(:focus-within) { outline-color: var(--meno-highlight); }
 :host([hidden]) { display: none; }
+.both { width: 100%; height: 100%; min-width: inherit; min-height: inherit; border-radius: inherit; }
 .frame, .given { position: relative; width: 100%; height: 100%; display: grid; grid: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .frame > svg, ::slotted(svg), ::slotted(img) { display: block; max-width: 100%; max-height: 100%; }
 :host([edit="on"]) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
@@ -99,6 +103,11 @@ const LOOK = `
 .room { border-radius: inherit; min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
 .page { position: absolute; inset: 0; outline: none; opacity: 0; visibility: hidden; transition: opacity ${DURATION.move}s ${easing}, visibility ${DURATION.move}s; }
 .page.shown { opacity: 1; visibility: visible; transition: opacity ${DURATION.move}s ${easing}; }
+:host([ground="transparent"][edit="on"]), :host([ground="transparent"]) .room { background: none; }
+:host([ground="transparent"]) .both { isolation: isolate; }
+:host([ground="transparent"]) .frame { transition: opacity ${DURATION.move}s ${easing}; }
+:host([ground="transparent"]) .frame:has(+ .page.shown) { opacity: 0; }
+:host([ground="transparent"]) .page { mix-blend-mode: plus-lighter; }
 .frame > svg:not([width]) { width: 100%; height: 100%; }
 .frame > .waiting, .frame > .leaving { position: absolute; inset: 0; margin: auto; }
 .frame > .waiting { visibility: hidden; }
@@ -210,7 +219,7 @@ function inTurn(shows: () => Promise<void>): void {
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
   return class extends HTMLElement implements WorkspaceElement {
-    static observedAttributes = [...DRAWN_BY, "label", "edit", "name", "form-value"];
+    static observedAttributes = [...DRAWN_BY, "label", "edit", "name", "form-value", "ground"];
     static formAssociated = true;
 
     #frame = document.createElement("div");
@@ -258,7 +267,11 @@ function made(): CustomElementConstructor {
       this.#mark.append("!", this.#tip);
       this.#page.className = "page";
       this.#inside.role = "img";
-      root.append(this.#frame, this.#page, this.#mark);
+      // (the picture and the page over it, each fading as the other comes: on no ground the two add up to the drawing all the while, by themselves, whatever the site lays behind)
+      const both = document.createElement("div");
+      both.className = "both";
+      both.append(this.#frame, this.#page);
+      root.append(both, this.#mark);
       // (the focus may be on it with the site's keys still the site's: a press or Enter gives them to the page, and a finger that only scrolls by brings nothing)
       this.addEventListener("pointerenter", (e) => void (e.pointerType === "touch" || this.#reach()));
       this.addEventListener("focusin", () => void this.#reach());
@@ -311,6 +324,7 @@ function made(): CustomElementConstructor {
       if (name === "label") return this.#named();
       if (name === "edit") return this.#switched();
       if (name === "name" || name === "form-value") return void (this.#beganWith && this.#settled.then(() => this.#field()));
+      if (name === "ground") return void (this.#beganWith && this.#settled.then(() => this.#grounded()));
       if (name === "smiles" || name === "src") this.#set = null;
       if (this.#beganWith) this.#ask();
     }
@@ -487,6 +501,34 @@ function made(): CustomElementConstructor {
       if (this.#beganWith) this.dispatchEvent(new CustomEvent("editchange", { detail: { edit: this.edit }, bubbles: true, composed: true }));
     }
 
+    /** What it lies on, as the attribute says; a word that is neither is said, once. */
+    #ground(): Ground {
+      const ground = this.getAttribute("ground") || "white";
+      if (ground === "white" || ground === "transparent") return ground;
+      if (!noGrounds.has(ground)) console.warn(`meno-workspace: there is no ground "${ground}", and it is white. There are: white, transparent.`);
+      noGrounds.add(ground);
+      return "white";
+    }
+
+    /** `ground` changed: the page told, and the picture's paper laid under it or taken away, all that is drawn as it was. */
+    #grounded(): void {
+      const ground = this.#ground();
+      this.#editor?.ground(ground);
+      const svg = this.#now?.on?.(ground);
+      if (!svg || svg === this.#now!.svg) return;
+      this.#now!.svg = svg;
+      const shown = this.#frame.querySelector(":scope > svg:not(.leaving)");
+      const timing = { duration: DURATION.move * 1000, easing };
+      if (ground === "white") {
+        const paper = this.#pictureIn(svg).firstElementChild!;
+        shown?.prepend(paper);
+        paper.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+      } else {
+        const paper = shown?.firstElementChild;
+        paper?.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: "forwards" }).finished.then(() => paper.remove(), () => paper.remove());
+      }
+    }
+
     #zoom(): number {
       const zoom = this.getAttribute("zoom");
       return zoom === null || zoom === "fit" ? 1 : Number(zoom);
@@ -534,7 +576,7 @@ function made(): CustomElementConstructor {
       try {
         const { editorIn } = await fetched();
         const given = this.#file ? { file: this.#file } : this.#now && { drawn: this.#now.drawn ?? (await this.#drawnBeside()) };
-        const editor = await editorIn(this.#page, given, this.getAttribute("drawing-style") ?? "meno", this.getAttribute("parts"), (structures) => {
+        const editor = await editorIn(this.#page, given, this.getAttribute("drawing-style") ?? "meno", this.getAttribute("parts"), this.#ground(), (structures) => {
           // (changed by the site while its picture is shown: the picture anew)
           if (drawing !== this && !this.#page.classList.contains("shown")) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
           this.#edited();
@@ -678,6 +720,7 @@ function made(): CustomElementConstructor {
           style: this.getAttribute("drawing-style") ?? undefined,
           zoom: zoom === null || zoom === "fit" ? 1 : Number(zoom),
           name: given.name,
+          ground: this.#ground(),
           signal,
         });
         if (signal.aborted) return;
