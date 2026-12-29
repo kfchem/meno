@@ -114,7 +114,7 @@ export function openGiven(store: { getState: () => EditorState }, drawn: Drawn):
   const middle = { x: 0, y: 0 };
   if (!isBlankDocument(st.writing())) return putOpened(store, drawn, middle, true);
   const placed = drawnInStyle(centredAt(drawn, middle), st.docStyle);
-  st.openModel(placed, schemeOf(placed));
+  st.openModel(placed, { ...schemeOf(placed), pictures: (placed.pictures ?? []).map(({ id: _id, ...p }) => p) });
   store.getState().keepFit();
 }
 
