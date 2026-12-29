@@ -12,7 +12,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { cleanUp } from "./cleanUp";
 import { identityInputOf } from "./identityOf";
-import { asksFirst, blocksOf, openIn } from "./make3d";
+import { asksFirst, blocksOf, openIn } from "./blocks3d";
 import { blocksRead } from "./menoIsomers";
 import { isomersToMake } from "./openStereo";
 import { wedgesStating } from "./drawing";

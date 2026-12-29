@@ -4,7 +4,7 @@
  * *Fuse a chair*; and what a menu on some rings offers on just those (`onRingsOffered`). Pure: the drawing and what was right-clicked in,
  * what is offered out; the window runs what is chosen.
  */
-import { fragmentOf } from "../chem/cleanUp";
+import { fragmentOf } from "../chem/pieces";
 import type { Model } from "../store/types";
 import { chairsIn } from "./chair";
 import { type Flip } from "./flip";

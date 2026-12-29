@@ -3,7 +3,8 @@ import type { ChemClient, Conformers } from "../../../../lib/roles/client";
 import { MOST_CONFORMERS } from "../../../../lib/chem/conformersSought";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { blocksOf, conformersGrowing } from "./make3d";
+import { conformersGrowing } from "./make3d";
+import { blocksOf } from "./blocks3d";
 
 // Two parts alike as drawn - two butan-2-ols, no wedge - whose stereoisomers the page makes: R,R and R,S. Each part is searched as its own
 // configuration says: the second in R,S is the mirror of the first, and the first's conformers copied for it would be the wrong hand.

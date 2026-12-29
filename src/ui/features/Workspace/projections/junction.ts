@@ -5,9 +5,10 @@
  * the page and the step to 3D read it, only that one centre turned, or nothing is moved and Meno says so. Pure: the model in, the places out.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { fragmentOf, partOf } from "../chem/cleanUp";
+import { fragmentOf } from "../chem/pieces";
+import { partOf } from "../chem/structuresIn";
 import { identityInputOf } from "../chem/identityOf";
-import { blockOf } from "../chem/make3d";
+import { blockOf } from "../chem/blocks3d";
 import { blocksRead } from "../chem/menoIsomers";
 import { marksOnly } from "../configuration/kept";
 import type { Atom, Bond, Model } from "../store/types";

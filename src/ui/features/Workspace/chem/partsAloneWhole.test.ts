@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Conformers } from "../../../../lib/roles/client";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { blocksOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 import { partsAlone, wholeOf } from "./partsAlone";
 
 // The whole put together of two different parts, each searched: its energies the parts' summed, its field and method the searched parts', its labels and SMILES the parts' each on its own places.

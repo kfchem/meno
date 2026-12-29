@@ -13,7 +13,8 @@ import type { Atom, Model } from "../store/types";
 import { namedArriving, namedDrawn } from "../utils/quickAddSmiles";
 import { structureFromSmiles } from "./fromSmiles";
 import { liesOnItself } from "./namedWhereCrossed";
-import { cleanUp, partFormula } from "./cleanUp";
+import { cleanUp } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
 import { labelsDrawnOut } from "./identityOf";
 import { resolve } from "./resolve";
 

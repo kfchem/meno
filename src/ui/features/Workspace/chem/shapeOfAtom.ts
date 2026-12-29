@@ -1,7 +1,8 @@
 import { identityText } from "../../../../lib/chem/identity";
 import { mirrored, octahedronOf, type Polyhedral } from "../../../../lib/chem/perception/polyhedral";
 import type { Model } from "../store/types";
-import { fragmentsHolding, partOf } from "./cleanUp";
+import { fragmentsHolding } from "./pieces";
+import { partOf } from "./structuresIn";
 import { identityInputOf } from "./identityOf";
 import { shapeSaid } from "./shapesOfDrawing";
 

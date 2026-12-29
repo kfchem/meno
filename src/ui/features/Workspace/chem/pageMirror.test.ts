@@ -3,7 +3,8 @@ import { readMolfile } from "../../../../lib/chem/ctfile";
 import { v3000 } from "../../../../lib/chem/testdata/v3000";
 import { ChemRefusal, type ChemClient } from "../../../../lib/roles/client";
 import type { Model } from "../store/types";
-import { blocksOf, conformersGrowing, conformersOf, type Block } from "./make3d";
+import { conformersGrowing, conformersOf } from "./make3d";
+import { blocksOf, type Block } from "./blocks3d";
 import { drawnGroupsOf } from "../../../../lib/chem/stereoOpen";
 import { hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, reflectedConformers } from "./pageMirror";
 

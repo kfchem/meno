@@ -15,9 +15,11 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { ARRANGEMENT_SAID } from "../utils/arrangement";
 import { namedArriving, namedDrawn } from "../utils/quickAddSmiles";
-import { cleanUp, CleanUpRefused, complexPlaced } from "./cleanUp";
+import { cleanUp, complexPlaced } from "./cleanUp";
+import { CleanUpRefused } from "./cleanUpSaid";
 import { smilesToCopy } from "./drawnSmiles";
-import { opensDrawn, structureFromSmiles, type StereoOpen } from "./fromSmiles";
+import { opensDrawn, structureFromSmiles } from "./fromSmiles";
+import type { StereoOpen } from "./openSaid";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
 
 // (Meno's own engine draws them: no plugin is asked)

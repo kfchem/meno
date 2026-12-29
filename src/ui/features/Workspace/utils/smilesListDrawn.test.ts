@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
-import { OPEN_NOT_TOLD, OPEN_NOT_TOLD_SAID, type Arrived, type OpenTold } from "../chem/fromSmiles";
+import { OPEN_NOT_TOLD, OPEN_NOT_TOLD_SAID, type Arrived, type OpenTold } from "../chem/openSaid";
 import { smilesListIn } from "./smilesList";
 import { opensOfAll, smilesListDrawn } from "./smilesListDrawn";
 

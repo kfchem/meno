@@ -17,7 +17,8 @@ import { compoundBeforeSmiles, isLetterLine, isPeptideLine, wholeByName } from "
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
-import { opensDrawn, smilesArriving, type Arrived } from "./fromSmiles";
+import { opensDrawn, smilesArriving } from "./fromSmiles";
+import type { Arrived } from "./openSaid";
 
 /**
  * The structure on the clipboard, if there is one, from the first of:

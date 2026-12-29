@@ -7,13 +7,14 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
-import { cleanUp, CleanUpSuperseded, partSelected, PART_NOT_ALONE } from "./cleanUp";
-import { sameStereo, stereoOf } from "./engineLayout";
+import { cleanUp, CleanUpSuperseded, PART_NOT_ALONE, PART_IN_PERSPECTIVE } from "./cleanUp";
+import { partSelected } from "./partSelected";
+import { stereoOf } from "./stereoOf";
+import { sameStereo } from "./sameStereo";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import benchmark from "../../../../../scripts/layout/molecules.json";
 import { chair } from "../../../../lib/layout/testdata/projections";
 import { identityOfDrawn } from "./identityOf";
-import { PART_IN_PERSPECTIVE } from "./cleanUp";
 
 const k = NOMINAL_BOND_LENGTH;
 const atom = (id: number, x: number, y: number, el = "C") => ({ id, x, y, r: 0.9, el });

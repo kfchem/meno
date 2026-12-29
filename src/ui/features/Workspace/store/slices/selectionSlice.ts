@@ -1,7 +1,7 @@
 import { hiddenInStacks, stacksKeptWhole } from "../../utils/stacks";
 import { EditorState, type Sel, type SelFlow } from "../types";
 import { StoreApi } from "zustand";
-import { fragmentOf } from "../../chem/cleanUp";
+import { fragmentOf } from "../../chem/pieces";
 import { atomsTaken, pathBetween } from "../../utils/selection";
 import { inSight, selectable } from "../../conversation/selected";
 import { smartSelection, type HeldThing } from "../../utils/smartSelect";

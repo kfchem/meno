@@ -10,7 +10,7 @@ import { framesHash, pointsFor, wireToward, shapeMoved, FrameBudget, wireKey, Wi
 import { addStep, connect } from "./model";
 import { askedFrame, clearOf, placeCard } from "./place";
 import { setsOnPage } from "./onPage";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { placeResults, type RunResults, type RunWith } from "./run";
 

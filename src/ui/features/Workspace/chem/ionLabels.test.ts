@@ -18,7 +18,7 @@ import { forFlatReaders } from "./drawing";
 import { drawnSmiles } from "./drawnSmiles";
 import { structureFromSmiles } from "./fromSmiles";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
-import { blockOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 import { formulaOfDrawn, formulaWritten } from "./nameLookup";
 
 /** `label` typed on the end atom of ethane - its bond on the left of its letters, or on their right -, as the page keeps it. */

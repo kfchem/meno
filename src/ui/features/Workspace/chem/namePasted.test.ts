@@ -8,7 +8,7 @@ import { namedArriving } from "../utils/quickAddSmiles";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { saveTemplate } from "../utils/templates";
 import { structureOnClipboard } from "./fromClipboard";
-import { withoutStereoOpen, type Arrived } from "./fromSmiles";
+import { withoutStereoOpen, type Arrived } from "./openSaid";
 import { identityOfStructure } from "./identityOf";
 
 // (no plugin at hand: a name is Meno's own to read and draw)

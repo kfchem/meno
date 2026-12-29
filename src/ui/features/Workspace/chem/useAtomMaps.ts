@@ -12,7 +12,8 @@ import { linkOf, signatureOf } from "../utils/drawnLink";
 import { stereoAsked } from "./asked3d";
 import { keptMap, mapMadeSaid, noMapSaid, partialSaid, reactionOf, sideOfMolecule, type Side3D } from "./atomMap";
 import { stepStands } from "./cycleMaps";
-import { bareAtomsOf, blocksOf, conformersOnPage, moleculeOf } from "./make3d";
+import { conformersOnPage, moleculeOf } from "./make3d";
+import { bareAtomsOf, blocksOf } from "./blocks3d";
 import { mapAtoms, MappingStopped } from "./mapAtoms";
 
 type Store = { getState: () => EditorState };

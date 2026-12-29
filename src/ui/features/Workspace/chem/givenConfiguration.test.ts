@@ -8,7 +8,7 @@ import { cipMarksOf } from "./cipMarks";
 import { laidOut, notShownOf, openAsCame } from "./cleanUp";
 import { identityOfDrawn } from "./identityOf";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { asCameSaid } from "./fromSmiles";
+import { asCameSaid } from "./openSaid";
 import { cisTransOfGiven } from "./givenConfiguration";
 import { centreFrom, configurationOf, plainPicture, polygon } from "./testdata/givenPictures";
 import { measured } from "../../../../testing/timeouts";

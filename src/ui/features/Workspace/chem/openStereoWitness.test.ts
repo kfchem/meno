@@ -12,7 +12,7 @@ vi.mock("../../../../lib/chem/identity", async (original) => {
   return { ...real, identity: (g: IdentityInput) => (written++, real.identity(g)) };
 });
 const { openStereo } = await import("./openStereo");
-const { blockOf } = await import("./make3d");
+const { blockOf } = await import("./blocks3d");
 const { drawnFromSmiles } = await import("./testdata/identityCases");
 
 it("finds the ten open centres of dodecane-2,3,4,5,6,7,8,9,10,11-decol with no identity written, not the 1024 of the whole count", async () => {

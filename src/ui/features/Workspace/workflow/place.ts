@@ -12,7 +12,7 @@ import { ASKED_GAP, ASKED_W, askedHigh, checkCardAt, CHECK_HIGH, FOOT, proposedH
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { conversationRooms, cycleRooms } from "../utils/conversationRooms";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";

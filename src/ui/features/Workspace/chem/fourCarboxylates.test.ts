@@ -13,8 +13,10 @@ import type { Atom, Bond } from "../../../../lib/chem/layout2d";
 import { layoutOptionsFor, STYLE_PRESETS, type DrawingStyle } from "../../../../lib/chem/style";
 import { labelsLandingIn } from "../../../../lib/layout/labelsRead";
 import { namedArriving } from "../utils/quickAddSmiles";
-import { cleanUp, partFormula } from "./cleanUp";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { cleanUp } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { labelsDrawnOut } from "./identityOf";
 
 vi.mock("../../../../lib/roles/worker", () => ({

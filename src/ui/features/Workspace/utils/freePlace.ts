@@ -5,10 +5,10 @@ import { conversationRooms, cycleRooms, holds, nearestWithin, outOfRooms, touchi
 import { cardRect } from "../pageGl/conversationFrame";
 import { wordsAsLaid } from "./arrowWords";
 export { labelBoxes, labelledPart, conversationRooms, outOfRooms };
-import type { Drawn, EditorState, Model } from "../store/types";
+import type { Drawn, EditorState, Model, Molecule3D } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
-import { CARD_W } from "../workflow/look";
+import { CARD_W, PX } from "../workflow/look";
 import { cardHighOf } from "../workflow/kinds";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { ImportedScheme } from "../document";
@@ -26,11 +26,9 @@ import { firstTurn } from "./firstTurn";
 import { cornersOf } from "./corners";
 import { chipsRoom, seenFrame as seenBox, type ChipsAround } from "../workflow/selectionSet";
 import { drawnIn } from "./chipsPlace";
-import { PX } from "../workflow/look";
-import type { Molecule3D } from "../store/types";
 import { schemeRead } from "./fileDrawn";
 import type { ProcessedFileResult } from "./io";
-import { boxOf, takenOnPage } from "../chem/make3d";
+import { boxOf, takenOnPage } from "../chem/blocks3d";
 
 type Pt = { x: number; y: number };
 

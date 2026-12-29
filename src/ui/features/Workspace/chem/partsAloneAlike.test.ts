@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { blocksOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 import { partsAlone } from "./partsAlone";
 
 // Parts whose configuration is not read from their wedges (a wedge at an amine's N, which keeps none) are alike to no other; and a block with a multi-centre bond is searched whole.

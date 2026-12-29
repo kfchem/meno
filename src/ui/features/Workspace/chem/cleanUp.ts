@@ -5,7 +5,6 @@
  * as one undo step.
  */
 import { contractGraph, hiddenIn, labelTrials, namedContractions, type ContractGraph, type Contraction } from "../../../../lib/chem/contract";
-import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { chemistry, valencesAt } from "../../../../lib/chem/molecule";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
@@ -15,7 +14,7 @@ import type { WorkspaceDocument } from "../document";
 import { emptyWorkspaceDocument } from "../emptyDocument";
 import { expandAbbreviation, writtenAsLabels, type LabelDrawnOut, type WrittenAsLabel } from "./labelsWritten";
 import { relayout, type Relayout } from "./relayout";
-import type { Atom, EditorState, Model, Sel } from "../store/types";
+import type { Atom, EditorState, Model } from "../store/types";
 import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
@@ -25,10 +24,11 @@ import { laidApart, unitsApart } from "./complexesApart";
 import { alike, fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
 import { complexKeptOf, keptIdentity, lettersTakeMore, unpacked, type KeptComplex } from "./complexesKept";
 import { matchesOf, type Matched } from "./keptMatched";
-import { clearingAtMetals, fourForms, inputLaid, layoutJob, movedBy, nextFree, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { clearingAtMetals, fourForms, inputLaid, layoutJob, movedBy, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { stereoOf } from "./stereoOf";
+import { nextFree, fragmentsHolding, fragmentsOf, piecesOf, structuresApart } from "./pieces";
 import { givenKept } from "./givenKept";
-import { eachOn, fragmentsHolding, fragmentsOf, neighboursIn, piecesOf, structuresApart } from "./pieces";
-import { heldTogether, partOf } from "./structuresIn";
+import { partOf } from "./structuresIn";
 import { atLabelOfSeveral } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { bridgedRingAtoms, NOT_DRAWN_FLAT, withRingsAsAsked } from "./perspectiveAsked";
@@ -40,9 +40,8 @@ import { atOnce, stepsInTurns, type Steps } from "../utils/inTurns";
 import { WAY_LEAST } from "../utils/layoutOnWay";
 import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
 import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
-import type { Wedge } from "../../../../lib/layout/stereo";
+import type { Wedge, Cumulated } from "../../../../lib/layout/stereo";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { HELD_NAME } from "../../../../lib/layout/names";
 import { facesGiven, facesHeld, facesShown } from "./facesDrawn";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
@@ -50,7 +49,6 @@ import { cisTransOfGiven, givenAtoms, tetraOfGiven, type Given } from "./givenCo
 import { movingCN } from "../../../../lib/chem/perception/stereo/movingCN";
 import type { ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
-import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { writtenAlong } from "../../../../lib/chem/arrowSides";
 import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
@@ -74,7 +72,8 @@ import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, ratioAsked, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { groupsRound, skeletonOf } from "./skeletonKept";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutMoved, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
-import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
+import { drawnAlike, stepsHolding } from "./alikeAcross";
+import { mappedSteps } from "./mappedSteps";
 import { reactionOf } from "./atomMap";
 import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
 import { ionsBeside, setsTogether } from "./ionsBeside";
@@ -82,24 +81,10 @@ import { clearOfEachOther, type Stood } from "./keptClear";
 import { guestsIn, guestsKept } from "./guestsKept";
 import { CleanUpStopped, CleanUpSuperseded, laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
 import { ALIKE_NOT_SHAPED, cameNoNearer, DoesNotFold, laidToShape, NOT_SHAPED, shapeLostBy } from "./toShape";
+import { partSelected } from "./partSelected";
+import { labelJudged, piecesAsked } from "./piecesAsked";
+import { type CleanUpAsked, CleanUpRefused, NotAllAsAsked, PLACED } from "./cleanUpSaid";
 
-export { partFormula } from "./formulasWritten";
-export { fragmentOf, fragmentsHolding, fragmentsOf } from "./pieces";
-export { partOf, structuresIn } from "./structuresIn";
-
-/**
- * The pieces a Clean-up of `around` takes - those holding it, or every one on the page - each as it is (`partOf`): each with a bond,
- * and, `lone`, each label alone that Clean-up judges (`loneLabel`). A structure of several parts is laid out piece by piece.
- */
-export function piecesAsked(model: Model, around: number | Iterable<number> | null, lone: boolean): Model[] {
-  const bonded = new Set(model.bonds.flatMap((b) => [b.a, b.b, ...(b.endpoints ?? [])]));
-  const ids =
-    around == null
-      ? [...fragmentsOf(model, false), ...(lone ? model.atoms.filter((a) => !bonded.has(a.id)).map((a) => new Set([a.id])) : [])]
-      : fragmentsHolding(model, typeof around === "number" ? [around] : around, false);
-  const each = eachOn(model, ids);
-  return ids.map((p, i) => heldTogether(model, p, each[i])).filter((part) => part.bonds.length > 0 || (lone && loneLabel(part)));
-}
 
 /**
  * The atoms of `part` Clean-up leaves drawn out, whatever groups they are
@@ -248,16 +233,6 @@ function saysMore(a: Model["atoms"][number], key: string): boolean {
   return true;
 }
 
-/**
- * What a Clean-up is asked, beside which structures: of a selection, each structure only partly selected is cleaned by that part
- * (`part`: the selection's atoms and bonds, a bond counting by its two ends).
- */
-export type CleanUpAsked = {
-  part?: { atoms: Iterable<number>; bonds: Iterable<number> };
-  /** Stopped by the chemist before it is done: it ends there and then, nothing of it applied (`CleanUpStopped`), what was asked of the engine for it let go of. */
-  stop?: AbortSignal;
-};
-
 /** Said where the bond named to lie level or upright is of no structure cleaned up. */
 export const BOND_NOT_CLEANED = "The bond named to lie level or upright is not in what was cleaned up, so nothing was moved.";
 
@@ -266,95 +241,6 @@ export const PART_NOT_ALONE = "This part cannot be cleaned up alone: ";
 
 /** Said where the part selected is only a ring system drawn in perspective, which Clean-up keeps as drawn. */
 export const PART_IN_PERSPECTIVE = "This part is drawn in perspective and stays as it is";
-
-/**
- * Whether `structure` (ids) is taken whole with its atoms `left` out: none, or only H's drawn at its stereocentres, which the layout
- * counts with their centres and draws where a wedge needs them (engineLayout `layoutJob`).
- */
-function wholeWithout(model: Model, structure: ReadonlySet<number>, left: readonly number[]): boolean {
-  if (!left.length) return true;
-  const out = new Set(left);
-  if (!model.atoms.every((a) => !out.has(a.id) || readAs(a) === "H")) return false;
-  const centres = new Set([...layoutJob(partOf(model, new Set(structure)), undefined, false, true).folded.values()].flat());
-  return left.every((id) => centres.has(id));
-}
-
-/**
- * The atoms of `structure` (ids) the selection makes a part of (docs/LAYOUT-2D.md, *A part between fixed neighbours*): its selected
- * atoms and the two ends of each selected bond, widened to whole ring systems - or null where the structure is cleaned whole: where
- * one atom or one bond of it is selected (a bond alone, or with its two ends, is one), none, or where the part widened takes in all of it -
- * all but the H's drawn at its stereocentres (`wholeWithout`). The rings are the core's (lib/chem/perception/facts), of the structure's own bonds.
- */
-export function partSelected(model: Model, structure: ReadonlySet<number>, atoms: Iterable<number>, bonds: Iterable<number>): number[] | null {
-  const own = model.bonds.filter((b) => structure.has(b.a) && structure.has(b.b));
-  const byId = new Map(own.map((b) => [b.id, b]));
-  const chosenBonds = [...new Set(bonds)].flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
-  const ends = new Set(chosenBonds.flatMap((b) => [b.a, b.b]));
-  const lone = [...new Set(atoms)].filter((id) => structure.has(id) && !ends.has(id));
-  if (chosenBonds.length + lone.length < 2) return null;
-  const ids = [...structure];
-  const index = new Map(ids.map((id, i) => [id, i]));
-  const el = new Map(model.atoms.map((a) => [a.id, readAs(a)]));
-  const graph = { atoms: ids.map((id) => ({ el: el.get(id) ?? "C" })), bonds: own.filter(ofTheStructure).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order })) };
-  const facts = factsOf(graph);
-  const part = new Set([...ends, ...lone].map((id) => index.get(id)!));
-  for (let grew = true; grew; ) {
-    grew = false;
-    graph.bonds.forEach((b, k) => {
-      if (part.has(b.a) === part.has(b.b) || !facts.inRing[k]) return;
-      const system = facts.ringSystems.find((sys) => sys.atoms.includes(b.a))!;
-      for (const a of system.atoms) part.add(a);
-      grew = true;
-    });
-  }
-  if (wholeWithout(model, structure, ids.filter((_, i) => !part.has(i)))) return null;
-  return [...part].map((i) => ids[i]).sort((p, q) => p - q);
-}
-
-/**
- * What Clean-up, having made `before` into `after`, adds to the selection `sel`, of the structures selected whole (`wholeWithout`): each
- * atom new to the drawing - an H drawn to carry a wedge, an atom of a label drawn out, a haptic bond's star - that is joined, itself or
- * through other new ones, to their selected atoms alone, and each new bond between two of them. So what was selected whole is so still,
- * and what is done next is done to all of it. Where a part of a structure is selected, those atoms are what was picked, and they stay
- * the ones selected, whatever is drawn on them: the next key is for them alone.
- *
- * Of a structure whose bonds are not all selected - its atoms picked one by one, no bond with them - the new atoms alone, no new bond:
- * a bond's right-click menu acts on every bond selected, and a wedge chosen there for one new C-H would be drawn on all of them.
- */
-export function selectionAdded(before: Model, sel: Pick<Sel, "atoms" | "bonds">, after: Model): Sel {
-  const was = new Set(before.atoms.map((a) => a.id));
-  const fresh = after.atoms.filter((a) => !was.has(a.id)).map((a) => a.id);
-  const [atoms, bonds] = [new Set<number>(), new Set<number>()];
-  if (!sel.atoms.size) return { atoms, bonds };
-  // (the atoms of the structures selected whole; and of those, the atoms of the ones whose bonds are selected with them - one atom by
-  //  itself has none, and is so where no bond between two selected atoms is left out anywhere)
-  const [growing, bonded] = [new Set<number>(), new Set<number>()];
-  const left = before.bonds.filter((b) => sel.atoms.has(b.a) && sel.atoms.has(b.b) && !sel.bonds.has(b.id));
-  for (const ids of fragmentsHolding(before, sel.atoms, false)) {
-    if (!wholeWithout(before, ids, [...ids].filter((id) => !sel.atoms.has(id)))) continue;
-    const withBonds = !(ids.size > 1 ? left.some((b) => ids.has(b.a)) : left.length);
-    for (const id of ids) {
-      if (!sel.atoms.has(id)) continue;
-      growing.add(id);
-      if (withBonds) bonded.add(id);
-    }
-  }
-  const next = neighboursIn(after, false);
-  const done = new Set<number>();
-  for (const id of fresh) {
-    if (done.has(id)) continue;
-    // (the new atoms joined to one another, and the atoms that were there they are joined to)
-    const [group, on] = [new Set([id]), new Set<number>()];
-    for (const u of group) for (const v of next.get(u) ?? []) (was.has(v) ? on : group).add(v);
-    for (const u of group) done.add(u);
-    if (!on.size || ![...on].every((v) => growing.has(v))) continue;
-    for (const u of group) atoms.add(u);
-    if ([...on].every((v) => bonded.has(v))) for (const u of group) bonded.add(u);
-  }
-  const had = new Set(before.bonds.map((b) => b.id));
-  for (const b of after.bonds) if (!had.has(b.id) && bonded.has(b.a) && bonded.has(b.b)) bonds.add(b.id);
-  return { atoms, bonds };
-}
 
 /**
  * `piece` with the part `chosen` (ids) drawn afresh between the rest's atoms (lib/layout/around `layoutAround`, in the worker) and
@@ -536,25 +422,6 @@ export type Cleaned = { labels: WrittenAsLabel[]; drawnOut: LabelDrawnOut[]; par
  * took (`from`), its group's atoms, the label's own among them (`ids`), and its bonds as they were (`bonds`).
  */
 type LabelOut = { atom: Model["atoms"][number]; from: number; ids: ReadonlySet<number>; bonds: Model["bonds"] };
-
-/**
- * Whether an atom is a label a Clean-up judges (docs/EDITOR-2D.md, *Clean up with options*): a group or formula's label - an
- * abbreviation, or a group held under an element's symbol - with nothing on the atom its group would not say again: no charge, isotope,
- * map, R group, or configuration of its own. Judged where Meno draws it out (`labelsOut`); a label it cannot - R, X, words it has no
- * group for - stays as it is.
- */
-export function labelJudged(a: Model["atoms"][number]): boolean {
-  if (a.el === "*" || (!a.abbrev && isElementSymbol(a.el)) || a.stereoCentre) return false;
-  return Object.keys(chemistry(a)).every((k) => k === "abbrev");
-}
-
-/** Whether a piece is a label alone that Clean-up judges: one atom, a label (`labelJudged`) that stands for atoms bonded together. */
-export function loneLabel(part: Model): boolean {
-  if (part.atoms.length !== 1 || part.bonds.length) return false;
-  const a = part.atoms[0];
-  if (!labelJudged(a)) return false;
-  return !!(a.abbrev ?? labelRead(a, standingBeside(part)(a.id)))?.bonds.length;
-}
 
 /** A structure whose layout was made and could not be taken - its stereochemistry not kept, an atom put on another, asked flat and not to be drawn so: why (`said`: a sentence of its own, said as it is), and the structure as it was laid out (`part`, its labels written). */
 export class LayoutRefused extends Error {
@@ -1635,12 +1502,6 @@ function openMarked(model: Model, from: From): { model: Model; straight: Set<num
   };
 }
 
-/** What *Draw flat* asks of Clean-up: *Chairs* *Flat*, the rest as the key draws. */
-export const DRAWN_FLAT: CleanUpOptions = Object.freeze({ ...CLEAN_UP_DEFAULTS, chairs: "flat" });
-
-/** What every placement asks of the one door (`laidOut`, a ring by its size): *Labels* *Drawn out*, the rest as the key draws. */
-export const PLACED: CleanUpOptions = Object.freeze({ ...CLEAN_UP_DEFAULTS, labels: "drawnOut" });
-
 /** What `part` is to be laid out from where it is a drawing kept as it came, as it came (chem/givenKept): what it was given, as nobody's drawing. */
 function keptAsGiven(part: Model): Pick<From, "given" | "asNew"> {
   const given = givenKept(part);
@@ -1932,57 +1793,6 @@ export function hydrogensReferredTo(relations: readonly Relation[], model: Model
       for (const id of on) if (hydrogen.has(id)) out.add(id);
     }
   return out;
-}
-
-/**
- * What was laid out all the same, but not all as asked: structures *Alike across the arrow* could not draw alike (chem/alikeAcross
- * `drawnAlike`), and groups and labels left as they were for what is tied to them (./tiedTo `staySaid`). In its own words, about those
- * atoms (`atoms`, as they are on the page now).
- */
-export class NotAllAsAsked extends Error {
-  constructor(
-    said: string,
-    readonly atoms: readonly number[],
-  ) {
-    super(said);
-    this.name = "NotAllAsAsked";
-  }
-}
-
-/**
- * The words a Clean-up that ended in `e` says, or null where it says nothing. One whose every structure
- * changed while it was worked on - an undo, a redo, any edit of the chemist's own - ends quietly, as *Stop* does: nothing of it is
- * applied, and that is not a failure. Anything else is one.
- */
-export function failureSaid(e: unknown): string | null {
-  if (e instanceof CleanUpSuperseded || e instanceof CleanUpStopped) return null;
-  return `Clean-up failed: ${e instanceof Error ? e.message : String(e)}`;
-}
-
-/**
- * What Clean-up left as drawn, each structure by its formula and why: the
- * rest of what it was asked about laid out all the same (`of`, how many in
- * all). Its message says so whole.
- */
-export class CleanUpRefused extends Error {
-  /** What it left as drawn, each by its formula, and why. */
-  readonly refused: readonly { formula: string; why: string }[];
-  /** The atoms of what it left as drawn, as they are on the page: what its words are about. */
-  readonly atoms: readonly number[];
-  constructor(
-    refused: readonly { formula: string; why: string; part?: Model; said?: true }[],
-    readonly of: number,
-    also?: string,
-  ) {
-    // (of one among others laid out, not "nothing was moved": that one was left as it is; a part's words, said as they are; and what
-    //  else there is to say of the rest - what was not drawn alike - after it)
-    const each = refused.map((r) => `${r.formula}: ${r.said ? r.why : r.why.replace(/, so nothing was moved\.?$/, ", so it was left as it is")}`).join("; ");
-    const own = of === 1 ? (refused[0].said ? `${refused[0].why}.` : `Clean-up left ${refused[0].formula} as drawn: ${refused[0].why}.`) : `Clean-up left ${refused.length} of ${of} structures as drawn - ${each}.`;
-    super(also ? `${own} ${also}` : own);
-    this.name = "CleanUpRefused";
-    this.atoms = refused.flatMap((r) => r.part?.atoms.map((a) => a.id) ?? []);
-    this.refused = refused.map(({ formula, why }) => ({ formula, why }));
-  }
 }
 
 /** Whether `given`'s atom indices are the job's: none of the drawing's atoms folded into another's. (The stars the engine is given for rings bound atom by atom come after them.) */

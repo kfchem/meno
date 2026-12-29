@@ -21,7 +21,7 @@ import { structureInputOf } from "../chem/identityOf";
 import { unitsSaid } from "../chem/repeatUnits";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { facesText, holdsMetal } from "../chem/facesDrawn";
 import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/numbering";

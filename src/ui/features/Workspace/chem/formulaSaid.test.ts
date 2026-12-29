@@ -6,7 +6,8 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { tiedAfter, tiedTo } from "../utils/tiedSaying";
-import { formulaOf, formulaSaid, onlyAdded } from "./make3d";
+import { formulaOf } from "./make3d";
+import { formulaSaid, onlyAdded } from "./formulaSaid";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,

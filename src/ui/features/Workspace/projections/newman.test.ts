@@ -4,7 +4,7 @@ import type { Atom, Bond, Model } from "../store/types";
 import { identityOfDrawn } from "../chem/identityOf";
 import { editorModelOf } from "../utils/io";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
-import { blocksOf } from "../chem/make3d";
+import { blocksOf } from "../chem/blocks3d";
 import { readingOf } from "../configuration/changes";
 import { keptFrom, withKept } from "../configuration/kept";
 import { identityText } from "../../../../lib/chem/identity";

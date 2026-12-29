@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PRESETS } from "../../../../lib/chem/style";
 import type { Model } from "../store/types";
 import { namedArriving } from "../utils/quickAddSmiles";
-import { partFormula } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
 import { labelsDrawnOut } from "./identityOf";
 
 const typed = (label: string): Promise<Model> => namedArriving(label, STYLE_PRESETS[0].style);

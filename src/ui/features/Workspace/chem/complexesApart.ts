@@ -11,7 +11,8 @@ import { isMetal } from "../../../../lib/layout/perceive";
 import type { Model } from "../store/types";
 import { movedBy, onNumbers } from "../utils/renumbered";
 import { readAs } from "./drawing";
-import { labelsDrawn, nextFree } from "./engineLayout";
+import { labelsDrawn } from "./engineLayout";
+import { nextFree } from "./pieces";
 
 /** How far the ink of one piece ends before the next one's begins, in bonds: as the engine sets a mixture's pieces out (lib/layout/engine). */
 const BETWEEN = 1.5;

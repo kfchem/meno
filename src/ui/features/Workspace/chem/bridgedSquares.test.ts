@@ -9,7 +9,8 @@ import { styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 import { drawnSmiles } from "./drawnSmiles";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 
 vi.mock("../../../../lib/roles/worker", () => ({ chemAtHand: async () => false, chemWorker: async () => { throw new Error("no worker"); } }));

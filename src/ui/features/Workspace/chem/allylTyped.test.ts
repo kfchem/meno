@@ -10,7 +10,8 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { namedArriving } from "../utils/quickAddSmiles";
-import { cleanUp, partFormula } from "./cleanUp";
+import { cleanUp } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
 import { labelsDrawnOut } from "./identityOf";
 import { resolve } from "./resolve";
 

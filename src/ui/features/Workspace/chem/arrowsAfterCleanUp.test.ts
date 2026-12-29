@@ -25,9 +25,11 @@ import type { Bond, Model } from "../store/types";
 import { linkShapes } from "../utils/links";
 import { pushShapes } from "../utils/pushes";
 import { ringsOf } from "../utils/rings";
-import { cleanUp, CleanUpRefused, NotAllAsAsked } from "./cleanUp";
-import { nextFree } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { cleanUp } from "./cleanUp";
+import { CleanUpRefused, NotAllAsAsked } from "./cleanUpSaid";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemWorker: async () => ({

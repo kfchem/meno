@@ -13,9 +13,11 @@ import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, type CleanUpField } from "../../../..
 import { styleOf } from "../../../../lib/chem/style";
 import { measured } from "../../../../testing/timeouts";
 import { askedOf, type Picks } from "../cleanUpChoices";
-import { cleanUp, NotAllAsAsked } from "../chem/cleanUp";
+import { cleanUp } from "../chem/cleanUp";
+import { NotAllAsAsked } from "../chem/cleanUpSaid";
 import { newmanDrawing } from "../projections/newman";
-import { structureFromSmiles, withoutStereoOpen } from "../chem/fromSmiles";
+import { structureFromSmiles } from "../chem/fromSmiles";
+import { withoutStereoOpen } from "../chem/openSaid";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Arrow, Bond, Model } from "../store/types";

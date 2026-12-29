@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MENO } from "../../../../lib/chem/style";
 import { laidOut } from "./cleanUp";
-import { stereoAgainst, stereoOf, type StereoShown } from "./engineLayout";
+import { stereoAgainst, type StereoShown } from "./engineLayout";
+import { stereoOf } from "./stereoOf";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { centreFrom, plainPicture } from "./testdata/givenPictures";
 

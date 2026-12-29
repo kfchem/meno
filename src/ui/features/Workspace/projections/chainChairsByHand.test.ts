@@ -4,7 +4,7 @@ import { factsOf } from "../../../../lib/chem/perception/facts";
 import { GROUP_TURN, LINK_ANGLE } from "../../../../lib/layout/chairTurns";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { measured } from "../../../../testing/timeouts";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import { identityOfDrawn } from "../chem/identityOf";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";

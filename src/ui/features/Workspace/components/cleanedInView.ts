@@ -1,9 +1,8 @@
 import type * as THREE from "three";
 import type { StoreApi } from "zustand";
 import type { EditorState, Model } from "../store/types";
-import { fragmentsHolding } from "../chem/cleanUp";
-import { boxOf } from "../chem/make3d";
-import { eachOn } from "../chem/pieces";
+import { fragmentsHolding, eachOn } from "../chem/pieces";
+import { boxOf } from "../chem/blocks3d";
 import { documentOf, type EditorStore } from "../store";
 import { drawsAhead } from "../utils/drawnAhead";
 import { atOnce, type Steps } from "../utils/inTurns";

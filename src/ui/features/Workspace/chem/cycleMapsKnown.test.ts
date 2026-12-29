@@ -23,7 +23,7 @@ import { partTaken } from "../utils/partTaken";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { metalAloneSaid } from "./atomMap";
 import { stepMapAt } from "./cycleMaps";
-import type { Block } from "./make3d";
+import type { Block } from "./blocks3d";
 import { drawnAt } from "./testdata/reactionStep";
 import { useAtomMaps } from "./useAtomMaps";
 

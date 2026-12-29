@@ -12,7 +12,8 @@ import { holdSteps, takeSteps } from "../../../lib/doc/takeSteps";
 import { decidingWaited } from "../../../lib/chem/isomers";
 import type { IdentityInput } from "../../../lib/chem/identity";
 import { jobsWaiting } from "../../../lib/work/keptWorker";
-import { OPEN_NOT_TOLD_SAID, smilesArriving, withoutStereoOpen } from "./chem/fromSmiles";
+import { smilesArriving } from "./chem/fromSmiles";
+import { OPEN_NOT_TOLD_SAID, withoutStereoOpen } from "./chem/openSaid";
 import { putDownFound } from "./utils/quickAddSmiles";
 import { measured } from "../../../testing/timeouts";
 
