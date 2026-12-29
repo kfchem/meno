@@ -63,6 +63,10 @@ describe("the document (lib/calc/reading)", () => {
     measured(3_000),
   );
 
+  it("is asked through a registry that loads no chemistry and no layout, nor does the set-up of the tests, which fills it in before a test stands in for any of them", () => {
+    for (const file of ["lib/calc/reading.ts", "test/pluginsInPlace.ts"]) expect(reached(file, (module) => /^lib\/(chem|layout)\//.test(module), true).apart).toEqual([]);
+  });
+
   it("is told from what the app fills in, which loads them all", () => {
     const ends = reached("lib/platform/startReaders.ts", READS_OR_RUNS, true).apart.map((way) => way.split(" > ").pop());
     expect(ends).toEqual(expect.arrayContaining(["lib/calc/read.ts", "lib/calc/asks.ts", "lib/calc/workers.ts", "lib/plugins/process.ts", "lib/roles/worker.ts", "lib/pyEnv.ts", "lib/jobs.ts"]));

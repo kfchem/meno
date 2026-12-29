@@ -7,22 +7,7 @@ import type { Dropped, NotCarried } from "../io/drawingGiven";
 import { checkedStructures, type StructureRead } from "../io/structures";
 import type { ReaderOutput } from "./output";
 
-/**
- * Why a file is not read: no plugin added reads it. `suggest` holds the
- * plugins not added that read it, by id - those here, and those on offer
- * online, made for this system - each to add.
- */
-export class NotRead extends Error {
-  constructor(
-    message: string,
-    readonly suggest: readonly string[] = [],
-  ) {
-    super(message);
-  }
-}
-
-/** What is said of file `name` where nothing here reads its kind. */
-export const nothingReads = (name: string) => new NotRead(`No plugin added reads ${name}.`);
+export { NotRead, nothingReads } from "./notRead";
 
 /** What one reader found in an output: the reader, by id, its version, and its answer. */
 export type Found = { from: string; version: string; output: ReaderOutput };

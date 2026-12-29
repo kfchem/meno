@@ -42,10 +42,15 @@ function pageThings(): ArrayBuffer {
 }
 
 /** What is in Meno's local data folder as a plugin is set up, by its path there; what the shell does as it is asked for a step of it, given by the run. */
-const plugged = { there: new Map<string, string>(), fetching: () => {}, spawned: 0, tell: (() => {}) as StandIn["tell"], stopped: () => {} };
+const plugged = { there: new Map<string, string>(), fetching: () => {}, spawned: 0, tell: (() => {}) as StandIn["tell"], halts: "none", stopped: () => {} };
 type EnvAsked = { payload: { venvHome: string; venvPythonRel: string } };
-/** A made-up plugin of the tests (src/test/plugins), as its folder holds it. */
-const MANYREAD = Object.values(import.meta.glob<string>("/src/test/plugins/manyread/manifest.json", { eager: true, query: "?raw", import: "default" }))[0];
+/** Two of the tests' made-up plugins (src/test/plugins), each found by what it does: one that only reads files, of the most kinds, as its folder holds it; and the program, installed separately, of the one that has the most steps for its own. */
+type Declared = { id: string; version: string; name: string; reads?: unknown[]; steps?: unknown[]; installed?: { name: string; label: string; files: Record<string, string> }[] };
+const DECLARED = Object.values(import.meta.glob<string>("/src/test/plugins/*/manifest.json", { eager: true, query: "?raw", import: "default" })).map((text) => ({ text, is: JSON.parse(text) as Declared }));
+const most = (of: (p: Declared) => number) => DECLARED.reduce((a, b) => (of(b.is) > of(a.is) ? b : a));
+const READS = most((p) => (p.steps?.length ? 0 : (p.reads?.length ?? 0)));
+const RUNS_ONE = most((p) => (p.installed?.length ? (p.steps?.length ?? 0) : 0)).is;
+const PROGRAM = RUNS_ONE.installed![0];
 
 /** `what` done, each question the network is asked for by it answered `yes`. */
 async function answered<T>(lines: string[], yes: boolean, what: () => Promise<T>): Promise<T> {
@@ -1018,18 +1023,18 @@ export const RUNS: Record<string, Run> = {
   "the plugins online listed, one got and taken away, a program located and a key kept": {
     answers: {
       catalogue_get: async (a: { fetch: boolean }) => {
-        const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(MANYREAD)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-        const { id, version, name } = JSON.parse(MANYREAD) as Record<string, string>;
+        const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(READS.text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+        const { id, version, name } = READS.is;
         const entry = { id, version, name, licence: "MIT", contract: 1, systems: [], roles: [], kinds: [], reads: [], source: { url: `https://github.com/example/plugins/releases/download/${id}-v${version}/${id}-${version}.tar.gz`, sha256: SHA, bytes: 10 }, manifestSha256: digest };
         return { catalogue: { schema: 1, issued: "2020-01-01T00:00:00Z", plugins: [entry] }, fetchedAt: "2020-01-01T00:00:00Z", ...(a.fetch ? {} : { kept: "the one from before" }) };
       },
-      plugin_stage: (a: { version: string }) => ({ stage: `/stage/${a.version}`, manifest: a.version === "9.9.9" ? "{}" : MANYREAD }),
-      plugin_commit: () => void plugged.there.set("manyread", ""),
-      plugin_files_remove: () => void plugged.there.delete("manyread"),
-      plugins_installed: () => (plugged.there.has("manyread") ? [{ id: "manyread", version: (JSON.parse(MANYREAD) as { version: string }).version, dir: "/data/plugins/manyread", manifest: MANYREAD, grammars: {} }] : []),
+      plugin_stage: (a: { version: string }) => ({ stage: `/stage/${a.version}`, manifest: a.version === "9.9.9" ? "{}" : READS.text }),
+      plugin_commit: () => void plugged.there.set(READS.is.id, ""),
+      plugin_files_remove: () => void plugged.there.delete(READS.is.id),
+      plugins_installed: () => (plugged.there.has(READS.is.id) ? [{ id: READS.is.id, version: READS.is.version, dir: `/data/plugins/${READS.is.id}`, manifest: READS.text, grammars: {} }] : []),
       plugins_set_up_before: [],
       program_where: (a: { name: string; located: string | null }) => (a.name === "gone" ? null : { path: a.located ?? `/opt/${a.name}`, version: "2.1" }),
-      "plugin:dialog|open": "/other/quanta",
+      "plugin:dialog|open": () => `/other/${PROGRAM.name}`,
       model_key_held: (a: { plugin: string }) => {
         if (a.plugin === "nowhere") throw new Error("no safe place for a key");
         return true;
@@ -1069,12 +1074,12 @@ export const RUNS: Record<string, Run> = {
       now(await DEPS.setUpBefore());
       step("programs installed separately looked for, and one located by the person");
       const { locate, lookFor, lookForAll } = await import("../../lib/plugins/installed");
-      const quanta = { name: "quanta", label: "Quanta", files: { macos: "quanta", linux: "quanta", windows: "quanta.exe" } };
-      now([await lookFor("quanta", "quanta"), await lookFor("quanta", "gone")]);
-      await lookForAll([{ id: "quanta", installed: [quanta, { name: "elsewhere", label: "Elsewhere", files: { windows: "e.exe" } }] as never }]);
-      now(await locate("quanta", quanta as never));
+      const [of, name] = [RUNS_ONE.id, PROGRAM.name];
+      now([await lookFor(of, name), await lookFor(of, "gone")]);
+      await lookForAll([{ id: of, installed: [PROGRAM, { name: "elsewhere", label: "Elsewhere", files: { windows: "e.exe" } }] as never }]);
+      now(await locate(of, PROGRAM as never));
       await pause(SAVED);
-      now(await lookFor("quanta", "quanta"));
+      now(await lookFor(of, name));
       step("a model's key kept, asked after and forgotten; and nowhere to keep one");
       const { forgetKey, keepKey, keyHeld } = await import("../../lib/roles/modelKey");
       now([await keepKey("talker", " made up "), await keyHeld("talker"), await forgetKey("talker"), await keyHeld("nowhere")]);
@@ -1091,7 +1096,7 @@ export const RUNS: Record<string, Run> = {
       write_app_file: (b: Uint8Array, o: { headers: { rel: string } }) => void plugged.there.set(decodeURIComponent(o.headers.rel), new TextDecoder().decode(b)),
       py_env_python_path_uv: (a: EnvAsked) => `/data/${a.payload.venvHome}/${a.payload.venvPythonRel}`,
       py_env_setup_uv: async (a: EnvAsked) => {
-        if (a.payload.venvHome.includes("ncigrid")) {
+        if (a.payload.venvHome.includes(plugged.halts)) {
           await new Promise<void>((done) => (plugged.stopped = done));
           throw new Error("stopped");
         }
@@ -1124,11 +1129,18 @@ export const RUNS: Record<string, Run> = {
       await import("../pluginsInPlace");
       const { PLUGINS } = await import("../../lib/calc/catalog");
       const env = await import("../../lib/pyEnv");
-      const plugin = (id: string) => PLUGINS.find((p) => p.id === id)!;
       const now = (what: unknown) => void lines.push(`# ${JSON.stringify(what)}`);
       const why = (e: Error) => e.message;
       const lock = "made-up==1.0 \\\n    --hash=sha256:00\n";
-      const [uv, files, pixi, alone, halted] = ["sketchkit", "lumen", "tightbind", "manyread", "ncigrid"].map(plugin);
+      // (by what each has: more roles than one; files besides its packages; the other maker's; files read alone; a program of its own name, installed separately)
+      const [uv, files, pixi, alone, halted] = [
+        PLUGINS.find((p) => p.roles.length > 1),
+        PLUGINS.find((p) => p.downloads.length > 1),
+        PLUGINS.find((p) => p.env === "pixi" && p.reads.length > 1),
+        PLUGINS.find((p) => p.id === READS.is.id),
+        PLUGINS.find((p) => p.installed[0]?.name === p.id && !p.reads.length && !(DECLARED.find((d) => d.is.id === p.id)!.is as { depends?: unknown }).depends),
+      ].map((p) => p!);
+      plugged.halts = halted.id;
       step("not set up, its lock not there; then there");
       now(await env.pyEnvReady(uv.profile));
       for (const p of [uv, files, pixi, alone, halted]) plugged.there.set(p.lock, p === pixi ? "environments:\n\npackages:\n" : lock);

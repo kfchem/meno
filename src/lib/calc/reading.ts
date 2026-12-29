@@ -6,11 +6,9 @@
  * none of them. Where nothing is filled in - a browser page, a script, a
  * worker - Meno reads by itself what it always reads by itself (./menoKinds:
  * a structure's own file, a cube, a WFX file); a file only a plugin reads is
- * one nothing reads, said in the same words (./found `nothingReads`).
+ * one nothing reads, said in the same words (./notRead).
  */
-import type { Kind } from "../io/kinds";
-import { nothingReads } from "./found";
-import { MENO_READ_KINDS } from "./menoKinds";
+import { nothingReads } from "./notRead";
 import { rememberOutput } from "./outputsHeld";
 import type { readDrawingFile, readOutput, readStructureFile } from "./read";
 import type { IsomerConfiguration } from "../chem/stereoOpen";
@@ -26,15 +24,10 @@ export type Reading = {
   smilesDrawn(smiles: string): Promise<{ molblock: string; configuration?: IsomerConfiguration }>;
 };
 
-const readByMeno = (kind: Kind) => (MENO_READ_KINDS as readonly string[]).includes(kind.id);
-
 /** What each comes to where nothing is filled in: Meno's own reading, loaded the first time such a file comes, and no plugin's. */
 export const MENO_ALONE: Reading = {
   remember: rememberOutput,
-  output: async (name, text, kind) => {
-    if (!readByMeno(kind)) throw nothingReads(name);
-    return (await import("./menoAlone")).menoOutput(name, text, kind);
-  },
+  output: async (name, text, kind) => (await import("./menoAlone")).menoOutput(name, text, kind),
   structure: async (name, text, kind) => (await import("./menoAlone")).menoStructure(name, text, kind),
   drawing: (name) => Promise.reject(nothingReads(name || "the file")),
   smilesAtHand: async () => false,
