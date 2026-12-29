@@ -16,6 +16,7 @@
  * chemist's words: Clean-up of a part then moves nothing (the maintainer,
  * 2026-12-02).
  */
+import { onLongChain } from "./assemble";
 import { restored, symmetryOrbits } from "./canonical";
 import { notAsGiven } from "./readBack";
 import { layout2D, measureLaidOut, type Layout2D } from "./engine";
@@ -225,7 +226,8 @@ function inOwnOrder(
   attachments.forEach(({ f }, k) => sub2.set(f, inPart.length + k));
   const subAtoms: LayoutAtom[] = [
     ...inPart.map((a) => {
-      const atom = input.atoms[a];
+      // (the chain through an atom of four bonds as the whole structure has it: its length is not all seen in the part)
+      const atom = { ...input.atoms[a], ...(mol.neighbours[a].length === 4 ? { longChain: onLongChain(mol, a) } : {}) };
       if (!atom.tetra) return atom;
       return { ...atom, tetra: { neighbours: atom.tetra.neighbours.map((m) => (m < 0 ? m : sub2.get(m)!)), volume: atom.tetra.volume } };
     }),

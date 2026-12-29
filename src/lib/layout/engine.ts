@@ -1396,6 +1396,7 @@ function drawingGeometry(input: LayoutInput, mol: Molecule, out: Layout2D): Geom
     charges: mol.charge.slice(0, input.atoms.length),
     fourForm: input.atoms.map((_, i) => mol.fourForm.get(i)),
     onward: input.atoms.map((_, i) => mol.onward.has(i)),
+    longChain: input.atoms.map((_, i) => mol.longChain.get(i)),
     sides: input.atoms.map((a) => a.labelSide),
     // (each label on an upright bond read as the drawing puts it to: `Layout2D.reads`)
     ...(out.reads ? { reads: out.reads } : {}),
@@ -5007,9 +5008,10 @@ function stereoScore(
   const charges = piece.map((a) => mol.charge[a]);
   const fourForm = piece.map((a) => mol.fourForm.get(a));
   const onward = piece.map((a) => mol.onward.has(a));
+  const longChain = piece.map((a) => mol.longChain.get(a));
   const sides = piece.map((a) => mol.input.atoms[a]?.labelSide);
   const reads = readingsChosen({ x, y, edges, elements, hydrogens, sides, labelled, perspective, depth: depths });
-  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, reads, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index), bends: false }).score;
+  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, longChain, sides, reads, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index), bends: false }).score;
 }
 
 /** A drawing's score; where only one under `under` is of use, one that is not may come out as any other number that is not (`scoreUnder`). */
@@ -6871,6 +6873,7 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
       charges: more(piece.map((a) => mol.charge[a]), 0),
       fourForm: more(piece.map((a) => mol.fourForm.get(a)), undefined),
       onward: more(piece.map((a) => mol.onward.has(a)), false),
+      longChain: more(piece.map((a) => mol.longChain.get(a)), undefined),
       sides: more(piece.map((a) => mol.input.atoms[a]?.labelSide), undefined),
       cisTrans,
       perspective: more(piece.map((a) => solid[a] ?? false), false),
@@ -7282,6 +7285,7 @@ export function scorer(
   const charges = piece.map((a) => mol.charge[a]);
   const fourForm = piece.map((a) => mol.fourForm.get(a));
   const onward = piece.map((a) => mol.onward.has(a));
+  const longChain = piece.map((a) => mol.longChain.get(a));
   // (a star at a pi system's centre is drawn as nothing)
   const labelled = piece.map((a) => (mol.el[a] !== "C" && mol.el[a] !== "*") || mol.charge[a] !== 0);
   const perspective = piece.map((a) => solid[a] ?? false);
@@ -7310,6 +7314,7 @@ export function scorer(
     charges,
     fourForm,
     onward,
+    longChain,
     sides,
     labelled,
     rings,

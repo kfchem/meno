@@ -159,6 +159,8 @@ export type Geometry = {
   fourForm?: readonly ("x" | "cross" | undefined)[];
   /** The atoms that stand for the structure a group goes on into, no ends though bonded to nothing else (`LayoutAtom.onward`). */
   onward?: readonly boolean[];
+  /** Whether a long chain runs through each atom, where the whole structure says it of a part (`LayoutAtom.longChain`). */
+  longChain?: readonly (boolean | undefined)[];
   /** The rings, where the caller has them already (they depend only on the bonds). */
   rings?: readonly (readonly number[])[];
   /**
@@ -1176,7 +1178,7 @@ function ringDoubles(g: Geometry, ring: readonly number[]): RingDouble[] {
 
 /** What a measure reads of a drawing's structure alone, worked out once for the same arrays. */
 function structureOf(g: Geometry): Structure {
-  const from = [g.x.length, g.orders, g.wedged, g.labelled, g.elements, g.hydrogens, g.charges, g.fourForm, g.onward, g.rings, g.cisTrans, g.perspective, g.depth, g.tetra];
+  const from = [g.x.length, g.orders, g.wedged, g.labelled, g.elements, g.hydrogens, g.charges, g.fourForm, g.onward, g.longChain, g.rings, g.cisTrans, g.perspective, g.depth, g.tetra];
   const known = structures.get(g.edges);
   if (known && known.from.every((v, i) => v === from[i])) return known.structure;
   const structure = readStructure(g);
@@ -1563,7 +1565,16 @@ function openPartsOf(g: Geometry, s: Pick<Structure, "rings" | "neighbours" | "i
   const isCross = at((a) => (g.elements?.[a] === "P" || g.elements?.[a] === "S") && neighbours[a].length === 4 && !inRing.has(a) && !g.tetra?.[a]);
 
   // An atom of four single bonds that a long chain runs through with two ends on it (./mainChain `endsOnChain`)
-  const onChain = at((a) => !!g.elements && neighbours[a].every((b) => orderAt(a, b) === 1) && endsOnChain({ neighbours, carbon: (b) => g.elements![b] === "C", inRing, heavy: (b) => g.elements![b] !== "H", straight: (b) => neighbours[b].some((c) => orderAt(b, c) === 3) }, a) != null);
+  const chain = {
+    neighbours,
+    carbon: (b: number) => g.elements?.[b] === "C",
+    inRing,
+    heavy: (b: number) => g.elements?.[b] !== "H",
+    straight: (b: number) => neighbours[b].some((c) => orderAt(b, c) === 3),
+    onward: (b: number) => !!g.onward?.[b],
+    said: (b: number) => g.longChain?.[b],
+  };
+  const onChain = at((a) => neighbours[a].every((b) => orderAt(a, b) === 1) && endsOnChain(chain, a) != null);
 
   // A trident's middle atom - a tert-butyl's, a trimethylsilyl's, a
   // trimethylammonium's, a CF3's or a CCl3's (assemble.ts `tridentEnds`):

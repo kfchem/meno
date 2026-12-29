@@ -97,6 +97,45 @@ describe("a triple bond in a long chain lies along the zigzag, the chain going o
   });
 });
 
+describe("a row of double bonds in a chain", () => {
+  /**
+   * Three double bonds in a row with their configuration given, by the row's four atoms between the two groups the configuration is said
+   * of: those on the same side of the row (1), or on either side (-1).
+   */
+  const GIVEN: [name: string, smiles: string, atoms: number[], side: number][] = [
+    ["(6Z)-6,7,8-tetradecatriene", "CCCCC/C=C=C=C\\CCCCC", from(4, 6), 1],
+    ["(6E)-6,7,8-tetradecatriene", "CCCCC/C=C=C=C/CCCCC", from(4, 6), -1],
+    ["3,6-dimethyl-3,4,5-octatriene, its ethyls on one side", "CC/C(C)=C=C=C(C)\\CC", [1, 2, 4, 5, 6, 8], 1],
+    ["3,6-dimethyl-3,4,5-octatriene, its ethyls on either side", "CC/C(C)=C=C=C(C)/CC", [1, 2, 4, 5, 6, 8], -1],
+    ["5,8-dimethyl-5,6,7-dodecatriene, its butyls on one side", "CCCC/C(C)=C=C=C(C)\\CCCC", [3, 4, 6, 7, 8, 10], 1],
+    ["5,8-dimethyl-5,6,7-dodecatriene, its butyls on either side", "CCCC/C(C)=C=C=C(C)/CCCC", [3, 4, 6, 7, 8, 10], -1],
+  ];
+  it.each(GIVEN)("%s: as given, the row in one line", (_, smiles, [p, a, m, n, b, q], side) => {
+    const { x, y, angle } = drawn(smiles);
+    const off = (c: number) => (x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a]);
+    expect(Math.sign(off(p)) * Math.sign(off(q))).toBe(side);
+    expect(angle(a, m, n)).toBeCloseTo(180, 3);
+    expect(angle(m, n, b)).toBeCloseTo(180, 3);
+  });
+  readsBackAsGiven("chains with three double bonds in a row", GIVEN.map(([name, smiles]) => ({ name, smiles })), 700);
+
+  it("lies along the zigzag where the chain alone goes on past it, and level where another group is on its end", () => {
+    const level: [smiles: string, first: number, last: number, off: number][] = [
+      ["CCCCCC=C=CCCCCC", 5, 7, 30],
+      ["CCCCC/C=C=C=C/CCCCC", 5, 8, 30],
+      ["CCCCC(C)=C=C(C)CCCC", 4, 7, 0],
+      ["CCCCCC(C)=C=CCCCCC", 5, 8, 0],
+      ["CCC(C)=C=C=C(C)CC", 2, 6, 0],
+      ["CC/C(C)=C=C=C(C)\\CC", 2, 6, 0],
+      ["CCCCC(C)=C=C=C(C)CCCC", 4, 8, 0],
+    ];
+    for (const [smiles, first, last, off] of level) {
+      const { x, y } = drawn(smiles);
+      expect([smiles, Math.round((Math.atan2(Math.abs(y[last] - y[first]), Math.abs(x[last] - x[first])) * 180) / Math.PI)]).toEqual([smiles, off]);
+    }
+  });
+});
+
 describe("a long chain goes on in its zigzag through a carbon with two ends on it", () => {
   /** Each with its chain's atoms in order, the carbon and its two ends. */
   const FOUR: [name: string, smiles: string, chain: number[], at: number, ends: [number, number]][] = [
@@ -146,6 +185,24 @@ describe("how a chain that is the whole drawing is weighed", () => {
     const withEnds = (ways: readonly number[]) => [...chain.slice(0, 9), ...ways.map((w) => ({ x: 8 * h + Math.cos((w * Math.PI) / 180), y: Math.sin((w * Math.PI) / 180) })), ...chain.slice(9)];
     expect(measureOf(g, withEnds([120, 60])).angleError).toBeCloseTo(0, 6);
     expect(measureOf(g, withEnds([150, 30])).angleError).toBeGreaterThan(1);
+  });
+
+  it("the same carbon of a part laid out alone, two atoms standing for the chain either side of it: by what the whole structure says of the chain", () => {
+    // (atom 0 the carbon, 1 and 2 its methyls, 3 and 4 the chain's atoms next to it)
+    const at = (ways: readonly number[]) => [{ x: 0, y: 0 }, ...ways.map((w) => ({ x: Math.cos((w * Math.PI) / 180), y: Math.sin((w * Math.PI) / 180) }))];
+    const angleError = (longChain: boolean, places: readonly { x: number; y: number }[]) =>
+      layoutMetrics({
+        x: places.map((p) => p.x), y: places.map((p) => p.y),
+        edges: [[0, 1], [0, 2], [0, 3], [0, 4]], orders: [1, 1, 1, 1],
+        elements: ["C", "C", "C", "C", "C"], hydrogens: [0, 3, 3, 2, 2],
+        onward: [false, false, false, true, true], longChain: [longChain, undefined, undefined, undefined, undefined],
+      }).angleError;
+    const zigzag = at([120, 60, 210, -30]);
+    const cross = at([90, 0, 180, -90]);
+    expect(angleError(true, zigzag)).toBeCloseTo(0, 6);
+    expect(angleError(true, cross)).toBeGreaterThan(1);
+    expect(angleError(false, zigzag)).toBeGreaterThan(1);
+    expect(angleError(false, cross)).toBeCloseTo(0, 6);
   });
 
   it("9-octadecyne: level either side of the triple bond before a V with it level", () => {

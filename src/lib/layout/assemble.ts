@@ -82,7 +82,8 @@ export function sidesOf(mol: Molecule): Map<string, number> {
 
 /**
  * Whether a longest path (`path`) goes on by three carbons at least on either side of the straight run its atom `i` is in, the first of
- * them no four-bonded one: an alkyne's two chains.
+ * them no four-bonded one, nor the end of a row of double bonds with a branch on it, whose two groups lie alike about a level run: an
+ * alkyne's two chains, or an allene's.
  */
 function zigzagsPast(mol: Molecule, path: readonly number[], i: number): boolean {
   const past = (step: 1 | -1) => {
@@ -90,9 +91,10 @@ function zigzagsPast(mol: Molecule, path: readonly number[], i: number): boolean
     while (straightThrough(mol, path[i + step * run])) run++;
     let carbons = 0;
     while (mol.el[path[i + step * (run + carbons)]] === "C") carbons++;
-    return { first: path[i + step * run], carbons };
+    const first = path[i + step * run];
+    return { carbons, bonds: mol.neighbours[first].length, most: orderOf(mol, first, path[i + step * (run - 1)]) === 2 ? 2 : 3 };
   };
-  return [past(-1), past(1)].every(({ first, carbons }) => carbons >= 3 && mol.neighbours[first].length < 4);
+  return [past(-1), past(1)].every(({ carbons, bonds, most }) => carbons >= 3 && bonds <= most);
 }
 
 /**
@@ -1062,10 +1064,19 @@ export function isFourCentre(mol: Molecule, a: number): boolean {
 }
 
 /** Whether a long chain runs through an atom of four single bonds with two ends on it (`endsOnChain`). */
-function onLongChain(mol: Molecule, a: number): boolean {
+export function onLongChain(mol: Molecule, a: number): boolean {
   if (mol.neighbours[a].length !== 4 || mol.neighbours[a].some((b) => orderOf(mol, a, b) !== 1)) return false;
   const inRing = { has: (b: number) => mol.ringsOf[b].length > 0 };
-  return endsOnChain({ neighbours: mol.neighbours, carbon: (b) => mol.el[b] === "C", inRing, heavy: (b) => mol.el[b] !== "H", straight: (b) => straightThrough(mol, b) }, a) != null;
+  const chain = {
+    neighbours: mol.neighbours,
+    carbon: (b: number) => mol.el[b] === "C",
+    inRing,
+    heavy: (b: number) => mol.el[b] !== "H",
+    straight: (b: number) => straightThrough(mol, b),
+    onward: (b: number) => mol.onward.has(b),
+    said: (b: number) => mol.longChain.get(b),
+  };
+  return endsOnChain(chain, a) != null;
 }
 
 /**

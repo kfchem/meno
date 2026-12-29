@@ -1549,11 +1549,15 @@ they hang from.
   bond of the zigzag, 30 degrees off the level, the chain level again past
   it (`assemble.ts` `zigzagsPast`): 9-octadecyne, a diyne, an allene's
   middle too. Laid level itself it made a V of the chain. With fewer than
-  three carbons on a side, or a four-bonded atom beside it (a silylated
-  alkyne, an alkynediol), it stays level. **A carbon with two ends on it**
+  three carbons on a side, a four-bonded atom beside it (a silylated
+  alkyne, an alkynediol), or a branch on the end of a row of double bonds
+  (3,6-dimethyl-3,4,5-octatriene), it stays level. **A carbon with two ends on it**
   carries a chain of eight carbons or more on in its zigzag, its two ends
   60 degrees apart on the wider side (`mainChain.ts` `endsOnChain`), as the
-  same carbon is drawn where its configuration is given. A chain of
+  same carbon is drawn where its configuration is given. A part laid out
+  alone, whose chain goes on past it, is told by the whole structure
+  whether it is such a carbon (`LayoutAtom.longChain`), so that a part
+  cleaned up with the rest held is drawn as the whole is. A chain of
   two halves alike lies level too, its own copy turned half round about its
   middle bond (*Symmetry made plain*, above): squalane, hexadecane, a long
   diacid. A triple bond runs straight, and so

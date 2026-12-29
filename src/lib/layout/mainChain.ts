@@ -97,8 +97,17 @@ export function chainAtBranches(neighbours: Skeleton["neighbours"], chains: read
   return out;
 }
 
-/** What `endsOnChain` reads: a structure's bonds, which atoms are carbons, lie on a ring, are no H, and are drawn straight through. */
-type ThroughFour = Pick<Skeleton, "neighbours" | "carbon"> & { inRing: Pick<ReadonlySet<number>, "has">; heavy: (a: number) => boolean; straight: (a: number) => boolean };
+/**
+ * What `endsOnChain` reads: a structure's bonds, which atoms are carbons, lie on a ring, are no H, and are drawn straight through; and
+ * of a part laid out alone, which stand for what it goes on into, and what the whole structure says of the chain (`LayoutAtom.longChain`).
+ */
+type ThroughFour = Pick<Skeleton, "neighbours" | "carbon"> & {
+  inRing: Pick<ReadonlySet<number>, "has">;
+  heavy: (a: number) => boolean;
+  straight: (a: number) => boolean;
+  onward: (a: number) => boolean;
+  said: (a: number) => boolean | undefined;
+};
 
 /** How many atoms a chain of carbons has at least, through an atom of four bonds, to be laid as a zigzag there (`endsOnChain`). */
 const THROUGH_LEAST = 8;
@@ -107,13 +116,15 @@ const THROUGH_LEAST = 8;
  * The two ends on a carbon of four bonds that a long chain of carbons runs through - 9,9-dimethylheptadecane's two methyls, a tertiary
  * alcohol's methyl and OH: a carbon in no ring, two of its four neighbours heavy atoms bonded to nothing else, and the longest way of
  * carbons in no ring by the other two of `THROUGH_LEAST` atoms or more, it with them, none of them on a ring (such a chain lies as the ring
- * sends it) and neither of the two on a straight run (an alkynol's carbon, a cross on the run's line). Drawn with the chain in its zigzag, a third of a turn
+ * sends it) and neither of the two on a straight run (an alkynol's carbon, a cross on the run's line). In a part laid out alone it is as
+ * the whole structure has it, the chain's length past the part not being seen there. Drawn with the chain in its zigzag, a third of a turn
  * between its two bonds, and the ends a sixth of a turn apart on the wider side (GR-4.1.3's form for two ends and two that go on), not as a
  * cross, which puts a corner in the chain. Null at any other atom, one with three ends (a tert-butyl's) or one among them.
  */
-export function endsOnChain({ neighbours, carbon, inRing, heavy, straight }: ThroughFour, a: number): [number, number] | null {
-  if (neighbours[a].length !== 4 || !carbon(a) || inRing.has(a)) return null;
-  const ends = neighbours[a].filter((b) => neighbours[b].length === 1 && heavy(b));
+export function endsOnChain({ neighbours, carbon, inRing, heavy, straight, onward, said }: ThroughFour, a: number): [number, number] | null {
+  if (neighbours[a].length !== 4 || !carbon(a) || inRing.has(a) || said(a) === false) return null;
+  const ends = neighbours[a].filter((b) => neighbours[b].length === 1 && heavy(b) && !(said(a) && onward(b)));
+  if (said(a)) return ends.length === 2 ? [ends[0], ends[1]] : null;
   const on = neighbours[a].filter((b) => neighbours[b].length > 1);
   if (ends.length !== 2 || on.length !== 2 || on.some((b) => straight(b))) return null;
   let onRing = false;
