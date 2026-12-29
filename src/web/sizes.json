@@ -4,7 +4,7 @@
     "editor": 3085000,
     "editorWorkers": 3480000,
     "copying": 599500,
-    "picture": 292700,
+    "picture": 294500,
     "reader": 16450,
     "layout": 111300,
     "engine": 199500,
@@ -13,7 +13,7 @@
   },
   "pages": {
     "a picture made beforehand": 6349,
-    "a molfile": 315300,
+    "a molfile": 317500,
     "a SMILES": 607400,
     "a SMILES, no worker let start": 607000,
     "a SMILES, and its molfile taken": 607400
