@@ -14,16 +14,16 @@ import type * as Edits from "./editor";
 import type { Pictured } from "./picture";
 
 /** What the element is called in a page. A working name, held here alone. */
-export const STRUCTURE_ELEMENT = "meno-structure";
+export const WORKSPACE_ELEMENT = "meno-workspace";
 
 /** What an `error` event tells: what kind of fault, and the sentence the element's mark shows. */
-export type StructureFault = { code: "structure" | "file" | "part"; said: string };
+export type WorkspaceFault = { code: "structure" | "file" | "part"; said: string };
 
 /**
  * With a `name` it is a field of the form around it: the form is sent the structure as SMILES, or as a molfile where `form-value` says so, puts
  * it back to what the attributes give when it is reset, and `disabled`, its own or a fieldset's, leaves it to be looked at alone.
  */
-export interface StructureElement extends HTMLElement {
+export interface WorkspaceElement extends HTMLElement {
   /** The structure as text, told by what it holds: a SMILES, a molfile, an RXN file. Set, it is shown in place of what the attributes give, until one of them changes. */
   value: string;
   /** The `edit` attribute: "on", the visitor may change the drawing, on the app's own page, from when they reach into it. Anything else is "off", looking only. */
@@ -56,7 +56,7 @@ export interface StructureElement extends HTMLElement {
 type Shown = { svg: string; drawn?: Drawn; named?: string };
 
 /** The attributes that change what is drawn. */
-const DRAWN_BY = ["smiles", "src", "zoom", "ink", "drawing-style"];
+const DRAWN_BY = ["smiles", "src", "zoom", "drawing-style"];
 
 /** The kinds of text and picture it gives. */
 const GIVEN_AS: readonly string[] = ["svg", "smiles", "molfile", "sdf", "rxn"];
@@ -161,7 +161,7 @@ let editing: typeof Edits | null = null;
 
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
-  return class extends HTMLElement implements StructureElement {
+  return class extends HTMLElement implements WorkspaceElement {
     static observedAttributes = [...DRAWN_BY, "label", "edit", "name", "form-value"];
     static formAssociated = true;
 
@@ -430,7 +430,7 @@ function made(): CustomElementConstructor {
       } catch {
         if (signal.aborted) return await this.#opened();
         this.#say(EDITING_NOT_HAD, false);
-        this.dispatchEvent(new CustomEvent<StructureFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
+        this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
       }
     }
 
@@ -538,7 +538,6 @@ function made(): CustomElementConstructor {
         const shown = await shownFrom(given.text, {
           style: this.getAttribute("drawing-style") ?? undefined,
           zoom: zoom === null || zoom === "fit" ? 1 : Number(zoom),
-          ink: this.getAttribute("ink") === "page" ? "page" : "paper",
           name: given.name,
           signal,
         });
@@ -621,11 +620,11 @@ function made(): CustomElementConstructor {
     }
 
     /** Nothing drawn, and why. */
-    async #fault(fault: StructureFault, signal: AbortSignal): Promise<void> {
+    async #fault(fault: WorkspaceFault, signal: AbortSignal): Promise<void> {
       await this.#put(null, null, signal);
       this.#say(fault.said, true);
       void this.#field();
-      this.dispatchEvent(new CustomEvent<StructureFault>("error", { detail: fault, bubbles: true, composed: true }));
+      this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: fault, bubbles: true, composed: true }));
     }
 
     #say(said: string, faulted: boolean): void {
@@ -644,7 +643,7 @@ function made(): CustomElementConstructor {
 }
 
 /** Makes the element known to the page, where there is one and it is not known yet. */
-export function defineStructureElement(): void {
-  if (typeof customElements === "undefined" || customElements.get(STRUCTURE_ELEMENT)) return;
-  customElements.define(STRUCTURE_ELEMENT, made());
+export function defineWorkspaceElement(): void {
+  if (typeof customElements === "undefined" || customElements.get(WORKSPACE_ELEMENT)) return;
+  customElements.define(WORKSPACE_ELEMENT, made());
 }

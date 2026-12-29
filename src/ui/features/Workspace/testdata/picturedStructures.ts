@@ -1,5 +1,5 @@
 // Structures of many kinds, each as text and what its picture is (`printOf`): what the app draws of one put on the page, and what
-// is drawn of it anywhere else, held to be one drawing (../appPictures.test.ts, src/web/structure).
+// is drawn of it anywhere else, held to be one drawing (../appPictures.test.ts, src/web/workspace).
 import { sha256Hex } from "../../../../lib/binary/sha256";
 
 /** An SVG by its content: its numbers to four decimals, so that a last bit an engine rounds its own way tells no two apart. */
