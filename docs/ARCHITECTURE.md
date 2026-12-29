@@ -361,19 +361,19 @@ that imports that address (`worker-src blob:`); and, where neither starts, the
 page's own thread. The drawing is the same in all three. The app does not look:
 it starts its workers as it always did.
 
-The app's build bundles each worker whole, by itself. Here the worker is one more
-entry of the same modules (`vite.web.config.ts`): a module worker imports as a page
-does, from the site its files are on, so it takes the picture's and the engine's
-files the page has already fetched, and each is fetched once. That is the browser's
-cache at work: a site that forbids its files to be kept (`no-store`) has them
-fetched again for the worker. Their names change with what they hold, so they may
-be kept for good.
+The app's build bundles each worker whole, by itself. Here every worker is one more
+entry of the same modules (`vite.workers.ts` `workersOfThesePages`): a module
+worker imports as a page does, from the site its files are on, so it takes the files
+the page has already fetched, the picture's and the engine's for this one, and each is
+fetched once. That is the browser's cache at work: a site that forbids its files to be
+kept (`no-store`) has them fetched again for the worker. Their names change with what
+they hold, so they may be kept for good.
 
 `tiers.test.ts` follows the imports of each part and holds what it may reach; none
 reaches the app's page, a store, React or 3D. `npm run web-sizes` builds them and
 fails where a part, or all that a page of one kind fetches (`scripts/web/parts.ts`
-`PAGES`), gzipped, is over its ceiling in `src/web/sizes.json`, or has
-none. `npm run browser-element` works the built element in a page that is not
+`PAGES`), gzipped, is over its ceiling in `src/web/sizes.json`, or has none; so too
+the number of files of a part built apart. `npm run browser-element` works the built element in a page that is not
 Meno's (`scripts/browser/README.md`).
 
 A typeface declared inside an element's own root is not taken by browsers, so the
@@ -491,10 +491,18 @@ another time, are not there with any.
   `userData`). Given back, the picture written anew is laid under the page atom on
   atom, the page fades off it, and only then does the picture go to its own place,
   where the page had been panned or zoomed. The element keeps its size throughout.
-- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`,
-  its workers with it, which have a ceiling of their own (`editorWorkers`).
+- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`.
   Built with the parts that show, the modules both run on would carry what only the
   editor calls of them, to every page that only shows a structure.
+- **Its workers of its own files.** The page's workers are entries of that build and
+  import the page's files, so a worker costs its own few lines (`editorWorkers`) and
+  nothing is fetched twice. What they import is put in a few files by what the workers
+  are for (`vite.workers.ts` `WORKERS_FILES`), each made of what its workers import and no earlier one
+  holds, so that a worker loads little it has no use for, and never the page's own file,
+  which only a page can run. A worker written another way, or one that imports the page,
+  ends the build. A new worker is named there, and gets a question in
+  `scripts/browser/workers.ts`, by which `browser-element` starts each and holds its
+  answer.
 - **One page drawn at a time.** The app's pages share one renderer (`pageRenderer.ts`),
   so of several elements the one reached into last has its page; the others show the
   picture of what they hold, their documents, undo and selection kept. So however

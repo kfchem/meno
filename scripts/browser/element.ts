@@ -3,7 +3,8 @@
  * (README.md): a tall page with a field, a key handler and styles of its own. A picture made beforehand, a file and a SMILES are put in it
  * one after the other; each is held to the picture Node makes of it, to its size and to what was fetched for it, and the page to
  * scrolling and typing as it did. Then the element's files stand on a site of their own, and a page's policy lets no worker be made in it:
- * a SMILES is laid out all the same, to the byte. Ends with status 0 only where all of it held and the page's console had no error.
+ * a SMILES is laid out all the same, to the byte. Last, what a page looked at or edited fetches is what its size is reckoned from, and each
+ * worker is started and asked (sharing.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
  */
@@ -22,6 +23,7 @@ import { asItIsLeft, ETHANE } from "./asItIsLeft";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
+import { sharedFiles } from "./sharing";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O";
@@ -1283,6 +1285,7 @@ async function main(): Promise<number> {
         await copiedAndPasted(page);
         await inAForm(page, at.url, asked);
         await laidOutAnyway(page, out, own, errors, built);
+        await sharedFiles(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });
       },
       // (a page gone back to is opened again, not kept as it was: the browser then fills its form in)
       [...browserOptions(), "--disable-features=BackForwardCache"],

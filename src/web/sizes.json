@@ -1,8 +1,8 @@
 {
   "parts": {
     "element": 7069,
-    "editor": 3085000,
-    "editorWorkers": 3480000,
+    "editor": 3078000,
+    "editorWorkers": 6900,
     "copying": 599500,
     "picture": 292700,
     "reader": 16450,
@@ -16,6 +16,13 @@
     "a molfile": 315300,
     "a SMILES": 607400,
     "a SMILES, no worker let start": 607000,
-    "a SMILES, and its molfile taken": 607400
+    "a SMILES, and its molfile taken": 607400,
+    "a structure looked at": 3612000,
+    "a drawing edited": 3612000,
+    "a molecule looked at": 3309000
+  },
+  "files": {
+    "editing": 39,
+    "copying": 2
   }
 }
