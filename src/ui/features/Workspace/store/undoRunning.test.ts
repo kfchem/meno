@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import "../../../../testing/runsThere";
 
 /** What was asked of the jobs: those stopped, and those taken away. */
 const asked = { stopped: [] as string[], removed: [] as string[] };
