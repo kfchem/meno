@@ -43,3 +43,16 @@ export function fieldAimOf(
   if (bondId != null && st.model.bonds.some((b) => b.id === bondId)) return pointer ? { bond: bondId, pointer } : { bond: bondId };
   return pointer ? { at: pointer } : undefined;
 }
+
+/** What Quick Add was opened with that says where what is typed in its field goes (store `quickAdd`). */
+type Opened = { typed?: true; given?: string; aim?: FieldAim };
+
+/** The pointer's point on the page as Space's field opened (`fieldAimOf`): none on an atom or a bond, or off the page. */
+export const pointedIn = (asked: Opened): Pt | undefined => (asked.aim && "at" in asked.aim ? asked.aim.at : undefined);
+
+/**
+ * Whether nobody pointed at the place what is typed goes to, so that it goes as what comes by itself does (./freePlace `roomByItself`):
+ * the middle of the view, in which Space's field stands wherever the pointer is. Not `aimed`, the pointer's point, where a group, a ring,
+ * a template and words go; nor the place beside the words the field was opened with; nor where Quick Add was double-clicked open.
+ */
+export const unpointed = (asked: Opened, aimed?: Pt): boolean => !!asked.typed && asked.given === undefined && !aimed;
