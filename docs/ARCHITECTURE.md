@@ -389,14 +389,16 @@ one. Without a `name` it sends nothing and fetches nothing for it; with one, wha
 writes the text is fetched as the page opens. A form's reset puts back what the
 attributes give, as a field's does, not what the page's script set by `value`.
 Disabled, by its own attribute or a `fieldset`'s, it is looked at alone: the page
-goes, the mark of `edit="ask"` with it, and the drawing stays. Where the browser fills
+goes and the drawing stays. Where the browser fills
 a form in again, a page gone back to, what was drawn comes back as it lay, but not its
 undo: the browser is given a molfile, or an RXN file of a reaction, to keep, and
 nothing of an element that was not changed.
 
 ### A structure edited in any page
 
-With `edit="on"` or `edit="ask"` the element's drawing can be changed, on the app's own page:
+With `edit="on"` the element's drawing can be changed, on the app's own page; any
+other word is "off", the default, looking only. The element draws nothing of its
+own to say which: no icon, no button.
 `src/web/structure/editor.tsx` mounts `Workspace` in the element's root, over the
 picture. Nothing the app does is written again for it. `Workspace` takes what of
 the app's page it has by one prop, `parts` (`Workspace/pageParts.ts`): "all", the
@@ -409,7 +411,7 @@ is not there, rather than greyed.
 - **Fetched when it is reached into.** The pointer over the element, or the focus
   coming to it, fetches the editor by the one import of it there is
   (`tiers.test.ts`). Till it is drawn the picture stays. The least room to draw in
-  is 240 x 180 px, which an element with `edit="on"` or `"ask"` takes by itself.
+  is 240 x 180 px, which an element with `edit="on"` takes by itself.
 - **The switch.** The page is seen from where every atom lies where the picture has
   it, at the picture's bond length (`utils/seenFrom.ts`: `seeFrom` sets a page's view
   at once, by its store; `seenAsIn` works out from where). It fades in over the
@@ -419,9 +421,6 @@ is not there, rather than greyed.
   `userData`). Given back, the picture written anew is laid under the page atom on
   atom, the page fades off it, and only then does the picture go to its own place,
   where the page had been panned or zoomed. The element keeps its size throughout.
-- **`edit="ask"`** has one mark at the top right, a button: a pencil that puts the
-  page in the picture's place and gives it the keys, a tick that gives the picture
-  back. `editchange` tells either, "on" or "off".
 - **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`,
   its workers with it, which have a ceiling of their own (`editorWorkers`).
   Built with the parts that show, the modules both run on would carry what only the

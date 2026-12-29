@@ -234,6 +234,7 @@ async function edited(page: Page, asked: string[]): Promise<void> {
   })()`);
   const editing = () => asked.some((a) => a.startsWith("/meno/editing/"));
   held("an element that may be edited fetches nothing of what edits till it is reached into", !editing());
+  held("any word of `edit` but \"on\" is looking only", await page.evaluate<boolean>(`(() => { const el = document.createElement("${NAME}"); return ["", "off", "yes"].every((word) => { el.setAttribute("edit", word); return el.edit === "off"; }); })()`));
   const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(${el}.getBoundingClientRect())`);
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   // (each move given a frame to be seen in, as a hand gives it)
@@ -309,43 +310,40 @@ async function inkIn(page: Page, box: { x: number; y: number; width: number; hei
 }
 type Ink = { x0: number; y0: number; x1: number; y1: number; sum: number; x: number; y: number };
 
-/** What is held of the switch between the picture and the page: `edit="ask"`, its mark, and the frames at the moment each takes the other's place. */
+/** What is held of the switch between the picture and the page: the frames at the moment each takes the other's place, with nothing of the element's own drawn over either. */
 async function switched(page: Page): Promise<void> {
-  const el = 'document.getElementById("asked")';
+  const el = 'document.getElementById("reached")';
   // (two device pixels to one, so that half a pixel is told)
   const metrics = (deviceScaleFactor: number) => page.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor, mobile: false });
   await metrics(2);
+  // (the pointer away before they are there: one put under it is reached into)
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
   await page.evaluate(`(async () => {
     document.getElementById("more").replaceChildren();
     scrollTo(0, 0);
     document.activeElement.blur();
-    const el = Object.assign(document.createElement("${NAME}"), { id: "asked" });
-    el.setAttribute("smiles", "OCC(N)C(=O)O");
-    el.setAttribute("edit", "ask");
-    window.turns = [];
-    el.addEventListener("editchange", (e) => window.turns.push(e.detail.edit));
-    document.getElementById("more").append(el);
-    await el.ready;
+    for (const [id, smiles] of [["reached", "OCC(N)C(=O)O"], ["elsewhere", "CC"]]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("smiles", smiles);
+      el.setAttribute("edit", "on");
+      // (apart, so that the hairline of the one with the focus is not in the other's box)
+      el.style.margin = "8px";
+      document.getElementById("more").append(el);
+      await el.ready;
+    }
     // the frame at the switch: the page as strong as it will be, at once as it is shown
-    const root = el.shadowRoot;
+    const root = ${el}.shadowRoot;
     const over = new CSSStyleSheet();
-    over.replaceSync(".page { transition: none !important } .switch { visibility: hidden }");
+    over.replaceSync(".page { transition: none !important }");
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, over];
   })()`);
   const frames = (n: number) => page.evaluate(`new Promise((go) => { let n = ${n}; const on = () => (n-- ? requestAnimationFrame(on) : go()); on(); })`);
-  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
   await new Promise((go) => setTimeout(go, 400));
   const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(${el}.getBoundingClientRect())`);
   const picture = await inkIn(page, box);
-  held("an element that asks shows its picture, and one mark for editing, a button a screen reader names", await page.evaluate<boolean>(`(() => { const b = ${el}.shadowRoot.querySelector("button"); return !b.hidden && b.ariaLabel === "Edit the structure" && !${el}.shadowRoot.querySelector(".page.shown"); })()`));
-  // (by the keys: the mark given the focus, and Enter)
-  const press = async (key: string, code: number) => {
-    await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: code, ...(key === "Enter" ? { text: "\r" } : {}) });
-    await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: code });
-  };
+  held("an element that may be edited shows its picture alone, with no button on it", await page.evaluate<boolean>(`((root) => !root.querySelector("button, [role=button]") && root.querySelector(".mark").hidden && !root.querySelector(".page.shown") && root.querySelectorAll("svg").length === 1)(${el}.shadowRoot)`));
   await page.evaluate(`(() => {
-    const [root, page] = [${el}.shadowRoot, ${el}.shadowRoot.querySelector(".page")];
-    root.adoptedStyleSheets.at(-1).replaceSync(".page { transition: none !important } .switch { opacity: 0 }");
+    const page = ${el}.shadowRoot.querySelector(".page");
     window.atSwitch = null;
     // (the moment it is shown: the frame then on the canvas, read before anything is drawn after it)
     new MutationObserver(() => {
@@ -359,9 +357,8 @@ async function switched(page: Page): Promise<void> {
       for (let i = 0; i < data.length; i += 4) { const dark = 255 - (data[i] + data[i + 1] + data[i + 2]) / 3; if (data[i + 3] > 0 && dark >= 6) sum += dark; }
       window.atSwitch = { sum };
     }).observe(page, { attributes: true, attributeFilter: ["class"] });
-    root.querySelector("button").focus();
+    ${el}.focus();
   })()`);
-  await press("Enter", 13);
   await until("the page at the switch", () => page.evaluate<boolean>("!!window.atSwitch"));
   await frames(3);
   const shown = await inkIn(page, box);
@@ -372,15 +369,12 @@ async function switched(page: Page): Promise<void> {
   const { sum } = await page.evaluate<{ sum: number }>("window.atSwitch");
   held(`the frame at the switch has all its letters: ${((100 * sum) / shown.sum).toFixed(1)} % of the ink there after it`, sum > 0.98 * shown.sum && sum < 1.02 * shown.sum);
   held("the element is as large as it was", Math.abs(now.width - box.width) < 0.1 && Math.abs(now.height - box.height) < 0.1);
-  held("the page has the keys, and the mark says what a press of it does now", await page.evaluate<boolean>(`${el}.shadowRoot.activeElement?.className.includes("page") && ${el}.shadowRoot.querySelector("button").ariaLabel === "Done editing"`));
-  await page.evaluate(`${el}.shadowRoot.querySelector("button").focus()`);
-  await press("Enter", 13);
+  held("given the focus by the site, the page has the keys", await page.evaluate<boolean>(`!!${el}.shadowRoot.activeElement?.className.includes("page")`));
+  await page.evaluate(`document.getElementById("elsewhere").focus()`);
   await until("the picture again", () => page.evaluate<boolean>(`!${el}.shadowRoot.querySelector(".page.shown")`));
   await frames(3);
   const back = await inkIn(page, box);
-  held(`the picture given back lies where the page had it (${said(back)})`, off(back, shown) <= 1 && Math.hypot(back.x - shown.x, back.y - shown.y) < 0.5);
-  const told = await page.evaluate<string>("window.turns.join()");
-  held(`each press is told (${told})`, told === "on,off");
+  held(`another reached into, the picture given back lies where the page had it (${said(back)})`, off(back, shown) <= 1 && Math.hypot(back.x - shown.x, back.y - shown.y) < 0.5);
   await metrics(1);
 }
 
@@ -891,7 +885,7 @@ const FORM_PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A form</title><link rel="icon" href="data:,"></head>
 <body><form id="form" action="/form/"><fieldset id="set">
 <${NAME} id="drawn" name="compound" smiles="CC" edit="on" style="width: 480px; height: 320px"></${NAME}>
-<${NAME} id="asks" name="asks" smiles="CCO" edit="ask"></${NAME}></fieldset>
+<${NAME} id="untouched" name="untouched" smiles="CCO" edit="on"></${NAME}></fieldset>
 <${NAME} id="file" name="file" src="/files/a.rxn" form-value="molfile"></${NAME}>
 <${NAME} id="nameless" smiles="CCO"></${NAME}>
 <${NAME} id="unread" name="unread" smiles="C1CC"></${NAME}>
@@ -938,8 +932,8 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
   const first = await sent();
   const file = await shownFrom(readFileSync(join(ROOT, "src/samples/diels-alder.rxn"), "utf8"), {});
   if (file.svg === null) throw new Error(file.why);
-  held(`a form is sent the SMILES of each element with a name (${first.compound}, ${first.asks}), or the molfile where that is asked for`, first.compound === "CC" && first.asks === (await page.evaluate<string>(`document.getElementById("asks").get("smiles")`)) && sameAs(first.file.replace(/\r\n/g, "\n"), drawnText(file.drawn, "molfile")).same);
-  held(`one with no name is no field, one whose structure was not read sends nothing, one given nothing an empty value (${Object.keys(first).join(", ")})`, Object.keys(first).join() === "compound,asks,file,nothing" && first.nothing === "");
+  held(`a form is sent the SMILES of each element with a name (${first.compound}, ${first.untouched}), or the molfile where that is asked for`, first.compound === "CC" && first.untouched === (await page.evaluate<string>(`document.getElementById("untouched").get("smiles")`)) && sameAs(first.file.replace(/\r\n/g, "\n"), drawnText(file.drawn, "molfile")).same);
+  held(`one with no name is no field, one whose structure was not read sends nothing, one given nothing an empty value (${Object.keys(first).join(", ")})`, Object.keys(first).join() === "compound,untouched,file,nothing" && first.nothing === "");
   await page.evaluate(`${el}.setAttribute("form-value", "molfile")`);
   await until("the molfile as the field's value", async () => (await sent()).compound.includes("M  END"));
   await page.evaluate(`${el}.removeAttribute("form-value")`);
@@ -956,13 +950,13 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
 
   await page.evaluate(`document.getElementById("set").disabled = true`);
   await until("the picture in the page's place", async () => !(await pageShown()));
-  held("disabled, by its fieldset, it is not sent and shows what was drawn, and the mark for editing is gone", await page.evaluate<boolean>(`(async () => !("compound" in window.sent()) && !("asks" in window.sent()) && (await ${el}.get("smiles")) === "CCC" && document.getElementById("asks").shadowRoot.querySelector("button").hidden)()`));
+  held("disabled, by its fieldset, it is not sent and shows what was drawn", await page.evaluate<boolean>(`(async () => !("compound" in window.sent()) && !("untouched" in window.sent()) && (await ${el}.get("smiles")) === "CCC")()`));
   const at = await over();
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at, { button: "left", clickCount: 1 });
   await new Promise((go) => setTimeout(go, 400));
   held("nor can it be reached into", !(await pageShown()));
   await page.evaluate(`document.getElementById("set").disabled = false`);
-  held("enabled again it is sent as it was drawn", (await sent()).compound === "CCC" && (await page.evaluate<boolean>(`!document.getElementById("asks").shadowRoot.querySelector("button").hidden`)));
+  held("enabled again it is sent as it was drawn", (await sent()).compound === "CCC");
 
   /** Its atoms' places, from the first of them: a file read is put in the middle of the page. */
   const lies = () => page.evaluate<string>(`${el}.get("molfile").then((text) => { const at = text.split("\\n").map((l) => l.trim().split(/ +/)).filter((w) => /^[A-Z][a-z]?$/.test(w[3] ?? "")); return at.map((w) => [0, 1].map((i) => (w[i] - at[0][i]).toFixed(3)).join(" ")).join(", "); })`);
@@ -973,7 +967,7 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
   await opened();
   const [again, after] = [(await sent()).compound, await lies()];
   held(`gone back to, the form is filled in again: it has what was drawn (${again}), as it lay (${after})`, again === "CCC" && after === before && after.split(", ").length === 3);
-  held("what was not changed is as the page gives it", await page.evaluate<boolean>(`document.getElementById("file").value === "" && window.sent().asks === "CCO"`));
+  held("what was not changed is as the page gives it", await page.evaluate<boolean>(`document.getElementById("file").value === "" && window.sent().untouched === "CCO"`));
   await page.evaluate(`document.getElementById("form").reset()`);
   await until("what the page gives", async () => (await sent()).compound === "CC");
   await page.evaluate(`${el}.ready`);
