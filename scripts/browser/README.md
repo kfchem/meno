@@ -62,10 +62,11 @@ the keys answers them. The site's own buttons open and save by the element's `op
 Then (`talkHere.ts`; alone: `-- talk`) a talk is given in an element: on the whole screen, by
 the element's own full screen with a second screen there too, left by Escape and by the
 browser's own way, the site's page then as it was; and, full screen refused, in its box.
-Then (`columnHere.ts`; alone: `-- column`) a text is read in the column, looked at, shut and
-opened again, and typed in where it is edited; in a narrow element the column stays in its
-box, and the wheel over it is the site's till the element has the keys. The three share a
-visitor's hands (`hands.ts`).
+Then (`columnHere.ts`; alone: `-- column`) the column and a menu are the same to the pixel
+whatever the size of the site's own letters; a file with its column open is seen whole beside
+it; and a text is read in the column, looked at, shut and opened again, and typed in where it
+is edited; in a narrow element the column stays in its box, and the wheel over it is the
+site's till the element has the keys. The three share a visitor's hands (`hands.ts`).
 On a page with a form, elements are its fields: what is sent, before and after a bond
 is drawn, reset, disabled by their fieldset, filled in again as the page is gone back
 to, and sent to the site.

@@ -513,7 +513,9 @@ sentence; so is it without the part `files`.
 
 Texts, tables and pictures stand on an element's page as in the app, and texts and tables are
 read in the app's column (`TextColumn.tsx`), which lies over the page's right side within the
-element's box. A file saved with its column open is given with it open.
+element's box. A file saved with its column open is given with it open, and is seen whole in
+what the column leaves of the page, as small as that takes, down to a tenth; the column shut, it is
+as large as the whole of the element lets it (`utils/viewRoom.ts` `LEAST_OPENED`).
 
 - **Edited**, a text is typed in there with the app's keys, each a step to undo. The keys of a
   text's field are its own: neither the page under it nor the site hears what is typed.

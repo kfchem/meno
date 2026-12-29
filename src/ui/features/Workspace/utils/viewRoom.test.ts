@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keptWhole, roomGoing, roomGone, roomScaled, seenWhole, viewInRoom, type Room, type RoomHeld } from "./viewRoom";
+import { keptWhole, LEAST_OPENED, roomGoing, roomGone, roomScaled, seenWhole, viewInRoom, type Room, type RoomHeld } from "./viewRoom";
 
 // (a canvas 1200 by 800 pixels at a zoom of 10: 120 by 80 of the page, its middle at the origin)
 const view = { x: 0, y: 0, zoom: 10 };
@@ -127,5 +127,24 @@ describe("the view given back", () => {
     const back = roomScaled(laid, 1 / k, about);
     expect(back.from.x).toBeCloseTo(opened.from.x, 9);
     expect(back.from.zoom).toBeCloseTo(opened.from.zoom, 9);
+  });
+});
+
+describe("what a canvas was made with, the column over it from the first", () => {
+  const cover = under(900);
+  const things = [() => [wide]];
+
+  it("is whole in what little is left, and as large as it was once the column is shut", () => {
+    const held = roomGone(roomGoing(null, view, room, cover, things, LEAST_OPENED), cover);
+    const at = onScreen(wide, held.ours, cover);
+    expect([at.left, at.right].map(Math.round)).toEqual([16, 300 - 16]);
+    expect(roomGone(roomGoing(held, held.ours, cover, room, things), room).ours).toEqual(view);
+    // (laid again at another scale meanwhile: held so still)
+    expect(roomScaled(held, 1.25).least).toBe(LEAST_OPENED);
+  });
+
+  it("a page worked on is not made so small for it, nor what was opened where next to nothing is left", () => {
+    expect(roomGone(roomGoing(null, view, room, cover, things), cover).ours.zoom).toBe(view.zoom);
+    expect(roomGone(roomGoing(null, view, room, under(1200), things, LEAST_OPENED), under(1200)).ours.zoom).toBe(view.zoom);
   });
 });

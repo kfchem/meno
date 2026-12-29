@@ -5,6 +5,7 @@
  */
 import type { Page } from "../figure/still/browser";
 import { handsOn, OF_TEXT, rest, type At } from "./hands";
+import { inkIn } from "./ink";
 import { came, until } from "./served";
 
 type Read = (bytes: Uint8Array) => Record<string, unknown>;
@@ -91,7 +92,17 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   // ---- looked at
   await mouse("mouseMoved", { x: 2, y: 2 });
   await put({ reads: { src: "/files/whole.meno" } }, "width: 700px; height: 400px");
-  await shown("reads");
+  /** What is drawn on the page beside its column, or on all of it: from that part's own corner, and how wide the part is. */
+  const beside = async () => {
+    const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, right, height }, column) => ({ x: x + scrollX + 8, y: y + scrollY + 8, width: (column?.getBoundingClientRect().x ?? right) - x - 16, height: height - 16 }))(document.getElementById("reads").getBoundingClientRect(), document.getElementById("reads").shadowRoot.querySelector("aside[aria-label=Texts]"))`);
+    return { ...(await inkIn(page, box)), width: box.width };
+  };
+  await until(`"reads" to be shown`, () => has("reads", `!!root.querySelector(".page.shown")`));
+  const come = await beside();
+  await rest(1200);
+  const stood = await beside();
+  const apart = (a: typeof come, b: typeof come) => Math.max(...(["x0", "y0", "x1", "y1", "width"] as const).map((k) => Math.abs(a[k] - b[k])));
+  held(`a file with its column open is seen whole beside it as it comes, and stands there (${[come, stood].map((a) => `${a.x0.toFixed(1)} to ${a.x1.toFixed(1)} of ${a.width}`).join(" | ")})`, come.x0 > 4 && come.x1 < come.width - 4 && apart(come, stood) < 1);
   await enter("reads");
   held("looked at, the text it was given with open is read in its column", (await open("reads")) && (await words("reads")) === "What was done.\nWhat was seen.");
   held(`nothing in it is of the site's own look (${await page.evaluate<string>(`((b) => b && getComputedStyle(b).color)(document.getElementById("reads").shadowRoot.querySelector('[aria-label="Hide texts"]'))`)})`, await has("reads", `[...${COLUMN}.querySelectorAll("*")].every((e) => getComputedStyle(e).color !== "${SITE_COLOR}")`));
@@ -100,6 +111,10 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   const still = await words("reads");
   held(`typed at, it stays as it was (${JSON.stringify(still)})`, still === "What was done.\nWhat was seen.");
   await hide("reads");
+  const alone = await beside();
+  await key("1", OF_TEXT);
+  await rest(900);
+  held(`and the column shut, as large as the whole of the element takes it (${alone.x0.toFixed(1)} to ${alone.x1.toFixed(1)} of ${alone.width})`, apart(alone, await beside()) < 1 && alone.x1 - alone.x0 > 2 * (come.x1 - come.x0));
   await press(await at("reads", SHEET.x, SHEET.y), "left", 2);
   held("shut, it is opened again by two clicks on its sheet", await open("reads"));
   await rest(900);
