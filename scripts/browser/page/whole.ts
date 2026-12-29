@@ -6,7 +6,7 @@ import { readMenoFile } from "../../../src/lib/doc/menoFile";
 import type { Drawn, Molecule3D } from "../../../src/ui/features/Workspace/store/types";
 import { workspaceIn } from "../../../src/ui/views/openFile";
 import { openSaved } from "../../../src/ui/features/Workspace/utils/readEach";
-import { workspaceFile } from "../../../src/ui/features/Workspace/utils/workspace";
+import { keptNamedIn, workspaceFile } from "../../../src/ui/features/Workspace/utils/workspace";
 import { piecesPutIn } from "../../../src/ui/features/Workspace/workflow/keptJobs";
 
 /** Alanine's skeleton, drawn. */
@@ -61,4 +61,4 @@ async function savedAs(store: ReturnType<typeof storeOf>): Promise<Uint8Array> {
 }
 
 /** What a workspace's file holds, as its JSON says it. */
-export const read = (bytes: Uint8Array): Record<string, unknown> => JSON.parse(readMenoFile(new Uint8Array(bytes), () => new Map()).workspace) as Record<string, unknown>;
+export const read = (bytes: Uint8Array): Record<string, unknown> => JSON.parse(readMenoFile(new Uint8Array(bytes), keptNamedIn).workspace) as Record<string, unknown>;
