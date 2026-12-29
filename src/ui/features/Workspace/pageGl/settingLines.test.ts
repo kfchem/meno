@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CHECK_OPTIONS } from "../workflow/checkStructures";
+import { CHECK_OPTIONS } from "../workflow/checkOptions";
 import { soughtOptions } from "../../../../lib/chem/conformersSought";
-import { compareNeeds, FLOOR_REFUSED, howOf, KINDS, madeName, RANK_KEEP_NEEDED, rankNeeds, REACH_REFUSED } from "../workflow/kinds";
+import { KINDS, madeName } from "../workflow/kinds";
+import { compareNeeds, FLOOR_REFUSED, howOf, RANK_KEEP_NEEDED, rankNeeds, REACH_REFUSED, kindSaid } from "../workflow/kindSaid";
 import { cardLines, listLines, SETTING_MOST, settingLines, settingWhole, WORDS_COL } from "./cardFace";
 import { textWidth } from "./texts";
 import type { Option } from "../../../../lib/options";
@@ -59,7 +60,7 @@ describe("a step's setting on its card", () => {
 
   it("is whole for every kind of step as it is first added, broken only between its parts where each fits a line", () => {
     for (const k of KINDS) {
-      const text = settingOf(k.name, howOf(k.options ?? [], undefined, k.how));
+      const text = settingOf(k.name, howOf(k.options ?? [], undefined, kindSaid(k.kind).how));
       const lines = settingLines(text, WORDS_COL);
       expect(lines.length, text).toBeLessThanOrEqual(SETTING_MOST);
       expect(lines.join(" "), text).toBe(text);
@@ -76,7 +77,7 @@ describe("a step's setting on its card", () => {
         const gate = options.find((g) => g.id === o.when?.id);
         for (const v of otherValues(o)) {
           for (const own of [chosen(o, v), ...(gate && !o.when!.in.includes(gate.default) ? [{ ...chosen(gate, o.when!.in[0]), ...chosen(o, v) }] : [])]) {
-            const text = settingOf(k.name, howOf(options, own, k.how));
+            const text = settingOf(k.name, howOf(options, own, kindSaid(k.kind).how));
             expect(settingLines(text, WORDS_COL).join(" "), `${k.kind}: ${JSON.stringify(own)}`).toBe(text);
             walked++;
           }
@@ -91,7 +92,7 @@ describe("a step's setting on its card", () => {
     const options = [...(k.options ?? []), ...(k.own ?? [])];
     for (const property of ["Entry", "product", "reaction coordinate step", "Compound number (parent)"])
       for (const several of ["aside", "ask"]) {
-        const text = settingOf(k.name, howOf(options, { reference: "property", property, several }, k.how));
+        const text = settingOf(k.name, howOf(options, { reference: "property", property, several }, kindSaid(k.kind).how));
         expect(text).toContain(`matched on ${property}`);
         expect(text).toContain("Klyne");
         expect([property, settingLines(text, WORDS_COL).join(" ")]).toEqual([property, text]);
@@ -156,7 +157,7 @@ describe("a number that is none, on any step's card", () => {
       for (const o of options.filter((x) => x.type === "number")) {
         for (const v of [Number.NaN, "", Number.POSITIVE_INFINITY]) {
           const own = { [o.id]: v };
-          const said = `${howOf(options, own, k.runs === "entries" ? k.how : undefined)} | ${madeName(k.kind, options, own)}`;
+          const said = `${howOf(options, own, k.runs === "entries" ? kindSaid(k.kind).how : undefined)} | ${madeName(k.kind, options, own)}`;
           expect(said, `${k.kind}: ${o.id} given ${String(v)}`).not.toMatch(/NaN|Infinity|undefined/);
         }
       }

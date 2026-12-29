@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Property, Restraint } from "../../../../lib/entry";
-import { NUMBERING, OWN_NUMBERING, restraintsTable, type RestraintRow } from "../../../../lib/steps/restraints";
+import { restraintsTable, type RestraintRow } from "../../../../lib/steps/restraints";
+import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/numbering";
 import type { Wire, WorkflowSet, WorkflowStep } from "../store/types";
 import type { SetEntry } from "./entries";
 import type { Flow } from "./flow";

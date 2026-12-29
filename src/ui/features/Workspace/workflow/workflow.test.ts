@@ -25,7 +25,8 @@ import { addSet, addStep, connect, moveSet, removeSet, removeStep, removeWire, u
 import { frameAround, framesFitted, framesSettled, structureBox } from "./fitFrames";
 import { energiesBy, laidOver, placeResults, resultsOf, runStep, type RunWith } from "./run";
 import { offeredFirst, offeredSteps } from "./offered";
-import { inputsOf, needsOf } from "./kinds";
+import { inputsOf } from "./kinds";
+import { needsOf } from "./kindSaid";
 import { doerOf } from "./doers";
 import { pluginById } from "../../../../lib/calc/catalog";
 import { populations } from "../utils/molecule3d";

@@ -30,7 +30,8 @@ import { flowAlone, selectedAlone, type FlowPart } from "../workflow/clickAgain"
 import { positionMarks } from "../workflow/substituents";
 import { saltsSaid } from "../workflow/saltsSaid";
 import { schemeSaid } from "../workflow/schemeRoles";
-import { countOf, countSaid, numberedOn, recordHow, recordNumber, recordWhy, type Frame } from "../workflow/entries";
+import { countOf, recordNumber, type Frame } from "../workflow/entries";
+import { countSaid, numberedOn, recordHow, recordWhy } from "../workflow/entriesMade";
 import { useIdentitiesAnswered } from "../chem/identityOff";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { askedOnce } from "../../../../lib/chem/conformersSought";
@@ -61,13 +62,16 @@ import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
 import { droppedBy, outGoingRound, resultsFrom } from "../workflow/earlierRuns";
 import { filterAsks } from "../workflow/filterAsks";
-import { cardHighOf, exitsOf, howOf, inputsOf, kindInfo, optionsOf, optionsTaking } from "../workflow/kinds";
+import { cardHighOf, exitsOf, inputsOf, kindInfo, optionsOf, optionsTaking } from "../workflow/kinds";
+import { howOf, kindSaid } from "../workflow/kindSaid";
 import { cardFrameOf, exitStart, givenAbove, wiresPass } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
-import { CARD_H, CARD_W, checkGives, countRoom, framesHash, givesAt, HTML_DISTANCE, goneRound, NAME_DOWN, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireEnds, type WireRouted } from "../workflow/look";
+import { CARD_H, CARD_W, checkGives, countRoom, givesAt, NAME_DOWN, portDown, PORT_PAGE_PX, PX, setTakes, stepTakes as portTakes, byTurn, wireRoute, type WireEnds, type WireRouted } from "../workflow/look";
+import { framesHash, HTML_DISTANCE, goneRound, onLayer, shuttingCard, underCard, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireKey } from "../workflow/wireLanes";
 import { openTableWidth } from "../workflow/heldView";
-import { byOf, doerOf, inputsFor, installedFor, kindsOf, notReadyFor, optionsNeed, setName, stepOptions, takesNothingBy } from "../workflow/doers";
+import { byOf, doerOf, inputsFor, installedFor, kindsOf, setName, stepOptions, takesNothingBy } from "../workflow/doers";
+import { notReadyFor, optionsNeed } from "../workflow/stepNeeds";
 import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "../workflow/diagramOptions";
 import { lookFor, useInstalled } from "../../../../lib/plugins/installed";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
@@ -134,7 +138,7 @@ let passing = false;
  * now, or its ends came to be one above the other), eased there from where
  * it was over `DURATION.move` with `EASE`, so that a wire never jumps
  * (theme/motion). Its ends are where `target`'s are, always - only the rest
- * is eased (look `WireEasing`). Worked out as it is drawn, from the target
+ * is eased (wireLanes `WireEasing`). Worked out as it is drawn, from the target
  * of this drawing, not set for the next: so that a wire dragged by its
  * card never comes away from its port, however slow the machine - an
  * update set aside for later can wait behind a drag's, all the drag long.
@@ -173,7 +177,7 @@ type Routed = { key: string; p: Pt; q: Pt; route: WireRouted };
  * comes, the longest waiting first: so that a card dragged among many
  * wires keeps up with the pointer, those it is not wired to following some
  * frames behind. Then the wires going round are moved apart where they
- * would run on one another, each into a lane of its own (look `wireLanes`)
+ * would run on one another, each into a lane of its own (wireLanes `wireLanes`)
  * - half a bond clear of `frames`, the page's sets and cards - and each
  * drawn through as many points as make it smooth at `zoom` (look
  * `pointsFor`, `byTurn`). A wire whose way, or lane, moved is eased there
@@ -1178,7 +1182,7 @@ export default function Workflow2D() {
       // (Add's: its formula, the number wired into its Number with it, where one is)
       // (Filter's: its conditions by what comes into it, workflow/filterAsks)
       const filters = s.kind === "filter" ? filterAsks(flow, s, byOf) : undefined;
-      const how = filters ? filters.how : s.kind === "add" ? addHow(optionsOf(takes, own), wiresInto(flow, s.id, "number").length > 0) : howOf(takes, own, byOf(s) === "meno" ? info.how : undefined, s.bound);
+      const how = filters ? filters.how : s.kind === "add" ? addHow(optionsOf(takes, own), wiresInto(flow, s.id, "number").length > 0) : howOf(takes, own, byOf(s) === "meno" ? kindSaid(s.kind).how : undefined, s.bound);
       const run = runs.get(s.id);
       const state = run?.waiting ? "waiting" : (states.get(s.id) ?? "ready");
       const missing = notReadyFor(s, once) ?? (diagram ? diagramNeeds(flow, s) : filters?.needs);

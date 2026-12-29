@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkGives, givesAt, onLayer, PORT_STEP, PX, setGives, shuttingCard } from "./look";
+import { checkGives, givesAt, PORT_STEP, PX, setGives } from "./look";
+import { onLayer, shuttingCard } from "./wireLanes";
 
 describe("a part on the workflow's layer", () => {
   it("lies at its place on the page, its pixels the page's", () => {

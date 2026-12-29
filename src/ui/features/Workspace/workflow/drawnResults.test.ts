@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Model, WorkflowSet } from "../store/types";
-import { BEFORE_THE_EDIT, countOf, countSaid, drawnEntries, heldOwn, drawnHash, holdsOf, numberedRecord, readDrawnRecord, recordNumber, setMembers } from "./entries";
+import { BEFORE_THE_EDIT, countOf, drawnEntries, heldOwn, drawnHash, holdsOf, readDrawnRecord, recordNumber, setMembers } from "./entries";
+import { countSaid, numberedRecord } from "./entriesMade";
 import { canWire, givesOf, inputKey, inputOf, resultOf, stateOf } from "./flow";
 import { runMenoDrawn } from "./meno";
 import { addSet, addStep, connect, membersSettled, removeStep, removeWire } from "./model";

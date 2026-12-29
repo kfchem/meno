@@ -38,13 +38,16 @@ import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
 import { COORDINATION_BOND } from "../../../../../lib/chem/molecule";
 import { boundGroups } from "../../../../../lib/boundOptions";
-import { absentSaid, byOf, doerName, installedFor, olderSaid, optionsFor, programsFor, renderPresets, roundsNeed, stepValues, takesNothingBy } from "../../workflow/doers";
+import { absentSaid, byOf, doerName, installedFor, olderSaid, optionsFor, programsFor, renderPresets, stepValues, takesNothingBy } from "../../workflow/doers";
+import { roundsNeed } from "../../workflow/stepNeeds";
 import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
 import type { Restraint } from "../../../../../lib/entry";
 import { partOf } from "../../chem/cleanUp";
-import { drawnHashesAsked, entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, notDescribedWhy, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, spinUnsaidWhy, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
-import { convergedOf, heldWhy } from "../../workflow/converged";
+import { drawnHashesAsked, entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, recordNumber, setEntries, type DrawnEntry, type SetEntry } from "../../workflow/entries";
+import { madeFrom, notDescribedWhy, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, spinUnsaidWhy, whenDrawnKnown } from "../../workflow/entriesMade";
+import { convergedOf } from "../../workflow/converged";
+import { heldWhy } from "../../workflow/convergedSaid";
 import { runTook } from "../../workflow/runTime";
 import { entryMark } from "../../workflow/sameEntry";
 import { skeletonWhy } from "../../../../../lib/chem/skeleton";
@@ -79,7 +82,8 @@ import { compoundKeysAsked, isomerUnknown } from "../../workflow/compoundKeys";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
 import { SET_ASIDE } from "../../workflow/setAside";
-import { CARRIER, CHECKS, UNSAID, untoldSaid, type Checked, electronsAnswered, electronsOpen } from "../../workflow/checkStructures";
+import { CHECKS, untoldSaid, type Checked, electronsAnswered, electronsOpen } from "../../workflow/checkStructures";
+import { CARRIER, UNSAID } from "../../workflow/checkOptions";
 import { runsInOrder } from "../../workflow/runOrder";
 import { CARRIER_ASIDE, CARRIER_KIND, CARRIER_TOO_MANY, carrierOpen, carrierPlaced, type CarrierOpen } from "../../workflow/carriersAsked";
 import { chosenBy, PAIR } from "../../workflow/answers";
@@ -1063,7 +1067,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const outcome = { ok: true as const, holds, kept: worked, aside, said: ran.said, ...(asideDrawn.length ? { asideDrawn } : {}) };
     const results = resultsOf(outcome, ran.kind ?? step.kind);
     const turns = turnsFor(d, id, ran.kind ?? step.kind, results);
-    // (the structures it draws, their identities known first - off the drawing thread, workflow/entries `whenDrawnKnown` - so
+    // (the structures it draws, their identities known first - off the drawing thread, workflow/entriesMade `whenDrawnKnown` - so
     //  that putting them down works none out)
     whenDrawnKnown(recorded(results), () => {
       edit("add results", (x) => put(x, (kept) => withResults(kept, step, outcome, w, turns)));
@@ -1745,7 +1749,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!entries.length) return void fail(id, "Nothing came in", at, key);
     const options: OptionValues = stepValues(step, plugin.id);
     // (those that are not known whole - their bond orders, their hydrogens: set aside by name before anything is sent, never
-    //  counted as the molecules they are not (entries `notDescribedWhy`) - and any that cannot be made ready for its plugin, by
+    //  counted as the molecules they are not (entriesMade `notDescribedWhy`) - and any that cannot be made ready for its plugin, by
     //  what went wrong with it: each alone, the rest sent. `counted`, what the step's line counts it by)
     const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
     const whyOf = new Map(input.molecules.map((m) => [m.id, { why: notDescribedWhy(m), bare: isSkeleton(m) }]));

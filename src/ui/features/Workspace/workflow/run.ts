@@ -14,25 +14,28 @@ import { firstTurn } from "../utils/firstTurn";
 import { energiesFrom, lowestKept } from "../utils/lowest";
 import { copiesOf } from "./copies";
 import { countsAlike } from "./forms";
-import { calcProperties, compoundLetter, entryOfSet, holdsOf, numberShown, setMembers, setMolecules, setEntries, frameXyz, framesOf, keptOf, keptAlike, imaginaryOf, marksOf, unlikeMade, drawingKey, LARGE_SET, plainAmong, keptKnown, type Frame, type SetEntry } from "./entries";
+import { compoundLetter, entryOfSet, holdsOf, setMembers, setMolecules, setEntries, frameXyz, framesOf, keptOf, imaginaryOf, unlikeMade, drawingKey, LARGE_SET, plainAmong, type Frame, type SetEntry } from "./entries";
+import { calcProperties, numberShown, keptAlike, marksOf, keptKnown } from "./entriesMade";
 import { chipWide } from "./selectionSet";
 import { isHeld } from "./onPage";
 import { allWiresInto, emptyAt, findSet, givesOf, inputKey, inputOf, landing, moleculesSeen, repeatHolding, resultOf, setsAside, sourcesInto, stateOf, stepOf, stepsBefore, tableInto, tableWired, tablesJoined, wiresInto } from "./flow";
 import { chartOfTable, chartSaid, type ChartValue } from "../../../../lib/chart";
 import { diagramOf, diagramSaid, levelNamer, propertiesTyped, type DiagramValue, type RowCompound } from "../../../../lib/energyDiagram";
-import { ONE_EXIT, comeTogether, exitsOf, inputsOf, kindInfo, modeRead, laterPortsNeed, MENO_DOES, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, restHolds, type Holds3D, type SetHolds, type SetKind, type StepKind, type StepPort, type ValueKind } from "./kinds";
+import { ONE_EXIT, comeTogether, exitsOf, inputsOf, kindInfo, laterPortsNeed, MENO_DOES, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, restHolds, type Holds3D, type SetHolds, type SetKind, type StepKind, type StepPort, type ValueKind } from "./kinds";
+import { modeRead } from "./kindSaid";
 import { LANDING } from "./repeat";
 import { MENO_ONLY, VALUE_KINDS } from "../../../../lib/plugins/steps";
 import { byOf, doerName, inputsFor, MENO, stepValues, takesBy, takesNothingBy } from "./doers";
 import { pluginById } from "../../../../lib/calc/catalog";
 import { chipRows, HELD_LEAST_W, heldFrame } from "./heldView";
-import { SET_PAD, SET_TOP, LEAST_W, PX, SUMMARY_PX } from "./look";
+import { SET_PAD, SET_TOP, LEAST_W, PX } from "./look";
+import { SUMMARY_PX } from "./wireLanes";
 import { columnWidth, placeAgain, placeFor, roomMadeFor } from "./place";
 import { keptNames, takeFrames, type Which } from "./takeFrames";
 import { DRAWN_AND_3D, notResults, PAIRED, runMeno, runMenoDrawn, runMenoPair, type CalcLevel, type Outcome, type Outcome3D } from "./meno";
 import { pushTo } from "./compoundKeys";
 import { answersRan, asks, askedKept, MAPS, SEVERAL, type LeftAsked } from "./asked";
-import { CARRIER, UNSAID } from "./checkStructures";
+import { CARRIER, UNSAID } from "./checkOptions";
 import type { OptionValues } from "../../../../lib/options";
 import { beside3dSaid, clear3dNamed } from "./beside3d";
 import { ontoStructures } from "./ontoStructures";
@@ -1038,7 +1041,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     const countsFrom = first.countsFrom && g.every((e) => e.countsFrom === first.countsFrom) ? first.countsFrom : undefined;
     const symmetry = g.every((e) => e.symmetryNumber != null) ? g.map((e) => e.symmetryNumber!) : undefined;
     // (each conformer's properties, as it came, and what its own calculation read - its free energy, its vibrations - which
-    //  the molecule's one calculation below cannot keep for each (entries `calcProperties`): an empty map where it had none)
+    //  the molecule's one calculation below cannot keep for each (entriesMade `calcProperties`): an empty map where it had none)
     const carried = g.map((e) => ({ ...e.properties, ...calcProperties(e) }));
     const properties = carried.some((p) => Object.keys(p).length) ? carried : undefined;
     // (what the calculation was, where a program worked them out - each conformer's results its own, not the

@@ -5,9 +5,10 @@ import { addMolecule3d, emptyWorkspaceDocument, type WorkspaceDocument } from ".
 import type { Molecule3D } from "../store/types";
 import { setMolecules } from "./entries";
 import { findSet, resultOf } from "./flow";
-import { howOf, kindInfo, needsOf } from "./kinds";
+import { kindInfo } from "./kinds";
+import { howOf, needsOf, kindSaid } from "./kindSaid";
 import { addHow } from "./addStep";
-import { countSaid } from "./entries";
+import { countSaid } from "./entriesMade";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { readWorkflow } from "./saved";
@@ -88,7 +89,7 @@ describe("a Number step", () => {
     expect(needsOf({ kind: "number", options: { what: "typed", unit: "furlongs" } })).toBe("furlongs is no unit Meno knows");
     // (its card says what was chosen - the default temperature unsaid - and its set, the number as the chips write one)
     const info = kindInfo("number");
-    expect([howOf(info.options!, {}, info.how), howOf(info.options!, { temperature: 310 }, info.how), howOf(info.options!, { what: "typed", value: 1.894, unit: "kcal/mol" }, info.how)]).toEqual(["standard state", "standard state at 310 K", "1.89 kcal/mol"]);
+    expect([howOf(info.options!, {}, kindSaid(info.kind).how), howOf(info.options!, { temperature: 310 }, kindSaid(info.kind).how), howOf(info.options!, { what: "typed", value: 1.894, unit: "kcal/mol" }, kindSaid(info.kind).how)]).toEqual(["standard state", "standard state at 310 K", "1.89 kcal/mol"]);
     expect(countSaid({ number: { value: 1.8943, unit: "kcal/mol" } }, { holds: "number", entries: 1, compounds: 1 })).toBe("1.89 kcal/mol");
     expect(countSaid({ number: { value: 2.5, unit: "kJ/mol" } }, { holds: "number", entries: 1, compounds: 1 })).toBe("2.5 kJ/mol");
     expect(needsOf({ kind: "number", options: { temperature: 0 } })).toBe("The temperature must be above 0 K");
@@ -127,7 +128,7 @@ describe("an Add step", () => {
 
   it("says on its card what it adds, and what it still needs", () => {
     const info = kindInfo("add");
-    expect(howOf(info.options!, { parts: "energy; thermo.g-correction", as: "G-DFT" }, info.how)).toBe("G-DFT = energy + thermal correction to G");
+    expect(howOf(info.options!, { parts: "energy; thermo.g-correction", as: "G-DFT" }, kindSaid(info.kind).how)).toBe("G-DFT = energy + thermal correction to G");
     expect(addHow({ parts: "energy; thermo.g-correction", as: "G-DFT" }, true)).toBe("G-DFT = energy + thermal correction to G + number");
     expect(needsOf({ kind: "add", options: {} })).toBe("Name the properties to add");
     expect(needsOf({ kind: "add", options: { parts: "energy" } })).toBe("Name what the sum is written as");

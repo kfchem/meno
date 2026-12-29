@@ -6,9 +6,10 @@ import { describe, expect, it } from "vitest";
 import { geometryKey, type Property } from "../../../../lib/entry";
 import { chiral, fluorobenzene, listed, shuffled } from "../../../../lib/chem/atomOrder.fixtures";
 import type { Molecule } from "../../../../lib/chem/molecule";
-import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
-import { convergedAt } from "./converged";
-import { calcProperties, keptAlike, numberingOf, unlikeMade, type SetEntry } from "./entries";
+import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/numbering";
+import { convergedAt } from "./convergedSaid";
+import { numberingOf, unlikeMade, type SetEntry } from "./entries";
+import { calcProperties, keptAlike } from "./entriesMade";
 import { asFirst, entryRenumbered, numberedAnew } from "./renumbered";
 import { runMeno } from "./meno";
 

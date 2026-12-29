@@ -24,7 +24,7 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
       ...["beside3d", "checkOff", "enumerateChecks", "enumerateOff", "heldRows", "hydrogensAsked", "matchAsked", "meno", "mirrorImage", "ontoStructures", "programs", "repeatRun", "run", "runTime", "structureSteps", "valueSteps"].map((name) => `${W}workflow/${name}.ts`),
     ],
     // (the acts of a run, there whether or not it is; and what the page asks of the files a run is made of, each kept apart from it)
-    page: [`${W}store/slices/runs.ts`, ...["compoundKeys", "programsKept", "setAside", "setsLaid"].map((name) => `${W}workflow/${name}.ts`)],
+    page: [`${W}store/slices/runs.ts`, ...["checkOptions", "compoundKeys", "programsKept", "setsLaid"].map((name) => `${W}workflow/${name}.ts`)],
     // (the worker products are enumerated in, made by the app as it begins)
     window: ["main.tsx"],
   },
@@ -90,6 +90,18 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     window: [],
   },
 };
+
+/**
+ * Files of more than one part and of no page: what a step says of itself (`kindSaid`), what a run makes of a set's entries, and the work of
+ * the steps whose card says it in their own words, with the lib's behind them. What a page keeps, copies and saves a step by stands apart
+ * from each, in files the page has (`kinds`, `entries`, `positions`, `lib/steps/numbering` ...).
+ */
+export const OFF_THE_PAGE: readonly string[] = [
+  ...["addStep", "barrierStep", "checkStructures", "convergedSaid", "ensembleStep", "entriesMade", "enumerate", "joinStep", "kindSaid", "pairs", "setAside", "stepNeeds", "stereoKept", "stereoisomers", "structuresTable", "substituents", "takeFrames", "wireLanes"].map((name) => `${W}workflow/${name}.ts`),
+  ...["add", "base", "ensemble", "filter", "group", "join", "match", "tag"].map((name) => `lib/nodes/${name}.ts`),
+  ...["compareBonding", "restraints", "species"].map((name) => `lib/steps/${name}.ts`),
+  ...["calc/expansionDrawn", "calc/wfx", "energyDiagram"].map((name) => `lib/${name}.ts`),
+];
 
 /** Whether `module` is of the part `name` alone. */
 export const isOf = (name: PartName, module: string): boolean => {

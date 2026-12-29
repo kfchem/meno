@@ -40,7 +40,7 @@ import { downAndAcross } from "./downAndAcross";
 import { filledIn } from "./filledMarks";
 import { mentionAt } from "./compoundMentions";
 import { familyOf, isVariableLabel } from "./compoundWords";
-import { STEREO_COLUMN, STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
+import { STEREO_COLUMN, STEREO_NOT_WRITTEN } from "../workflow/stereoColumn";
 
 /** A structure numbered in a PDF, as it was read: its drawing (its middle at naught), its box on the page, and its identity - none where that is not worked out in full. */
 export type StructureRead = { model: Model; box: Box; identity: string | null };

@@ -13,7 +13,8 @@ import { comingIntoView } from "../../utils/appear";
 import { conversationRooms, freeOutside, outOfRooms, pageBoxes, roomInFrame, standing } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
-import { byOf, kindsOf, optionsFor, optionsNeed, stepRole } from "../../workflow/doers";
+import { byOf, kindsOf, optionsFor, stepRole } from "../../workflow/doers";
+import { doWith } from "../../parts/asked";
 import { searchesSolids } from "../../workflow/flow";
 import type { StepKind } from "../../workflow/kinds";
 import type { Bound } from "../../../../../lib/boundOptions";
@@ -37,7 +38,7 @@ import type { DrawnModel, DrawnRecord, EditorState, Molecule3D, WireEnd, Workflo
 import { stepRunsOf } from "./runs";
 import { joinedStructures } from "../../utils/joinedParts";
 import { numberedApart } from "../../utils/renumbered";
-import { positionIds } from "../../workflow/substituents";
+import { positionIds } from "../../workflow/positions";
 import type { CompoundRow } from "../../utils/compoundSet";
 import { chosenAsSet, drawnAsSet, compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../../utils/compoundSetPage";
 
@@ -246,7 +247,8 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       // (one that cannot run until a value of its options is given - a window, the chemist's own: its card opened, the field asking
       //  for it focused, so that the ask is seen as it is put down)
       const put = doc.getState().steps?.find((s) => s.id === id);
-      if (put && optionsNeed(put, searchesSolids(doc.getState(), put))) get().setWorkflowView({ openStep: id });
+      // (a step's words are of the part that draws it: there before a step is put down, parts/asked `onceThere`)
+      if (put) doWith("workflow", on(), (door) => void (door.optionsNeed(put, searchesSolids(doc.getState(), put)) && get().setWorkflowView({ openStep: id })));
       return id;
     },
     repeatSteps: (ids: readonly number[]) => {

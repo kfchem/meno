@@ -10,7 +10,8 @@ import { appendModel, createWorkspaceDocument, type WorkspaceDocument } from "..
 import { exportedDrawn, structureFileText } from "../fileActions";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Drawn, DrawnRecord, Model } from "../store/types";
-import { drawnHash, drawnIn, numberedRecord, structureMember } from "../workflow/entries";
+import { drawnHash, drawnIn, structureMember } from "../workflow/entries";
+import { numberedRecord } from "../workflow/entriesMade";
 import { addSet } from "../workflow/model";
 import { partTaken } from "./partTaken";
 import { recordTitles, sdRecordsSaid } from "./sdRecords";

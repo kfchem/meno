@@ -13,7 +13,7 @@ import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
 import { notInReaction } from "./chem/reactionFile";
 import { smilesText } from "./chem/drawnText";
-import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
+import { STEREO_NOT_WRITTEN } from "./workflow/stereoColumn";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
 import { sayOfWorkspace } from "../../notices";
 import { SEVERAL_SMILES, structureOnClipboard } from "./chem/fromClipboard";

@@ -1,6 +1,6 @@
 /** What makes two structures the same compound, and molecules of one compound its conformers (docs/WORKFLOWS.md): asked by the page itself, and by what Meno's own steps work out (./meno). */
 import { stereoIdentity } from "../../../../lib/entry";
-import { constitutionGroupKey, constitutionOf } from "../../../../lib/nodes/group";
+import { constitutionGroupKey, constitutionOf } from "../../../../lib/nodes/constitution";
 import { identityAsked, identityKnown } from "../chem/identityOff";
 import { compoundLetter, recordOfSet, unlikeMade, type SetEntry } from "./entries";
 import { asFirstInTurns, matchedSaid, noneMatched } from "./renumbered";

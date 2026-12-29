@@ -3,13 +3,13 @@
  * WebGL*; docs/WORKFLOWS.md, *How it looks*): a small ring on a set's or a
  * card's edge, 9 page pixels across - it grows and shrinks with the page,
  * never more than a sixth of what it is on, nor under 5 screen pixels where
- * the page is far (workflow/look `portSize`) - its line a control's; white
+ * the page is far (workflow/wireLanes `portSize`) - its line a control's; white
  * with a grey line, Meno's light colour as it is pointed at, filled with
  * Meno's colour where a wire being drawn may join it. Taken hold of over
  * 12 screen pixels about its middle, however small it is drawn.
  */
 import { colourMix, COLORS } from "../../../theme/colors";
-import { COUNT_PX, INPUT_NAME_OUT, PORT_PAGE_PX, PORT_SHARE, PORT_STEP, PX } from "../workflow/look";
+import { INPUT_NAME_OUT, PORT_PAGE_PX, PORT_SHARE, PORT_STEP, PX, COUNT_PX } from "../workflow/look";
 import type { Region } from "./hits";
 import type { Ring } from "./shapes";
 import type { PageText } from "./texts";
@@ -22,7 +22,7 @@ export type PortAt = { key: string; x: number; y: number; ofPx?: number; label: 
 /** The page pixels a port is drawn at, and the screen pixels it is taken hold of over. */
 export const PORT_PX = { drawn: PORT_PAGE_PX, taken: 12 } as const;
 
-/** A port's size as a control (pageGl/units `Control`): workflow/look `portSize`'s - in page pixels at every zoom, no least on the screen. */
+/** A port's size as a control (pageGl/units `Control`): workflow/wireLanes `portSize`'s - in page pixels at every zoom, no least on the screen. */
 export function portControl(ofPx?: number): Control {
   return { leastScreenPx: 0, onPagePx: PORT_PX.drawn, ...(ofPx != null && ofPx > 0 ? { leastOfPx: { of: ofPx, share: PORT_SHARE } } : {}) };
 }

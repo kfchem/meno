@@ -22,7 +22,7 @@ import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severa
 import { byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, ASK, SEVERAL, type RowIn } from "./asked";
-import { CARRIER, UNSAID } from "./checkStructures";
+import { CARRIER, UNSAID } from "./checkOptions";
 import { entryDrawn, entryRow, type EntryIn } from "./entryRows";
 
 export type Flow = Pick<WorkspaceDocument, "model" | "molecules3d" | "sets" | "steps" | "wires" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>;

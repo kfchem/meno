@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ReaderOutput } from "../../../../lib/calc/output";
 import { geometryKey } from "../../../../lib/entry";
-import { entryOfSet, REFINED_SAID, setEntries, shadowedIn, type SetEntry } from "./entries";
-import { CONVERGED_HOW, convergedAt, convergedIn, convergedOf } from "./converged";
+import { entryOfSet, REFINED_SAID, setEntries, type SetEntry } from "./entries";
+import { shadowedIn } from "./entriesMade";
+import { CONVERGED_HOW, convergedIn, convergedOf } from "./converged";
+import { convergedAt } from "./convergedSaid";
 import { framesMolecule } from "./setTable";
 import { readCarried3D } from "../utils/copyPaste";
 import type { Molecule3D } from "../store/types";

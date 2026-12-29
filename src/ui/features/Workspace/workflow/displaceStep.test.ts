@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CalcInfo } from "../../../../lib/calc/output";
 import type { SetEntry } from "./entries";
 import { kindInfo, optionsOf } from "./kinds";
+import { kindSaid } from "./kindSaid";
 import { runMeno } from "./meno";
 
 /** O-H-O, the hydrogen between the oxygens: its imaginary vibration moves the hydrogen along x (0.9) against the oxygens (-0.3 each); a bend, real. */
@@ -73,8 +74,8 @@ describe("Displace, as a step", () => {
 
   it("will not run without an amplitude - 0, which moves nothing, until one is given - or with a vibration's number that does not read; says what it does on its card, defaults unsaid", () => {
     const info = kindInfo("displace");
-    const needs = (v: Record<string, string | number>) => info.needs!(optionsOf(info.options ?? [], v));
-    const how = (v: Record<string, string | number>) => info.how!(optionsOf(info.options ?? [], v));
+    const needs = (v: Record<string, string | number>) => kindSaid(info.kind).needs!(optionsOf(info.options ?? [], v));
+    const how = (v: Record<string, string | number>) => kindSaid(info.kind).how!(optionsOf(info.options ?? [], v));
     expect(needs({})).toBe("Give the amplitude");
     expect(needs({ amplitude: 0 })).toBe("Give the amplitude");
     expect(needs({ amplitude: 0.1, vibration: "number", number: 0 })).toBe("0 is no vibration's number, from 1");

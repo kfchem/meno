@@ -2,7 +2,8 @@ import type { StepRunKept, WorkflowStep } from "../store/types";
 import { shownOptions } from "../../../../lib/options";
 import { byOf, optionsFor } from "./doers";
 import { namesOf } from "./earlierRuns";
-import { howOf, kindInfo, optionSaid, optionsOf } from "./kinds";
+import { kindInfo, optionsOf } from "./kinds";
+import { howOf, optionSaid, kindSaid } from "./kindSaid";
 import { unreadIn } from "./runGave";
 import type { RunRow } from "./StepCard";
 
@@ -16,11 +17,11 @@ type Run = Pick<StepRunKept, "kind" | "options">;
 
 /**
  * How each of a step's `runs` was set, done by `by`: what differs from its other runs of the same kind by name (`apart`: each option that
- * is not the same in all of them), and the rest in a line (kinds `howOf`). A kind that Meno says in words of its own is said so whole, and
+ * is not the same in all of them), and the rest in a line (kindSaid `howOf`). A kind that Meno says in words of its own is said so whole, and
  * what differs besides only where those words begin alike.
  */
 function howEach(runs: readonly Run[], by: string): { apart?: string; how: string }[] {
-  const own = (kind: Run["kind"]) => (by === "meno" ? kindInfo(kind).how : undefined);
+  const own = (kind: Run["kind"]) => (by === "meno" ? kindSaid(kind).how : undefined);
   const lines = runs.map((r) => howOf(optionsFor(r.kind, by), r.options, own(r.kind)));
   return runs.map((r, i) => {
     const alike = runs.flatMap((x, j) => (x.kind === r.kind ? [j] : []));

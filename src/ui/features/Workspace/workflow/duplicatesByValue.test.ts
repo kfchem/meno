@@ -4,7 +4,8 @@ import { addMolecule3d, emptyWorkspaceDocument, type WorkspaceDocument } from ".
 import type { Molecule3D } from "../store/types";
 import { setMolecules } from "./entries";
 import { resultOf } from "./flow";
-import { howOf, kindInfo, needsOf } from "./kinds";
+import { kindInfo } from "./kinds";
+import { howOf, needsOf, kindSaid } from "./kindSaid";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { SET_ASIDE } from "./setAside";
@@ -116,9 +117,9 @@ describe("Duplicates, within each value of a property", () => {
   it("says on its card what it compares within, and what it still needs", () => {
     const info = kindInfo("duplicates");
     // (only what is not its default: at all its defaults, nothing - the card says "Duplicates")
-    expect(howOf(info.options!, {}, info.how)).toBe("");
-    expect(howOf(info.options!, BY, info.how)).toBe("compared within each product");
-    expect(howOf(info.options!, { ...BY, mirrors: "counted" }, info.how)).toBe("mirror images counted as one · compared within each product");
+    expect(howOf(info.options!, {}, kindSaid(info.kind).how)).toBe("");
+    expect(howOf(info.options!, BY, kindSaid(info.kind).how)).toBe("compared within each product");
+    expect(howOf(info.options!, { ...BY, mirrors: "counted" }, kindSaid(info.kind).how)).toBe("mirror images counted as one · compared within each product");
     expect(needsOf({ kind: "duplicates", options: { within: "each value" } })).toBe("Name the property whose values are the groups");
   });
 });

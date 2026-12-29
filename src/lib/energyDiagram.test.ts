@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { deltaOf, diagramIn, diagramOf, diagramQuantities, diagramSaid, levelNamer, levelsTyped, referenceNeed, withoutExtension, type DiagramValue } from "./energyDiagram";
+import { deltaOf, diagramOf, diagramQuantities, diagramSaid, levelNamer, levelsTyped, referenceNeed, withoutExtension, type DiagramValue } from "./energyDiagram";
+import { diagramIn } from "./energyDiagramKept";
 import { readTable, type Table } from "./table";
 import { factor } from "./units";
 

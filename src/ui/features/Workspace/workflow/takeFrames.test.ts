@@ -4,6 +4,7 @@ import type { Molecule3D } from "../store/types";
 import { factor } from "../../../../lib/units";
 import { addMolecule3d, emptyWorkspaceDocument } from "../document";
 import { kindInfo } from "./kinds";
+import { kindSaid } from "./kindSaid";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { keptNames, takeFrames } from "./takeFrames";
@@ -102,9 +103,9 @@ describe("Take frames", () => {
 
   it("names on its card what it keeps from each frame's molecule, one name to a line, each once", () => {
     expect(keptNames(" path \n\nspecies\npath\n")).toEqual(["path", "species"]);
-    expect(kindInfo("take-frames").how!({ which: "last", either: 1, keep: "path\nspecies" })).toBe("the last, keeping its molecule's path and species");
-    expect(kindInfo("take-frames").how!({ which: "last", either: 1, keep: "path\nspecies\npc" })).toBe("the last, keeping its molecule's path, species and pc");
-    expect(kindInfo("take-frames").how!({ which: "last", either: 1, keep: "" })).toBe("the last");
+    expect(kindSaid("take-frames").how!({ which: "last", either: 1, keep: "path\nspecies" })).toBe("the last, keeping its molecule's path and species");
+    expect(kindSaid("take-frames").how!({ which: "last", either: 1, keep: "path\nspecies\npc" })).toBe("the last, keeping its molecule's path, species and pc");
+    expect(kindSaid("take-frames").how!({ which: "last", either: 1, keep: "" })).toBe("the last");
   });
 
   it("refuses the highest where a frame has no energy, naming the molecule - never the highest of those that have one", () => {
@@ -140,7 +141,7 @@ describe("Take frames", () => {
     const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
     const ran = runStep(doc, step, W).steps!.find((s) => s.id === step)!.ran;
     expect([ran?.ok, ran?.said]).toEqual([true, "3 frames of 1 molecule: the highest in energy and 1 frame either side"]);
-    expect(kindInfo("take-frames").how?.({ which: "last" })).toBe("the last");
+    expect(kindSaid("take-frames").how?.({ which: "last" })).toBe("the last");
   });
 
   it("keeps on the page what its card names from each frame's molecule, and nothing else of it", () => {

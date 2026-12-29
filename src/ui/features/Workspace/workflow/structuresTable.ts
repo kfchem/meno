@@ -9,19 +9,17 @@
  */
 import { moleculesAsTable, WHAT_COLUMN, type Cell, type ConstitutionOf, type Table, type TableColumn } from "../../../../lib/table";
 import { drawnWritten } from "../chem/drawnSmiles";
-import { BEFORE_THE_EDIT, drawnAsEntry, FINISHED, recordNumber, recordWhy, STATE_FINISHED, type DrawnEntry } from "./entries";
+import { BEFORE_THE_EDIT, FINISHED, recordNumber, type DrawnEntry } from "./entries";
+import { drawnAsEntry, recordWhy, STATE_FINISHED } from "./entriesMade";
 import type { Property } from "../../../../lib/entry";
+import { STEREO_COLUMN, STEREO_NOT_WRITTEN } from "./stereoColumn";
 
 /** The column of each structure's SMILES as the step that made it gave it, its stereo with it - none where none did. */
 export const SMILES_RECORD_COLUMN = "SMILES (record)";
 /** The column of each structure's SMILES as Meno writes it from the drawing (`drawnSmiles`): its centres' and double bonds' configurations with it, as the drawing says them. */
 export const SMILES_DRAWING_COLUMN = "SMILES (drawing)";
-/** The column that says where a structure's drawing carries stereo that its SMILES from the drawing does not write, where any does. */
-export const STEREO_COLUMN = "stereo in the drawing";
 /** The column of why a structure has no SMILES from its drawing, where one has none: a repeat unit whose count is not stated, or that cannot be written out (chem/repeatUnits). */
 export const NO_SMILES_COLUMN = "why no SMILES";
-/** What the stereo column says there: so that two enantiomers never read the same without it. */
-export const STEREO_NOT_WRITTEN = "stereo drawn, not written here";
 /** The column of why a structure was set aside, where any was. */
 export const ASIDE_COLUMN = "set aside";
 /** Meno's own column of each structure's state: "finished", "failed: <why>", or edited since its properties were given. */

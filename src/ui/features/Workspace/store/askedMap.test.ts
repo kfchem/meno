@@ -6,7 +6,8 @@ import { dielsAlder, esterHydrolysis } from "../../../../lib/chem/reactionMap.fi
 import type { Molecule3D, WorkflowStep } from "./types";
 import { ASIDE, askedAs, asks, EVERY, waitingAt, wordsForAll, wordsOf } from "../workflow/asked";
 import { setEntries, setMolecules } from "../workflow/entries";
-import { atomMapHow, ONE_EXIT } from "../workflow/kinds";
+import { ONE_EXIT } from "../workflow/kinds";
+import { atomMapHow } from "../workflow/kindSaid";
 import { readWorkflow } from "../workflow/saved";
 import { resultOf, stateOf } from "../workflow/flow";
 import { MAP_CHOSEN } from "../workflow/structureSteps";
