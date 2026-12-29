@@ -5,6 +5,7 @@ import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { centredAt, readRecord, recordText } from "../utils/copyPaste";
 import { partTaken } from "../utils/partTaken";
 import { readWorkspace, workspaceText } from "../utils/workspace";
+import "../../../../testing/slidesThere";
 
 const SLIDE = { w: 32, h: 18 };
 const NOTES = 'Say why it is slow.\n\nThen: 2 - 3 h, "at reflux" & no longer.';

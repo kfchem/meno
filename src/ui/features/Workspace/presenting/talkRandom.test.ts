@@ -10,6 +10,7 @@ import type { EditorState, Slide, SlideStep, Thing } from "../store/types";
 import { thingsAway } from "./talk";
 import { talkFadesOf } from "./talkFades";
 import type { Kept, Mix, Way } from "./talkMotion";
+import "../../../../testing/slidesThere";
 
 vi.mock("../components/pictureTextures", () => ({ playFilm: () => {}, restartFilm: () => {}, filmPlaying: () => null }));
 

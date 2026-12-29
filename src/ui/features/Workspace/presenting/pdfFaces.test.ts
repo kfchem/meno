@@ -7,7 +7,7 @@ import { ACS_1996 } from "../../../../lib/chem/style";
 import { cutName, useLabelFonts, type TypefaceState } from "../../../fonts/typefaces";
 import { seenDrawingSvgs } from "../fileActions";
 import type { Drawn } from "../store/types";
-import { fontOf } from "./useSlidesPdf";
+import { fontOf } from "./writeSlides";
 
 const asked = vi.hoisted(() => [] as string[]);
 vi.mock("../../../fonts/typefaceFiles", async (own) => {

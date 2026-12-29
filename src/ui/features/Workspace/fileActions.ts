@@ -64,6 +64,7 @@ import { tieRenumbered } from "./utils/tiedCaptions";
 import type { Box } from "./utils/extent";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 import { notInSvg, picturesInSvg, type PictureLaid } from "./utils/pictureShown";
+import { doorFor } from "./parts/asked";
 import { EVERYWHERE, leftOutOf, notDrawnOn } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
@@ -969,7 +970,9 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           const style = styleOf(state.docStyle);
           // (a column of the page: its own page, at its own width - presenting/columnPicture)
           if (part?.column) {
-            const [{ columnFile }, { pdfDeps }, { rasterized, PNG_TOO_LARGE }] = await Promise.all([import("./presenting/columnPicture"), import("./presenting/useSlidesPdf"), import("./picture")]);
+            const [door, { rasterized, PNG_TOO_LARGE }] = await Promise.all([doorFor("presenting", store), import("./picture")]);
+            if (!door) return;
+            const { columnFile, pdfDeps } = door;
             if (kind === "svg") await embeddableFacesReady();
             const { made, said } = await columnFile(kind, state, part.column, style, Number(options.dpi), pdfDeps(state, style), (letters) => (p, dpi) => seenDrawingSvgs(p, state, style, letters, dpi), rasterized, PNG_TOO_LARGE, path).catch((e: unknown) => {
               throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
@@ -981,7 +984,9 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           const wide = widthAsked(options);
           const drawn = part ?? { ...drawnOf(state), molecules3d: carriedOf(state), undrawn: notDrawnOn(state, EVERYWHERE) };
           if (kind === "pdf") {
-            const [{ partPdf }, { pdfDeps }] = await Promise.all([import("./presenting/partPdf"), import("./presenting/useSlidesPdf")]);
+            const door = await doorFor("presenting", store);
+            if (!door) return;
+            const { partPdf, pdfDeps } = door;
             const all = part ?? { ...drawn, pictures: state.pictures, pdfs: state.pdfs };
             // (its words are of the typefaces' own letters, which the file carries itself: only named in the drawing)
             const deps = pdfDeps(state, style, (p, dpi) => seenDrawingSvgs(p, state, style, false, dpi));

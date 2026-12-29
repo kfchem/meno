@@ -201,7 +201,8 @@ import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
-import { doWith, onceThere, saidOn } from "./parts/asked";
+import { doorFor, doWith, onceThere, saidOn } from "./parts/asked";
+import type { Doors } from "./parts/registry";
 import { part } from "./parts/registry";
 import { useAhead, usePart } from "./parts/usePart";
 import { useReadings } from "../../../lib/calc/readings";
@@ -336,7 +337,6 @@ import { setStructures } from "./workflow/setsLaid";
 import { openSettingsAt } from "../SettingsPanel/section";
 import DrawnAlone from "./components/DrawnAlone";
 import FramesAlone from "./components/FramesAlone";
-import Slides2D from "./components/Slides2D";
 import Guides2D from "./components/Guides2D";
 import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
@@ -373,22 +373,14 @@ import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { textsPlace } from "./utils/textsPlace";
 import { styleOf } from "../../../lib/chem/style";
-import Presenter from "./presenting/Presenter";
-import TalkPage from "./presenting/TalkPage";
 import EmptyPageLine from "./components/EmptyPageLine";
 import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./utils/emptyPage";
 import { pageComing } from "./utils/pageComing";
 import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
-import PresentLayer from "./presenting/PresentLayer";
-import { morphOffered } from "./presenting/pairs";
-import { stepTargets } from "./presenting/stepThings";
 import { isStandard, reshaped, slideAround, slideInView, STANDARD, WIDE } from "./presenting/slides";
 import { printFrameAround, talkOf, withPaper, isColumn } from "./presenting/printFrames";
-import { columnMeasured, columnSaid, cutSaid } from "./presenting/columnPicture";
-import { partDrawn } from "./presenting/partPdf";
-import { draws, slideExport } from "./presenting/printPage";
-import { usePrintFrame } from "./presenting/usePrintFrame";
-import { useSlidesPdf } from "./presenting/useSlidesPdf";
+import { draws } from "./presenting/notDrawn";
+import { usePrintFrame, useSlidesPdf } from "./presenting/usePrints";
 import { selectedBox } from "./utils/extent";
 import { roomSelected } from "./utils/roomSelected";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
@@ -1205,6 +1197,8 @@ function WorkspaceContent({
   useAhead("column", ((!!menu && menu.kind == null && menu.selection !== "here") || menu?.kind === "slide" || menu?.kind === "set") && edited);
   // (a selection's offers it as a workflow's input)
   useAhead("workflow", menu?.selection === "here" && edited);
+  // (a selection's offers a slide and a print frame about it)
+  useAhead("presenting", menu?.selection === "here" && edited);
   // (a molecule's in 3D, and a selection's, offer Render where a plugin renders)
   useAhead("renders", (menu?.kind === "molecule3d" || menu?.selection === "here") && edited && !!renderer());
   // (a part asked for by a gesture and not to be had: said by the page's mark)
@@ -2357,6 +2351,9 @@ function WorkspaceContent({
   const workflow = usePart("workflow");
   // (one that came onto the page by nothing that waits for what draws it)
   useAhead("workflow", useEditor((s) => s.sets.length > 0 || s.steps.length > 0));
+  // (slides and print frames, the talk given from them, and what is written for paper: likewise)
+  const presenting = usePart("presenting");
+  useAhead("presenting", useEditor((s) => s.slides.length > 0));
   // (the texts' sheets, and what the column shows of them: there wherever a page holds one)
   const column = usePart("column");
   const [rendering, setRendering] = useState<{ ids: number[]; motions: Motion[]; surfaces: boolean } | null>(null);
@@ -2402,7 +2399,7 @@ function WorkspaceContent({
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at, ...(taken.part.column ? { cut: cutSaid(state, taken.part.column, styleOf(state.docStyle)) } : {}) });
+    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at, ...(taken.part.column && presenting ? { cut: presenting.cutSaid(state, taken.part.column, styleOf(state.docStyle)) } : {}) });
   };
   // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
   const exportAsk = useEditor((s) => s.exportAsk);
@@ -2421,10 +2418,11 @@ function WorkspaceContent({
     const st = store.getState();
     const slide = st.slides.find((x) => x.id === id);
     // (a column: itself, at its own width, whatever is selected with it)
-    if (slide && isColumn(slide.paper)) return slideExport(st, slide, styleOf(st.docStyle));
+    const itself = () => (slide && presenting ? presenting.slideExport(st, slide, styleOf(st.docStyle)) : null);
+    if (slide && isColumn(slide.paper)) return itself();
     const taken = clip.part();
     if (taken && draws(taken.part)) return taken;
-    return slide ? slideExport(st, slide, styleOf(st.docStyle)) : null;
+    return itself();
   };
 
   // What the workspace does as a whole - opening, saving as, fitting, R and
@@ -2836,11 +2834,12 @@ function WorkspaceContent({
               const state = store.getState();
               const style = styleOf(state.docStyle);
               // (a column: its own size, and the typefaces its words are set in)
-              if (exporting.part.part.column) return columnMeasured(exporting.part.part.column, pictureDrawn(exporting.part.part, state, style));
+              if (exporting.part.part.column && presenting) return presenting.columnMeasured(exporting.part.part.column, pictureDrawn(exporting.part.part, state, style));
               // (a PDF as far as the pages of PDFs among it reach, which no other picture holds)
-              return id === "pdf" ? partDrawn(exporting.part.part, state, style, learnPrinting) : pictureDrawn(exporting.part.part, state, style);
+              const itsPdf = (door: Doors["presenting"] | null) => (door ? door.partDrawn : pictureDrawn)(exporting.part.part, state, style, learnPrinting);
+              return id !== "pdf" ? pictureDrawn(exporting.part.part, state, style) : presenting ? itsPdf(presenting) : doorFor("presenting", store).then(itsPdf);
             }}
-            ownWidth={exporting.part.part.column && columnSaid(exporting.part.part.column)}
+            ownWidth={exporting.part.part.column && presenting?.columnSaid(exporting.part.part.column)}
             onCancel={() => setExporting(null)}
             onExport={(writer, options, molecules) => {
               setExporting(null);
@@ -3580,12 +3579,12 @@ function WorkspaceContent({
                   const st = store.getState();
                   const cam = camRef.current;
                   const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
-                  if (b) st.addSlide(slideAround(b));
+                  if (b) onceThere("presenting", store, () => void st.addSlide(slideAround(b)));
                 }
               : undefined
           }
           onStep={
-            menu.selection === "here" && stepTargets(store.getState(), viewBox()).length
+            menu.selection === "here" && presenting?.stepTargets(store.getState(), viewBox()).length
               ? (motion) => {
                   // (a step more each time it is chosen: the menu shut, and the step shown where it stands among the others)
                   const st = store.getState();
@@ -3595,7 +3594,7 @@ function WorkspaceContent({
               : undefined
           }
           onMorph={
-            menu.selection === "here" && morphOffered(store.getState(), viewBox())
+            menu.selection === "here" && presenting?.morphOffered(store.getState(), viewBox())
               ? () => {
                   // (a single thing waits for the one it becomes: the list, shown, says what to press)
                   const st = store.getState();
@@ -3612,7 +3611,7 @@ function WorkspaceContent({
                   const cam = camRef.current;
                   const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
                   // (centred on it, standing or on its side as it is taller or wider: never larger than its paper, nor anything made smaller)
-                  if (b) st.addSlide(printFrameAround(b, pointOfStyle(st.docStyle)));
+                  if (b) onceThere("presenting", store, () => void st.addSlide(printFrameAround(b, pointOfStyle(st.docStyle))));
                 }
               : undefined
           }
@@ -4357,7 +4356,7 @@ function WorkspaceContent({
           {/* The port that makes the selection an input of one, with none on the page too (within the drawing's layout: the set is made round its labels) */}
           <SelectionPort2D />
           {/* Slides: frames round what a talk shows, over everything on the page (docs/PRESENTING.md) */}
-          <Slides2D />
+          {presenting && <presenting.Drawn />}
           {/* Guides, as something is moved or made larger (docs/PRESENTING.md, *Guides*) */}
           <Guides2D />
           {/* Stacks of drawings: each one's chip, under the record it shows, and one going over to the next (utils/stacks) */}
@@ -4369,7 +4368,7 @@ function WorkspaceContent({
           <NearlyNotes2D />
           {/* A talk's page, drawn as its slides' steps have it: what has not come yet not there, what comes or goes faded, one structure
               becoming another drawn as the page's are (docs/PRESENTING.md, *Steps*) */}
-          <TalkPage />
+          {presenting && <presenting.TalkPage />}
         </DrawnLayoutProvider>
         {/* the page's scale, for chips drawn on it in HTML */}
         <PageScale />
@@ -4377,7 +4376,7 @@ function WorkspaceContent({
         <Molecules3D style={style3d} />
         <PanZoom2D />
         {/* a talk given from the slides: the view, the molecules turned in it, the keys (docs/PRESENTING.md) */}
-        <Presenter />
+        {presenting && <presenting.Presenter />}
         {/* (the page in step with the column over the canvas's right side, and with a panel beside it) */}
         <FollowCover />
         <FollowStyle />
@@ -4388,7 +4387,7 @@ function WorkspaceContent({
       {/* the page's HTML, cut off where the column begins (coverLayer) */}
       <div ref={setHtmlLayer} data-presenting={talking || undefined} className={`absolute inset-0 pointer-events-none ${PAGE_HTML_LAYER}`} style={pageHtmlLayerStyle(cover)} />
       {/* what a talk is given on: over everything while it is (docs/PRESENTING.md) */}
-      <PresentLayer />
+      {presenting && <presenting.Layer />}
       </Remake3D.Provider>
     </div>
   );

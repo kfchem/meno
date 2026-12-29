@@ -6,7 +6,7 @@
 import { need, part, toCome, whenThere, type Doors, type PartName } from "./registry";
 
 /** What a part is asked for by, as the page names it. */
-const ASKED_BY: { readonly [N in PartName]: string } = { calculations: "Calculations", column: "Texts and tables", conversations: "Conversation", looks: "Styles", pictureReading: "Read as structure", renders: "Render", workflow: "Workflow" };
+const ASKED_BY: { readonly [N in PartName]: string } = { calculations: "Calculations", column: "Texts and tables", conversations: "Conversation", looks: "Styles", pictureReading: "Read as structure", presenting: "Slides and print frames", renders: "Render", workflow: "Workflow" };
 
 /** What is said of a part that could not be fetched. */
 export const notFetched = (name: PartName): string => `${ASKED_BY[name]}: a part of Meno could not be loaded, so nothing was done. Try again to load it once more.`;

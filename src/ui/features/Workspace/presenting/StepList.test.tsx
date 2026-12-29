@@ -6,6 +6,7 @@ import { EditorProvider, storeOf } from "../store";
 import type { EditorState, Slide, SlideStep, Thing } from "../store/types";
 import { START_SAID, startsOffered } from "./slideSteps";
 import StepList, { ChangeRow, StepRow } from "./StepList";
+import "../../../../testing/slidesThere";
 
 // Vitest runs in Node, with no page to mount on: the list as the server's renderer writes it - which reads a store as it began: here, as it stands.
 vi.mock("../store", async (importOriginal) => {

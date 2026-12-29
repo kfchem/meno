@@ -1,6 +1,7 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { CYCLE_RADIUS } from "../../../../lib/chem/cycle";
 import { CONVERSATION_FRAME } from "../conversation/ops";
+import { onceThere } from "../parts/asked";
 import { ROOM_MM } from "../presenting/columnFrame";
 import { COLUMN_CHOICES, columnAt, FIRST_PAPER, frameOfPaper } from "../presenting/printFrames";
 import { slideOfView, WIDE } from "../presenting/slides";
@@ -28,8 +29,10 @@ export function putIcon(store: Pick<EditorStore, "getState">, what: QuickAddChoi
   const moved = (p: Pt, from: Pt) => p.x !== from.x || p.y !== from.y;
   const put = (down: () => unknown, away = moved(at, asked)) => void (away ? putAndShown(store, down) : down());
   const sheet = (s: Parameters<typeof st.addSlide>[0]) => {
-    const placed = sheetPlace(st, s);
-    put(() => st.addSlide(placed), moved(placed, s));
+    onceThere("presenting", store, () => {
+      const placed = sheetPlace(store.getState(), s);
+      put(() => st.addSlide(placed), moved(placed, s));
+    });
   };
   switch (what) {
     case "bond": {

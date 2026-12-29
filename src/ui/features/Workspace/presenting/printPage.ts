@@ -22,7 +22,7 @@ import { partTaken } from "../utils/partTaken";
 import { selectedBox } from "../utils/extent";
 import { bondsAmong } from "../utils/selection";
 import { hiddenInStacks } from "../utils/stacks";
-import { notDrawnOn } from "./notDrawn";
+import { draws, notDrawnOn } from "./notDrawn";
 import { boxOfFrame, framePt, isColumn, meet, named, type Name } from "./printFrames";
 import { freeOrbitals } from "../../../../lib/chem/relation";
 
@@ -51,10 +51,6 @@ export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | 
     pdfs: st.pdfs.filter((p) => meets({ selPdfs: new Set([p.id]) })),
   };
 }
-
-/** Whether a part holds anything an Export draws: a structure, an arrow, a "+", words, a picture, a molecule in 3D, a shape, writing by hand, a catalytic cycle, an orbital free on the page. */
-export const draws = (part: Drawn): boolean =>
-  !!(part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length || part.relations?.length || part.pictures?.length);
 
 /**
  * What *Export…* on a slide's own menu writes: what lies on the slide - the slide itself is a frame, and draws

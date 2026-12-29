@@ -13,6 +13,11 @@ import type { Answers, StandIn } from "./shell";
 export type Run = { answers?: Answers; go: (shell: StandIn) => Promise<void> };
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** What writes the slides' PDF and Export's, there from the start in the app (Workspace/parts/all): of its part, what a run asks (the rest is drawn, and wants a window). */
+const paperThere = async () => {
+  const [{ partPdf }, { pdfDeps, writeSlides }, { give }] = await Promise.all([import("../../ui/features/Workspace/presenting/partPdf"), import("../../ui/features/Workspace/presenting/writeSlides"), import("../../ui/features/Workspace/parts/registry")]);
+  give("presenting", { partPdf, pdfDeps, writeSlides } as Doors["presenting"]);
+};
 /** Longer than Settings wait before they are written (appSettings `SAVE_DELAY_MS`). */
 const SAVED = 600;
 const SHA = "a".repeat(64);
@@ -515,6 +520,7 @@ export const RUNS: Record<string, Run> = {
       "plugin:fs|exists": false,
     },
     go: async ({ step }) => {
+      await paperThere();
       const { WRITERS } = await import("../../lib/io/writers");
       const page = await workspace();
       step("Save, where it has no file yet");
@@ -607,7 +613,8 @@ export const RUNS: Record<string, Run> = {
       const slides = await partOfPage(async () => {
         const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
         const { storeOf } = await import("../../ui/features/Workspace/store");
-        const { useSlidesPdf } = await import("../../ui/features/Workspace/presenting/useSlidesPdf");
+        await paperThere();
+        const { useSlidesPdf } = await import("../../ui/features/Workspace/presenting/usePrints");
         const store = storeOf(createWorkspaceDocument());
         store.getState().addBondedPair({ x: -1, y: 0 }, { x: 1, y: 0 });
         store.setState({ openedName: "talk.pdf" });

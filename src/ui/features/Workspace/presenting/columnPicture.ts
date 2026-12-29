@@ -19,7 +19,7 @@ import { frameContents, printPage, type PageDeps, type PrintPage } from "./print
 import { boxOfFrame, framePt, named, type Name } from "./printFrames";
 import { boxOfThing } from "./stepThings";
 import { leftOutWords, titleOf } from "./slidesPdf";
-import { leftOutOfPrint } from "./usePrintFrame";
+import { leftOutOfPrint } from "./printFrame";
 
 /** How large a column is written, as Export's card asks (lib/picture/askedWidth): its own width, and as high as it is; its drawing at its own size, so that no size of it is said. */
 export function columnDrawn(f: ColumnFrame): PictureDrawn {

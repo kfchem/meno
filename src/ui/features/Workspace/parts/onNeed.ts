@@ -7,6 +7,7 @@ const FETCHED: { [N in PartName]: () => Promise<Doors[N]> } = {
   conversations: () => import("./conversations").then((m) => m.conversations),
   looks: () => import("./looks").then((m) => m.looks),
   pictureReading: () => import("./pictureReading").then((m) => m.pictureReading),
+  presenting: () => import("./presenting").then((m) => m.presenting),
   renders: () => import("./renders").then((m) => m.renders),
   workflow: () => import("./workflow").then((m) => m.workflow),
 };

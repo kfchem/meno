@@ -81,7 +81,7 @@ const NOTICES: [words: string, kind: Kind, says: string, file?: string][] = [
   ["Copy failed: ", "failed", "if (sayFailed) sayFailed(\"copy\", why);", "clipboardActions.ts"],
   ["Printing failed: ", "failed", "(said ? sayFailed(`print ${p.sha256}`, said) : works(`print ${p.sha256}`))"],
   ["Printing failed: ", "failed", "usePrintFrame(store, tabId, useCallback((said: string) => sayFailed(\"print frame\", said)"],
-  ["No PDF was made: ", "failed", "if (sayFailed) sayFailed(\"slides\", why);", "presenting/useSlidesPdf.ts"],
+  ["No PDF was made: ", "failed", "if (sayFailed) sayFailed(\"slides\", why);", "presenting/writeSlides.ts"],
 ];
 
 const unmounts: (() => Promise<void>)[] = [];

@@ -20,6 +20,7 @@ import { slideExport } from "./presenting/printPage";
 import { EditorProvider, storeOf } from "./store";
 import type { Drawn, PdfItem, PictureItem } from "./store/types";
 import { notInSvg, picturesNotHad } from "./utils/pictureShown";
+import "../../../testing/slidesThere";
 
 await (await import("../../../test/appsFiles")).appsFiles();
 

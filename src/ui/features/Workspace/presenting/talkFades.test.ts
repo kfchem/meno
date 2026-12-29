@@ -11,6 +11,7 @@ vi.mock("../components/pictureTextures", () => ({
   filmPlaying: () => null,
 }));
 import { talkFadesOf } from "./talkFades";
+import "../../../../testing/slidesThere";
 
 const plus = (id: number, x: number) => ({ id, x, y: 0 });
 const the = (id: number): Thing => ({ thing: "plus", id });

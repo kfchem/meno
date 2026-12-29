@@ -612,7 +612,7 @@ export function createEditorStore(
     ...createPdfsSlice(doc, set, get),
     ...createPicturesSlice(doc, set),
     ...createWorkflowSlice(doc, set, get, () => store),
-    ...createSlidesSlice(doc, set, get),
+    ...createSlidesSlice(doc, set, get, () => store),
     ...createShapesSlice(doc, set),
     ...createCyclesSlice(doc, set),
     ...createConversationsSlice(doc, set, get, trialOf),
