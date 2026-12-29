@@ -5,10 +5,9 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { pointOfStyle } from "../restyle";
 import type { EditorStore } from "../store";
 import type { Caption, Molecule3D, PictureItem, PictureToAdd } from "../store/types";
-import { unpointedPaste } from "./arrivalPlace";
 import { putAndShown } from "./arrivalView";
 import { captionBox, type Box } from "./extent";
-import { offShapes, pointedPlace } from "./freePlace";
+import { pointedPlace, roomByItself } from "./freePlace";
 import { around } from "./guiding";
 import { pastedLines } from "./pastedLines";
 import { textsPlace } from "./textsPlace";
@@ -19,16 +18,14 @@ type Store = Pick<EditorStore, "getState">;
 /**
  * Pictures, words and PDFs the person pastes or drops at a point of the page, put there as a structure is (./freePlace `pointedPlace`;
  * docs/CONVERSATIONS.md, *The frame is its scope*): never across a side of a conversation's frame, nor over its card. `unpointed`: a paste
- * with the pointer off the drawing, never in a frame (./arrivalPlace `unpointedPaste`), nor on a shape or in one (./freePlace `offShapes`);
- * "file", one of files, its place already outside every frame. The view goes to what went elsewhere than asked.
+ * with the pointer off the drawing, `at` the middle of the view: over nothing there, nor in a frame (./freePlace `roomByItself`). The view
+ * goes to what went elsewhere than the person asked.
  */
-type Unpointed = boolean | "file";
-function putAbout<R>(store: Store, laid: Box | null, bare: Box | null, at: Pt, put: (to: Pt) => R, unpointed: Unpointed = false): R {
+function putAbout<R>(store: Store, laid: Box | null, bare: Box | null, at: Pt, put: (to: Pt) => R, unpointed = false): R {
   const st = store.getState();
   const style = styleOf(st.docStyle);
-  const asked = !laid || !bare ? at : unpointed === true ? unpointedPaste(st, at, laid) : pointedPlace(st, laid, at, style, bare);
-  const to = unpointed && laid && bare ? offShapes(st, laid, at, style, asked, bare) : asked;
-  return to === at && unpointed !== true ? put(at) : putAndShown(store, () => put(to));
+  const to = !laid || !bare ? at : unpointed ? roomByItself(st, bare, at, style) : pointedPlace(st, laid, at, style, bare);
+  return to === at && !unpointed ? put(at) : putAndShown(store, () => put(to));
 }
 
 /** Boxes on the page as they lie about `at`. */
@@ -40,7 +37,7 @@ const aboutPoint = (boxes: readonly Box[], at: Pt): Box | null => {
 const pictureBox = (p: Pick<PictureItem, "x" | "y" | "w" | "h">): Box => ({ x0: p.x - p.w / 2, y0: p.y - p.h / 2, x1: p.x + p.w / 2, y1: p.y + p.h / 2 });
 
 /** Pictures in a row from `at` (`addPictures`): their ids. */
-export function putPictures(store: Store, pictures: PictureToAdd[], at: Pt, unpointed: Unpointed = false): number[] {
+export function putPictures(store: Store, pictures: PictureToAdd[], at: Pt, unpointed = false): number[] {
   const st = store.getState();
   const row = picturesInRow(pictures, at, pointOfStyle(st.docStyle));
   const [laid, bare] = [clearOfPictures(row, st), row].map((r) => aboutPoint(r.map(pictureBox), at));
@@ -61,7 +58,7 @@ export function carriedTo(store: Store, room: Box, at: Pt, by: Pt): { to: Pt; pu
 export const wordsRoom = (store: Store, text: string, set: Pick<Caption, "width" | "align">): Box => captionBox({ text, ...set, x: 0, y: 0 }, editorLayoutOptions(styleOf(store.getState().docStyle)));
 
 /** PDFs in a row from `at` (`addPdfs`), each with its name. */
-export function putPdfs(store: Store, pdfs: Parameters<ReturnType<Store["getState"]>["addPdfs"]>[0], at: Pt, unpointed: Unpointed = false): void {
+export function putPdfs(store: Store, pdfs: Parameters<ReturnType<Store["getState"]>["addPdfs"]>[0], at: Pt, unpointed = false): void {
   const st = store.getState();
   const row = pdfsInRow(pdfs, at, pointOfStyle(st.docStyle));
   const [laid, bare] = [clearOfPdfs(row, st.pdfs), row].map((r) => aboutPoint(r.map((p) => pdfRoom(p)), at));
