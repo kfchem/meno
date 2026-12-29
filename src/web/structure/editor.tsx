@@ -45,6 +45,8 @@ import { pictureOf } from "./picture";
 /** A drawing being edited: what it holds now, what the element's methods do to it, and its page shown or put by. */
 export type Editor = {
   text(kind: DrawnTextKind): string;
+  /** Whether no structure is drawn. */
+  empty(): boolean;
   picture(zoom: number): ReturnType<typeof pictureOf> | null;
   /** One step back (-1) or forward (1). */
   step(n: 1 | -1): void;
@@ -241,6 +243,7 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
     );
   return {
     text: (kind) => drawnText(now(), kind),
+    empty: () => structureCount(now()) === 0,
     picture,
     step: (n) => void takeSteps(doc, n),
     clear() {

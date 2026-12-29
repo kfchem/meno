@@ -19,6 +19,10 @@ export const STRUCTURE_ELEMENT = "meno-structure";
 /** What an `error` event tells: what kind of fault, and the sentence the element's mark shows. */
 export type StructureFault = { code: "structure" | "file" | "part"; said: string };
 
+/**
+ * With a `name` it is a field of the form around it: the form is sent the structure as SMILES, or as a molfile where `form-value` says so, puts
+ * it back to what the attributes give when it is reset, and `disabled`, its own or a fieldset's, leaves it to be looked at alone.
+ */
 export interface StructureElement extends HTMLElement {
   /** The structure as text, told by what it holds: a SMILES, a molfile, an RXN file. Set, it is shown in place of what the attributes give, until one of them changes. */
   value: string;
@@ -170,7 +174,8 @@ const goesTo = (one: NonNullable<typeof drawing>) => void (drawing = one);
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
   return class extends HTMLElement implements StructureElement {
-    static observedAttributes = [...DRAWN_BY, "label", "edit"];
+    static observedAttributes = [...DRAWN_BY, "label", "edit", "name", "form-value"];
+    static formAssociated = true;
 
     #frame = document.createElement("div");
     /** What is written inside the element in its page, shown until something is drawn. */
@@ -196,6 +201,12 @@ function made(): CustomElementConstructor {
     #on = false;
     /** Whether the page is to have the keys as soon as it is there: pressed, or Enter, on the picture. */
     #keys = false;
+    /** Whether what it holds was changed since it was given. */
+    #changed = false;
+    #disabled = false;
+    /** What its form had of it as the attributes give it, and how often the form was told. */
+    #first: string | null = null;
+    #tellings = 0;
 
     constructor() {
       super();
@@ -251,8 +262,47 @@ function made(): CustomElementConstructor {
       if (before === now) return;
       if (name === "label") return this.#named();
       if (name === "edit") return this.#switched();
+      if (name === "name" || name === "form-value") return void (this.#beganWith && this.#settled.then(() => this.#field()));
       if (name === "smiles" || name === "src") this.#set = null;
       if (this.#beganWith) this.#ask();
+    }
+
+    formDisabledCallback(disabled: boolean): void {
+      this.#disabled = disabled;
+      if (this.#on) this.#turned(false);
+      void this.rest();
+      this.#marked();
+    }
+
+    formResetCallback(): void {
+      if (!this.#changed && this.#set === null) return;
+      this.#set = null;
+      this.#inside.setFormValue(this.#first, null);
+      this.#ask();
+    }
+
+    /** (a page gone back to, or opened again: `state` is what #field kept beside the value) */
+    formStateRestoreCallback(state: unknown): void {
+      if (typeof state === "string") this.value = state;
+    }
+
+    /** Its form told what it is sent: the structure held, "" where there is none, and nothing where it has none of that kind or what was given is not shown. */
+    async #field(): Promise<void> {
+      if (!this.getAttribute("name")) return;
+      const telling = ++this.#tellings;
+      const kind = this.getAttribute("form-value") === "molfile" ? "molfile" : "smiles";
+      const none = this.#frame.classList.contains("faulted") ? null : "";
+      const text = this.empty ? none : this.#editor ? this.#atOnce(kind) : await this.#text(kind).catch(() => null);
+      if (telling !== this.#tellings) return;
+      // (as it lies, for a browser that fills the form in again; of what the attributes give, nothing)
+      this.#inside.setFormValue(text, !this.#changed ? this.#set : this.empty ? "" : (this.#atOnce("rxn") ?? this.#atOnce("molfile")));
+      if (!this.#changed && this.#set === null) this.#first = text;
+    }
+
+    /** Changed: its form is told at once. */
+    #edited(): void {
+      this.#changed = true;
+      void this.#field();
     }
 
     get value(): string {
@@ -274,7 +324,7 @@ function made(): CustomElementConstructor {
     }
 
     get empty(): boolean {
-      return this.#now === null;
+      return this.#editor ? this.#editor.empty() : this.#now === null;
     }
 
     get smiles(): string | null {
@@ -295,18 +345,22 @@ function made(): CustomElementConstructor {
 
     undo(): void {
       this.#editor?.step(-1);
+      if (this.#editor) this.#edited();
     }
 
     redo(): void {
       this.#editor?.step(1);
+      if (this.#editor) this.#edited();
     }
 
     clear(): void {
       this.#editor?.clear();
+      if (this.#editor) this.#edited();
     }
 
     async cleanUp(): Promise<void> {
       await this.#editor?.cleanUp();
+      if (this.#editor) this.#edited();
     }
 
     focus(options?: FocusOptions): void {
@@ -315,7 +369,7 @@ function made(): CustomElementConstructor {
     }
 
     #may(): boolean {
-      return this.edit === "on" || this.#on;
+      return !this.#disabled && (this.edit === "on" || this.#on);
     }
 
     /** `edit` changed: told, and the page put by, its document kept for the next time. */
@@ -342,7 +396,7 @@ function made(): CustomElementConstructor {
     /** The mark as it stands: there for "ask" alone, saying what a press of it does. */
     #marked(): void {
       const says = this.#on ? "Done editing" : "Edit the structure";
-      this.#switch.hidden = this.edit !== "ask";
+      this.#switch.hidden = this.#disabled || this.edit !== "ask";
       this.#switch.dataset.on = String(this.#on);
       this.#switch.ariaLabel = this.#switch.lastElementChild!.textContent = says;
       // (a picture's own parts are not told to a screen reader: with the mark on it, it is a group)
@@ -392,6 +446,7 @@ function made(): CustomElementConstructor {
         this.#editor = await editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", (structures) => {
           // (changed by the site while its picture is shown: the picture anew)
           if (drawing !== this) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
+          this.#edited();
           this.dispatchEvent(new CustomEvent("change", { detail: { empty: structures === 0, structures }, bubbles: true, composed: true }));
         });
       } catch {
@@ -431,6 +486,10 @@ function made(): CustomElementConstructor {
     async get(kind: "svg" | DrawnTextKind): Promise<string | null> {
       if (!GIVEN_AS.includes(kind)) throw new Error(`There is no "${String(kind)}" to be had. There are: ${GIVEN_AS.join(", ")}.`);
       await this.ready;
+      return this.#text(kind);
+    }
+
+    async #text(kind: "svg" | DrawnTextKind): Promise<string | null> {
       if (this.#editor) return kind === "svg" ? (this.#editor.picture(1)?.svg ?? null) : this.#editor.text(kind);
       if (!this.#now || kind === "svg") return this.#now && this.#now.svg;
       const drawn = this.#now.drawn ?? (await this.#drawnBeside());
@@ -477,6 +536,7 @@ function made(): CustomElementConstructor {
     async #draw(signal: AbortSignal): Promise<void> {
       const first = !this.#beganWith;
       this.#beganWith = true;
+      this.#changed = false;
       // (something else is given: what was edited goes with its page)
       await this.#dropped();
       if (signal.aborted) return;
@@ -488,11 +548,15 @@ function made(): CustomElementConstructor {
           await facesInPlace(before);
           if (signal.aborted) return;
           this.#now = { svg: before.outerHTML };
-          return this.#shown([]);
+          return await this.#shown([]);
         }
         const given = await this.#asGiven(signal);
         if (signal.aborted) return;
-        if (!given) return await this.#put(null, null, signal);
+        if (!given) {
+          await this.#put(null, null, signal);
+          this.#say("", false);
+          return await this.#field();
+        }
         const zoom = this.getAttribute("zoom");
         const shown = await shownFrom(given.text, {
           style: this.getAttribute("drawing-style") ?? undefined,
@@ -504,7 +568,7 @@ function made(): CustomElementConstructor {
         if (signal.aborted) return;
         if (shown.svg === null) return await this.#fault({ code: "structure", said: shown.why }, signal);
         await this.#put(shown, this.#pictureIn(shown.svg), signal);
-        if (!signal.aborted) this.#shown(shown.said);
+        if (!signal.aborted) await this.#shown(shown.said);
       } catch (e) {
         if (signal.aborted) return;
         await this.#fault({ code: e instanceof NotHad ? e.code : "structure", said: e instanceof Error ? e.message : String(e) }, signal);
@@ -570,9 +634,10 @@ function made(): CustomElementConstructor {
         frame.animate([from, to].map(({ width, height }) => ({ width: `${width}px`, height: `${height}px` })), timing);
     }
 
-    /** Told that what was given is shown, with what is to be said of it. */
-    #shown(said: readonly string[]): void {
+    /** Told that what was given is shown, with what is to be said of it: its form first. */
+    async #shown(said: readonly string[]): Promise<void> {
       this.#say(said.join(" "), false);
+      await this.#field();
       if (this.#saidReady) return;
       this.#saidReady = true;
       this.dispatchEvent(new CustomEvent("ready", { bubbles: true, composed: true }));
@@ -582,6 +647,7 @@ function made(): CustomElementConstructor {
     async #fault(fault: StructureFault, signal: AbortSignal): Promise<void> {
       await this.#put(null, null, signal);
       this.#say(fault.said, true);
+      void this.#field();
       this.dispatchEvent(new CustomEvent<StructureFault>("error", { detail: fault, bubbles: true, composed: true }));
     }
 

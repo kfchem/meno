@@ -727,6 +727,106 @@ async function copiedAndPasted(page: Page): Promise<void> {
   await page.send("Browser.resetPermissions");
 }
 
+/** A page whose form has elements for fields, and one that is none. */
+const FORM_PAGE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>A form</title><link rel="icon" href="data:,"></head>
+<body><form id="form" action="/form/"><fieldset id="set">
+<${NAME} id="drawn" name="compound" smiles="CC" edit="on" style="width: 480px; height: 320px"></${NAME}>
+<${NAME} id="asks" name="asks" smiles="CCO" edit="ask"></${NAME}></fieldset>
+<${NAME} id="file" name="file" src="/files/a.rxn" form-value="molfile"></${NAME}>
+<${NAME} id="nameless" smiles="CCO"></${NAME}>
+<${NAME} id="unread" name="unread" smiles="C1CC"></${NAME}>
+<${NAME} id="nothing" name="nothing"></${NAME}></form>
+<script type="module" src="/meno/meno-structure.js"></script></body></html>`;
+
+/** The element as a form's field, as a visitor and the site's script work a form: what is sent, reset, disabled, and filled in again by the browser. */
+async function inAForm(page: Page, url: string, asked: string[]): Promise<void> {
+  const el = 'document.getElementById("drawn")';
+  const opened = async () => {
+    await until("the form's page", () => page.evaluate<boolean>(`location.pathname === "/form/" && document.readyState === "complete" && !!customElements.get("${NAME}")`));
+    // (what the browser fills in again comes once the page is read)
+    await page.evaluate(`(async () => {
+      await new Promise((go) => setTimeout(go, 100));
+      await Promise.all([...document.querySelectorAll("${NAME}")].map((el) => el.ready));
+      window.sent = () => Object.fromEntries(new FormData(document.getElementById("form")));
+      window.atChange = [];
+      document.getElementById("form").addEventListener("change", (e) => window.atChange.push([e.target.id, window.sent().compound]));
+    })()`);
+  };
+  const sent = () => page.evaluate<Record<string, string>>("window.sent()");
+  const mouse = async (type: string, at: { x: number; y: number }, more: object = {}) => {
+    await page.send("Input.dispatchMouseEvent", { type, ...at, button: "none", ...more });
+    await page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))");
+  };
+  const over = async (dx = 0) => {
+    const at = await page.evaluate<{ x: number; y: number }>(`(({ x, y, width, height }) => ({ x: x + width / 2 + ${dx}, y: y + height / 2 }))(${el}.getBoundingClientRect())`);
+    await mouse("mouseMoved", { x: 2, y: 2 });
+    await mouse("mouseMoved", at);
+    return at;
+  };
+  const pageShown = () => page.evaluate<boolean>(`!!${el}.shadowRoot.querySelector(".page.shown canvas")`);
+  /** A bond drawn out of the right end of the ethane in it. */
+  const drawn = async () => {
+    await over();
+    await until("the app's page in the form", pageShown);
+    const end = await over(9.6);
+    for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, end, { button: "left", clickCount });
+    await until("the bond, and its form told", () => page.evaluate<boolean>(`window.sent().compound === "CCC" && window.atChange.length > 0`));
+  };
+
+  await page.send("Page.navigate", { url: `${url}form/` });
+  await opened();
+  const first = await sent();
+  const file = await shownFrom(readFileSync(join(ROOT, "src/samples/diels-alder.rxn"), "utf8"), {});
+  if (file.svg === null) throw new Error(file.why);
+  held(`a form is sent the SMILES of each element with a name (${first.compound}, ${first.asks}), or the molfile where that is asked for`, first.compound === "CC" && first.asks === (await page.evaluate<string>(`document.getElementById("asks").get("smiles")`)) && sameAs(first.file.replace(/\r\n/g, "\n"), drawnText(file.drawn, "molfile")).same);
+  held(`one with no name is no field, one whose structure was not read sends nothing, one given nothing an empty value (${Object.keys(first).join(", ")})`, Object.keys(first).join() === "compound,asks,file,nothing" && first.nothing === "");
+  await page.evaluate(`${el}.setAttribute("form-value", "molfile")`);
+  await until("the molfile as the field's value", async () => (await sent()).compound.includes("M  END"));
+  await page.evaluate(`${el}.removeAttribute("form-value")`);
+  await until("the SMILES again", async () => (await sent()).compound === "CC");
+
+  await drawn();
+  const told = await page.evaluate<string>("JSON.stringify(window.atChange)");
+  held(`what is drawn is the field's value by the time the change is told (${told})`, told === '[["drawn","CCC"]]');
+  held("a change by the site's script is its value at once", await page.evaluate<boolean>(`(() => { ${el}.clear(); const none = window.sent().compound; const empty = ${el}.empty; ${el}.undo(); return none === "" && empty && window.sent().compound === "CCC" && !${el}.empty; })()`));
+
+  held("a form reset has the value it was given at once", await page.evaluate<boolean>(`(() => { document.getElementById("form").reset(); return window.sent().compound === "CC"; })()`));
+  held("and the element shows it again, its picture in the page's place", await page.evaluate<boolean>(`(async () => { await ${el}.ready; return (await ${el}.get("smiles")) === "CC" && !${el}.shadowRoot.querySelector(".page.shown") && ${el}.shadowRoot.querySelectorAll(".frame > svg:not(.leaving) line").length === 1; })()`));
+  await drawn();
+
+  await page.evaluate(`document.getElementById("set").disabled = true`);
+  await until("the picture in the page's place", async () => !(await pageShown()));
+  held("disabled, by its fieldset, it is not sent and shows what was drawn, and the mark for editing is gone", await page.evaluate<boolean>(`(async () => !("compound" in window.sent()) && !("asks" in window.sent()) && (await ${el}.get("smiles")) === "CCC" && document.getElementById("asks").shadowRoot.querySelector("button").hidden)()`));
+  const at = await over();
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at, { button: "left", clickCount: 1 });
+  await new Promise((go) => setTimeout(go, 400));
+  held("nor can it be reached into", !(await pageShown()));
+  await page.evaluate(`document.getElementById("set").disabled = false`);
+  held("enabled again it is sent as it was drawn", (await sent()).compound === "CCC" && (await page.evaluate<boolean>(`!document.getElementById("asks").shadowRoot.querySelector("button").hidden`)));
+
+  /** Its atoms' places, from the first of them: a file read is put in the middle of the page. */
+  const lies = () => page.evaluate<string>(`${el}.get("molfile").then((text) => { const at = text.split("\\n").map((l) => l.trim().split(/ +/)).filter((w) => /^[A-Z][a-z]?$/.test(w[3] ?? "")); return at.map((w) => [0, 1].map((i) => (w[i] - at[0][i]).toFixed(3)).join(" ")).join(", "); })`);
+  const before = await lies();
+  await page.evaluate(`location.href = "/"`);
+  await until("another page", () => page.evaluate<boolean>(`location.pathname === "/" && document.readyState === "complete"`));
+  await page.evaluate("history.back()");
+  await opened();
+  const [again, after] = [(await sent()).compound, await lies()];
+  held(`gone back to, the form is filled in again: it has what was drawn (${again}), as it lay (${after})`, again === "CCC" && after === before && after.split(", ").length === 3);
+  held("what was not changed is as the page gives it", await page.evaluate<boolean>(`document.getElementById("file").value === "" && window.sent().asks === "CCO"`));
+  await page.evaluate(`document.getElementById("form").reset()`);
+  await until("what the page gives", async () => (await sent()).compound === "CC");
+  await page.evaluate(`${el}.ready`);
+  await page.evaluate(`(() => { ${el}.value = "CCN"; return ${el}.ready; })()`);
+  await page.evaluate(`document.getElementById("form").requestSubmit()`);
+  const wanted = () => asked.find((a) => a.startsWith("/form/?"));
+  await until("the form to be sent", async () => !!wanted());
+  const got = new URL(wanted()!, url).searchParams;
+  held(`the site is sent it (compound=${got.get("compound")})`, got.get("compound") === "CCN" || got.get("compound") === "NCC");
+  await until("the page the form went to", () => page.evaluate<boolean>(`location.search !== ""`));
+}
+
 /** A page with one SMILES in it, which takes the element from the site `files`. */
 const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
@@ -794,6 +894,8 @@ async function main(): Promise<number> {
     mkdirSync(join(out, "files"));
     cpSync(join(ROOT, "src/samples/diels-alder.rxn"), join(out, "files/a.rxn"));
     writeFileSync(join(out, "index.html"), pageOf(await made(ALANINE)));
+    mkdirSync(join(out, "form"));
+    writeFileSync(join(out, "form/index.html"), FORM_PAGE);
     const asked: string[] = [];
     const at = await served(out, asked, KEPT);
     server = at.server;
@@ -809,9 +911,11 @@ async function main(): Promise<number> {
         await besideEachOther(page);
         await keysAndFingers(page);
         await copiedAndPasted(page);
+        await inAForm(page, at.url, asked);
         await laidOutAnyway(page, out, own, errors, built);
       },
-      browserOptions(),
+      // (a page gone back to is opened again, not kept as it was: the browser then fills its form in)
+      [...browserOptions(), "--disable-features=BackForwardCache"],
     );
   } catch (e) {
     errors.push(e instanceof Error ? e.message : String(e));

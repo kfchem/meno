@@ -356,6 +356,22 @@ their own names. Added, a face is fetched only when a letter asks for it: the
 italic for italics, the Japanese one for Japanese letters. A drawing is shown once
 its faces are there. Meno's colours are held on the element, not on the page.
 
+With a `name` the element is a field of the form around it (a form-associated
+custom element). The form is sent the structure as SMILES, or with
+`form-value="molfile"` as a molfile, by the same writers as `get`: from when `ready`
+is settled, and after each change by the time `change` is told; a call of `clear`,
+`undo`, `redo` or, once settled, `cleanUp` is in it at once. An element with nothing
+on it sends an empty value; one whose structure was not read, or has none of that
+kind, sends nothing, so that a site is never told of an empty drawing that is not
+one. Without a `name` it sends nothing and fetches nothing for it; with one, what
+writes the text is fetched as the page opens. A form's reset puts back what the
+attributes give, as a field's does, not what the page's script set by `value`.
+Disabled, by its own attribute or a `fieldset`'s, it is looked at alone: the page
+goes, the mark of `edit="ask"` with it, and the drawing stays. Where the browser fills
+a form in again, a page gone back to, what was drawn comes back as it lay, but not its
+undo: the browser is given a molfile, or an RXN file of a reaction, to keep, and
+nothing of an element that was not changed.
+
 ### A structure edited in any page
 
 With `edit="on"` or `edit="ask"` the element's drawing can be changed, on the app's own page:
