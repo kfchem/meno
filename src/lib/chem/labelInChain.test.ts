@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { buildTextLabels, labelHulls, labelSetOf, layoutMolecule, placeLabel, type Atom, type Bond, type LayoutOptions } from "./layout2d";
 import { NOMINAL_BOND_LENGTH as L } from "./acs";
 import { insidePolygon } from "../layout/geometry";
+import { labelRows } from "./layoutStructures";
 import { layoutOptionsFor, STYLE_PRESETS } from "./style";
 
 type Drawn = { atoms: Atom[]; bonds: Bond[] };
@@ -65,6 +66,27 @@ describe("a label in the middle of a chain", () => {
         // (and a third of each of its bonds is seen)
         for (const l of layoutMolecule(d.atoms, d.bonds, o, 40).lines) expect(Math.hypot(l.x2 - l.x1, l.y2 - l.y1)).toBeGreaterThan(L / 3 - 1e-6);
       }
+  });
+
+  it.each(STYLES)("is told by itself, by the bonds near it alone, as the whole drawing sets it, in %s (./layoutStructures `labelRows`)", (_, o) => {
+    const told = new Set<string>();
+    for (const el of ATOMS_WITH)
+      for (const d of [chain(el, false), chain(el, true), ring(el), ring(el, true)])
+        for (const deg of [0, 25, 50, 75, 100]) {
+          const [cos, sin] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+          const turned = { ...d, atoms: d.atoms.map((a) => ({ ...a, x: a.x * cos - a.y * sin, y: a.x * sin + a.y * cos })) };
+          const i = d.atoms.findIndex((a) => a.el === el);
+          const rows = labelRows(turned.atoms, turned.bonds, o, [i]).get(i)!;
+          expect(rows, `${el} ${deg}`).toBe(labelOf(turned, el, o).stack ?? "row");
+          told.add(rows);
+          // (and it is drawn so where it is told to be: Atom.rows - but a salt, whose cation is no symbol and a rest)
+          if (el === "PPh3Br") continue;
+          const other = rows === "row" ? "above" : "row";
+          expect(labelOf({ ...turned, atoms: turned.atoms.map((a, j) => (j === i ? { ...a, rows: other } : a)) }, el, o).stack ?? "row", `${el} ${deg} told ${other}`).toBe(other);
+        }
+    expect([...told].sort()).toEqual(["above", "below", "row"]);
+    // (an element's label, and a group of one name, are set one way: not told)
+    expect(labelRows(chain("N", true).atoms, chain("N", true).bonds, o, [2]).size).toBe(0);
   });
 
   it("stands in two lines, read from the symbol on: under it in a valley, over it at a peak", () => {

@@ -26,6 +26,7 @@ import { CHAIN_EASE } from "../constants";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DURATION, easeOut, frameClock } from "../../../theme/motion";
 import { glideAt, partsOf, planGlide, type GlidePlan, type Pt } from "../utils/glide";
+import { rowsBegun, rowsKept, type RowsOnWay } from "../utils/rowsOnWay";
 import { layoutOnWay, WAY_LEAST, wayBetween, wayFound, type LaidDrawing, type LayoutWay } from "../utils/layoutOnWay";
 import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
@@ -80,6 +81,7 @@ const STROKE_START_ID = -100000;
 const NO_BONDS: readonly Bond[] = [];
 const NO_IDS: ReadonlySet<number> = new Set();
 const NO_LEVELS: ReadonlyMap<number, number> = new Map();
+const NO_PLACES: ReadonlyMap<number, Pt> = new Map();
 const NONE_COMING = { appeared: {}, fresh: [], held: NO_IDS } as const;
 
 /** The share of its size one as strong as what a conversation deleted is drawn has (utils/appear `strengthAt`). */
@@ -265,20 +267,23 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // (a repeat unit whose count is being written: the field stands where its count did, blank under it - components/BracketWord2D)
   const counting = useEditor((s) => (s.bracketTyping && "unit" in s.bracketTyping ? s.bracketTyping.unit : null));
   const ahead = useRef<Ahead | null>(null);
-  const atoms: LAtom[] = useMemo(() => {
-    const kept = takenAtoms.current;
+  // (what is dragged, by where its first atom is: with it the H's drawn at a double bond it is an end of - configuration/doubleHydrogens)
+  const ledAt = useMemo(() => {
     const dragged = draggedId != null ? model.atoms.find((a) => a.id === draggedId) : undefined;
     const mate = withId != null ? model.atoms.find((a) => a.id === withId) : undefined;
-    // (what is dragged where it is led, with the H's drawn at a double bond it is an end of: configuration/doubleHydrogens)
-    const ledTo = new Map(
-      dragged && dragX != null && dragY != null
-        ? withDoubleHydrogens(model, [
-            { id: dragged.id, x: dragX, y: dragY },
-            ...(mate ? [{ id: mate.id, x: mate.x + dragX - dragged.x, y: mate.y + dragY - dragged.y }] : []),
-            ...(carried ? carriedTo(model, dragged.id, carried, { x: dragX, y: dragY }) : []),
-          ]).map((m) => [m.id, m])
-        : [],
-    );
+    if (!dragged) return null;
+    return (p: Pt): ReadonlyMap<number, Pt> =>
+      new Map(
+        withDoubleHydrogens(model, [
+          { id: dragged.id, x: p.x, y: p.y },
+          ...(mate ? [{ id: mate.id, x: mate.x + p.x - dragged.x, y: mate.y + p.y - dragged.y }] : []),
+          ...(carried ? carriedTo(model, dragged.id, carried, p) : []),
+        ]).map((m) => [m.id, m]),
+      );
+  }, [model, draggedId, withId, carried]);
+  const atoms: LAtom[] = useMemo(() => {
+    const kept = takenAtoms.current;
+    const ledTo = ledAt && dragX != null && dragY != null ? ledAt({ x: dragX, y: dragY }) : NO_PLACES;
     const taken = (a: Atom, at?: Pt): LAtom => (aside.has(a.id) ? { ...layoutAtomOf(a, at), chargeAside: true } : layoutAtomOf(a, at));
     const out: LAtom[] = model.atoms.map((a) => {
       const place = ledTo.get(a.id);
@@ -301,7 +306,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     }
     // (what was drawn ahead taken as it is, all that is worked out of it with it: `drawAhead`)
     return ahead.current?.model === model && sameList(ahead.current.atoms, out) ? ahead.current.atoms : out;
-  }, [model, aside, counting, draggedId, withId, carried, dragX, dragY, stroke, preview, growStep]);
+  }, [model, aside, counting, ledAt, dragX, dragY, stroke, preview, growStep]);
   // Where each atom is drawn: where it is, or - after a Clean-up, an undo, a
   // snap - on its way there, each structure turning as a whole and settling
   // into its new shape (utils/glide) rather than jumping. An atom being
@@ -687,6 +692,25 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   }, [style, aromaticEnabled, aromaticRings, ringFills, ringsGoing, fonts]);
   // (a label is read by the abbreviations Meno knows, the user's among them)
   const abbreviations = useAppSettings((s) => s.abbreviations);
+  // A label of one row or two - CHPh in a chain - changes from the one to the other once on the way, however the bonds beside it lie between
+  // (utils/rowsOnWay): on the way of a glide, and of what is dragged to where it snaps; of many atoms on their way, by the way itself (utils/layoutOnWay)
+  const rowsWay = useRef<{ of: unknown; rows: RowsOnWay } | null>(null);
+  const [toX, toY] = [ledAt ? moveDrag.to?.x : undefined, ledAt ? moveDrag.to?.y : undefined];
+  const bound = useMemo(() => (ledAt && toX != null && toY != null ? ledAt({ x: toX, y: toY }) : null), [ledAt, toX, toY]);
+  const rowed: LAtom[] = useMemo(() => {
+    const g = glide.current;
+    const of = g ? (g.was ? null : g) : bound;
+    if (!of || !lastLaid.current) {
+      rowsWay.current = null;
+      return drawnAtoms;
+    }
+    if (rowsWay.current?.of !== of) {
+      const ends = g ? atoms : drawnAtoms.map((a) => (bound!.has(a.id) ? movedTo(a, bound!.get(a.id)!) : a));
+      rowsWay.current = { of, rows: rowsBegun(lastLaid.current, drawnAtoms, ends, bonds, opts) };
+    }
+    const { rows } = rowsWay.current;
+    return rows.size ? rowsKept(rows, drawnAtoms, bonds, opts) : drawnAtoms;
+  }, [drawnAtoms, atoms, bonds, opts, bound]);
   // A label being written over an atom - or just kept or let go - its
   // bonds on their way to stop short of what is written, a step at a time,
   // and back to its label as drawn (lib/chem/layout2d `Writing`): the
@@ -702,7 +726,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const now = writeClock.now();
     const map = writes.current;
     const set = labelSetOf(opts);
-    const letters = (text: string, on: number) => writtenLetters(text, opts.fontPx, set, drawnAtoms.find((a) => a.id === on)).items;
+    const letters = (text: string, on: number) => writtenLetters(text, opts.fontPx, set, rowed.find((a) => a.id === on)).items;
     const editing = labelEdit.active && labelEdit.atomId != null && labelEdit.n != null ? labelEdit.atomId : null;
     // (begun on the selection's atoms: each it is written on makes room for it, as the one with the caret does)
     const editingIds = editing != null ? [editing, ...(labelEdit.atoms ?? []).filter((x) => x !== editing)] : [];
@@ -735,11 +759,11 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     writeOn.current = [...map.values()].some((e) => writeMoving(e.step, now));
     if (!map.size) {
       writtenOut.current.clear();
-      return drawnAtoms;
+      return rowed;
     }
     const kept = writtenOut.current;
     for (const id of [...kept.keys()]) if (!map.has(id)) kept.delete(id);
-    return drawnAtoms.map((a) => {
+    return rowed.map((a) => {
       const entry = map.get(a.id);
       if (!entry) return a;
       // (the same object while it is the same, all the way there: its structure not laid out again)
@@ -751,7 +775,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       return out;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- writeTick: a frame of the way
-  }, [drawnAtoms, labelEdit, writeTick, opts]);
+  }, [rowed, labelEdit, writeTick, opts]);
   useFrame((_, dt) => {
     if (!writeOn.current) return;
     writeClock.tick(dt);

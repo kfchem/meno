@@ -1,5 +1,5 @@
 import { isName, nameBox } from "../layout/names";
-import { layoutMolecule, movedBy, type Atom, type Bond, type Circle, type Layout, type LayoutOptions, type Motion, type TextItem, type Turning, type Vec2, type Whose } from "./layout2d";
+import { buildTextLabels, groupSides, layoutMolecule, movedBy, type Atom, type Bond, type Circle, type LabelRows, type Layout, type LayoutOptions, type Motion, type TextItem, type Turning, type Vec2, type Whose } from "./layout2d";
 
 /**
  * A drawing laid out a structure at a time: what `layoutMolecule` makes of
@@ -283,6 +283,32 @@ function sameBonds(it: Laid, part: Part, bonds: Bond[]): boolean {
 /** An atom as far as where it stands goes: the layout's, or the drawing's own. */
 type Placed = { readonly x: number; readonly y: number };
 const NOTHING_ASIDE: ReadonlySet<string> = new Set();
+
+/**
+ * How the labels of the atoms `only`, by index, are set where they stand: those of an atom written with what it carries between its bonds,
+ * which may be set either way (./layout2d `groupSides`), and no other. Each is reckoned by its own bonds and those that go on from the
+ * atoms they lead to, all it goes by: a label or two on their way asked for at each frame, the rest of the page not laid out.
+ */
+export function labelRows(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, only: readonly number[]): Map<number, LabelRows> {
+  const out = new Map<number, LabelRows>();
+  const either = [...groupSides(atoms, bonds, only)].filter(([, sides]) => sides.includes("above")).map(([i]) => i);
+  if (!either.length) return out;
+  const at = new Map<number, Bond[]>();
+  for (const b of bonds) for (const i of [b.a1, b.a2]) if (atoms[b.a1] && atoms[b.a2]) (at.get(i) ?? at.set(i, []).get(i)!).push(b);
+  for (const i of either) {
+    const own = at.get(i)!;
+    const near = [...new Set([...own, ...own.flatMap((b) => at.get(b.a1 === i ? b.a2 : b.a1)!)])];
+    const part = [...new Set([i, ...near.flatMap((b) => [b.a1, b.a2])])];
+    const here = new Map(part.map((j, k) => [j, k]));
+    const label = buildTextLabels(
+      part.map((j) => (j === i ? { ...atoms[j], rows: undefined } : atoms[j])),
+      magnifiedOptions(opts, atoms[i].magnified ?? 1),
+      near.map((b) => ({ ...b, a1: here.get(b.a1)!, a2: here.get(b.a2)!, endpoints: undefined })),
+    ).find((t) => t.atom === 0);
+    if (label) out.set(i, label.stack ?? "row");
+  }
+  return out;
+}
 
 /**
  * How atoms stand to how they stood, where they were only carried: each the
