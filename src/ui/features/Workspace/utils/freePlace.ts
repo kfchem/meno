@@ -117,15 +117,15 @@ const shapeRooms = (st: Pick<EditorState, "shapes" | "model">, style: DrawingSty
   return withTheirWords(st.shapes, bracketsSaid(st.shapes, st.model)).map((s) => shapeExtent(s, opts));
 };
 
-export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
+/** The boxes round all there is on the page (above). `framed`: its shapes by their frames, as they are lined up by (./extent `shapeFrame`), not by all they draw - for the view that shows what came, and for files dropped at a point. */
+export function pageBoxes(st: EditorState, style: DrawingStyle, framed = false): Box[] {
   const out = besidesBoxes(
     { ...st, shapes: [], sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selPushes: NONE },
     style,
   );
   const labels = labelBoxes(labelledPart(st.model), style);
   out.push(...labels);
-  // (the shapes, all each draws)
-  out.push(...shapeRooms(st, style));
+  out.push(...(framed ? st.shapes.map(shapeFrame) : shapeRooms(st, style)));
   // (and where renders under way will put what they make: render/renders)
   out.push(...(st.renderFrames ?? []));
   // (a catalytic cycle whole: what comes by itself lies neither on its circle nor in it)
@@ -347,8 +347,7 @@ export function pointedFoot(st: EditorState, drawn: Drawn, at: Pt, style: Drawin
  */
 export function placeOpened(st: EditorState, result: ProcessedFileResult, scheme: ImportedScheme, at: Pt, drawingStyle: DrawingStyle, dropped = false): Pt & { beyond: boolean } {
   const reach = 24;
-  // (dropped, a shape is in the way by its frame, as it is lined up by: ./extent `shapeFrame`)
-  const there = dropped ? [...pageBoxes(offCycles({ ...st, shapes: [] }, at), drawingStyle), ...st.shapes.map(shapeFrame)] : pageBoxes(st, drawingStyle);
+  const there = pageBoxes(dropped ? offCycles(st, at) : st, drawingStyle, dropped);
   const foot = footOf(result, scheme, drawingStyle, style3dOf(st));
   const place = (dropped ? roomInFrame(st, foot, at, [at], () => there) : null) ?? freeOutside(there, conversationRooms(st), foot, at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH, reach);
   // (put past the edge of all there is, out of the view, perhaps: the view is to go to it)
