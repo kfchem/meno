@@ -46,6 +46,18 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   })()`);
 
   // ---- by its address
+  // (where the column of its text stands in each frame its page is seen in)
+  await page.evaluate(`(() => {
+    const places = (window.columnSeen = new Set());
+    const look = () => {
+      const root = document.getElementById("looked")?.shadowRoot;
+      const column = root?.querySelector(".page.shown") && root.querySelector("[data-column-text]");
+      if (!window.columnSeen) return;
+      if (column) places.add(Math.round(column.getBoundingClientRect().x - root.host.getBoundingClientRect().x));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  })()`);
   await put({ looked: { src: "/files/whole.meno" }, unnamed: { src: "/files/whole" } });
   for (const id of ["looked", "unnamed"]) await until(`"${id}" to be shown`, () => has(id, `!!root.querySelector(".page.shown")`));
   held(`a workspace's file given by its address stands on its page, whatever the address is called (${await said("looked")}; ${await said("unnamed")})`, await page.evaluate<boolean>(`[...document.querySelectorAll("#more > ${NAME}")].every((el) => !el.empty && el.shadowRoot.querySelector(".mark").hidden)`));
@@ -55,8 +67,6 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   await mouse("mousePressed", { x: at.x + 4, y: at.y + 110 }, { button: "left", clickCount: 1 });
   for (let i = 1; i <= 6; i++) await mouse("mouseMoved", { x: at.x + 4 + 5 * i, y: at.y + 110 }, { button: "left", buttons: 1 });
   await mouse("mouseReleased", { x: at.x + 34, y: at.y + 110 }, { button: "left", clickCount: 1 });
-  // (the drag at rest first: a page still in one hears no select-all, and the Escape after it, with nothing to let go, shuts the column)
-  await rest(400);
   for (const [name, more] of [["a", CTRL], ["Delete", 0], ["Escape", 0]] as const) await key(name, more);
   await enter("looked");
   await page.evaluate("void window.keysHeard.splice(0)");
@@ -65,6 +75,8 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   await rest(300);
   held("looked at, its save and open keys are the site's, and nothing is written", await page.evaluate<boolean>(`window.wrote.length === 0 && window.keysHeard.filter(([key, taken]) => "so".includes(key) && !taken).length === 2`));
   await page.evaluate(`document.getElementById("looked").setAttribute("edit", "on")`);
+  const places = await page.evaluate<number[]>("((seen) => ((window.columnSeen = null), seen))([...window.columnSeen])");
+  held(`the column of its text stands from the first frame its page is seen in where it stays (${places.join(", ")} px in)`, places.length === 1);
   const after = await save("looked");
   held(`looked at, dragged over and its keys pressed, it is what was given (differs: ${differs(given, after.holds)}; its text ${given.textShown}, now ${after.holds.textShown})`, told(after.holds) === told(given));
   held(`saved, it is a workspace's file of the name it came by, downloaded where the browser asks nowhere (${after.name}, ${after.by})`, after.name === "whole.meno" && after.by === "download");
