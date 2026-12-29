@@ -11,6 +11,7 @@ import type { PagePart } from "../pageParts";
 /** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `pictureReading`. */
 export type Doors = {
   conversations: typeof import("./conversations").conversations;
+  pictureReading: typeof import("./pictureReading").pictureReading;
 };
 export type PartName = keyof Doors;
 

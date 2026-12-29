@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { parse } from "opentype.js/dist/opentype.mjs";
 import { figureLabels } from "../../ui/features/Workspace/utils/figures";
 import type { FigurePath, PathStep } from "./drawn";
-import { glyphShape, LETTERS, type GlyphShape } from "./glyphs";
+import { glyphShape, type GlyphShape } from "./glyphs";
+import { LETTERS } from "./letters";
 import { readFigure } from "./read";
 import { readDrawnLabel, structureOf } from "./structure";
 

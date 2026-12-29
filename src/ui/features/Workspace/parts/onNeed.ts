@@ -3,5 +3,6 @@ import { giveLater, type Doors, type PartName } from "./registry";
 
 const FETCHED: { [N in PartName]: () => Promise<Doors[N]> } = {
   conversations: () => import("./conversations").then((m) => m.conversations),
+  pictureReading: () => import("./pictureReading").then((m) => m.pictureReading),
 };
 for (const name of Object.keys(FETCHED) as PartName[]) giveLater(name, FETCHED[name]);

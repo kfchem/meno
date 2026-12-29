@@ -23,7 +23,7 @@ import { viewToShow } from "./viewShow";
 import type { QuickAddChoice } from "../QuickAdd";
 import { compoundSetPlace } from "./compoundRowsNow";
 import { conversationRooms, freeOutside, pageBoxes, roomInFrame } from "./freePlace";
-import { placedBeside } from "./figures";
+import { placedBeside } from "./figurePlaces";
 import { putAnswered, putSeveral, putStructure, readOne } from "./readEach";
 import { textsPlace } from "./textsPlace";
 import { putPdfs, putPictures, putSheets, putWords } from "./putRows";

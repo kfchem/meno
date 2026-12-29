@@ -5,7 +5,8 @@
  * here, once, the first time they are wanted: no letter's shape is carried
  * in Meno.
  */
-import { GRID, LETTERS, type GlyphShape } from "../../../../lib/figure/glyphs";
+import type { GlyphShape } from "../../../../lib/figure/glyphs";
+import { GRID, LETTERS } from "../../../../lib/figure/letters";
 
 /** The typefaces figures are most often set in, as the system has them. */
 const FAMILIES = ["Helvetica, Arial, sans-serif", "Times, 'Times New Roman', serif"];

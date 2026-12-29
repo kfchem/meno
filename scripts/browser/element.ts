@@ -20,6 +20,7 @@ import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { asItIsLeft, ETHANE } from "./asItIsLeft";
 import { partsFetched } from "./partsFetched";
+import { IN_THE_PICTURE, picturePage, pictureRead } from "./pictureRead";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
@@ -1264,6 +1265,8 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "files/ethane.xyz"), ETHANE);
     mkdirSync(join(out, "form"));
     writeFileSync(join(out, "form/index.html"), FORM_PAGE);
+    mkdirSync(join(out, "pictures"));
+    writeFileSync(join(out, "pictures/index.html"), picturePage(NAME));
     const asked: string[] = [];
     const at = await served(out, asked, KEPT);
     server = at.server;
@@ -1284,6 +1287,7 @@ async function main(): Promise<number> {
         await copiedAndPasted(page);
         await inAForm(page, at.url, asked);
         await partsFetched(page, asked, built, held);
+        await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
         await laidOutAnyway(page, out, own, errors, built);
       },
       // (a page gone back to is opened again, not kept as it was: the browser then fills its form in)

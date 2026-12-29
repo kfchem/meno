@@ -39,7 +39,7 @@ import type { LabelPlace } from "./compoundIndex";
 import { downAndAcross } from "./downAndAcross";
 import { filledIn } from "./filledMarks";
 import { mentionAt } from "./compoundMentions";
-import { familyOf, isVariableLabel } from "./pageStructures";
+import { familyOf, isVariableLabel } from "./compoundWords";
 import { STEREO_COLUMN, STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
 
 /** A structure numbered in a PDF, as it was read: its drawing (its middle at naught), its box on the page, and its identity - none where that is not worked out in full. */

@@ -22,7 +22,8 @@ import { picturePng, pngPixels } from "./pictures";
 import { pngBuffer } from "./pngPixels";
 import { systemGlyphs } from "./glyphShapes";
 import { pictureReadOff } from "./pictureOff";
-import { figureFrom, modelOf, pictureResult, type FigureResult, type Unread } from "./figures";
+import { figureFrom, modelOf, pictureResult } from "./figures";
+import type { FigureResult, Unread } from "./figurePlaces";
 
 /**
  * A figure within a box of a PDF's page, read as a structure: its atoms
@@ -113,7 +114,8 @@ async function readBoxPicture(sha256: string, page: number, box: Box): Promise<F
  * reads pictures, where Meno read nothing and the chemist asks for it.
  */
 export async function readPicture(picture: Pick<PictureItem, "sha256" | "media">, by?: "plugin"): Promise<FigureResult | Unread> {
-  if (!platform().plugins) return { none: "Pictures are read in the app." };
+  // (Meno's own reading needs nothing of the computer's: a page in a browser reads as the app does)
+  if (by === "plugin" && !platform().plugins) return { none: "Plugins run in the app only." };
   const png = await picturePng(picture);
   if (!png) return { none: "A film is not read as a structure." };
   if (by !== "plugin") return withPluginOffered(await ownPicture(png, { scale: 1, x: 0, y: 0 }, [], (x, y, bond) => ({ sha256: picture.sha256, x, y, bond })));

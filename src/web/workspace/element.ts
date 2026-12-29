@@ -133,6 +133,9 @@ class NotHad extends Error {
   }
 }
 
+/** What an error says. */
+const saidOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
 /** A part of Meno's, loaded; where it cannot be, said so. */
 function part<T>(loading: Promise<T>): Promise<T> {
   return loading.catch(() => {
@@ -503,7 +506,7 @@ function made(): CustomElementConstructor {
         this.#editor = editor;
       } catch (e) {
         if (signal.aborted) return await this.#opened();
-        if (this.#file && editing) return await this.#fault({ code: (e as Partial<WorkspaceFault>).code === "part" ? "part" : "structure", said: e instanceof Error ? e.message : String(e) }, signal);
+        if (this.#file && editing) return await this.#fault({ code: (e as Partial<WorkspaceFault>).code === "part" ? "part" : "structure", said: saidOf(e) }, signal);
         if (looked) return console.warn(PAGE_NOT_HAD, e);
         this.#say(EDITING_NOT_HAD, false);
         this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
@@ -648,7 +651,7 @@ function made(): CustomElementConstructor {
         if (!signal.aborted) await this.#shown(shown.said);
       } catch (e) {
         if (signal.aborted) return;
-        await this.#fault({ code: e instanceof NotHad ? e.code : "structure", said: e instanceof Error ? e.message : String(e) }, signal);
+        await this.#fault({ code: e instanceof NotHad ? e.code : "structure", said: saidOf(e) }, signal);
       }
     }
 

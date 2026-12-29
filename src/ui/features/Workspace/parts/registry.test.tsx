@@ -111,10 +111,12 @@ it("one likely to be needed is fetched ahead once, a fetch that failed being sai
 
 it("a gesture's part that could not be fetched is said once on the page it was made on, however many gestures waited, and the next gesture is done once it comes", async () => {
   const asked = fetching();
-  const { doWith, doorFor, NOT_FETCHED } = await import("./asked");
-  const { useNotices } = await import("../../../notices");
-  const page = {};
-  const said = () => useNotices.on(page).getState().notices.map((n) => [n.title, n.text]);
+  const { doWith, doorFor, notFetched, saidOn } = await import("./asked");
+  const [page, other] = [{}, {}];
+  const marked = new Map<object, string>();
+  const end = saidOn(page, (words) => marked.set(page, words));
+  saidOn(other, (words) => marked.set(other, words));
+  const said = () => [...marked.values()];
   const done: string[] = [];
   doWith("conversations", page, () => done.push("first"));
   doWith("conversations", page, () => done.push("second"));
@@ -122,13 +124,16 @@ it("a gesture's part that could not be fetched is said once on the page it was m
   expect([asked.length, said()]).toEqual([1, []]);
   asked[0].fail("no file");
   expect(await waited).toBeNull();
-  expect([done, said()]).toEqual([[], [["Conversation", NOT_FETCHED]]]);
+  expect([done, said()]).toEqual([[], [notFetched("conversations")]]);
   doWith("conversations", page, () => done.push("third"));
   const again = doorFor("conversations", page);
   expect(asked).toHaveLength(2);
   asked[1].come(DOOR);
   expect(await again).toBe(DOOR);
   expect(done).toEqual(["third"]);
+  expect([marked.has(other), said()]).toEqual([false, ["Conversation: a part of Meno could not be loaded, so nothing was done. Try again to load it once more."]]);
+  // (a page gone is told nothing)
+  end();
   // (there: in the same turn)
   doWith("conversations", page, () => done.push("fourth"));
   expect(done).toEqual(["third", "fourth"]);

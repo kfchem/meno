@@ -401,7 +401,10 @@ export const RUNS: Record<string, Run> = {
   "the figures of a PDF read": {
     answers: { pdf_render: () => drawnPart(), pdf_text: new ArrayBuffer(0), pdf_objects: () => pageThings(), pdf_figure: FIGURE, pdf_figure_raw: (a: { page: number }) => new TextEncoder().encode(JSON.stringify(a.page === 2 ? PICTURE : FIGURE)).buffer },
     go: async ({ step }) => {
-      const { readBox } = await import("../../ui/features/Workspace/utils/readFigure");
+      // (there from the start in the app: Workspace/parts/all)
+      const { pictureReading } = await import("../../ui/features/Workspace/parts/pictureReading");
+      (await import("../../ui/features/Workspace/parts/registry")).give("pictureReading", pictureReading);
+      const { readBox } = pictureReading;
       const { figuresOn } = await import("../../lib/pdf/figures");
       const { figureStructuresHad, figureStructuresOn, pdfPageLabels } = await import("../../ui/features/Workspace/utils/pdfStructures");
       step("a box read as a structure");

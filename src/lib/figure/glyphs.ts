@@ -7,9 +7,7 @@
  * sure the match is is kept, as are the letters it might be besides.
  */
 import { boxOf, type Box, type FigureLetter, type Point, type Shapes, type Stroke } from "./drawn";
-
-/** The side of the grid a letter's ink is laid on, stretched to fill it. */
-export const GRID = 20;
+import { GRID } from "./letters";
 
 /**
  * A letter's shape, as a typeface draws it: its ink on the grid, how wide
@@ -17,9 +15,6 @@ export const GRID = 20;
  * far its ink's foot lies below the line, for the capitals' height.
  */
 export type GlyphShape = { c: string; ink: Float32Array; aspect: number; height: number; drop: number };
-
-/** The letters a label is written with: Latin letters, digits, signs and brackets. */
-export const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-()";
 
 /** Whether a point lies inside outlines, by the even-odd rule. */
 function inside(parts: readonly Point[][], x: number, y: number): boolean {

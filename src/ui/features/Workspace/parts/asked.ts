@@ -3,18 +3,26 @@
  * is not, and where it could not be fetched said by the page's own notice mark - one mark for a part, however many gestures waited for it.
  * Nothing of the page was changed then, and the next gesture asks for the part anew.
  */
-import { sayOfWorkspace } from "../../../notices";
 import { need, part, whenThere, type Doors, type PartName } from "./registry";
 
-/** What a notice that a part could not be fetched is headed with: what the person asked for. */
-const ASKED_FOR: { readonly [N in PartName]: string } = { conversations: "Conversation" };
+/** What a part is asked for by, as the page names it. */
+const ASKED_BY: { readonly [N in PartName]: string } = { conversations: "Conversation", pictureReading: "Read as structure" };
 
-/** What it says. */
-export const NOT_FETCHED = "A part of Meno could not be loaded, so nothing was done. Try again to load it once more.";
+/** What is said of a part that could not be fetched. */
+export const notFetched = (name: PartName): string => `${ASKED_BY[name]}: a part of Meno could not be loaded, so nothing was done. Try again to load it once more.`;
 
-const sayLost = (name: PartName, on: object) => sayOfWorkspace({ id: `part ${name}`, title: ASKED_FOR[name], text: NOT_FETCHED }, undefined, on);
+/** How each page says it: by its notice mark, which holds one thing at a time. */
+const marks = new WeakMap<object, (said: string) => void>();
 
-/** `act` done with a part's door: at once, in the same turn, where it is there. `on`: the store or the document of the page the gesture was made on. */
+/** `say` puts words by the notice mark of the page whose store is `on`; what ends it. */
+export function saidOn(on: object, say: (said: string) => void): () => void {
+  marks.set(on, say);
+  return () => void (marks.get(on) === say && marks.delete(on));
+}
+
+const sayLost = (name: PartName, on: object) => marks.get(on)?.(notFetched(name));
+
+/** `act` done with a part's door: at once, in the same turn, where it is there. `on`: the store of the page the gesture was made on. */
 export const doWith = <N extends PartName>(name: N, on: object, act: (door: Doors[N]) => void): void => whenThere(name, act, () => sayLost(name, on));
 
 /** The same for what waits anyway: a part's door once it is there, or null where it could not be fetched, which is said. Where the part may be there already, `part(name) ??` before it spares the wait. */

@@ -7,7 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn } from "../../../../lib/figure/drawn";
-import { figureFrom, type FigureResult, type Unread } from "./figures";
+import { figureFrom } from "./figures";
+import type { FigureResult, Unread } from "./figurePlaces";
 import { measured } from "../../../../testing/timeouts";
 
 const SHA = "a".repeat(64);

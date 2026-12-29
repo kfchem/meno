@@ -597,7 +597,16 @@ What a part runs may have a door: one module of its own in `Workspace/parts/` th
 of it and the functions the store asks of it. Everything outside the part takes it from the registry (`parts/registry.ts`) and by no
 import: `part(name)`, the door or null and never a promise; `usePart(name)`, the same for what is drawn, drawn anew as the part comes;
 `need(name)`, which fetches it, once however many ask; `whenThere(name, act, lost)`, a gesture done at once where the part is there, else
-kept and done in its order as it comes. Conversations are the first.
+kept and done in its order as it comes. Those with a door:
+
+- `conversations`, never fetched in a browser, whose page has none;
+- `pictureReading`, what reads structures out of pictures and figures (`lib/figure`, `utils/readFigure`, `pageStructures` ...). It is no part
+  by name in `pageParts.ts`: a document never needs it, *Read as structure* does. In a browser it is asked for as a picture's menu opens.
+  The tracing is done in its workers, there as in the app, and no plugin is needed for Meno's own reading. What the page asks of a figure
+  already read - where it goes, which atom lies at a place, which structure the pointer is over, how a compound's number is written - is the
+  page's own (`utils/figurePlaces`, `structureAt`, `compoundWords`, `boxWords`).
+
+How they are kept:
 
 - **One source, two lists.** `parts/all.ts` gives every door as it is loaded; `Workspace/index.ts`, which the app takes its page from,
   begins with it, so in the app every part is there before the first frame, a gesture is done in the turn it is made in, and nothing is
@@ -612,7 +621,8 @@ kept and done in its order as it comes. Conversations are the first.
 - **A gesture whose part is still coming is kept** and done as it comes (`parts/asked.ts`: `doWith` for one act, `doorFor` for what waits
   anyway). `useAhead` asks for a part before the gesture, once, where what is drawn offers something that needs it.
 - **One that does not come** is let go: what was kept for it is never done, and the page says so by its notice mark, one mark for a part
-  however many gestures waited; the next need asks for it anew.
+  however many gestures waited; the next need asks for it anew. `npm run browser-element` refuses the part of a picture's reading once and
+  holds all of this (`scripts/browser/pictureRead.ts`).
 - **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.

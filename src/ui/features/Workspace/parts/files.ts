@@ -32,6 +32,11 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     page: ["ops", "saved", "scope", "selected", "sentence", "trial", "types", "waits"].map((name) => `${W}conversation/${name}.ts`),
     window: ["App.tsx", "ui/features/SettingsPanel/", "ui/views/leaving.ts"],
   },
+  pictureReading: {
+    own: [`${W}parts/pictureReading.ts`, "lib/figure/", ...["figures", "pageStructures", "pictureOff", "pictureWorker", "readFigure", "structuresRead", "structuresWorker", "tracedPicture"].map((name) => `${W}utils/${name}.ts`)],
+    page: ["lib/figure/letters.ts"],
+    window: [],
+  },
 };
 
 /** Whether `module` is of the part `name` alone. */

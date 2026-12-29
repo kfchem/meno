@@ -73,7 +73,7 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { useSaveKey } from "./saveKey";
 import { lookedAt } from "./store/lookedAt";
-import { PagePartsGiven, PageUseGiven, partsHere, usePartsGiven, type PageParts, type PageUse } from "./pageParts";
+import { PagePartsGiven, PageUseGiven, partsHere, usePageUse, usePartsGiven, type PageParts, type PageUse } from "./pageParts";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
@@ -203,7 +203,8 @@ import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
-import { usePart } from "./parts/usePart";
+import { saidOn } from "./parts/asked";
+import { useAhead, usePart } from "./parts/usePart";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
@@ -281,7 +282,7 @@ import { useTextMenu } from "../TextEditor/textMenu";
 import { coordinateMolecules } from "./utils/coordinates";
 import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
-import { placedBeside } from "./utils/figures";
+import { placedBeside } from "./utils/figurePlaces";
 import { sayOfWorkspace } from "../../notices";
 import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaSaid, formulaOf, growOn, onlyAdded, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
 import { placeBeside } from "./chem/besideDrawings";
@@ -1195,6 +1196,11 @@ function WorkspaceContent({
     [store],
   );
   const [menu, setMenu] = useState<MenuTarget | null>(null);
+  // (its menu offers Read as structure)
+  const edited = usePageUse() === "edited";
+  useAhead("pictureReading", menu?.kind === "picture" && edited);
+  // (a part asked for by a gesture and not to be had: said by the page's mark)
+  useEffect(() => saidOn(store, setChemError), [store]);
   // (the drawing, for what is said of it round the canvas - a menu's rows, a question's structure. The frames of a gesture are the canvas's
   //  own, each of its layers following the drawing itself: the page round them waits for the gesture to end, unless a menu or a question
   //  open over it goes by the drawing - rendered at each frame, it rendered every layer again with it)

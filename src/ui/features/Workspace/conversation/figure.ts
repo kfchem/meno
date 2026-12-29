@@ -16,7 +16,7 @@ import type { Model } from "../store/types";
 import type { ImportedScheme, WorkspaceDocument } from "../document";
 import { takenOnPage } from "../chem/make3d";
 import { pictureRegion, type FigureSource } from "../components/readStructure";
-import { placedBeside, regionOf, type FigureResult } from "../utils/figures";
+import { placedBeside, regionOf, type FigureResult } from "../utils/figurePlaces";
 import { frameOf, no, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
 import { programsNow } from "./programs";
 import { inScope, nameRead, seenId, type Scope } from "./scope";
