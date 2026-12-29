@@ -1,6 +1,6 @@
 {
   "parts": {
-    "element": 7730,
+    "element": 7740,
     "editor": 2655000,
     "calculations": 69500,
     "column": 116500,
@@ -12,7 +12,7 @@
     "workflow": 35700,
     "editorWorkers": 1455000,
     "copying": 599500,
-    "picture": 293200,
+    "picture": 294500,
     "reader": 16450,
     "layout": 111300,
     "engine": 199500,
@@ -20,11 +20,11 @@
     "complexesKept": 70000
   },
   "pages": {
-    "a picture made beforehand": 7730,
+    "a picture made beforehand": 7740,
     "a molfile": 317500,
-    "a SMILES": 608400,
-    "a SMILES, no worker let start": 607900,
-    "a SMILES, and its molfile taken": 608400,
+    "a SMILES": 608800,
+    "a SMILES, no worker let start": 608300,
+    "a SMILES, and its molfile taken": 608800,
     "the app's page by itself, no part fetched": 2368000,
     "a structure looked at": 3106000,
     "a drawing edited": 3106000,

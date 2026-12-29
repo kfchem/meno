@@ -4,6 +4,7 @@
  * one press does one thing, though the pointer came with it. The molecule is all grey: a mark, or a light round it, is the only colour there.
  */
 import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
+import { LONG_PRESSES } from "../../src/ui/features/Workspace/constants";
 import type { Page } from "../figure/still/browser";
 import { inkIn, type Box, type Ink } from "./ink";
 import { until } from "./served";
@@ -115,9 +116,24 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await rest(500);
 
   // One press, one thing: come with the pointer, and dragged at once
+  // (what is pressed and dragged at once can come to the page of a slow machine as a press held first, a long press, which does another
+  //  thing: the page says how long it was, by the events' own times, and such a press is no answer, but made again)
+  await page.evaluate(`(() => {
+    window.pressHeard = [];
+    for (const type of ["pointerdown", "pointermove"]) addEventListener(type, (e) => e.buttons && pressHeard.push([type, e.timeStamp]), true);
+  })()`);
+  const heldFor = () => page.evaluate<number>(`((down, move) => (down && move ? move[1] - down[1] : 0))(pressHeard.find(([type]) => type === "pointerdown"), pressHeard.find(([type]) => type === "pointermove"))`);
   const pressed = async (id: string, press: (from: { x: number; y: number }, by: number) => Promise<unknown>, dy?: number) => {
-    const before = await ofMolecule(id);
-    await press(await middle(id, dy), 60);
+    let before = await ofMolecule(id);
+    for (let tries = 1; ; tries++) {
+      await page.evaluate("pressHeard.length = 0");
+      await press(await middle(id, dy), 60);
+      const ms = await heldFor();
+      if (ms < LONG_PRESSES.normal - 40) break;
+      if (tries === 5) throw new Error(`five presses on "${id}" came to the page held, the last for ${ms.toFixed(0)} ms: none was dragged at once`);
+      await rest(1500);
+      before = await ofMolecule(id);
+    }
     await rest(60);
     const then = await ofMolecule(id);
     await rest(1500);
@@ -137,8 +153,12 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   };
   await page.evaluate("document.activeElement.blur()");
   await reach("looked");
+  // (the chip first, and the view taken back by it: it hangs as low as the molecule reaches, so once that is turned no one knows where)
+  const byChip = await pressed("looked", byMouse, 46);
+  held(`pressed on its frames' chip as the pointer comes onto it and dragged at once, the view moves, as by one on nothing, and nothing turns (moved ${byChip.moved.toFixed(1)} px)`, !byChip.turned && Math.abs(byChip.moved - 60) < 4);
+  await pressed("looked", (from) => byMouse({ x: from.x + 60, y: from.y }, -60), 46);
   const turned = await pressed("looked", byMouse);
-  held(`pressed as the pointer comes onto it and dragged at once, a molecule turns and the view stays (moved ${turned.moved.toFixed(1)} px)`, turned.turned && turned.moved < 4);
+  held(`the same on the molecule turns it, and the view stays (moved ${turned.moved.toFixed(1)} px)`, turned.turned && turned.moved < 4);
   const after = await ofMolecule("looked");
   await mouse("mouseMoved", await middle("looked", -40));
   await mouse("mouseMoved", await middle("looked", -60));
@@ -147,8 +167,6 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await rest(500);
   const free = await ofMolecule("looked");
   held(`let go, it follows the pointer no more, and nothing is lit (ink ${after.sum.toFixed(0)}, then ${free.sum.toFixed(0)}, coloured ${free.coloured})`, Math.abs(after.sum - free.sum) < 0.03 * after.sum && !free.coloured);
-  const byChip = await pressed("looked", byMouse, 46);
-  held(`the same on its frames' chip moves the view, as one on nothing does, and turns nothing (moved ${byChip.moved.toFixed(1)} px)`, !byChip.turned && Math.abs(byChip.moved - 60) < 4);
   await page.evaluate(`document.getElementById("looked").shadowRoot.activeElement?.blur()`);
   await reach("last");
   const tap = await middle("last", -70);

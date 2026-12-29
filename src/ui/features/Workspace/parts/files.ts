@@ -57,7 +57,7 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
       `${W}pageGl/conversationScroll.ts`,
       "ui/features/SettingsPanel/ConversationSettings.tsx",
     ],
-    page: ["ops", "saved", "scope", "selected", "sentence", "trial", "types", "waits"].map((name) => `${W}conversation/${name}.ts`),
+    page: ["discarded", "ops", "saved", "scope", "selected", "sentence", "trial", "types", "waits"].map((name) => `${W}conversation/${name}.ts`),
     window: ["App.tsx", "ui/features/SettingsPanel/", "ui/views/leaving.ts"],
   },
   looks: {

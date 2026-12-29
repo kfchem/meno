@@ -433,6 +433,27 @@ describe("createDocument", () => {
     expect(doc.getState().atoms).toEqual(["C"]);
   });
 
+  it("leaves nothing to redo of a step dropped, what was done after it and undone among it", () => {
+    const { doc } = withClock();
+    doc.edit("add C", addAtom("C"));
+    doc.actAs("conversation", changeSet("turn:1", "a conversation"), () => void doc.edit("add N", addAtom("N")));
+    doc.edit("add O", addAtom("O"));
+    doc.undo();
+    expect(doc.history().redoDepth).toBe(1);
+    expect(doc.drop("turn:1")).toBe(true);
+    // (the undone O was drawn on the page with the N: put back, it would bring the N with it)
+    expect(doc.history()).toMatchObject({ undoDepth: 1, redoDepth: 0, undoLabel: "add C" });
+    expect(doc.peek("redo")).toBeUndefined();
+    expect(doc.redo()).toBe(false);
+    expect(doc.getState().atoms).toEqual(["C"]);
+    // (what the person did before it, undone and redone as ever)
+    doc.undo();
+    expect(doc.getState().atoms).toEqual([]);
+    doc.redo();
+    expect(doc.getState().atoms).toEqual(["C"]);
+    expect(doc.redo()).toBe(false);
+  });
+
   it("says whose gesture the step on top is, if any's", () => {
     const { doc } = withClock();
     expect(doc.gestureOnTop()).toBeUndefined();

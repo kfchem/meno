@@ -184,8 +184,10 @@ export interface DocumentStore<T> {
   travel(n: number): boolean;
   /**
    * Takes back the step a gesture made (its `coalesceKey`), as if it had
-   * never been: a drag let go of by Escape. Nothing is left to redo. False
-   * where the step on top is not that gesture's - it made none.
+   * never been: a drag let go of by Escape, a conversation's changes
+   * discarded. Nothing is left to redo: what was done after it and undone
+   * was done to the page with it. False where the step on top is not that
+   * gesture's - it made none.
    */
   drop(coalesceKey: string): boolean;
   /**
@@ -568,6 +570,8 @@ export function createDocument<T>(
       unmoved();
       if (present.coalesceKey !== coalesceKey || !past.length) return false;
       present = carried(past.pop()!);
+      // (what there was to redo was made with the step on the page: put back, it would bring the step with it)
+      future = [];
       travelled = true;
       last = "travel";
       notify();

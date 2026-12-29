@@ -6679,7 +6679,11 @@ All hover-based, as above.
       where chemists write it so: every number in it, from 2 up, on an
       oxygen (O₂NNO₂, O₂CCO₂), or in brackets that hold neither a charge nor
       a hand ([13CH₃]I); and [NH₄+] alone, one atom. A count of one is never
-      written, so that a ring's 1 is always a SMILES's. An atom's own label
+      written, so that a ring's 1 is always a SMILES's: a word of five atoms
+      or more that does not read - a ring or a branch left open, a bond too
+      many - is one yet where it is written with a SMILES's atoms and marks
+      alone, such a 1 among them, and most of its atoms bear no number
+      (C1CCCCC; not C1-C2-C3-C4-C5, nor C10F21I). An atom's own label
       is a group's, and read by its rules (above).
     - The rule cannot tell some: a locant written as a formula is (C7-H,
       C2-C3, N1-H, 6-H2), set as a formula; a cluster's charge after its
