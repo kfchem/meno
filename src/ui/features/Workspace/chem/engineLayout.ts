@@ -35,6 +35,7 @@ import { shapeDrawn } from "../../../../lib/chem/perception/shapeDrawn";
 import { spokesAt, shapesOfDrawing } from "./shapesOfDrawing";
 import { shapeLaid, type ShapeToLay } from "./shapesLaid";
 import { chelatesRoom } from "./chelatesRoom";
+import { crownBehind } from "./crownOnMetal";
 import { metalPairEven } from "./metalPairEven";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
@@ -988,7 +989,13 @@ function gapsOf(part: Model, job: LayoutJob, change: Relayout, wedges: readonly 
   const asked = crossingsDrawn(bonds, places).filter(({ p, q }) => !(deep(p) && deep(q)) && drawn(p) && drawn(q));
   if (!asked.length) return gaps;
   const mol = perceive(job.input);
-  for (const { back, front } of crossedBehind(mol, places, wedges, byStructure(mol), asked)) gaps.behind.push({ back: id(back)!, front: id(front)! });
+  const said = crossedBehind(mol, places, wedges, byStructure(mol), asked);
+  // (a ring that caps a metal, its one bridge across the bond to the donor in the middle: ./crownOnMetal)
+  const crowns = asked.filter(({ p, q }) => !said.some(({ back, front }) => (back === p && front === q) || (back === q && front === p))).flatMap(({ p, q }) => {
+    const back = crownBehind(job.input, wedges, p, q);
+    return back == null ? [] : [{ back, front: back === p ? q : p }];
+  });
+  for (const { back, front } of [...said, ...crowns]) gaps.behind.push({ back: id(back)!, front: id(front)! });
   return gaps;
 }
 

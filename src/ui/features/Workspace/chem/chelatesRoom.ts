@@ -13,6 +13,7 @@ import { CHELATE_OPENED, layout2D, type Layout2D, type LayoutInput } from "../..
 import { segmentsCross } from "../../../../lib/layout/geometry";
 import { isMetal } from "../../../../lib/layout/perceive";
 import * as ownMath from "../../../../lib/ownMath";
+import { crownOnMetal } from "./crownOnMetal";
 import { onto, reached, turnedRound } from "./shapesLaid";
 
 type Pt = { x: number; y: number };
@@ -45,9 +46,17 @@ export function chelatesRoom(input: LayoutInput, laid: Layout2D): Layout2D {
     const ways = round.map(way).sort((p, q) => p - q);
     if (!ways.every((t, i) => Math.abs((i + 1 < 6 ? ways[i + 1] : ways[0] + 2 * Math.PI) - t - Math.PI / 3) <= EVEN)) return;
     const given = out;
+    // (a ring too small to go round the metal, laid out so and crossed by what else it holds: a cap on one side of it)
+    const whole = [...reached(near, m, new Set())].filter((a) => a !== m);
+    const crown = crownOnMetal(input, given, m);
+    const on = crown ? lyingOn(input, near, crown, whole) : 0;
+    // (each cap has its one crossing; what else would lie on it, only where more did before)
+    if (crown && (on <= 1 || on < lyingOn(input, near, given, whole))) {
+      out = crown;
+      return;
+    }
     out = pairsOpened(input, near, given, m, round);
     // (what still lies on itself then: from the drawing as it was, every chelate opened)
-    const whole = [...reached(near, m, new Set())].filter((a) => a !== m);
     const left = lyingOn(input, near, out, whole);
     const wider = left ? squeezedOpened(input, near, given, m, round) : null;
     if (wider && lyingOn(input, near, wider, whole) < left) out = wider;
