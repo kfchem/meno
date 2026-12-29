@@ -4,6 +4,7 @@
  * Each end is a reference, kept as the reference is kept (lib/chem/reference); what else is kept is what the chemist chose of it.
  */
 import { linksFromGroups } from "../../../../lib/chem/linkSgroups";
+import { nearlyOff } from "../../../../lib/doc/nearly";
 import { endsTaken, relationAtoms, relationsCopied, relationsSettled, type LinkHead, type Relation, type RelationShape } from "../../../../lib/chem/relation";
 import { hydrogenWritten, type WrittenH } from "../../../../lib/chem/labelHydrogen";
 import { refText, type Ref, type RefPage } from "../../../../lib/chem/reference";
@@ -199,9 +200,11 @@ export function updatePush(doc: WorkspaceDocument, id: number, patch: PushPatch)
   const ends = [patch.from ?? was.ends[0], patch.to ?? was.ends[1]];
   if (!arrowEndsOn(doc, ends)) return doc;
   const sameShape = !!s.half === half && !!s.noPair === noPair && !!s.fromPair === fromPair && s.bend?.along === bend?.along && s.bend?.out === bend?.out;
-  if (sameShape && ends.every((e, k) => refText(e) === refText(was.ends[k]))) return doc;
+  const sameEnds = ends.every((e, k) => refText(e) === refText(was.ends[k]));
+  if (sameShape && sameEnds) return doc;
   const shape: RelationShape = { ...(half ? { half: true } : {}), ...(bend ? { bend } : {}), ...(noPair ? { noPair: true } : {}), ...(fromPair ? { fromPair: true } : {}) };
-  const { shape: _was, ...rest } = was;
+  // (put on another thing, it is no longer as it was read: utils/nearlyRead)
+  const { shape: _was, ...rest } = sameEnds ? was : nearlyOff(was);
   const out = relations.slice();
   out[i] = { ...rest, ends, ...(Object.keys(shape).length ? { shape } : {}) };
   return { ...doc, relations: out };
@@ -240,8 +243,10 @@ export function updateLink(doc: WorkspaceDocument, id: number, patch: LinkPatch)
     ...(dash ? { dash: true } : {}),
     ...(side ? { side } : {}),
   };
-  if (JSON.stringify(shape) === JSON.stringify(s) && ends.every((e, k) => refText(e) === refText(was.ends[k]))) return doc;
-  const { shape: _was, ...rest } = was;
+  const sameEnds = ends.every((e, k) => refText(e) === refText(was.ends[k]));
+  if (JSON.stringify(shape) === JSON.stringify(s) && sameEnds) return doc;
+  // (put on another thing, it is no longer as it was read: utils/nearlyRead)
+  const { shape: _was, ...rest } = sameEnds ? was : nearlyOff(was);
   const out = relations.slice();
   out[i] = { ...rest, ends, ...(Object.keys(shape).length ? { shape } : {}) };
   return { ...doc, relations: out };

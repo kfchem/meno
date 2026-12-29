@@ -70,7 +70,7 @@ Not read: an SD file's data items - the `> <name>` fields after each
 record's M  END, among them the energy Meno writes for each frame of a
 molecule in 3D saved with all its frames (`readSDfile`) - but a record
 in 3D's `Charge` and `Multiplicity`, which Meno writes and reads back
-(docs/FILE-IO.md, lib/io/structures `speciesItems`); V3000 3D blocks
+(docs/FILE-IO.md, lib/io/ctRecords `speciesItems`); V3000 3D blocks
 and templates (SCSR), RDfiles and XDfiles.
 
 A connection table that ends before the atoms and bonds its counts line
@@ -95,7 +95,7 @@ gives that atom's mass itself, which is read for any element
 Of an SD file's several records, one refused so is left out, and the
 others are opened; a notice names each left out, by its number and why,
 as a trajectory's frames left out are said (the maintainer, 2026-10-14:
-`recordsLeftOut`, `lib/io/structures.ts`). A file whose only record is
+`recordsLeftOut`, `lib/io/ctRecords.ts`). A file whose only record is
 refused, or none of whose records reads, is refused, naming the first.
 
 An Sgroup that names an atom or a bond its table has not - in V2000's

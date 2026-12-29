@@ -4,7 +4,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { EMPTY_PAGE_LINE, EMPTY_PAGE_LINES } from "../components/EmptyPageLine";
 import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./emptyPage";
 
-// The one quiet line on an empty page (docs/WORKSPACE.md, *First steps*).
+// The one quiet line on an empty page (docs/WORKSPACE.md, *An empty page*).
 
 function page() {
   const doc = createWorkspaceDocument();

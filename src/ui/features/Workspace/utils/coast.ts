@@ -1,7 +1,7 @@
 /**
  * A molecule in 3D let go while it was turning turns on, slowing to a stop:
  * on the page (components/Molecules3D), in a talk (presenting/Presenter) and
- * in Settings' preview (StyleEditor/Preview3D). Pure: the frame's time is
+ * outside the page, as in Settings' preview (components/Shown3D). Pure: the frame's time is
  * passed in, and each frame gives the coast that follows.
  *
  * It goes on from the pointer's last move, as it was turning then, so that
