@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import { SHARING, WHOLE } from "../../vite.workers";
 import { answeredRight, askedInPage, readMessage, WORKERS, writtenMessage } from "./workers";
 
 const SRC = fileURLToPath(new URL("../../src/", import.meta.url));
@@ -21,6 +22,10 @@ it("has a question for every worker the page starts: a new one needs its own", (
   // (one the app's window alone starts is none of the element's)
   const ofThePage = [...started()].filter(([, files]) => files.some((f) => f !== "main.tsx")).map(([name]) => name);
   expect(Object.keys(WORKERS).sort()).toEqual(ofThePage.sort());
+});
+
+it("says of every worker the page starts, once, whether it imports the page's files or is built whole", () => {
+  expect([...SHARING, ...Object.keys(WHOLE)].sort()).toEqual(Object.keys(WORKERS).sort());
 });
 
 it("knows what each is to answer, and tells it from another", () => {

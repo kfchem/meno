@@ -608,12 +608,20 @@ another time is not there with any.
   where the page had been panned or zoomed. The element keeps its size throughout.
 - **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`,
   its workers with it, which have a ceiling of their own (`editorWorkers`).
-  Each worker is built whole, as in the app: a file it shared with the page would hold
-  all the page calls of it, so that the worker took in more than it runs, and started
-  later. A new worker gets a question in `scripts/browser/workers.ts`, by which
-  `browser-element` starts each and holds its answer.
   Built with the parts that show, the modules both run on would carry what only the
   editor calls of them, to every page that only shows a structure.
+- **Its workers' files, cut otherwise than the app's.** The source is one; the two builds
+  put it in files each for where it is run. The app reads its files off the disk, so each
+  of its workers is built whole: a file shared with the page holds all the page calls of
+  it, and the worker would take in more than it runs and answer later, for nothing. A
+  visitor fetches them over a line, so there the four largest workers (what lays out, what
+  a molecule is read by, what drafts a conversation's rewrite, what reads structures out
+  of pictures) import the page's files, for some 400 kB each not fetched a second time,
+  and each is a thread of its own as before. The others stay whole there too, for little
+  to fetch, or because they would answer later by more than the fetch takes:
+  `vite.workers.ts` names every worker, with the reason. The build ends at one it does not
+  name. A new worker gets a question in `scripts/browser/workers.ts` as well, by which
+  `browser-element` starts each as built and holds its answer.
 - **One page drawn at a time.** The app's pages share one renderer (`pageRenderer.ts`),
   so of several elements the one reached into last has its page; the others show the
   picture of what they hold, their documents, undo and selection kept. So however
