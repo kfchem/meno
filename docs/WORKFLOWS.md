@@ -5720,7 +5720,8 @@ it.
   card then says that unit; where they come in two units, which is meant
   is not guessed. A condition that names a property no entry coming in has
   says so on the card, before the run, with the names there are, twelve of
-  them and how many more - and the step does not run. Nothing is said of
+  them and how many more - and the step does not run; of a number the
+  *Descriptors* step works out (MW, logP), that it gives it. Nothing is said of
   the names while nothing comes in yet, or while a step before it is to
   run again: what will come in is not known then. A name of Meno's own
   that says something where no entry has one - a second imaginary

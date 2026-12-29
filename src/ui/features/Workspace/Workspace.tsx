@@ -705,7 +705,7 @@ function WorkspaceContent({
       setChemError(null);
       const shown = cleanedInView(store, camRef.current, domRef.current);
       // (what it says is said of the step it makes, and goes as that is undone)
-      const made = stepWatched(documentOf(store), "clean up");
+      const made = stepWatched(documentOf(store), options === DRAWN_FLAT ? "draw flat" : "clean up");
       cleanUp(store, aroundAtom, options, { ...asked, stop: beginCleaning(options === DRAWN_FLAT ? "flat" : "clean-up") })
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; every one changed under it by the
