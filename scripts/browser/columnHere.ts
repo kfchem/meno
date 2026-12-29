@@ -130,11 +130,11 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   // ---- a PDF, which no browser's page reads yet
   const sheet = read(await page.evaluate<string>(`fetch("/files/with-pdf.meno").then((r) => r.arrayBuffer()).then((b) => btoa([...new Uint8Array(b)].map((x) => String.fromCharCode(x)).join("")))`).then((b) => Buffer.from(b, "base64")));
   await mouse("mouseMoved", { x: 2, y: 2 });
-  await page.evaluate(`(() => { window.warned = []; const { warn } = console; console.warn = (...of) => (window.warned.push(of.join(" ")), warn.apply(console, of)); })()`);
+  await page.evaluate(`(() => { window.saidOfPdfs = []; const { warn } = console; console.warn = (...of) => (window.saidOfPdfs.push(of.join(" ")), warn.apply(console, of)); })()`);
   await put({ paper: { src: "/files/with-pdf.meno", edit: "on" }, second: { src: "/files/with-pdf.meno" } }, "width: 340px; height: 300px");
   for (const id of ["paper", "second"]) await shown(id);
   await enter("paper");
-  const warned = await page.evaluate<string[]>("window.warned.filter((w) => /PDF/.test(w))");
+  const warned = await page.evaluate<string[]>("window.saidOfPdfs.filter((w) => /PDF/.test(w))");
   held(`that a PDF is not shown here is said to the console once, whatever number there are (${warned.join(" | ")})`, warned.length === 1 && (await page.evaluate<boolean>(`document.getElementById("paper").shadowRoot.querySelector(".mark").hidden`)));
   const paper = (await saved("paper", read)).holds;
   held("its place on the page and all that is kept of it are saved as they were given", !!paper.pdfs && JSON.stringify(paper.pdfs) === JSON.stringify(sheet.pdfs));

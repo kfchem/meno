@@ -51,9 +51,10 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   held(`a workspace's file given by its address stands on its page, whatever the address is called (${await said("looked")}; ${await said("unnamed")})`, await page.evaluate<boolean>(`[...document.querySelectorAll("#more > ${NAME}")].every((el) => !el.empty && el.shadowRoot.querySelector(".mark").hidden)`));
   await enter("looked");
   const at = await corner("looked");
-  await mouse("mousePressed", { x: at.x + 160, y: at.y + 110 }, { button: "left", clickCount: 1 });
-  for (let i = 1; i <= 6; i++) await mouse("mouseMoved", { x: at.x + 160 + 8 * i, y: at.y + 110 }, { button: "left", buttons: 1 });
-  await mouse("mouseReleased", { x: at.x + 208, y: at.y + 110 }, { button: "left", clickCount: 1 });
+  // (over the page, beside the column its text is open in)
+  await mouse("mousePressed", { x: at.x + 4, y: at.y + 110 }, { button: "left", clickCount: 1 });
+  for (let i = 1; i <= 6; i++) await mouse("mouseMoved", { x: at.x + 4 + 5 * i, y: at.y + 110 }, { button: "left", buttons: 1 });
+  await mouse("mouseReleased", { x: at.x + 34, y: at.y + 110 }, { button: "left", clickCount: 1 });
   for (const [name, more] of [["a", CTRL], ["Delete", 0], ["Escape", 0]] as const) await key(name, more);
   await enter("looked");
   await page.evaluate("void window.keysHeard.splice(0)");
@@ -158,7 +159,7 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
     const before = choosers.length;
     await button("open");
     await until("the browser's chooser, by the site's button", async () => choosers.length > before);
-    return choosers.at(-1)!.backendNodeId;
+    return choosers[choosers.length - 1].backendNodeId;
   };
   const { object } = await page.send<{ object: { objectId: string } }>("DOM.resolveNode", { backendNodeId: await asked() });
   await page.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: 'function () { this.dispatchEvent(new Event("cancel")); }' });
