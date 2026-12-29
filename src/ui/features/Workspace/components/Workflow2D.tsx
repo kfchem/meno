@@ -1161,7 +1161,7 @@ export default function Workflow2D() {
           <SetFrame
             set={{ ...b, ...f }}
             name={info.name}
-            {...(info.summary ? { summary: info.summary, onOpenTable: () => store.getState().readSetTable(b.id) } : {})}
+            {...(info.summary ? { summary: info.summary, ...(given.has("texts") ? { onOpenTable: () => store.getState().readSetTable(b.id) } : {}) } : {})}
             onContextMenu={menuOf("set", b.id)}
             {...(b.chart ? { onEntry: showEntry } : {})}
           />

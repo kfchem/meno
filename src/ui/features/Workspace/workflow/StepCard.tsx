@@ -107,7 +107,7 @@ export function Port({
  * their place among those waiting; where they run, since when, how many of
  * how many have ended, and what the log says last.
  */
-export type RunView = { place?: number; since?: number; ended: number; total: number; /** How many of its jobs wait their turn still. */ waiting?: number; /** Of a Repeat, the pass it is in. */ pass?: PassUnderWay; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
+export type RunView = { /** Saved while it ran, and not to be looked at here: that it was running is all there is to say (runViews). */ left?: true; place?: number; since?: number; ended: number; total: number; /** How many of its jobs wait their turn still. */ waiting?: number; /** Of a Repeat, the pass it is in. */ pass?: PassUnderWay; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
 
 /**
  * How far a run's jobs are, as a share - where a running one says how far

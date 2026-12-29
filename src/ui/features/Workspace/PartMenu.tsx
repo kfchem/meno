@@ -1179,7 +1179,7 @@ export default function PartMenu({
         ]),
         ...group([
           ...(molecule3d.lists ?? []).map((l) => ({ part: "results" as const, name: l.name, changes: false, keys: "", run: l.open })),
-          ...(molecule3d.output ? [{ part: "results" as const, name: `Show ${molecule3d.output.name}`, keys: "", run: molecule3d.output.show }] : []),
+          ...(molecule3d.output ? [{ part: ["results", "texts"] as const, name: `Show ${molecule3d.output.name}`, keys: "", run: molecule3d.output.show }] : []),
         ]),
       ]
     : [];
@@ -1669,7 +1669,8 @@ export default function PartMenu({
       ? [
           ...(shownOnPage ? [{ name: "Show on the page", keys: "", run: () => shownOnPage.set(!shownOnPage.shown), checked: shownOnPage.shown }] : []),
           ...(setCleanUp ? [{ name: "Clean up its structures", keys: setCleanUp.key ? cleanUpKey : "", run: setCleanUp.run }] : []),
-          ...(onOpenAsTable ? [{ name: "Open as a table", keys: "", run: onOpenAsTable }] : []),
+          // (read in the column: offered where that is)
+          ...(onOpenAsTable ? [{ part: ["steps", "texts"] as const, name: "Open as a table", changes: false, keys: "", run: onOpenAsTable }] : []),
           // (what it holds on the page written, or a picture of it - as the menus of what lies in it have it)
           ...(onExport ? [{ part: "files" as const, name: "Export…", changes: false, keys: "", run: onExport }] : []),
           ...(setHoldsOwn ? [] : [{ ...del("Delete set"), divider: !!onOpenAsTable }]),
@@ -1685,7 +1686,7 @@ export default function PartMenu({
             : [{ part: "calculations" as const, name: "Run", keys: "", run: onRunStep, icon: MENU_ICONS.run }, ...(step?.onRunFrom ? [{ part: "calculations" as const, name: "Run from here", keys: "", run: step.onRunFrom, icon: MENU_ICONS.runFrom }] : [])]),
           { name: "Options…", keys: "", run: onStepOptions, icon: MENU_ICONS.options },
           del("Delete step"),
-          ...(step?.onShowLog ? [{ part: "results" as const, name: "Show log", keys: "", run: step.onShowLog }] : []),
+          ...(step?.onShowLog ? [{ part: ["results", "texts"] as const, name: "Show log", keys: "", run: step.onShowLog }] : []),
           // (what its card says that a chemist copies: no words on the page are selected)
           ...(target.lines ?? []).map((l, i) => ({ name: l.name, changes: false, keys: "", run: () => void copyText(l.text), ...(i === 0 ? { divider: true } : {}) })),
           ...(step?.adopt ?? []).map((a, i) => ({ part: "calculations" as const, name: `Adopt ${a.job}`, keys: "", run: a.run, ...(i === 0 ? { divider: true } : {}) })),
@@ -1896,7 +1897,7 @@ export default function PartMenu({
         ...(target.kind == null ? group([...entriesOf("molecules", [...(onJoinConformers ? [joinItem(onJoinConformers)] : []), ...superposeItems(onSuperpose, superposition)])]) : []),
         ...led(true, [
           ...(onUseAsInput ? [{ part: "steps" as const, name: "Use as input", keys: "", run: onUseAsInput }] : []),
-          ...(onSelectionAsTable ? [{ part: "steps" as const, name: "Open as a table", keys: "", run: onSelectionAsTable }] : []),
+          ...(onSelectionAsTable ? [{ part: ["steps", "texts"] as const, name: "Open as a table", keys: "", run: onSelectionAsTable }] : []),
           ...(drawing
             ? [
                 { part: "files" as const, name: "Save as abbreviation…", keys: "", run: onSaveAbbreviation },

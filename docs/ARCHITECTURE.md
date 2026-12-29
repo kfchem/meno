@@ -451,6 +451,12 @@ opens a folder.
   (`workflow/doneBy`; docs/FILE-IO.md). The options themselves are not shown, since
   nothing there says what they may be. In a file saved before these were kept, the card says what
   the app says of a plugin it does not know, and such a picture is said to have changed.
+- **A log** is offered (*Show log*) only where the file kept it (`workflow/keptJobs`
+  `logHad`), and is read out of what the page holds of the file; saved again, the file
+  keeps the job files it had, and a job it had nothing of is left so. A step saved while it ran says
+  *Running*, with nothing turning: whether it runs still is not known there.
+- **A table is opened**, sorted and scrolled, a diagram's level pressed and conformers gone through and shown
+  together whether or not the page may be changed. What opens in the column is offered where the column is (the part `texts`).
 - Parts left out leave the document whole: it is drawn and saved with its steps and results.
 
 `npm run browser-element -- steps` opens such a file, looked at and edited.

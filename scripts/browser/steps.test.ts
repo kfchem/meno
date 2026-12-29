@@ -1,5 +1,6 @@
 /** A workspace with a workflow that has been run (./page/steps.ts), opened where the plugins that ran it are, and where none can be had, as in a page in a browser: each step says the same. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readMenoFile } from "../../src/lib/doc/menoFile";
 import { platform, setPlatform } from "../../src/lib/platform";
 import { page } from "../../src/lib/platform/page";
 import { useReaders } from "../../src/lib/calc/workers";
@@ -9,7 +10,10 @@ import { connectStoreToDocument, storeOf } from "../../src/ui/features/Workspace
 import { openSaved } from "../../src/ui/features/Workspace/utils/readEach";
 import { doerNamed, howKept } from "../../src/ui/features/Workspace/workflow/doerKept";
 import { byOf } from "../../src/ui/features/Workspace/workflow/doers";
+import { cardState } from "../../src/ui/features/Workspace/workflow/cardState";
 import { stateOf } from "../../src/ui/features/Workspace/workflow/flow";
+import { findJobFiles, holdJobFilesOf, jobsToKeep, logHad } from "../../src/ui/features/Workspace/workflow/keptJobs";
+import { runViews } from "../../src/ui/features/Workspace/workflow/runViews";
 import { updateStep } from "../../src/ui/features/Workspace/workflow/model";
 import { workspaceIn } from "../../src/ui/views/openFile";
 import lumen from "../../src/test/plugins/lumen/manifest.json?raw";
@@ -38,7 +42,7 @@ describe("a workflow that has been run", () => {
   it("says of each step what it said, where no plugin can be had; and one set otherwise since, or whose input was changed, has changed", async () => {
     const bytes = await withSteps();
     const had = states(await opened(bytes));
-    expect(had.filter((s) => s.startsWith("conformers"))).toEqual(["done", "changed", "failed", "stopped", "ready"].map((s) => `conformers ${s}`));
+    expect(had.filter((s) => s.startsWith("conformers"))).toEqual(["done", "changed", "failed", "stopped", "ready", "running"].map((s) => `conformers ${s}`));
     setInstalled([]);
     // (where plugins could be there and one is not, as in the app: as ever)
     setPlatform({ ...page(), plugins: here.plugins ?? ({} as never) });
@@ -57,12 +61,12 @@ describe("a workflow that has been run", () => {
     const cards = (d: Doc) => d.steps!.map((s) => [s.id, s.by, doerNamed(s, d.steps)?.name]);
     const had = await opened(bytes);
     const named = cards(had);
-    expect(named.filter(([, by]) => by).map(([, , name]) => name)).toEqual(["Sketchkit", "Sketchkit", "Sketchkit", "Sketchkit", "Sketchkit", "Lumen", "Meno"]);
+    expect(named.filter(([, by]) => by).map(([, , name]) => name)).toEqual([...Array<string>(6).fill("Sketchkit"), "Lumen", "Meno"]);
     put();
     setPlatform(page());
     const d = await opened(bytes);
     expect(cards(d)).toEqual(named);
-    expect(d.steps!.filter((s) => s.by && s.by !== "meno").map((s) => !!howKept(s))).toEqual([true, true, true, true, false, true]);
+    expect(d.steps!.filter((s) => s.by && s.by !== "meno").map((s) => !!howKept(s))).toEqual([true, true, true, true, false, false, true]);
     const text = workspaceIn("steps.meno", bytes)!;
     const before = text.replace(/,"doer":\{[^{}]*\}/g, "");
     expect([text.includes('"doer"'), before.includes('"doer"')]).toEqual([true, false]);
@@ -91,5 +95,29 @@ describe("a workflow that has been run", () => {
     const { doer, ...ran } = render(d).ran!;
     const { looks: _looks, ...without } = doer!;
     expect(stateOf(d, { ...render(d), ran: { ...ran, doer: without } }, "lumen")).toBe("changed");
+  });
+
+  it("shows the log and the output the file kept, in a page in a browser, and offers no log it has not; and says of a step saved while it ran that it was running, no more", async () => {
+    const bytes = await withSteps();
+    put();
+    setPlatform(page());
+    const file = readMenoFile(bytes);
+    await holdJobFilesOf(file);
+    const { doc, store } = await openedDoc(workspaceIn("steps.meno", bytes)!);
+    const steps = doc.getState().steps!;
+    expect(steps.filter((s) => s.ran?.jobs || s.running).map((s) => [stateOf(doc.getState(), s, byOf(s)), logHad(s)])).toEqual([["done", true], ["failed", false], ["stopped", false], ["running", false]]);
+    await store.getState().showStepLog(steps.find((s) => s.ran?.jobs)!.id);
+    expect(doc.getState().texts!.map((t) => t.text)).toEqual(["Made up: three conformers of ethanol\n"]);
+    const left = steps.find((s) => s.running)!;
+    const view = runViews({ steps, jobsSeen: {}, readying: {}, menoWorking: {}, passes: {}, quietAfter: 10 }).get(left.id)!;
+    expect(view.waiting).toBe(false);
+    expect(cardState("running", undefined, view.view, Date.now())).toEqual({ icon: "running", text: "Running", tone: "base" });
+    // (saved there, the log goes with it from the page, and a job the file kept nothing of is left so, nothing said)
+    const kept = await jobsToKeep(steps, undefined, undefined, findJobFiles("steps.meno", null, true));
+    expect([kept.pending.length, kept.records.size, kept.notFound, kept.notHad]).toEqual([1, 1, [], 0]);
+    // (where jobs are, it is looked for, and a log asked for, as ever)
+    setPlatform({ ...page(), jobs: {} as never });
+    expect(steps.filter((s) => s.ran?.jobs || s.running).map(logHad)).toEqual([true, true, true, true]);
+    expect(runViews({ steps, jobsSeen: {}, readying: {}, menoWorking: {}, passes: {}, quietAfter: 10 }).get(left.id)!.waiting).toBe(true);
   });
 });
