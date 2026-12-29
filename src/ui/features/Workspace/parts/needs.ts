@@ -13,6 +13,8 @@ const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } =
   looks: () => false,
   // (asked for by a gesture alone: what was read is a structure like any other)
   pictureReading: () => false,
+  // (what a render made is a picture; one under way is the page's, and in no document)
+  renders: () => false,
 };
 
 /** The parts a document needs of those `given`, the page's own (../pageParts). What it holds of any other is kept, and not drawn. */

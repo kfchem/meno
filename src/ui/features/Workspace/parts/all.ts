@@ -2,7 +2,8 @@
 import { conversations } from "./conversations";
 import { looks } from "./looks";
 import { pictureReading } from "./pictureReading";
+import { renders } from "./renders";
 import { give, type Doors, type PartName } from "./registry";
 
-const ALL: Doors = { conversations, looks, pictureReading };
+const ALL: Doors = { conversations, looks, pictureReading, renders };
 for (const name of Object.keys(ALL) as PartName[]) give(name, ALL[name]);

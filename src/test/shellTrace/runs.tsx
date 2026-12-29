@@ -7,6 +7,7 @@
  */
 import type { ReactElement } from "react";
 import { vi } from "vitest";
+import type { Doors } from "../../ui/features/Workspace/parts/registry";
 import type { Answers, StandIn } from "./shell";
 
 export type Run = { answers?: Answers; go: (shell: StandIn) => Promise<void> };
@@ -813,7 +814,11 @@ export const RUNS: Record<string, Run> = {
       useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
       const { addMolecule3d, createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
       const { connectStoreToDocument, storeOf } = await import("../../ui/features/Workspace/store");
+      // (there from the start in the app: Workspace/parts/all)
+      // (what a step asks of it alone: its card and its frames want a browser as they load)
       const { startRender } = await import("../../ui/features/Workspace/render/renders");
+      const { renderScene } = await import("../../ui/features/Workspace/render/renderScene");
+      (await import("../../ui/features/Workspace/parts/registry")).give("renders", { startRender, renderScene } as Doors["renders"]);
       const doc = createWorkspaceDocument();
       doc.edit("make 3D structure", (d) => addMolecule3d(d, { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0, y: 0.76, z: 0.59 }], bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 0, y: 0 } }));
       const store = storeOf(doc);

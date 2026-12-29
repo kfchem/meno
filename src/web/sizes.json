@@ -1,10 +1,11 @@
 {
   "parts": {
     "element": 7069,
-    "editor": 2887000,
+    "editor": 2870000,
     "conversations": 92000,
     "looks": 16100,
     "pictureReading": 92000,
+    "renders": 21700,
     "editorWorkers": 2838000,
     "copying": 599500,
     "picture": 292700,
@@ -20,6 +21,6 @@
     "a SMILES": 607400,
     "a SMILES, no worker let start": 607000,
     "a SMILES, and its molfile taken": 607400,
-    "the app's page by itself, no part fetched": 2688000
+    "the app's page by itself, no part fetched": 2671000
   }
 }

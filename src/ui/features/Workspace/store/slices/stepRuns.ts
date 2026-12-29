@@ -86,8 +86,9 @@ import { askerFor } from "../../workflow/configurationsAsker";
 import type { AskedAnswer, DrawnModel, DrawnRecord, EditorState, JobSeen, Model, WorkspaceText, Molecule3D, StepJob, StepRan, StepRunning, Turn3D, WorkflowStep } from "../types";
 import { askOf, CANVAS_LOOK, finishEntry, looksOffered } from "../../render/renderOptions";
 import { handOff, stepRefused, withPresets } from "../../render/presets";
-import { progressOf, SCENE } from "../../render/renders";
-import { renderScene } from "../../render/renderScene";
+import { progressOf, SCENE } from "../../render/renderer";
+import { notFetched } from "../../parts/asked";
+import { need, part } from "../../parts/registry";
 import { style3dOf } from "../../style3dOf";
 import { holdPicture } from "../../../../../lib/picture/held";
 import { entryCarried, picturesSaid, placePictures, renderEntries, type Rendered } from "../../workflow/renderStep";
@@ -2153,6 +2154,14 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const jobs: StepJob[] = [];
     ready.of(entries.length);
     try {
+      // (what writes the scenes: there from the start in the app, and waited for where it is fetched)
+      const { renderScene } =
+        part("renders") ??
+        (await ready.unless(
+          need("renders").catch(() => {
+            throw new Error(notFetched("renders"));
+          }),
+        ));
       const client = await ready.unless(pluginClient(plugin));
       for (const [i, e] of entries.entries()) {
         if (gone(id) || ready.halted()) break;

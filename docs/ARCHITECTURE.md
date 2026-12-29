@@ -607,7 +607,12 @@ kept and done in its order as it comes. Those with a door:
   by name in `pageParts.ts`: a document never needs it, *Read as structure* does. In a browser it is asked for as a picture's menu opens.
   The tracing is done in its workers, there as in the app, and no plugin is needed for Meno's own reading. What the page asks of a figure
   already read - where it goes, which atom lies at a place, which structure the pointer is over, how a compound's number is written - is the
-  page's own (`utils/figurePlaces`, `structureAt`, `compoundWords`, `boxWords`).
+  page's own (`utils/figurePlaces`, `structureAt`, `compoundWords`, `boxWords`);
+- `renders`, the card a render is asked in, the scene written of what is rendered (`render/renderScene`, `lib/scene`) and the renders under
+  way with their frames (`render/renders`). What it makes is a picture, which no document needs it for. The page keeps which plugin renders
+  and how far a job is said to be (`render/renderer`), and what may be asked of one, a step's options among them (`render/renderOptions`,
+  `presets`, `filmSteps`). It is asked for as a menu that offers *Render* opens, or by a step that renders; where no plugin renders, as in a
+  browser today, never.
 
 How they are kept:
 

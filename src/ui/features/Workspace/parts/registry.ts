@@ -10,12 +10,14 @@ import type { PagePart } from "../pageParts";
 import type { conversations } from "./conversations";
 import type { looks } from "./looks";
 import type { pictureReading } from "./pictureReading";
+import type { renders } from "./renders";
 
-/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `looks`, `pictureReading`. */
+/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `looks`, `pictureReading`, `renders`. */
 export type Doors = {
   conversations: typeof conversations;
   looks: typeof looks;
   pictureReading: typeof pictureReading;
+  renders: typeof renders;
 };
 export type PartName = keyof Doors;
 

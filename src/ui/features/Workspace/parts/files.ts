@@ -42,6 +42,11 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     page: ["lib/figure/letters.ts"],
     window: [],
   },
+  renders: {
+    own: [`${W}parts/renders.ts`, `${W}render/`, "lib/scene/"],
+    page: ["filmSteps", "frameWords", "presets", "renderer", "renderOptions", "savePicture"].map((name) => `${W}render/${name}.ts`),
+    window: ["App.tsx"],
+  },
 };
 
 /** Whether `module` is of the part `name` alone. */

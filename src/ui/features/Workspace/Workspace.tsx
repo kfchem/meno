@@ -232,9 +232,7 @@ import { DEFAULT_TABLE_LINES } from "../../../lib/chem/tableWords";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
 import { filmPlaying, playFilm } from "./components/pictureTextures";
-import RenderCard from "./render/RenderCard";
-import Renders2D from "./render/Renders2D";
-import { moleculeNames, renderer, startRender } from "./render/renders";
+import { renderer } from "./render/renderer";
 import type { Motion } from "./render/renderScene";
 import { savePictureFile } from "./render/savePicture";
 import TextSheets2D from "./components/TextSheets2D";
@@ -1199,6 +1197,8 @@ function WorkspaceContent({
   useAhead("pictureReading", menu?.kind === "picture" && edited);
   // (an arrow's menu, and the page's own, offer the styles' panel)
   useAhead("looks", (menu?.kind === "arrow" || (!!menu && menu.kind == null && menu.selection !== "here")) && edited);
+  // (a molecule's in 3D, and a selection's, offer Render where a plugin renders)
+  useAhead("renders", (menu?.kind === "molecule3d" || menu?.selection === "here") && edited && !!renderer());
   // (a part asked for by a gesture and not to be had: said by the page's mark)
   useEffect(() => saidOn(store, setChemError), [store]);
   // (the drawing, for what is said of it round the canvas - a menu's rows, a question's structure. The frames of a gesture are the canvas's
@@ -2345,6 +2345,7 @@ function WorkspaceContent({
   // (no text of the page's selected on it or over it: Meno's own selection is what selects here)
   useKeepUnselected(dropRef);
   // Render: a picture or a film of molecules in 3D, asked in a card over the canvas (docs/RENDER.md)
+  const renders = usePart("renders");
   const [rendering, setRendering] = useState<{ ids: number[]; motions: Motion[]; surfaces: boolean } | null>(null);
   const askRender = (ids: number[]) => {
     const st = store.getState();
@@ -2762,20 +2763,20 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {rendering && renderer() && (
-          <RenderCard
+        {renders && rendering && renderer() && (
+          <renders.Card
             key="render"
             plugin={renderer()!}
             motions={rendering.motions}
             surfaces={rendering.surfaces}
             molecules={rendering.ids.length}
-            names={moleculeNames(store.getState().molecules3d.filter((m) => rendering.ids.includes(m.id)))}
+            names={renders.moleculeNames(store.getState().molecules3d.filter((m) => rendering.ids.includes(m.id)))}
             onCancel={() => setRendering(null)}
             onRender={(ask, options) => {
               const ids = rendering.ids;
               setRendering(null);
               setChemError(null);
-              startRender(store, ids, ask, options).catch((e: unknown) => sayAboutMolecule(`Render failed: ${e instanceof Error ? e.message : String(e)}`, ids));
+              renders.startRender(store, ids, ask, options).catch((e: unknown) => sayAboutMolecule(`Render failed: ${e instanceof Error ? e.message : String(e)}`, ids));
             }}
           />
         )}
@@ -3599,10 +3600,10 @@ function WorkspaceContent({
           }
           onRender={(() => {
             if (!renderer()) return undefined;
-            if (menu.kind === "molecule3d" && menu.selection !== "here" && menuMolecule) return () => askRender([menuMolecule.id]);
+            if (menu.kind === "molecule3d" && menu.selection !== "here" && menuMolecule) return () => doWith("renders", store, () => askRender([menuMolecule.id]));
             if (menu.selection !== "here") return undefined;
             const ids = [...store.getState().sel3d];
-            return ids.length ? () => askRender(ids) : undefined;
+            return ids.length ? () => doWith("renders", store, () => askRender(ids)) : undefined;
           })()}
           text={(() => {
             const t = menu.kind === "text" && menu.id != null ? store.getState().texts.find((x) => x.id === menu.id) : undefined;
@@ -4258,7 +4259,7 @@ function WorkspaceContent({
           {/* Rings filled and parts highlighted with a colour, behind the drawing */}
           <Fills2D />
           {/* where renders under way will put what they make (docs/RENDER.md) */}
-          <Renders2D />
+          {renders && <renders.Frames />}
           {/* Bonds */}
           <Bonds2D />
           <Atoms2D />
