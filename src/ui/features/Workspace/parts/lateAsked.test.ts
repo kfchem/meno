@@ -9,7 +9,7 @@ import { createWorkspaceDocument } from "../document";
 import { slideAround } from "../presenting/slides";
 import { connectStoreToDocument, storeOf } from "../store";
 import { putDownGroup } from "../utils/quickAddSmiles";
-import { notFetched, saidOn, undoAsked } from "./asked";
+import { notFetched, saidOn, undoOfWaiting } from "./asked";
 import { putAroundSelection } from "./askedAbout";
 import { giveLater } from "./registry";
 
@@ -19,12 +19,12 @@ const pageOf = () => {
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
   connectStoreToDocument(store, doc);
-  holdSteps(doc, (n) => undoAsked(store, n));
+  holdSteps(doc, (n) => undoOfWaiting(store, n));
   const said: string[] = [];
   saidOn(store, (words) => said.push(words));
   const st = store.getState;
   const chain = (at: readonly (readonly [number, number])[]) =>
-    at.map(([x, y]) => (st().addAtom(x, y, "C"), st().model.atoms.at(-1)!.id)).map((id, k, ids) => (k && st().addBond(ids[k - 1], id, 1), id));
+    at.map(([x, y]) => (st().addAtom(x, y, "C"), st().model.atoms.slice(-1)[0].id)).map((id, k, ids) => (k && st().addBond(ids[k - 1], id, 1), id));
   const ids = chain([[0, 0], [1.4, 0], [2.8, 0]]);
   st().setSel({ atoms: new Set(ids), bonds: new Set() });
   const move = (by: number) => doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (ids.includes(a.id) ? { ...a, x: a.x + by } : a)) } }));
@@ -53,8 +53,8 @@ it("the part come: a Clean-up of the page moves nothing drawn since it was asked
   const [alone, more, undone, ringed] = [pageOf(), pageOf(), pageOf(), pageOf()];
   const asked = [alone, more, undone].map((p) => cleanUp(p.store));
   const drawn = more.chain([[20, 20], [21.4, 20], [22.8, 20]]);
+  const kept = undone.doc.getState();
   takeSteps(undone.doc, -1);
-  const kept = undone.places();
   ring(ringed, 14);
   ring(ringed, 14);
   come();
@@ -63,7 +63,7 @@ it("the part come: a Clean-up of the page moves nothing drawn since it was asked
   expect(more.places()).toEqual([...alone.places(), [20, 20], [21.4, 20], [22.8, 20]]);
   expect(more.st().model.atoms.slice(3).map((a) => a.id)).toEqual(drawn);
   // (an Undo with nothing done since takes back the asking alone)
-  expect([kept, undone.places()]).toEqual([[[0, 0], [1.4, 0], [2.8, 0]], kept]);
+  expect(undone.doc.getState()).toBe(kept);
   await vi.waitFor(() => expect(ringed.st().model.atoms).toHaveLength(17));
   const [x, y] = ringed.places().slice(3).reduce(([sx, sy], [ax, ay]) => [sx + ax / 14, sy + ay / 14], [0, 0]);
   const far = ringed.places().slice(3).map(([ax, ay]) => Math.hypot(ax - x, ay - y));

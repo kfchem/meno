@@ -10,18 +10,22 @@ import SelectionPort2D from "../components/SelectionPort2D";
 import type { HitHandlers } from "../pageGl/PageHits";
 import { documentOf } from "../store";
 import { addSet } from "../workflow/model";
-import { onceThere, saidOn, undoAsked } from "./asked";
+import { onceThere, saidOn, undoOfWaiting } from "./asked";
 import { giveLater, type Doors } from "./registry";
 
 const layer = vi.hoisted(() => ({ on: null as unknown }));
 vi.mock("../pageGl/PageLayer", () => ({ default: (props: { on: unknown }) => ((layer.on = props.on), null) }));
 
-const heard = new Map<string, Set<(e: unknown) => void>>();
-const hearing = (k: string) => heard.get(k) ?? heard.set(k, new Set()).get(k)!;
+/** What the window hears, by the page that asked last: each page is told its own alone. */
+let turn = 0;
+const heard = new Map<string, Map<(e: unknown) => void, number>>();
+const hearing = (k: string) => heard.get(k) ?? heard.set(k, new Map()).get(k)!;
 const listening = () => [...heard.values()].reduce((n, fs) => n + fs.size, 0);
 
+let made = 0;
 /** A page with a chain of three drawn on it, selected, another beside it whose end lies over the frame it would take; and its port. */
 async function selected() {
+  const mine = (turn = ++made);
   const p = await mountedOn(() => (
     <DrawnLayoutProvider>
       <Suspense fallback={null}>
@@ -29,7 +33,7 @@ async function selected() {
       </Suspense>
     </DrawnLayoutProvider>
   ));
-  vi.stubGlobal("window", { ...window, addEventListener: (k: string, f: () => void) => void hearing(k).add(f), removeEventListener: (k: string, f: () => void) => void hearing(k).delete(f) });
+  vi.stubGlobal("window", { ...window, addEventListener: (k: string, f: () => void) => void hearing(k).set(f, turn), removeEventListener: (k: string, f: () => void) => void hearing(k).delete(f) });
   Object.assign(document.documentElement, { dataset: {} });
   const canvas = p.three.gl.domElement;
   Object.assign(canvas, { closest: () => null, getRootNode: () => ({ elementFromPoint: () => canvas }) });
@@ -37,15 +41,15 @@ async function selected() {
   const doc = documentOf(p.store)!;
   const said: string[] = [];
   saidOn(p.store, (words) => said.push(words));
-  holdSteps(doc, (n) => undoAsked(p.store, n));
-  const chain = (at: readonly (readonly [number, number])[]) => at.map(([x, y]) => (st().addAtom(x, y, "C"), st().model.atoms.at(-1)!.id)).map((id, k, ids) => (k && st().addBond(ids[k - 1], id, 1), id));
+  holdSteps(doc, (n) => undoOfWaiting(p.store, n));
+  const chain = (at: readonly (readonly [number, number])[]) => at.map(([x, y]) => (st().addAtom(x, y, "C"), st().model.atoms.slice(-1)[0].id)).map((id, k, ids) => (k && st().addBond(ids[k - 1], id, 1), id));
   let ids: number[] = [], beside: number[] = [];
   await p.does(() => void (ids = chain([[0, 0], [1.2, 0.7], [2.4, 0]])));
   await p.does(() => void (beside = chain([[1.2, -0.5], [1.2, -2], [1.2, -3.5]])));
   await p.does(() => st().setSel({ atoms: new Set(ids), bonds: new Set() }));
   const on = layer.on as HitHandlers;
   const event = (type: string, x: number, y: number) => ({ type, button: 0, clientX: x, clientY: y, key: type === "keydown" ? "Escape" : undefined, stopPropagation: () => undefined, preventDefault: () => undefined });
-  const say = (type: string, x = 400, y = 300) => p.does(() => [...hearing(type)].forEach((f) => f(event(type, x, y))));
+  const say = (type: string, x = 400, y = 300) => p.does(() => [...hearing(type)].forEach(([f, of]) => of === mine && f(event(type, x, y))));
   const press = () => p.does(() => on.down!("port:selection", "port", { event: event("pointerdown", 400, 300) } as never));
   const at = doc.getState();
   return {

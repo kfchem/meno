@@ -63,7 +63,7 @@ import { deletePointed, pointedAt } from "./utils/pointedAt";
 import { chordedPress } from "./utils/press";
 import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "./utils/rightDrag";
 import WarmShaders2D from "./components/WarmShaders2D";
-import { labelReachOf, partUnder } from "./utils/labelHits";
+import { partUnder } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
 import { usePage } from "../../page";
 import { DURATION, EASE_SLIDE, LEAVE, RISE } from "../../theme/motion";
@@ -203,7 +203,7 @@ import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
-import { doorFor, doWith, onceThere, saidOn, undoAsked } from "./parts/asked";
+import { doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
 import { frameOfSelection, putAroundSelection, selectionMadeSet } from "./parts/askedAbout";
 import type { Doors } from "./parts/registry";
 import { part } from "./parts/registry";
@@ -1651,7 +1651,7 @@ function WorkspaceContent({
       // (nor for a paste none of which is on the page yet and since which nothing was done: an undo drops it)
       if (dropPaste(n)) return true;
       // (nor for what waits for a part of the page still to come, asked since anything was done: parts/asked)
-      if (undoAsked(store, n)) return true;
+      if (undoOfWaiting(store, n)) return true;
       if (s.holdUndo(n)) return true;
       // (nor does a Clean-up asked for since come after all)
       cleaningUndone(n);
@@ -2898,14 +2898,14 @@ function WorkspaceContent({
                 const now = store.getState();
                 const box = partsBounds({ sets: now.sets.filter((b) => b.made?.step === id), steps: now.steps.filter((s) => s.id === id), wires: [] });
                 if (box) now.requestShow(box);
-              });
+              }, `step ${kind} ${by} ${at.x} ${at.y}`);
             }}
             procedures={quickAdd.wire ? [] : proceduresSaved(procedures).map((p) => ({ id: p.id, name: p.name, needs: procedureNeeds(p.parts) }))}
             onProcedure={(id) => {
               const st = store.getState();
               const { at } = quickAdd;
               st.setQuickAdd(null);
-              onceThere("workflow", store, () => void putAndShown(store, () => st.putDownProcedure(id, at.x, at.y)));
+              onceThere("workflow", store, () => void putAndShown(store, () => st.putDownProcedure(id, at.x, at.y)), `procedure ${id} ${at.x} ${at.y}`);
             }}
             onClose={closeQuickAdd}
             anchor={menuAnchor}
@@ -3635,10 +3635,15 @@ function WorkspaceContent({
               ...(output ? { onStructures: () => void putOutput(t.text, t.name, pasteTarget()) } : found.length ? { onStructures: () => setCoords({ structures: found, at: pasteTarget(), source: t.name, named: t.name }) } : {}),
               ...(() => {
                 const table = tableOfText(t.name, t.text);
+                const at = pasteTarget();
                 // (beside the text, to its right, level with it - where it has a sheet on the page)
-                const room = sheetRoom(t);
-                const at = room ? { x: room.x1 + GAP + TABLE_SET.w / 2, y: (room.y0 + room.y1) / 2 } : pasteTarget();
-                return table ? { onTable: () => onceThere("workflow", store, () => void store.getState().placeTable(table, at, t.name)) } : {};
+                const put = () => {
+                  const now = store.getState().texts.find((x) => x.id === t.id);
+                  if (!table || !now) return;
+                  const room = sheetRoom(now);
+                  store.getState().placeTable(table, room ? { x: room.x1 + GAP + TABLE_SET.w / 2, y: (room.y0 + room.y1) / 2 } : at, now.name);
+                };
+                return table ? { onTable: () => onceThere("workflow", store, put, `table ${t.id}`) } : {};
               })(),
             };
           })()}

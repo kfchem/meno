@@ -42,7 +42,7 @@ export const drawnFrom = (on: object, doc: DocumentStore<WorkspaceDocument>): vo
 type Waits = { same?: string; begun?: Begun; letGo: () => void };
 const waiting = new WeakMap<object, Waits[]>();
 
-/** Something asked on the page `on` waits from now on, and an undo knows of it (`undoAsked`): what it gives says that it does no longer. */
+/** Something asked on the page `on` waits from now on, and an undo knows of it (`undoOfWaiting`): what it gives says that it does no longer. */
 export function waits(on: object, letGo: () => void, same?: string): () => void {
   const doc = docs.get(on);
   const mine: Waits = { same, begun: doc && begunIn(doc), letGo: () => (over(), letGo()) };
@@ -62,9 +62,9 @@ export const askedAlready = (on: object, same: string): boolean => !!waiting.get
  * nothing done since the last was asked takes back that, as it would have were the part there, and nothing else: true. Any other lets go
  * of all that waits: done after it, it would put out of the history what is to be redone, and nobody would see why.
  */
-export function undoAsked(on: object, n: number): boolean {
+export function undoOfWaiting(on: object, n: number): boolean {
   const all = waiting.get(on) ?? [];
-  const last = all.at(-1);
+  const last = all[all.length - 1];
   if (n === -1 && last && (last.begun?.passedBy(n) ?? true)) {
     last.letGo();
     return true;
