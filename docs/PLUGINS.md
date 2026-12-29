@@ -1866,6 +1866,15 @@ symbol alone: a group's label writes its own.
 
 Both hold for the atoms and bonds of an abbreviation's group too.
 
+**An R atom's number in a label.** A label that is an R atom and more in one
+- an amine's N with the substituent R² - is given as its letters, `el`
+"R2N", with the group in `abbrev`: an N and an atom `R#` with `rgroups` [2].
+Meno draws the number raised, R²N, because that atom is behind the label.
+Given without it the label is an N with two R's, R₂N, another compound; so a
+reader that knows which R atoms a label holds gives them. The label's words
+name every numbered R atom behind it, each as often as it is there
+((R1O)2CH: R¹ twice), or no number is raised.
+
 **Where words are.** A caption has a place, one of two: `x` and `y`, its
 middle, or `start`, `{x, y}`, where its words start - the left end of the
 first line's baseline. A file that says where its words begin gives that,

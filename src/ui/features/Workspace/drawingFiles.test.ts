@@ -19,10 +19,10 @@ import { atomAs } from "./utils/atomAs";
 import { notAsInFile } from "./utils/drawingFiles";
 import { H_CHOSEN_SAID } from "./utils/fileDrawn";
 import type { Drawn } from "./store/types";
-import { labelSetOf, placeLabel } from "../../../lib/chem/layout2d";
+import { buildTextLabels, labelSetOf, placeLabel } from "../../../lib/chem/layout2d";
 import { wordsLabelSet, wordsSet, wordsFontPx } from "../../../lib/chem/captions";
 import { ACS_1996, styleOf } from "../../../lib/chem/style";
-import { editorLayoutOptions } from "./layoutOptions";
+import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { writeMolfile } from "../../../lib/chem/molWriter";
 import { drawingSvg } from "./drawingLayout";
 import { recordText, readRecord } from "./utils/copyPaste";
@@ -140,6 +140,67 @@ describe("a file of a kind whose reader gives a drawing", () => {
     expect(asked).toEqual([{ kind: "doodle-page", name: "one.doodle", text: TEXT }]);
     expect(drawn.atoms.map((a) => a.el)).toEqual(["C", "C", "OTBS", "Cl", "Zz9"]);
     expect(notices()).toEqual([]);
+  });
+
+  it("with a group's label set over its atom, NMOM above its N, is drawn so; set where a bond leaves, or on a label that has no line there, OMe, as its bonds give it", async () => {
+    // (each N on bonds at 216 and 324 degrees, 1.8 long; the second with a third, straight up)
+    const [x, y] = [1.8 * Math.cos(Math.PI / 5), -1.8 * Math.sin(Math.PI / 5)];
+    const given = (el: string, up: boolean) => drawing({
+      captions: [], arrows: [], shapes: [], relations: [],
+      atoms: [{ id: 1, x: 0, y: 0, el, labelSide: "above" }, { id: 2, x: -x, y, el: "C" }, ...(el === "OMe" ? [] : [{ id: 3, x, y, el: "C" }]), ...(up ? [{ id: 4, x: 0, y: 1.8, el: "C" }] : [])],
+      bonds: [{ id: 1, a: 1, b: 2, order: 1 }, ...(el === "OMe" ? [] : [{ id: 2, a: 1, b: 3, order: 1 }]), ...(up ? [{ id: 3, a: 1, b: 4, order: 1 }] : [])],
+    });
+    const drawnSide = async (el: string, up: boolean) => {
+      const { store, st } = editor();
+      answer = { drawing: given(el, up) };
+      putOpened(store, await recordOf(), { x: 0, y: 0 }, true);
+      return st().model.atoms.find((a) => a.el === el)!.labelSide;
+    };
+    expect(await drawnSide("NMOM", false)).toBe("above");
+    expect(await drawnSide("NMOM", true)).toBeUndefined();
+    expect(await drawnSide("OMe", false)).toBeUndefined();
+  });
+
+  it("with an R atom behind a label, R2N over an N with R(2), is drawn with that number raised, and stays so typed again, copied, saved and drawn out", async () => {
+    const behind = { atoms: [{ x: 0, y: 0, el: "N" }, { x: 1.8, y: 0, el: "R#", rgroups: [2] }], bonds: [{ a1: 0, a2: 1, order: 1 }], attach: [0] };
+    const given = (abbrev?: object) => drawing({
+      captions: [], arrows: [], shapes: [], relations: [],
+      atoms: [{ id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: 1.8, y: 0, el: "R2N", ...(abbrev ? { abbrev } : {}) }],
+      bonds: [{ id: 1, a: 1, b: 2, order: 1 }],
+    });
+    const runs = (d: Pick<Drawn, "atoms" | "bonds">, el = "R2N") => {
+      const index = new Map(d.atoms.map((a, i) => [a.id, i]));
+      const t = buildTextLabels(d.atoms.map((a) => layoutAtomOf(a)), editorLayoutOptions(ACS_1996), layoutBonds(d.bonds, index)).find((x) => d.atoms[x.atom!].el === el)!;
+      return t.runs!.map((r) => (r.sub ? "_" : r.sup ? "^" : "") + r.text).join("");
+    };
+    const opened = async (abbrev?: object) => {
+      const { store, st } = editor();
+      answer = { drawing: given(abbrev) };
+      putOpened(store, await recordOf(), { x: 0, y: 0 }, true);
+      return { st, id: st().model.atoms.find((a) => a.el === "R2N")!.id };
+    };
+    const { st, id } = await opened(behind);
+    expect(notices()).toEqual([]);
+    expect(runs(st().model)).toBe("R^2N");
+    // (its letters alone: an N with two R's)
+    expect(runs((await opened()).st().model)).toBe("R_2N");
+    const model = st().model;
+    // (opened to be edited, it says what a person types; closed as it was, or typed again, nothing is written)
+    for (const how of ["closed", "typed"] as const) {
+      st().beginLabelEdit(id, how === "typed" ? "R" : undefined, how === "closed" ? { select: true } : undefined);
+      if (how === "closed") expect(st().labelEdit.value).toBe("R2N");
+      else st().setLabelEditValue("R2N");
+      st().commitLabelEdit("R2N");
+      expect(st().model, how).toBe(model);
+    }
+    // (as it is copied, and as it is saved)
+    st().selectAll();
+    expect(runs(readRecord(recordText(partTaken(st())!.part))!)).toBe("R^2N");
+    expect(runs(readWorkspace(workspaceText(st()))!.drawn)).toBe("R^2N");
+    // (drawn out: the N and the R atom, its number raised as ever)
+    st().expandAbbreviation(id);
+    expect(st().model.atoms.map((a) => a.el)).toEqual(["C", "N", "R#"]);
+    expect(runs(st().model, "R#")).toBe("R^2");
   });
 
   it("opened or dropped, goes on the page as one step, as it was drawn, in the workspace's style", async () => {

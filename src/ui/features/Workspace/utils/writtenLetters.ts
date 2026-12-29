@@ -6,20 +6,25 @@
  * hanging before it. What the writing draws (LabelTyping2D) and what the
  * atom's bonds stop short of meanwhile (DrawnLayout) are both set by this.
  */
-import { labelRuns, raisedCharge } from "../../../../lib/chem/abbreviations";
+import { raisedCharge } from "../../../../lib/chem/abbreviations";
 import { captionRuns, wordSpace, type CaptionPlaces, type CaptionSet } from "../../../../lib/chem/captions";
 import { boldLabel, labelBox, runsPlaces, runsWidth, type Atom, type LabelSet, type TextItem, type TextRun, type Writing } from "../../../../lib/chem/layout2d";
+import { labelRunsOver } from "../../../../lib/chem/rNumbers";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { letterStarts } from "../../../../lib/text/editing";
 import { DURATION, easeInOut } from "../../../theme/motion";
-import { readLabel } from "./labelTyping";
+import { labelTextOf, readLabel } from "./labelTyping";
+
+/** An atom as far as its label is told of it. */
+type LabelledAtom = Pick<Atom, "el" | "charge" | "isotope" | "rgroups" | "abbrev">;
 
 /**
  * A label's letters as the drawing sets them once it is kept, in the order typed: a group, a formula or words by the label's own rule
  * (lib/chem/abbreviations `labelRuns`: Sn-Bu, butyl on sulfur, with an italic n - in a caption tin), an Rgroup's number raised, and an element
  * with its H as a caption has it (NH3+), its charge raised as the page will have it (Fe2+, and S2-, a sulfide's, where words have a count).
+ * Over an atom, `over`, that has this very label, the numbers of the R atoms behind it raised, as it is kept with them (./labelTyping `labelKeptOver`).
  */
-function writtenRuns(text: string): TextRun[] {
+function writtenRuns(text: string, over?: LabelledAtom): TextRun[] {
   const read = readLabel(text, isElementSymbol);
   if (read.kind === "element" && read.charge) {
     // (its symbol with its mass number and its H, and the charge behind them; a diazonium's N2)
@@ -28,19 +33,19 @@ function writtenRuns(text: string): TextRun[] {
   }
   if (read.kind !== "text") return captionRuns(text);
   const rgroup = /^R(\d+)$/.exec(text);
-  return rgroup ? [{ text: "R" }, { text: rgroup[1], sup: true }] : labelRuns(text);
+  return rgroup ? [{ text: "R" }, { text: rgroup[1], sup: true }] : labelRunsOver(text, over && labelTextOf(over) === text ? over.abbrev : undefined);
 }
 
 /**
  * `text` set about its atom, in letters `fs` high: the set laid about its
  * middle (`laid`), how far that middle is to the right of the atom (`dx`),
  * its items set about the atom (`items`), and where a caret stands before
- * each of its letters and at its end, about the atom too (`places`).
+ * each of its letters and at its end, about the atom too (`places`). `over`: the atom it is written over, as it is.
  */
-export function writtenLetters(text: string, fs: number, set: LabelSet): { laid: CaptionSet; dx: number; items: TextItem[]; places: CaptionPlaces } {
+export function writtenLetters(text: string, fs: number, set: LabelSet, over?: LabelledAtom): { laid: CaptionSet; dx: number; items: TextItem[]; places: CaptionPlaces } {
   // (spaces at its ends hang off it: its first letter, the first after them)
   const core = text.trim().replace(/\s/g, " ");
-  const runs = core ? writtenRuns(core) : [];
+  const runs = core ? writtenRuns(core, over) : [];
   const wide = runsWidth(runs, fs, set);
   const first = core ? runsWidth([{ ...runs[0], text: [...core][0] }], fs, set) / 2 : 0;
   const dx = /^[A-Z][a-z]$/.test(core) || !core ? 0 : wide / 2 - first;
