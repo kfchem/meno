@@ -20,6 +20,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../lib/ch
 import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementMarked } from "./utils/arrangement";
 import { doubtsOf } from "./utils/labelMarks";
+import { nearlyOff, type NearlyAt } from "./utils/nearlyRead";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
 import { formingKey, isForming, stereoShownOf } from "./utils/molecule3d";
@@ -426,6 +427,26 @@ export function setLabelsChecked(doc: WorkspaceDocument, ids: readonly number[])
     return rest;
   });
   return { ...doc, model: { ...doc.model, atoms } };
+}
+
+/** `doc` with what was read nearly of a structure, words, an arrow or a shape (utils/nearlyRead) said to have been checked: nothing said of it any more. */
+export function setNearlyChecked(doc: WorkspaceDocument, at: NearlyAt): WorkspaceDocument {
+  if ("atoms" in at) {
+    const { atoms, bonds } = doc.model;
+    if (!atoms.some((a) => at.atoms.has(a.id) && a.nearly) && !bonds.some((b) => at.atoms.has(b.a) && b.nearly)) return doc;
+    return { ...doc, model: { ...doc.model, atoms: atoms.map((a) => (at.atoms.has(a.id) ? nearlyOff(a) : a)), bonds: bonds.map((b) => (at.atoms.has(b.a) ? nearlyOff(b) : b)) } };
+  }
+  const off = <T extends { id: number; nearly?: Atom["nearly"] }>(list: readonly T[] | undefined): T[] | null => (list?.some((x) => x.id === at.id && x.nearly) ? list.map((x) => (x.id === at.id ? nearlyOff(x) : x)) : null);
+  if (at.kind === "caption") {
+    const captions = off(doc.captions);
+    return captions ? { ...doc, captions } : doc;
+  }
+  if (at.kind === "arrow") {
+    const arrows = off(doc.arrows);
+    return arrows ? { ...doc, arrows } : doc;
+  }
+  const shapes = off(doc.shapes);
+  return shapes ? { ...doc, shapes } : doc;
 }
 
 /** `doc` with its stacks of drawings kept whole as an edit leaves them (utils/stacks `settledRecords`). */
@@ -1231,6 +1252,8 @@ export type ImportedScheme = {
   shapes?: Omit<Shape, "id">[];
   /** Catalytic cycles. */
   cycles?: Omit<Cycle, "id">[];
+  /** Pictures, held already (lib/picture/held): those a reader gave with a file's drawing (utils/readEach `openGiven`). */
+  pictures?: Omit<PictureItem, "id">[];
   /** Words, each over or under an arrow it brings by its place among them (`arrowAt`), where it is - or belonging to a structure: an atom by its id here, a molecule in 3D by its place among those it brings - or the words of an arrow of a cycle it brings, that cycle by its place among them. */
   captions?: (Omit<Caption, "id" | "arrow"> & { arrowAt?: number })[];
   /** The numbers a PDF gives the structures put down from it, each by an atom's place among those that come with it (utils/compoundNumbers `paperNumbered`). */
@@ -1269,6 +1292,7 @@ export function withImportedScheme(
   for (const { x, y, angle, length, ...rest } of scheme?.arrows ?? []) next = addArrow(next, x, y, angle, length, rest);
   for (const p of scheme?.pluses ?? []) next = addPlus(next, p.x, p.y);
   for (const sh of scheme?.shapes ?? []) next = addShape(next, sh);
+  for (const p of scheme?.pictures ?? []) next = addPicture(next, p);
   // (and the words of a cycle's arrow it brings are of that arrow, its cycle as it is numbered here)
   const firstCycle = next.nextCycleId ?? 1;
   for (const cy of scheme?.cycles ?? []) next = addCycle(next, cy);

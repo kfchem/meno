@@ -8,6 +8,7 @@ import { changesByStructure, notesShown } from "../utils/configurationNotes";
 import { coveredKey, coveredStructures, type InkKept } from "../utils/covered";
 import { figureNotePlaces, figureNotesKey, type NotePlace, type NotePlaces } from "../utils/figureNotes";
 import { layoutNotesKey, structureNoteSays, structureNotesOf, type StructureNote } from "../utils/layoutNotes";
+import { nearlyKey } from "../utils/nearlyRead";
 import { MARK_TAU } from "./MagnifiedMarks2D";
 import NotesMark3D from "./NotesMark3D";
 
@@ -20,7 +21,8 @@ type Shown = { key: number; note: StructureNote; at: NotePlace; leaving: number 
  * *When the layout cannot draw it right*: atoms lying on each other, wedges
  * taken off), or in which an edit changed a configuration (docs/EDITOR-2D.md,
  * *When an edit changes a configuration*: utils/configurationNotes, while the
- * structure is as the edit left it), or that something lies over (the same,
+ * structure is as the edit left it), or that is drawn as something near
+ * what its file has (utils/nearlyRead), or that something lies over (the same,
  * *Front and back*: utils/covered, while it does), as the 3D molecules' notes are: one small mark beside the
  * structure's top right corner, its labels and all (NotesMark3D), its words
  * in the page's tip while the pointer rests on it. With parts still unsure,
@@ -43,7 +45,7 @@ export default function FigureNotes2D() {
   const configurationNotes = useEditor((s) => s.configurationNotes);
   const changesShown = useMemo(() => notesShown(configurationNotes), [configurationNotes]);
   // (worked out again only where what they depend on has changed: not at each frame of a drag - figureNotesKey)
-  const figureKey = useMemo(() => `${figureNotesKey(model)}#${layoutNotesKey(model)}`, [model]);
+  const figureKey = useMemo(() => `${figureNotesKey(model)}#${layoutNotesKey(model)}#${nearlyKey(model)}`, [model]);
   const covered = useCovered();
   const key = `${figureKey}#${changesShown.map((n) => n.id).join(",")}#${coveredKey(covered)}`;
   const held = useRef<{ key: string; notes: StructureNote[] } | null>(null);

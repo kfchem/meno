@@ -351,11 +351,13 @@ import Guides2D from "./components/Guides2D";
 import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
 import SchemeNotes2D from "./components/SchemeNotes2D";
+import NearlyNotes2D from "./components/NearlyNotes2D";
 import { numbersFound, schemesLeft } from "./utils/numbersFound";
 import { watchConfiguration } from "./configuration/watch";
 import { watchCopies } from "./workflow/copiesWatch";
 import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
 import { layoutNotesOf } from "./utils/layoutNotes";
+import { nearlySaid, type NearlyAt } from "./utils/nearlyRead";
 import StackChips2D from "./components/StackChips2D";
 import StackSwap2D from "./components/StackSwap2D";
 import Shapes2D from "./components/Shapes2D";
@@ -376,7 +378,7 @@ import { drawWordsOffered } from "./utils/drawWords";
 import { putAndShown } from "./utils/arrivalView";
 import { putFound } from "./utils/putRows";
 import { putIcon } from "./utils/quickAddPut";
-import { conversationRooms, drawnFoot, freeOutside, freeRoomFor, pageBoxes, takenBy3d } from "./utils/freePlace";
+import { conversationRooms, drawnFoot, freeOutside, freeRoomFor, pageBoxes, roomByItself, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { textsPlace } from "./utils/textsPlace";
@@ -1339,8 +1341,9 @@ function WorkspaceContent({
    * text's chosen from its menu - read as one opened is, by its reader
    * (chem/fromClipboard `structureInOutput`), and put down at `at`, as a
    * paste of it is; what a plugin not added reads said so, naming it.
+   * `byItself`: `at` is the middle of the view, no place of the person's.
    */
-  const putOutput = async (text: string, source: string, at: { x: number; y: number }) => {
+  const putOutput = async (text: string, source: string, at: { x: number; y: number }, byItself = false) => {
     const kind = outputKindIn(text);
     if (!kind) return;
     askedNext();
@@ -1350,7 +1353,7 @@ function WorkspaceContent({
       // (in free space near where it was asked for, never in a conversation's frame)
       const st = store.getState();
       const style = styleOf(st.docStyle);
-      st.pasteModel(centredAt(found, freeRoomFor(st, drawnFoot(centredAt(found, at), at, style), at, style)), "add structure");
+      st.pasteModel(centredAt(found, (byItself ? roomByItself : freeRoomFor)(st, drawnFoot(centredAt(found, at), at, style, byItself), at, style)), "add structure");
       const said = leftOutSaid(found.leftOut, "copy");
       if (said) setChemError(said);
     } catch (e) {
@@ -1363,14 +1366,14 @@ function WorkspaceContent({
     if (!active) return;
     const textMenu = useTextMenu.on(store).getState();
     textMenu.takeStructures((structures, source) => setCoords({ structures, at: viewMiddle(), source, named: source }));
-    textMenu.takeOutput((text, source) => void putOutput(text, source, viewMiddle()));
+    textMenu.takeOutput((text, source) => void putOutput(text, source, viewMiddle(), true));
     return () => {
       textMenu.takeStructures(null);
       textMenu.takeOutput(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), whole ? openFilesAt : undefined, !whole ? undefined : (structures, at) =>
+  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), whole ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }) : undefined, !whole ? undefined : (structures, at) =>
     setCoords({
       structures,
       at,
@@ -3784,6 +3787,14 @@ function WorkspaceContent({
             const from = st.pdfs.find((p) => p.sha256 === note.sha256)?.name ?? st.pictures.find((p) => p.sha256 === note.sha256)?.name ?? "the figure";
             return { from: figureNoteSource(from, note.page), ...(note.checked ? {} : { run: () => st.setFigureChecked([...atoms], true) }) };
           })()}
+          nearly={(() => {
+            // (drawn as something near what its file has: said to have been checked, one step)
+            const st = store.getState();
+            const structure = structureOfMenu(menu);
+            const at: NearlyAt | null =
+              structure != null ? { atoms: new Set(fragmentOf(st.model, structure)) } : (menu.kind === "caption" || menu.kind === "arrow" || menu.kind === "shape") && menu.id != null ? { kind: menu.kind, id: menu.id } : null;
+            return at && nearlySaid(st, at) ? () => st.setNearlyChecked(at) : undefined;
+          })()}
           labels={(() => {
             // (its structure's labels an earlier Meno's file left in doubt: said to have been checked, one step)
             const at = structureOfMenu(menu);
@@ -4323,6 +4334,7 @@ function WorkspaceContent({
           <MagnifiedMarks2D />
           <FigureNotes2D />
           <SchemeNotes2D />
+          <NearlyNotes2D />
           {/* A talk's page, drawn as its slides' steps have it: what has not come yet not there, what comes or goes faded, one structure
               becoming another drawn as the page's are (docs/PRESENTING.md, *Steps*) */}
           <TalkPage />

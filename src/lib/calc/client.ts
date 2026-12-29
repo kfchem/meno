@@ -13,6 +13,7 @@ import type { ReaderOutput } from "./output";
 import type { OptionValues } from "../options";
 import type { WrittenMolecule } from "../io/writers";
 import { base64Of } from "../io/base64";
+import type { PartLine, PicturesComing } from "../io/picturesGiven";
 
 /**
  * A reader, however it runs - a plugin's worker, or Meno's own: what it
@@ -23,8 +24,8 @@ import { base64Of } from "../io/base64";
 export interface Reader {
   /** Its version, once it has said; Meno's own, empty. */
   version: string | null;
-  /** `held` is the file's text - or its bytes, for a kind that is bytes. */
-  read(kind: string, name: string, held: string | Uint8Array): Promise<ReaderOutput>;
+  /** `held` is the file's text - or its bytes, for a kind that is bytes. `coming`, where its reader gives a drawing: what is taken of pictures, said in the question, and what gathers their parts as they come before the answer. */
+  read(kind: string, name: string, held: string | Uint8Array, coming?: PicturesComing): Promise<ReaderOutput>;
   /** What a promise it gave stands for - by its key - the file's name and text sent again; and the grid Meno lays values about a molecule on, where it has one to give (./grids `gridAbout`). */
   ask(kind: string, key: string, name: string, text: string, grid?: GridPlace): Promise<unknown>;
   /** Whether a file - by its name and its start, as text, or as bytes for a kind that is bytes - is of `kind`, one the reader tells itself (`probe` in its manifest). */
@@ -46,7 +47,7 @@ export type ReaderTransport = {
 /** How long a reader may take over one file: a long output, a slow machine. */
 const TIMEOUT_MS = 120_000;
 
-type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer?: ReturnType<typeof setTimeout> };
+type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer?: ReturnType<typeof setTimeout>; coming?: PicturesComing };
 
 /**
  * Hears a worker's questions, by id, as its clients ask them, have them
@@ -125,7 +126,7 @@ export class ReaderClient implements Reader {
   }
 
   private receive(line: string, markReady: (v: string) => void) {
-    let m: { id?: number; ok?: boolean; result?: unknown; error?: string; event?: string; version?: string };
+    let m: { id?: number; ok?: boolean; result?: unknown; error?: string; event?: string; version?: string; of?: number } & PartLine;
     try {
       m = JSON.parse(line);
     } catch {
@@ -146,6 +147,11 @@ export class ReaderClient implements Reader {
       markReady(this.version);
       return;
     }
+    // (a part of a picture of the answer to come: of a question of another client's, or of none waiting, passed over)
+    if (m.event === "part") {
+      this.pending.get(m.of!)?.coming?.part(m);
+      return;
+    }
     const p = typeof m.id === "number" ? this.pending.get(m.id) : undefined;
     if (!p) return;
     this.pending.delete(m.id!);
@@ -156,8 +162,8 @@ export class ReaderClient implements Reader {
   }
 
   /** What the reader makes of a file of `kind`: its name, as given, and its text - or, of a kind that is bytes, its bytes in base64 and no text. */
-  read(kind: string, name: string, held: string | Uint8Array): Promise<ReaderOutput> {
-    const ask = (what: { text: string } | { bytes: string }) => this.request({ op: "read", kind, name, ...what }, `reading ${name}`) as Promise<ReaderOutput>;
+  read(kind: string, name: string, held: string | Uint8Array, coming?: PicturesComing): Promise<ReaderOutput> {
+    const ask = (what: { text: string } | { bytes: string }) => this.request({ op: "read", kind, name, ...(coming ? { takes: coming.takes } : {}), ...what }, `reading ${name}`, undefined, coming) as Promise<ReaderOutput>;
     return typeof held === "string" ? ask({ text: held }) : base64Of(held).then((bytes) => ask({ bytes }));
   }
 
@@ -214,12 +220,12 @@ export class ReaderClient implements Reader {
    * questions before it are answered, its time `ms` running from when it is
    * handed over, not from its asking.
    */
-  private request(question: Record<string, unknown> & { op: string }, what: string, ms = this.timeoutMs): Promise<unknown> {
+  private request(question: Record<string, unknown> & { op: string }, what: string, ms = this.timeoutMs, coming?: PicturesComing): Promise<unknown> {
     // (its worker gone: asked of no one, so failing at once - not after its time, nor stopping the worker that runs now)
     if (this.closed !== null) return Promise.reject(new Error(this.closed));
     const id = this.ids();
     return new Promise((resolve, reject) => {
-      const p: Pending = { resolve, reject };
+      const p: Pending = { resolve, reject, ...(coming ? { coming } : {}) };
       this.pending.set(id, p);
       const line = JSON.stringify({ id, ...question });
       const begun = () => {
@@ -242,6 +248,8 @@ export class ReaderClient implements Reader {
           paused: () => {
             clearTimeout(p.timer);
             p.timer = undefined;
+            // (asked again from the start, of a worker started anew: so are the parts it sends)
+            coming?.again();
           },
           fail: (why) => {
             if (this.pending.get(id) !== p) return;

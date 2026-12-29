@@ -596,7 +596,11 @@ Taken on 2026-10-13:
   layout sets their letters, as they are drawn, so that an NHBoc or a
   PO3H2 is not grazed (`pageBoxes`) - and of a workflow's sets and steps'
   cards - a structure put down in a set's frame would be taken as what the
-  set holds - its own labels and "+" signs counted. Only a `.meno` opens a
+  set holds - its own labels and "+" signs counted. The page's shapes are
+  among it, each with all it draws: a box or a circle with its inside, a
+  line by its own box, brackets with the word at them; and of what a file
+  brings, its own shapes are counted in its room. To put a thing in a box,
+  it is dropped or pasted with the pointer there, or dragged in. Only a `.meno` opens a
   tab of its own, untouched: opened with other files at once, it opens
   beside the workspace in front, which takes the rest (the maintainer,
   2026-10-13). A file that cannot be read says so in the workspace, and no
@@ -3443,6 +3447,17 @@ in a band, a pill or a line of words under or over it (the maintainer,
     they were given (WORKFLOWS.md, *Bonds that changed in a calculation*);
     in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
     its frames are entries.
+  - A structure in 2D, words, an arrow or a shape read from a file as
+    something near what the file has: *From <file>: 2 half arrows as plain
+    arrows.*, with the warning sign, a line to each and the rest counted
+    past five (`utils/nearlyRead`; words, arrows and shapes:
+    `components/NearlyNotes2D`). What was read is kept on the thing itself,
+    with what the thing was then (`nearly`): so it is saved, copied and
+    undone with it, and is said only while every part it names is still as
+    it was read. Moved, resized, coloured or drawn in another style, a
+    thing is as it was. *Checked against the file*, in its menu, takes it
+    away, one step. A file of before has none, and needs no converting. No
+    picture, print or export draws it.
   - A structure in 2D read from a figure: its parts still unsure; in grey,
     where it came from, *From <file>, p. <page>* (PDF.md, *Read from a
     figure*).

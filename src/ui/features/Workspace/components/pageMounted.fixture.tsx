@@ -47,6 +47,7 @@ import Pluses2D from "./Pluses2D";
 import PushArrows2D from "./PushArrows2D";
 import PushDraw2D from "./PushDraw2D";
 import SchemeNotes2D from "./SchemeNotes2D";
+import NearlyNotes2D from "./NearlyNotes2D";
 import Selection2D from "./Selection2D";
 import Shapes2D from "./Shapes2D";
 import SnapArc2D from "./SnapArc2D";
@@ -107,6 +108,7 @@ export const DRAWN_PARTS: Record<string, (m: Model) => ReactNode> = {
   MagnifiedMarks2D: () => <MagnifiedMarks2D />,
   FigureNotes2D: () => <FigureNotes2D />,
   SchemeNotes2D: () => <SchemeNotes2D />,
+  NearlyNotes2D: () => <NearlyNotes2D />,
 };
 
 /** Holds what one component throws, as it is drawn or as it is put on the page. */

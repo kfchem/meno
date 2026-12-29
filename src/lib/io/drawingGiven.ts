@@ -54,7 +54,7 @@ export const DRAWING_LIMITS = {
 } as const;
 
 /** The highest id a thing has. */
-const ID_MOST = 1_000_000_000;
+export const ID_MOST = 1_000_000_000;
 
 /** What a field may hold, as data. A field given null, or a mark (`true`) given false, is one not said. */
 export type Spec =
@@ -163,8 +163,11 @@ export const DRAWING_FIELDS = {
     },
   ),
   captions: object(
-    { id: { is: "id" }, x: at, y: at, text: { is: "text", most: 200_000, lines: true } },
+    { id: { is: "id" }, text: { is: "text", most: 200_000, lines: true } },
     {
+      x: at,
+      y: at,
+      start: object({ x: at, y: at }),
       width: long,
       align: oneOf(["left", "right", "justify"]),
       size: number(WORDS_SIZE_READ[0], WORDS_SIZE_READ[1]),
@@ -216,6 +219,30 @@ export const DRAWING_FIELDS = {
   ringFills: { is: "rings", of: colour },
 } as const satisfies Record<string, Spec>;
 
+/**
+ * How much Meno takes of the pictures a reader hands over (./picturesGiven); one past any of it is left out alone. Said to the
+ * reader where they are its to keep to (`takes`), and written nowhere else.
+ */
+export const PICTURE_LIMITS = {
+  /** Pictures of a drawing. */
+  count: 200,
+  /** The bytes of one: a full page's at a printer's density. */
+  one: 8 * 1024 * 1024,
+  /** The bytes of all of a file's. */
+  all: 32 * 1024 * 1024,
+  /** The letters of base64 on one line: what the page reads at once. */
+  part: 256 * 1024,
+  /** Pixels along a side, and in all, as its header says them: a small file may say it is vast, and is decoded at the size it says. */
+  side: 16_384,
+  pixels: 64_000_000,
+} as const;
+
+/** What a picture of a drawing says: its middle and its size on the page, what it is, how many bytes its parts come to, and how far it is turned, anticlockwise, in radians. */
+export const PICTURE_FIELDS = object(
+  { id: { is: "id" }, x: at, y: at, w: number(0.01, 2 * FAR), h: number(0.01, 2 * FAR), media: oneOf(["image/png", "image/jpeg"]), bytes: whole(1, PICTURE_LIMITS.one) },
+  { turn: number(-6.3, 6.3) },
+);
+
 /** The printed length, in points, of a bond 1.8 units long; and the labels' size, in points. */
 export const DRAWING_SIZES = { bondPt: number(0.1, 1000), labelPt: number(0.1, 1000) } as const;
 
@@ -230,6 +257,7 @@ export const DRAWING_RULES: readonly string[] = [
   "Stereo up, down and wavy are a single bond's, either and doubleMode a double bond's, quadruple a bond's of order 3.",
   "endpoints and attach are given together.",
   "list is given with the element L, rgroups with R#.",
+  "A caption has a place, one of two: its middle (x and y), or where its words start (start: the left end of the first line's baseline, however its lines are aligned). With neither it is left out; of one with both the start is dropped.",
   "A caption's marks lie inside its text, in order, none over another.",
   "A table (grid) has at most 10000 cells, its columns times its rows.",
   "A box's x0 is less than its x1, and its y0 than its y1; a line's two ends are apart.",
@@ -237,10 +265,12 @@ export const DRAWING_RULES: readonly string[] = [
   "Only an arrow of no kind with one head has branches.",
   "An orbital on an atom is of an atom's form, on a bond of a bond's; on neither, it has a place (at).",
   "A ring's atoms are joined in it: each to two others of it at least.",
+  "An entry of notCarried whose how is nearly may say which things of the drawing it is of, by their ids (on: a list for each kind, of those in notCarried.on): Meno marks them. An id that is none of the drawing's is let go.",
+  "A picture (pictures) is given where the question says Meno takes them (takes), its bytes before the answer, in parts. One that is not as its fields say, or past a limit, is left out alone and counted as damaged.",
 ];
 
 /** The table as data: what the plugins' repository holds a copy of. */
-export const drawingContract = () => ({ format: RECORD, form: currentForm(RECORD), sizes: DRAWING_SIZES, limits: DRAWING_LIMITS, fields: DRAWING_FIELDS, rules: DRAWING_RULES });
+export const drawingContract = () => ({ format: RECORD, form: currentForm(RECORD), sizes: DRAWING_SIZES, limits: DRAWING_LIMITS, fields: DRAWING_FIELDS, rules: DRAWING_RULES, pictures: { limits: PICTURE_LIMITS, fields: PICTURE_FIELDS }, notCarried: { most: NOT_CARRIED_MOST, name: NAME_MOST, on: NAMED_ON } });
 
 type ListName = keyof typeof DRAWING_FIELDS;
 /** What was dropped of a drawing given: whole things, by their list; fields and rings' marks that did not read (`details`); and what is no drawing's, or no plugin's to give (`foreign`). */
@@ -249,8 +279,8 @@ export type Dropped = { things: Partial<Record<ListName, number>>; details: numb
 /** An atom put an H the file does not place, by its id, and those of its ring system that could have carried it. */
 export type HChosen = { atom: number; or: number[] };
 
-/** The record made of what was given, and what was dropped of it, what Meno drew as the nearest there is, and the H it placed itself - or why none of it is taken: it does not read, or it holds more than a drawing may (`most`, in words). */
-export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped; nearly: NotCarried[]; chosen: HChosen[] } | { problem: "unread" } | { problem: "large"; most: string };
+/** The record made of what was given, and what was dropped of it, what Meno drew as the nearest there is, the H it placed itself, and the captions whose x and y are where their words start - or why none of it is taken: it does not read, or it holds more than a drawing may (`most`, in words). */
+export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped; nearly: NotCarried[]; chosen: HChosen[]; starts: number[]; /** Each bond's id in the record, by the one it was given: only where they were numbered anew. */ bondIds?: ReadonlyMap<number, number> } | { problem: "unread" } | { problem: "large"; most: string };
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -366,6 +396,13 @@ function readAlone(spec: Spec, v: unknown, here: Here): unknown {
   return read;
 }
 
+/** `v` read by fields that name nothing of a drawing's - no atom, no bond -, and how many of them were dropped; none, where it does not read. */
+export function fieldsRead(spec: Fields, v: unknown): { read?: Record<string, unknown>; dropped: number } {
+  const here: Here = { atoms: new Set(), bonds: new Set(), places: 0, dropped: 0 };
+  const read = readAlone(spec, v, here) as Json | undefined;
+  return { ...(read ? { read } : {}), dropped: here.dropped };
+}
+
 /** `keys` of `o` taken away, those it has; how many. */
 function without(o: Json, ...keys: string[]): number {
   let n = 0;
@@ -413,9 +450,12 @@ function groupHeld(g: Json): number | null {
 /** The most cells a table has, its columns times its rows. */
 const CELLS_MOST = 10_000;
 
-/** Words held together: their marks inside them and apart, their table no larger than one is: how many fields were dropped. */
-function wordsHeld(c: Json): number {
+/** Words held together: their place, their marks inside them and apart, their table no larger than one is: how many fields were dropped; null, where they have no place. */
+function wordsHeld(c: Json): number | null {
   let n = 0;
+  if (has(c, "x") && has(c, "y")) n += without(c, "start");
+  else if (!has(c, "start")) return null;
+  else n += without(c, "x", "y");
   const words = c.text as string;
   if (Array.isArray(c.marks)) {
     let end = 0;
@@ -480,16 +520,17 @@ function structuresIn(ids: ReadonlySet<number>, bonds: readonly { a: number; b: 
 }
 
 /** The bonds numbered on from the atoms, where a number is both an atom's and a bond's: Meno's own have one counter, and what is on a bond would be lost between the two. */
-function bondsApart(atoms: ReadonlySet<number>, bonds: Json[], relations: readonly Json[]): void {
-  if (!bonds.some((b) => atoms.has(b.id as number))) return;
+function bondsApart(atoms: ReadonlySet<number>, bonds: Json[], relations: readonly Json[]): ReadonlyMap<number, number> | undefined {
+  if (!bonds.some((b) => atoms.has(b.id as number))) return undefined;
   let next = 0;
   for (const id of atoms) next = Math.max(next, id);
-  const now = new Map(bonds.map((b) => [b.id, ++next]));
+  const now = new Map(bonds.map((b) => [b.id as number, ++next]));
   for (const b of bonds) {
-    b.id = now.get(b.id);
+    b.id = now.get(b.id as number);
     if (Array.isArray(b.behind)) b.behind = b.behind.map((id) => now.get(id));
   }
-  for (const r of relations) r.ends = (r.ends as Json[]).map((e) => (has(e, "bond") ? { bond: now.get(e.bond) } : e));
+  for (const r of relations) r.ends = (r.ends as Json[]).map((e) => (has(e, "bond") ? { bond: now.get(e.bond as number) } : e));
+  return now;
 }
 
 const UNREAD: DrawingRead = { problem: "unread" };
@@ -583,6 +624,13 @@ export function drawingGiven(raw: unknown): DrawingRead {
   record.atoms = atoms;
   record.bonds = bonds;
   const captions = readThings("captions", wordsHeld);
+  // (words given by their start: at it, till they are put down in a workspace's style, which alone says where their middle is)
+  const starts = (captions ?? []).flatMap((c) => {
+    if (!has(c, "start")) return [];
+    Object.assign(c, c.start);
+    delete c.start;
+    return [c.id as number];
+  });
   const arrows = readThings("arrows", (a) => (branchable(a as Parameters<typeof branchable>[0]) ? 0 : without(a, "branches")));
   const pluses = readThings("pluses", () => 0);
   const shapes = readThings("shapes", (s) => (shapeLies(s) ? 0 : null));
@@ -625,29 +673,41 @@ export function drawingGiven(raw: unknown): DrawingRead {
     shapes.reduce((n, s) => n + 2 * far(s.x0, s.y0, s.x1, s.y1), 0);
   if (lines > DRAWING_LIMITS.lines) return large(`${said(DRAWING_LIMITS.lines)} units of lines`);
 
-  bondsApart(here.atoms, bonds, relations);
+  const bondIds = bondsApart(here.atoms, bonds, relations);
   const { single, chosen } = drawingSettled(atoms, bonds);
 
-  // what is no drawing's, or not a plugin's to give: a list by its entries, anything else as one
+  // what is no drawing's, or not a plugin's to give: a list by its entries, anything else as one (its pictures are read apart: ./picturesGiven)
   for (const key of Object.keys(raw)) {
-    if (has(DRAWING_FIELDS, key) || ["format", "version", "bondPt", "labelPt"].includes(key)) continue;
+    if (has(DRAWING_FIELDS, key) || ["format", "version", "bondPt", "labelPt", "pictures"].includes(key)) continue;
     const v = raw[key];
     dropped.foreign += Array.isArray(v) ? v.length : v == null ? 0 : 1;
   }
   dropped.details = here.dropped;
+  // (which bonds those drawn single are - of one in an abbreviation's group, the atom it is written as)
+  const alone = new Set(single);
+  const on = {
+    atoms: single.length ? atoms.filter((a) => ((a.abbrev as { bonds: Json[] } | undefined)?.bonds ?? []).some((b) => alone.has(b))).map((a) => a.id as number) : [],
+    bonds: bonds.filter((b) => alone.has(b)).map((b) => b.id as number),
+  };
   return {
     record,
     dropped,
-    nearly: single.length ? [{ what: single.length === 1 ? "aromatic bond" : "aromatic bonds", count: single.length, how: "nearly", as: single.length === 1 ? "a single bond" : "single bonds" }] : [],
+    nearly: single.length ? [{ what: single.length === 1 ? "aromatic bond" : "aromatic bonds", count: single.length, how: "nearly", as: single.length === 1 ? "a single bond" : "single bonds", on: { ...(on.atoms.length ? { atoms: on.atoms } : {}), ...(on.bonds.length ? { bonds: on.bonds } : {}) } }] : [],
     chosen: chosen.map(({ atom, or }) => ({ atom: atom.id as number, or: or.map((a) => a.id as number) })),
+    starts,
+    ...(bondIds ? { bondIds } : {}),
   };
 }
 
 /**
  * Something of the file a reader's drawing does not hold as the file has it: what it is, in the reader's words, how many, and
- * how - left out; drawn as something near it (`as`, where the reader says what); or damaged in the file, and left out.
+ * how - left out; drawn as something near it (`as`, where the reader says what; `on`, the things of the drawing it is of, by id, where it says them); or damaged in the file, and left out.
  */
-export type NotCarried = { what: string; count: number; how: "left-out" | "nearly" | "damaged"; as?: string };
+export type NotCarried = { what: string; count: number; how: "left-out" | "nearly" | "damaged"; as?: string; on?: NamedOn };
+
+/** The kinds of thing `on` names. */
+export const NAMED_ON = ["atoms", "bonds", "captions", "arrows", "shapes"] as const;
+export type NamedOn = Partial<Record<(typeof NAMED_ON)[number], number[]>>;
 
 /** How many a reader's list of what it did not carry is read for, and how long a name in it is kept. */
 export const NOT_CARRIED_MOST = 200;
@@ -660,14 +720,27 @@ function nameOf(v: unknown): string | undefined {
   return letters.slice(0, NAME_MOST).join("").trim() || undefined;
 }
 
+/** The things a reader says an entry is of, by the ids they have in the record (`bondIds`, where its bonds were numbered anew): what does not read let go. Whether there is a thing of an id is not asked here. */
+function namedOn(v: unknown, bondIds?: ReadonlyMap<number, number>): { on?: NamedOn } {
+  if (!isObject(v)) return {};
+  const on: NamedOn = {};
+  for (const kind of NAMED_ON) {
+    const given = has(v, kind) ? v[kind] : undefined;
+    if (!Array.isArray(given)) continue;
+    const ids = given.slice(0, DRAWING_LIMITS.bonds).flatMap((id) => (!isWhole(id) ? [] : kind === "bonds" && bondIds ? (bondIds.get(id) ?? []) : [id]));
+    if (ids.length) on[kind] = [...new Set(ids)];
+  }
+  return Object.keys(on).length ? { on } : {};
+}
+
 /** What a reader says it did not carry, as far as it reads; and how many more it says that do not, or are past the most read. */
-export function notCarriedGiven(raw: unknown): { list: NotCarried[]; more: number } {
+export function notCarriedGiven(raw: unknown, bondIds?: ReadonlyMap<number, number>): { list: NotCarried[]; more: number } {
   if (!Array.isArray(raw)) return { list: [], more: 0 };
   const read = raw.slice(0, NOT_CARRIED_MOST).flatMap((v): NotCarried[] => {
     const what = isObject(v) ? nameOf(v.what) : undefined;
     if (!isObject(v) || !what || !isWhole(v.count) || v.count < 1 || (v.how !== "left-out" && v.how !== "nearly" && v.how !== "damaged")) return [];
     const as = v.how === "nearly" ? nameOf(v.as) : undefined;
-    return [{ what, count: v.count, how: v.how, ...(as ? { as } : {}) }];
+    return [{ what, count: v.count, how: v.how, ...(as ? { as } : {}), ...(v.how === "nearly" ? namedOn(v.on, bondIds) : {}) }];
   });
   return { list: read, more: raw.length - read.length };
 }

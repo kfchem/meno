@@ -3,6 +3,7 @@
  * what it finds there - pure, over the editor's model (the clipboard
  * itself is lib/clipboard).
  */
+import { nearlyKept } from "./nearlyRead";
 import { keptBondRead, keptCentreRead } from "../configuration/kept";
 import { crossingsHeld } from "../chem/crossings";
 import { groupsSettled } from "../chem/groupsSince";
@@ -32,7 +33,7 @@ import { ARROW_KINDS, ARROW_LONGER, ARROW_SETTINGS, branchable, WEIGHT_SHARE, ty
 import { acceptValue, fieldOf, isTypefaceName } from "../../../../lib/chem/styleFields";
 import { fragmentOf, partOf } from "../chem/cleanUp";
 import { standsRead } from "./wordsStand";
-import { marksOf, stylesOf, WORDS_SIZE_READ, WORDS_SPACING_RANGE, type WordsMark } from "../../../../lib/chem/captions";
+import { marksOf, stylesOf, WORDS_SIZE_READ, WORDS_SPACING_RANGE, wordsStart, type WordsMark } from "../../../../lib/chem/captions";
 import { gridRead } from "../../../../lib/chem/tableWords";
 import { isBox, isFilled, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
@@ -41,7 +42,9 @@ import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch
 import { COLUMN_LEAST, COLUMN_MOST, PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { bondPtOf, labelPtOf, restyled, wordsBy } from "../restyle";
-import type { StyleChoice } from "../../../../lib/chem/style";
+import { styleOf, type StyleChoice } from "../../../../lib/chem/style";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { editorLayoutOptions } from "../layoutOptions";
 import { asSeen, bondsAt } from "./molecule3d";
 import { frameUntold } from "./firstTurn";
 import { imaginaryOf, readCalc, UNMARKED, type Unmarked } from "../../../../lib/calc/output";
@@ -291,7 +294,7 @@ function arrowLookOf(look: unknown): ArrowLook | null {
 
 /** An arrow as it reads: its kind, heads, longer line, dashes, weight, corners, branches, colour and what it sets for itself kept only where each is one Meno knows. */
 function withArrowForm(a: Arrow): Arrow {
-  const { kind, heads, full, longer, dash, weight, corners, branches, color, look, atomMap, ...rest } = a;
+  const { kind, heads, full, longer, dash, weight, corners, branches, color, look, atomMap, nearly, ...rest } = a;
   const own = arrowLookOf(look);
   // (its atom map read whole as one between structures is, or left out and said: chem/structureMaps)
   const map = atomMap == null ? null : readMap(atomMap);
@@ -312,6 +315,7 @@ function withArrowForm(a: Arrow): Arrow {
     ...(isColour(color) ? { color } : {}),
     ...(own ? { look: own } : {}),
     ...(map ? { atomMap: map } : {}),
+    ...nearlyKept(nearly),
   };
 }
 
@@ -510,6 +514,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         })(),
         // (as they stand since their arrow was taken from them: ./wordsStand)
         ...(c.grid ? {} : standsRead(c.stands, c.text)),
+        ...nearlyKept(c.nearly),
       }
     );
   }, "caption", at.caption);
@@ -584,8 +589,9 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     return out;
   };
   // (where it was read from a figure, and what was unsure of it then, only where they read as such)
-  const withRead = <T extends { seen?: unknown; unsure?: unknown }>(x: T): T => {
-    const out = { ...x };
+  const withRead = <T extends { seen?: unknown; unsure?: unknown; nearly?: unknown }>(x: T): T => {
+    const { nearly, ...given } = x;
+    const out = { ...given, ...nearlyKept(nearly) } as T;
     const s = x.seen as Partial<FigureSpot> | undefined;
     if (!s || typeof s.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(s.sha256) || (s.page !== undefined && (!Number.isInteger(s.page) || (s.page as number) < 0)) || !isNum(s.x) || !isNum(s.y) || !isNum(s.bond) || s.bond <= 0) delete out.seen;
     // (said to be checked only where it was: utils/figureNotes)
@@ -762,6 +768,7 @@ function readShape(raw: unknown, pointPx: number): Shape | null {
           ...(Array.isArray(s.around) && s.around.length && s.around.every(isNum) ? { around: [...new Set(s.around as number[])] } : {}),
         }
       : {}),
+    ...nearlyKept(s.nearly),
   };
 }
 
@@ -1411,13 +1418,28 @@ export function restyledDrawn(drawn: Drawn, k: number): Drawn {
  * one's, about its middle (`restyledDrawn`) - a record that says none, as it
  * is. And its words' sizes by the same ratio: those given none from the
  * labels' size it was copied in - a record that says none, they stay at the
- * labels'.
+ * labels'. Words given by where they start (`Drawn.starts`) have their
+ * middles last, as large and in the typeface they are then: the first line
+ * begins at the place that was given.
  */
 export function drawnInStyle(drawn: Drawn, style: StyleChoice): Drawn {
   const ratio = drawn.bondPt ? drawn.bondPt / bondPtOf(style) : 1;
   const converted = restyledDrawn(drawn, ratio);
   const label = labelPtOf(style);
-  return converted.captions?.length ? { ...converted, captions: wordsBy(converted.captions, ratio, converted.labelPt ?? label * ratio, label) } : converted;
+  if (!converted.captions?.length) return converted;
+  const { starts, ...rest } = converted;
+  const captions = wordsBy(converted.captions, ratio, converted.labelPt ?? label * ratio, label);
+  if (!starts?.length) return { ...rest, captions };
+  const opts = editorLayoutOptions(styleOf(style));
+  const byStart = new Set(starts);
+  return {
+    ...rest,
+    captions: captions.map((c) => {
+      if (!byStart.has(c.id)) return c;
+      const at = wordsStart(c, opts, labelSetOf(opts));
+      return { ...c, x: 2 * c.x - at.x, y: 2 * c.y - at.y };
+    }),
+  };
 }
 
 export function centredAt<D extends Drawn>(drawn: D, p: Pt): D {

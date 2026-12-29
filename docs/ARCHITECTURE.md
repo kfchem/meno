@@ -537,7 +537,8 @@ src/
                           kindTold.ts: what a file is among kinds given, without those registered;
                           structures.ts: Meno's own reading of MOL, SD, RXN, XYZ and PDB files, run in
                           its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); drawingGiven.ts: the
-                          fields a drawing a plugin's reader gives may hold, and its check; writers.ts: who
+                          fields a drawing a plugin's reader gives may hold, and its check; picturesGiven.ts: the
+                          pictures handed over with it, gathered in parts and checked; writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
                           plugin's writer is given (`WrittenMolecule`, `knownOf`)
   lib/settings/           appSettings.ts: the app's settings and their text (kept by lib/platform `storage`); drawnBy.ts: what a drawing takes of them, without the store
@@ -2057,7 +2058,8 @@ the kinds the plugins here or on offer online (their catalogue entries'
   gives a drawing*): its kind is a `Kind` with `drawing` and no `output`,
   so nothing that handles a calculation's output meets it. `readDrawingFile`
   (`lib/calc/read.ts`) asks the reader and holds the answer to
-  `drawingGiven`; `drawingOfFile` (`utils/drawingFiles.ts`) reads the clean
+  `drawingGiven`, and the pictures that came with it to `picturesGiven`,
+  which puts those that are as said in the record; `drawingOfFile` (`utils/drawingFiles.ts`) reads the clean
   record as a pasted copy is read, and says what is not on the page as the
   file has it. Opening, dropping and pasting all go through it, and what
   it gives is put down by `pasteModel` - or, where a canvas starts with

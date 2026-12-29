@@ -972,6 +972,11 @@ such a file is a drawing wherever Meno takes a file in.
 - **It has limits** (`DRAWING_LIMITS`), and past one the whole is refused,
   saying which. They are set by what the page takes in a second or two:
   20,000 atoms are down in one to two seconds, 100,000 took 25.
+- **Its pictures** - PNG and JPEG - come beside it and are checked each by
+  itself (`lib/io/picturesGiven.ts`; PLUGINS.md, *Pictures*). They are on the
+  page where the file has them, kept in the workspace's file as any picture
+  is. One that is not as the reader said is left out alone, and counted with
+  what was damaged.
 - **What is not on the page as the file has it is said once**, in the
   corner: what the reader says it left out, drew as something near it, or
   found damaged (`notCarried`), and what Meno dropped of its answer. Five
