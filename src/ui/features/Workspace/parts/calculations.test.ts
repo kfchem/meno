@@ -36,9 +36,10 @@ const underWay = (d: WorkspaceDocument): WorkspaceDocument => (d.steps ? { ...d,
 
 it("a document needs it for a run under way alone, and in a page that runs none for nothing", () => {
   const { doc } = page();
-  expect(needsOf(doc.getState(), EVERY_PART)).toEqual([]);
-  expect(needsOf(underWay(doc.getState()), EVERY_PART)).toEqual(["calculations"]);
-  expect(needsOf(underWay(doc.getState()), partsHere("all", { ...shell.platform(), jobs: null }))).toEqual([]);
+  // (what draws it, wherever it is: ./workflow)
+  expect(needsOf(doc.getState(), EVERY_PART)).toEqual(["workflow"]);
+  expect(needsOf(underWay(doc.getState()), EVERY_PART)).toEqual(["calculations", "workflow"]);
+  expect(needsOf(underWay(doc.getState()), partsHere("all", { ...shell.platform(), jobs: null }))).toEqual(["workflow"]);
 });
 
 it("with nothing that runs a job, one a file names is neither looked at nor stopped, and what runs steps not asked for", async () => {

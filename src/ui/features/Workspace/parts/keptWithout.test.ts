@@ -97,9 +97,10 @@ it("texts and their sheets are opened, moved, deleted, each undone, and saved to
   expect(fetched).not.toHaveBeenCalled();
 });
 
-it("a step with what it gave is opened, moved, wired, put down again, deleted, each undone, and saved to the byte, what runs it neither there nor asked for", () => {
+it("a step with what it gave is opened, moved, wired, put down again, deleted, each undone, and saved to the byte, what runs it and what draws it neither there nor asked for", () => {
   const fetched = vi.fn(() => new Promise<never>(() => {}));
   giveLater("calculations", fetched);
+  giveLater("workflow", fetched);
   const page = () => {
     const doc = createWorkspaceDocument();
     const store = createEditorStore(doc);
@@ -138,6 +139,6 @@ it("a step with what it gave is opened, moved, wired, put down again, deleted, e
   at().removeSet(table, true);
   back();
   expect(at().jobsKept(at().steps[0])).toBe(false);
-  expect(part("calculations")).toBeNull();
+  expect([part("calculations"), part("workflow")]).toEqual([null, null]);
   expect(fetched).not.toHaveBeenCalled();
 });

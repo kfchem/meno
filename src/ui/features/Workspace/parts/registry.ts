@@ -13,8 +13,9 @@ import type { conversations } from "./conversations";
 import type { looks } from "./looks";
 import type { pictureReading } from "./pictureReading";
 import type { renders } from "./renders";
+import type { workflow } from "./workflow";
 
-/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `column`, `looks`, `pictureReading`, `renders`. */
+/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `column`, `looks`, `pictureReading`, `renders`, `workflow`. */
 export type Doors = {
   calculations: typeof calculations;
   column: typeof column;
@@ -22,6 +23,7 @@ export type Doors = {
   looks: typeof looks;
   pictureReading: typeof pictureReading;
   renders: typeof renders;
+  workflow: typeof workflow;
 };
 export type PartName = keyof Doors;
 

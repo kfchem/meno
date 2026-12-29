@@ -20,6 +20,8 @@ const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } =
   pictureReading: () => false,
   // (what a render made is a picture; one under way is the page's, and in no document)
   renders: () => false,
+  // (a set's frame, a step's card and the wires, wherever they lie)
+  workflow: (doc) => !!doc.sets?.length || !!doc.steps?.length,
 };
 
 /** The parts a document needs of those `given`, the page's own (../pageParts). What it holds of any other is kept, and not drawn. */

@@ -36,6 +36,24 @@ export function asPress(e: PagePointer): ReactPointerEvent {
   } as unknown as ReactPointerEvent;
 }
 
+/**
+ * What comes of a press from now on, for what it does to be done once a part of the page has come: its last move and its end, given back
+ * in that order as they are asked for, and heard no longer from then, or from the end on.
+ */
+export function pressKept(): () => PointerEvent[] {
+  const kept: PointerEvent[] = [];
+  const stop = () => HEARD.forEach((kind) => window.removeEventListener(kind, hear, true));
+  const hear = (e: PointerEvent) => {
+    // (of the moves the last alone)
+    if (e.type === "pointermove") return void kept.splice(0, 1, e);
+    kept.push(e);
+    stop();
+  };
+  HEARD.forEach((kind) => window.addEventListener(kind, hear, true));
+  return () => (stop(), kept);
+}
+const HEARD = ["pointermove", "pointerup", "pointercancel"] as const;
+
 /** What follows a press, and draws a wire by one. `onLost`: a press lost without being let go. */
 export function useWireDrawn(onLost?: () => void) {
   const host = useHost();
@@ -52,9 +70,10 @@ export function useWireDrawn(onLost?: () => void) {
 
   /**
    * A press followed: each move past MOV_PX, at its place on the page, and the button coming up - whether it moved; or lost, without a
-   * click (`onCancel`), `lost` told. `held`: Meno's pointer kept over the whole page till it ends (theme/cursors).
+   * click (`onCancel`), `lost` told. `held`: Meno's pointer kept over the whole page till it ends (theme/cursors). `meanwhile`: what
+   * came of the press before it could be followed (`pressKept`), first.
    */
-  const follow = (e: ReactPointerEvent, move: (p: Pt, ev: PointerEvent) => void, up: (moved: boolean, ev: PointerEvent) => void, held?: CursorName, lost?: () => void) => {
+  const follow = (e: ReactPointerEvent, move: (p: Pt, ev: PointerEvent) => void, up: (moved: boolean, ev: PointerEvent) => void, held?: CursorName, lost?: () => void, meanwhile: readonly PointerEvent[] = []) => {
     e.stopPropagation();
     const sx = e.clientX;
     const sy = e.clientY;
@@ -102,6 +121,11 @@ export function useWireDrawn(onLost?: () => void) {
     window.addEventListener("pointercancel", onCancel, true);
     host.addEventListener("blur", onCancel);
     host.addEventListener("keydown", onKey, true);
+    for (const ev of meanwhile) {
+      if (ev.type === "pointermove") onMove(ev);
+      else if (ev.type === "pointerup") onUp(ev);
+      else onCancel();
+    }
   };
 
   /** What lies under the pointer where a wire is let go: a port that takes or gives, empty space, or something else. */
@@ -128,7 +152,7 @@ export function useWireDrawn(onLost?: () => void) {
   };
 
   /** A wire drawn out of a set - a step's result set's from its exit's port on the card (place `wireStart`): into a step's input, or - let go on empty space - Quick Add there, at the steps that take it. */
-  const drawFrom = (e: ReactPointerEvent, from: WireEnd) => {
+  const drawFrom = (e: ReactPointerEvent, from: WireEnd, meanwhile?: readonly PointerEvent[]) => {
     if (e.button !== 0) return;
     // (pictures - a Render step's - no step takes: no wire is drawn out of them)
     if (givesOf(store.getState(), from) === "pictures") return;
@@ -152,6 +176,8 @@ export function useWireDrawn(onLost?: () => void) {
         }
       },
       "crosshair",
+      undefined,
+      meanwhile,
     );
   };
 

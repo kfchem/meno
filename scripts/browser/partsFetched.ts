@@ -5,8 +5,8 @@ import type { Page } from "../figure/still/browser";
 /** The longest a part may hold the page as it comes, in ms: a frame or two missed would be seen in a view moved meanwhile. Wide, for a busy machine. */
 const HOLD_MOST = 100;
 
-/** The parts the page's own menu asks for ahead, by what it offers, and a file with a text in it: not had where a structure or a molecule is only looked at, and held by a check of its own where they are needed (stylesOpened.ts, textsFetched.ts). */
-const OFFERED_BY_THE_PAGE: readonly string[] = ["column", "looks"];
+/** The parts the page's own menu, a selection's port or its menu asks for ahead, by what it offers, and a file with a text or a set in it: not had where a structure or a molecule is only looked at, and held by a check of its own where they are needed (stylesOpened.ts, textsFetched.ts, workflowFetched.ts). */
+const OFFERED_BY_THE_PAGE: readonly string[] = ["column", "looks", "workflow"];
 
 /** `asked`: every file asked for so far; `looked`: those before a page was first edited. */
 export async function partsFetched(page: Page, { looked, asked }: { looked: readonly string[]; asked: readonly string[] }, built: readonly { fileName: string }[], held: (what: string, is: boolean) => void): Promise<void> {

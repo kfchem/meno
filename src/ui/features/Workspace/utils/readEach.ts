@@ -141,8 +141,9 @@ export async function openSaved(store: { getState: () => EditorState }, saved: s
   const read = readWorkspace(saved);
   if (!read) throw new Error("The workspace could not be read.");
   const { ws, missing } = await readKept(read);
-  // (the part that draws a text or a PDF of it, waited for only where it is still to come: nothing of it is seen later than the rest)
+  // (the parts that draw a text or a PDF of it, and its workflow, waited for only where they are still to come: nothing of it is seen later than the rest)
   if (toCome("column") && (ws.texts.length || ws.pdfs.some((p) => p.reading))) await whereToCome("column", start ? NOT_SHOWN : undefined);
+  if (toCome("workflow") && (ws.workflow?.sets.length || ws.workflow?.steps.length)) await whereToCome("workflow", start ? NOT_SHOWN : undefined);
   store.getState().openWorkspace(ws, start);
   // (and what its file held that could not be read, left out: said now, and on every save)
   return [missing.length ? `${missing.join(", ")} could not be read from the workspace.` : null, leftOutSaid(ws.leftOut)].filter(Boolean).join(" ") || null;

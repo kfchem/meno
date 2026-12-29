@@ -201,7 +201,7 @@ import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
-import { doWith, saidOn } from "./parts/asked";
+import { doWith, onceThere, saidOn } from "./parts/asked";
 import { part } from "./parts/registry";
 import { useAhead, usePart } from "./parts/usePart";
 import { useReadings } from "../../../lib/calc/readings";
@@ -252,7 +252,6 @@ import { pointOfStyle } from "./restyle";
 import CaptionTyping2D from "./components/CaptionTyping2D";
 import { ChargeHolds2D } from "./components/MarkHold2D";
 import SelectionPort2D from "./components/SelectionPort2D";
-import Workflow2D from "./components/Workflow2D";
 import PageScale from "./components/PageScale";
 import { selectionFrame, tableOfFrame } from "./workflow/selectionSet";
 import { offeredSteps } from "./workflow/offered";
@@ -1204,6 +1203,8 @@ function WorkspaceContent({
   useAhead("looks", (menu?.kind === "arrow" || (!!menu && menu.kind == null && menu.selection !== "here")) && edited);
   // (the page's own offers New text; a slide's its steps, and a set's its table, in the column)
   useAhead("column", ((!!menu && menu.kind == null && menu.selection !== "here") || menu?.kind === "slide" || menu?.kind === "set") && edited);
+  // (a selection's offers it as a workflow's input)
+  useAhead("workflow", menu?.selection === "here" && edited);
   // (a molecule's in 3D, and a selection's, offer Render where a plugin renders)
   useAhead("renders", (menu?.kind === "molecule3d" || menu?.selection === "here") && edited && !!renderer());
   // (a part asked for by a gesture and not to be had: said by the page's mark)
@@ -2353,6 +2354,9 @@ function WorkspaceContent({
   useKeepUnselected(dropRef);
   // Render: a picture or a film of molecules in 3D, asked in a card over the canvas (docs/RENDER.md)
   const renders = usePart("renders");
+  const workflow = usePart("workflow");
+  // (one that came onto the page by nothing that waits for what draws it)
+  useAhead("workflow", useEditor((s) => s.sets.length > 0 || s.steps.length > 0));
   // (the texts' sheets, and what the column shows of them: there wherever a page holds one)
   const column = usePart("column");
   const [rendering, setRendering] = useState<{ ids: number[]; motions: Motion[]; surfaces: boolean } | null>(null);
@@ -2876,18 +2880,20 @@ function WorkspaceContent({
               // (its port that takes where Quick Add was opened - where the wire was let go; brought from an exit's port, close
               //  by that step's card instead, and wired in the same edit: model `addStepFrom`)
               // (its card opened where it still needs a value of its options: store `putDownStep`)
-              const id = st.putDownStep(kind, by, at.x, at.y + PORT_DOWN, wire);
-              // (and brought into view, with the sets it will give, where they are not: put down near the window's edge, or moved lower)
-              const now = store.getState();
-              const box = partsBounds({ sets: now.sets.filter((b) => b.made?.step === id), steps: now.steps.filter((s) => s.id === id), wires: [] });
-              if (box) now.requestShow(box);
+              onceThere("workflow", store, () => {
+                const id = st.putDownStep(kind, by, at.x, at.y + PORT_DOWN, wire);
+                // (and brought into view, with the sets it will give, where they are not: put down near the window's edge, or moved lower)
+                const now = store.getState();
+                const box = partsBounds({ sets: now.sets.filter((b) => b.made?.step === id), steps: now.steps.filter((s) => s.id === id), wires: [] });
+                if (box) now.requestShow(box);
+              });
             }}
             procedures={quickAdd.wire ? [] : proceduresSaved(procedures).map((p) => ({ id: p.id, name: p.name, needs: procedureNeeds(p.parts) }))}
             onProcedure={(id) => {
               const st = store.getState();
               const { at } = quickAdd;
               st.setQuickAdd(null);
-              putAndShown(store, () => st.putDownProcedure(id, at.x, at.y));
+              onceThere("workflow", store, () => void putAndShown(store, () => st.putDownProcedure(id, at.x, at.y)));
             }}
             onClose={closeQuickAdd}
             anchor={menuAnchor}
@@ -3188,18 +3194,21 @@ function WorkspaceContent({
           onUseAsInput={menu.selection === "here" && selectionAsSet() ? () => {
             const frame = selectionAsSet();
             if (!frame) return;
-            store.getState().addSet(frame);
-            store.getState().clearSel();
+            onceThere("workflow", store, () => {
+              store.getState().addSet(frame);
+              store.getState().clearSel();
+            });
           } : undefined}
           onSelectionAsTable={(() => {
             const frame = menu.selection === "here" ? selectionAsSet() : null;
             if (!frame || !tableOfFrame(store.getState(), frame)) return undefined;
             // (the set as Use as input makes it, one step to undo, and its own Open as a table)
-            return () => {
-              const st = store.getState();
-              st.readSetTable(st.addSet(frame));
-              st.clearSel();
-            };
+            return () =>
+              onceThere("workflow", store, () => {
+                const st = store.getState();
+                st.readSetTable(st.addSet(frame));
+                st.clearSel();
+              });
           })()}
           onReadStructure={(() => {
             const st = store.getState();
@@ -3630,7 +3639,7 @@ function WorkspaceContent({
                 // (beside the text, to its right, level with it - where it has a sheet on the page)
                 const room = sheetRoom(t);
                 const at = room ? { x: room.x1 + GAP + TABLE_SET.w / 2, y: (room.y0 + room.y1) / 2 } : pasteTarget();
-                return table ? { onTable: () => void store.getState().placeTable(table, at, t.name) } : {};
+                return table ? { onTable: () => onceThere("workflow", store, () => void store.getState().placeTable(table, at, t.name)) } : {};
               })(),
             };
           })()}
@@ -4344,7 +4353,7 @@ function WorkspaceContent({
           {/* All of these on their way to where an undo or an edit put them, with the structures */}
           <ThingWays2D />
           {/* A workflow on the page: its sets, steps and wires */}
-          <Workflow2D />
+          {workflow && <workflow.Drawn />}
           {/* The port that makes the selection an input of one, with none on the page too (within the drawing's layout: the set is made round its labels) */}
           <SelectionPort2D />
           {/* Slides: frames round what a talk shows, over everything on the page (docs/PRESENTING.md) */}

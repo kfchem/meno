@@ -75,6 +75,20 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     page: ["filmSteps", "frameWords", "presets", "renderer", "renderOptions", "savePicture"].map((name) => `${W}render/${name}.ts`),
     window: ["App.tsx"],
   },
+  workflow: {
+    own: [
+      `${W}parts/workflow.ts`,
+      ...["CardDrawing2D", "CardFigure2D", "QuestionCard2D", "Workflow2D"].map((name) => `${W}components/${name}.tsx`),
+      ...["askedLit", "fittedModel", "useSetSigns"].map((name) => `${W}components/${name}.ts`),
+      ...["FramePointer", "RunningClocks"].map((name) => `${W}pageGl/${name}.tsx`),
+      ...["cardFace", "framePointed", "questionCard", "wireLook", "workflowMarks"].map((name) => `${W}pageGl/${name}.ts`),
+      ...["SetFrame", "StepCard", "ValueBody"].map((name) => `${W}workflow/${name}.tsx`),
+      ...["answerOn", "cardOpen", "filterAsks", "lookEvery", "runRows", "runViews", "saltsSaid", "setSigns", "wireRibbon", "wireTaken"].map((name) => `${W}workflow/${name}.ts`),
+    ],
+    // (the port that makes a selection an input, there with no workflow: what it is drawn and pressed by)
+    page: [`${W}components/SelectionPort2D.tsx`, `${W}components/wireDrawn.ts`, `${W}pageGl/ports.ts`],
+    window: [],
+  },
 };
 
 /** Whether `module` is of the part `name` alone. */

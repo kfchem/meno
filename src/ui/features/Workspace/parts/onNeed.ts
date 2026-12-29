@@ -8,5 +8,6 @@ const FETCHED: { [N in PartName]: () => Promise<Doors[N]> } = {
   looks: () => import("./looks").then((m) => m.looks),
   pictureReading: () => import("./pictureReading").then((m) => m.pictureReading),
   renders: () => import("./renders").then((m) => m.renders),
+  workflow: () => import("./workflow").then((m) => m.workflow),
 };
 for (const name of Object.keys(FETCHED) as PartName[]) giveLater(name, FETCHED[name]);

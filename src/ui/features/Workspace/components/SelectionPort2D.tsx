@@ -5,6 +5,10 @@ import type { HitHandlers, PagePointer } from "../pageGl/PageHits";
 import PageLayer from "../pageGl/PageLayer";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { portParts, SELECTION_PORT, type PortAt } from "../pageGl/ports";
+import { usePageUse } from "../pageParts";
+import { onceThere } from "../parts/asked";
+import { toCome } from "../parts/registry";
+import { useAhead } from "../parts/usePart";
 import { useEditor, useEditorStore } from "../store";
 import { useStyle3D } from "../style3d";
 import { PX } from "../workflow/look";
@@ -12,7 +16,7 @@ import { unseenSets } from "../workflow/onPage";
 import { labelReach, selectionFrame, selectionInSet } from "../workflow/selectionSet";
 import { useRidingPort } from "./besideDrawing";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { asPress, useWireDrawn } from "./wireDrawn";
+import { asPress, pressKept, useWireDrawn } from "./wireDrawn";
 
 /** Where the ports are drawn: over the molecules' chips (PAGE_GL_ORDER, their words + 1), under a chip opened over the rest (pageGl/PagePlaced RAISED_ORDER). */
 export const PORTS_ORDER = PAGE_GL_ORDER + 4;
@@ -23,6 +27,7 @@ export const PORTS_ORDER = PAGE_GL_ORDER + 4;
  */
 export default function SelectionPort2D() {
   const store = useEditorStore();
+  const edited = usePageUse() === "edited";
   const sets = useEditor((s) => s.sets);
   const steps = useEditor((s) => s.steps);
   const wires = useEditor((s) => s.wires);
@@ -38,6 +43,7 @@ export default function SelectionPort2D() {
   const style3d = useStyle3D();
   const { drawFrom } = useWireDrawn();
   const [pointed, setPointed] = useState(false);
+  useAhead("workflow", pointed && edited);
 
   // the selection, where it holds whole structures or molecules in 3D: the frame an input set would take, round its labels as they are drawn -
   // none where any of it lies in a set on the page already: a port there is the set's, shown as the set is
@@ -56,10 +62,14 @@ export default function SelectionPort2D() {
   const setFromSelection = (e: PagePointer) => {
     const press = asPress(e);
     if (press.button !== 0 || !asSet) return;
-    const st = store.getState();
-    const id = st.addSet(asSet);
-    st.clearSel();
-    drawFrom(press, { set: id });
+    // (where what draws a workflow is still to come: done as it comes, the pointer followed from where it is by then)
+    const meanwhile = toCome("workflow") ? pressKept() : undefined;
+    onceThere("workflow", store, () => {
+      const st = store.getState();
+      const id = st.addSet(asSet);
+      st.clearSel();
+      drawFrom(press, { set: id }, meanwhile?.());
+    });
   };
 
   const port = useMemo<PortAt | null>(() => (asSet ? { key: SELECTION_PORT, x: asSet.x1, y: (asSet.y0 + asSet.y1) / 2, ofPx: (asSet.y1 - asSet.y0) / PX, label: "Set as input" } : null), [asSet]);

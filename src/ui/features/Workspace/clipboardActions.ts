@@ -398,8 +398,9 @@ export function useClipboardActions(
           .finally(() => laid?.());
         const kept = there && keptOf(there, given);
         const found = kept && kept.drawn;
-        // (a text's sheet among it: drawn and measured by a part of the page's, waited for only where it is still to come)
-        const lost = !!found?.sheets?.length && !signal.aborted && toCome("column") && !(await doorFor("column", store));
+        // (a text's sheet or a workflow among it: drawn by a part of the page's, waited for only where it is still to come)
+        const draws = [...(found?.sheets?.length ? (["column"] as const) : []), ...(found && hasFlow(found) ? (["workflow"] as const) : [])].filter(toCome);
+        const lost = !!draws.length && !signal.aborted && (await Promise.all(draws.map((name) => doorFor(name, store)))).includes(null);
         if (found && !signal.aborted) await mine.free();
         if (signal.aborted) return;
         const next = mine.after();
@@ -500,10 +501,13 @@ export function useClipboardActions(
       const laid = laying?.({ what: "arriving", stop: mine.stop, count: chosen.length });
       try {
         const list = await smilesListDrawn(chosen, styleOf(store.getState().docStyle), mine.signal).finally(() => laid?.());
+        // (what draws the set they are put in, waited for only where it is still to come)
+        const lost = !!list?.drawn.length && !mine.signal.aborted && toCome("workflow") && !(await doorFor("workflow", store));
         if (list && !mine.signal.aborted) await mine.free();
         if (!list || mine.signal.aborted) return;
         const next = mine.after();
         mine.made();
+        if (lost) return;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
         const id = list.drawn.length ? putAndShown(store, () => store.getState().placeDrawnAsSet(list.drawn, at, "Pasted structures")) : undefined;
         if (id == null) {

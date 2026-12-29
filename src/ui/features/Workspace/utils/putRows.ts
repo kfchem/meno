@@ -2,6 +2,7 @@ import { pdfRoom } from "../../../../lib/pdf/layout";
 import { styleOf } from "../../../../lib/chem/style";
 import { clearOfPdfs, clearOfPictures, pdfsInRow, picturesInRow } from "../document";
 import { editorLayoutOptions } from "../layoutOptions";
+import { onceThere } from "../parts/asked";
 import { pointOfStyle } from "../restyle";
 import type { EditorStore } from "../store";
 import type { Caption, Molecule3D, PictureItem, PictureToAdd } from "../store/types";
@@ -94,5 +95,5 @@ export function putSheets(store: Store, texts: Parameters<ReturnType<Store["getS
 
 /** Structures of coordinates found in a text or a PDF (./coordinates), as a set `named` in clear room nearest `at`: seen, wherever that is. */
 export function putFound(store: Store, found: Omit<Molecule3D, "id" | "at">[], at: Pt, named?: string): void {
-  putAndShown(store, () => store.getState().placeAsSet(found, at, named));
+  onceThere("workflow", store, () => void putAndShown(store, () => store.getState().placeAsSet(found, at, named)));
 }
