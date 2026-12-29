@@ -172,7 +172,7 @@ describe("what a conversation deleted, discarded", () => {
     it(`goes from faint to whole where it stood, never out of view nor small, its letters ${slow} frames on their way${waits ? ", an undo's as well" : ""}`, async () => {
       const { frame, seen, deleted, discarded } = await page(slow);
       await deleted();
-      expect(seen.at(-1)).toMatchObject({ page: 0, faint: FAINT, words: FAINT, pageWords: 0 });
+      expect(seen[seen.length - 1]).toMatchObject({ page: 0, faint: FAINT, words: FAINT, pageWords: 0 });
       const from = seen.length;
       await discarded(waits);
       await frame(45);
@@ -192,7 +192,7 @@ describe("what a conversation deleted, discarded", () => {
         expect(strong[i] - strong[i - 1]).toBeLessThan(0.25);
       }
       expect(strong.findIndex((s) => s === 1)).toBeLessThanOrEqual(slow + 16);
-      expect(seen.at(-1)).toEqual({ page: 1, size: 1, faint: 0, words: 0, pageWords: 1 });
+      expect(seen[seen.length - 1]).toEqual({ page: 1, size: 1, faint: 0, words: 0, pageWords: 1 });
     });
   }
 });
