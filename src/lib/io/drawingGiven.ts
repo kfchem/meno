@@ -163,8 +163,11 @@ export const DRAWING_FIELDS = {
     },
   ),
   captions: object(
-    { id: { is: "id" }, x: at, y: at, text: { is: "text", most: 200_000, lines: true } },
+    { id: { is: "id" }, text: { is: "text", most: 200_000, lines: true } },
     {
+      x: at,
+      y: at,
+      start: object({ x: at, y: at }),
       width: long,
       align: oneOf(["left", "right", "justify"]),
       size: number(WORDS_SIZE_READ[0], WORDS_SIZE_READ[1]),
@@ -230,6 +233,7 @@ export const DRAWING_RULES: readonly string[] = [
   "Stereo up, down and wavy are a single bond's, either and doubleMode a double bond's, quadruple a bond's of order 3.",
   "endpoints and attach are given together.",
   "list is given with the element L, rgroups with R#.",
+  "A caption has a place, one of two: its middle (x and y), or where its words start (start: the left end of the first line's baseline, however its lines are aligned). With neither it is left out; of one with both the start is dropped.",
   "A caption's marks lie inside its text, in order, none over another.",
   "A table (grid) has at most 10000 cells, its columns times its rows.",
   "A box's x0 is less than its x1, and its y0 than its y1; a line's two ends are apart.",
@@ -249,8 +253,8 @@ export type Dropped = { things: Partial<Record<ListName, number>>; details: numb
 /** An atom put an H the file does not place, by its id, and those of its ring system that could have carried it. */
 export type HChosen = { atom: number; or: number[] };
 
-/** The record made of what was given, and what was dropped of it, what Meno drew as the nearest there is, and the H it placed itself - or why none of it is taken: it does not read, or it holds more than a drawing may (`most`, in words). */
-export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped; nearly: NotCarried[]; chosen: HChosen[] } | { problem: "unread" } | { problem: "large"; most: string };
+/** The record made of what was given, and what was dropped of it, what Meno drew as the nearest there is, the H it placed itself, and the captions whose x and y are where their words start - or why none of it is taken: it does not read, or it holds more than a drawing may (`most`, in words). */
+export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped; nearly: NotCarried[]; chosen: HChosen[]; starts: number[] } | { problem: "unread" } | { problem: "large"; most: string };
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -413,9 +417,12 @@ function groupHeld(g: Json): number | null {
 /** The most cells a table has, its columns times its rows. */
 const CELLS_MOST = 10_000;
 
-/** Words held together: their marks inside them and apart, their table no larger than one is: how many fields were dropped. */
-function wordsHeld(c: Json): number {
+/** Words held together: their place, their marks inside them and apart, their table no larger than one is: how many fields were dropped; null, where they have no place. */
+function wordsHeld(c: Json): number | null {
   let n = 0;
+  if (has(c, "x") && has(c, "y")) n += without(c, "start");
+  else if (!has(c, "start")) return null;
+  else n += without(c, "x", "y");
   const words = c.text as string;
   if (Array.isArray(c.marks)) {
     let end = 0;
@@ -583,6 +590,13 @@ export function drawingGiven(raw: unknown): DrawingRead {
   record.atoms = atoms;
   record.bonds = bonds;
   const captions = readThings("captions", wordsHeld);
+  // (words given by their start: at it, till they are put down in a workspace's style, which alone says where their middle is)
+  const starts = (captions ?? []).flatMap((c) => {
+    if (!has(c, "start")) return [];
+    Object.assign(c, c.start);
+    delete c.start;
+    return [c.id as number];
+  });
   const arrows = readThings("arrows", (a) => (branchable(a as Parameters<typeof branchable>[0]) ? 0 : without(a, "branches")));
   const pluses = readThings("pluses", () => 0);
   const shapes = readThings("shapes", (s) => (shapeLies(s) ? 0 : null));
@@ -640,6 +654,7 @@ export function drawingGiven(raw: unknown): DrawingRead {
     dropped,
     nearly: single.length ? [{ what: single.length === 1 ? "aromatic bond" : "aromatic bonds", count: single.length, how: "nearly", as: single.length === 1 ? "a single bond" : "single bonds" }] : [],
     chosen: chosen.map(({ atom, or }) => ({ atom: atom.id as number, or: or.map((a) => a.id as number) })),
+    starts,
   };
 }
 

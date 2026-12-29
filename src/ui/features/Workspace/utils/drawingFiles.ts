@@ -18,7 +18,7 @@ import { leftOutList, leftOutSaid, leftTogether, type LeftOut } from "./readNote
 
 /** What file `name` holds - `held`, its text, or its bytes where its kind is bytes - as its reader's drawing: what is not on the page as the file has it said, on the page of the workspace it is read for (`on`, its store: ./io `processFileContent`). */
 export async function drawingOfFile(name: string, held: string | Uint8Array, kind: Kind, on?: object): Promise<Drawn> {
-  const { record, dropped, notCarried, chosen } = await readDrawingFile(name, held, kind);
+  const { record, dropped, notCarried, chosen, starts } = await readDrawingFile(name, held, kind);
   const read = readRecord(JSON.stringify(record));
   if (!read) throw new Error(`${name || "The file"} could not be read.`);
   const { leftOut, ...drawn } = read;
@@ -29,7 +29,7 @@ export async function drawingOfFile(name: string, held: string | Uint8Array, kin
   }
   const said = notAsInFile(name || "the file", dropped, notCarried, leftOut);
   if (said) useNotices.on(on).getState().show({ id: `left-out ${name}`, ...said });
-  return drawn;
+  return starts.length ? { ...drawn, starts } : drawn;
 }
 
 /** How many things are named before the rest are counted. */

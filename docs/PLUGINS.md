@@ -1855,6 +1855,17 @@ symbol alone: a group's label writes its own.
 
 Both hold for the atoms and bonds of an abbreviation's group too.
 
+**Where words are.** A caption has a place, one of two: `x` and `y`, its
+middle, or `start`, `{x, y}`, where its words start - the left end of the
+first line's baseline. A file that says where its words begin gives that,
+since how far they run is known only in the typeface and size they are set
+in, which are the workspace's: Meno works the middle out as it puts them
+down (`lib/chem/captions` `wordsStart`). `start` is the same point however
+the lines are aligned: of words centred or to the right, the left end of
+the first line as it lies, not of the widest one. The lines after it lie
+below. With both places the start is dropped and counted; with neither the
+caption is left out.
+
 **Where it goes.** What a drawing holds - its structures, words, arrows,
 shapes, handwriting and orbitals - is put down as one block, its parts as
 they lie to each other in the file, where the box round all of it is free.

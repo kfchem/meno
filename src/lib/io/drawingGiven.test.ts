@@ -130,7 +130,7 @@ describe("a drawing a reader gives, held to its fields", () => {
   it("is made anew of what was given: nothing dropped where every field reads", () => {
     const d = plain();
     const got = read(d);
-    expect(got).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [] });
+    expect(got).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [], starts: [] });
     expect(got.record.atoms[0]).not.toBe(d.atoms[0]);
   });
 
@@ -139,8 +139,9 @@ describe("a drawing a reader gives, held to its fields", () => {
     for (const [name, spec] of Object.entries(DRAWING_FIELDS)) {
       if (spec.is === "rings" || name === "pluses") continue;
       // (an orbital's place: with the orbitals, below)
+      // (where words are, by their middle or their start: below)
       // (the hydrogens stated: ./drawingSettled.test - what is kept of them is the atom's valence, where Meno counts otherwise)
-      expect(new Set(Object.keys(FIELDS[name].fields)), name).toEqual(new Set(may(spec as Spec).filter((k) => !(name === "relations" && k === "at") && k !== "hydrogens")));
+      expect(new Set(Object.keys(FIELDS[name].fields)), name).toEqual(new Set(may(spec as Spec).filter((k) => !(name === "relations" && k === "at") && k !== "hydrogens" && !(name === "captions" && ["x", "y", "start"].includes(k)))));
     }
   });
 
@@ -199,7 +200,7 @@ describe("a drawing a reader gives, held to its fields", () => {
       aromaticRings: { "1-2-3": true },
       ringFills: { "1-2-3": "#ffeeaa" },
     };
-    expect(read(d)).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [] });
+    expect(read(d)).toEqual({ record: d, dropped: NOTHING, nearly: [], chosen: [], starts: [] });
     const wrong = read({ ...plain(), aromaticRings: { "3-2-1": true, "1-2-4": true, "1-2-99": true, "1-2": true }, ringFills: { "1-2-3": "yellow" } });
     expect(wrong.record).not.toHaveProperty("aromaticRings");
     expect(wrong.record).not.toHaveProperty("ringFills");
@@ -266,6 +267,20 @@ describe("a drawing a reader gives, held to its fields", () => {
     const cells = of({ text: `a${"\t".repeat(200)}${"\n".repeat(200)}`, grid: {} });
     expect((cells.record.captions as Json[])[0]).not.toHaveProperty("grid");
     expect(cells.dropped.details).toBe(1);
+  });
+
+  it("takes words by their middle or by where they start: one of the two", () => {
+    const of = (place: Json) => read({ ...plain(), captions: [{ id: 7, text: "made up", ...place }] });
+    const start = of({ start: { x: 3, y: 4 } });
+    expect(start.record.captions).toEqual([{ id: 7, x: 3, y: 4, text: "made up" }]);
+    expect(start.starts).toEqual([7]);
+    expect(start.dropped).toEqual(NOTHING);
+    // (both: the middle, the start dropped; half a middle beside a start: that dropped; no place, or none that reads: left out)
+    const both = of({ x: 1, y: 2, start: { x: 3, y: 4 } });
+    expect([both.record.captions, both.starts, both.dropped.details]).toEqual([[{ id: 7, x: 1, y: 2, text: "made up" }], [], 1]);
+    const half = of({ x: 1, start: { x: 3, y: 4 } });
+    expect([half.record.captions, half.starts, half.dropped.details]).toEqual([[{ id: 7, x: 3, y: 4, text: "made up" }], [7], 1]);
+    for (const none of [{}, { x: 1 }, { start: { x: 3 } }]) expect(of(none)).toMatchObject({ starts: [], dropped: { things: { captions: 1 }, details: 0 } });
   });
 
   it("takes nothing a drawing does not hold, and counts it", () => {

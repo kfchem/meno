@@ -1564,6 +1564,8 @@ export type Drawn = Model & {
   bondPt?: number;
   /** How large the style it was copied in set its labels, in pt (restyle `labelPtOf`): words given no size are kept that large where pasted. */
   labelPt?: number;
+  /** Of a file's drawing, the captions whose place is where their words start - the left end of the first line's baseline - not their middle, by id: their middles are worked out as it is put down, in the workspace's style (utils/copyPaste `drawnInStyle`). Never kept or copied. */
+  starts?: readonly number[];
   relations?: readonly Relation[];
   ringFills?: RingFills;
   /** The aromatic rings drawn with a circle, by ring key (`RingCircles`). */

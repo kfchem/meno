@@ -19,6 +19,10 @@ import { atomAs } from "./utils/atomAs";
 import { notAsInFile } from "./utils/drawingFiles";
 import { H_CHOSEN_SAID } from "./utils/fileDrawn";
 import type { Drawn } from "./store/types";
+import { labelSetOf, placeLabel } from "../../../lib/chem/layout2d";
+import { wordsLabelSet, wordsSet, wordsFontPx } from "../../../lib/chem/captions";
+import { styleOf } from "../../../lib/chem/style";
+import { editorLayoutOptions } from "./layoutOptions";
 
 const asked: { kind: string; name: string; text: string }[] = [];
 let answer: unknown;
@@ -299,6 +303,51 @@ describe("aromatic bonds and stated hydrogens, on the page", () => {
     expect((await put(chain(1))).atoms.map((a) => a.valence)).toEqual([undefined, 3, undefined]);
     expect((await put(chain(2))).atoms.map((a) => a.valence)).toEqual([undefined, undefined, undefined]);
     expect(notices()).toEqual([]);
+  });
+});
+
+describe("words given by where they start, on the page", () => {
+  /** Words from (4, 3), put down beside an atom at the origin; and each of their lines as drawn: the first letter's pen, on its baseline, from that atom. */
+  const linesOf = async (words: object, bondPt?: number) => {
+    answer = { drawing: drawing({ atoms: [{ id: 1, x: 0, y: 0, el: "Cl" }], bonds: [], arrows: [], shapes: [], relations: [], captions: [{ id: 5, start: { x: 4, y: 3 }, ...words }], ...(bondPt ? { bondPt } : {}) }), notCarried: [] };
+    const { store, st } = editor();
+    putOpened(store, await recordOf(), { x: 20, y: -7 }, true);
+    const [c] = st().captions;
+    const opts = editorLayoutOptions(styleOf(st().docStyle));
+    const set = labelSetOf(opts);
+    const lines = new Map<number, { x: number; y: number }>();
+    for (const t of wordsSet(c, opts, set).items) {
+      const run = placeLabel(t, wordsFontPx(c, opts), wordsLabelSet(c, set))[0];
+      if (!lines.has(t.y) || run.x < lines.get(t.y)!.x) lines.set(t.y, { x: run.x - st().model.atoms[0].x, y: run.y - st().model.atoms[0].y });
+    }
+    return { c, st, lines: [...lines.entries()].sort((a, b) => b[0] - a[0]).map(([, p]) => p) };
+  };
+  /** (4, 3) of the file as the workspace has it: at its own bond's length. */
+  const same = (st: { docStyle: Parameters<typeof bondPtOf>[0] }) => bondPtOf(st.docStyle);
+  const near = (p: { x: number; y: number }, x: number, y: number) => {
+    expect(p.x).toBeCloseTo(x, 6);
+    expect(p.y).toBeCloseTo(y, 6);
+  };
+
+  it("one line, two lines, a size of its own, lines to the right or centred: the first begins there", async () => {
+    const bondPt = same(editor().st());
+    for (const words of [{ text: "Made up" }, { text: "Made up", size: 24 }, { text: "Made up words\nand", align: "left" }, { text: "Made\nup words here", align: "right" }, { text: "Made\nup words here" }, { text: "Made up words here and there", width: 4, align: "left" }, { text: "Made\tup\nof\tcells", grid: {} }]) {
+      const { lines } = await linesOf(words, bondPt);
+      near(lines[0], 4, 3);
+      for (const l of lines.slice(1)) expect(l.y).toBeLessThan(3);
+    }
+    const right = (await linesOf({ text: "Made\nup words here", align: "right" }, bondPt)).lines;
+    expect(right[1].x).toBeLessThan(4 - 1);
+    expect(notices()).toEqual([]);
+  });
+
+  it("from a file whose bond is printed longer: at the same place among its parts, its size by the same ratio", async () => {
+    const bondPt = 2 * same(editor().st());
+    const { c, lines, st } = await linesOf({ text: "Made up", size: 24 }, bondPt);
+    near(lines[0], 4, 3);
+    expect(c.size).toBeCloseTo(12, 6);
+    expect(st()).not.toHaveProperty("starts");
+    expect(c).not.toHaveProperty("start");
   });
 });
 
