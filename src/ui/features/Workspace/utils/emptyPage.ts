@@ -1,6 +1,6 @@
 /**
  * Whether a page holds nothing at all - nothing drawn, in 3D, written, read, placed, talked over, run or being made on it - where its one quiet line
- * shows (components/EmptyPageLine; docs/WORKSPACE.md, *First steps*). Pure.
+ * shows (components/EmptyPageLine; docs/WORKSPACE.md, *An empty page*). Pure.
  */
 import { isBlankDocument, type PageHeld } from "../document";
 import type { EditorState } from "../store/types";

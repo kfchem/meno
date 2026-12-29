@@ -14,7 +14,6 @@ import { offeredWithRules, withRules } from "./menuRules";
 import { ICONS_WIDEST, MENU_ICON, iconLines, iconsWidth, oneLineWidth } from "./menuIconLines";
 import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, type BondKindName } from "./utils/bondKinds";
 import { swallowPress } from "./utils/press";
-import { guideNotice } from "../../../lib/guide/guide";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName } from "./utils/orbitals";
 import ScrollRail from "../../controls/ScrollRail";
@@ -964,8 +963,6 @@ export default function PartMenu({
   // (made again as each structure's identity is answered while it is open, where it lists *Join as conformers* - chem/identityOff: a
   //  large molecule's constitution, still being worked out as it opened, may say since that the molecules are not one compound)
   useIdentitiesAnswered((s) => (joinKnownNot ? s.answered : 0));
-  // (opened: a guide's step waiting for it goes on)
-  useEffect(() => guideNotice("menu"), []);
   useEffect(() => {
     if (leaving) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1635,7 +1632,7 @@ export default function PartMenu({
           { name: "Select what is in them", keys: "", run: unit.onSelect },
         ]
       : target.kind === "ink"
-      ? [...colour, del("Delete writing"), ...lieOwn()]
+      ? [...colour, del("Delete writing"), ...lieOwn(), ...nearlyItem(true)]
       : target.kind === "conversation" && conversation
       ? [
           // (what a click on its tab and the key do there: read in the column, deleted - not while it talks, as the key does not)
@@ -1725,7 +1722,7 @@ export default function PartMenu({
             ...colour,
             del("Delete arrow", keys),
             ...(link.onUnside ? [{ name: "Lay as Meno does", keys: "", run: link.onUnside, divider: true }] : []),
-            ...group(lieOwn()),
+            ...group([...lieOwn(), ...nearlyItem()]),
           ]
       : target.kind === "push" && push
         ? [
@@ -1736,7 +1733,7 @@ export default function PartMenu({
             ...(push.source ? [choiceItem(pushSourceChoice(push.source))] : []),
             ...(push.pair ? [{ name: "Lone pair", keys: "", run: () => push.pair!.set(!push.pair!.shown), checked: push.pair.shown, keep: true }] : []),
             ...(push.onUnbend ? [{ name: "Bend as Meno does", keys: "", run: push.onUnbend }] : []),
-            ...group(lieOwn()),
+            ...group([...lieOwn(), ...nearlyItem()]),
           ]
       : target.kind === "ring"
         ? [...colour, ...labelWeightItems({ divider: true }), ...ringRows]
@@ -1942,7 +1939,6 @@ export default function PartMenu({
       {...RISE}
       {...held}
       role="menu"
-      data-guide="menu"
       aria-label={
         structures
           ? "Structure"

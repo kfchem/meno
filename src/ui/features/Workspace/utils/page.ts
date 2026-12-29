@@ -61,6 +61,19 @@ export function pageAt(ndcX: number, ndcY: number, camera: THREE.Camera): THREE.
 }
 
 /**
+ * How the page is seen for `box` on it (world units) to fit in a room of the
+ * screen `across` by `down` pixels: the zoom - screen pixels to a world unit,
+ * never more than `most` - and the box's middle, where the camera's goes. The
+ * page's fit (components/FitToContent2D), and a molecule's shown outside it
+ * (components/Shown3D).
+ */
+export function boxFitted(box: { x0: number; y0: number; x1: number; y1: number }, room: { across: number; down: number }, most: number): { zoom: number; cx: number; cy: number } {
+  const zx = room.across / Math.max(box.x1 - box.x0, 1e-3);
+  const zy = room.down / Math.max(box.y1 - box.y0, 1e-3);
+  return { zoom: Math.max(0.01, Math.min(zx, zy, most)), cx: (box.x0 + box.x1) / 2, cy: (box.y0 + box.y1) / 2 };
+}
+
+/**
  * Where the camera's middle goes for the page to slide on the screen by
  * (`dx`, `dy`) px - right and down where positive - on a canvas `size` px
  * across: to the point on the page that will be at the middle then. The

@@ -624,7 +624,7 @@ export const RUNS: Record<string, Run> = {
   },
   "a text of the column written to a file": {
     answers: { "plugin:dialog|save": "/out/notes", "plugin:fs|exists": (a: { path: string }) => a.path.endsWith("-2.txt"), write_document: { kept: null, now: null } },
-    go: async ({ step }) => {
+    go: async ({ step, lines }) => {
       // (the letters of its text measured: each as wide as the next)
       vi.stubGlobal("document", { createElement: () => ({ getContext: () => ({ measureText: (t: string) => ({ width: t.length * 7 }) }) }) });
       vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -640,6 +640,8 @@ export const RUNS: Record<string, Run> = {
       });
       step("Export, beside the file it was opened from");
       await column.press("Export…");
+      // (written before the column goes, however busy the computer is)
+      for (let n = 0; n < 200 && !lines.some((l) => l.startsWith("write_document")); n++) await pause(20);
       await column.gone();
       vi.doUnmock("../../ui/features/TextEditor/TextBody");
     },

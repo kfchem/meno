@@ -214,12 +214,6 @@ export type Unsure = {
   /** Of an atom put an H its file does not place: the others of its ring system that could carry it, by id (workflow/carriersAsked). */
   or?: number[];
 };
-/**
- * What of a file a thing was read from is drawn as something near it (utils/nearlyRead), kept on each atom, bond, words, arrow or shape it
- * names: the file, what it is there, how many, what it is drawn as; how many atoms and bonds of its structure have it (`of`); and what the
- * thing was as it was read (`was`) - said while each is still that.
- */
-export type NearlyRead = { from: string; what: string; count?: number; as?: string; of?: number; was: string };
 /** Where a mark was put by hand: its middle, from what it is of - an atom, a bond's middle - in ems of the drawing's labels. */
 export type MarkAt = { x: number; y: number };
 export type Bond = BondChem & {
@@ -284,6 +278,7 @@ export type Bond = BondChem & {
 import type { FlowParts } from "../workflow/parts";
 import type { GuideMarks } from "../presenting/guides";
 import type { NearlyAt } from "../utils/nearlyRead";
+import type { NearlyRead } from "../../../../lib/doc/nearly";
 
 /**
  * A change of configuration an edit made (configuration/watch): its words, and the structure it was said of, tied to it as it was right
@@ -660,9 +655,9 @@ export type ShapeDraft = {
  * none, a pen's is the drawing's ink and a marker's the first of the colour
  * set in use (lib/chem/ink `markerColour`).
  */
-export type Ink = Levelled & { id: number; pen: InkPen; width: 0 | 1 | 2; color?: string; strokes: InkStroke[] };
+export type Ink = Levelled & { id: number; pen: InkPen; width: 0 | 1 | 2; color?: string; strokes: InkStroke[]; /** What of its file it is drawn near to, not as: said by its mark till it is changed. */ nearly?: NearlyRead[] };
 /** A piece of writing by hand on a PDF's page: as one on the page (`Ink`, but numbered by its place among its PDF's), on page `page`, its strokes' points in that page's points from its top left. */
-export type PdfInk = Omit<Ink, "id"> & { page: number };
+export type PdfInk = Omit<Ink, "id" | "nearly"> & { page: number };
 /** What a stroke is written in: the pen, its width, its colour. */
 export type InkLook = Pick<Ink, "pen" | "width" | "color">;
 /** Writing with a mouse or a trackpad, its card open: what writes - a pen, a marker or the eraser - in what colour and width. */
@@ -1737,8 +1732,8 @@ export type EditorState = {
    * to follow it; a structure's, by the mark beside it (an atom of it); a molecule in 3D's, by its mark - it selected, as a right-click
    * on it selects it; or a conversation's, by its frame - never selected.
    */
-  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "caption" | "shape" | "molecule3d" | "conversation"; link?: PdfLink } | null;
-  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "caption" | "shape" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
+  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "caption" | "shape" | "push" | "ink" | "molecule3d" | "conversation"; link?: PdfLink } | null;
+  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "arrow" | "caption" | "shape" | "push" | "ink" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
   /**
    * What the canvas is asked to export from outside it - rows chosen in the table of a PDF's compounds - in its own card, a kind of
    * file suggested (`as`): opened there, beside the button that asks (`by`, on the screen), and the ask gone.
