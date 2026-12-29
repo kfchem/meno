@@ -33,8 +33,9 @@ import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
 import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 import { carriedTo } from "../projections/extend";
-import { APPEAR_MS, HELD_MOST_MS, LEAVE_MS, appearedOnClock, fadedLeft, fadedOf, grownIn, leftOnClock, shrunkOut, stillAppearing, stillLeaving, strengthOf, type Appeared, type Left } from "../utils/appear";
+import { APPEAR_FROM, APPEAR_MS, HELD_MOST_MS, LEAVE_MS, appearedOnClock, fadedLeft, fadedOf, grownIn, leftOnClock, shrunkOut, stillAppearing, stillLeaving, strengthOf, type Appeared, type Left } from "../utils/appear";
 import { tellPageComing } from "../utils/pageComing";
+import { FAINT, goneAtomsRead } from "./conversationLit";
 import { bracketsSaid } from "../utils/bracketsRound";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
@@ -80,6 +81,16 @@ const NO_BONDS: readonly Bond[] = [];
 const NO_IDS: ReadonlySet<number> = new Set();
 const NO_LEVELS: ReadonlyMap<number, number> = new Map();
 const NONE_COMING = { appeared: {}, fresh: [], held: NO_IDS } as const;
+
+/** The share of its size one as strong as what a conversation deleted is drawn has (utils/appear `strengthAt`). */
+const FAINT_SIZE = Math.max(APPEAR_FROM, FAINT * FAINT);
+
+/** The atoms marked as come since `before` that were drawn faint as `gone` till then, by when they came, with those of `was` marked still. */
+function cameFrom(gone: readonly ReadonlySet<number>[], was: ReadonlyMap<number, number>, before: Appeared, now: Appeared): ReadonlyMap<number, number> {
+  const out = new Map([...was].filter(([id, t]) => now[id] === t));
+  for (const set of gone) for (const id of set) if (now[id] != null && now[id] !== before[id]) out.set(id, now[id]);
+  return out.size ? out : NO_LEVELS;
+}
 
 /** `a` laid out apart from the rest, as `n` numbers it (lib/chem/layout2d `apart`): the same object while it is the same, so that it is not laid out again. */
 function apartOf(kept: WeakMap<LAtom, LAtom>, a: LAtom, n: number): LAtom {
@@ -331,6 +342,14 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const leaverBonds = useRef<readonly Bond[]>([]);
   // (both counted by the frames that draw them, from the first: a frame of the way each frame drawn - utils/appear `appearedOnClock`)
   const [appearClock] = useState(() => frameClock());
+  // (the atoms a conversation deleted, drawn faint while that waits - ConversationGone2D -, now and as last drawn; and those of them back on
+  //  the page, by when they came: they come in at their size, from as faint as they were seen)
+  const [goneRead] = useState(goneAtomsRead);
+  const goneFaint = useEditor((s) => goneRead(s.talking));
+  const goneFaintWas = useRef(goneFaint);
+  useLayoutEffect(() => void (goneFaintWas.current = goneFaint));
+  const appearedWas = useRef(appeared);
+  const fromFaint = useRef<ReadonlyMap<number, number>>(NO_LEVELS);
   // (when this drawing was made: what was put down, or left, long enough before it is not seen coming or going again)
   const [made] = useState(() => performance.now());
   // (what moves goes by one clock too, the drawing and what goes with it: drawnLayoutContext `DrawnClock`)
@@ -440,19 +459,26 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       const t = appeared[id];
       if (t != null && wall - t < HELD_MOST_MS) heldAt.add(t);
     }
+    if (appearedWas.current !== appeared) {
+      fromFaint.current = cameFrom([goneFaint, goneFaintWas.current], fromFaint.current, appearedWas.current, appeared);
+      appearedWas.current = appeared;
+    }
+    const faint = fromFaint.current;
+    // (one from faint is held a frame at the least, drawn faint on meanwhile: its letters are asked for only as it is drawn here)
+    for (const t of faint.values()) if (!appearSeen.current.has(t)) heldAt.add(t);
     const shownAt = levels.current;
     const wasLeaving = leavers.current;
     const born =
       allIn.current === appeared
         ? NONE_COMING
-        : appearedOnClock(appeared, appearSeen.current, clock, made, heldAt, holding.current, (id) => (wasLeaving.has(id) ? shownAt.get(id) : undefined));
+        : appearedOnClock(appeared, appearSeen.current, clock, made, heldAt, holding.current, (id) => (faint.has(id) ? FAINT_SIZE : wasLeaving.has(id) ? shownAt.get(id) : undefined));
     const coming = stillAppearing(born.appeared, clock);
     if (!coming && !holding.current.size) allIn.current = appeared;
     const heldNow = new Set<number>();
     if (born.held.size) for (const id in appeared) if (born.held.has(appeared[id])) heldNow.add(Number(id));
     heldAtoms.current = heldNow.size ? heldNow : NO_IDS;
     const sizes = new Map<number, number>();
-    const large = coming ? fadedOf(appeared) : NO_IDS;
+    const large = !coming ? NO_IDS : faint.size ? new Set([...fadedOf(appeared), ...faint.keys()]) : fadedOf(appeared);
     const kept = apartAtoms.current;
     const grown = grownIn(
       out,
