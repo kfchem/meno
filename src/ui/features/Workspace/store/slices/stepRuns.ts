@@ -2848,7 +2848,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       for (const s of doc.getState().steps ?? []) for (const j of s.running?.jobs ?? []) void stopJob(j.id).catch(() => {});
       void lookAtJobs();
     },
-    keepRunOf: (id: number, index: number, keep: boolean) => void doc.edit(keep ? "keep run" : "stop keeping run", (x) => keptRun(x, id, index, keep)),
+    keepRunOf: (id: number, index: number, keep: boolean) => {
+      doc.edit(keep ? "keep run" : "stop keeping run", (x) => keptRun(x, id, index, keep));
+    },
     showRun: (id: number, index: number) => {
       const shown = stepOf(doc.getState(), id)?.runs?.[index]?.results;
       whenDrawnKnown(shown ? recorded(shown) : [], () => {
