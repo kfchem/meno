@@ -822,6 +822,8 @@ export const RUNS: Record<string, Run> = {
       const { startRender } = await import("../../ui/features/Workspace/render/renders");
       const { renderScene } = await import("../../ui/features/Workspace/render/renderScene");
       (await import("../../ui/features/Workspace/parts/registry")).give("renders", { startRender, renderScene } as Doors["renders"]);
+      const { calculations } = await import("../../ui/features/Workspace/parts/calculations");
+      (await import("../../ui/features/Workspace/parts/registry")).give("calculations", calculations);
       const doc = createWorkspaceDocument();
       doc.edit("make 3D structure", (d) => addMolecule3d(d, { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0, y: 0.76, z: 0.59 }], bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 0, y: 0 } }));
       const store = storeOf(doc);
