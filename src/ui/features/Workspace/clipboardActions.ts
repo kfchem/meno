@@ -143,7 +143,7 @@ export function useCopyingShown(): boolean {
 export function useClipboardActions(
   store: EditorStore,
   onError: (message: string, about?: readonly number[], lit?: readonly number[]) => void,
-  openFiles?: (files: File[], at: Pt) => Promise<unknown>,
+  openFiles?: (files: File[], at: Pt, unpointed: boolean) => Promise<unknown>,
   onCoordinates?: (structures: CoordinateStructure[], at: Pt) => void,
   laying?: ReturnType<typeof useLayingOut>["begun"],
   /** A copy the system refused, said till one works (utils/tiedSaying `useFailedSaying`): none, said as anything else is. */
@@ -381,7 +381,7 @@ export function useClipboardActions(
         }
         if (files.length && openFiles) {
           pastes.current = now;
-          await openFiles(files, at);
+          await openFiles(files, at, unpointed);
           return;
         }
         // (a SMILES laid out in the drawing's style, as Clean-up lays it out)

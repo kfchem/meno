@@ -284,8 +284,11 @@ describe("a drawing a reader gives, held to its fields", () => {
   });
 
   it("takes nothing a drawing does not hold, and counts it", () => {
-    const got = read({ ...plain(), molecules3d: [{}, {}], flow: { sets: [] }, slides: [{}], pictures: [{}], pdfs: [], sheets: [{}], cycles: [{}], structureMaps: [{}], valuesToRead: true });
-    expect(got.dropped).toEqual({ things: {}, details: 0, foreign: 9 });
+    const got = read({ ...plain(), molecules3d: [{}, {}], flow: { sets: [] }, slides: [{}], pdfs: [], sheets: [{}], cycles: [{}], structureMaps: [{}], valuesToRead: true });
+    expect(got.dropped).toEqual({ things: {}, details: 0, foreign: 8 });
+    // (its pictures are read apart, with their bytes: ./picturesGiven)
+    const pictured = read({ ...plain(), pictures: [{}] });
+    expect([pictured.dropped, "pictures" in pictured.record]).toEqual([NOTHING, false]);
     expect(Object.keys(got.record).sort()).toEqual(["atoms", "bondPt", "bonds", "format", "version"]);
     // (and of words and arrows, what is Meno's own to say)
     const tied = read({ ...plain(), arrows: [{ id: 1, x: 0, y: 0, angle: 0, length: 4, atomMap: {} }], captions: [{ id: 1, x: 0, y: 0, text: "1", paper: {}, from: {}, number: true }] });

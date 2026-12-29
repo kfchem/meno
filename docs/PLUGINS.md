@@ -1812,7 +1812,7 @@ Asked to `read` a file of such a kind, the worker answers:
 - **`drawing`**: the drawing, in the form of Meno's own record -
   `{format: "meno-structure", version, bondPt, labelPt?, atoms, bonds, captions?,
   arrows?, pluses?, shapes?, inks?, relations?, aromaticRings?,
-  ringFills?}`. `version` is the form of the record it is written in: Meno
+  ringFills?, pictures?}`. `version` is the form of the record it is written in: Meno
   converts an earlier one, and refuses a newer.
 - **`notCarried`**, where the file holds what the drawing does not: a list
   of `{what, count, how, as?, on?}`.
@@ -1875,8 +1875,49 @@ the first line as it lies, not of the widest one. The lines after it lie
 below. With both places the start is dropped and counted; with neither the
 caption is left out.
 
+**Pictures.** A picture the file holds as a PNG or a JPEG is handed over as
+it is, its bytes apart from the drawing, so that no line the page reads is
+long (`lib/io/picturesGiven.ts`).
+
+1. **Meno says what it takes.** The question `read`, of a kind that gives a
+   drawing, has `takes: {pictures: {one, all, part}}`: the most bytes of one
+   picture, the most of all of the file's, and the most letters of base64 on
+   one line. A reader keeps to the numbers it is told and holds none of its
+   own. Told nothing - by a Meno before this - it hands no picture over, and
+   says so in `notCarried`.
+2. **The bytes come first.** Before its answer the worker writes, for each
+   picture, lines `{"event": "part", "of": <the question's id>, "picture":
+   <the picture's id>, "at": <0, 1, 2 and so on>, "bytes": "<base64>"}`,
+   each part in base64 by itself. A picture whose parts are not in order
+   from 0, each once, is left out; so is one past `one`, or that would take
+   the pictures past `all`. The reader's time for a file, two minutes, is
+   for the parts and the answer together.
+3. **The drawing says what they are**: `pictures`, a list of
+   `{id, x, y, w, h, media, bytes, turn?}` - the id its parts have, its
+   middle and its size on the page in the drawing's units, `image/png` or
+   `image/jpeg`, how many bytes its parts come to, and how far it is turned,
+   anticlockwise, in radians. Parts no picture names are let go.
+4. **Meno checks each, and puts it on the page** as a copied picture is,
+   named by the file and its place in the list. One whose fields, length or
+   header is not as said is left out alone, and counted in the corner with
+   what was damaged; the drawing is never refused for it.
+
+The numbers are `PICTURE_LIMITS` in `lib/io/drawingGiven.ts`, there alone:
+
+| Limit | | Why |
+| --- | --- | --- |
+| `count` | 200 pictures | more than a page of drawings holds; the rest are left out |
+| `one` | 8 MiB | a full page at a printer's density |
+| `all` | 32 MiB | what is held at once while the answer is waited for |
+| `part` | 262,144 letters (196,608 bytes) | what the page reads in one go, let go on between two |
+| `side`, `pixels` | 16,384 along a side, 64 million in all | a small file can say it is vast, and is decoded at the size it says |
+
+The parts are read, put together and checked on the page's thread, one line
+at a time; a picture's SHA-256 is worked out by the browser off it, and it is
+decoded as it is drawn, as any picture is.
+
 **Where it goes.** What a drawing holds - its structures, words, arrows,
-shapes, handwriting and orbitals - is put down as one block, its parts as
+shapes, handwriting, orbitals and pictures - is put down as one block, its parts as
 they lie to each other in the file, where the box round all of it is free.
 
 **Who checks what:**
@@ -1887,7 +1928,8 @@ they lie to each other in the file, where the box round all of it is free.
 | What the file says, and what Meno has no place for | the plugin | said in `notCarried` |
 | The answer is the record, of a form Meno reads; `bondPt`; every atom's `id`, `x`, `y`, `el` and every bond's `id`, `a`, `b`, `order`; the limits | Meno | the whole is refused, in words |
 | Every other field, and each arrow, plus sign, caption, shape, piece of handwriting and relation | Meno | dropped alone, and counted |
-| A field no table lists; a list a drawing does not hold (pictures, molecules in 3D, a workflow) | Meno | dropped, and counted |
+| Each picture: its fields, its parts, its length, its header, its pixels | Meno | left out alone, and counted as damaged |
+| A field no table lists; a list a drawing does not hold (molecules in 3D, a workflow) | Meno | dropped, and counted |
 | Whether the compound is the file's | the plugin's own tests | Meno cannot tell |
 
 What Meno drops of an answer is a fault of the plugin: it is said beside

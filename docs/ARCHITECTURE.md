@@ -355,7 +355,9 @@ its faces are there. Meno's colours are held on the element, not on the page.
 
 ### A structure edited in any page
 
-With `edit="on"` or `edit="ask"` the element's drawing can be changed, on the app's own page:
+With `edit="on"` the element's drawing can be changed, on the app's own page; any
+other word is "off", the default, looking only. The element draws nothing of its
+own to say which: no icon, no button.
 `src/web/structure/editor.tsx` mounts `Workspace` in the element's root, over the
 picture. Nothing the app does is written again for it. `Workspace` takes what of
 the app's page it has by one prop, `parts` (`Workspace/pageParts.ts`): "all", the
@@ -368,7 +370,7 @@ is not there, rather than greyed.
 - **Fetched when it is reached into.** The pointer over the element, or the focus
   coming to it, fetches the editor by the one import of it there is
   (`tiers.test.ts`). Till it is drawn the picture stays. The least room to draw in
-  is 240 x 180 px, which an element with `edit="on"` or `"ask"` takes by itself.
+  is 240 x 180 px, which an element with `edit="on"` takes by itself.
 - **The switch.** The page is seen from where every atom lies where the picture has
   it, at the picture's bond length (`utils/seenFrom.ts`: `seeFrom` sets a page's view
   at once, by its store; `seenAsIn` works out from where). It fades in over the
@@ -378,9 +380,6 @@ is not there, rather than greyed.
   `userData`). Given back, the picture written anew is laid under the page atom on
   atom, the page fades off it, and only then does the picture go to its own place,
   where the page had been panned or zoomed. The element keeps its size throughout.
-- **`edit="ask"`** has one mark at the top right, a button: a pencil that puts the
-  page in the picture's place and gives it the keys, a tick that gives the picture
-  back. `editchange` tells either, "on" or "off".
 - **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`.
   Built with the parts that show, the modules both run on would carry what only the
   editor calls of them, to every page that only shows a structure.
@@ -479,7 +478,8 @@ src/
                           kindTold.ts: what a file is among kinds given, without those registered;
                           structures.ts: Meno's own reading of MOL, SD, RXN, XYZ and PDB files, run in
                           its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); drawingGiven.ts: the
-                          fields a drawing a plugin's reader gives may hold, and its check; writers.ts: who
+                          fields a drawing a plugin's reader gives may hold, and its check; picturesGiven.ts: the
+                          pictures handed over with it, gathered in parts and checked; writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
                           plugin's writer is given (`WrittenMolecule`, `knownOf`)
   lib/settings/           appSettings.ts: the app's settings and their text (kept by lib/platform `storage`); drawnBy.ts: what a drawing takes of them, without the store
@@ -1999,7 +1999,8 @@ the kinds the plugins here or on offer online (their catalogue entries'
   gives a drawing*): its kind is a `Kind` with `drawing` and no `output`,
   so nothing that handles a calculation's output meets it. `readDrawingFile`
   (`lib/calc/read.ts`) asks the reader and holds the answer to
-  `drawingGiven`; `drawingOfFile` (`utils/drawingFiles.ts`) reads the clean
+  `drawingGiven`, and the pictures that came with it to `picturesGiven`,
+  which puts those that are as said in the record; `drawingOfFile` (`utils/drawingFiles.ts`) reads the clean
   record as a pasted copy is read, and says what is not on the page as the
   file has it. Opening, dropping and pasting all go through it, and what
   it gives is put down by `pasteModel` - or, where a canvas starts with

@@ -16,7 +16,7 @@ import { readRecord } from "./copyPaste";
 import { drawingOfFile } from "./drawingFiles";
 import { putAndShown } from "./arrivalView";
 import { putPdfs, putPictures } from "./putRows";
-import { drawnFoot, footOf, freeRoomFor, importedScheme, placeOpened, pointedPlace } from "./freePlace";
+import { drawnFoot, footOf, freeRoomFor, importedScheme, offShapes, placeOpened, pointedPlace, roomByItself } from "./freePlace";
 import { style3dOf } from "../style3dOf";
 import { asFrames } from "./asConformers";
 import { bondedOtherwise, framesGroups, moleculeOf, type FramesAnswer, type ReadFile } from "./framesOfFiles";
@@ -82,12 +82,18 @@ type Pt = { x: number; y: number };
  * What a structure's file brings, added to the page as one step: at `at`
  * (dropped: ./freePlace `pointedPlace`), or in free space near it (`free`: opened - never into a
  * conversation's frame - or one of several files dropped or pasted there) - its arrow, "+" signs and molecules in 3D placed with its atoms.
+ * `unpointed`: pasted with the pointer off the drawing, `at` the middle of the view: off the page's shapes (./freePlace `offShapes`).
  */
-export function putStructure(st: EditorState, result: ProcessedFileResult, at: Pt, free: false | "opened" | "dropped"): void {
+export function putStructure(st: EditorState, result: ProcessedFileResult, at: Pt, free: false | "opened" | "dropped", unpointed = false): void {
   const drawingStyle = styleOf(st.docStyle);
   const style = style3dOf(st);
   const about = importedScheme(result, -result.centroid.x, -result.centroid.y, style);
-  const place = free ? placeOpened(st, result, about, at, drawingStyle, free === "dropped") : pointedPlace(st, footOf(result, about, drawingStyle, style), at, drawingStyle);
+  const pointedAt = () => {
+    const foot = footOf(result, about, drawingStyle, style);
+    const to = pointedPlace(st, foot, at, drawingStyle);
+    return unpointed ? offShapes(st, foot, at, drawingStyle, to) : to;
+  };
+  const place = free ? placeOpened(st, result, about, at, drawingStyle, free === "dropped") : pointedAt();
   const dx = place.x - result.centroid.x;
   const dy = place.y - result.centroid.y;
   const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
@@ -95,12 +101,12 @@ export function putStructure(st: EditorState, result: ProcessedFileResult, at: P
   st.appendModel(editorModelOf(shifted), importedScheme(result, dx, dy, style, place));
 }
 
-/** A drawing opened, a record's or one read from a file: in free space near `at`, never in a conversation's frame, selected, one step to undo - and one a reader gave of its file (`given`), seen, as a structure's file opened there is: whole on a page with nothing on it, else the view eased to it (./arrivalView). */
+/** A drawing opened, a record's or one read from a file: in free space near `at`, never on a shape or in one, nor in a conversation's frame (./freePlace `roomByItself`), selected, one step to undo - and one a reader gave of its file (`given`), seen, as a structure's file opened there is: whole on a page with nothing on it, else the view eased to it (./arrivalView). */
 export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, at: Pt, given = false): void {
   const st = store.getState();
   const whole = given && isBlankDocument(st.writing());
   const style = styleOf(st.docStyle);
-  const put = () => st.pasteModel(centredAt(drawn, freeRoomFor(st, drawnFoot(drawnInStyle(centredAt(drawn, at), st.docStyle), at, style), at, style)), "add structure");
+  const put = () => st.pasteModel(centredAt(drawn, roomByItself(st, drawnFoot(drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, true), at, style)), "add structure");
   if (given && !whole) return putAndShown(store, put);
   put();
   if (!whole) return;
@@ -114,7 +120,7 @@ export function openGiven(store: { getState: () => EditorState }, drawn: Drawn):
   const middle = { x: 0, y: 0 };
   if (!isBlankDocument(st.writing())) return putOpened(store, drawn, middle, true);
   const placed = drawnInStyle(centredAt(drawn, middle), st.docStyle);
-  st.openModel(placed, schemeOf(placed));
+  st.openModel(placed, { ...schemeOf(placed), pictures: (placed.pictures ?? []).map(({ id: _id, ...p }) => p) });
   store.getState().keepFit();
 }
 
@@ -154,13 +160,14 @@ type Text = Extract<FileRead, { kind: "text" }>;
  * (`failed`, none where all were), keeping none of the rest off the page.
  * The files that can be one molecule's frames (utils/framesOfFiles) wait
  * for the question's answer (`ask`, given those of them bonded otherwise): none - the question let go - and none
- * of them is put down. Whether anything was.
+ * of them is put down. `unpointed`: pasted with the pointer off the drawing,
+ * `at` the middle of the view: each off the page's shapes. Whether anything was.
  */
 export async function putSeveral(
   get: () => EditorState,
   reads: readonly FileRead[],
   at: Pt,
-  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null> },
+  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][], otherwise: string[]) => Promise<FramesAnswer | null>; unpointed?: boolean },
 ): Promise<boolean> {
   const failed: string[] = [];
   const of = <K extends FileRead["kind"]>(kind: K) => reads.filter((r): r is Extract<FileRead, { kind: K }> => r.kind === kind);
@@ -182,15 +189,16 @@ export async function putSeveral(
   // what lands on the page without a question: one act of the chemist, one step to undo
   get().asOneStep("add files", () => {
     // PDFs and pictures put on the page where they were dropped (docs/PDF.md)
-    if (heldPdfs?.held.length) putPdfs({ getState: get }, heldPdfs.held, at);
-    if (pictures.length) putPictures({ getState: get }, pictures, at);
+    if (heldPdfs?.held.length) putPdfs({ getState: get }, heldPdfs.held, at, to.unpointed && "file");
+    if (pictures.length) putPictures({ getState: get }, pictures, at, to.unpointed && "file");
     // texts: held in the workspace, their sheets in a row where they were dropped
     if (texts.length) to.texts(texts);
     // records: what each holds, in free space from the drop, selected
     for (const r of records) {
       const st = get();
       const style = styleOf(st.docStyle);
-      const place = freeRoomFor(st, drawnFoot(drawnInStyle(centredAt(r.drawn, at), st.docStyle), at, style), at, style, [at]);
+      const foot = drawnFoot(drawnInStyle(centredAt(r.drawn, at), st.docStyle), at, style, to.unpointed);
+      const place = to.unpointed ? roomByItself(st, foot, at, style) : freeRoomFor(st, foot, at, style, [at]);
       const put = () => st.pasteModel(centredAt(r.drawn, place), "add structure");
       // (one a reader gave of its file: shown where it was dropped too, as a structure's file is)
       if (place === at && !r.given) put();

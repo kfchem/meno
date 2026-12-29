@@ -378,7 +378,7 @@ import { drawWordsOffered } from "./utils/drawWords";
 import { putAndShown } from "./utils/arrivalView";
 import { putFound } from "./utils/putRows";
 import { putIcon } from "./utils/quickAddPut";
-import { conversationRooms, drawnFoot, freeOutside, freeRoomFor, pageBoxes, takenBy3d } from "./utils/freePlace";
+import { conversationRooms, drawnFoot, freeOutside, freeRoomFor, pageBoxes, roomByItself, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { textsPlace } from "./utils/textsPlace";
@@ -1341,8 +1341,9 @@ function WorkspaceContent({
    * text's chosen from its menu - read as one opened is, by its reader
    * (chem/fromClipboard `structureInOutput`), and put down at `at`, as a
    * paste of it is; what a plugin not added reads said so, naming it.
+   * `byItself`: `at` is the middle of the view, no place of the person's.
    */
-  const putOutput = async (text: string, source: string, at: { x: number; y: number }) => {
+  const putOutput = async (text: string, source: string, at: { x: number; y: number }, byItself = false) => {
     const kind = outputKindIn(text);
     if (!kind) return;
     askedNext();
@@ -1352,7 +1353,7 @@ function WorkspaceContent({
       // (in free space near where it was asked for, never in a conversation's frame)
       const st = store.getState();
       const style = styleOf(st.docStyle);
-      st.pasteModel(centredAt(found, freeRoomFor(st, drawnFoot(centredAt(found, at), at, style), at, style)), "add structure");
+      st.pasteModel(centredAt(found, (byItself ? roomByItself : freeRoomFor)(st, drawnFoot(centredAt(found, at), at, style, byItself), at, style)), "add structure");
       const said = leftOutSaid(found.leftOut, "copy");
       if (said) setChemError(said);
     } catch (e) {
@@ -1365,14 +1366,14 @@ function WorkspaceContent({
     if (!active) return;
     const textMenu = useTextMenu.on(store).getState();
     textMenu.takeStructures((structures, source) => setCoords({ structures, at: viewMiddle(), source, named: source }));
-    textMenu.takeOutput((text, source) => void putOutput(text, source, viewMiddle()));
+    textMenu.takeOutput((text, source) => void putOutput(text, source, viewMiddle(), true));
     return () => {
       textMenu.takeStructures(null);
       textMenu.takeOutput(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), openFilesAt, (structures, at) =>
+  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }), (structures, at) =>
     setCoords({
       structures,
       at,

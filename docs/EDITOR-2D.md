@@ -1355,7 +1355,9 @@ line first, as before. What comes by itself keeps clear of the whole circle
 (`cycleRooms`), as of anything else: a file opened, a set, a step's results
 and its card. Not of one the person put it in, or one that what it is made
 of stands on: files dropped there, a molecule in 3D made of a structure on
-the line, molecules taken apart there.
+the line, molecules taken apart there. And a file opened, or a paste with the
+pointer off the drawing, keeps clear of every shape, the inside of a box or a
+circle too (`roomByItself`): only the person puts a thing on one or in it.
 
 **A ring by its size** (the maintainer). A group is typed by its
 abbreviation; a ring's size has none, so it is typed as a number. In
@@ -3107,7 +3109,9 @@ V, as everywhere, and the same from the menus.
   menu; the middle of the view, if the pointer is off the drawing - or,
   that being in a conversation's frame, just outside it, and a structure
   over nothing that stands there: at the nearest free place, as one typed
-  is, `unpointedPaste`), comes
+  is, `unpointedPaste` - and whatever is pasted so, words, a picture or a
+  file too, on no shape of the page nor in one: utils/freePlace
+  `roomByItself`, `offShapes`), comes
   in selected so it can be dragged straight on, and is one undo step.
   Pasted again where the last one was asked for - the pointer not moved,
   the view as it was - it lands a step down and to the right of the last,
