@@ -2,6 +2,7 @@
  * What a step still needs of its options before it can run, in its card's words (stepNeeds `optionsNeed`): what opens its
  * card as it is put down, its field focused - never a program found nowhere (`missingFor`), which no option gives.
  */
+import "../parts/all";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
