@@ -445,10 +445,12 @@ opens a folder.
   a shell that has plugins nothing of this holds.
 - **Looked at**, a card is opened, its options and its runs read, and shut. What would
   change them cannot be pressed (`StepCard` `looked`), as the store would do nothing.
-- **What cannot be told there**: the name of a plugin, and in words the options its step
-  ran with: neither is in the file. The card says what the app says of a plugin it does not
-  know. A step made from a plugin's look is said to have changed, as that plugin's
-  version is not in the file.
+- **Who did it and with what** are said as the card said them in the app: each run
+  keeps the plugin's name and its options in words, and a picture rendered with a
+  look from a plugin that plugin's version, so that it is still what it ran on
+  (`workflow/doneBy`; docs/FILE-IO.md). The options themselves are not shown, since
+  nothing there says what they may be. In a file saved before these were kept, the card says what
+  the app says of a plugin it does not know, and such a picture is said to have changed.
 - Parts left out leave the document whole: it is drawn and saved with its steps and results.
 
 `npm run browser-element -- steps` opens such a file, looked at and edited.

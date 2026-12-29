@@ -2357,6 +2357,17 @@ opens: it is converted to the form this build saves as it is read, once.
   has drawn the same compounds another way. One that had changed, or failed,
   is given none.
 
+  A run of a step a plugin did also keeps who did it and with what, in the
+  words its card said (`steps[].ran.doer` and `steps[].runs[].doer`,
+  `workflow/doneBy`; docs/WORKFLOWS.md, *A plugin not here*): the plugin's
+  name (`name`), the options in a line (`how`), and, of a Render step's look
+  and studio, the plugins added that they are of, each with its version
+  (`looks`). They are for a card where that plugin is not, and are never
+  asked where it is. No path, address or person at one is among them: an
+  option that says one is left out of the line. A field a file may hold or
+  not: a file saved before has none, opens and says what it did, and is not
+  changed by being opened.
+
   A map between two structures (`structureMaps`) also keeps the catalytic
   cycle it was made on, by the `id` the cycle has in the file (`cycle`,
   docs/ATOM-MAPPING.md, *On a catalytic cycle*). It too is a field a file

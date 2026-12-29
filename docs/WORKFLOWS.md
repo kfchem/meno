@@ -3667,7 +3667,12 @@ Decided while building it, for the maintainer to confirm:
   procedure put down*): as Quick Add does, inside its frame, never
   selected; what a step leaves to the person goes down at its default,
   for them to set; one that needs a plugin not added is refused.
-- **A plugin not here is named as Settings, Plugins names it**, never by
+- **A plugin not here**: a step it did says who did it and how it was set as
+  its card said then, kept with each run (`StepRan` `doer`, workflow/doneBy
+  and doerKept; FILE-IO.md) - the line of a run set as the step is now, and
+  each of *Runs* by its own. A step it has not run is named by another it
+  did. A plugin that is here is asked itself, whatever a run keeps.
+- **One no run names is named as Settings, Plugins names it**, never by
   its id: on a step's card, in a procedure's line and what it needs
   ("Screen - needs Tool: add it in Settings, Plugins"), in what a step
   says when run without it ("Tool is not added: add it in Settings,

@@ -184,6 +184,8 @@ export type StepCardProps = {
   /** The options it takes, as who does it declares them; and their values. */
   optionList: readonly Option[];
   options: OptionValues;
+  /** None to show, who declares them not being here, though how it was set is known and said in its line (workflow/doerKept): not said to have none. */
+  setAs?: boolean;
   /** The kinds of step who does it fills: another of them can be chosen in it. */
   kinds: readonly { kind: StepKind; name: string }[];
   /** Its runs, newest first - the one shown first: when, what it said, how it was set, whether it is kept; an earlier one can be shown again. */
@@ -344,7 +346,7 @@ export default function StepCard(p: StepCardProps) {
               <fieldset disabled={p.looked} className="contents">
                 <OptionsForm options={p.optionList} values={p.options} onChange={p.onOptions} choosing={p.choosing} onChoose={p.onChoose} asks={p.asks && !p.looked} binds={p.binds} />
               </fieldset>
-            ) : (
+            ) : p.setAs ? null : (
               <div className="text-xs text-gh-gray">No options</div>
             )}
             {p.runs.some((r) => r.index >= 0) && (

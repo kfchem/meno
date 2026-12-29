@@ -1366,6 +1366,8 @@ export type StepRan = {
   adopted?: Record<string, number>;
   kind?: StepKind;
   options?: OptionValues;
+  /** The plugin that did it, and how it was set, in the words its card said: for a card where that plugin is not (workflow/doerKept). None where Meno did it, nor in a file of before they were kept. */
+  doer?: DoerKept;
   /** What a workspace's file kept of each of its jobs, as it was opened (workflow/keptJobs): written afresh each save from the jobs' folders where they are on this computer. */
   kept?: KeptJob[];
   /** A run the chemist keeps (docs/WORKFLOWS.md, *Earlier runs*): never dropped while kept. */
@@ -1381,6 +1383,8 @@ export type StepRan = {
   /** The structures it ran on, by their places among those that came in, from 1, that an earlier version of Meno read otherwise as it ran, or whose values are of such a reading: its results stand, and it has changed (workflow/flow `stateOf`). */
   anew?: RanAnew[];
 };
+/** Who did a run, by name; its options in words, where they say anything; and, of a Render step's look and studio, the plugins added that they are of, each `id@version` (workflow/doneBy). */
+export type DoerKept = { name: string; how?: string; looks?: string[] };
 /** One of a run's structures read otherwise now (`StepRan.anew`): its place among those that came in, and how it is read now and was then (lib/entry `ReadAnew`). */
 export type RanAnew = ReadAnew & { structure: number };
 /**

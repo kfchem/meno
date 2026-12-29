@@ -658,10 +658,11 @@ export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true
   // (of a plugin that cannot be had here nothing says the options: those its run had, with what the step says of its own over them)
   const values = beyondReach(by) ? { ...step.ran?.options, ...step.options } : stepValues(step, by);
   // (and, a Render's, the plugins its look and studio are of, by version)
+  const looks = beyondReach(by) ? (step.ran?.doer?.looks ?? []).map((l) => `|${l}`).join("") : presetsStamp(step.kind, by, values);
   // (and the options taken from a property, each by the property's name: what each entry takes is in its properties, keyed below)
   // (nor where several match on a property, or electrons in no bond may be paired or not, or a file does not place an H, done with as they are unless it is to ask: a run made before that could be chosen is one of the same)
   const said = Object.fromEntries(Object.entries(values).filter(([o, v]) => v === ASK || (o !== SEVERAL && o !== UNSAID && o !== CARRIER)));
-  const options = JSON.stringify(said) + presetsStamp(step.kind, by, values) + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "") + answersStamp(step, values);
+  const options = JSON.stringify(said) + looks + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "") + answersStamp(step, values);
   // (a step that takes nothing in runs on its options alone, and who does it)
   // (and what of its plugin the results hang on: its version, the files it was set up with - another prior is another run)
   if (takesNothingBy(step.kind, by)) return hash(`${step.kind}|${by}|${doerStamp(by)}|${options}`).toString(36);
@@ -821,6 +822,9 @@ export function redrawnUnknown(doc: Flow, step: WorkflowStep, by: string): numbe
 const waitedOn = new WeakSet<Model>();
 export const identityWaited = (model: Model): boolean => waitedOn.has(model);
 
+/** Whether a step is set as a run of it was: each option it holds a value of its own for, as that run had it - a run keeps them all. */
+export const setAsRan = (step: Pick<WorkflowStep, "options">, ran: Pick<StepRan, "options">): boolean => Object.entries(step.options ?? {}).every(([o, v]) => ran.options?.[o] === v);
+
 /**
  * Whether what comes into a step is still what its run ran on: by its key (`inputKey`) - or, that being another, by the structures drawn
  * its run kept, each the same compound (compoundOf `compoundHash`) however it is drawn now. Only one drawn otherwise has its identity worked
@@ -828,7 +832,7 @@ export const identityWaited = (model: Model): boolean => waitedOn.has(model);
  */
 function ranOnStill(doc: Flow, step: WorkflowStep, by: string, ran: StepRan): boolean {
   // (one that takes nothing in ran on its options alone, and on its plugin's version, which a shell that cannot have the plugin cannot tell)
-  if (takesNothing(step.kind) && beyondReach(by)) return Object.entries(step.options ?? {}).every(([o, v]) => ran.options?.[o] === v);
+  if (takesNothing(step.kind) && beyondReach(by)) return setAsRan(step, ran);
   const mapped = ran.on && (ran.on.mapped || anyMapped(doc.model) || (ran.on.maps != null && (ran.on.maps !== "0" || !!doc.molecules3d?.some(numbersSaid))));
   if (inputKey(doc, step, by) === ran.input && !mapped) return true;
   return !!redrawnInto(doc, step, by, ran)?.every(([ids, was]) => {

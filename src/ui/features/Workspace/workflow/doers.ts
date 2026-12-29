@@ -108,9 +108,8 @@ export function doerOf(step: Pick<WorkflowStep, "kind" | "by">): Doer | undefine
 
 export { absentName };
 
-/** What a step says where the plugin `by` that does it is not here to: the plugin by its name as Settings, Plugins shows it (`absentName`), and what to do - or, where Meno knows no name of it, so, and where plugins are added. */
-export function absentSaid(by: string): string {
-  const name = absentName(by);
+/** What a step says where the plugin `by` that does it is not here to: the plugin by its name as Settings, Plugins shows it (`absentName`), and what to do - or, where Meno knows no name of it, so, and where plugins are added. `name`: what the runs kept call it (doerKept `nameKept`). */
+export function absentSaid(by: string, name = absentName(by)): string {
   return name !== UNNAMED_PLUGIN ? `${name} is not added: add it in Settings, Plugins` : `The plugin that does this step is not added, and Meno does not know its name: ${PLUGINS_ADDED_WHERE}`;
 }
 

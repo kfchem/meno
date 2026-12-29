@@ -61,7 +61,9 @@ import { lastPass, passEntries, ranOut, startsFrom } from "../../workflow/repeat
 import { kindInfo, optionsOf, takesNothing, type Holds3D, type SetKind, type StepKind, isSetKind } from "../../workflow/kinds";
 import { failuresLine, folded, stoppedSaid, type Failure, type FailureKind } from "../../workflow/failures";
 import { drawnTaken } from "../../workflow/drawnTaken";
-import { setRan, setRunning } from "../../workflow/model";
+import { setRan as putRan, setRunning } from "../../workflow/model";
+import { nameKept } from "../../workflow/doerKept";
+import { withDoer } from "../../workflow/doneBy";
 import { asideOf, asideSaid, bondsSaidOn, stoppedAt, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, asAnswered, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnMade, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, type Prepared, workedOf, notReadNamed, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, refusalOf, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
 import { readPrepared } from "../../workflow/programPrepared";
 import { clock, readRefused, NAMED_KEPT } from "../../workflow/programsKept";
@@ -260,6 +262,9 @@ const drawnIn = (input: { structures: readonly unknown[]; held?: readonly unknow
 function unlinked<M extends { drawnFrom?: unknown; drawnAs?: unknown }>({ drawnFrom: _f, drawnAs: _a, ...m }: M): Omit<M, "drawnFrom" | "drawnAs"> {
   return m;
 }
+
+/** A run put with its step as it ends, with who did it and how it was set, as its card says it (workflow/doneBy). */
+const setRan = (doc: WorkspaceDocument, id: number, ran: StepRan): WorkspaceDocument => putRan(doc, id, withDoer(doc, id, ran));
 
 export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState, w: Pick<RunWith, "extentOf">) {
   /** An edit that brings a step's results, or takes them away: each structure drawn comes into view, or leaves, eased (utils/appear). */
@@ -480,7 +485,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       return void turnNew(before);
     }
     const plugin = pluginById(by);
-    if (!plugin) return void fail(id, by ? absentSaid(by) : "Nothing added does this step", at, key);
+    if (!plugin) return void fail(id, by ? absentSaid(by, nameKept(doc.getState().steps, by)) : "Nothing added does this step", at, key);
     // (a plugin stopped - one it uses not added, or not of a version it works with - runs nothing, saying why)
     const stopped = stoppedOf(plugin, addedNow());
     if (stopped) return void fail(id, `${plugin.name} is stopped. ${stopped}.`, at, key);
@@ -2232,7 +2237,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         continue;
       }
       if (!client) {
-        whys.push(absentSaid(by));
+        whys.push(absentSaid(by, nameKept(doc.getState().steps, by)));
         continue;
       }
       try {
@@ -2528,7 +2533,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         }
         const record = records[k]!;
         if (!client || !plugin) {
-          fails(mine, "not-started", absentSaid(by));
+          fails(mine, "not-started", absentSaid(by, nameKept(doc.getState().steps, by)));
           continue;
         }
         if (mine.some((e) => !e)) {

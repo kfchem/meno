@@ -9,9 +9,10 @@ import { addMolecule3d, createWorkspaceDocument, type WorkspaceDocument } from "
 import "../../../src/ui/features/Workspace/parts/all";
 import { connectStoreToDocument, storeOf } from "../../../src/ui/features/Workspace/store";
 import type { Drawn, Molecule3D, WorkflowStep } from "../../../src/ui/features/Workspace/store/types";
-import { inputKey, resultOf } from "../../../src/ui/features/Workspace/workflow/flow";
+import { inputKey, resultOf, wireRefusal } from "../../../src/ui/features/Workspace/workflow/flow";
 import type { StepKind } from "../../../src/ui/features/Workspace/workflow/kinds";
 import { addSet, addStep, connect, holdMembers, markMade, repeatAround, setRan, updateStep, withStepRuns } from "../../../src/ui/features/Workspace/workflow/model";
+import { withDoer } from "../../../src/ui/features/Workspace/workflow/doneBy";
 import { runStep, type RunWith } from "../../../src/ui/features/Workspace/workflow/run";
 import { byOf, stepValues } from "../../../src/ui/features/Workspace/workflow/doers";
 import { openSaved } from "../../../src/ui/features/Workspace/utils/readEach";
@@ -42,10 +43,11 @@ const ETHANOL = {
 /** A step's run as one of a plugin's leaves it: on what comes in now. */
 const ranHere = (d: WorkspaceDocument, id: number, more: Partial<NonNullable<WorkflowStep["ran"]>>): WorkspaceDocument => {
   const s = d.steps!.find((x) => x.id === id)!;
-  return setRan(d, id, { at: 1_700_000_000_000, ok: true, said: "", input: inputKey(d, s, byOf(s)), options: stepValues(s), ...more });
+  return setRan(d, id, withDoer(d, id, { at: 1_700_000_000_000, ok: true, said: "", input: inputKey(d, s, byOf(s)), options: stepValues(s), ...more }));
 };
 
-export async function withSteps(): Promise<Uint8Array> {
+/** The file; its picture rendered with `look`, one of a plugin's where that plugin is there. */
+export async function withSteps(look?: string): Promise<Uint8Array> {
   const picture = await holdPicture(Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)));
   const doc = createWorkspaceDocument();
   const store = storeOf(doc);
@@ -60,6 +62,8 @@ export async function withSteps(): Promise<Uint8Array> {
     const step = (kind: StepKind, x: number, y: number, from: number | null, by?: string, options?: Record<string, string>) => {
       const id = d.nextWorkflowId ?? 1;
       d = addStep(d, kind, x, y, options, by);
+      const refused = from != null && wireRefusal(d, { set: from }, id);
+      if (refused) throw new Error(`The made-up ${kind} step does not take that set: ${refused}`);
       if (from != null) d = connect(d, { set: from }, id);
       return id;
     };
@@ -95,7 +99,7 @@ export async function withSteps(): Promise<Uint8Array> {
     d = ranHere(d, stopped, { ok: false, stopped: true, said: "Stopped", jobs: ["job-3"] });
     step("conformers", 78, -46, drawn, "sketchkit");
     // a picture a Render gave
-    const render = step("render", 48, -14, species, "lumen");
+    const render = step("render", 48, -14, out(done), "lumen", look ? { look } : undefined);
     d = ranHere(d, render, { said: "1 picture" });
     d = markMade(holdMembers(d, out(render), [{ picture: d.pictures!.slice(-1)[0].id }] as never), out(render), { ...resultOf(d, render)!.made!, holds: "pictures" as never });
     // a Repeat round one of Meno's own, gone round twice
