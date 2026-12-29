@@ -791,7 +791,8 @@ export const createModelSlice = (
     const { labels } = laid;
     const { model: before, sel } = get();
     const ready = madeAhead.get(laid);
-    const edited = ready?.on === doc.getState() ? doc.edit("clean up", () => ready.out, { settled: true }) : doc.edit("clean up", (d) => relaid(d, laid));
+    const flat = laid.step === "draw flat";
+    const edited = ready?.on === doc.getState() ? doc.edit(flat ? "draw flat" : "clean up", () => ready.out, { settled: true }) : doc.edit(flat ? "draw flat" : "clean up", (d) => relaid(d, laid));
     if (!edited) return;
     if (labels.length) forgetDeleted(set);
     // (what it draws anew on what is selected, an H to carry a wedge, selected with it)

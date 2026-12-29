@@ -198,8 +198,9 @@ describe("a set around a drawn reaction: each structure's role and reaction", ()
   });
 
   it("reads the set's structures alone: one outside its frame, beside the arrow, brings none in", () => {
-    // (D, outside the frame, stands near the tail, and A within reach of D: with D read, A would be a reactant)
-    const doc = page([A, pair(40, -5, 2.5), C], [arrow(1, 0, 0)]);
+    // (D, outside the frame, stands near the tail, and A, too far from the tail by itself, within reach of D: with D read, A would be a reactant)
+    const doc = page([pair(1, -11, 0), pair(40, -6.9, 2.2), C], [arrow(1, 0, 0)]);
+    expect(rolesOf(doc, { x0: -60 * L, y0: -60 * L, x1: 60 * L, y1: 60 * L })[1]).toBe("reactant/1");
     const frame = { x0: -60 * L, y0: -2 * L, x1: 60 * L, y1: 2 * L };
     expect(rolesOf(doc, frame)).toEqual({ 1: "none", 7: "product/1" });
     expect(saidOf(doc, frame)).toEqual(["1 reaction: 1 product", "1 structure on no arrow"]);
@@ -300,7 +301,7 @@ describe("a set around a drawn reaction, as the page reads it", () => {
   });
 
   it("says a reaction whose starting material stands too far from its arrow's tail to be read", () => {
-    expect(saidOf(page([pair(1, -9, 0), C], [arrow(1, 0, 0)]))).toEqual(["1 reaction: 1 product", "1 reaction with no starting material near its arrow's tail", "1 structure on no arrow"]);
+    expect(saidOf(page([pair(1, -11, 0), C], [arrow(1, 0, 0)]))).toEqual(["1 reaction: 1 product", "1 reaction with no starting material near its arrow's tail", "1 structure on no arrow"]);
     expect(saidOf(page([A1, C], [arrow(1, 0, 0)]))).toEqual(["1 reaction: 1 reactant, 1 product"]);
   });
 });

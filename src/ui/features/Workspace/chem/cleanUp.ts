@@ -1717,7 +1717,7 @@ export async function cleanUp(
     // (what was drawn out of its labels, on ids the chemist's own new atoms have not taken meanwhile)
     const by = Math.max(0, store.getState().nextId - firstFree);
     const onPage = (id: number) => (id >= firstFree ? id + by : id);
-    const anew = cleaned.length || partChanges.length ? laidOnFreeIds({ change: allOf([...cleaned.map((c) => c.change), ...ionsMoved, ...partChanges]), labels: cleaned.flatMap((c) => c.labels), drawnOut: cleaned.flatMap((c) => c.drawnOut) }, firstFree, by) : null;
+    const anew = cleaned.length || partChanges.length ? laidOnFreeIds({ change: allOf([...cleaned.map((c) => c.change), ...ionsMoved, ...partChanges]), labels: cleaned.flatMap((c) => c.labels), drawnOut: cleaned.flatMap((c) => c.drawnOut), ...(options === DRAWN_FLAT ? { step: "draw flat" as const } : {}) }, firstFree, by) : null;
     return { cleaned, laid, alike, left: [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused], edited, onPage, anew };
   }
   const { cleaned, laid, alike, left, edited, onPage, anew } = await work()

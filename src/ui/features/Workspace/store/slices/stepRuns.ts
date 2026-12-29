@@ -2686,10 +2686,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       // (done where anything was - or where a run that stopped left the geometry it reached, for a run again to start
       //  from: a step after it starts there, never running this one again first)
       const ok = worked.length > 0 || reached > 0;
-      // (a search says how many conformers it found, of how many compounds)
+      // (a search says how many conformers it found, of how many compounds: those it found any of, as its set counts them)
+      const searched = total - failures.length - aside;
       const found =
         kind === "conformers"
-          ? `${clock(took)} \u00b7 ${worked.length} conformer${worked.length === 1 ? "" : "s"}${total > 1 ? ` of ${total} compounds` : ""}`
+          ? `${clock(took)} \u00b7 ${worked.length} conformer${worked.length === 1 ? "" : "s"}${searched > 1 ? ` of ${searched} compounds` : ""}`
           : doneSaid(worked, total, took);
       // (reaction paths one of whose sides stopped before its end: kept, their ends where they stopped - said, their warnings with it)
       const stopped = worked.filter((w) => w.stopped).length;

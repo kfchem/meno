@@ -923,9 +923,10 @@ export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupSt
  * A Clean-up as it goes on the page, one edit (store `relayout`): the labels it drew out to judge them (`drawnOut`), the groups it
  * writes by their names (`labels`), and the layout of the drawing with both made (`change`). One record, each of the three always
  * given: a group written by name may hold atoms a label was drawn out as, so that the layout put on the page without them would lose
- * the rest of what the label stood for. What passes a Clean-up on passes on the record.
+ * the rest of what the label stood for. What passes a Clean-up on passes on the record. `step`: the name of the step it makes, where that
+ * is not a Clean-up's - *Draw flat*, which lays out through the same door.
  */
-export type LaidAnew = { change: Relayout; labels: readonly WrittenAsLabel[]; drawnOut: readonly LabelDrawnOut[] };
+export type LaidAnew = { change: Relayout; labels: readonly WrittenAsLabel[]; drawnOut: readonly LabelDrawnOut[]; step?: "draw flat" };
 
 /**
  * The atoms `ids` - a group with one bond to the rest of the drawing - shown

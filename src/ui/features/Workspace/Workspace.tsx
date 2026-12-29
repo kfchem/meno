@@ -693,7 +693,7 @@ function WorkspaceContent({
       setChemError(null);
       const shown = cleanedInView(store, camRef.current, domRef.current);
       // (what it says is said of the step it makes, and goes as that is undone)
-      const made = stepWatched(documentOf(store), "clean up");
+      const made = stepWatched(documentOf(store), options === DRAWN_FLAT ? "draw flat" : "clean up");
       cleanUp(store, aroundAtom, options, { ...asked, stop: beginCleaning(options === DRAWN_FLAT ? "flat" : "clean-up") })
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; every one changed under it by the
@@ -1334,6 +1334,8 @@ function WorkspaceContent({
       ...(menuAsk.kind === "molecule3d" ? wholeOn3d(store, menuAsk.id) : {}),
       // (a PDF's, right-clicked on a link in the column: the link, for its row)
       ...(menuAsk.link ? { link: menuAsk.link } : {}),
+      // (the one asked for in the column says no kind: over the column, where it was asked for)
+      ...(menuAsk.kind ? {} : { overColumn: true }),
       at: pasteTarget(),
       x: menuAsk.clientX - box.left,
       y: menuAsk.clientY - box.top,
@@ -3943,7 +3945,7 @@ function WorkspaceContent({
           onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
             const taken = menu.kind === "slide" ? exportOnSlide(menu.id) : clip.part();
             const st = store.getState();
-            if (taken) startExport(taken, undefined, { beside: besideExported(st, styleOf(st.docStyle), menuAnchor) });
+            if (taken) startExport(taken, undefined, { beside: besideExported(st, styleOf(st.docStyle), menuAnchor, taken.part.column) });
           } : undefined}
           // (an electron-pushing arrow, or a fishhook, from the atom or the bond right-clicked - utils/menuTarget#pushFromMenu)
           onPush={(() => {

@@ -1160,6 +1160,8 @@ stereoisomer is meant, and only of the structures that leave something open.
   atom is, so that its letters are read (LOOK.md, *Highlights*), and
   said, its number, and one row of choices that opens in place - each
   stereoisomer as a drawing, *Both* or *Every stereoisomer*, *Set aside*.
+  Opened past the canvas's edge, they are not cut off there unseen: the view
+  eases along by what the row lies past it, the zoom as it is, and stays.
   An answer lies on the question's own drawing (workflow/answerOn): its atoms
   where the row has them and as large as they are there, so that only what is
   asked about differs - which N has the H, which way a wedge points, a charge.
@@ -1826,8 +1828,12 @@ no step after it would have anything to work on.
 
 The time goes on by one timer for the page (`ui/controls/seconds`), which
 stands only while something says how long it has gone on; as a second
-passes, that line alone is drawn again (`pageGl/RunningClocks`). It is not
-said again in the tip of the card's state, where it would stand still.
+passes, that line alone is drawn again (`pageGl/RunningClocks`).
+
+The tip of the card's state says what the card has no room for - its line
+whole, where the card cuts it or leaves its reasons out - and what the run
+named; not again what the card says whole, nor how long it has run, which
+would stand still there. None shows while a card is moved.
 
 ### A job that writes nothing
 
@@ -3539,6 +3545,27 @@ that one turn so that showing another never turns the view; else an
 optimisation's path at its end, the geometry it converged on and
 the frame on screen as its set lands; else one of a single entry among
 its frames at that entry; else its first frame.
+**A symmetric molecule is turned so that no atom of it hides another**
+(utils/atomsApart). Where the spread is alike two or three ways, within
+2%, the axes of the spread do not say which way to look, and along many of
+them atoms lie straight behind others. So its axis of symmetry is tipped 14
+degrees towards the viewer, and it is turned about that axis to where the
+two atoms seen nearest each other are farthest apart. The axis stands
+upright where all three spreads are alike - the axis of highest order, the
+broader end below: methane on three of its H, adamantane on three of its
+CH, SF6 with an S-F bond up, a cube on a face, C60 on a five-ring. One
+alike about its longest extent keeps that across the page (ethane,
+ferrocene, PF5). One alike across a plane keeps facing the viewer, tipped
+(cyclopropane), or, where that still leaves atoms hidden, stands upright
+(a chair of cyclohexane, chloroform, triptycene). These last two kinds are
+left as they were where no atom is seen within 0.3 A of another: benzene
+and every flat molecule face-on, a linear one side-on. Of equal views - one
+the other, or its mirror image - the lowest-numbered atoms choose, those on
+top and nearest the viewer first. Left as the axes of the spread have
+them: a molecule alike by chance, with no axis of order three or more
+(allene's, by turning and reflecting, counts); one of more than 120 atoms,
+where no turn shows every atom apart; and one of the last two kinds that no
+such turn clears. A file saved before keeps the turn it was saved with.
 So a bent three-atom molecule is seen bent and a planar one face-on, the
 same geometry is seen the same way in every card of a run, and *Reset
 turn* on a result just landed changes nothing. Only the view is turned;
@@ -5706,7 +5733,8 @@ it.
   card then says that unit; where they come in two units, which is meant
   is not guessed. A condition that names a property no entry coming in has
   says so on the card, before the run, with the names there are, twelve of
-  them and how many more - and the step does not run. Nothing is said of
+  them and how many more - and the step does not run; of a number the
+  *Descriptors* step works out (MW, logP), that it gives it. Nothing is said of
   the names while nothing comes in yet, or while a step before it is to
   run again: what will come in is not known then. A name of Meno's own
   that says something where no entry has one - a second imaginary
