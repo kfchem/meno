@@ -151,14 +151,6 @@ the page. What a job is, when one is the same and what a save keeps of it are
 longer held is read again where it was, or asked of the chemist, through `files`
 (`lib/io/chosen.ts` `bytesAt`, `askWhich`).
 
-On a page looked at, what would change what it was given does nothing, quietly, and that is held in three places. The store's calls
-(`store/lookedAt.ts`): each not named there as leaving what was given alone does nothing, so a call nobody has thought of is held
-back too. The press (`PanZoom2D`): a drag moves the view wherever it begins, but on a molecule in 3D, which it turns; a click and a
-long press select, and a box is drawn, as ever. The document (`keepGiven`): an edit that changes more than the measurements and the
-other look of molecules in 3D is refused - in development and in tests it throws, naming the edit - and undo goes back over the
-visitor's own steps alone. What a reader learns of a molecule by itself (`learnt`) goes through, and so does what the page is given
-anew (`reset`).
-
 Plugins (`plugins`, asked through `lib/plugins/ofPlugins.ts`): the list of those
 online, one's files got and taken away, those in place; their environments made,
 stopped and taken away, with the records of them in Meno's own folder; their
@@ -493,6 +485,14 @@ of it is offered, and no key is taken for it.
 A workspace is also told its use (`use`, `PageUse`): edited, as the app always is, or looked at. On a page looked at the lists
 offer only the entries that say they change nothing given (`changes: false`) - copied, exported, turned, measured, selected; an
 entry that says nothing of it counts as changing, and a menu left with no entry is not drawn.
+
+On a page looked at, what would change what it was given does nothing, quietly, and that is held in three places. The store's calls
+(`store/lookedAt.ts`): each not named there as leaving what was given alone does nothing, so a call nobody has thought of is held
+back too. The press (`PanZoom2D`): a drag moves the view wherever it begins, but on a molecule in 3D, which it turns; a click and a
+long press select, and a box is drawn, as ever. The document (`keepGiven`): an edit that changes more than the measurements and the
+other look of molecules in 3D is refused - in development and in tests it throws, naming the edit - and undo goes back over the
+visitor's own steps alone. What a reader learns of a molecule by itself (`learnt`) goes through, and so does what the page is given
+anew (`reset`).
 
 - **A part's record** says what it brings and what of the platform it cannot be
   without (`needs`): where the shell has no PDF reader there is no `pdfs`, whatever
