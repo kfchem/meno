@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { Suspense } from "react";
+import { STYLE_3D } from "../../../../lib/chem/style3d";
 import type { HitHandlers } from "../pageGl/PageHits";
 import type { Region } from "../pageGl/hits";
 import type { Ring, Shape } from "../pageGl/shapes";
-import { STYLE_3D } from "../style3d";
 import { PX } from "../workflow/look";
 import { selectionFrame } from "../workflow/selectionSet";
 import { DrawnLayoutProvider } from "./DrawnLayout";
@@ -102,5 +102,15 @@ it("is none where what is selected lies in a set on the page: the port there is 
   await p.does(() => void p.st().addSet({ x0: -3, x1: 3, y0: -3, y1: 3 }));
   await p.choose([id]);
   expect(p.layer().regions).toEqual([]);
+  await p.unmount();
+});
+
+it("is none while a wire is drawn out of something else, the selection as it is, and there again as it is let go", async () => {
+  const p = await page();
+  await p.choose([p.st().model.atoms[0].id]);
+  await p.does(() => p.st().setWorkflowView({ wireDrag: { from: { set: 9 }, at: { x: 5, y: 5 } } }));
+  expect([p.layer().regions, p.st().sel.atoms.size]).toEqual([[], 1]);
+  await p.does(() => p.st().setWorkflowView({ wireDrag: null }));
+  expect(p.layer().regions).toHaveLength(1);
   await p.unmount();
 });
