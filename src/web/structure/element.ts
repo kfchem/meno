@@ -11,6 +11,7 @@ import type { DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import type { Editor } from "./editor";
 import type { Pictured } from "./picture";
+import { SWITCH_ICONS } from "../../ui/theme/switchIcons";
 
 /** What the element is called in a page. A working name, held here alone. */
 export const STRUCTURE_ELEMENT = "meno-structure";
@@ -21,7 +22,7 @@ export type StructureFault = { code: "structure" | "file" | "part"; said: string
 export interface StructureElement extends HTMLElement {
   /** The structure as text, told by what it holds: a SMILES, a molfile, an RXN file. Set, it is shown in place of what the attributes give, until one of them changes. */
   value: string;
-  /** The `edit` attribute: "on", the visitor may change the drawing, on the app's own page, from when they reach into it. "ask" is kept, and shows the picture yet. */
+  /** The `edit` attribute: "on", the visitor may change the drawing, on the app's own page, from when they reach into it; "ask", once they have pressed the mark at its top right, and till they press it again. */
   edit: "off" | "on" | "ask";
   /** The structure as it is being edited, at once; null before a visitor has reached into it, or where it has none of that kind - `get` waits, and says why. */
   readonly smiles: string | null;
@@ -72,10 +73,10 @@ const LOOK = `
 .frame { position: relative; width: 100%; height: 100%; }
 .frame > svg, ::slotted(svg) { display: block; max-width: 100%; max-height: 100%; }
 .given { width: 100%; height: 100%; }
-:host([edit="on"]) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
-:host([edit="on"]) .frame { display: grid; place-items: center; min-width: inherit; min-height: inherit; }
+:host(:is([edit="on"], [edit="ask"])) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
+:host(:is([edit="on"], [edit="ask"])) .frame { display: grid; place-items: center; min-width: inherit; min-height: inherit; }
 .page { position: absolute; inset: 0; outline: none; opacity: 0; visibility: hidden; transition: opacity ${DURATION.move}s ${easing}, visibility ${DURATION.move}s; }
-.page.shown { opacity: 1; visibility: visible; }
+.page.shown { opacity: 1; visibility: visible; transition: opacity ${DURATION.move}s ${easing}; }
 .frame > svg:not([width]) { width: 100%; height: 100%; }
 .frame > .waiting, .frame > .leaving { position: absolute; inset: 0 auto auto 0; }
 .frame > .waiting { visibility: hidden; }
@@ -83,6 +84,15 @@ const LOOK = `
   font: 600 12px/16px "IBM Plex Sans", "IBM Plex Sans JP", sans-serif; text-align: center; cursor: default; z-index: 1; }
 .mark:focus-visible { outline: 1px solid var(--meno-highlight); outline-offset: 1px; }
 .mark[hidden] { display: none; }
+.switch { position: absolute; top: 0; right: 0; width: 24px; height: 24px; padding: 4px; border: 0; border-radius: 4px; background: var(--meno-paper); color: var(--meno-ink);
+  font: 12px/16px "IBM Plex Sans", "IBM Plex Sans JP", sans-serif; cursor: pointer; z-index: 1; }
+.switch:focus-visible { outline: 1px solid var(--meno-highlight); outline-offset: -1px; }
+.switch[hidden] { display: none; }
+.switch:not([hidden]) ~ .mark { right: 28px; }
+.switch > svg { position: absolute; inset: 4px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity ${DURATION.base}s ${easing}; }
+.switch[data-on="false"] > .pencil, .switch[data-on="true"] > .tick { opacity: 1; }
+.switch > .tip { top: 28px; box-shadow: 0 0 0 1px var(--meno-highlight); }
+.switch:hover > .tip, .switch:focus-visible > .tip { opacity: 1; visibility: visible; }
 .faulted { min-width: 16px; min-height: 16px; }
 .tip { position: absolute; top: 20px; right: 0; width: max-content; max-width: 280px; padding: 4px 8px; border-radius: 4px; background: var(--meno-paper); color: var(--meno-ink);
   box-shadow: 0 0 0 1px var(--meno-attention); font-weight: 400; text-align: left; opacity: 0; visibility: hidden; transition: opacity ${DURATION.base}s ${easing}, visibility ${DURATION.base}s; }
@@ -144,9 +154,19 @@ export async function shownFrom(text: string, options: Parameters<typeof import(
   return shown;
 }
 
+/** One of the mark's icons, its lines `d`. */
+function iconOf(name: string, d: string): SVGElement {
+  const [icon, lines] = ["svg", "path"].map((tag) => document.createElementNS("http://www.w3.org/2000/svg", tag));
+  lines.setAttribute("d", d);
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("class", name);
+  icon.append(lines);
+  return icon;
+}
+
 /** The element whose page is drawn now: the app's pages share one renderer, which is with one of them at a time; the others show their pictures. */
-let drawing: { rest(): void } | null = null;
-const goesTo = (one: { rest(): void }) => void (drawing = one);
+let drawing: { rest(): Promise<void> } | null = null;
+const goesTo = (one: { rest(): Promise<void> }) => void (drawing = one);
 
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
@@ -172,6 +192,9 @@ function made(): CustomElementConstructor {
     #page = document.createElement("div");
     #editor: Editor | null = null;
     #coming: Promise<void> | null = null;
+    /** The one mark of `edit="ask"`, and whether the visitor has editing on by it. */
+    #switch = document.createElement("button");
+    #on = false;
 
     constructor() {
       super();
@@ -187,11 +210,15 @@ function made(): CustomElementConstructor {
       this.#tip.className = "tip";
       this.#mark.append("!", this.#tip);
       this.#page.className = "page";
-      root.append(this.#frame, this.#page, this.#mark);
+      this.#switch.className = "switch";
+      this.#switch.type = "button";
+      this.#switch.append(...Object.entries(SWITCH_ICONS).map(([name, d]) => iconOf(name, d)), Object.assign(document.createElement("span"), { className: "tip" }));
+      this.#switch.addEventListener("click", () => this.#turned(!this.#on));
+      this.#marked();
+      root.append(this.#frame, this.#page, this.#switch, this.#mark);
       for (const reached of ["pointerenter", "focusin"]) this.addEventListener(reached, () => void this.#reach());
       // (a press on the page gives it the keys, whatever the page makes of the press)
       this.#page.addEventListener("pointerdown", () => this.shadowRoot!.activeElement || this.#page.focus({ preventScroll: true }), true);
-      this.#inside.role = "img";
     }
 
     connectedCallback(): void {
@@ -213,7 +240,7 @@ function made(): CustomElementConstructor {
     attributeChangedCallback(name: string, before: string | null, now: string | null): void {
       if (before === now) return;
       if (name === "label") return this.#named();
-      if (name === "edit") return this.#switched(before === "on");
+      if (name === "edit") return this.#switched();
       if (name === "smiles" || name === "src") this.#set = null;
       if (this.#beganWith) this.#ask();
     }
@@ -278,28 +305,61 @@ function made(): CustomElementConstructor {
     }
 
     /** `edit` changed: told, and the page put by, its document kept for the next time. */
-    #switched(wasOn: boolean): void {
-      if (wasOn) this.rest();
-      if (this.#beganWith) this.dispatchEvent(new CustomEvent("editchange", { detail: { edit: this.edit }, bubbles: true, composed: true }));
+    #switched(): void {
+      this.#on = false;
+      void this.rest();
+      this.#marked();
+      if (this.#beganWith) this.#told(this.edit);
+    }
+
+    /** The visitor pressed the mark: the page in the picture's place, with the keys, or the picture in its. */
+    #turned(on: boolean): void {
+      this.#on = on;
+      this.#marked();
+      this.#told(on ? "on" : "off");
+      if (on) void this.#reach(true);
+      else void this.rest();
+    }
+
+    #told(edit: string): void {
+      this.dispatchEvent(new CustomEvent("editchange", { detail: { edit }, bubbles: true, composed: true }));
+    }
+
+    /** The mark as it stands: there for "ask" alone, saying what a press of it does. */
+    #marked(): void {
+      const says = this.#on ? "Done editing" : "Edit the structure";
+      this.#switch.hidden = this.edit !== "ask";
+      this.#switch.dataset.on = String(this.#on);
+      this.#switch.ariaLabel = this.#switch.lastElementChild!.textContent = says;
+      // (a picture's own parts are not told to a screen reader: with the mark on it, it is a group)
+      this.#inside.role = drawing === this ? "application" : this.edit === "ask" ? "group" : "img";
+    }
+
+    #zoom(): number {
+      const zoom = this.getAttribute("zoom");
+      return zoom === null || zoom === "fit" ? 1 : Number(zoom);
     }
 
     /** The visitor has reached into it: the app's page fetched where it was not yet, and drawn over the picture. */
-    async #reach(): Promise<void> {
-      if (this.edit !== "on" || drawing === this) return;
+    async #reach(keys = false): Promise<void> {
+      const may = () => this.edit === "on" || this.#on;
+      if (!may() || drawing === this) return;
       const { width, height } = this.getBoundingClientRect();
       if (width < ROOM.width || height < ROOM.height) return;
       await (this.#coming ??= this.#opened().finally(() => (this.#coming = null)));
-      if (!this.#editor || !this.isConnected || this.edit !== "on" || drawing === this) return;
-      drawing?.rest();
+      if (!this.#editor || !this.isConnected || !may() || drawing === this) return;
+      void drawing?.rest();
       goesTo(this);
-      this.#editor.draw(true);
-      const had = document.activeElement === this;
+      this.#page.inert = false;
+      await this.#editor.show(this.#frame, this.#frame.querySelector(":scope > svg:not(.leaving)") ?? this.querySelector(":scope > svg"), this.#zoom());
+      if (drawing !== this) return;
+      this.#page.classList.add("shown");
+      const had = keys || document.activeElement === this;
       // (the keys are the page's inside the element from here, and Tab goes on from it to what is after)
       this.removeAttribute("tabindex");
       this.#page.tabIndex = 0;
       if (had) this.#page.focus({ preventScroll: true });
-      this.#inside.role = "application";
-      this.#page.classList.add("shown");
+      this.#marked();
     }
 
     async #opened(): Promise<void> {
@@ -309,29 +369,40 @@ function made(): CustomElementConstructor {
         const { editorIn } = await import("./editor");
         const drawn = this.#now ? (this.#now.drawn ?? (await this.#drawnBeside())) : null;
         this.#editor = await editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", (structures) => {
+          // (changed by the site while its picture is shown: the picture anew)
+          if (drawing !== this) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
           this.dispatchEvent(new CustomEvent("change", { detail: { empty: structures === 0, structures }, bubbles: true, composed: true }));
         });
       } catch {
+        this.#on = false;
+        this.#marked();
         this.#say(EDITING_NOT_HAD, false);
         this.dispatchEvent(new CustomEvent<StructureFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
       }
     }
 
-    /** Its page at rest, and in its place the picture written anew of what it holds. */
-    rest(): void {
+    /** Its page at rest, and in its place the picture written anew of what it holds: laid under it atom on atom, then the page faded off it. */
+    async rest(): Promise<void> {
       if (drawing !== this || !this.#editor) return;
       drawing = null;
-      const zoom = this.getAttribute("zoom");
-      const written = this.#editor.picture(zoom === null || zoom === "fit" ? 1 : Number(zoom));
-      const { signal } = this.#turn;
-      void this.#put(written, this.#pictureIn(written.svg), signal).then(() => this.#named());
-      this.#editor.draw(false);
-      const had = this.shadowRoot!.activeElement === this.#page;
+      const had = this.#page.contains(this.shadowRoot!.activeElement);
       this.#page.removeAttribute("tabindex");
       this.tabIndex = 0;
       if (had) super.focus({ preventScroll: true });
-      this.#inside.role = "img";
+      this.#page.inert = true;
+      this.#marked();
+      const { picture, over } = this.#editor.rest(this.#zoom());
+      const written = this.#written(picture);
+      await this.#put(...written, this.#turn.signal, true);
+      // (reached into again meanwhile: the page stays)
+      if (drawing === this) return;
+      over(written[1]);
       this.#page.classList.remove("shown");
+      this.#named();
+    }
+
+    #written(shown: Shown | null): [Shown | null, Element | null] {
+      return [shown, shown && this.#pictureIn(shown.svg)];
     }
 
     get ready(): Promise<void> {
@@ -341,7 +412,7 @@ function made(): CustomElementConstructor {
     async get(kind: "svg" | DrawnTextKind): Promise<string | null> {
       if (!GIVEN_AS.includes(kind)) throw new Error(`There is no "${String(kind)}" to be had. There are: ${GIVEN_AS.join(", ")}.`);
       await this.ready;
-      if (this.#editor) return kind === "svg" ? this.#editor.picture(1).svg : this.#editor.text(kind);
+      if (this.#editor) return kind === "svg" ? (this.#editor.picture(1)?.svg ?? null) : this.#editor.text(kind);
       if (!this.#now || kind === "svg") return this.#now && this.#now.svg;
       const drawn = this.#now.drawn ?? (await this.#drawnBeside());
       return (await part(import("./layout"))).drawnText(drawn, kind);
@@ -357,10 +428,12 @@ function made(): CustomElementConstructor {
       return shown.drawn;
     }
 
-    #dropped(): void {
-      this.rest();
-      this.#editor?.gone();
+    async #dropped(): Promise<void> {
+      const editor = this.#editor;
+      await this.rest();
       this.#editor = null;
+      // (once its page has faded)
+      if (editor) setTimeout(() => editor.gone(), DURATION.move * 1000);
     }
 
     /** What is given now, drawn once however many attributes a page's script sets together. */
@@ -386,7 +459,9 @@ function made(): CustomElementConstructor {
       const first = !this.#beganWith;
       this.#beganWith = true;
       // (something else is given: what was edited goes with its page)
-      this.#dropped();
+      await this.#dropped();
+      if (signal.aborted) return;
+      for (const side of ["width", "height"]) this.#frame.style.removeProperty(side);
       try {
         // (a picture written into the page beforehand is what is given, till something else is)
         const before = this.querySelector<SVGSVGElement>(":scope > svg");
@@ -444,8 +519,8 @@ function made(): CustomElementConstructor {
       return written?.trim() ? { text: written.replace(/^\r?\n/, "") } : null;
     }
 
-    /** `picture` put in place of what is shown, once its typeface is there: the one fades into the other, and the element goes to its size. */
-    async #put(shown: Shown | null, picture: Element | null, signal: AbortSignal): Promise<void> {
+    /** `picture` put in place of what is shown, once its typeface is there: the one fades into the other, and the element goes to its size; or `atOnce`, under the page. */
+    async #put(shown: Shown | null, picture: Element | null, signal: AbortSignal, atOnce = false): Promise<void> {
       const frame = this.#frame;
       if (picture) {
         picture.classList.add("waiting");
@@ -457,7 +532,11 @@ function made(): CustomElementConstructor {
       const timing = { duration: DURATION.move * 1000, easing };
       this.#now = shown;
       for (const old of [...frame.children]) {
-        if (old === picture || old.classList.contains("leaving")) continue;
+        if (old === picture || (!atOnce && old.classList.contains("leaving"))) continue;
+        if (atOnce) {
+          old.remove();
+          continue;
+        }
         old.classList.add("leaving");
         old.animate([{ opacity: 1 }, { opacity: 0 }], timing).finished.then(
           () => old.remove(),
@@ -465,6 +544,7 @@ function made(): CustomElementConstructor {
         );
       }
       picture?.removeAttribute("class");
+      if (atOnce) return;
       picture?.animate([{ opacity: 0 }, { opacity: 1 }], timing);
       const to = frame.getBoundingClientRect();
       if (from.width && from.height && (from.width !== to.width || from.height !== to.height))

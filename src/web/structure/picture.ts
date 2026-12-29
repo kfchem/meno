@@ -62,7 +62,7 @@ async function fileDrawn(text: string, kind: "mol" | "rxn", name: string, { layO
 }
 
 /** The picture of `drawn`, a drawing whose atoms have their places, and what it is called. */
-export function pictureOf(drawn: Drawn, style: DrawingStyle, zoom: number, ink: "paper" | "page"): { svg: string; drawn: Drawn; named: string } {
+export function pictureOf(drawn: Drawn, style: DrawingStyle, zoom: number, ink: "paper" | "page" = "paper"): { svg: string; drawn: Drawn; named: string } {
   const svg = flatSvg(drawn, emptyWorkspaceDocument(), ink === "page" ? inSurroundingInk(style) : style);
   return { svg: shownSvg(svg, zoom, ink === "page" ? undefined : COLORS.background), drawn, named: drawingNamed(drawn) };
 }

@@ -354,7 +354,7 @@ its faces are there. Meno's colours are held on the element, not on the page.
 
 ### A structure edited in any page
 
-With `edit="on"` the element's drawing can be changed, on the app's own page:
+With `edit="on"` or `edit="ask"` the element's drawing can be changed, on the app's own page:
 `src/web/structure/editor.tsx` mounts `Workspace` in the element's root, over the
 picture. Nothing the app does is written again for it. `Workspace` takes what of
 the app's page it has by one prop, `parts` (`Workspace/pageParts.ts`): "all", the
@@ -366,7 +366,19 @@ is not there, rather than greyed.
 - **Fetched when it is reached into.** The pointer over the element, or the focus
   coming to it, fetches the editor by the one import of it there is
   (`tiers.test.ts`). Till it is drawn the picture stays. The least room to draw in
-  is 240 x 180 px, which an element with `edit="on"` takes by itself.
+  is 240 x 180 px, which an element with `edit="on"` or `"ask"` takes by itself.
+- **The switch.** The page is seen from where every atom lies where the picture has
+  it, at the picture's bond length (`utils/seenFrom.ts`: `seeFrom` sets a page's view
+  at once, by its store; `seenAsIn` works out from where). It fades in over the
+  picture only once `Workspace` has told `wholeDrawn`: the first frame drawn since it
+  came in front with nothing on its way and every letter set
+  (`components/wholeFrame.tsx`; what waits for its letters says so in its
+  `userData`). Given back, the picture written anew is laid under the page atom on
+  atom, the page fades off it, and only then does the picture go to its own place,
+  where the page had been panned or zoomed. The element keeps its size throughout.
+- **`edit="ask"`** has one mark at the top right, a button: a pencil that puts the
+  page in the picture's place and gives it the keys, a tick that gives the picture
+  back. `editchange` tells either, "on" or "off".
 - **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`.
   Built with the parts that show, the modules both run on would carry what only the
   editor calls of them, to every page that only shows a structure.

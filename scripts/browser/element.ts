@@ -136,7 +136,7 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   held("what is no reaction has no RXN file, and says so", (await given("smiles", "rxn")).startsWith("refused: An RXN file holds a reaction"));
   held("a picture alone has no structure to give, and says so", (await given("made", "smiles")).startsWith("refused: Only a picture is written here"));
   held("a new SMILES takes the place of the one shown", (await page.evaluate<string>(`(() => { const el = document.getElementById("smiles"); el.setAttribute("smiles", "CCO"); return el.get("svg"); })()`)) === (await made("CCO")));
-  await until("the picture before it to be gone", () => page.evaluate<boolean>(`document.getElementById("smiles").shadowRoot.querySelectorAll("svg").length === 1`));
+  await until("the picture before it to be gone", () => page.evaluate<boolean>(`document.getElementById("smiles").shadowRoot.querySelectorAll(".frame svg").length === 1`));
 
   await page.evaluate(`document.getElementById("field").focus()`);
   for (const key of ["a", "2"]) {
@@ -217,8 +217,8 @@ async function edited(page: Page, asked: string[]): Promise<void> {
     await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...code, ...(modifiers ? {} : { text: name }) });
     await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...code });
   };
-  // (ethane lies level in the middle, as the app opens it, its right end half a bond, 20 px, from there: a double-click on an atom draws a bond out of it)
-  const end = { x: middle.x + 20, y: middle.y };
+  // (ethane lies level in the middle, as the picture had it, its right end half a bond, 9.6 px, from there: a double-click on an atom draws a bond out of it)
+  const end = { x: middle.x + 9.6, y: middle.y };
   await mouse("mouseMoved", end);
   for (const clickCount of [1, 2]) {
     await mouse("mousePressed", end, { button: "left", clickCount });
@@ -247,6 +247,137 @@ async function edited(page: Page, asked: string[]): Promise<void> {
   held("cleared it is empty, one step to undo", await page.evaluate<boolean>(`(() => { const none = ${el}.smiles; ${el}.undo(); return !none && ${el}.smiles === "CC"; })()`));
 }
 
+/** Where the ink of what is on the screen in `box` lies: its box and its middle in CSS px, and how much of it there is, darkness added up. */
+async function inkIn(page: Page, box: { x: number; y: number; width: number; height: number }): Promise<Ink> {
+  const { data } = (await page.send("Page.captureScreenshot", { format: "png", clip: { ...box, scale: 1 } })) as { data: string };
+  return page.evaluate<Ink>(`(async () => {
+    const img = Object.assign(new Image(), { src: "data:image/png;base64,${data}" });
+    await img.decode();
+    const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d");
+    c.drawImage(img, 0, 0);
+    const { data } = c.getImageData(0, 0, img.width, img.height);
+    let [x0, y0, x1, y1, sum, sx, sy] = [1e9, 1e9, -1, -1, 0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) {
+      const dark = 255 - (data[i] + data[i + 1] + data[i + 2]) / 3;
+      if (dark < 6) continue;
+      const [x, y] = [(i / 4) % img.width, Math.floor(i / 4 / img.width)];
+      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+      [sum, sx, sy] = [sum + dark, sx + dark * x, sy + dark * y];
+    }
+    const k = img.width / ${box.width};
+    return { x0: x0 / k, y0: y0 / k, x1: x1 / k, y1: y1 / k, sum, x: sx / sum / k, y: sy / sum / k };
+  })()`);
+}
+type Ink = { x0: number; y0: number; x1: number; y1: number; sum: number; x: number; y: number };
+
+/** What is held of the switch between the picture and the page: `edit="ask"`, its mark, and the frames at the moment each takes the other's place. */
+async function switched(page: Page): Promise<void> {
+  const el = 'document.getElementById("asked")';
+  // (two device pixels to one, so that half a pixel is told)
+  const metrics = (deviceScaleFactor: number) => page.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor, mobile: false });
+  await metrics(2);
+  await page.evaluate(`(async () => {
+    document.getElementById("more").replaceChildren();
+    scrollTo(0, 0);
+    document.activeElement.blur();
+    const el = Object.assign(document.createElement("${NAME}"), { id: "asked" });
+    el.setAttribute("smiles", "OCC(N)C(=O)O");
+    el.setAttribute("edit", "ask");
+    window.turns = [];
+    el.addEventListener("editchange", (e) => window.turns.push(e.detail.edit));
+    document.getElementById("more").append(el);
+    await el.ready;
+    // the frame at the switch: the page as strong as it will be, at once as it is shown
+    const root = el.shadowRoot;
+    const over = new CSSStyleSheet();
+    over.replaceSync(".page { transition: none !important } .switch { visibility: hidden }");
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, over];
+  })()`);
+  const frames = (n: number) => page.evaluate(`new Promise((go) => { let n = ${n}; const on = () => (n-- ? requestAnimationFrame(on) : go()); on(); })`);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
+  await new Promise((go) => setTimeout(go, 400));
+  const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(${el}.getBoundingClientRect())`);
+  const picture = await inkIn(page, box);
+  held("an element that asks shows its picture, and one mark for editing, a button a screen reader names", await page.evaluate<boolean>(`(() => { const b = ${el}.shadowRoot.querySelector("button"); return !b.hidden && b.ariaLabel === "Edit the structure" && !${el}.shadowRoot.querySelector(".page.shown"); })()`));
+  // (by the keys: the mark given the focus, and Enter)
+  const press = async (key: string, code: number) => {
+    await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: code, ...(key === "Enter" ? { text: "\r" } : {}) });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: code });
+  };
+  await page.evaluate(`(() => {
+    const [root, page] = [${el}.shadowRoot, ${el}.shadowRoot.querySelector(".page")];
+    root.adoptedStyleSheets.at(-1).replaceSync(".page { transition: none !important } .switch { opacity: 0 }");
+    window.atSwitch = null;
+    // (the moment it is shown: the frame then on the canvas, read before anything is drawn after it)
+    new MutationObserver(() => {
+      if (!page.classList.contains("shown") || window.atSwitch) return;
+      const from = [...page.querySelectorAll("canvas")].find((c) => c.width > 1 && c.getContext("webgl2"));
+      const to = Object.assign(document.createElement("canvas"), { width: from.width, height: from.height });
+      const c = to.getContext("2d");
+      c.drawImage(from, 0, 0);
+      let sum = 0;
+      const { data } = c.getImageData(0, 0, to.width, to.height);
+      for (let i = 0; i < data.length; i += 4) { const dark = 255 - (data[i] + data[i + 1] + data[i + 2]) / 3; if (data[i + 3] > 0 && dark >= 6) sum += dark; }
+      window.atSwitch = { sum };
+    }).observe(page, { attributes: true, attributeFilter: ["class"] });
+    root.querySelector("button").focus();
+  })()`);
+  await press("Enter", 13);
+  await until("the page at the switch", () => page.evaluate<boolean>("!!window.atSwitch"));
+  await frames(3);
+  const shown = await inkIn(page, box);
+  const now = await page.evaluate<{ width: number; height: number }>(`(({ width, height }) => ({ width, height }))(${el}.getBoundingClientRect())`);
+  const off = (a: Ink, b: Ink) => Math.max(Math.abs(a.x0 - b.x0), Math.abs(a.y0 - b.y0), Math.abs(a.x1 - b.x1), Math.abs(a.y1 - b.y1));
+  const said = (a: Ink) => `${[a.x0, a.y0, a.x1, a.y1].join(" ")}, middle ${a.x.toFixed(2)} ${a.y.toFixed(2)}, ink ${a.sum.toFixed(0)}`;
+  held(`the page has the drawing where the picture had it (picture ${said(picture)}; page ${said(shown)})`, off(picture, shown) <= 1 && Math.hypot(picture.x - shown.x, picture.y - shown.y) < 0.5);
+  const { sum } = await page.evaluate<{ sum: number }>("window.atSwitch");
+  held(`the frame at the switch has all its letters: ${((100 * sum) / shown.sum).toFixed(1)} % of the ink there after it`, sum > 0.98 * shown.sum && sum < 1.02 * shown.sum);
+  held("the element is as large as it was", Math.abs(now.width - box.width) < 0.1 && Math.abs(now.height - box.height) < 0.1);
+  held("the page has the keys, and the mark says what a press of it does now", await page.evaluate<boolean>(`${el}.shadowRoot.activeElement?.className.includes("page") && ${el}.shadowRoot.querySelector("button").ariaLabel === "Done editing"`));
+  await page.evaluate(`${el}.shadowRoot.querySelector("button").focus()`);
+  await press("Enter", 13);
+  await until("the picture again", () => page.evaluate<boolean>(`!${el}.shadowRoot.querySelector(".page.shown")`));
+  await frames(3);
+  const back = await inkIn(page, box);
+  held(`the picture given back lies where the page had it (${said(back)})`, off(back, shown) <= 1 && Math.hypot(back.x - shown.x, back.y - shown.y) < 0.5);
+  const told = await page.evaluate<string>("window.turns.join()");
+  held(`each press is told (${told})`, told === "on,off");
+  await metrics(1);
+}
+
+/** What is held of two elements side by side: the one left shows a picture of what it holds now, the one gone to its page, and neither loses anything. */
+async function besideEachOther(page: Page): Promise<void> {
+  await page.evaluate(`(async () => {
+    const more = document.getElementById("more");
+    more.replaceChildren();
+    for (const [id, smiles] of [["one", "CCO"], ["two", "CCN"]]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id });
+      el.setAttribute("smiles", smiles);
+      el.setAttribute("edit", "on");
+      more.append(el);
+      await el.ready;
+    }
+  })()`);
+  const of = (id: string, code: string) => page.evaluate<boolean>(`((el, page, lines) => ${code})(document.getElementById("${id}"), document.getElementById("${id}").shadowRoot.querySelector(".page.shown"), document.getElementById("${id}").shadowRoot.querySelectorAll(".frame > svg:not(.leaving) line").length)`);
+  const goTo = async (id: string) => {
+    const b = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.getElementById("${id}").getBoundingClientRect())`);
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: b.x + b.width / 2, y: b.y + b.height - 6, button: "none" });
+    await until(`the page of "${id}"`, () => of(id, "!!page && !!el.smiles"));
+  };
+  await goTo("one");
+  await page.evaluate(`document.getElementById("one").clear()`);
+  await goTo("two");
+  await until("the picture of the one left", () => of("one", "!page && lines === 0"));
+  held("of two elements the one gone to has its page, and the one left a picture of what it holds now: nothing", await of("two", "!!page && el.smiles === 'CCN'"));
+  await page.evaluate(`document.getElementById("one").undo()`);
+  await until("the picture anew", () => of("one", "!page && lines === 2"));
+  held("changed by the site while it is left, its picture follows", await of("one", "el.smiles === 'CCO'"));
+  await goTo("one");
+  await until("the picture of the other", () => of("two", "!page && lines === 2"));
+  await page.evaluate(`document.getElementById("one").redo()`);
+  held("gone back to, it has its steps still, and the other its structure", (await of("one", "!!page && !el.smiles")) && (await of("two", "el.smiles === 'CCN'")));
+}
+
 /** A page with one SMILES in it, which takes the element from the site `files`. */
 const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
@@ -271,7 +402,7 @@ async function laidOutAnyway(page: Page, out: string, own: string, errors: strin
     const before = errors.length;
     await page.send("Page.navigate", { url: await at(folder, [], says ? { "content-security-policy": says } : {}) });
     await until(`the element on the page "${name}"`, () => page.evaluate<boolean>(`location.pathname === "/" && !!customElements.get("${NAME}") && !!document.getElementById("smiles").shadowRoot`));
-    const is = await page.evaluate<{ svg: string | null; said: string }>(`(async (el) => ({ svg: await el.get("svg"), said: el.shadowRoot.querySelector(".tip").textContent }))(document.getElementById("smiles"))`);
+    const is = await page.evaluate<{ svg: string | null; said: string }>(`(async (el) => ({ svg: await el.get("svg"), said: el.shadowRoot.querySelector(".mark > .tip").textContent }))(document.getElementById("smiles"))`);
     // (a browser says in its console what a policy refused and what was not there: that is what is tried here, and no error of the element's)
     errors.push(...errors.splice(before).filter((e) => !/Content Security Policy|status of 404/.test(e)));
     return { ...is, worker: asked.some((a) => a.includes("/layoutWorker-")), once: twice(asked).length === 0, scripts: asked.filter((a) => a.endsWith(".js")).map((a) => a.replace("/meno/", "")).sort() };
@@ -325,6 +456,8 @@ async function main(): Promise<number> {
         await errorsHeard(page, errors);
         const own = await checked(page, at.url, asked);
         await edited(page, asked);
+        await switched(page);
+        await besideEachOther(page);
         await laidOutAnyway(page, out, own, errors, built);
       },
       browserOptions(),

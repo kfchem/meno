@@ -12,7 +12,7 @@ const LAYS_OUT = (module: string) => /^lib\/(layout\/(engine|assemble|ringSystem
 it("the element by itself holds no chemistry and no drawing: every module it loads, by name", () => {
   const { modules, lost } = reached("web/structure/meno-structure.ts", () => false, true);
   expect(lost).toEqual([]);
-  expect(modules.sort()).toEqual(["ui/theme/colors.ts", "ui/theme/motion.ts", "web/structure/element.ts", "web/structure/faces.ts", "web/structure/meno-structure.ts"]);
+  expect(modules.sort()).toEqual(["ui/theme/colors.ts", "ui/theme/motion.ts", "ui/theme/switchIcons.ts", "web/structure/element.ts", "web/structure/faces.ts", "web/structure/meno-structure.ts"]);
 });
 
 /** What reads a file of a structure, and the numbering only a layout asks for. */

@@ -30,18 +30,23 @@ import { connectStoreToDocument, storeOf } from "../../ui/features/Workspace/sto
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { extentIn } from "../../ui/features/Workspace/style3dOf";
 import Workspace from "../../ui/features/Workspace/Workspace";
+import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
+import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
+import { DURATION, EASE } from "../../ui/theme/motion";
 import { pictureOf } from "./picture";
 
 /** A drawing being edited: what it holds now, what the element's methods do to it, and its page shown or put by. */
 export type Editor = {
   text(kind: DrawnTextKind): string;
-  picture(zoom: number): ReturnType<typeof pictureOf>;
+  picture(zoom: number): ReturnType<typeof pictureOf> | null;
   /** One step back (-1) or forward (1). */
   step(n: 1 | -1): void;
   clear(): void;
   cleanUp(): Promise<void>;
-  /** Its page drawn, or, with its document, undo and selection kept, at rest. */
-  draw(on: boolean): void;
+  /** Its page brought in front, every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
+  show(frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
+  /** Its page put at rest, its document, undo and selection kept: still seen as it was, till the picture given - null where there is nothing on it - is laid over it. */
+  rest(zoom: number): { picture: ReturnType<typeof pictureOf> | null; over(picture: Element | null): void };
   gone(): void;
 };
 
@@ -72,6 +77,16 @@ function looks(): CSSStyleSheet[] {
   return sheets;
 }
 
+/** `frame`, the picture's room in `el`, kept as large as it is where nothing but the picture gives `el` its size: a site's page does not move because a structure was changed. */
+function keepSize(el: HTMLElement, frame: HTMLElement): void {
+  const { width, height } = el.getBoundingClientRect();
+  frame.style.display = "none";
+  const bare = el.getBoundingClientRect();
+  frame.style.display = "";
+  if (bare.width < width) frame.style.width = `${width}px`;
+  if (bare.height < height) frame.style.height = `${height}px`;
+}
+
 /** `drawn` opened in `place`, an element in a root of its own, in the style named; `changed` is told of each step made, taken back or done again, with how many structures there are. */
 export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: string, changed: (structures: number) => void): Promise<Editor> {
   await ready();
@@ -84,12 +99,15 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
   const unconnect = connectStoreToDocument(store, doc);
   if (drawn) store.getState().pasteModel(drawn, "add structure");
   store.getState().clearSel();
+  // (there whole from its first frame, as the picture is: it does not come into view)
+  store.setState({ appeared: {} });
   doc.reset(doc.getState());
   unconnect();
 
   const inner = place.appendChild(document.createElement("div"));
   inner.style.cssText = "position:absolute;inset:0";
-  const page = new Page(place.appendChild(layerIn(root)));
+  const layer = place.appendChild(layerIn(root));
+  const page = new Page(layer);
   const host = elementHost(place, inner);
   giveHost(store, host);
   const onKey = (e: KeyboardEvent) => stepByKey(e, doc);
@@ -114,28 +132,64 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
   const unheard = doc.subscribe(later);
 
   const react = createRoot(inner);
+  const style2d = () => styleOf(doc.getState().style);
+  const picture = (zoom: number) => {
+    const made = pictureOf(now(), style2d(), zoom);
+    return partPictured(made.svg) && made;
+  };
+  let whole = () => {};
+  const wholeDrawn = () => whole();
+  const draw = (on: boolean) =>
+    react.render(
+      <PageContext.Provider value={page}>
+        <HostGiven value={host}>
+          <Workspace tabId="structure" document={doc} active={on} parts="drawing" wholeDrawn={wholeDrawn} />
+        </HostGiven>
+      </PageContext.Provider>,
+    );
   return {
     text: (kind) => drawnText(now(), kind),
-    picture: (zoom) => pictureOf(now(), styleOf(doc.getState().style), zoom, "paper"),
+    picture,
     step: (n) => void takeSteps(doc, n),
     clear() {
       store.getState().selectAll();
       store.getState().deleteSelection();
     },
     cleanUp: () => cleanUp(store),
-    draw: (on) =>
-      react.render(
-        <PageContext.Provider value={page}>
-          <HostGiven value={host}>
-            <Workspace tabId="structure" document={doc} active={on} parts="drawing" />
-          </HostGiven>
-        </PageContext.Provider>,
-      ),
+    show(frame, shown, zoom) {
+      keepSize(root.host as HTMLElement, frame);
+      const made = picture(1);
+      const part = made && partPictured(made.svg);
+      seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
+      return new Promise((go) => {
+        whole = go;
+        draw(true);
+      });
+    },
+    rest(zoom) {
+      whole = () => {};
+      const made = picture(zoom);
+      const from = seenFrom(store);
+      draw(false);
+      return {
+        picture: made,
+        over(shown) {
+          const part = made && partPictured(made.svg);
+          if (!shown || !part || !from) return;
+          const box = shown.getBoundingClientRect();
+          const way = laidOver(part, box, liesAt(part, from, place.getBoundingClientRect()));
+          if (!way || !box.width) return;
+          // (over the page till that has faded, then to its own place)
+          const there = { transform: way, transformOrigin: "0 0", easing: `cubic-bezier(${EASE.join()})` };
+          shown.animate([there, { ...there, offset: 0.5 }, { transform: "none", transformOrigin: "0 0" }], 2 * DURATION.move * 1000);
+        },
+      };
+    },
     gone() {
       unheard();
       host.removeEventListener("keydown", onKey, true);
       react.unmount();
-      place.replaceChildren();
+      for (const own of [inner, layer]) own.remove();
     },
   };
 }

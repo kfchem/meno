@@ -409,6 +409,7 @@ import { addStep } from "./utils/stepPutIn";
 import type { CaptionOf } from "./store/types";
 import { SHOWN_MARGIN, shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
+import { Coming, WholeFrame } from "./components/wholeFrame";
 import { useHost } from "../../../lib/page/host";
 
 function WorkspaceContent({
@@ -427,7 +428,10 @@ function WorkspaceContent({
   openSaveAbbreviation,
   openSaveTemplate,
   fadeIn,
+  wholeDrawn,
 }: {
+  /** Told once each time it comes in front, its first whole frame drawn (components/wholeFrame). */
+  wholeDrawn?: () => void;
   active: boolean;
   tabId: string;
   initialPayload?: string;
@@ -4260,9 +4264,10 @@ function WorkspaceContent({
           <ChainGuide2D />
           {/* A label's font is read before it is drawn: the rest of the
               drawing does not wait for it, nor go if it cannot be read. */}
-          <Suspense fallback={null}>
+          <Suspense fallback={<Coming />}>
             <Labels2D />
           </Suspense>
+          {wholeDrawn && <WholeFrame active={active} drawn={wholeDrawn} />}
           {/* the shaders a drawing is drawn with, made ready as the page starts: the first one drawn never waits a frame on them */}
           <WarmShaders2D />
           {/* the marks on it: valence problems, R/S and E/Z, what is drawn only by luck */}
@@ -4300,7 +4305,7 @@ function WorkspaceContent({
           <Cycles2D />
           <Pluses2D />
           {/* Words on the page: a reaction's reagents and conditions, or anything else */}
-          <Suspense fallback={null}>
+          <Suspense fallback={<Coming />}>
             <Captions2D />
           </Suspense>
           {/* All of these on their way to where an undo or an edit put them, with the structures */}
@@ -4488,6 +4493,7 @@ export default function Workspace({
   document,
   nameTab,
   parts = "all",
+  wholeDrawn,
 }: {
   tabId: string;
   initialPayload?: string;
@@ -4506,6 +4512,8 @@ export default function Workspace({
   nameTab?: (label: string) => void;
   /** What of the app's page it has: all of it, or the drawing alone, as in a page that is not Meno's (./pageParts). */
   parts?: PageParts;
+  /** Told once each time it comes in front (`active`), after the first frame drawn whole, its letters too: what stood in its place may go. Always the same function. */
+  wholeDrawn?: () => void;
 }) {
   const ownTab = document != null && parts === "all";
   // The document's drawing style - or one reaction arrow's own - opens in a
@@ -4547,6 +4555,7 @@ export default function Workspace({
                   openSaveAbbreviation={(ids, smiles, notKept) => setPanel({ abbreviation: { ids, smiles, notKept } })}
                   openSaveTemplate={(of, more) => setPanel({ template: { of, more } })}
                   fadeIn={reloaded}
+                  wholeDrawn={wholeDrawn}
                 />
               )}
             </CanvasBoundary>
