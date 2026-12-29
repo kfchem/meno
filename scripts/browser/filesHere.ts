@@ -46,6 +46,10 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   })()`);
 
   // ---- by its address
+  // (once before: its parts are here then, and its page comes at once; and on a slowed machine: so a first frame drawn at another width is seen)
+  await put({ before: { src: "/files/whole.meno" } });
+  await until("the first page", () => has("before", `!!root.querySelector(".page.shown")`));
+  await page.send("Emulation.setCPUThrottlingRate", { rate: 6 });
   // (where the column of its text stands in each frame its page is seen in)
   await page.evaluate(`(() => {
     const places = (window.columnSeen = new Set());
@@ -61,6 +65,7 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   await put({ looked: { src: "/files/whole.meno" }, unnamed: { src: "/files/whole" } });
   for (const id of ["looked", "unnamed"]) await until(`"${id}" to be shown`, () => has(id, `!!root.querySelector(".page.shown")`));
   held(`a workspace's file given by its address stands on its page, whatever the address is called (${await said("looked")}; ${await said("unnamed")})`, await page.evaluate<boolean>(`[...document.querySelectorAll("#more > ${NAME}")].every((el) => !el.empty && el.shadowRoot.querySelector(".mark").hidden)`));
+  await page.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await enter("looked");
   const at = await corner("looked");
   // (over the page, beside the column its text is open in)
