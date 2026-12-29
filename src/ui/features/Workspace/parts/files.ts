@@ -32,6 +32,11 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     page: ["ops", "saved", "scope", "selected", "sentence", "trial", "types", "waits"].map((name) => `${W}conversation/${name}.ts`),
     window: ["App.tsx", "ui/features/SettingsPanel/", "ui/views/leaving.ts"],
   },
+  looks: {
+    own: [`${W}parts/looks.ts`, ...["ArrowStylePanel", "DocumentStylePanel", "Styles3DPart", "components/Shown3D"].map((name) => `${W}${name}.tsx`), "ui/features/StyleEditor/"],
+    page: [],
+    window: ["App.tsx", "ui/features/SettingsPanel/"],
+  },
   pictureReading: {
     own: [`${W}parts/pictureReading.ts`, "lib/figure/", ...["figures", "pageStructures", "pictureOff", "pictureWorker", "readFigure", "structuresRead", "structuresWorker", "tracedPicture"].map((name) => `${W}utils/${name}.ts`)],
     page: ["lib/figure/letters.ts"],

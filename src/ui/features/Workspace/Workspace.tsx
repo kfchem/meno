@@ -68,8 +68,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { usePage } from "../../page";
 import { DURATION, EASE_SLIDE, LEAVE, RISE } from "../../theme/motion";
 import { pageEvents } from "./utils/pageEvents";
-import DocumentStylePanel from "./DocumentStylePanel";
-import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { useSaveKey } from "./saveKey";
 import { lookedAt } from "./store/lookedAt";
@@ -203,7 +201,7 @@ import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
-import { saidOn } from "./parts/asked";
+import { doWith, saidOn } from "./parts/asked";
 import { useAhead, usePart } from "./parts/usePart";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
@@ -421,7 +419,7 @@ function WorkspaceContent({
   ownTab,
   files,
   styleOpen,
-  toggleStyle,
+  openStyle,
   openArrowStyle,
   openSaveAbbreviation,
   openSaveTemplate,
@@ -448,7 +446,7 @@ function WorkspaceContent({
   files: FileActions;
   /** Whether the drawing-style panel is open beside the canvas. */
   styleOpen: boolean;
-  toggleStyle: () => void;
+  openStyle: () => void;
   /** A reaction arrow's own style, in the panel beside the canvas. */
   openArrowStyle: (id: number) => void;
   /** The selected group saved as an abbreviation, in the panel beside the canvas. */
@@ -1199,6 +1197,8 @@ function WorkspaceContent({
   // (its menu offers Read as structure)
   const edited = usePageUse() === "edited";
   useAhead("pictureReading", menu?.kind === "picture" && edited);
+  // (an arrow's menu, and the page's own, offer the styles' panel)
+  useAhead("looks", (menu?.kind === "arrow" || (!!menu && menu.kind == null && menu.selection !== "here")) && edited);
   // (a part asked for by a gesture and not to be had: said by the page's mark)
   useEffect(() => saidOn(store, setChemError), [store]);
   // (the drawing, for what is said of it round the canvas - a menu's rows, a question's structure. The frames of a gesture are the canvas's
@@ -2455,7 +2455,7 @@ function WorkspaceContent({
         ]
       : []),
     ...(pdfsHeld ? [{ name: "Find in PDF…", part: "pdfs" as const, keys: shortcutLabel("F"), run: openFind }] : []),
-    { name: "Styles…", part: "drawing", keys: "", run: () => !styleOpen && toggleStyle(), divider: true },
+    { name: "Styles…", part: "drawing", keys: "", run: () => doWith("looks", store, openStyle), divider: true },
     // a workflow's steps on the page: every one that has not run or has changed, run - or all stopped
     ...(steps.length
       ? [
@@ -3075,7 +3075,7 @@ function WorkspaceContent({
           lineUp={menuLineUp}
           onFrontBack={menuFrontBack}
           onArrowStyle={() => {
-            if (menu.kind === "arrow" && menu.id != null) openArrowStyle(menu.id);
+            if (menu.kind === "arrow" && menu.id != null) doWith("looks", store, () => openArrowStyle(menu.id!));
           }}
           onSaveAbbreviation={() => {
             const { model: m, sel } = store.getState();
@@ -4553,6 +4553,8 @@ export default function Workspace({
     "style" | { arrow: number } | { abbreviation: { ids: number[]; smiles: string; notKept?: string } } | { template: { of: TemplateOf; more: boolean } } | null
   >(null);
   const styleOpen = panel === "style";
+  // (the styles' panel, there before it is opened: parts/looks)
+  const looks = usePart("looks");
   // (a talk begun shuts the panel: the talk has the whole of the window, not what is left beside it)
   const talking = usePresentingWindow((s) => s.on);
   useEffect(() => {
@@ -4581,7 +4583,7 @@ export default function Workspace({
                   ownTab={ownTab}
                   files={files}
                   styleOpen={styleOpen}
-                  toggleStyle={() => setPanel((p) => (p === "style" ? null : "style"))}
+                  openStyle={() => setPanel("style")}
                   openArrowStyle={(id) => setPanel({ arrow: id })}
                   openSaveAbbreviation={(ids, smiles, notKept) => setPanel({ abbreviation: { ids, smiles, notKept } })}
                   openSaveTemplate={(of, more) => setPanel({ template: { of, more } })}
@@ -4612,9 +4614,9 @@ export default function Workspace({
               className="shrink-0 h-full overflow-hidden"
             >
               {panel === "style" ? (
-                <DocumentStylePanel onClose={() => setPanel(null)} />
+                looks && <looks.Document onClose={() => setPanel(null)} />
               ) : "arrow" in panel ? (
-                <ArrowStylePanel arrowId={panel.arrow} onClose={() => setPanel(null)} />
+                looks && <looks.Arrow arrowId={panel.arrow} onClose={() => setPanel(null)} />
               ) : "template" in panel ? (
                 <SaveTemplatePanel key={panel.template.of.atoms.join(",")} of={panel.template.of} more={panel.template.more} onClose={() => setPanel(null)} />
               ) : (

@@ -600,6 +600,9 @@ import: `part(name)`, the door or null and never a promise; `usePart(name)`, the
 kept and done in its order as it comes. Those with a door:
 
 - `conversations`, never fetched in a browser, whose page has none;
+- `looks`, the styles' panels beside the page: the workspace's own styles and a reaction arrow's, with the style editor they show (which
+  Settings in the app's window shows too). What a document carries of its styles, and what draws in them, is the page's. In a browser it is
+  asked for as the page's menu, or an arrow's, opens; a panel is opened once it is there, so that it slides open whole;
 - `pictureReading`, what reads structures out of pictures and figures (`lib/figure`, `utils/readFigure`, `pageStructures` ...). It is no part
   by name in `pageParts.ts`: a document never needs it, *Read as structure* does. In a browser it is asked for as a picture's menu opens.
   The tracing is done in its workers, there as in the app, and no plugin is needed for Meno's own reading. What the page asks of a figure
@@ -623,7 +626,8 @@ How they are kept:
   anyway). `useAhead` asks for a part before the gesture, once, where what is drawn offers something that needs it.
 - **One that does not come** is let go: what was kept for it is never done, and the page says so by its notice mark, one mark for a part
   however many gestures waited; the next need asks for it anew. `npm run browser-element` refuses the part of a picture's reading once and
-  holds all of this (`scripts/browser/pictureRead.ts`).
+  holds all of this (`scripts/browser/pictureRead.ts`), and holds the styles' panel back to see it slide open whole once it comes
+  (`stylesOpened.ts`).
 - **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.

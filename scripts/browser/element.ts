@@ -21,6 +21,7 @@ import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { asItIsLeft, ETHANE } from "./asItIsLeft";
 import { partsFetched } from "./partsFetched";
 import { IN_THE_PICTURE, picturePage, pictureRead } from "./pictureRead";
+import { stylesOpened, stylesPage } from "./stylesOpened";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
@@ -1267,6 +1268,8 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "form/index.html"), FORM_PAGE);
     mkdirSync(join(out, "pictures"));
     writeFileSync(join(out, "pictures/index.html"), picturePage(NAME));
+    mkdirSync(join(out, "styles"));
+    writeFileSync(join(out, "styles/index.html"), stylesPage(NAME));
     const asked: string[] = [];
     const at = await served(out, asked, KEPT);
     server = at.server;
@@ -1280,14 +1283,16 @@ async function main(): Promise<number> {
         await lookedOver(page, asked);
         await inSpace(page);
         await asItIsLeft(page, held);
+        const looked = [...asked];
         await edited(page);
         await switched(page);
         await besideEachOther(page);
         await keysAndFingers(page);
         await copiedAndPasted(page);
         await inAForm(page, at.url, asked);
-        await partsFetched(page, asked, built, held);
+        await partsFetched(page, { looked, asked }, built, held);
         await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
+        await stylesOpened(page, `${at.url}styles/`, NAME, held);
         await laidOutAnyway(page, out, own, errors, built);
       },
       // (a page gone back to is opened again, not kept as it was: the browser then fills its form in)

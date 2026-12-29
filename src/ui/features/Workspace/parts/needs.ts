@@ -9,6 +9,8 @@ import { need, type PartName } from "./registry";
 /** Whether a document holds what a part draws. */
 const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } = {
   conversations: (doc) => !!doc.conversations?.length,
+  // (its styles, and all drawn in them, are the page's: the panels that change them are opened by a gesture)
+  looks: () => false,
   // (asked for by a gesture alone: what was read is a structure like any other)
   pictureReading: () => false,
 };

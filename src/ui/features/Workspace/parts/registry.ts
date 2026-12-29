@@ -8,11 +8,13 @@
  */
 import type { PagePart } from "../pageParts";
 import type { conversations } from "./conversations";
+import type { looks } from "./looks";
 import type { pictureReading } from "./pictureReading";
 
-/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `pictureReading`. */
+/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `looks`, `pictureReading`. */
 export type Doors = {
   conversations: typeof conversations;
+  looks: typeof looks;
   pictureReading: typeof pictureReading;
 };
 export type PartName = keyof Doors;
