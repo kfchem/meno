@@ -25,11 +25,9 @@ const PAGE = "site/manual/pages/en/web-pages.md";
 /** Those opened under the policy too. */
 const UNDER_POLICY = ["least/1", "given/1", "given/2", "edit/1", "look/1", "molecules/1"];
 
-type Example = { kind: string; text: string; section: string };
-
 /** The page's examples by their names, a section and a place in it, and its policy. */
 function examplesOf(source: string): { examples: Map<string, string>; policy: string } {
-  const { examples } = parsePage(source, PAGE, undefined, { script: "/meno/meno-workspace.js" }) as { examples: Example[] };
+  const { examples } = parsePage(source, PAGE, undefined, { script: "/meno/meno-workspace.js" });
   const named = new Map<string, string>();
   for (const { text, section, kind } of examples) {
     if (kind !== "html") continue;
@@ -98,7 +96,10 @@ async function main(): Promise<number> {
   } catch (e) {
     errors.push(e instanceof Error ? e.message : String(e));
   } finally {
-    for (const server of servers) server.closeAllConnections(), server.close();
+    for (const server of servers) {
+      server.closeAllConnections();
+      server.close();
+    }
     rmSync(out, { recursive: true, force: true });
   }
   if (errors.length) console.error([...new Set(errors)].slice(0, 20).join("\n"));
