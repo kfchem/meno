@@ -153,8 +153,12 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   };
   await page.evaluate("document.activeElement.blur()");
   await reach("looked");
+  // (the chip first, and the view taken back by it: it hangs as low as the molecule reaches, so once that is turned no one knows where)
+  const byChip = await pressed("looked", byMouse, 46);
+  held(`pressed on its frames' chip as the pointer comes onto it and dragged at once, the view moves, as by one on nothing, and nothing turns (moved ${byChip.moved.toFixed(1)} px)`, !byChip.turned && Math.abs(byChip.moved - 60) < 4);
+  await pressed("looked", (from) => byMouse({ x: from.x + 60, y: from.y }, -60), 46);
   const turned = await pressed("looked", byMouse);
-  held(`pressed as the pointer comes onto it and dragged at once, a molecule turns and the view stays (moved ${turned.moved.toFixed(1)} px)`, turned.turned && turned.moved < 4);
+  held(`the same on the molecule turns it, and the view stays (moved ${turned.moved.toFixed(1)} px)`, turned.turned && turned.moved < 4);
   const after = await ofMolecule("looked");
   await mouse("mouseMoved", await middle("looked", -40));
   await mouse("mouseMoved", await middle("looked", -60));
@@ -163,8 +167,6 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await rest(500);
   const free = await ofMolecule("looked");
   held(`let go, it follows the pointer no more, and nothing is lit (ink ${after.sum.toFixed(0)}, then ${free.sum.toFixed(0)}, coloured ${free.coloured})`, Math.abs(after.sum - free.sum) < 0.03 * after.sum && !free.coloured);
-  const byChip = await pressed("looked", byMouse, 46);
-  held(`the same on its frames' chip moves the view, as one on nothing does, and turns nothing (moved ${byChip.moved.toFixed(1)} px)`, !byChip.turned && Math.abs(byChip.moved - 60) < 4);
   await page.evaluate(`document.getElementById("looked").shadowRoot.activeElement?.blur()`);
   await reach("last");
   const tap = await middle("last", -70);
@@ -183,12 +185,15 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     window.requestAnimationFrame = (f) => (window.asked++, ask(f));
     for (const el of document.querySelectorAll("#more > *")) el.setAttribute("turning", "on");
   })()`);
-  /** Whether it is seen to turn, half a second on. */
+  /** Whether it is seen to turn within half a second, or within as long again: what is seen of a symmetric molecule can be as much at two turns of it. */
   const turns = async (id: string) => {
     const one = await ofMolecule(id);
-    await rest(500);
-    const two = await ofMolecule(id);
-    return Math.abs(one.sum - two.sum) > 0.001 * one.sum;
+    for (let looks = 0; looks < 2; looks++) {
+      await rest(500);
+      const two = await ofMolecule(id);
+      if (Math.abs(one.sum - two.sum) > 0.001 * one.sum || Math.abs(one.x0 - two.x0) > 1 || Math.abs(one.x1 - two.x1) > 1) return true;
+    }
+    return false;
   };
   await reach("last");
   held("with turning, one touched before stays as it is", !(await turns("last")));

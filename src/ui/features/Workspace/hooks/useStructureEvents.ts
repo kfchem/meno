@@ -1,6 +1,5 @@
 import { holdPdfBytes } from "../../../../lib/pdf/reader";
 import { onMake3dButton } from "../components/make3dButton";
-import { leftOutSaid } from "../utils/readNotes";
 import { pictureToAdd } from "../utils/pictures";
 import * as THREE from "three";
 import { pageAt } from "../utils/page";
@@ -13,7 +12,7 @@ import { schemeOf } from "../document";
 import { structureInDrop } from "../chem/fromClipboard";
 import { putPointed } from "../utils/arrivalView";
 import { putPdfs, putPictures, putSheets } from "../utils/putRows";
-import { isWorkspaceFile, readKept, readWorkspace } from "../utils/workspace";
+import { isWorkspaceFile } from "../utils/workspace";
 import { openWorkspacesFrom } from "../../../../lib/clipboard";
 import { askToOpenFiles } from "../../../layouts/commands";
 import type { Drawn } from "../store/types";
@@ -24,12 +23,12 @@ import { kindOf, MARK_REACH, MENO_KINDS, type Kind } from "../../../../lib/io/ki
 import { startOfFile } from "../../../../lib/io/text";
 import { NotRead } from "../../../../lib/calc/found";
 import { kindOfFile } from "../../../../lib/calc/probe";
-import { sayNoneTold } from "../../../views/openFile";
+import { sayNoneTold, workspaceIn } from "../../../views/openFile";
 import { anyKindById } from "../../../../lib/calc/catalog";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
 import { drawingOfFile } from "../utils/drawingFiles";
-import { openGiven, openStructure, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
+import { openGiven, openSaved, openStructure, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
 import { useHost } from "../../../../lib/page/host";
@@ -48,6 +47,8 @@ export function useStructureEvents(
   initialKind?: string,
   /** Where the file opened is, where Open said: a workspace's is where Save writes it back. */
   initialPath?: string,
+  /** Whether a workspace's file put on it takes the place of all there is, as on a page with no tabs; else it is opened as Open opens it. */
+  inPlace = false,
 ) {
   const host = useHost();
   const store = useEditorStore();
@@ -113,18 +114,11 @@ export function useStructureEvents(
       const kind = (initialKind ? anyKindById(initialKind) : undefined) ?? kindOf(initialFilename ?? "", initialPayload);
       // A workspace file, as it was saved
       if (kind?.id === MENO_KINDS.workspace.id) {
-        const saved = readWorkspace(initialPayload);
-        if (saved) {
-          // (its texts read from its file, held as it was opened - and its pictures: any that cannot be read, named)
-          const { ws, missing } = await readKept(saved);
-          store.getState().openWorkspace(ws, true);
-          // (and what its file held that could not be read, left out: said now, and on every save)
-          const said = [missing.length ? `${missing.join(", ")} could not be read from the workspace.` : null, leftOutSaid(ws.leftOut)].filter(Boolean);
-          if (said.length) reportImportError("initial payload", new Error(said.join(" ")));
-          // (opened from its own file, it is saved back to it; else Save asks where)
-          if (openedFile && initialPath && isWorkspaceFile(initialPath)) store.getState().markSavedAs(initialPath);
-          else if (openedFile && initialFilename) store.getState().markOpenedOver(initialPath ?? initialFilename);
-        } else reportImportError("initial payload", new Error("The workspace could not be read."));
+        const said = await openSaved(store, initialPayload, true);
+        if (said) reportImportError("initial payload", new Error(said));
+        // (opened from its own file, it is saved back to it; else Save asks where)
+        if (openedFile && initialPath && isWorkspaceFile(initialPath)) store.getState().markSavedAs(initialPath);
+        else if (openedFile && initialFilename) store.getState().markOpenedOver(initialPath ?? initialFilename);
         return;
       }
       // Meno's own record of a structure - one from a document (lib/ole) - taken as it is
@@ -442,6 +436,21 @@ export function useStructureEvents(
     return openSeveralAt(await Promise.all(files.map((f) => readOne(f, opened?.path, store))), at, again, opened?.asked ?? pointerRef.current, opened?.unpointed);
   };
 
+  /** Workspaces' files opened as Open opens them; on a page with no tabs (`inPlace`) the first in place of all there is, one step to undo. */
+  const openWorkspaces = async (files: File[]): Promise<void> => {
+    if (!inPlace) return askToOpenFiles(files);
+    const [file, ...others] = files;
+    try {
+      const said = await openSaved(store, workspaceIn(file.name, new Uint8Array(await file.arrayBuffer())) ?? "", false);
+      store.getState().markOpenedOver(file.name);
+      store.getState().requestFit();
+      const notOpened = others.length ? `One workspace is open here at a time: ${others.map((f) => f.name).join(", ")} was not opened.` : null;
+      if (said || notOpened) reportImportError("append", new Error([said, notOpened].filter(Boolean).join(" ")));
+    } catch (e) {
+      reportImportError("append", e);
+    }
+  };
+
   /** One file, as Open puts it: alone, it is said why it could not be read - and where a plugin added would read it, with those that would. */
   const openOneAt = async (read: FileRead, at: { x: number; y: number }, again?: () => void, free?: boolean, unpointed = false): Promise<boolean> => {
     // PDFs: held, and put on the page where they were dropped (docs/PDF.md)
@@ -468,8 +477,8 @@ export function useStructureEvents(
     }
     // a workspace file: opened as Open opens it - in a tab of its own - not pasted in part (the maintainer, 2026-10-12)
     if (read.kind === "workspace") {
-      askToOpenFiles([read.file]);
       setImportError(null);
+      await openWorkspaces([read.file]);
       return true;
     }
     // a text: held in the workspace, its sheet on the page where it was dropped - or clear of what lies there -, shown in its column
@@ -521,6 +530,7 @@ export function useStructureEvents(
       texts: (texts) => putTexts(texts, at, again && (() => void openFilesAt(texts.map((t) => t.file), at, undefined, { unpointed })), false, unpointed),
       failed: (failed) => (failed.length ? reportImportError("append", new Error(failed.join(" "))) : setImportError(null)),
       ask: (groups, otherwise) => askFrames(groups, otherwise, askedAt),
+      workspaces: openWorkspaces,
       unpointed,
     });
 

@@ -7,7 +7,9 @@
  * property a sheet registers (`@property`) from the document's own sheets
  * alone, so that in such a root the framework's own - a border's style, a
  * ring's and a shadow's layers - would be without the value each starts from,
- * and a bordered part without its border.
+ * and a bordered part without its border. And one thing would come in: a rem
+ * is as large as the letters of the page's own first element, a site's as it
+ * likes them, where Meno's window has the browser's 16 px.
  */
 
 /** What is read of a sheet's rule: a registered property's name and the value it starts from, none on any other rule. */
@@ -27,10 +29,16 @@ export function firstValues(rules: Iterable<Rule>): string {
   return values.length ? `@layer properties{:host,*,::before,::after,::backdrop{${values.join(";")}}}` : "";
 }
 
+/** What of a sheet's text is no size, passed over whole: what is said, quoted or fetched, and every name - a class's holds the size it gives, `max-w-\[18rem\]`. Else a size in rem. */
+const NAMES_OR_REM = /\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|url\([^"')]*\)|(?:--|-?[a-z_]|\\.)(?:[\w-]|\\.)*|(\d*\.?\d+)rem\b/gi;
+
+/** `css` with its sizes in rem written in the pixels they are in Meno's window, 16 to each: no site's page has a say in them. */
+export const sizedAsInWindow = (css: string): string => css.replace(NAMES_OR_REM, (all, rem?: string) => (rem === undefined ? all : `${+(Number(rem) * 16).toFixed(4)}px`));
+
 /** A sheet of Meno's look, made to be adopted by a root that is not the document's (`adoptedStyleSheets`), one for as many as there are; `css` is App.css as built. */
 export function sheetInRoot(css: string): CSSStyleSheet {
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(css);
+  sheet.replaceSync(sizedAsInWindow(css));
   const first = firstValues(sheet.cssRules as Iterable<Rule>);
   if (first) sheet.insertRule(first, sheet.cssRules.length);
   return sheet;

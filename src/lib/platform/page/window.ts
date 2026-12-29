@@ -5,12 +5,19 @@ const NONE: Presented = { made: false, top: 0, presenter: false };
 /** The channel each of a talk's two windows is told by. */
 const CHANNELS: Record<TalkSide, string> = { talk: "talk:asked", presenter: "talk:told" };
 
-/** The page's own full screen, or, where there is a second screen, a second window of it beside it: the presenter's view. */
-export function window(): WindowPart {
+/**
+ * The page's own full screen, or, where there is a second screen, a second window of it beside it: the presenter's view. Where Meno is one
+ * element of a site's page, `of` gives it: the full screen is that element's alone, and there is no second window, whose page would be the site's.
+ */
+export function window(of?: () => Element | null): WindowPart {
   let second: Window | null = null;
+  /** What was made full screen here, till it is no more. */
+  let full: Element | null = null;
+  // (asked of the element: one within a root of the site's own is not the document's `fullscreenElement`)
+  const isFull = (el: Element | null) => !!el?.matches(":fullscreen");
   const secondWindow = (): boolean => {
     const own = globalThis.window;
-    if (!(own.screen as Screen & { isExtended?: boolean }).isExtended) return false;
+    if (of || !(own.screen as Screen & { isExtended?: boolean }).isExtended) return false;
     second = own.open("/presenter.html", "meno-presenter", "popup,width=1280,height=760");
     return !!second;
   };
@@ -19,17 +26,32 @@ export function window(): WindowPart {
       if (typeof document === "undefined") return NONE;
       if (on) {
         if (secondWindow()) return { ...NONE, presenter: true };
-        if (document.fullscreenElement || !document.documentElement.requestFullscreen) return NONE;
-        await document.documentElement.requestFullscreen();
+        const what = of ? of() : document.documentElement;
+        // (a site's page may be full screen itself, and Meno's element then within it)
+        if (!what?.requestFullscreen || (of ? isFull(what) : document.fullscreenElement)) return NONE;
+        await what.requestFullscreen();
+        full = what;
         return { ...NONE, made: true };
       }
       second?.close();
       second = null;
-      if (document.fullscreenElement) await document.exitFullscreen();
+      const was = full;
+      full = null;
+      // (left already, or something else's: let be)
+      if (of ? isFull(was) : document.fullscreenElement) await document.exitFullscreen();
       return { ...NONE, made: true };
     },
-    // (not there where the browser has no such channels)
-    ...(typeof BroadcastChannel === "undefined" ? {} : { say, onSaid }),
+    onFullScreenLeft(heard) {
+      const onChange = () => {
+        if (!full || isFull(full)) return;
+        full = null;
+        heard();
+      };
+      document.addEventListener("fullscreenchange", onChange);
+      return () => document.removeEventListener("fullscreenchange", onChange);
+    },
+    // (not there where the browser has no such channels, nor where there is no second window)
+    ...(of || typeof BroadcastChannel === "undefined" ? {} : { say, onSaid }),
   };
 }
 

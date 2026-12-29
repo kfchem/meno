@@ -23,9 +23,10 @@ export type Room = { w: number; h: number; cover: number };
  * (none: nothing is); and `ours`, where it was sent. `under`, what was held
  * before a going of the room that leaves too little of it to keep that
  * whole - the column filling the workspace: held again once the room is as
- * it was then.
+ * it was then. `least`: how much smaller it may be made for that (`LEAST`,
+ * where not said).
  */
-export type RoomHeld = { from: View; at: Room; keep: Box | null; ours: View; under?: RoomHeld };
+export type RoomHeld = { from: View; at: Room; keep: Box | null; ours: View; under?: RoomHeld; least?: number };
 
 /** The room left round what is kept whole, in CSS pixels, as a menu's is (menuAt) - less where it stood nearer the edge. */
 const KEPT_PX = 16;
@@ -36,6 +37,9 @@ const KEPT_PX = 16;
  * of the canvas - what is drawn would be too small to work on.
  */
 const LEAST = 0.5;
+
+/** The same of what a canvas was made with, the view not moved since, where the column stands over it from the first: to a tenth. It is seen whole, however little is left of the canvas, before it is worked on. */
+export const LEAST_OPENED = 0.1;
 
 /** What is seen of the page in `room`. */
 function seenOf(view: View, room: Room): Box {
@@ -65,7 +69,7 @@ function brought(lo: number, hi: number, from: number, to: number): number {
  * was in the middle still there, and `keep` still whole. The same view, in
  * the same room; and without a jump, however the room goes.
  */
-export function viewInRoom(from: View, was: Room, now: Room, keep: Box | null): View {
+export function viewInRoom(from: View, was: Room, now: Room, keep: Box | null, least = LEAST): View {
   const plain = { zoom: from.zoom, y: from.y, x: from.x + (now.cover - was.cover) / 2 / from.zoom };
   const across = now.w - now.cover;
   if (!keep || (across >= was.w - was.cover && now.h >= was.h)) return plain;
@@ -74,7 +78,7 @@ export function viewInRoom(from: View, was: Room, now: Room, keep: Box | null): 
   const gap = (g: number) => Math.min(KEPT_PX, Math.max(0, g * from.zoom));
   const [left, right, under, over] = [gap(keep.x0 - s.x0), gap(s.x1 - keep.x1), gap(keep.y0 - s.y0), gap(s.y1 - keep.y1)];
   const fits = Math.min((across - left - right) / Math.max(1e-6, keep.x1 - keep.x0), (now.h - under - over) / Math.max(1e-6, keep.y1 - keep.y0));
-  const zoom = Math.min(from.zoom, Math.max(from.zoom * LEAST, fits));
+  const zoom = Math.min(from.zoom, Math.max(from.zoom * least, fits));
   // (smaller about the middle of the room, then moved along)
   const middle = plain.x - now.cover / 2 / plain.zoom;
   const at = { zoom, x: middle + now.cover / 2 / zoom, y: from.y };
@@ -87,14 +91,14 @@ export function viewInRoom(from: View, was: Room, now: Room, keep: Box | null): 
 }
 
 /** Whether `keep` is whole in the room `now` in the view it would be given there: not, where it would have to be made smaller than the page is. */
-export function keptWhole(from: View, was: Room, now: Room, keep: Box): boolean {
-  const s = seenOf(viewInRoom(from, was, now, keep), now);
+export function keptWhole(from: View, was: Room, now: Room, keep: Box, least = LEAST): boolean {
+  const s = seenOf(viewInRoom(from, was, now, keep, least), now);
   const by = 1e-6 * (s.x1 - s.x0);
   return keep.x0 >= s.x0 - by && keep.x1 <= s.x1 + by && keep.y0 >= s.y0 - by && keep.y1 <= s.y1 + by;
 }
 
 /** Whether two views are one to the eye: what is seen no further off than a small part of a pixel. */
-const same = (a: View, b: View) => Math.abs(a.zoom / b.zoom - 1) < 1e-6 && Math.hypot(a.x - b.x, a.y - b.y) * b.zoom < 1e-2;
+export const same = (a: View, b: View) => Math.abs(a.zoom / b.zoom - 1) < 1e-6 && Math.hypot(a.x - b.x, a.y - b.y) * b.zoom < 1e-2;
 
 const sameRoom = (a: Room, b: Room) => Math.abs(a.w - b.w) < 0.5 && Math.abs(a.h - b.h) < 0.5 && Math.abs(a.cover - b.cover) < 0.5;
 
@@ -107,19 +111,20 @@ export const stillThere = (held: RoomHeld, view: View): boolean => same(view, he
  * Still where the last change of the room sent it: counted on from where it
  * stood before that, so that it is given back. Else - moved since - from
  * where it is now. Kept whole: of `wanted`, each a list of things on the
- * page, the first of which all that is seen whole can be kept so.
+ * page, the first of which all that is seen whole can be kept so. `least`:
+ * how much smaller at the most, where it is held from now.
  */
-export function roomGoing(held: RoomHeld | null, view: View, was: Room, ahead: Room | null, wanted: readonly (() => readonly Box[])[]): RoomHeld {
-  let start: RoomHeld = held && stillThere(held, view) ? held : { from: view, at: was, keep: null, ours: view };
+export function roomGoing(held: RoomHeld | null, view: View, was: Room, ahead: Room | null, wanted: readonly (() => readonly Box[])[], least?: number): RoomHeld {
+  let start: RoomHeld = held && stillThere(held, view) ? held : { from: view, at: was, keep: null, ours: view, ...(least === undefined ? {} : { least }) };
   if (start.under && sameRoom(start.at, was)) start = start.under;
-  if (start.keep && ahead && !keptWhole(start.from, start.at, ahead, start.keep)) return { from: view, at: was, keep: null, ours: view, under: start };
+  if (start.keep && ahead && !keptWhole(start.from, start.at, ahead, start.keep, start.least)) return { from: view, at: was, keep: null, ours: view, under: start };
   for (const list of wanted) {
     const more = seenWhole(list(), view, was);
     if (!more) continue;
     const keep = start.keep ? joined(start.keep, more) : more;
     // (nothing newly kept moves the view of itself, and none is kept that could not be whole)
-    if (!same(viewInRoom(start.from, start.at, was, keep), view)) continue;
-    if (ahead && !keptWhole(start.from, start.at, ahead, keep)) continue;
+    if (!same(viewInRoom(start.from, start.at, was, keep, start.least), view)) continue;
+    if (ahead && !keptWhole(start.from, start.at, ahead, keep, start.least)) continue;
     return { ...start, keep };
   }
   return start;
@@ -127,7 +132,7 @@ export function roomGoing(held: RoomHeld | null, view: View, was: Room, ahead: R
 
 /** The view in the room `now`, held as `held`. */
 export function roomGone(held: RoomHeld, now: Room): RoomHeld {
-  return { ...held, ours: viewInRoom(held.from, held.at, now, held.keep) };
+  return { ...held, ours: viewInRoom(held.from, held.at, now, held.keep, held.least) };
 }
 
 /** `v` where a point is `k` times as many of the page's units: zoomed by 1 / k, so that a point is as large on the screen, what lies at `about` staying where it is on it. */
@@ -138,6 +143,6 @@ export function roomScaled(held: RoomHeld, k: number, about: { x: number; y: num
   const x = (v: number) => about.x + (v - about.x) * k;
   const y = (v: number) => about.y + (v - about.y) * k;
   const view = (v: View): View => zoomedAbout(v, k, about);
-  const { keep, under } = held;
-  return { ...(under ? { under: roomScaled(under, k, about) } : {}), from: view(held.from), at: held.at, ours: view(held.ours), keep: keep && { x0: x(keep.x0), x1: x(keep.x1), y0: y(keep.y0), y1: y(keep.y1) } };
+  const { keep, under, least } = held;
+  return { ...(under ? { under: roomScaled(under, k, about) } : {}), ...(least === undefined ? {} : { least }), from: view(held.from), at: held.at, ours: view(held.ours), keep: keep && { x0: x(keep.x0), x1: x(keep.x1), y0: y(keep.y0), y1: y(keep.y1) } };
 }

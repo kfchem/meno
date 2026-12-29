@@ -93,7 +93,8 @@ screen and the presenter's changed over (`swapScreens`), and whether it can be
 seen (`onSeen`); and what a talk's window and the presenter's view say to each
 other (`say`, `onSaid`: `ui/presenter/link.ts`). A page has its own full screen,
 or a second window where there is a second screen, a channel of the browser's
-between the two, and neither of the others.
+between the two, and neither of the others; and it tells of its full screen left by the
+browser's own way out (`onFullScreenLeft`), which comes to a page as no key.
 
 Structures in Office documents (`office`, asked by `lib/ole.ts`): the app's
 alone, and null in a page, which no document hands one.
@@ -259,7 +260,11 @@ property registered there (`@property`, by which the framework gives a border
 its style and a shadow its layers their first values) is not registered:
 `sheetInRoot` (`ui/theme/sheetInRoot.ts`) makes the sheet for such a root, with
 those first values said by a rule. And a typeface declared there is not loaded:
-the page is given the faces itself. `npm run browser-page` puts a few of Meno's
+the page is given the faces itself. One thing it would take from the page: a rem
+is the size of the letters of the site's own `html`. `sheetInRoot` writes the
+sheet's sizes in rem in pixels, 16 to each as in the app's window, and a size
+written on a part itself is in pixels everywhere, app and element alike
+(`sheetInRoot.test.ts`). `npm run browser-page` puts a few of Meno's
 parts in the app's page and in such a root in a page that is not Meno's, and
 holds every value the browser works out for them to be the same.
 
@@ -389,9 +394,10 @@ be kept for good.
 `tiers.test.ts` follows the imports of each part and holds what it may reach; none
 reaches the app's page, a store, React or 3D. `npm run web-sizes` builds them and
 fails where a part, or all that a page of one kind fetches (`scripts/web/parts.ts`
-`PAGES`), gzipped, is over its ceiling in `src/web/sizes.json`, or has
-none. `npm run browser-element` works the built element in a page that is not
-Meno's (`scripts/browser/README.md`).
+`PAGES`), gzipped, is over its ceiling in `src/web/sizes.json`, or has none; so too
+where a part built apart is in more files than its ceiling there. `npm run
+browser-element` works the built element in a page that is not Meno's
+(`scripts/browser/README.md`).
 
 A typeface declared inside an element's own root is not taken by browsers, so the
 faces are made by script and added to the document's set (`faces.ts`), once, under
@@ -479,8 +485,93 @@ set and typed. What needs saying of the file is said by the app's own notices.
 `parts` names the parts of the app's page the element has (*The parts of the page*),
 apart by spaces or commas: `parts="drawing molecules"`. Nothing written is every part a
 browser's page can have. `calculations`, `conversations` and `pdfs` need a program of
-the computer's, and `files` is not here yet: named, they are left out, and the console
-says so once.
+the computer's: named, they are left out, and the console says so once.
+
+### Files in any page
+
+With the part `files` - there too where nothing is written in `parts` - an element with `edit="on"`
+opens, saves and exports as the app does, by the browser's own means
+(`lib/platform/page/files.ts`). The keys are the app's, heard only by the element that has
+the keys (`Workspace/saveKey.ts` `keysOf`); its *Open*, *Save* and *Save as* have no button
+there, as those stand in the app's title bar, which is not the page's. For a button of the
+site's own - a phone has no keys - `open()` and `save()` do what the two keys do
+(`hearOpenKey`'s chooser, `askSave`), and each is a promise of whether it was done:
+
+```html
+<button onclick="document.querySelector('meno-workspace').open()">Open</button>
+```
+
+To be called from a person's press, as a browser asks for a file only then. Of an element
+only looked at, `save()` writes nothing, as the key there, and `open()` is refused in a
+sentence; so is it without the part `files`.
+
+- **A workspace's file** (`.meno`) given by `src`, or its JSON by `value`, stands on the
+  page whole: drawings, molecules, words, texts, tables, pictures, slides. It is told by
+  how it begins, so its address need not end in `.meno`. What of it could not be read is
+  said by the element's mark. No picture shows it, so it waits for its turn as a file of
+  molecules does.
+- **Opened** by Ctrl/Cmd+O from the browser's chooser, or by a drop on the element: put
+  down as the app puts them (`giveFiles`, `openFilesAt`). A workspace's file takes the
+  place of all there is, as one step, so undo brings back what was there: the page has no
+  tabs (`Workspace` `inPlace`). Of several, the first is opened and the others are named.
+- **A drop** is told by the node under it (`lib/page/heardAt.ts`), which outside the
+  element's root is hidden. Files dragged over an element whose page is not there yet
+  bring it, and are opened once it is there.
+- **Saved** where the browser asks where, which then takes the next save without asking;
+  downloaded where it does not ask. Save suggests the name of the file given or opened.
+  A shell that adds nothing to a file it writes says so (`takesWhole`): what the workspace
+  keeps - texts, pictures - is then put into the file by the page (`workflow/keptJobs.ts`
+  `piecesPutIn`), where the app's shell adds it as it writes. So Meno opened whole in a
+  browser saves them too.
+- **Exported** by the menu of what is selected, as in the app, the plugins' kinds aside.
+- **Looked at**, an element takes no file and saves none: its save and open keys and a
+  drop on it are the site's, and *Export* and *Save picture* stay where the menu has them.
+
+### The column in any page
+
+Texts, tables and pictures stand on an element's page as in the app, and texts and tables are
+read in the app's column (`TextColumn.tsx`), which lies over the page's right side within the
+element's box. A file saved with its column open is given with it open, and is seen whole in
+what the column leaves of the page, as small as that takes, down to a tenth; the column shut, it is
+as large as the whole of the element lets it (`utils/viewRoom.ts` `LEAST_OPENED`).
+
+- **Edited**, a text is typed in there with the app's keys, each a step to undo. The keys of a
+  text's field are its own: neither the page under it nor the site hears what is typed.
+- **Looked at**, a text is read, selected and copied, and nothing typed, pasted or taken away
+  changes it, on the screen either (`TextEditor/editor.ts` `asRead`). The column is shut and a
+  text's tab closed as in the app, and two clicks on its sheet on the page open it again.
+- **A narrow element.** The column is never wider than the canvas: in an element narrower than
+  the least it is dragged to in the app, it lies over all of the page, and its own button shuts it.
+- **The wheel and a finger over it are the site's** until the element has the keys, as they are
+  over the page (`editor.tsx` `keysOf`).
+- **A PDF** is read by no page in a browser yet: its sheet keeps its place on the page, blank
+  with its name, what is kept of it is saved as it was given, and the console says so, once for
+  all of them. Its own bytes are not in a file saved there, and the app says so as it saves.
+- **None of the site's look comes in.** What a site writes on what is round an element - a
+  colour, letters' size and spacing - would come down to what the app draws in HTML, as to
+  anything in a page; the element's page begins anew from the browser's first values (`OWN`).
+  Nor does the size of the site's own letters, which a rem follows (*The two style sheets*).
+
+### A talk in any page
+
+Slides on an element's page are gone through as in the app (docs/PRESENTING.md), looked at or
+edited: *Present* in the menu on empty space, *Present from here* on a slide, and the app's
+keys while the element has them. `presenting/Presenter.tsx` gives the talk, and nothing of it
+is written again; what is the page's is where it is given.
+
+- **The element's own full screen.** `lib/platform/page/window.ts` is given the element whose
+  page is in front (`editor.tsx` `inFront`) and makes that alone full screen, as the browser
+  does it, never the site's document. There it goes to the screen's edges, without the border
+  and corners its author gives it.
+- **No second window.** The presenter's view is a page of Meno's own, which a site has not:
+  with a second screen too the talk is given on one, the notes while S is held.
+- **Over with Escape, or as full screen is left.** A browser's Escape out of full screen
+  reaches no page as a key, so the window's part tells of it (`onFullScreenLeft`), and the
+  talk ends; so it does in Meno opened whole in a browser. The site's page is then as it was,
+  scrolled as far down, and the element has the keys it had.
+- **Where the browser gives no full screen** - a phone's, a frame that does not allow it - the
+  talk is given in the element's own box, at its size. It ends with Escape too, and once the
+  keys have gone from the element to elsewhere on the site's page, as by a tap there.
 
 ### A structure edited in any page
 
@@ -492,8 +583,8 @@ picture. Nothing the app does is written again for it. `Workspace` takes the
 parts of the app's page it has by one prop, `parts` (*The parts of the page*,
 below), from the element's attribute of that name. With `parts="drawing"` it is the
 drawing alone: no column, no slide, nothing made in 3D - so no menu offers a render, a
-slide, a step or a table there. Files saved, opened or dropped, and what is kept for
-another time, are not there with any.
+slide, a step or a table there, and no file is opened, dropped or saved. What is kept for
+another time is not there with any.
 
 - **There when it is reached into.** The pointer over the element, or the focus
   coming to it, mounts the page, which one import fetches (`tiers.test.ts`) - on
@@ -510,6 +601,10 @@ another time, are not there with any.
   where the page had been panned or zoomed. The element keeps its size throughout.
 - **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`,
   its workers with it, which have a ceiling of their own (`editorWorkers`).
+  Each worker is built whole, as in the app: a file it shared with the page would hold
+  all the page calls of it, so that the worker took in more than it runs, and started
+  later. A new worker gets a question in `scripts/browser/workers.ts`, by which
+  `browser-element` starts each and holds its answer.
   Built with the parts that show, the modules both run on would carry what only the
   editor calls of them, to every page that only shows a structure.
 - **One page drawn at a time.** The app's pages share one renderer (`pageRenderer.ts`),
@@ -523,7 +618,7 @@ another time, are not there with any.
   `editchange` as `edit` changes. With `edit` turned off the picture is written anew.
 - **Keys** are heard by the element's host while the focus is inside it: from a
   press or a tap on it, or Enter on the element reached by Tab. The undo keys are
-  the app's own (`lib/doc/undoKey.ts`), and the save key is the site's. An Escape
+  the app's own (`lib/doc/undoKey.ts`); the save and open keys are the site's without the part `files`. An Escape
   with nothing under way gives them back, the focus then on the element itself, from
   where Tab goes on; what is under way - a gesture, words typed, a menu, a
   selection - it ends first (`columnEscape.ts` `onceEscapeHeard`, which shuts the
@@ -558,8 +653,8 @@ another time, are not there with any.
   the rest is, and that something was left out is said where the app says what a paste
   could not read; of a copy with no drawing in it, that nothing reads as one. A list of
   SMILES and a text of coordinates, which the app shows first, are words there.
-- **Nothing is kept** in the browser's storage, and no file is asked for: the
-  platform it runs on is a browser page's without either.
+- **Nothing is kept** in the browser's storage: the platform it runs on is a browser
+  page's without it.
 
 ### The parts of the page
 
