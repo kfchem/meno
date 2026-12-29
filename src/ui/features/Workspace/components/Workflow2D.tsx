@@ -127,7 +127,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const stepTakes = (s: Pick<WorkflowStep, "x" | "y" | "kind">, port?: string): Pt => portTakes(s, Math.max(0, inputsOf(s.kind).findIndex((p) => p.id === port)));
 
 /** What a wire leaves and comes into - a set's frame, a step's card - and the page's other sets and cards, for it to go round (look `wireCurve`). */
-type Ends = { from?: Frame; to?: Frame; lead?: number; words?: WireEnds["words"]; names?: WireEnds["names"]; above?: WireEnds["above"]; around?: readonly Frame[]; aroundKey?: number };
+type Ends = { from?: Frame; to?: Frame; lead?: number; lane?: WireEnds["lane"]; within?: WireEnds["within"]; words?: WireEnds["words"]; names?: WireEnds["names"]; above?: WireEnds["above"]; around?: readonly Frame[]; aroundKey?: number };
 /** How far a wire's point may move at once, in screen pixels, and be drawn there straight away: further, it is eased there (`useEasedPoints`). */
 const WIRE_JUMP_PX = 4;
 
