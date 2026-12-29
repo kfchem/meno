@@ -20,7 +20,7 @@ import { HOW_KEPT } from "./programsKept";
  */
 const PLACES: readonly RegExp[] = [
   // (a path from the root or from home, a drive, a share, a folder up, one named by a variable)
-  /(^|[\s"'=:;,(<])(~\/|~?\/[\p{L}\p{N}_.-]{2,}(\/|\s|$)|\/([a-z]|[^\x00-\x7F])\/|[A-Za-z]:[\\/]|\\\\[\p{L}\p{N}_]|\.{1,2}[\\/])/u,
+  /(^|[\s"'=:;,(<])(~\/|~?\/[\p{L}\p{N}_.-]{2,}(\/|\s|$)|\/([a-z]|\P{ASCII})\/|[A-Za-z]:[\\/]|\\\\[\p{L}\p{N}_]|\.{1,2}[\\/])/u,
   /\$\{?\w{3,}\}?[\\/]|%[A-Za-z_]\w+%[\\/]/,
   // (a file in a folder, by its ending; a folder in a folder, closed)
   /[\p{L}\p{N}_-][\\/][\p{L}\p{N}_.-]*\.([a-z]{2,8}\d?|h5)(?![\p{L}\p{N}_.(-])/u,

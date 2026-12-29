@@ -14,6 +14,7 @@ import { readAnew } from "../chem/readSince";
 import { LANDING, THIS_PASS } from "./repeat";
 import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsMolecules, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
 import type { Property, ReadAnew } from "../../../../lib/entry";
+import type { OptionValues } from "../../../../lib/options";
 import type { HeldAnew } from "../utils/valuesReadAnew";
 import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "../../../../lib/table";
 import { levelOf } from "../../../../lib/calc/output";
