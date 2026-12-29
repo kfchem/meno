@@ -1871,7 +1871,9 @@ Both hold for the atoms and bonds of an abbreviation's group too.
 "R2N", with the group in `abbrev`: an N and an atom `R#` with `rgroups` [2].
 Meno draws the number raised, R²N, because that atom is behind the label.
 Given without it the label is an N with two R's, R₂N, another compound; so a
-reader that knows which R atoms a label holds gives them. The label's words
+reader that knows which R atoms a label holds gives them. One that knows only
+that the figure is raised says that in the letters, `^` before it: `el`
+"R^2N", with or without `abbrev`. It is drawn the same. The label's words
 name every numbered R atom behind it, each as often as it is there
 ((R1O)2CH: R¹ twice), or no number is raised.
 
@@ -1882,7 +1884,8 @@ since how far they run is known only in the typeface and size they are set
 in, which are the workspace's: Meno works the middle out as it puts them
 down (`lib/chem/captions` `wordsStart`). `start` is the same point however
 the lines are aligned: of words centred or to the right, the left end of
-the first line as it lies, not of the widest one. The lines after it lie
+the first line as it lies, not of the widest one - any spaces the line
+begins with before its first letter counted. The lines after it lie
 below. With both places the start is dropped and counted; with neither the
 caption is left out.
 

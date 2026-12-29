@@ -17,7 +17,7 @@ import { isotopeMass } from "../../../../lib/chem/isotopes";
 import { writesGroup } from "../../../../lib/chem/labelOnBonds";
 import { implicitHydrogens } from "../../../../lib/chem/perception/hydrogens";
 import { reagentOf } from "../../../../lib/chem/reagents";
-import { rNumbersIn } from "../../../../lib/chem/rNumbers";
+import { rAtomTyped } from "../../../../lib/chem/rNumbers";
 import type { AtomChem } from "../../../../lib/chem/molecule";
 import type { Reading } from "../../../../lib/chem/smartLabel";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
@@ -88,7 +88,7 @@ export function labelReading(label: string, anyMass = false): Reading {
   const named = abbreviationOf(label);
   if (read.kind === "element" && named && isElementSymbol(label)) return { whole: false };
   if (read.kind !== "text") return { whole: false, ...(read.kind === "element" ? { element: read.el } : {}) };
-  if (/^R\d+$/.test(label)) return { whole: false };
+  if (rAtomTyped(label)) return { whole: false };
   // (a symbol for a kind of group - PG, Nu, Hal - alone, or behind what
   // reads as part of a structure: OPG, NHPG, CH2Hal - its element said, so
   // that none after uranium is read from letters typed small: NHPG, not NhPG)
@@ -172,8 +172,8 @@ function elementRead(text: string, isElement: (s: string) => boolean, anyMass = 
  * is typed as nothing - its label is its bonds' meeting.
  */
 export function labelTextOf(a: { el: string; charge?: number; isotope?: number; rgroups?: number[] }): string {
-  // (an Rgroup as it is typed: R1)
-  if (a.el === "R#") return `R${a.rgroups?.[0] ?? ""}`;
+  // (an Rgroup as it is typed: R1, and R1,2 for one that is 1 or 2)
+  if (a.el === "R#") return `R${a.rgroups?.join(",") ?? ""}`;
   const q = a.charge ?? 0;
   // (one the element cannot have, given it otherwise, sign first: I-3, which reads back as that)
   const [n, sign] = [Math.abs(q) === 1 ? "" : String(Math.abs(q)), q > 0 ? "+" : "-"];
@@ -183,11 +183,12 @@ export function labelTextOf(a: { el: string; charge?: number; isotope?: number; 
 }
 
 /**
- * Whether `text`, written on atom `a`, is the label it has already with an R atom behind it whose number it names (lib/chem/rNumbers): R2N
- * over an N with the substituent R(2). Kept as it is, what is behind it too: read as letters alone it would be an N with two R's.
+ * Whether `text`, written on atom `a`, is the label it has already, of no reading of Meno's but with a group behind it, from a reader or a
+ * file: R2N over an N with the substituent R(2), a chemist's own word for a group. Kept as it is, what is behind it too: its letters alone
+ * would say less, or something else - R2N an N with two R's.
  */
 export const labelKeptOver = (a: Parameters<typeof labelTextOf>[0] & Pick<AtomChem, "abbrev">, text: string): boolean =>
-  text === labelTextOf(a) && rNumbersIn(a.el, a.abbrev) != null;
+  !!a.abbrev && text === labelTextOf(a) && !labelReading(text);
 
 /**
  * Where a letter typed begins a label (docs/EDITOR-2D.md, *Labels typed in place*): on the atom under the pointer when it is
