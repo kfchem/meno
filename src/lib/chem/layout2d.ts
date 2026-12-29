@@ -17,7 +17,7 @@ import {
 } from "./molecule";
 import { abbreviationOf, chargeCircled, circledRuns, italicUnits, labelRuns, labelUnits, namesRingFirst, raisedCharge, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
 import { chargeWritten, ionsBeside } from "./chargeWritten";
-import { chargedEnd, ionsFromBond, minusBeyond, readBetween, readsFromFirst } from "./labelOnBonds";
+import { chargedEnd, ionsFromBond, minusBeyond, pieceBetween, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -29,13 +29,14 @@ import { chargedBrackets } from "./formula";
 import { lentMore } from "./perception/hydrogens";
 import { plainPairs } from "./perception/plainPair";
 import { readUnits } from "./abbreviations";
+import { raisedRuns, rNumbersIn } from "./rNumbers";
 import { factsOf } from "./perception/facts";
 import { runsOf } from "./perception/stereo/runs";
 import { groupsAlike, identity, type IdentityInput } from "./identity";
 import { greatest, least, pushAll } from "./lists";
 import { bondingPairs, isQuadruple, ofTheStructure } from "./perception/graph";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
-import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, namesLaid, rowClearer, type LabelSide } from "../layout/names";
+import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, LABEL_SIDES, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
 import { outlinedRun } from "./svgOutlines";
 import { losesSpaces, svgPieces } from "./svgPieces";
@@ -82,8 +83,9 @@ export type Atom = AtomChem & {
   reads?: LabelSide;
   /**
    * The side its label runs to, where the chemist set it: to the left (HO, MeO, HOH2C) or the right (OH, OMe, CH2OH) - an
-   * element's H before or after its symbol, a name read outward to the left or set as typed - or, an element's H, on a line above
-   * or below its symbol. Over the bonds and over `reads`. Unset, they decide.
+   * element's H before or after its symbol, a name read outward to the left or set as typed - or, an element's H and the group of
+   * an atom written with what it carries between its bonds (NMOM, NBoc: `groupSides`), on a line above or below its symbol. Over the
+   * bonds and over `reads`. Unset, they decide.
    */
   labelSide?: LabelSide;
   /** The colour its label is drawn in - its charge with it - where it is given one (as CSS: "#d55e00"). */
@@ -2704,9 +2706,44 @@ export { LABEL_SIDE_CLEAR_DEG };
 const SIDE_WAYS: Record<LabelSide, Vec2> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, above: { x: 0, y: 1 }, below: { x: 0, y: -1 } };
 
 /**
+ * The atom a group's label is written from, where what it carries can stand on a line of its own over or under it - the N of NMOM and
+ * NBoc, the C of CHPh -, else null: on two bonds or more (`bonds`: each one's order, and the atom it leads to), the label no piece of a
+ * chain, whose other end has a bond too (OCH2O), and more to it than the symbol and a charge. The one rule of a group's two lines: set
+ * by the drawing where the row would lie on a bond (`buildTextLabels`), and by hand (`groupSides`).
+ */
+function overOrUnder(a: Atom, bonds: readonly { order: number; to: Atom }[]): string | null {
+  if (bonds.length < 2) return null;
+  const symbol = symbolFirst(a.el);
+  return symbol && chargeWritten(a.el)?.body !== symbol && !pieceBetween(a, bonds) ? symbol : null;
+}
+
+/**
+ * The sides the label of each atom of `only`, by index, takes where it is a group's, however its bonds lie: left and right for one of
+ * more than one letter (OMe, CO2Et, PPh3), and above and below too for an atom written with what it carries between its bonds (NMOM,
+ * NBoc, NMe: `overOrUnder`); none for a lone letter. An element's label is not in it.
+ */
+export function groupSides(atoms: readonly Atom[], bonds: readonly Bond[], only: readonly number[]): Map<number, LabelSide[]> {
+  const out = new Map<number, LabelSide[]>();
+  const on = new Map<number, { order: number; to: Atom }[]>();
+  for (const i of only) if (atoms[i] && (!ELEMENT_SYMBOLS.has(atoms[i].el) || atoms[i].abbrev)) on.set(i, []);
+  if (!on.size) return out;
+  for (const b of bonds) {
+    for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]] as const) if (atoms[j]) on.get(i)?.push({ order: orderAsWritten(b), to: atoms[j] });
+  }
+  for (const [i, ways] of on) {
+    const letters = labelRuns(atoms[i].el).filter((r) => !r.mark).reduce((n, r) => n + [...r.text].length, 0);
+    out.set(i, letters <= 1 ? [] : overOrUnder(atoms[i], ways) ? [...LABEL_SIDES] : ["left", "right"]);
+  }
+  return out;
+}
+
+/** A bond's order as the labels at its ends are read by it. */
+const orderAsWritten = (b: Bond): number => valenceOrder({ ...b, dative: bondKind(b) === "dative" });
+
+/**
  * The sides each atom's label (of those `only` names, by index; all, unset) can be set to run to and drawn so: of the sides its
- * label takes - left and right, and above and below, for an element's label with H to place (OH, NH, NH2); left and right for a
- * group's of more than one letter (OMe, CO2Et, PPh3) - those no bond of it leaves toward: each bond more than
+ * label takes - left and right, and above and below, for an element's label with H to place (OH, NH, NH2); a group's as `groupSides`
+ * has them - those no bond of it leaves toward: each bond more than
  * `LABEL_SIDE_CLEAR_DEG` from the side's way, so that the H or the group never sits on a bond, nor a bond comes out of them. None
  * for an atom drawn with no label, a label with nothing to place (Cl, a lone letter, an Rgroup, an atom list) or a haptic bond's
  * centre. One pass over the bonds, however many atoms are asked.
@@ -2731,24 +2768,42 @@ export function labelSidesFree(
     }
   }
   const clear = ownMath.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
+  const groups = groupSides(atoms, bonds, asked);
   const out = new Map<number, LabelSide[]>();
   for (const i of asked) {
     const a = atoms[i];
     if (!a || haptic.has(i) || a.el === "*" || a.el === "R#" || a.rgroups?.length || a.list) continue;
     const bonded = ways.get(i)!.length > 0;
     if (!showsLabel(a, opts) && bonded) continue;
-    const element = ELEMENT_SYMBOLS.has(a.el) && !a.abbrev;
-    const takes: LabelSide[] = element
-      ? labelHydrogens(a, i, sums, opts) > 0
-        ? ["left", "right", "above", "below"]
-        : []
-      : labelRuns(a.el).filter((r) => !r.mark).reduce((n, r) => n + [...r.text].length, 0) > 1
-        ? ["left", "right"]
-        : [];
+    const takes = groups.get(i) ?? (labelHydrogens(a, i, sums, opts) > 0 ? [...LABEL_SIDES] : []);
     const sides = takes.filter((side) => ways.get(i)!.every((w) => w.x * SIDE_WAYS[side].x + w.y * SIDE_WAYS[side].y < clear));
     if (sides.length) out.set(i, sides);
   }
   return out;
+}
+
+/** A label's runs, and which of them is where (`specialLabel`). */
+type SpecialLabel = { runs: TextRun[]; anchor: number; chargeAt?: number; own?: [number, number] };
+
+/**
+ * An atom's label as `specialLabel` sets it, each number of an R atom behind it raised with its R (./rNumbers): R(2) of R2N one unit,
+ * whichever way the label is turned, and never two R's. Such a label Meno does not read is turned round by what is behind it, NR2 as R(2)N,
+ * where it begins with the one atom it is bonded by and does not end with one alike. `text`: the label as its charge is read from it.
+ */
+function groupLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[]): (SpecialLabel & { text: string }) | null {
+  const r = rNumbersIn(a.el, a.abbrev);
+  if (!r) {
+    const set = specialLabel(a, fromRight, orders, held);
+    return set && { ...set, text: a.el };
+  }
+  const { atoms, attach } = a.abbrev!;
+  const by = attach.length && attach.every((k) => k === attach[0]) ? atoms[attach[0]]?.el : undefined;
+  const units = labelUnits(chargeWritten(r.el)?.body ?? r.el);
+  const fromFirst = !!by && units[0] === by && units[units.length - 1].replace(/\d+$/, "") !== by;
+  const set = specialLabel({ ...a, el: r.el }, fromRight, orders, held, fromFirst);
+  if (!set) return null;
+  const { runs, at } = raisedRuns(set.runs, r.numbers);
+  return { runs, anchor: at(set.anchor), ...(set.chargeAt != null ? { chargeAt: at(set.chargeAt) } : {}), ...(set.own ? { own: [at(set.own[0]), at(set.own[1])] } : {}), text: r.el };
 }
 
 /**
@@ -2760,9 +2815,10 @@ export function labelSidesFree(
  * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom; `chargeAt`,
  * before which of the runs a charge set at the atom goes, where not after them all: at its acid, 0, before all else of the label; at its onium.
  * `held` sets what its parentheses hold. `own`, of ions side by side, the runs from and to which the one at the bond has: its sign alone
- * may stand beside the label.
+ * may stand beside the label. `fromFirst`: a label Meno does not read is known to be written from the atom at its bond, and is turned round as
+ * one it reads is.
  */
-function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[]): { runs: TextRun[]; anchor: number; chargeAt?: number; own?: [number, number] } | null {
+function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[], fromFirst = false): SpecialLabel | null {
   if (a.el === "R#" || (a.rgroups?.length && !ELEMENT_SYMBOLS.has(a.el))) {
     const n = a.rgroups?.join(",") ?? "";
     return { runs: n ? [{ text: "R" }, { text: n, sup: true, part: true }] : [{ text: "R" }], anchor: 0 };
@@ -2811,7 +2867,7 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: 
   // (words Meno does not read - CH2CH2, xyz - are drawn in the order typed, never turned round: one piece, its last letter on the
   // atom where its bond comes in from the right, its counts as they were typed - asked only where a label would be turned round. One
   // that reads on its bonds though it is no name - CO2Ag, PPh3Br, SiMe2 between two - is turned as a name is: the C, the P at the bond)
-  const turned = fromRight && !ringFirst && ((!readsAsNothing(a.el) && !abbreviationOf(a.el)?.ions) || readsFromFirst(a.el, orders, a.charge));
+  const turned = fromRight && !ringFirst && (fromFirst || (!readsAsNothing(a.el) && !abbreviationOf(a.el)?.ions) || readsFromFirst(a.el, orders, a.charge));
   // (a label read as an atom with its H and groups is drawn in the units it is read in, the atom on the bond however typed: PtBu3,
   //  the phosphine, tBu3P at a left end; Ph3P as typed there, PPh3 at a right end)
   const el = a.el.slice(0, a.el.length - signs.length);
@@ -3287,7 +3343,7 @@ export function buildTextLabels(
   /** Of a charged metal, the ways to the metals bonded to it with a charge of the same sign: its own charge goes on its own side, [Re2Cl8]2-'s. */
   const toCharged = new Map<number, Vec2[]>();
   for (const b of bonds) {
-    const order = valenceOrder({ ...b, dative: bondKind(b) === "dative" });
+    const order = orderAsWritten(b);
     note(b.a1, b.a2, order);
     note(b.a2, b.a1, order);
     const [p, q] = [atoms[b.a1], atoms[b.a2]];
@@ -3345,21 +3401,28 @@ export function buildTextLabels(
     const fall = Math.max(...(ways.get(i) ?? []).map((w) => -w.dir.y));
     return rise < fall - 1e-6 ? "above" : fall < rise - 1e-6 ? "below" : (away.get(i)?.y ?? 0) >= 0 ? "below" : "above";
   };
+  /** A group's label, `row`, on two lines: its atom's `symbol` where it is, the rest over or under it. */
+  const onTwoLines = (row: TextItem, symbol: string, stack: "above" | "below", centred: { centreSymbol?: boolean }): TextItem => {
+    const [runs, k] = [row.runs!, row.anchorRun!];
+    const rest = runs[k].text.slice(symbol.length);
+    return { ...row, runs: [...runs.slice(0, k), { ...runs[k], text: symbol }, ...(rest ? [{ ...runs[k], text: rest }] : []), ...runs.slice(k + 1)], stack, ...centred };
+  };
   // (each atom's bonds, read the first time a label asks for them)
   let bondsAt: Map<number, Bond[]> | null = null;
   /**
-   * An atom written with what it carries - CHPh, CMe2, NBoc, CO2Me - between bonds on both sides of it: its row where that lies clear of
+   * An atom written with what it carries - CHPh, CMe2, NBoc, CO2Me - on the line set for it by hand (`labelSidesFree`), over or under
+   * its symbol. None set, and between bonds on both sides of it: its row where that lies clear of
    * the bonds beside it, else its symbol on the atom and the rest on a line of its own, as a CH's H is set there (`lineBetween`). A piece
    * of a chain, OCH2O, has its other end's bond at the end of its row: always the row.
    */
   const offTheBonds = (row: TextItem, a: Atom, i: number, centred: { centreSymbol?: boolean }): TextItem => {
     const here = ways.get(i) ?? [];
-    if (opts.units !== "world" || !leftward.has(i) || !rightward.has(i) || sideOf(a, i) || rowClearer(here.map((w) => w.dir))) return row;
-    const symbol = symbolFirst(a.el);
-    const [runs, k] = [row.runs!, row.anchorRun!];
-    const first = runs[k];
-    if (!symbol || !first.text.startsWith(symbol) || (first.text === symbol && k === runs.length - 1)) return row;
-    if (readBetween(a, here.map((w) => ({ ...w.dir, order: w.order, to: atoms[w.to] })))) return row;
+    const side = sideOf(a, i);
+    if (side === "left" || side === "right") return row;
+    if (!side && (opts.units !== "world" || !leftward.has(i) || !rightward.has(i) || rowClearer(here.map((w) => w.dir)))) return row;
+    const symbol = overOrUnder(a, here.map((w) => ({ order: w.order, to: atoms[w.to] })));
+    if (!symbol || !row.runs![row.anchorRun!].text.startsWith(symbol)) return row;
+    if (side) return onTwoLines(row, symbol, side, centred);
     bondsAt ??= bondsByAtom(bonds);
     const at = bondsAt;
     // (the bonds that go on from the atoms its own lead to; of its own, whose ends may touch its letters, the far part of what is always seen)
@@ -3381,11 +3444,9 @@ export function buildTextLabels(
     };
     const onRow = met(row);
     if (!onRow) return row;
-    const rest = first.text.slice(symbol.length);
-    const stacked = (stack: "above" | "below"): TextItem => ({ ...row, runs: [...runs.slice(0, k), { ...first, text: symbol }, ...(rest ? [{ ...first, text: rest }] : []), ...runs.slice(k + 1)], stack, ...centred });
     // (on the side its bonds lean from; on the other where only that one is clear, its letters going on to the right along a bond that rises there)
-    const side = lineBetween(i);
-    const [near, far] = [stacked(side), stacked(side === "above" ? "below" : "above")];
+    const leaning = lineBetween(i);
+    const [near, far] = [leaning, leaning === "above" ? "below" as const : "above" as const].map((stack) => onTwoLines(row, symbol, stack, centred));
     const [onNear, onFar] = [met(near), met(far)];
     return Math.min(onNear, onFar) >= onRow ? row : onFar < onNear ? far : near;
   };
@@ -3489,19 +3550,20 @@ export function buildTextLabels(
     // (read outward from its bonds where they come in from the right, all of them together and none leaving to the left - a
     // ring's atom on its left side, an NFmoc at a ring's lower left reading FmocN, as one bond so does)
     const towardAll = away.get(i) ?? { x: 0, y: 0 };
-    // (the side the chemist set: read outward to the left - MeO, Ph3P - or set as typed to the right)
+    // (the side the chemist set: read outward to the left - MeO, Ph3P - or set as typed to the right, and where the rest is over or under its atom)
+    const side = sideOf(a, i);
     const fromRight =
-      (sideOf(a, i) === "left" ? true : sideOf(a, i) === "right" ? false : undefined) ??
+      (side && side === "left") ??
       names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > ownMath.hypot(towardAll.x, towardAll.y) * band);
     const circles = opts.circleCharges !== false;
     const centreSymbol =
       (straightLeft.has(i) && straightRight.has(i)) || linesRight.has(i) ? { centreSymbol: true } : {};
-    const special = specialLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0), circles ? circledRuns : labelRuns);
+    const special = groupLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0), circles ? circledRuns : labelRuns);
     if (special) {
       // (a charge of one written in the label - NMe3+, BF4- - is drawn as one set at its atom: in its circle, or plain where the style has none,
       //  and beside the label where a bond runs through it or a hand put it. Any other raised with it - SO42-'s, the chloride's of NMe3+ Cl- -
       //  is of the label's letters: a bond stops short of it, and no hand moves it)
-      const circled = chargeCircled(special.runs, a.el);
+      const circled = chargeCircled(special.runs, special.text);
       const ofAtom = (k: number) => circled[k] !== special.runs[k] && (!special.own || (k >= special.own[0] && k < special.own[1]));
       const written = (circles ? circled : special.runs).map((r, k) => ((r.sup || r.mark) && !r.part && !ofAtom(k) ? { ...r, part: true } : r));
       const own = written.filter((_, k) => ofAtom(k));
@@ -3556,9 +3618,9 @@ export function buildTextLabels(
     const onRow = leftward.has(i) && rightward.has(i) && rowClearer(dirs);
     // (the side the chemist set: above or below on a line of their own, whatever the bonds; left or right on the row - else the
     // way the layout put it to read, on the row)
-    const side = sideOf(a, i) ?? readOf(a, i);
-    const setStack = side === "above" || side === "below" ? side : undefined;
-    const setRow = side === "left" || side === "right";
+    const put = side ?? readOf(a, i);
+    const setStack = put === "above" || put === "below" ? put : undefined;
+    const setRow = put === "left" || put === "right";
     if (setStack || (leftward.has(i) && rightward.has(i) && !onRow && !setRow)) {
       const stack = setStack ?? lineBetween(i);
       const runs = [...head, { text: a.el }, ...tail, ...hydrogens];
@@ -3586,7 +3648,7 @@ export function buildTextLabels(
     // clearer side - NH, or HN - and, the two alike, after the symbol)
     if (onRow) neighboursRight = clearRowSide(dirs) === "before";
     // (the side the chemist set, or the way it is put to read: HO to the left, OH to the right)
-    if (setRow) neighboursRight = side === "left";
+    if (setRow) neighboursRight = put === "left";
     // (the charge after all of it where the H follow the symbol: NH3+; after
     // the symbol where they come first: H3N+)
     const runs = neighboursRight

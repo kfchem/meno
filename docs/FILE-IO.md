@@ -940,7 +940,7 @@ In each:
 
 ### A drawing a reader gives
 
-A plugin that reads another drawing program's files gives what it read as
+A plugin that reads a file format for drawings gives what it read as
 a drawing. Its kind says so in the plugin's manifest (`gives: "drawing"`,
 contract 2: PLUGINS.md, *A reader that gives a drawing*), and from then on
 such a file is a drawing wherever Meno takes a file in.
@@ -977,6 +977,10 @@ such a file is a drawing wherever Meno takes a file in.
   page where the file has them, kept in the workspace's file as any picture
   is. One that is not as the reader said is left out alone, and counted with
   what was damaged.
+- **What its brackets are round**, where the file states it, is Meno's own
+  mark on the atoms, as from a MOL file (`lib/io/groupsMarked.ts`;
+  PLUGINS.md, *What brackets say*): the formula is the whole compound's, or
+  is not stated.
 - **What is not on the page as the file has it is said once**, in the
   corner: what the reader says it left out, drew as something near it, or
   found damaged (`notCarried`), what Meno dropped of its answer, and the

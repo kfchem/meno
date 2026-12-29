@@ -17,6 +17,7 @@ import { facesShown } from "./facesDrawn";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { BOND_SEEN_LEAST, buildTextLabels, labelHulls, labelSetOf, labelTrims, layoutMolecule, showsLabel } from "../../../../lib/chem/layout2d";
 import { chemistry } from "../../../../lib/chem/molecule";
+import { rNumbersIn } from "../../../../lib/chem/rNumbers";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { straightEnds, unreadWhy, type DrawnStereo } from "../../../../lib/layout/drawn";
 import { readStereoOnce } from "../../../../lib/layout/drawnOnce";
@@ -439,6 +440,8 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
         ...(fourForm.has(i) ? { fourForm: fourForm.get(i)! } : {}),
         // (the side its label runs to, where the chemist set it: room left for it there)
         ...(part.atoms[i].labelSide ? { labelSide: part.atoms[i].labelSide } : {}),
+        // (the R atoms behind it, whose numbers say how it is written)
+        ...(rNumbersIn(part.atoms[i].el, part.atoms[i].abbrev) ? { behind: part.atoms[i].abbrev } : {}),
         ...(keptH.has(i) ? { hydrogenDrawn: true as const } : {}),
       };
     }),

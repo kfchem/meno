@@ -45,6 +45,25 @@ describe("where a drawing's labels land", () => {
     expect([...labelsLanding(facing(2.5), bonds)]).toEqual([]);
   });
 
+  it("reads a label with an R atom behind it as it is drawn: NR2 on a bond in from the right as R(2)N, its R out where a bond passes", () => {
+    // (the N on the atom, the raised 2 to its left and the R from 0.5 to 1 left of it; the letters alone, as typed, begin 0.75 left)
+    const passed = (behind?: ReadAtom["behind"]) => {
+      const atoms: ReadAtom[] = [
+        { x: 0, y: 0, el: "NR2", hs: 0, ...(behind ? { behind } : {}) },
+        { x: 0.87, y: -0.5, el: "C", hs: 3 },
+        { x: -0.9, y: 0.1, el: "C", hs: 3 },
+        { x: -0.9, y: 1.1, el: "C", hs: 3 },
+      ];
+      const bonds: ReadBond[] = [
+        { a: 0, b: 1, order: 1 },
+        { a: 2, b: 3, order: 1 },
+      ];
+      return [...labelsLanding(atoms, bonds), ...labelsCrossed(atoms, bonds, (i) => atoms[i], { wedges: [], hydrogens: [] })];
+    };
+    expect(passed()).toEqual([]);
+    expect(passed({ atoms: [{ x: 0, y: 0, el: "N" }, { x: 1, y: 0, el: "R#", rgroups: [2] }], bonds: [{ a1: 0, a2: 1, order: 1 }], attach: [0] })).toEqual(["0/2-3", "0/2-3"]);
+  });
+
   it("finds a bond run through a label's room - nearer than the page keeps its own bonds - where it does not yet touch a glyph", () => {
     expect(LABEL_CLEARANCE).toBeGreaterThan(LANDS_WITHIN);
     // (the same NH2, laid out: its atoms and bonds as the engine gives them, each atom's place apart)

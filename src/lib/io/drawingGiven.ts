@@ -28,6 +28,7 @@ import { currentForm, RECORD } from "../fileForms";
 import { curvesTied, type CurvedArrow } from "./curvesTied";
 import { LABEL_SIDES } from "../layout/names";
 import { drawingSettled } from "./drawingSettled";
+import { GROUP_JOINED, GROUP_KINDS, GROUPS_DEEP, groupsMarked, type GroupGiven } from "./groupsMarked";
 
 /** How much a drawing may hold: more, and none of it is taken. So much is on the page in a second or two; five times the atoms held it for half a minute. */
 export const DRAWING_LIMITS = {
@@ -46,6 +47,10 @@ export const DRAWING_LIMITS = {
   rings: 100,
   /** Arrows, plus signs, words, shapes, handwriting and relations: each kind. */
   things: 10_000,
+  /** Its groups in brackets: each is laid out against every bond of the drawing, two milliseconds of a drawing of the most atoms. */
+  groups: 500,
+  /** The atoms those hold together, one in several counted in each. */
+  grouped: 100_000,
   /** All its words together, its atoms' labels with them, in letters. */
   words: 200_000,
   /** All its handwriting together, in points. */
@@ -221,6 +226,11 @@ export const DRAWING_FIELDS = {
     { id: { is: "id" }, from: object({ x: at, y: at }), to: object({ x: at, y: at }) },
     { heads: list({ is: "boolean" }, 2, { least: 2, whole: true }), half: mark, through: object({ x: at, y: at }), dash: mark, color: colour },
   ),
+  /** What the file states of atoms it has in brackets: made Meno's marks on them (./groupsMarked), and never in the record as such. */
+  groups: object(
+    { id: { is: "id" }, atoms: list({ is: "atom" }, 20_000, { least: 1, whole: true }), kind: oneOf(Object.keys(GROUP_KINDS)) },
+    { count: text(20), joined: oneOf(Object.keys(GROUP_JOINED)), order: whole(1, 999), round: mark, in: whole(1, ID_MOST), shapes: list(whole(1, ID_MOST), 8) },
+  ),
   aromaticRings: { is: "rings", of: mark },
   ringFills: { is: "rings", of: colour },
 } as const satisfies Record<string, Spec>;
@@ -271,6 +281,10 @@ export const DRAWING_RULES: readonly string[] = [
   "Only an arrow of no kind with one head has branches.",
   "An orbital on an atom is of an atom's form, on a bond of a bond's; on neither, it has a place (at).",
   "A curved arrow (curvedArrows) says a look: its line's two ends, which of them have a head (heads; unsaid, the one at to), half a head or a whole one, a point its line passes about halfway (through). One whose heads do not read, or are none, is left out. Meno ties its ends to the atoms and bonds under them, or leaves it out and says so.",
+  "A group (groups) says what the file states of atoms it has in brackets, and no more: what follows from it is Meno's. It names the drawing's own atoms, each once, one with a label standing in it with all the label stands for; one that names an atom the drawing has not, or one twice, is left out alone, and its brackets stay as they are drawn.",
+  "A group's count is as the file has it, with the kinds unit and times, and is not given where the file gives none; order, a component's place among the others, goes with component. A whole number is how many times what is drawn is there; of a unit with any other count, or none, Meno states no formula. joined unsaid is head to tail.",
+  `A group that lies in another names it (in): its atoms are that one's too, listed there or not. None lies in itself, by however many others, and no more than ${GROUPS_DEEP} lie in one another: else in is dropped.`,
+  "Meno draws a group's brackets itself, with its count: the shapes of kind brackets it names (shapes) are taken away, but one whose word is not the count.",
   "A ring's atoms are joined in it: each to two others of it at least.",
   "An entry of notCarried whose how is nearly may say which things of the drawing it is of, by their ids (on: a list for each kind, of those in notCarried.on): Meno marks them. An id that is none of the drawing's is let go.",
   "A picture (pictures) is given where the question says Meno takes them (takes), its bytes before the answer, in parts. One that is not as its fields say, or past a limit, is left out alone and counted as damaged.",
@@ -287,7 +301,7 @@ export type Dropped = { things: Partial<Record<ListName, number>>; details: numb
 export type HChosen = { atom: number; or: number[] };
 
 /** The record made of what was given, and what was dropped of it, what Meno drew as the nearest there is, the H it placed itself, and the captions whose x and y are where their words start - or why none of it is taken: it does not read, or it holds more than a drawing may (`most`, in words). */
-export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped; nearly: NotCarried[]; /** What is said of its curved arrows: those tied, and those left out (./curvesTied). */ curves: NotCarried[]; chosen: HChosen[]; starts: number[]; /** Each bond's id in the record, by the one it was given: only where they were numbered anew. */ bondIds?: ReadonlyMap<number, number> } | { problem: "unread" } | { problem: "large"; most: string };
+export type DrawingRead = { record: Record<string, unknown>; dropped: Dropped; nearly: NotCarried[]; /** What is said of its curved arrows: those tied, and those left out (./curvesTied). */ curves: NotCarried[]; chosen: HChosen[]; starts: number[]; /** Each bond's id in the record, by the one it was given: only where they were numbered anew. */ bondIds?: ReadonlyMap<number, number>; /** The brackets taken away for Meno's own, by the id they had, with the atoms they were round. */ bracketsOf?: ReadonlyMap<number, readonly number[]> } | { problem: "unread" } | { problem: "large"; most: string };
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -655,7 +669,13 @@ export function drawingGiven(raw: unknown): DrawingRead {
   // (one whose heads do not read, or are none, is no arrow)
   const curves = readThings("curvedArrows", (c, given) => (c.heads ? (c.heads as boolean[]).some(Boolean) : given.heads == null) ? 0 : null);
   delete record.curvedArrows;
-  if (!captions || !arrows || !pluses || !shapes || !inks || !relations || !curves || relations.length + curves.length > DRAWING_LIMITS.things) return large(`${said(DRAWING_LIMITS.things)} things of a kind`);
+  const groups = readThings("groups", (g) => {
+    const its = g.atoms as number[];
+    if (new Set(its).size < its.length) return null;
+    return (g.kind === "unit" || g.kind === "times" ? 0 : without(g, "count")) + (g.kind === "component" ? 0 : without(g, "order"));
+  });
+  delete record.groups;
+  if (!captions || !arrows || !pluses || !shapes || !inks || !relations || !curves || !groups || relations.length + curves.length > DRAWING_LIMITS.things) return large(`${said(DRAWING_LIMITS.things)} things of a kind`);
   for (const name of ["aromaticRings", "ringFills"] as const) {
     const v = raw[name];
     if (v == null) continue;
@@ -691,6 +711,17 @@ export function drawingGiven(raw: unknown): DrawingRead {
   }
 
   const bondIds = bondsApart(here.atoms, bonds, relations);
+  if (groups.length > DRAWING_LIMITS.groups) return large(`${said(DRAWING_LIMITS.groups)} groups in brackets`);
+  // (what its brackets say, put on its atoms, numbered on from them and their bonds; the brackets are Meno's to draw then)
+  const marked = groupsMarked(groups as unknown as GroupGiven[], shapes as { id: number; kind: string; word?: string }[], [...atoms, ...bonds].reduce((n, x) => Math.max(n, x.id as number), 0) + 1, DRAWING_LIMITS.grouped);
+  if (!marked) return large(`${said(DRAWING_LIMITS.grouped)} atoms in brackets`);
+  here.dropped += marked.dropped;
+  for (const a of atoms) if (marked.marks.has(a.id as number)) a.sgroups = marked.marks.get(a.id as number);
+  if (marked.taken.size) {
+    const left = shapes.filter((s) => !marked.taken.has(s.id as number));
+    if (left.length) record.shapes = left;
+    else delete record.shapes;
+  }
   const { single, chosen } = drawingSettled(atoms, bonds);
 
   // what is no drawing's, or not a plugin's to give: a list by its entries, anything else as one (its pictures are read apart: ./picturesGiven)
@@ -714,6 +745,7 @@ export function drawingGiven(raw: unknown): DrawingRead {
     chosen: chosen.map(({ atom, or }) => ({ atom: atom.id as number, or: or.map((a) => a.id as number) })),
     starts,
     ...(bondIds ? { bondIds } : {}),
+    ...(marked.taken.size ? { bracketsOf: marked.taken } : {}),
   };
 }
 
@@ -739,8 +771,11 @@ function nameOf(v: unknown): string | undefined {
   return letters.slice(0, NAME_MOST).join("").trim() || undefined;
 }
 
-/** The things a reader says an entry is of, by the ids they have in the record (`bondIds`, where its bonds were numbered anew): what does not read let go. Whether there is a thing of an id is not asked here. */
-function namedOn(v: unknown, bondIds?: ReadonlyMap<number, number>): { on?: NamedOn } {
+/** What a drawing read has by other ids than it was given, or no more. */
+type Renamed = Pick<Extract<DrawingRead, { record: unknown }>, "bondIds" | "bracketsOf">;
+
+/** The things a reader says an entry is of, by the ids they have in the record (`bondIds`, where its bonds were numbered anew): what does not read let go. What is said of brackets taken away for Meno's own (`bracketsOf`) is said of the atoms they were round. Whether there is a thing of an id is not asked here. */
+function namedOn(v: unknown, { bondIds, bracketsOf }: Renamed): { on?: NamedOn } {
   if (!isObject(v)) return {};
   const on: NamedOn = {};
   for (const kind of NAMED_ON) {
@@ -749,17 +784,24 @@ function namedOn(v: unknown, bondIds?: ReadonlyMap<number, number>): { on?: Name
     const ids = given.slice(0, DRAWING_LIMITS.bonds).flatMap((id) => (!isWhole(id) ? [] : kind === "bonds" && bondIds ? (bondIds.get(id) ?? []) : [id]));
     if (ids.length) on[kind] = [...new Set(ids)];
   }
+  const gone = (on.shapes ?? []).filter((id) => bracketsOf?.has(id));
+  if (gone.length) {
+    on.atoms = [...new Set([...(on.atoms ?? []), ...gone.flatMap((id) => bracketsOf!.get(id)!)])];
+    const left = on.shapes!.filter((id) => !bracketsOf!.has(id));
+    if (left.length) on.shapes = left;
+    else delete on.shapes;
+  }
   return Object.keys(on).length ? { on } : {};
 }
 
 /** What a reader says it did not carry, as far as it reads; and how many more it says that do not, or are past the most read. */
-export function notCarriedGiven(raw: unknown, bondIds?: ReadonlyMap<number, number>): { list: NotCarried[]; more: number } {
+export function notCarriedGiven(raw: unknown, renamed: Renamed = {}): { list: NotCarried[]; more: number } {
   if (!Array.isArray(raw)) return { list: [], more: 0 };
   const read = raw.slice(0, NOT_CARRIED_MOST).flatMap((v): NotCarried[] => {
     const what = isObject(v) ? nameOf(v.what) : undefined;
     if (!isObject(v) || !what || !isWhole(v.count) || v.count < 1 || (v.how !== "left-out" && v.how !== "nearly" && v.how !== "damaged")) return [];
     const as = v.how === "nearly" ? nameOf(v.as) : undefined;
-    return [{ what, count: v.count, how: v.how, ...(as ? { as } : {}), ...(v.how === "nearly" ? namedOn(v.on, bondIds) : {}) }];
+    return [{ what, count: v.count, how: v.how, ...(as ? { as } : {}), ...(v.how === "nearly" ? namedOn(v.on, renamed) : {}) }];
   });
   return { list: read, more: raw.length - read.length };
 }
