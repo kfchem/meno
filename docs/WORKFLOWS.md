@@ -3537,6 +3537,27 @@ that one turn so that showing another never turns the view; else an
 optimisation's path at its end, the geometry it converged on and
 the frame on screen as its set lands; else one of a single entry among
 its frames at that entry; else its first frame.
+**A symmetric molecule is turned so that no atom of it hides another**
+(utils/atomsApart). Where the spread is alike two or three ways, within
+2%, the axes of the spread do not say which way to look, and along many of
+them atoms lie straight behind others. So its axis of symmetry is tipped 14
+degrees towards the viewer, and it is turned about that axis to where the
+two atoms seen nearest each other are farthest apart. The axis stands
+upright where all three spreads are alike - the axis of highest order, the
+broader end below: methane on three of its H, adamantane on three of its
+CH, SF6 with an S-F bond up, a cube on a face, C60 on a five-ring. One
+alike about its longest extent keeps that across the page (ethane,
+ferrocene, PF5). One alike across a plane keeps facing the viewer, tipped
+(cyclopropane), or, where that still leaves atoms hidden, stands upright
+(a chair of cyclohexane, chloroform, triptycene). These last two kinds are
+left as they were where no atom is seen within 0.3 A of another: benzene
+and every flat molecule face-on, a linear one side-on. Of equal views - one
+the other, or its mirror image - the lowest-numbered atoms choose, those on
+top and nearest the viewer first. Left as the axes of the spread have
+them: a molecule alike by chance, with no axis of order three or more
+(allene's, by turning and reflecting, counts); one of more than 120 atoms,
+where no turn shows every atom apart; and one of the last two kinds that no
+such turn clears. A file saved before keeps the turn it was saved with.
 So a bent three-atom molecule is seen bent and a planar one face-on, the
 same geometry is seen the same way in every card of a run, and *Reset
 turn* on a result just landed changes nothing. Only the view is turned;
