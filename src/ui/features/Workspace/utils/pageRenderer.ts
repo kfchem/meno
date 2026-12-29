@@ -25,6 +25,11 @@ const STILL_MS = 1000;
  */
 export const STILL_KEPT = "data-still-kept";
 
+/** Whether the page's context is made with a ground that can be seen through; the app's never is. */
+let seenThrough = false;
+/** Asked before any page is shown, by who shows pages on no paper (web/workspace/editor): a context is one or the other for good. */
+export const pagesSeenThrough = (): void => void (seenThrough = true);
+
 /** How the page's context draws: opaque, its edges smoothed, with a stencil, for what blends once where its shapes overlap (components/blendOnce). */
 const PAGE_CONTEXT = { antialias: true, alpha: false, depth: true, stencil: true, powerPreference: "high-performance" } as const;
 
@@ -32,7 +37,7 @@ function pageRenderer(): Renderer {
   const canvas = document.createElement("canvas");
   Object.assign(canvas.style, { display: "block", position: "absolute", left: "0", top: "0", pointerEvents: "none" });
   canvas.setAttribute("aria-hidden", "true");
-  return new THREE.WebGLRenderer({ canvas, ...PAGE_CONTEXT });
+  return new THREE.WebGLRenderer({ canvas, ...PAGE_CONTEXT, alpha: seenThrough });
 }
 
 class PageRenderer extends SharedRenderer {
