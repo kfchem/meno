@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type R
 import { motion } from "motion/react";
 import clsx from "clsx";
 import { PlusIcon } from "@heroicons/react/24/outline";
+import { heardAt } from "../../page";
 import { RISE } from "../../theme/motion";
 import Takes from "../../controls/Takes";
 import { takesSaid } from "../../controls/number";
@@ -249,7 +250,7 @@ function Popover({ x, y, onClose, menu, children }: { x: number; y: number; onCl
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    const onPress = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && onClose();
+    const onPress = (e: PointerEvent) => !ref.current?.contains(heardAt(e) as Node) && onClose();
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
     return () => {

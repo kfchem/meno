@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { heardAt } from "../../../page";
 import { ChoiceOptions, ChoicesEasing } from "../MenuChoice";
 import { magnifyChoice } from "../menuChoices";
 import { draggedMagnification, magnificationText } from "../utils/magnified";
@@ -31,7 +32,7 @@ export default function MagnifiedMark({ k, onSet, onActive }: { k: number; onSet
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
+      if (!root.current?.contains(heardAt(e) as Node)) setOpen(false);
     };
     // (taken: nothing behind it - the column - answers it too)
     const key = (e: KeyboardEvent) => {

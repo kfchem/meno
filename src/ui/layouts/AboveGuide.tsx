@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ABOVE_GUIDE_LAYER } from "../guide/layers";
+import { usePage } from "../page";
 
 type Box = { left: number; top: number; width: number; height: number };
 
@@ -20,6 +21,7 @@ type Box = { left: number; top: number; width: number; height: number };
  */
 export default function AboveGuide({ over, shown, measureKey = "", children }: { over: RefObject<HTMLElement | null>; shown: boolean; measureKey?: string; children: ReactNode }) {
   const [box, setBox] = useState<Box | null>(null);
+  const page = usePage();
   const watched = useRef<{ el: HTMLElement; resized: ResizeObserver } | null>(null);
   const measure = useCallback(() => {
     const el = over.current;
@@ -62,6 +64,6 @@ export default function AboveGuide({ over, shown, measureKey = "", children }: {
     >
       {children}
     </div>,
-    document.body,
+    page.layer,
   );
 }

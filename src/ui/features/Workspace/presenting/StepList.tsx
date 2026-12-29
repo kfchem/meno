@@ -21,6 +21,7 @@ import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
 import { ArrowDownIcon, ArrowLongRightIcon, ChatBubbleBottomCenterTextIcon, ChevronDownIcon, ClockIcon, CubeIcon, CursorArrowRaysIcon, DocumentTextIcon, PhotoIcon, PlayIcon, PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import NumberField from "../../../controls/NumberField";
+import { heardAt, usePage } from "../../../page";
 import { DURATION, EASE } from "../../../theme/motion";
 import MenuChoice, { ChoiceOptions, ChoicesEasing, ChoicesOpen } from "../MenuChoice";
 import { useEditor, useEditorStore } from "../store";
@@ -524,14 +525,15 @@ export default function StepList() {
   }, [firstLit]);
   // (a press outside the list takes the keys from its row: they are the page's again)
   const root = useRef<HTMLDivElement>(null);
+  const thisPage = usePage();
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
-      const a = document.activeElement;
-      if (a instanceof HTMLElement && root.current?.contains(a) && !root.current.contains(e.target as Node)) a.blur();
+      const a = thisPage.root.activeElement;
+      if (a instanceof HTMLElement && root.current?.contains(a) && !root.current.contains(heardAt(e) as Node)) a.blur();
     };
     window.addEventListener("pointerdown", onDown, true);
     return () => window.removeEventListener("pointerdown", onDown, true);
-  }, []);
+  }, [thisPage]);
 
   return (
     <div ref={root} className="absolute inset-0 flex flex-col bg-white text-gh-black select-none">

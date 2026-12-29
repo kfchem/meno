@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
+import { usePage } from "../page";
 import { FADE } from "../theme/motion";
 import { placeList } from "./place";
 
@@ -13,9 +14,10 @@ import { placeList } from "./place";
 export default function Takes({ field, refused, said }: { field: RefObject<HTMLElement | null>; refused: boolean; said: string }) {
   // (nothing for a field that has refused nothing)
   const once = useRef(refused);
+  const page = usePage();
   if (refused) once.current = true;
   if (!once.current || typeof document === "undefined") return null;
-  return createPortal(<AnimatePresence>{refused && <Line key="takes" field={field} said={said} />}</AnimatePresence>, document.body);
+  return createPortal(<AnimatePresence>{refused && <Line key="takes" field={field} said={said} />}</AnimatePresence>, page.layer);
 }
 
 function Line({ field, said }: { field: RefObject<HTMLElement | null>; said: string }) {

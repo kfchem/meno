@@ -2,6 +2,7 @@ import type { TableLines } from "../../../lib/chem/tableWords";
 import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { compoundNumberTyped } from "../../../lib/chem/reactionScheme";
 import { AnimatePresence, motion } from "motion/react";
+import { heardAt, usePage } from "../../page";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -915,6 +916,7 @@ export default function PartMenu({
   useMenuAt(ref, target, anchor);
   // (going, chosen from or closed: it does nothing more as it fades - theme/leaving)
   const { leaving, held } = useLeaving();
+  const page = usePage();
   // (made again as each structure's identity is answered while it is open, where it lists *Join as conformers* - chem/identityOff: a
   //  large molecule's constitution, still being worked out as it opened, may say since that the molecules are not one compound)
   useIdentitiesAnswered((s) => (joinKnownNot ? s.answered : 0));
@@ -939,15 +941,15 @@ export default function PartMenu({
       const next = at < 0 ? (step > 0 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length;
       buttons[next]?.focus();
     };
-    // (a press elsewhere only closes it: utils/press#swallowPress)
+    // (a press elsewhere only closes it: utils/press#swallowPress - one on the page: a site's own thing beside it is pressed all the same)
     const onPress = (e: PointerEvent) => {
-      if (ref.current?.contains(e.target as Node)) return;
-      swallowPress(e);
+      if (ref.current?.contains(heardAt(e) as Node)) return;
+      if (page.has(e)) swallowPress(e);
       onClose();
     };
     // (a list scrolled inside it - the typefaces' - is no turn of the wheel elsewhere)
     const onWheel = (e: WheelEvent) => {
-      if (wheelClosesMenu(e.target, ref.current)) onClose();
+      if (wheelClosesMenu(heardAt(e), ref.current)) onClose();
     };
     host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
@@ -959,7 +961,7 @@ export default function PartMenu({
       window.removeEventListener("pointerdown", onPress, true);
       host.removeEventListener("wheel", onWheel, true);
     };
-  }, [onClose, leaving, host]);
+  }, [onClose, leaving, page, host]);
 
   const deleteKey = MAC ? "⌫" : "Del";
   const cleanUpKey = MAC ? "⇧⌘K" : "Ctrl+Shift+K";
