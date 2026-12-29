@@ -71,13 +71,13 @@ describe("who did a run, kept with it", () => {
   });
 
   it("leaves out an option that says a place on this computer or a network, or a person's at one, and nothing a chemist types with the same signs", () => {
-    const places = ["/Users/someone/model.pt", "~/models/a", "C:\\models\\a.pt", "\\\\share\\a", "https://a.example/b", "file:model", "10.0.0.12", "someone@lab.example", "login someone@cluster", "-I /opt/tools"];
+    const places = ["/data/someone/model.pt", "~/models/a", "C:\\models\\a.pt", "\\\\share\\a", "https://a.example/b", "file:model", "192.0.2.12", "someone@lab.example", "login someone@cluster", "-I /opt/tools"];
     expect(places.filter((p) => !saysPlace(p))).toEqual([]);
     expect(["B3LYP/def2-SVP", "/C=C/C", "C/C=C\\C", "[C@@H](N)C", "[Co@OH5]", "1.5", "D3(BJ) 6-31G(d,p)", "a: b", 3, true].filter(saysPlace)).toEqual([]);
     withOption({ id: "extra", label: "Extra", type: "text", default: "" }, () => {
       const how = (extra: string) => withDoer(inDoc(step({ options: { extra } })).getState(), 1, ran({ options: { extra } })).doer!.how ?? "";
       expect(how("tight/loose")).toContain("tight/loose");
-      expect(how("/Users/someone/model.pt")).not.toMatch(/someone|model/);
+      expect(how("/data/someone/model.pt")).not.toMatch(/someone|model/);
     });
   });
 
