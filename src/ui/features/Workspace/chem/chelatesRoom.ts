@@ -46,20 +46,36 @@ export function chelatesRoom(input: LayoutInput, laid: Layout2D): Layout2D {
     const ways = round.map(way).sort((p, q) => p - q);
     if (!ways.every((t, i) => Math.abs((i + 1 < 6 ? ways[i + 1] : ways[0] + 2 * Math.PI) - t - Math.PI / 3) <= EVEN)) return;
     const given = out;
-    // (a ring too small to go round the metal, laid out so and crossed by what else it holds: a cap on one side of it)
-    const whole = [...reached(near, m, new Set())].filter((a) => a !== m);
-    const crown = crownOnMetal(input, given, m);
-    const on = crown ? lyingOn(input, near, crown, whole) : 0;
-    // (each cap has its one crossing; what else would lie on it, only where more did before)
-    if (crown && (on <= 1 || on < lyingOn(input, near, given, whole))) {
-      out = crown;
-      return;
-    }
     out = pairsOpened(input, near, given, m, round);
     // (what still lies on itself then: from the drawing as it was, every chelate opened)
+    const whole = [...reached(near, m, new Set())].filter((a) => a !== m);
     const left = lyingOn(input, near, out, whole);
     const wider = left ? squeezedOpened(input, near, given, m, round) : null;
     if (wider && lyingOn(input, near, wider, whole) < left) out = wider;
+  });
+  return out;
+}
+
+/**
+ * `laid` with each ring of nine that caps a metal drawn as a crown over it (./crownOnMetal), before anything asks how the metal's donors lie:
+ * run round the metal, as the layout has it, it is crossed by what else the metal holds. `drawn`: which donor of a metal is across from which
+ * in the chemist's drawing, to be kept, or none.
+ */
+export function crownsRoom(input: LayoutInput, laid: Layout2D, drawn: (m: number, donors: readonly number[]) => ReadonlyMap<number, number> | undefined): Layout2D {
+  const near = input.atoms.map(() => [] as number[]);
+  for (const { a, b } of input.bonds) {
+    near[a].push(b);
+    near[b].push(a);
+  }
+  let out = laid;
+  near.forEach((round, m) => {
+    if (round.length !== 6 || [m, ...round].some((v) => laid.depth[v] != null || input.atoms[v].el === "*")) return;
+    const crown = crownOnMetal(input, out, m, drawn(m, round));
+    if (!crown) return;
+    const whole = [...reached(near, m, new Set())].filter((a) => a !== m);
+    const on = lyingOn(input, near, crown, whole);
+    // (each cap has its one crossing; what else would lie on it, only where more did before)
+    if (on <= 1 || on < lyingOn(input, near, out, whole)) out = crown;
   });
   return out;
 }

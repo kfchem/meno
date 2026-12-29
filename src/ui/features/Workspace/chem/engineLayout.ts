@@ -34,7 +34,7 @@ import { acrossIn, renumbered } from "../../../../lib/chem/perception/polyhedral
 import { shapeDrawn } from "../../../../lib/chem/perception/shapeDrawn";
 import { spokesAt, shapesOfDrawing } from "./shapesOfDrawing";
 import { shapeLaid, type ShapeToLay } from "./shapesLaid";
-import { chelatesRoom } from "./chelatesRoom";
+import { chelatesRoom, crownsRoom } from "./chelatesRoom";
 import { crownBehind } from "./crownOnMetal";
 import { metalPairEven } from "./metalPairEven";
 import { alikeIn } from "./alikeGroups";
@@ -568,7 +568,15 @@ export function* relayingFrom(model: Model, part: Model, job: LayoutJob, given: 
   const shown = new Set((input.arrangements ?? []).flatMap((x) => (x.pairs.length === 2 && shownAcross(bare, x) ? [x.metal] : [])));
   const opposite = shown.size ? new Set(ids.flatMap((_, i) => ((keptAsDrawn?.has(i) ?? true) && !shown.has(i) ? [i] : []))) : keptAsDrawn;
   yield;
-  const lined = octahedraKept(job, opposite && !opposite.size ? bare : oppositesKept(ids.map((id) => byId.get(id)!), input, bare, opposite, labels, job.hydrogenBonds));
+  const places = ids.map((id) => byId.get(id)!);
+  // (a ring that caps a metal, before the rest is asked how it lies: each of its donors across from the one it is drawn across from)
+  const capped = crownsRoom(input, bare, (m, donors) => {
+    if (opposite && !opposite.has(m)) return undefined;
+    if (donors.some((d) => !places[d])) return undefined;
+    const partner = pairingDrawn(donors.map((d) => ownMath.atan2(places[d].y - places[m].y, places[d].x - places[m].x)));
+    return partner ? new Map(donors.map((d, i) => [d, donors[partner[i]]])) : undefined;
+  });
+  const lined = octahedraKept(job, opposite && !opposite.size ? capped : oppositesKept(places, input, capped, opposite, labels, job.hydrogenBonds));
   const shaped = shapesLaid(job, chelatesRoom(input, metalPairEven(input, lined)));
   const laid = shaped === bare ? given : labelsClear(input, shaped);
   yield;

@@ -1,15 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { MENO } from "../../../../lib/chem/style";
 import { identityText } from "../../../../lib/chem/identity";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { smilesUnplaced } from "../utils/smilesDrawn";
-import { laidOut } from "./cleanUp";
+import { cleanUp } from "./cleanUp";
 import { smilesDrawing } from "./fromSmiles";
 import { identityOfDrawn } from "./identityOf";
 import { liesOnItself } from "./namedWhereCrossed";
 
 // A ring of nine whose three donors cap a metal (./crownOnMetal), seen from the side: the three lines through the metal, the ring's bonds one long, one crossing with a gap.
+
+vi.mock("../../../../lib/roles/worker", () => ({
+  chemAtHand: async () => false,
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
+}));
 
 const CO = "[C-]#[O+]";
 const COMPLEXES: [string, string, number][] = [
@@ -36,9 +45,16 @@ function seen(m: Model) {
     ring: ringDonors.map(deg).sort((p, q) => p - q),
     bonds: m.bonds.filter((b) => inRing.has(b.a) && inRing.has(b.b)).map((b) => far(b.a, b.b)),
     gaps: m.bonds.flatMap((b) => (b.behindLaid ?? []).map((front) => ({ back: b, front: m.bonds.find((o) => o.id === front)! }))),
-    places: m.atoms.map((a) => `${a.el} ${((a.x - metal.x) / NOMINAL_BOND_LENGTH).toFixed(1)} ${((a.y - metal.y) / NOMINAL_BOND_LENGTH).toFixed(1)}`.replace(/-0\.0/g, "0.0")).sort(),
+    places: m.atoms.map((a) => ({ el: a.el, x: (a.x - metal.x) / NOMINAL_BOND_LENGTH, y: (a.y - metal.y) / NOMINAL_BOND_LENGTH })),
     metal: metal.id,
   };
+}
+
+/** How far, in bonds, an atom of the one drawing is at the most from the nearest of its element in the other, both about their metal. */
+function apart(p: Model, q: Model): number {
+  const [a, b] = [seen(p).places, seen(q).places];
+  const most = (of: typeof a, to: typeof a) => Math.max(...of.map((u) => Math.min(...to.filter((v) => v.el === u.el).map((v) => Math.hypot(u.x - v.x, u.y - v.y)))));
+  return a.length === b.length ? Math.max(most(a, b), most(b, a)) : Infinity;
 }
 
 describe("a ring of three donors that caps a metal", () => {
@@ -59,11 +75,6 @@ describe("a ring of three donors that caps a metal", () => {
     expect(identityOfDrawn(m).text).toBe(identityText(smilesUnplaced(smiles).input));
   });
 
-  it.each(COMPLEXES)("%s: the key gives the drawing that was put down", async (_name, smiles) => {
-    const m = await smilesDrawing(smiles, MENO);
-    expect(seen(await laidOut(m, MENO, undefined, undefined, true)).places).toEqual(seen(m).places);
-  });
-
   it("one compound, one drawing, whichever atom its text begins with", async () => {
     const [p, q, r] = await Promise.all(
       [
@@ -72,11 +83,11 @@ describe("a ring of three donors that caps a metal", () => {
         `[O+]#[C-]->[Re]12(Cl)(<-[N+]#[O+])<-[NH]3CC[NH]->1CC[NH]->2CC3`,
       ].map((t) => smilesDrawing(t, MENO)),
     );
-    expect(seen(q).places).toEqual(seen(p).places);
-    expect(seen(r).places).toEqual(seen(p).places);
+    expect(apart(q, p)).toBeLessThan(0.01);
+    expect(apart(r, p)).toBeLessThan(0.01);
     // (a methyl on one donor alone: that donor stands where it does, first in the text or second)
     const [one, two] = await Promise.all(["Cl[Re]12(Cl)(Cl)<-N3(C)CC[NH]->1CC[NH]->2CC3", "Cl[Re]12(Cl)(Cl)<-[NH]3CCN->1(C)CC[NH]->2CC3"].map((t) => smilesDrawing(t, MENO)));
-    expect(seen(two).places).toEqual(seen(one).places);
+    expect(apart(two, one)).toBeLessThan(0.01);
   });
 
   it.each(["@OH1", "@OH2"])("three other ligands that all differ, arranged %s: said by wedges, and the bridge on the side of the two donors it joins", async (mark) => {
@@ -91,5 +102,92 @@ describe("a ring of three donors that caps a metal", () => {
     // (its two donors: each on the bond from the metal of one kind, solid before the page, hashed behind it)
     const joined = m.bonds.filter((b) => [b.a, b.b].includes(s.metal) && b !== ofMetal && m.bonds.some((o) => (o.a === bridge.a || o.b === bridge.a || o.a === bridge.b || o.b === bridge.b) && [o.a, o.b].some((v) => v !== s.metal && [b.a, b.b].includes(v))));
     expect(joined.map((b) => b.stereo)).toEqual(ofMetal === back ? ["up", "up"] : ["down", "down"]);
+  });
+});
+
+const STATED = (mark: string) => `Cl[Re${mark}]12(<-${CO})(<-[N+]#[O+])<-[NH]3CC[NH]->1CC[NH]->2CC3`;
+
+/** `models` put down on one page, each apart from the next, and the whole page cleaned up by its command: what it says, or null, and each as it then is. */
+async function pageCleaned(models: readonly Model[]): Promise<{ said: string | null; now: Model[] }> {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  const of = models.map((m, i) => {
+    const had = new Set(store.getState().model.atoms.map((a) => a.id));
+    store.getState().pasteModel({ ...m, atoms: m.atoms.map((a) => ({ ...a, x: a.x + (i % 2) * 30, y: a.y + Math.floor(i / 2) * 30 })) });
+    return new Set(store.getState().model.atoms.filter((a) => !had.has(a.id)).map((a) => a.id));
+  });
+  const said = await cleanUp(store, null).then(() => null, (e: Error) => e.message);
+  const { atoms, bonds } = store.getState().model;
+  return { said, now: of.map((ids) => ({ ...models[0], atoms: atoms.filter((a) => ids.has(a.id)), bonds: bonds.filter((b) => ids.has(b.a)) })) };
+}
+
+describe("a page with a capped metal, cleaned up by its command", () => {
+  const each: [string, string][] = [...COMPLEXES.map(([name, smiles]): [string, string] => [name, smiles]), ["an arrangement stated", STATED("@OH1")], ["the other one stated", STATED("@OH2")]];
+
+  it.each(each)("%s, alone: as it was put down, and nothing refused", async (_name, smiles) => {
+    const m = await smilesDrawing(smiles, MENO);
+    const { said, now } = await pageCleaned([m]);
+    expect(said).toBeNull();
+    expect(apart(now[0], m)).toBeLessThan(0.01);
+    expect(seen(now[0]).gaps.length).toBe(seen(m).gaps.length);
+    expect(identityOfDrawn(now[0]).text).toBe(identityOfDrawn(m).text);
+  });
+
+  it("all of them on one page", async () => {
+    const models = await Promise.all(each.map(([, smiles]) => smilesDrawing(smiles, MENO)));
+    const { said, now } = await pageCleaned(models);
+    expect(said).toBeNull();
+    now.forEach((m, i) => expect(apart(m, models[i])).toBeLessThan(0.01));
+  });
+
+  it.each(each)("%s, moved by hand - turned a little, one of the metal's ligands dragged: as it was put down", async (_name, smiles) => {
+    const m = await smilesDrawing(smiles, MENO);
+    const metal = m.atoms.find((a) => METALS.includes(a.el))!;
+    const [c, s] = [Math.cos(0.15), Math.sin(0.15)];
+    const lowest = m.atoms.reduce((p, q) => (q.y < p.y ? q : p)).id;
+    const dragged: Model = { ...m, atoms: m.atoms.map((a) => ({ ...a, x: metal.x + (a.x - metal.x) * c - (a.y - metal.y) * s + (a.id === lowest ? 0.4 : 0), y: metal.y + (a.x - metal.x) * s + (a.y - metal.y) * c })) };
+    const { said, now } = await pageCleaned([dragged]);
+    expect(said).toBeNull();
+    expect(apart(now[0], m)).toBeLessThan(0.01);
+  });
+
+  it("which ligand is across from which donor stays as the chemist drew it", async () => {
+    // (a methyl on one of the three N, three ligands that all differ, their arrangement not stated)
+    const m = await smilesDrawing(`Cl[Re]12(<-${CO})(<-[N+]#[O+])<-N3(C)CC[NH]->1CC[NH]->2CC3`, MENO);
+    const metal = m.atoms.find((a) => a.el === "Re")!;
+    const nearOf = (d: Model, i: number) => d.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
+    const el = (d: Model, i: number) => d.atoms.find((a) => a.id === i)!;
+    /** The element across from the N with three neighbours besides the metal, and its atom. */
+    const acrossMethyl = (d: Model) => {
+      const c = d.atoms.find((a) => a.el === "Re")!;
+      const n = nearOf(d, c.id).find((i) => el(d, i).el === "N" && nearOf(d, i).length === 4)!;
+      const cos = (i: number) => {
+        const [p, q] = [el(d, i), el(d, n)].map((a) => [a.x - c.x, a.y - c.y]);
+        return (p[0] * q[0] + p[1] * q[1]) / Math.hypot(...p) / Math.hypot(...q);
+      };
+      return nearOf(d, c.id).reduce((p, q) => (cos(q) < cos(p) ? q : p));
+    };
+    const was = acrossMethyl(m);
+    const others = nearOf(m, metal.id).filter((i) => i !== was && !nearOf(m, i).some((v) => el(m, v).el === "C" && nearOf(m, v).length === 2));
+    expect(others.length).toBe(2);
+    for (const other of others) {
+      // (the two change places, each with what it carries, turned about the metal)
+      const deg = (i: number) => Math.atan2(el(m, i).y - metal.y, el(m, i).x - metal.x);
+      const unit = (i: number) => new Set([i, ...nearOf(m, i).filter((v) => v !== metal.id)]);
+      const turns = [[unit(was), deg(other) - deg(was)], [unit(other), deg(was) - deg(other)]] as const;
+      const swapped: Model = {
+        ...m,
+        atoms: m.atoms.map((a) => {
+          const t = turns.find(([of]) => of.has(a.id))?.[1] ?? 0;
+          const [x, y] = [a.x - metal.x, a.y - metal.y];
+          return { ...a, x: metal.x + x * Math.cos(t) - y * Math.sin(t), y: metal.y + x * Math.sin(t) + y * Math.cos(t) };
+        }),
+      };
+      const { said, now } = await pageCleaned([swapped]);
+      expect(said).toBeNull();
+      expect(el(now[0], acrossMethyl(now[0])).el).toBe(el(m, other).el);
+      expect(seen(now[0]).ring).toEqual([30, 90, 150]);
+    }
   });
 });

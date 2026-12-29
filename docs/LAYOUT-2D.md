@@ -3544,10 +3544,12 @@ round, as elements either).
   1,4,7-triazacyclononane, 1,4,7-trithiacyclononane, a group on each donor or
   none - caps one face of it and is too small to go round it: it is drawn
   as a crown over the metal, seen from the side
-  (`chem/crownOnMetal.ts`, with the chelates, on every path). The metal
+  (`chem/crownOnMetal.ts`, on every path, before the metal's donors are
+  asked how they lie: `chelatesRoom.ts` `crownsRoom`). The metal
   keeps its three lines: the ring's donors on the three neighbouring spokes
-  above, 1.7 bonds out, and each of the other three across from the donor it
-  is across from, below; or a second such ring, turned half round. Every bond
+  above, 1.7 bonds out, and each of the other three below, across from the
+  donor it is drawn across from, or, where nobody has drawn it, the one the
+  layout sets it across from; or a second such ring, turned half round. Every bond
   of the ring is one long. Two of its bridges stand over the spokes they
   join; the third crosses the bond to the donor in the middle, and the one
   behind is drawn broken there: the bridge, or, where the wedges of a stated
