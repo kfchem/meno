@@ -3895,9 +3895,16 @@ All hover-based, as above.
     typed R2N, and says so when it is opened to be edited, its 2 raised while
     its letters are those. Closed as it was, or typed again, it is kept with
     what is behind it (`labelKeptOver`, utils/labelTyping): nothing is
-    written, no step. Any other letters are a label of their own, as over any
+    written, no step - as is any label Meno does not read that has a group
+    behind it. Any other letters are a label of their own, as over any
     label: R2NH is an N with two R's. With no such atom behind it, R2N is
     two R's too.
+  - **An R atom's number is typed raised with `^`**, as a charge's figure is
+    (SO4^2-): R^2N is R²N, (R^1O)2CH an R¹O twice, and R²N typed on a keyboard
+    that has the ² is the same. The label's letters hold it (`rNumbersIn`,
+    lib/chem/rNumbers), so it is saved, copied and drawn so with nothing
+    behind it. The ^ is not drawn. An R atom alone is R1, or R1,2 for one that
+    is 1 or 2, and says all its numbers when it is opened.
   - **A letter typed goes to the atom under the pointer when it is not
     among those selected, and to a whole structure's atom alone; several
     atoms picked take it together** (the maintainer, 2026-12-02; until then

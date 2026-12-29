@@ -29,7 +29,7 @@ import { chargedBrackets } from "./formula";
 import { lentMore } from "./perception/hydrogens";
 import { plainPairs } from "./perception/plainPair";
 import { readUnits } from "./abbreviations";
-import { raisedRuns, rNumbersIn } from "./rNumbers";
+import { hydrogensAfter, raisedRuns, rNumbersIn, writtenWay } from "./rNumbers";
 import { factsOf } from "./perception/facts";
 import { runsOf } from "./perception/stereo/runs";
 import { groupsAlike, identity, type IdentityInput } from "./identity";
@@ -2787,8 +2787,9 @@ type SpecialLabel = { runs: TextRun[]; anchor: number; chargeAt?: number; own?: 
 
 /**
  * An atom's label as `specialLabel` sets it, each number of an R atom behind it raised with its R (./rNumbers): R(2) of R2N one unit,
- * whichever way the label is turned, and never two R's. Such a label Meno does not read is turned round by what is behind it, NR2 as R(2)N,
- * where it begins with the one atom it is bonded by and does not end with one alike. `text`: the label as its charge is read from it.
+ * whichever way the label is turned, and never two R's. Such a label Meno does not read is turned round where the atom its bond is at is known
+ * (./rNumbers `writtenWay`): NR(2) is R(2)N with its bond on the right, and R(2)N NR(2) with it on the left, the N at the bond. `text`: the
+ * label as its charge is read from it.
  */
 function groupLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[]): (SpecialLabel & { text: string }) | null {
   const r = rNumbersIn(a.el, a.abbrev);
@@ -2796,14 +2797,14 @@ function groupLabel(a: Atom, fromRight: boolean, orders: number, held: (text: st
     const set = specialLabel(a, fromRight, orders, held);
     return set && { ...set, text: a.el };
   }
-  const { atoms, attach } = a.abbrev!;
-  const by = attach.length && attach.every((k) => k === attach[0]) ? atoms[attach[0]]?.el : undefined;
-  const units = labelUnits(chargeWritten(r.el)?.body ?? r.el);
-  const fromFirst = !!by && units[0] === by && units[units.length - 1].replace(/\d+$/, "") !== by;
-  const set = specialLabel({ ...a, el: r.el }, fromRight, orders, held, fromFirst);
+  const body = chargeWritten(r.el)?.body ?? /^(.+)[+\u2212-]$/.exec(r.el)?.[1] ?? r.el;
+  const units = labelUnits(body);
+  const way = orders > 0 ? writtenWay(units, a.abbrev) : null;
+  const el = way === "toward" && !fromRight ? hydrogensAfter(reversedUnits(body), units).join("") + r.el.slice(body.length) : r.el;
+  const set = specialLabel({ ...a, el }, fromRight, orders, held, way === "from");
   if (!set) return null;
   const { runs, at } = raisedRuns(set.runs, r.numbers);
-  return { runs, anchor: at(set.anchor), ...(set.chargeAt != null ? { chargeAt: at(set.chargeAt) } : {}), ...(set.own ? { own: [at(set.own[0]), at(set.own[1])] } : {}), text: r.el };
+  return { runs, anchor: at(set.anchor), ...(set.chargeAt != null ? { chargeAt: at(set.chargeAt) } : {}), ...(set.own ? { own: [at(set.own[0]), at(set.own[1])] } : {}), text: el };
 }
 
 /**
