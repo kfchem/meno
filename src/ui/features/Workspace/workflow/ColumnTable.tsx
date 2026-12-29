@@ -77,7 +77,7 @@ export default function ColumnTable<R extends { at: number }>(p: {
 }) {
   const { rows } = p;
   const columns = useMemo(
-    (): ShownColumn<R>[] => [{ key: PLACE, name: PLACE, title: p.place, width: "3rem", numeric: true, quiet: true, value: (r) => r.at + 1, text: (r) => String(r.at + 1) }, ...p.columns],
+    (): ShownColumn<R>[] => [{ key: PLACE, name: PLACE, title: p.place, width: "48px", numeric: true, quiet: true, value: (r) => r.at + 1, text: (r) => String(r.at + 1) }, ...p.columns],
     [p.columns, p.place],
   );
   const [sort, setSort] = useState({ key: PLACE, down: false });

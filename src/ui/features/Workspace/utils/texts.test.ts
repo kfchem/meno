@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newTextName, shownText, textExportPath } from "./texts";
+import { columnWidthFor, newTextName, shownText, textExportPath } from "./texts";
 
 const t = (id: number, text = `text ${id}`) => ({ id, name: `${id}.txt`, text });
 
@@ -56,4 +56,8 @@ describe("where Export suggests writing a text", () => {
     expect(textExportPath({ name: "README", path: "/runs/README" })).toBe("/runs/README-2");
     expect(textExportPath({ name: "input", path: "/runs.d/input" })).toBe("/runs.d/input-2");
   });
+});
+
+it("in an element narrower than its least, the column is as wide as the canvas and no wider", () => {
+  expect([columnWidthFor(1200, false, null), columnWidthFor(300, false, null), columnWidthFor(240, false, null), columnWidthFor(240, true, 900)]).toEqual([440, 260, 240, 240]);
 });

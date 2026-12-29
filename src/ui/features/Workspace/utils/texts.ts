@@ -26,7 +26,8 @@ export const STEPS_COLUMN_WIDTH = 352;
  */
 export function columnWidthFor(room: number, pdf: boolean | "table" | "steps", dragged: number | null, need = 0): number {
   const want = dragged ?? (pdf === "table" ? Math.max(TABLE_COLUMN_WIDTH, Math.min(need, Math.round(room * PDF_COLUMN_SHARE))) : pdf === "steps" ? STEPS_COLUMN_WIDTH : pdf ? Math.round(room * PDF_COLUMN_SHARE) : COLUMN_WIDTH);
-  return Math.min(Math.max(COLUMN_NARROWEST, room * COLUMN_WIDEST), Math.max(COLUMN_NARROWEST, want));
+  // (no wider than the canvas is, in an element of a site's page that is narrower than its least)
+  return Math.min(room, Math.max(COLUMN_NARROWEST, room * COLUMN_WIDEST), Math.max(COLUMN_NARROWEST, want));
 }
 import { firstFreeBeside } from "../../../../lib/io/beside";
 import { isMarkdown } from "../../../../lib/text/markdown";

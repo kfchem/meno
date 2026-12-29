@@ -42,7 +42,7 @@ import { easeInOut, flightMs, zoomPath, type ZoomPath } from "./zoomPath";
 import { bandsAbout, frameOnScreen, layVeil, rectBetween, stageOf } from "./stage";
 import { besideColumn, setViewDriven, setViewGoal } from "../components/viewGoal";
 import { useNotices } from "../../../notices";
-import { screensSwapped, setPresentingWindow, windowFullScreen } from "../../../presenting";
+import { fullScreenLeft, screensSwapped, setPresentingWindow, windowFullScreen } from "../../../presenting";
 import { toPresenter, type Link } from "../../../presenter/link";
 import type { Told } from "../../../presenter/talk";
 import { styleOf } from "../../../../lib/chem/style";
@@ -64,7 +64,7 @@ import { changeBetween, doneOn, thereNow } from "./talk";
 import { talkFadesOf } from "./talkFades";
 import { dropTurnsOnce, startTurnOnce, turnsBeforeOnce } from "../utils/turnOnce";
 import { TAU, follow } from "../../../theme/motion";
-import { hostOf } from "../../../../lib/page/host";
+import { hostOf, windowHost } from "../../../../lib/page/host";
 
 type ViewNow = { x: number; y: number; zoom: number };
 
@@ -554,7 +554,9 @@ export default function Presenter() {
         clear(r, top);
       });
       if (stage.veil) stage.veil.style.transition = "";
-      r.detach = attach(r);
+      const detach = attach(r);
+      const unheard = fullScreenLeft(() => st().endPresenting());
+      r.detach = () => (detach(), unheard());
       showPointer(r);
       goTo(r, at);
     };
@@ -588,7 +590,8 @@ export default function Presenter() {
         void windowFullScreen(false).then(() =>
           // (the page back in its window: nothing on it holding the keys - a tab's close button taken as the page came back, a key would close it)
           requestAnimationFrame(() => {
-            const a = document.activeElement;
+            // (an element of a site's page keeps the keys it had)
+            const a = host === windowHost ? document.activeElement : null;
             if (a instanceof HTMLElement && a !== document.body) a.blur();
           }),
         );
