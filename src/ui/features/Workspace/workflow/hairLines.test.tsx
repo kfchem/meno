@@ -55,6 +55,6 @@ describe("the lines a hair thick of a step's card opened (a set's frame and a ca
     // (the card: a hair all round)
     expect(html).toMatch(/role="group"[^>]*style="padding:var\(--hair, 1px\)/);
     // (the line over its options: a hair over their padding, as much fainter as the hair is thinner than a device pixel)
-    expect(html).toContain("padding-top:calc(0.625rem + var(--hair, 1px));box-shadow:inset 0 var(--hair, 1px) color-mix(in srgb, var(--color-gh-line) calc(var(--hair-ink, 1) * 100%), transparent)");
+    expect(html).toContain("padding-top:calc(10px + var(--hair, 1px));box-shadow:inset 0 var(--hair, 1px) color-mix(in srgb, var(--color-gh-line) calc(var(--hair-ink, 1) * 100%), transparent)");
   });
 });

@@ -39,14 +39,14 @@ export const cellCopied = (v: Cell) => (typeof v === "number" ? String(Number(v.
 /** A table as copied text: its heads, then its rows, a tab between cells - none within one. */
 export const tableCopied = (heads: readonly string[], rows: readonly (readonly string[])[]) => [heads, ...rows].map((r) => r.map((c) => c.replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
 
-/** The widest a column of text is made for what it says, in rem: a longer text is cut there, and read in full where the pointer rests. */
-const TEXT_WIDEST = 22;
+/** The widest a column of text is made for what it says, in CSS pixels: a longer text is cut there, and read in full where the pointer rests. */
+const TEXT_WIDEST = 352;
 
 /** How wide a column of numbers is: as its head needs, with room for the sort's mark - an energy's at the least. */
-export const numbersWidth = (head: string) => `max(7rem, calc(${head.length}ch + 1.75rem))`;
+export const numbersWidth = (head: string) => `max(112px, calc(${head.length}ch + 28px))`;
 
 /** How wide a column of text is: as its head and its longest text need - no part of the room left, which would make each as wide as the widest. */
 export function textWidth(head: string, texts: readonly string[]): string {
   const longest = texts.reduce((most, t) => Math.max(most, t.length), 0);
-  return `max(6rem, calc(${head.length}ch + 1.75rem), min(${TEXT_WIDEST}rem, calc(${longest}ch + 1rem)))`;
+  return `max(96px, calc(${head.length}ch + 28px), min(${TEXT_WIDEST}px, calc(${longest}ch + 16px)))`;
 }
