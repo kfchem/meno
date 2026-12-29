@@ -803,9 +803,10 @@ Taken on 2026-10-13:
   - The document holds its first round as soon as it is shown, its
     *Rounds* line saying it was cut short - what it is, should the search
     end with nothing more written - and the page shows it searching on.
-    A molecule that is back by an undo after its search was let go says so
-    in its mark (*A thing's notice*), in grey, not in a set; one stopped by
-    *Stop* does not.
+    A molecule whose search never came to its end - deleted meanwhile and
+    back by an undo, or read from a file saved meanwhile - says so in its
+    mark (*A thing's notice*), in grey, not in a set; one whose search
+    *Stop* ended does not.
     Saved while it searches, the file holds what came so far, said cut
     short; opened again, the search is not taken up again.
   - Each stereoisomer's search is judged in a worker of its own, kept
