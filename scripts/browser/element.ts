@@ -6,7 +6,7 @@
  * a SMILES is laid out all the same, to the byte. Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -20,6 +20,7 @@ import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } 
 import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { asItIsLeft, ETHANE } from "./asItIsLeft";
+import { columnHere } from "./columnHere";
 import { filesHere, wholeFiles } from "./filesHere";
 import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
@@ -1276,7 +1277,7 @@ async function main(): Promise<number> {
       "true",
       async (page) => {
         await errorsHeard(page, errors);
-        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held) };
+        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held) };
         const one = Object.entries(alone).find(([name]) => process.argv.includes(name));
         if (one) {
           await page.send("Page.navigate", { url: at.url });

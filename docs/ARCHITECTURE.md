@@ -505,6 +505,25 @@ sentence; so is it without the part `files`.
 - **Looked at**, an element takes no file and saves none: its save and open keys and a
   drop on it are the site's, and *Export* and *Save picture* stay where the menu has them.
 
+### The column in any page
+
+Texts, tables and pictures stand on an element's page as in the app, and texts and tables are
+read in the app's column (`TextColumn.tsx`), which lies over the page's right side within the
+element's box. A file saved with its column open is given with it open.
+
+- **Edited**, a text is typed in there with the app's keys, each a step to undo. The keys of a
+  text's field are its own: neither the page under it nor the site hears what is typed.
+- **Looked at**, a text is read, selected and copied, and nothing typed, pasted or taken away
+  changes it, on the screen either (`TextEditor/editor.ts` `asRead`). The column is shut and a
+  text's tab closed as in the app, and two clicks on its sheet on the page open it again.
+- **A narrow element.** The column is never wider than the canvas: in an element narrower than
+  the least it is dragged to in the app, it lies over all of the page, and its own button shuts it.
+- **The wheel and a finger over it are the site's** until the element has the keys, as they are
+  over the page (`editor.tsx` `keysOf`).
+- **None of the site's look comes in.** What a site writes on what is round an element - a
+  colour, letters' size and spacing - would come down to what the app draws in HTML, as to
+  anything in a page; the element's page begins anew from the browser's first values (`OWN`).
+
 ### A talk in any page
 
 Slides on an element's page are gone through as in the app (docs/PRESENTING.md), looked at or

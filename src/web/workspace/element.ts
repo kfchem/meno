@@ -521,7 +521,8 @@ function made(): CustomElementConstructor {
       // (one still only its last frame takes no focus)
       if (!this.#keys || this.#page.inert || !this.#page.classList.contains("shown")) return;
       this.#keys = false;
-      this.#page.focus({ preventScroll: true });
+      // (what of the page was pressed on has them already: a text's field)
+      if (!this.#page.contains(this.shadowRoot!.activeElement)) this.#page.focus({ preventScroll: true });
     }
 
     async #opened(): Promise<void> {

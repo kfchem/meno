@@ -172,7 +172,7 @@ export function fieldTarget(ed: FieldHost, field: () => TypingField | null): Tex
     selected: () => ed.selectedText(),
     hasText: () => ed.text.length > 0,
     selectAll: () => ed.command({ kind: "selectAll" }, IS_MAC),
-    replace: (text, pasted) => ed.replaceSelection(text, pasted),
+    ...(ed.asRead ? {} : { replace: (text: string, pasted: boolean) => ed.replaceSelection(text, pasted) }),
     after: () => {
       const f = field();
       f?.focus();

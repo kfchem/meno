@@ -4,6 +4,8 @@ import type { Page } from "../figure/still/browser";
 import { came, until } from "./served";
 
 export const CTRL = 2;
+/** The key a text's own commands go by, which are the system's: Cmd on a Mac. */
+export const OF_TEXT = process.platform === "darwin" ? 4 : CTRL;
 export const SHIFT = 8;
 
 export type At = { x: number; y: number };
@@ -19,9 +21,10 @@ export function handsOn(page: Page) {
     await mouse("mouseMoved", at);
     for (let clickCount = 1; clickCount <= clicks; clickCount++) for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at, { button, clickCount });
   };
-  const key = async (name: string, modifiers = 0) => {
+  /** `command`: what the browser itself does for the key in a field, which it does by its window's menu. */
+  const key = async (name: string, modifiers = 0, command?: string) => {
     const code = { key: name, modifiers, windowsVirtualKeyCode: CODES[name] ?? name.toUpperCase().charCodeAt(0) };
-    for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, ...code });
+    for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, ...code, ...(command && type === "rawKeyDown" ? { commands: [command] } : {}) });
   };
   /** `text` typed where the keys are, letter by letter. */
   const type = async (text: string) => {

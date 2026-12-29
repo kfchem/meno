@@ -118,6 +118,11 @@ let sheets: CSSStyleSheet[] | null = null;
 let begun: Promise<unknown> | null = null;
 /** The element whose page is in front: a talk is given there, in its own full screen. */
 let inFront: Element | null = null;
+/**
+ * What Meno's page is in the app, on a page of its own, it is in an element: nothing a site writes on what is round it - its colour, its letters'
+ * size and spacing - comes down to it. And the fingers on it are the site's, to scroll by, until it has the keys.
+ */
+const OWN = ".page { all: initial; font: 400 medium/1.5 var(--font-sans); } .page:not(:focus-within) * { touch-action: auto !important; }";
 /** An element full screen, for a talk: the talk goes to the screen's edges, whatever edge and corners its author gives it. */
 const FULL = ":host(:fullscreen) { border: 0 !important; border-radius: 0 !important; outline: 0 !important; } :host(:fullscreen) .page > * { border-radius: 0 !important; }";
 /** How many pages there have been: each known by a name of its own, as the app's tabs are. */
@@ -146,7 +151,7 @@ function ready(): Promise<unknown> {
 function looks(): CSSStyleSheet[] {
   if (!sheets) {
     const pointers = new CSSStyleSheet();
-    pointers.replaceSync(cursorCss() + FULL);
+    pointers.replaceSync(cursorCss() + OWN + FULL);
     sheets = [sheetInRoot(css), pointers];
   }
   return sheets;
@@ -188,7 +193,9 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
   };
   place.setAttribute(PAGE_ITSELF, "");
   // (first of all on it: whose a touch is)
-  off.push(ownTouches(host.fingers as Window, document, beganOnPage, { hears: host.hears, lost: window }));
+  // (and before it has the keys all of it is the site's, the column too: a finger's, and the wheel's)
+  off.push(ownTouches(host.fingers as Window, document, (target) => beganOnPage(target) || !host.hears(), { hears: host.hears, lost: window }));
+  on(place, "wheel", (e) => void (host.hears() || e.stopImmediatePropagation()), true);
   const take = () => void (host.hears() || place.focus({ preventScroll: true }));
   on(place, "pointerdown", (e) => void (e.pointerType === "touch" || take()), true);
   // (a finger's: once it is a tap, no scroll of the site's)
