@@ -29,6 +29,7 @@ import { setMembers } from "../workflow/entries";
 import { runsInOrder, stateInRuns } from "../workflow/runOrder";
 import { byOf } from "../workflow/doers";
 import { connectStoreToDocument, createEditorStore } from ".";
+import "../../../../testing/runsThere";
 
 const gate = (id: number) => {
   let open!: () => void;

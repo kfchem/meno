@@ -33,7 +33,7 @@ import { framesSettled, setSized } from "../../workflow/fitFrames";
 import type { Side } from "../../pageGl/hits";
 import { placedRecord, structureIdAt, type Frame } from "../../workflow/entries";
 import type { DrawnModel, DrawnRecord, EditorState, Molecule3D, WireEnd, WorkflowView } from "../types";
-import { createStepRuns } from "./stepRuns";
+import { stepRunsOf } from "./runs";
 import { joinedStructures } from "../../utils/joinedParts";
 import { numberedApart } from "../../utils/renumbered";
 import { positionIds } from "../../workflow/substituents";
@@ -51,7 +51,7 @@ export { stepRole };
  * edits to the document - so that undo takes each back and Save keeps it;
  * what is under the pointer, chosen, open or being drawn, the view's.
  */
-export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState) {
+export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState, on: () => object) {
   const coalesce = (what: string, id: number, gesture?: string) => (gesture ? gestureStep(`${what}:${id}:${gesture}`) : {});
   /** An edit that brings a set's structures onto the page, or takes them off it: each comes into view, or leaves, eased (utils/appear). */
   const edit: typeof doc.edit = (...a) => comingIntoView(() => doc.edit(...a));
@@ -66,7 +66,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     const foot = { x0: -BETWEEN, x1: w + BETWEEN, y0: -h - BETWEEN, y1: BETWEEN };
     return roomInFrame(get(), foot, { x, y }, [pressed], () => [...standing(get(), styleOf(get().docStyle)), ...cardKeepsOff(d, pressed)], 0);
   };
-  const { forgetJobs, ...runs } = createStepRuns(doc, set, get, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) });
+  const { forgetJobs, ...runs } = stepRunsOf(doc, set, get, on, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) });
   return {
     ...runs,
     forgetStepJobs: forgetJobs,

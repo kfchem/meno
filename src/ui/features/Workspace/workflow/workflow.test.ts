@@ -32,6 +32,7 @@ import { chipWide, selectionFrame } from "./selectionSet";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
 import { readWorkflow } from "./saved";
 import { measured } from "../../../../testing/timeouts";
+import "../../../../testing/runsThere";
 
 /** Three atoms, bent, at `at` on the page: frame k opened out by k * `step` ångströms, with energies `e` (hartrees). */
 function bent(at: { x: number; y: number }, n = 1, e?: number[], step = 0.4, el = "O"): Omit<Molecule3D, "id"> {

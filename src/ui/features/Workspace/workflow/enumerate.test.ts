@@ -15,6 +15,7 @@ import { runStep, showRun, type RunWith } from "./run";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PX } from "./look";
 import { readWorkflow } from "./saved";
+import "../../../../testing/runsThere";
 
 
 /** A structure's molecular formula, Hill order, its hydrogens drawn and not. */

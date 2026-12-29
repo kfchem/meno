@@ -5,6 +5,7 @@ import { editorModelOf, stackedRead } from "../utils/io";
 import { allToRun, inputOf, stateOf } from "../workflow/flow";
 import { wholeFlow } from "../workflow/wholeFlow";
 import { countOf, setMembers } from "../workflow/entries";
+import "../../../../testing/runsThere";
 
 /** A file's two records drawn flat, as an SD file's: C-O and C-O-C, the second reaching higher than the first. */
 function editor() {

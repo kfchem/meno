@@ -15,6 +15,7 @@ import { runMeno } from "./meno";
 import { addSet, addStep, connect } from "./model";
 import { isFailure, workedOf } from "./programs";
 import { resultsOf, runStep, type RunWith, type Worked } from "./run";
+import "../../../../testing/runsThere";
 
 const KCAL = factor("Eh", "kcal/mol");
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };

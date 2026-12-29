@@ -16,6 +16,17 @@ type Files = {
 const W = "ui/features/Workspace/";
 
 export const PART_FILES: { readonly [N in PartName]: Files } = {
+  calculations: {
+    own: [
+      `${W}parts/calculations.ts`,
+      `${W}store/slices/stepRuns.ts`,
+      `${W}chem/mapProducts.ts`,
+      ...["checkOff", "enumerateChecks", "heldRows", "repeatRun", "runTime"].map((name) => `${W}workflow/${name}.ts`),
+    ],
+    // (what a run asks for of the store, there whether or not the run is)
+    page: [`${W}store/slices/runs.ts`],
+    window: [],
+  },
   column: {
     own: [
       `${W}parts/column.ts`,

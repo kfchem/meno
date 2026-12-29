@@ -11,6 +11,7 @@ import { processFileContent } from "../utils/io";
 import { setMolecules } from "../workflow/entries";
 import { resultOf } from "../workflow/flow";
 import { inputsOf, type StepKind } from "../workflow/kinds";
+import "../../../../testing/runsThere";
 
 /** Water in 3D as a record of an SD file, its second hydrogen `reach` from its oxygen along x, with its `species`. */
 const water = (title: string, reach: number, species: string) =>

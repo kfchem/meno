@@ -85,6 +85,7 @@ import { drawnSaid, readDrawnAnswers } from "../workflow/programs";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { stepRole } from "../workflow/doers";
+import "../../../../testing/runsThere";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 

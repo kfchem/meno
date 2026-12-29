@@ -7,6 +7,7 @@ import { addMolecule3d, emptyWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { addSet, addStep, connect } from "./model";
 import { runStep, whyNot, type RunWith } from "./run";
+import "../../../../testing/runsThere";
 
 /** Water as a step's entry, its second hydrogen `reach` Å from its oxygen. */
 const water = (number: number, compound = 0, reach = 0.96): SetEntry =>

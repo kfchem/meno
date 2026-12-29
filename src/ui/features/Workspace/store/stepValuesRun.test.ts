@@ -41,6 +41,7 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { stepRole } from "../workflow/doers";
 import { inputKey } from "../workflow/flow";
 import type { StepKind } from "../workflow/kinds";
+import "../../../../testing/runsThere";
 
 /** Water's three frames, with energies. */
 const waters = (at: number): Omit<Molecule3D, "id"> => {

@@ -91,6 +91,7 @@ import { setMembers } from "../workflow/entries";
 import { inputKey, resultOf, stateOf } from "../workflow/flow";
 import { NAMED_KEPT, NOT_READ_NAMED, notReadNamed, notReadSaid, readGenerated, seedsSaid, unreadWhy } from "../workflow/programs";
 import { pluginById } from "../../../../lib/calc/catalog";
+import "../../../../testing/runsThere";
 
 /** What Molgen's plugin gives: three SMILES as sampled - one leaving a centre open ("?" here), one Meno cannot read - each with its NLL and SMILES_state; and what made them. */
 const generated = {

@@ -8,6 +8,7 @@ import { BETWEEN } from "./look";
 import { addSet, addStep, connect } from "./model";
 import { framesFitted, framesSettled, setSized } from "./fitFrames";
 import { fitResultSets, runStep, type RunWith } from "./run";
+import "../../../../testing/runsThere";
 
 /** Each molecule reaching `r` Å about its middle, as a look draws it. */
 const reaching = (r: number): RunWith["extentOf"] => () => ({ x0: -r, x1: r, y0: -r, y1: r });

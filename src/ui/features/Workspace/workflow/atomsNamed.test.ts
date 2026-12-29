@@ -25,6 +25,7 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { withoutNames } from "./atomsNamed";
 import { partsOf } from "./parts";
 import { procedureOf, proceduresSaved, procedureWorkspace, saveProcedure } from "./procedures";
+import "../../../../testing/runsThere";
 
 function page() {
   const doc = createWorkspaceDocument();

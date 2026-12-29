@@ -32,6 +32,7 @@ import { dropsOnRun, firstSeen, keepRun, placeResults, showRun, type RunWith } f
 import { keptByExit, resultsByExit, runHolds, type ByExit } from "./runGave";
 import { runRows } from "./runRows";
 import { readWorkflow } from "./saved";
+import "../../../../testing/runsThere";
 
 const extentOf: RunWith["extentOf"] = () => ({ x0: -1, x1: 1, y0: -1, y1: 1 });
 

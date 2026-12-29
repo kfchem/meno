@@ -24,6 +24,7 @@ import { readWorkspace, workspaceText } from "../../ui/features/Workspace/utils/
 import { setMembers } from "../../ui/features/Workspace/workflow/entries";
 import { stateOf, stepOf } from "../../ui/features/Workspace/workflow/flow";
 import { runStep, type RunWith } from "../../ui/features/Workspace/workflow/run";
+import "../../testing/runsThere";
 
 type Json = Record<string, any>;
 const FILE = readFileSync(new URL("./testdata/duplicatesOfForm5.json", import.meta.url), "utf8");

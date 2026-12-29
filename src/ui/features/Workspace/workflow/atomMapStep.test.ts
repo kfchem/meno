@@ -16,6 +16,7 @@ import { resultOf } from "./flow";
 import { resultsOf, runStep, type RunWith } from "./run";
 import { setName } from "./doers";
 import { BETWEEN } from "./look";
+import "../../../../testing/runsThere";
 
 /** A molecule in 3D as a step's entry: its atoms, bonds and places. */
 const entryOf = (m: Molecule, compound = 0, extra: Partial<SetEntry> = {}): SetEntry =>

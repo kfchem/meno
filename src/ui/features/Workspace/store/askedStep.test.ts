@@ -47,6 +47,7 @@ import { setMembers } from "../workflow/entries";
 import { resultOf, stateOf } from "../workflow/flow";
 import { readWorkflow } from "../workflow/saved";
 import { answersKept, questionOf, waitingAt, type Open } from "../workflow/asked";
+import "../../../../testing/runsThere";
 
 beforeAll(() => useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} }));
 

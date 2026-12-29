@@ -12,6 +12,7 @@ import { addMolecule3d, emptyWorkspaceDocument } from "../document";
 import { addSet, addStep, connect } from "./model";
 import { resultOf, inputOf } from "./flow";
 import { runStep, type RunWith } from "./run";
+import "../../../../testing/runsThere";
 
 // Skeletons: molecules in 3D whose hydrogens are not there (lib/chem/skeleton). The maintainer,
 // 2026-10-21: "treating a structure without hydrogens as a molecule is itself wrong" - no charge

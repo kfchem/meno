@@ -13,6 +13,7 @@ import { keepRun, placeResults, resultsNow, showRun, type RunWith } from "./run"
 import { HELD_LEAST_W, heldFrame } from "./heldView";
 import { setRan } from "./model";
 import { heldFile } from "../../../../test/keptFilesHeld";
+import "../../../../testing/runsThere";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 

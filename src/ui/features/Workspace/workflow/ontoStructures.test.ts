@@ -15,6 +15,7 @@ import { convergedAt } from "./converged";
 import { namedDrawn } from "../utils/quickAddSmiles";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { alkane, neopentane, type Shape } from "./shapes.fixtures";
+import "../../../../testing/runsThere";
 
 // 3D results onto structures (docs/WORKFLOWS.md, *3D results onto structures*): each structure drawn given what the 3D set
 // holds made of it, by its lasting id alone.

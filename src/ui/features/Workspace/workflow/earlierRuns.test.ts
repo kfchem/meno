@@ -5,6 +5,7 @@ import { droppedBy, gaveOf, namesOf, runAllNote, runNote, when } from "./earlier
 import { addStep, connect, setRan, withStepRuns } from "./model";
 import { dropsOnRun, keepRun, keptRun, runStep, showRun } from "./run";
 import { readWorkflow } from "./saved";
+import "../../../../testing/runsThere";
 
 /** A day's times, as this computer gives them: 14:02 on 22 October, and the day before. */
 const at = (h: number, m: number, day = 22) => new Date(2026, 9, day, h, m).getTime();

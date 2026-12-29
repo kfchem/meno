@@ -131,6 +131,7 @@ import { kindInfo } from "../workflow/kinds";
 import { entryOfSet, setEntries, setMembers, structureLineage } from "../workflow/entries";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { bareLeft, notMade, ONE_ROUND_AS_JOBS, oneRoundAsJobs, partsLeft, stereoFree, stereoOpen } from "./slices/stepRuns";
+import "../../../../testing/runsThere";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 

@@ -89,6 +89,7 @@ import { handOff, stepRefused, withPresets } from "../../render/presets";
 import { progressOf, SCENE } from "../../render/renderer";
 import { notFetched } from "../../parts/asked";
 import { need, part } from "../../parts/registry";
+import { noRuns } from "./runs";
 import { style3dOf } from "../../style3dOf";
 import { holdPicture } from "../../../../../lib/picture/held";
 import { entryCarried, picturesSaid, placePictures, renderEntries, type Rendered } from "../../workflow/renderStep";
@@ -2800,11 +2801,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   }
 
   return {
-    jobsSeen: {} as Record<string, JobSeen>,
-    menoWorking: {} as Record<number, { since: number; done: number; total: number }>,
-    stepsReadying: {} as Record<number, { since: number; total: number; jobs: readonly string[] }>,
-    runsGoing: [] as readonly RunGoing[],
-    repeatPasses: {} as Record<number, { pass: number; of?: number; stopping?: true; left?: readonly number[] }>,
+    ...noRuns(),
     runStep: (id: number) => onceKnown(() => runSteps([id])),
     runFrom: (id: number) => onceKnown(() => runSteps(heldByRepeats(doc.getState(), [id, ...stepsAfter(doc.getState(), id)]))),
     runAll: () => onceKnown(() => runSteps(allToRun(doc.getState()))),

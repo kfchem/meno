@@ -15,6 +15,7 @@ import { filterHow, howOf, kindInfo } from "./kinds";
 import { addSet, addStep, connect, updateStep } from "./model";
 import { runStep, type RunWith } from "./run";
 import { STATE_FINISHED } from "./meno";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 

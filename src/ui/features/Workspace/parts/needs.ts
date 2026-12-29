@@ -9,6 +9,8 @@ import { need, toCome, type PartName } from "./registry";
 
 /** Whether a document holds what a part draws. */
 const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } = {
+  // (a run under way, looked at till it ends; what a run gave is the document's, and drawn without it)
+  calculations: (doc) => !!doc.steps?.some((s) => s.running),
   // (a text's sheet, and the column where it opens on one, or on a PDF: a set's table, or the slides' steps, by a gesture alone)
   column: (doc) => !!doc.texts?.length || !!doc.textsLost?.length || !!doc.pdfs?.some((p) => p.reading),
   conversations: (doc) => !!doc.conversations?.length,

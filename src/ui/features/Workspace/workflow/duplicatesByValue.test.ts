@@ -8,6 +8,7 @@ import { howOf, kindInfo, needsOf } from "./kinds";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { SET_ASIDE } from "./structureSteps";
+import "../../../../testing/runsThere";
 
 // docs/WORKFLOWS.md, *Duplicates*: compared within each compound, or within
 // each value of a property across compounds - the same transition state

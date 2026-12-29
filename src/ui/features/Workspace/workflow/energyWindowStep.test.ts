@@ -13,6 +13,7 @@ import { howOf, kindInfo, madeName, needsOf, WINDOW_GUIDE } from "./kinds";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { SET_ASIDE } from "./structureSteps";
+import "../../../../testing/runsThere";
 
 // docs/WORKFLOWS.md, *Energy window*: within a window of each compound's
 // lowest, or of the lowest of those with one value of a property - each

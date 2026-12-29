@@ -23,6 +23,7 @@ import { reachOverFrames } from "../utils/molecule3d";
 import { partTaken } from "../utils/partTaken";
 import { keptByExit } from "../workflow/runGave";
 import type { Turn3D } from "./types";
+import "../../../../testing/runsThere";
 
 /** The page: two waters in a set, wired into a Repeat whose frame holds a Filter (pass < 3): its kept to Again, its rest to Done. */
 function page(options: Record<string, string | number>) {

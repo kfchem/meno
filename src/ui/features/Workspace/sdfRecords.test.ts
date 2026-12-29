@@ -16,6 +16,7 @@ import { addSet, addStep, connect } from "./workflow/model";
 import { partsOf } from "./workflow/parts";
 import { placeResults, runStep, type RunWith } from "./workflow/run";
 import { template } from "./workflow/testdata/enumerationCases";
+import "../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 

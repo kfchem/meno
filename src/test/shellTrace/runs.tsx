@@ -676,6 +676,9 @@ export const RUNS: Record<string, Run> = {
       await settings.press("Open log folder");
       await settings.gone();
       step("a step's");
+      // (there from the start in the app: Workspace/parts/all)
+      const { calculations } = await import("../../ui/features/Workspace/parts/calculations");
+      (await import("../../ui/features/Workspace/parts/registry")).give("calculations", calculations);
       const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
       const { storeOf } = await import("../../ui/features/Workspace/store");
       const doc = createWorkspaceDocument();

@@ -9,6 +9,7 @@ import { placeResults, runStep, type RunWith } from "./run";
 import { takes } from "./kinds";
 import { notFinishedRows } from "./structuresTable";
 import { DRAWN_ON_PAGE } from "./look";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 

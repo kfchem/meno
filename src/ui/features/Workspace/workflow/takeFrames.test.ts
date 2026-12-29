@@ -7,6 +7,7 @@ import { kindInfo } from "./kinds";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { keptNames, takeFrames } from "./takeFrames";
+import "../../../../testing/runsThere";
 
 const KCAL = factor("kcal/mol", "Eh");
 /** A path of five images - water's hydrogen moved along x - their energies (kcal/mol above the first) rising to a top at the third and down past where it began: a step's path, its last frame its entry. */

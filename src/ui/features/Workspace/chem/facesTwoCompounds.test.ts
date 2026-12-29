@@ -21,6 +21,7 @@ import { facesDrawn, facesShown } from "./facesDrawn";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { identityOfDrawn } from "./identityOf";
 import { CASES, hands, inEachRing, josiphos, mirrored, pair, turned } from "./testdata/planarChiral";
+import "../../../../testing/runsThere";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,

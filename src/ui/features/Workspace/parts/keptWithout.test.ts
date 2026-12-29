@@ -5,6 +5,8 @@ import { createWorkspaceDocument } from "../document";
 import type { Said } from "../conversation/types";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { readWorkspace, workspaceText } from "../utils/workspace";
+import { tableOfText } from "../../../../lib/table";
+import type { FlowParts } from "../workflow/parts";
 import { giveLater, part } from "./registry";
 
 const FRAME = { x0: 0, y0: 0, x1: 60, y1: 40 };
@@ -92,5 +94,50 @@ it("texts and their sheets are opened, moved, deleted, each undone, and saved to
   expect(at().texts).toEqual([]);
   back();
   expect(part("column")).toBeNull();
+  expect(fetched).not.toHaveBeenCalled();
+});
+
+it("a step with what it gave is opened, moved, wired, put down again, deleted, each undone, and saved to the byte, what runs it neither there nor asked for", () => {
+  const fetched = vi.fn(() => new Promise<never>(() => {}));
+  giveLater("calculations", fetched);
+  const page = () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    return { doc, at: store.getState };
+  };
+  const made = page();
+  const table = made.at().placeTable(tableOfText("a.csv", "n,E\n1,-3.2\n2,-4.1")!, { x: 0, y: 0 }, "Energies");
+  const id = made.at().addStep("chart", "meno", 400, 0, { set: table });
+  made.doc.edit("ran", (d) => ({ ...d, steps: d.steps!.map((s) => ({ ...s, ran: { at: 1, ok: true, said: "2 points", input: "a", kind: s.kind } })) }));
+  const given = workspaceText(made.at());
+  const { doc, at } = page();
+  at().openWorkspace(readWorkspace(given)!, true);
+  const saved = workspaceText(at());
+  expect(JSON.parse(saved)).toEqual(JSON.parse(given));
+  expect(at().steps[0].ran).toMatchObject({ ok: true, said: "2 points" });
+  const back = () => {
+    doc.undo();
+    expect(workspaceText(at())).toBe(saved);
+  };
+  const step = at().steps.find((s) => s.id === id)!;
+  at().moveStep(id, step.x + 50, step.y - 20);
+  expect(at().steps[0]).toMatchObject({ x: step.x + 50, y: step.y - 20 });
+  back();
+  at().moveSet(table, 10, 10);
+  back();
+  at().updateStep(id, { options: { title: "Energies" } });
+  back();
+  const had = [at().sets.length, at().steps.length];
+  expect(at().placeProcedure({ sets: at().sets, steps: at().steps, wires: at().wires } as FlowParts, 900, 0)).not.toBeNull();
+  expect([at().sets.length, at().steps.length]).toEqual(had.map((n) => 2 * n));
+  back();
+  at().removeStep(id, true);
+  expect(at().steps).toEqual([]);
+  back();
+  at().removeSet(table, true);
+  back();
+  expect(at().jobsKept(at().steps[0])).toBe(false);
+  expect(part("calculations")).toBeNull();
   expect(fetched).not.toHaveBeenCalled();
 });

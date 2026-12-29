@@ -12,6 +12,7 @@ import { drawnSmiles, drawnStereo } from "../chem/drawnSmiles";
 import { cipInput, cipSaid } from "../../../../lib/chem/cip/testdata/cipFrom";
 import { setStructures, setStructuresSeen, setStructuresTable } from "./run";
 import StructuresTableBody from "./StructuresTableBody";
+import "../../../../testing/runsThere";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer draws
 // the table, and what it shows is read off that.

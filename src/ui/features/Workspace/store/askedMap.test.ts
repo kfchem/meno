@@ -10,6 +10,7 @@ import { atomMapHow, ONE_EXIT } from "../workflow/kinds";
 import { readWorkflow } from "../workflow/saved";
 import { resultOf, stateOf } from "../workflow/flow";
 import { MAP_CHOSEN } from "../workflow/structureSteps";
+import "../../../../testing/runsThere";
 
 const at3d = (m: Molecule, id: number, x: number, y: number, species?: string): Molecule3D => ({
   id,
