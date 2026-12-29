@@ -240,6 +240,8 @@ function made(): CustomElementConstructor {
     #page = document.createElement("div");
     #editor: Edits.Editor | null = null;
     #coming: Promise<void> | null = null;
+    /** Its page was changed while it is seen, so that a picture of it on its way is of what it held before. */
+    #behind = false;
     /** Whether the page is to have the keys as soon as it is there: pressed, or Enter, on the picture. */
     #keys = false;
     /** Whether what it holds was changed since it was given. */
@@ -574,8 +576,9 @@ function made(): CustomElementConstructor {
         const { editorIn } = await fetched();
         const given = this.#file ? { file: this.#file } : this.#now && { drawn: this.#now.drawn ?? (await this.#drawnBeside()) };
         const editor = await editorIn(this.#page, given, this.getAttribute("drawing-style") ?? "meno", this.getAttribute("parts"), this.#ground(), (structures) => {
-          // (changed by the site while its picture is shown: the picture anew)
-          if (drawing !== this && !this.#page.classList.contains("shown")) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
+          // (changed by the site while its picture is shown: the picture anew; while that is yet to come, once it has)
+          this.#behind = this.#page.classList.contains("shown");
+          if (drawing !== this && !this.#behind) this.#anew();
           this.#edited();
           this.dispatchEvent(new CustomEvent("change", { detail: { empty: structures === 0, structures }, bubbles: true, composed: true }));
         });
@@ -609,6 +612,7 @@ function made(): CustomElementConstructor {
         this.#inside.role = "img";
       }
       const { picture, over } = this.#editor.rest(this.#zoom(), stays);
+      this.#behind = false;
       if (stays) return;
       if (this.#file) return this.#page.classList.remove("shown");
       const written = this.#written(picture);
@@ -618,6 +622,12 @@ function made(): CustomElementConstructor {
       over(written[1]);
       this.#page.classList.remove("shown");
       this.#named();
+      if (this.#behind) this.#anew();
+    }
+
+    /** The picture of what its page holds now, in place of the one shown. */
+    #anew(): void {
+      void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
     }
 
     #written(shown: Shown | null): [Shown | null, Element | null] {
@@ -790,7 +800,10 @@ function made(): CustomElementConstructor {
       }
       const from = frame.getBoundingClientRect();
       const timing = { duration: DURATION.move * 1000, easing };
+      const same = !atOnce && !!shown && shown.svg === this.#now?.svg && !!frame.querySelector(":scope > svg:not(.waiting, .leaving)");
       this.#now = shown;
+      // (a change is told a frame after it was made: its picture may be there already, and does not fade into itself)
+      if (same) return picture?.remove();
       for (const old of [...frame.children]) {
         if (old === picture || (!atOnce && old.classList.contains("leaving"))) continue;
         if (atOnce) {
