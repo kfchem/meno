@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { useIsPresent } from "motion/react";
+import { usePage } from "../page";
 import { DURATION } from "./motion";
 
 /**
@@ -88,10 +89,11 @@ export function arrival(arrivingMs: number) {
  */
 export function useLeaving(arriving = 0, says?: string) {
   const leaving = !useIsPresent();
+  const page = usePage();
   // (before any key can come: the focus let go as the part is drawn as going)
   useLayoutEffect(() => {
-    if (leaving) giveUpKeys(document);
-  }, [leaving]);
+    if (leaving) giveUpKeys(page.root);
+  }, [leaving, page]);
   const clock = useRef<ReturnType<typeof arrival> | null>(null);
   if (arriving > 0 && !clock.current) clock.current = arrival(arriving);
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type * as THREE from "three";
+import { hasKeys } from "../../../../lib/page/host";
 import PageHtml from "../components/PageHtml";
 import { askArea, askBox, askKey, askParts, caretOf, caretSpot, firstLineShown, movedBy, placeAtPoint, ASK } from "./askField";
 import { useEasedValues } from "./faded";
@@ -110,7 +111,7 @@ export default function PageAsk({
   }, []);
   useEffect(() => {
     const onSelection = () => {
-      if (input.current && document.activeElement === input.current) sync();
+      if (input.current && hasKeys(input.current)) sync();
     };
     document.addEventListener("selectionchange", onSelection);
     return () => document.removeEventListener("selectionchange", onSelection);
