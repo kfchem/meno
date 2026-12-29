@@ -14,12 +14,12 @@
   "pages": {
     "a picture made beforehand": 7740,
     "a molfile": 317500,
-    "a SMILES": 607400,
-    "a SMILES, no worker let start": 607000,
-    "a SMILES, and its molfile taken": 607400,
-    "a structure looked at": 3982000,
-    "a drawing edited": 3982000,
-    "a molecule looked at": 4100000
+    "a SMILES": 608800,
+    "a SMILES, no worker let start": 608300,
+    "a SMILES, and its molfile taken": 608800,
+    "a structure looked at": 3998000,
+    "a drawing edited": 3998000,
+    "a molecule looked at": 4116000
   },
   "files": {
     "editing": 51,
