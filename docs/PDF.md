@@ -529,7 +529,11 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   Sen, J. Am. Stat. Assoc. 63 (1968) 1379-1389). A piece between two
   joints, both its ends hidden by the lines meeting there, needs the rank
   correlation at 0.4: under it the piece is drawn bold, its way not known,
-  and that is said. Ranks, not a straight
+  and that is said. A wedge from a corner to a label is short, and the
+  lines at its corner hide a part of it: where fewer than eight widths are
+  left and they do not tell a wedge, it is measured again a pixel apart,
+  each width with the two beside it (2,3-dimethyltropane's wedge to its N,
+  in the smallest style, was read as drawn bold). Ranks, not a straight
   line's fit (2026-11-18): at 300 dpi the widths are measured a line
   apart and the pixels' grid makes them uneven by a fifth, so the fit
   failed most wedges.
