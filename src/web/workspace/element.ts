@@ -56,7 +56,7 @@ export interface WorkspaceElement extends HTMLElement {
 type Shown = { svg: string; drawn?: Drawn; named?: string };
 
 /** The attributes that change what is drawn. */
-const DRAWN_BY = ["smiles", "src", "zoom", "ink", "drawing-style"];
+const DRAWN_BY = ["smiles", "src", "zoom", "drawing-style"];
 
 /** The kinds of text and picture it gives. */
 const GIVEN_AS: readonly string[] = ["svg", "smiles", "molfile", "sdf", "rxn"];
@@ -530,7 +530,6 @@ function made(): CustomElementConstructor {
         const shown = await shownFrom(given.text, {
           style: this.getAttribute("drawing-style") ?? undefined,
           zoom: zoom === null || zoom === "fit" ? 1 : Number(zoom),
-          ink: this.getAttribute("ink") === "page" ? "page" : "paper",
           name: given.name,
           signal,
         });

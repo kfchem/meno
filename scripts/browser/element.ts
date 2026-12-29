@@ -89,10 +89,10 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   held(`it takes the element and one typeface, nothing else (${parts().join(", ")})`, parts().every((p) => ["meno-workspace", "element", "IBMPlexSans-Regular.woff2"].includes(p)) && parts().includes("IBMPlexSans-Regular.woff2"));
 
   const reaction = readFileSync(join(ROOT, "src/samples/diels-alder.rxn"), "utf8");
-  const inInk = await made(reaction, { ink: "page" });
-  heldSame("a file's picture, in the page's ink,", await put("file", { src: "/files/a.rxn", ink: "page" }), inInk);
-  await sized("file", inInk);
-  held("no paper is drawn in the page's ink, and the lines are of its colour", await page.evaluate<boolean>(`(() => { const svg = document.getElementById("file").shadowRoot.querySelector("svg"); return !svg.querySelector("rect") && getComputedStyle(svg.querySelector("line")).stroke === "rgb(200, 30, 30)"; })()`));
+  const filed = await made(reaction);
+  heldSame("a file's picture", await put("file", { src: "/files/a.rxn" }), filed);
+  await sized("file", filed);
+  held("it is on its paper, its lines in the style's colour whatever the page's words are in", await page.evaluate<boolean>(`(() => { const svg = document.getElementById("file").shadowRoot.querySelector("svg"); return !!svg.querySelector("rect") && getComputedStyle(svg.querySelector("line")).stroke === "rgb(20, 20, 20)"; })()`));
   held("a file that gives places takes no layout", parts().includes("picture") && !parts().some((p) => /^layout/.test(p)));
 
   const aspirin = await made(ASPIRIN);

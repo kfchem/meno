@@ -29,7 +29,7 @@ const NO_PLACES = "\n\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n" + ["C", "C",
 it.each([...PICTURED.slice(0, 6).map((p) => [p.name, p.smiles]), ["a molfile", PLACED_MOL], ["a reaction's file", sampleRxn], ["a molfile with no places", NO_PLACES], ["a SMILES that does not read", "C1CC"]])(
   "draws %s as the function that makes a picture by itself does",
   async (_, text) => {
-    for (const options of [{}, { ink: "page" as const, zoom: 2 }]) expect(await shownFrom(text, options)).toMatchObject(await renderStructure(text, options));
+    for (const options of [{}, { zoom: 2 }]) expect(await shownFrom(text, options)).toMatchObject(await renderStructure(text, options));
   },
   measured(2_000),
 );

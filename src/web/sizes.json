@@ -1,10 +1,10 @@
 {
   "parts": {
-    "element": 6290,
+    "element": 6270,
     "editor": 3085000,
     "editorWorkers": 3480000,
     "copying": 599500,
-    "picture": 295000,
+    "picture": 292700,
     "reader": 16450,
     "layout": 111300,
     "engine": 199500,
@@ -12,10 +12,10 @@
     "complexesKept": 70000
   },
   "pages": {
-    "a picture made beforehand": 6290,
-    "a molfile": 316000,
-    "a SMILES": 611000,
-    "a SMILES, no worker let start": 610500,
-    "a SMILES, and its molfile taken": 611000
+    "a picture made beforehand": 6270,
+    "a molfile": 315300,
+    "a SMILES": 607400,
+    "a SMILES, no worker let start": 607000,
+    "a SMILES, and its molfile taken": 607400
   }
 }
