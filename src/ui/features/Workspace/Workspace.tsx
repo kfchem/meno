@@ -73,6 +73,7 @@ import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { useSaveKey } from "./saveKey";
+import { PagePartsGiven, useWholePage, type PageParts } from "./pageParts";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
@@ -454,6 +455,7 @@ function WorkspaceContent({
   fadeIn?: boolean;
 }) {
   const host = useHost();
+  const whole = useWholePage();
   const fitNonce = useEditor((s) => s.fitNonce);
   const requestFit = useEditor((s) => s.requestFit);
 
@@ -2322,7 +2324,7 @@ function WorkspaceContent({
   const [startZoom] = useState(() => startingZoom(style));
   // Drops on the drawing: files, and objects and pictures out of Office (lib/drop)
   const dropRef = useRef<HTMLDivElement>(null);
-  useDropZone(dropRef, dropZone);
+  useDropZone(dropRef, dropZone, whole);
   // (no text of the page's selected on it or over it: Meno's own selection is what selects here)
   useKeepUnselected(dropRef);
   // Render: a picture or a film of molecules in 3D, asked in a card over the canvas (docs/RENDER.md)
@@ -2527,7 +2529,7 @@ function WorkspaceContent({
       {/* an empty page: one quiet line in the middle of what is seen - not while anything is on its way to it, a card
           says what could not be read, Quick Add or a menu is open, something is dragged over, a talk is given, or something is in hand
           (docs/WORKSPACE.md, *First steps*) */}
-      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} />
+      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} drops={whole} />
       {/* a file dropped being read: a quiet mark where it was dropped - come after a moment, so that a quick one shows
           none - until what it brings is placed, or the card saying why not takes its place */}
       <AnimatePresence>
@@ -4437,7 +4439,9 @@ function TabFiles({
   }, [ownTab, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
   useEffect(() => (ownTab ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [ownTab, tabId, store]);
-  useSaveKey(active, files);
+  const whole = useWholePage();
+  // (in a page that is not Meno's the save key is that page's)
+  useSaveKey(active && whole, files);
   return <>{children(files)}</>;
 }
 
@@ -4483,6 +4487,7 @@ export default function Workspace({
   active = true,
   document,
   nameTab,
+  parts = "all",
 }: {
   tabId: string;
   initialPayload?: string;
@@ -4499,7 +4504,10 @@ export default function Workspace({
   document?: DocumentStore<WorkspaceDocument>;
   /** Names the canvas's tab after the file it is saved as. */
   nameTab?: (label: string) => void;
+  /** What of the app's page it has: all of it, or the drawing alone, as in a page that is not Meno's (./pageParts). */
+  parts?: PageParts;
 }) {
+  const ownTab = document != null && parts === "all";
   // The document's drawing style - or one reaction arrow's own - opens in a
   // panel beside the canvas rather than over it, so the drawing stays in
   // view while it changes. One panel at a time.
@@ -4513,12 +4521,13 @@ export default function Workspace({
     if (talking) setPanel(null);
   }, [talking]);
   return (
+    <PagePartsGiven.Provider value={parts}>
     <EditorProvider tabId={tabId} document={document}>
       <div className="w-full h-full flex">
         {/* the canvas, and over its right side the column of texts and PDFs (docs/PDF.md, *One canvas*) */}
         <div className="relative flex-1 min-w-0 h-full flex">
         {/* (each its own part: should one fail, the other goes on - docs/ARCHITECTURE.md, *When a part fails*) */}
-        <TabFiles tabId={tabId} ownTab={document != null} active={active} nameTab={officeId == null ? nameTab : undefined}>
+        <TabFiles tabId={tabId} ownTab={ownTab} active={active} nameTab={officeId == null ? nameTab : undefined}>
           {(files) => (
             <CanvasBoundary files={files}>
               {(reloaded) => (
@@ -4530,7 +4539,7 @@ export default function Workspace({
                   initialKind={initialKind}
                   initialPath={initialPath}
                   officeId={officeId}
-                  ownTab={document != null}
+                  ownTab={ownTab}
                   files={files}
                   styleOpen={styleOpen}
                   toggleStyle={() => setPanel((p) => (p === "style" ? null : "style"))}
@@ -4544,7 +4553,7 @@ export default function Workspace({
           )}
         </TabFiles>
         {/* The texts the workspace holds, in their column */}
-        <ColumnBoundary>{(reloaded) => <TextColumn slideIn={reloaded} />}</ColumnBoundary>
+        {parts === "all" && <ColumnBoundary>{(reloaded) => <TextColumn slideIn={reloaded} />}</ColumnBoundary>}
         {/* (what is seen of the page, its right edge told to what keeps to its corner - the notices: ../../pageCorner) */}
         <PageEdge tabId={tabId} active={active && document != null} />
         </div>
@@ -4582,6 +4591,7 @@ export default function Workspace({
         </AnimatePresence>
       </div>
     </EditorProvider>
+    </PagePartsGiven.Provider>
   );
 }
 

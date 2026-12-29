@@ -178,6 +178,75 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   return own ?? "";
 }
 
+/** What is held of an element that may be edited: the app's page in it, worked by the pointer and the keys as a visitor works it. */
+async function edited(page: Page, asked: string[]): Promise<void> {
+  const el = 'document.getElementById("edited")';
+  await page.evaluate(`(async () => {
+    document.getElementById("more").replaceChildren();
+    scrollTo(0, 0);
+    const el = Object.assign(document.createElement("${NAME}"), { id: "edited" });
+    el.setAttribute("smiles", "CC");
+    el.setAttribute("edit", "on");
+    el.style.cssText = "width: 480px; height: 320px";
+    window.told = [];
+    for (const name of ["change", "editchange", "error"]) el.addEventListener(name, (e) => window.told.push([name, e.detail]));
+    document.getElementById("more").append(el);
+    await el.ready;
+  })()`);
+  const editing = () => asked.some((a) => a.startsWith("/meno/editing/"));
+  held("an element that may be edited fetches nothing of what edits till it is reached into", !editing());
+  const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(${el}.getBoundingClientRect())`);
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  // (each move given a frame to be seen in, as a hand gives it)
+  const mouse = async (type: string, at: { x: number; y: number }, more: object = {}) => {
+    await page.send("Input.dispatchMouseEvent", { type, ...at, button: "none", ...more });
+    await page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))");
+  };
+  await mouse("mouseMoved", { x: 2, y: 2 });
+  await mouse("mouseMoved", middle);
+  await until("the app's page to be drawn in the element", () => page.evaluate<boolean>(`!!${el}.shadowRoot.querySelector(".page.shown canvas") && ${el}.smiles === "CC"`));
+  held("the pointer over it brings the app's page, and the structure is had at once", editing() && (await page.evaluate<boolean>(`${el}.molfile.includes("M  END")`)));
+
+  const click = async (at: { x: number; y: number }) => {
+    await mouse("mouseMoved", at);
+    await mouse("mousePressed", at, { button: "left", clickCount: 1 });
+    await mouse("mouseReleased", at, { button: "left", clickCount: 1 });
+  };
+  const key = async (name: string, modifiers = 0) => {
+    const code = { key: name, modifiers, windowsVirtualKeyCode: name.toUpperCase().charCodeAt(0) };
+    await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...code, ...(modifiers ? {} : { text: name }) });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...code });
+  };
+  // (ethane lies level in the middle, as the app opens it, its right end half a bond, 20 px, from there: a double-click on an atom draws a bond out of it)
+  const end = { x: middle.x + 20, y: middle.y };
+  await mouse("mouseMoved", end);
+  for (const clickCount of [1, 2]) {
+    await mouse("mousePressed", end, { button: "left", clickCount });
+    await mouse("mouseReleased", end, { button: "left", clickCount });
+  }
+  const drawn = await page.evaluate<boolean>(`(async () => { for (let i = 0; i < 100 && ${el}.smiles !== "CCC"; i++) await new Promise((go) => setTimeout(go, 20)); return ${el}.smiles === "CCC"; })()`);
+  held("a bond is drawn out of an atom by the pointer", drawn);
+  await until("the change to be told", () => page.evaluate<boolean>(`window.told.some(([name, detail]) => name === "change" && detail.structures === 1 && !detail.empty)`));
+  await page.evaluate(`${el}.undo()`);
+  held("undo takes the bond back, and redo draws it again", await page.evaluate<boolean>(`(() => { const back = ${el}.smiles; ${el}.redo(); return back === "CC" && ${el}.smiles === "CCC"; })()`));
+  await click({ x: box.x + 12, y: box.y + 12 });
+  await key("z", 2);
+  held("the undo key pressed in it takes the bond back", await page.evaluate<boolean>(`${el}.smiles === "CC"`));
+  await page.evaluate(`${el}.redo()`);
+
+  await page.evaluate(`${el}.edit = "off"`);
+  await until("the picture of what was drawn", () => page.evaluate<boolean>(`${el}.shadowRoot.querySelectorAll(".frame > svg").length === 1 && !${el}.shadowRoot.querySelector(".page.shown")`));
+  held("switched off it shows the picture of what was drawn, and gives it", (await page.evaluate<string>(`${el}.get("smiles")`)) === "CCC" && (await page.evaluate<number>(`${el}.shadowRoot.querySelectorAll(".frame > svg line").length`)) === 2);
+  await page.evaluate(`${el}.edit = "on"`);
+  await mouse("mouseMoved", { x: 2, y: 2 });
+  await mouse("mouseMoved", middle);
+  await until("the page again", () => page.evaluate<boolean>(`!!${el}.shadowRoot.querySelector(".page.shown")`));
+  held("switched on again it has the drawing and its undo", await page.evaluate<boolean>(`(() => { const now = ${el}.smiles; ${el}.undo(); return now === "CCC" && ${el}.smiles === "CC"; })()`));
+  held("each switch is told, and no error", await page.evaluate<boolean>(`JSON.stringify(window.told.filter(([name]) => name !== "change")) === '[["editchange",{"edit":"off"}],["editchange",{"edit":"on"}]]'`));
+  await page.evaluate(`${el}.clear()`);
+  held("cleared it is empty, one step to undo", await page.evaluate<boolean>(`(() => { const none = ${el}.smiles; ${el}.undo(); return !none && ${el}.smiles === "CC"; })()`));
+}
+
 /** A page with one SMILES in it, which takes the element from the site `files`. */
 const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
@@ -255,6 +324,7 @@ async function main(): Promise<number> {
       async (page) => {
         await errorsHeard(page, errors);
         const own = await checked(page, at.url, asked);
+        await edited(page, asked);
         await laidOutAnyway(page, out, own, errors, built);
       },
       browserOptions(),
