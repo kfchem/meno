@@ -2249,7 +2249,16 @@ made after could put an H that was clear into something (`squareUp` in
     and each label, its H where one is written, nearer than 0.8 of a bond to
     a bond of a proline's ring - as near as two labels crowd - weighs what
     an atom on a bond does, and the side chain is turned the other way or
-    away (`prolineRoom.ts` `crowdingProlines`). The two bonds the chain
+    away (`prolineRoom.ts` `crowdingProlines`). A ring hung by one CH2 -
+    phenylalanine's, tyrosine's, histidine's - drawn on toward the C end
+    stands a bond straight above the next residue's N, that N's H between
+    the two, and as far from the next C=O; toward the N end it stands so
+    over the C=O before it. The residue at the N end has none before it, so
+    its ring is turned there, over the bond it hangs by, where that gives
+    it at least 0.4 of a bond more room and adds no fault
+    (`ringsClearOfChain.ts`; Leu-enkephalin's tyrosine 1.00 to 1.73). A
+    residue inside the chain has no freer side and stands as it did, a bond
+    from the N. The two bonds the chain
     leaves the pentagon by lie 24 degrees off its bisectors so, by rule,
     and the bisector instrument does not read a proline's N and alpha
     carbon where the main chain runs through them, the chain's bond the
