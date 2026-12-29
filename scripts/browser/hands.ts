@@ -1,4 +1,4 @@
-/** A visitor's hands on the elements of a site's page, for the checks of them (./filesHere.ts, ./talkHere.ts, ./columnHere.ts): the pointer and the keys as the browser itself gets them, and what is waited for before each. */
+/** A visitor's hands on the elements of a site's page, for the checks of them (./filesHere.ts, ./talkHere.ts, ./columnHere.ts, ./heardHere.ts): the pointer and the keys as the browser itself gets them, and what is waited for before each. */
 import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
 import type { Page } from "../figure/still/browser";
 import { came, until } from "./served";

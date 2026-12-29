@@ -12,6 +12,7 @@ import { pdfRoom, POINT, pointOf } from "../../../../lib/pdf/layout";
 import { onPage, ordered, selectedWords } from "../utils/pdfSelection";
 import { carriedTo, wordsRoom } from "../utils/putRows";
 import { placeBy } from "../utils/wordsTyped";
+import { topmostAt } from "../../../../lib/page/host";
 
 /** Where the canvas is, and the page under a point of the window: what words let go are put down by. */
 type CanvasPlace = { canvas: () => HTMLElement | null; worldAt: (clientX: number, clientY: number) => { x: number; y: number } | null };
@@ -49,9 +50,8 @@ export function putDownAt(store: EditorStore, home: number, e: PointerEvent): { 
 
 /** Whether a point of the window is over the canvas, not what lies over it. */
 export function overCanvasAt(store: EditorStore, x: number, y: number): boolean {
-  const place = places.get(store);
-  const over = document.elementFromPoint(x, y);
-  return !!place && !!over && over === place.canvas();
+  const canvas = places.get(store)?.canvas();
+  return !!canvas && topmostAt(canvas, x, y) === canvas;
 }
 
 /** Whether a point of a page, in points from its top left, lies on the words selected there. */

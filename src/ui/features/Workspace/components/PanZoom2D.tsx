@@ -268,7 +268,7 @@ export function PanZoom2D() {
     // (a press let go anywhere but on the canvas - over the column, outside
     // the window - is let go here too: no pan begins later from where it came down)
     const onUpElsewhere = (e: PointerEvent) => {
-      if (e.target === dom || (!maybe.current.active && !dragging.current && !dblHold.current.active)) return;
+      if (heardAt(e) === dom || (!maybe.current.active && !dragging.current && !dblHold.current.active)) return;
       if (e.pointerId === maybe.current.id || e.pointerId === dblHold.current.id) onUp(e);
     };
     // The view zoomed at once by `factor`, keeping the point under the

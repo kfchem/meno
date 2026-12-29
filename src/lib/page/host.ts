@@ -66,6 +66,12 @@ export function hasKeys(el: Element): boolean {
   return (root && "activeElement" in root ? root.activeElement : document.activeElement) === el;
 }
 
+/** What lies topmost at a point of the window, in the root `el` is in: seen from outside an element's own root, all in it is the element. */
+export function topmostAt(el: Element, x: number, y: number): Element | null {
+  const root = el.getRootNode?.() as Partial<DocumentOrShadowRoot> | undefined;
+  return root?.elementFromPoint ? root.elementFromPoint(x, y) : document.elementFromPoint(x, y);
+}
+
 /** `el`, as much of it as a host needs. */
 type Place = Pick<HTMLElement, "addEventListener" | "removeEventListener" | "dispatchEvent" | "contains" | "getRootNode">;
 

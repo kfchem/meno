@@ -7,6 +7,7 @@ import { samePage } from "../utils/samePage";
 import { framesAcross } from "./frameJournal";
 import { releaseHeldPresses } from "./gesture";
 import { turnsAcross } from "./turnJournal";
+import { heardAt } from "../../../../lib/page/heardAt";
 import type { HearsEvents } from "../../../../lib/page/host";
 
 /**
@@ -74,7 +75,7 @@ export function watchPressSteps(
     const e = ev as PointerEvent;
     // (another finger beside the one held is no press of its own; a first one is, whatever was heard of the last)
     if (pressed && pressed.id !== e.pointerId && !e.isPrimary) return;
-    pressed = onPage(e.target) ? { id: e.pointerId, state: doc.getState() } : null;
+    pressed = onPage(heardAt(e)) ? { id: e.pointerId, state: doc.getState() } : null;
   };
   const onEnd = (ev: Event) => {
     if (!pressed || (ev as PointerEvent).pointerId !== pressed.id) return;

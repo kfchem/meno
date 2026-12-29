@@ -37,6 +37,7 @@ import { DOUBLE_CLICK_MS } from "../constants";
 import { RESUME_MS, StrokeTaking } from "../utils/strokeTaking";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { writeCursor } from "../../../theme/cursors";
+import { heardAt } from "../../../page";
 
 /** How long after one stroke the next may come and join it, in ms. */
 const JOIN_MS = 1500;
@@ -104,7 +105,8 @@ export default function InkWriting() {
       }
       // (a talk: a pen on the surface it is given on, only)
       const talk = st.presenting != null;
-      if (talk ? !pen || ev.target !== stageOf(store).layer : ev.target !== dom) return;
+      const on = heardAt(ev);
+      if (talk ? !pen || on !== stageOf(store).layer : on !== dom) return;
       const mode = talk ? null : st.inkMode;
       if (!pen && !(mode && ev.button === 0)) return;
       // (a pen's eraser end, or its button, rubs out; so does the card's eraser)

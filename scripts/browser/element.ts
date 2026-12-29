@@ -7,7 +7,7 @@
  * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); fetched: of the part they are of, as it comes (./textsFetched.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); fetched: of the part they are of, as it comes (./textsFetched.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -26,6 +26,7 @@ import { IN_THE_PICTURE, picturePage, pictureRead } from "./pictureRead";
 import { stylesOpened, stylesPage } from "./stylesOpened";
 import { textsFetched, textsPages } from "./textsFetched";
 import { columnHere } from "./columnHere";
+import { heardHere } from "./heardHere";
 import { filesHere, wholeFiles } from "./filesHere";
 import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
@@ -1301,7 +1302,8 @@ async function main(): Promise<number> {
       async (page) => {
         await errorsHeard(page, errors);
         const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held) };
-        const one = Object.entries({ ...alone, fetched: () => textsFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
+        const heard = () => heardHere(page, at.url, read, held);
+        const one = Object.entries({ ...alone, heard, fetched: () => textsFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {
           await page.send("Page.navigate", { url: at.url });
           await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
@@ -1323,6 +1325,7 @@ async function main(): Promise<number> {
         await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
         await stylesOpened(page, `${at.url}styles/`, NAME, held);
         await textsFetched(page, at.url, NAME, errors, held);
+        await heard();
         await laidOutAnyway(page, out, own, errors, built);
         await pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });
       },
