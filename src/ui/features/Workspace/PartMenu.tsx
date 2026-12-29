@@ -1927,7 +1927,12 @@ export default function PartMenu({
     item.run();
   };
   // (on a page looked at, nothing left that it may do: no menu)
-  if (looking && !own.length && !selIcons.length && !selList.length) return null;
+  // (with nothing left to offer it is not open: said to who opened it, before anything of it is seen, so that Escape and the keys are the page's)
+  const nothing = looking && !own.length && !selIcons.length && !selList.length;
+  useLayoutEffect(() => {
+    if (nothing) onClose();
+  }, [nothing, onClose]);
+  if (nothing) return null;
   return (
     <ChoicesOpen value={{ open: choosing, setOpen: setChoosing }}>
     <motion.div

@@ -73,6 +73,7 @@ import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { useSaveKey } from "./saveKey";
+import { lookedAt } from "./store/lookedAt";
 import { PagePartsGiven, PageUseGiven, partsHere, usePartsGiven, type PageParts, type PageUse } from "./pageParts";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
@@ -1521,6 +1522,8 @@ function WorkspaceContent({
         // (words selected in a PDF, where nothing else is: their words)
         if (what === "copy" && !selected && selects(st.pdfSel)) void copyWords();
         else if (what === "copy") void clip.copy();
+        // (on a page looked at nothing is cut or pasted)
+        else if (lookedAt(store)) return;
         else if (what === "cut") void clip.cut();
         else {
           askedNext();

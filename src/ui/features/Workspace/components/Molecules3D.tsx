@@ -12,6 +12,7 @@ import ScreenShade3D from "./ScreenShade3D";
 import WarmShaders3D from "./WarmShaders3D";
 import { MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
+import { lookedAt } from "../store/lookedAt";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { selectionHeld, type SelectionHeld } from "../store/oneSelection";
 import { ballsDrawn, frameOf, lookOf, nearestAtom, onMolecule, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
@@ -459,7 +460,9 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           return { x: q.x, y: q.y };
         };
         // (the copy key held at the press: it stays, and a copy of it - or of the selection it is in - follows the pointer)
-        if (g.copy) {
+        // (on a page looked at nothing is moved or copied by a drag: it turns, selected or not)
+        const looked = lookedAt(store);
+        if (g.copy && !looked) {
           gesture.current = null;
           const copied = dragCopy(store, toPage, { x: g.sx, y: g.sy }, { kind: "molecule3d", id: g.id }, (u) => {
             store.getState().endPanHold(u.pointerId);
@@ -471,7 +474,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         }
         // selected - by the press itself, held, or before - it moves, and all that is selected with it, of every kind, as from anything
         // else selected (utils/dragSelection); else it turns
-        if (store.getState().sel3d.has(g.id)) {
+        if (!looked && store.getState().sel3d.has(g.id)) {
           gesture.current = null;
           const group = [...selectionCarried(store.getState()).molecules3d];
           for (const id of group) spins.current.delete(id);
@@ -526,7 +529,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       // (a press that asks for the menu - a Ctrl-click on a Mac too - leaves the selection to the menu, and turns nothing)
       if (e.button !== 0 || asksForMenu(e, IS_MAC)) return;
       // on a measurement's value that can be set: a drag across it sets it
-      if (label) {
+      if (label && !lookedAt(store)) {
         const st = store.getState();
         const m = st.molecules3d.find((x) => x.id === label.id);
         const x = m?.measures?.find((k) => k.id === label.measure);
