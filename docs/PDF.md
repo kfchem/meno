@@ -1371,7 +1371,7 @@ Built:
   - From the press with the key until the button comes up, a compound's card is let go, easing out, and comes again where the pointer is after.
   - A press between two lines, or just past a line's end, counts as on the line beside it.
   - The words selected are marked in Meno's light, the same on the stack and in the column.
-  - Cmd/Ctrl+C copies them, or *Copy words* in the PDF's menu, the key beside it; a right-click in the column opens that menu too. They are copied as a PDF viewer copies them (2026-10-15): each of the page's lines on a line of its own, a blank line where the next stands further below than a line is tall (a paragraph's end, a heading set apart), a word broken at a line's end whole, and each page's on from the last's. Before, a line's end was copied as a space.
+  - Cmd/Ctrl+C copies them, or *Copy words* in the PDF's menu, the key beside it; a right-click in the column opens that menu too, by the pointer. They are copied as a PDF viewer copies them (2026-10-15): each of the page's lines on a line of its own, a blank line where the next stands further below than a line is tall (a paragraph's end, a heading set apart), a word broken at a line's end whole, and each page's on from the last's. Before, a line's end was copied as a space.
   - Selecting words lets the drawing's selection go. Esc, or a click elsewhere, lets the words go.
 - **Searching**, with Cmd/Ctrl+F or *Find in PDF…* in the right-click menu on empty space.
   - A field opens over the top of the column, holding the words selected, if any.

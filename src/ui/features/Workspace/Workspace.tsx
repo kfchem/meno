@@ -1322,6 +1322,8 @@ function WorkspaceContent({
       ...(menuAsk.kind === "molecule3d" ? wholeOn3d(store, menuAsk.id) : {}),
       // (a PDF's, right-clicked on a link in the column: the link, for its row)
       ...(menuAsk.link ? { link: menuAsk.link } : {}),
+      // (the one asked for in the column says no kind: over the column, where it was asked for)
+      ...(menuAsk.kind ? {} : { overColumn: true }),
       at: pasteTarget(),
       x: menuAsk.clientX - box.left,
       y: menuAsk.clientY - box.top,
