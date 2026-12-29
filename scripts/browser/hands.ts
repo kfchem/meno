@@ -59,7 +59,8 @@ export function handsOn(page: Page) {
       //  look and the press, and is pressed where it then is - one that heard it and does nothing is not pressed again)
       await page.evaluate(`void ((b) => { window.pressedHere = { b, heard: false }; b.addEventListener("${heard}", () => (window.pressedHere.heard = true), { capture: true, once: true }); })(${found})`);
       await press(last!, button, clicks);
-      if (await page.evaluate<boolean>("window.pressedHere.heard || !window.pressedHere.b.isConnected")) return;
+      // (an icon that is put down from under the pointer goes away without a click of its own, a moment after the press)
+      if (await came(() => page.evaluate<boolean>("window.pressedHere.heard || !window.pressedHere.b.isConnected"), 1000)) return;
       if (tries === 3) throw new Error(`${what} in "${id}" was pressed three times and heard none`);
     }
   };
