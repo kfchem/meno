@@ -2002,7 +2002,7 @@ molecule for each compound, its conformers its frames: one list of atoms,
 one of bonds, and a list of places for each frame. So the conformers of a
 compound have to have their atoms in one order, and records of one molecule
 need not: another program, or another drawing, lists them otherwise.
-*As conformers* (`workflow/meno.ts` `asConformers`, `workflow/renumbered.ts`
+*As conformers* (`workflow/compoundKeys.ts` `asConformers`, `workflow/renumbered.ts`
 `asFirst`) matches each entry with its compound's first
 (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*) and:
 

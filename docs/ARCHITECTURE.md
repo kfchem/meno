@@ -718,6 +718,13 @@ import: `part(name)`, the door or null and never a promise; `usePart(name)`, the
 `need(name)`, which fetches it, once however many ask; `whenThere(name, act, lost)`, a gesture done at once where the part is there, else
 kept and done in its order as it comes. Those with a door:
 
+- `calculations`, what runs a workflow's steps: a step's run from its start to what it gave put on the page (`store/slices/stepRuns.ts`),
+  the work of Meno's own steps (`workflow/meno`, `structureSteps`, `run`) and the reading of what a program gave (`workflow/programs`). A
+  document needs it for a run under way alone, and in a browser, which runs no job, for nothing: there a job a file names is neither
+  looked at nor stopped, and only an earlier run asked to be shown fetches it. The store has the acts of a run from its making
+  (`store/slices/runs.ts`), each kept till the part has come. The page keeps what a step is and what it gave, how a set is laid and which
+  runs still stand (`workflow/setsLaid`), what makes two structures one compound (`compoundKeys`), and what a file and a card ask of a
+  program's answer (`programsKept`);
 - `column`, the texts and their column: the column at the page's side with all it shows (texts, PDFs, sets' tables, the slides' steps), what
   the canvas draws of it, the texts' sheets on the page, and the grammars both are read by. In a browser a document that holds a text, or a
   PDF read in the column, is shown once it is there; else it is asked for as a menu that offers a text, a table or the slides' steps opens,
@@ -764,7 +771,7 @@ How they are kept:
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.
   `parts/apart.test.ts` holds that what the element loads with the page reaches none of a part's own, and that nothing outside a part
-  imports a file inside it; the app's own window (`App.tsx`, Settings) is named there. `src/web/sizes.json` has a ceiling for each part
+  imports a file inside it; the app's own window (`App.tsx`, `main.tsx`, Settings) is named there. `src/web/sizes.json` has a ceiling for each part
   and one for the page by itself.
 
 ### What is laid over a page
@@ -2011,7 +2018,7 @@ not taken from either.
   is looked at the same way, and picks them up. What a plugin sends and
   reads back is checked as data (`workflow/programs.ts`). A step keeps
   the run before its last and every run kept, with what each gave
-  (`keepRun`, `dropsOnRun`, `keptRun`, `showRun` in `workflow/run.ts`), as
+  (`keepRun`, `keptRun`, `showRun` in `workflow/run.ts`, `dropsOnRun` in `setsLaid.ts`), as
   a new run's results come in. What a run would drop is said before it
   (`workflow/earlierRuns.ts`).
 - **A workflow's parts in the selection** (`selFlow`, beside `sel` and

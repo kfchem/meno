@@ -233,7 +233,7 @@ it holds, shown first in a card - each its name, which can be changed, its
 atoms, its formula, its notes and what looks wrong - and those ticked
 placed in 3D as a set of their own, laid out as a step's results are, in
 free space nearest where they were asked for, one step to undo
-(`placeAsSet`, `workflow/run.ts`). The set is named for where they came
+(`placeAsSet`, `workflow/setsLaid.ts`). The set is named for where they came
 from - the PDF's name and its page or pages (*made-up-si.pdf, p. 2*), the
 text's name, or *Pasted structures* - and can be renamed as a chemist's
 set is (docs/WORKFLOWS.md). Each molecule is bonded by distance, its bonds'
