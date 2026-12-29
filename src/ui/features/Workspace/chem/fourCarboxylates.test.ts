@@ -12,7 +12,7 @@ import { doubleBondSides } from "../../../../lib/chem/doubleSides";
 import type { Atom, Bond } from "../../../../lib/chem/layout2d";
 import { layoutOptionsFor, STYLE_PRESETS, type DrawingStyle } from "../../../../lib/chem/style";
 import { labelsLandingIn } from "../../../../lib/layout/labelsRead";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { cleanUp } from "./cleanUp";
 import { partFormula } from "./formulasWritten";
 import { structureFromSmiles } from "./fromSmiles";

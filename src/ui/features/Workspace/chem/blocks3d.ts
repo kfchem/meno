@@ -13,7 +13,6 @@ import { bondsWantedAlone, readAlone } from "../../../../lib/chem/labelOnBonds";
 import type { Arrow, Model, Molecule3D, Plus } from "../store/types";
 import { groupShape } from "../utils/groupShape";
 import { structuresIn } from "./structuresIn";
-import { metal } from "../../../../lib/chem/perception/elements";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { forFlatReaders, undrawnHydrogens } from "./drawing";
 import { drawnBox } from "../../../../utils/importers";

@@ -24,13 +24,15 @@ export const cleaningThere = (): Promise<Cleaning> => askedOf("cleaning", async 
  * is (./meanwhile). `atoms`: those of the structures it is asked about.
  */
 async function onceCome<T>(store: CleanUpPage, atoms: readonly (readonly number[])[], stop: AbortSignal | undefined, act: (door: Cleaning, standing: readonly number[] | null) => Promise<T>): Promise<T | undefined> {
+  // (nothing there to lay out: the part is not fetched for it)
+  if (!atoms.length) return undefined;
   const watched = watchStructures(store, atoms, stop);
   const letGo = new Promise<null>((go) => (watched.signal.aborted ? go(null) : watched.signal.addEventListener("abort", () => go(null), { once: true })));
   try {
     const door = await Promise.race([cleaningThere(), letGo]);
     if (!door) return undefined;
     const standing = atoms.filter((_, k) => watched.stands(k));
-    if (atoms.length && !standing.length) return undefined;
+    if (!standing.length) return undefined;
     return await act(door, standing.length < atoms.length ? standing.flat() : null);
   } finally {
     watched.end();

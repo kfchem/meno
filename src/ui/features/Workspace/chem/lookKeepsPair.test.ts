@@ -16,7 +16,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { bondKindMenu, bondKindOf, type BondKindName } from "../utils/bondKinds";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { cleanUp } from "./cleanUp";
 import { partFormula } from "./formulasWritten";
 import { smilesToCopy } from "./drawnSmiles";

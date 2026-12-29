@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { STYLE_PRESETS } from "../../../../lib/chem/style";
 import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
 import type { Model } from "../store/types";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { partFormula } from "./formulasWritten";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { resolve } from "./resolve";

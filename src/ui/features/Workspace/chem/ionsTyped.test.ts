@@ -9,7 +9,7 @@ import { buildTextLabels, labelSetOf, type Atom as LAtom, type TextRun } from ".
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { ACS_1996 } from "../../../../lib/chem/style";
 import { labelTextOf, readLabel } from "../utils/labelTyping";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { writtenLetters } from "../utils/writtenLetters";
 import { readingParts } from "../quickAddSmiles";
 import type { Model } from "../store/types";

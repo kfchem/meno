@@ -12,7 +12,7 @@ import { STYLE_PRESETS } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { cleanUp } from "./cleanUp";
 import { undrawnHydrogens } from "./drawing";

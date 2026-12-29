@@ -26,7 +26,7 @@ import { complexKeptOf, keptIdentity, lettersTakeMore, unpacked, type KeptComple
 import { matchesOf, type Matched } from "./keptMatched";
 import { clearingAtMetals, fourForms, inputLaid, layoutJob, movedBy, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { stereoOf } from "./stereoOf";
-import { nextFree, fragmentsHolding, fragmentsOf, piecesOf, structuresApart } from "./pieces";
+import { nextFree, fragmentsOf, piecesOf, structuresApart } from "./pieces";
 import { givenKept } from "./givenKept";
 import { partOf } from "./structuresIn";
 import { atLabelOfSeveral } from "./heldGroup";
@@ -79,7 +79,7 @@ import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
 import { ionsBeside, setsTogether } from "./ionsBeside";
 import { clearOfEachOther, type Stood } from "./keptClear";
 import { guestsIn, guestsKept } from "./guestsKept";
-import { CleanUpStopped, CleanUpSuperseded, laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
+import { laidOnFreeIds, watchStructures, type CleanUpPage } from "./meanwhile";
 import { ALIKE_NOT_SHAPED, cameNoNearer, DoesNotFold, laidToShape, NOT_SHAPED, shapeLostBy } from "./toShape";
 import { partSelected } from "./partSelected";
 import { labelJudged, piecesAsked } from "./piecesAsked";
