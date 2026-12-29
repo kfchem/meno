@@ -17,7 +17,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { StepRan, WorkflowStep } from "../store/types";
 import { doerNamed, howKept, nameKept } from "./doerKept";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { absentSaid, byOf, stepRole, stepValues } from "./doers";
+import { absentSaid, stepRole, stepValues } from "./doers";
 import { inputKey, resultOf } from "./flow";
 import { addSet, addStep, connect, setRan } from "./model";
 import { placeResults } from "./run";
@@ -97,7 +97,7 @@ describe("who did a run, kept with it", () => {
     made = addStep(made, "check-structures", 10, 0);
     const [first] = made.steps!;
     made = connect(made, { set: made.sets![0].id }, first.id);
-    made = placeResults(made, first, { molecules: [], rest: [], holds: "structures", drawn: { made: [], rest: [] } }, { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf, now: 1 });
+    made = placeResults(made, first, { molecules: [], rest: [], holds: "structures", drawn: { made: [], rest: [] } }, { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }) });
     made = setRan(made, first.id, { at: 1, ok: true, said: "none", input: inputKey(made, first, "meno"), kind: first.kind });
     made = addStep(made, "conformers", 20, 0, undefined, "sketchkit");
     const id = made.steps![1].id;
