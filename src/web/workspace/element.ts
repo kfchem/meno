@@ -463,7 +463,8 @@ function made(): CustomElementConstructor {
       void drawing?.rest();
       goesTo(this);
       await this.#editor.show(this.#use(), this.#frame, this.#frame.querySelector(":scope > svg:not(.leaving)") ?? this.querySelector(":scope > svg"), this.#zoom());
-      if (drawing !== this) return;
+      // (left as its page came: shown in its turn again)
+      if (drawing !== this) return this.isConnected && this.#file ? this.seen() : undefined;
       // (not before: a press on one still fading is the picture's under it)
       this.#page.inert = false;
       this.#page.classList.add("shown");

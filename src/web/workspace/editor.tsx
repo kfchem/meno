@@ -327,6 +327,8 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   };
   const turned = turnedByItself(root.host as HTMLElement, "turning", store);
   let whole = () => {};
+  /** One waiting for its page to be whole, told: it is, or is put by before it came. */
+  let waited = () => {};
   const wholeDrawn = () => whole();
   const draw = (on: boolean, seenBeside = false) =>
     react.render(
@@ -360,6 +362,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       if (!place.hasAttribute(STILL_KEPT) && !more())
         seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
       return new Promise((go) => {
+        waited = go;
         whole = () => {
           turned.drawn(true);
           go();
@@ -369,6 +372,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     },
     rest(zoom, stays) {
       whole = () => {};
+      waited();
       turned.drawn(stays);
       place.toggleAttribute(STILL_KEPT, stays);
       const made = picture(zoom);
@@ -389,6 +393,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       };
     },
     gone() {
+      waited();
       turned.gone();
       unheard();
       unkeyed();

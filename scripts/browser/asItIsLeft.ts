@@ -121,7 +121,8 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     await rest(60);
     const then = await ofMolecule(id);
     await rest(1500);
-    return { turned: Math.abs(before.x1 - before.x0 - (then.x1 - then.x0)) > 3 || Math.abs(before.sum - then.sum) > 0.02 * before.sum, moved: Math.max(Math.abs((await ofMolecule(id)).x - before.x), Math.abs(then.x - before.x)) };
+    const last = await ofMolecule(id);
+    return { turned: [then, last].some((a) => Math.abs(before.x1 - before.x0 - (a.x1 - a.x0)) > 3 || Math.abs(before.sum - a.sum) > 0.02 * before.sum), moved: Math.max(Math.abs(last.x - before.x), Math.abs(then.x - before.x)) };
   };
   const STEPS = [0.25, 0.5, 0.75, 1];
   const byMouse = (from: { x: number; y: number }, by: number) =>
@@ -205,4 +206,20 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   held("a press in it stops it, for good: left and come back to, it stands", stopped && !(await turns("last")));
   await away();
   await page.evaluate(`(() => { document.activeElement.blur(); scrollTo(0, 0); document.getElementById("more").style.cssText = ""; })()`);
+
+  // Cut short as its page was coming: those after it are shown all the same, and so is it where it is still there
+  await away();
+  const cutShort = (how: string) =>
+    page.evaluate<boolean>(`(async () => {
+      const made = (id) => Object.assign(document.getElementById("looked").cloneNode(), { id });
+      const [one, next] = [made("one"), made("next")];
+      document.getElementById("more").replaceChildren(document.getElementById("looked"), one, next);
+      while (!one.shadowRoot.querySelector(".page canvas")) await new Promise((go) => setTimeout(go));
+      const coming = !one.shadowRoot.querySelector(".page.shown");
+      ${how};
+      return coming;
+    })()`);
+  const shown = (id: string) => until(`"${id}" to be shown after one was cut short`, () => has(id, `!!root.querySelector(".page.shown")`));
+  held("one taken away as its page comes keeps none after it waiting", (await cutShort("one.remove()")) && (await shown("next"), true));
+  held("one left for another as its page comes is shown in its turn", (await cutShort(`document.getElementById("looked").dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))`)) && (await shown("next"), await shown("one"), true));
 }
