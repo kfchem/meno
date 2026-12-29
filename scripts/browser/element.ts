@@ -7,7 +7,7 @@
  * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -23,6 +23,7 @@ import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { asItIsLeft, ETHANE } from "./asItIsLeft";
 import { partsFetched } from "./partsFetched";
 import { IN_THE_PICTURE, picturePage, pictureRead } from "./pictureRead";
+import { comesWhole, comesWholePage } from "./comesWhole";
 import { stylesOpened, stylesPage } from "./stylesOpened";
 import { textsFetched, textsPages } from "./textsFetched";
 import { workflowFetched, workflowPages } from "./workflowFetched";
@@ -1287,6 +1288,8 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "form/index.html"), FORM_PAGE);
     mkdirSync(join(out, "pictures"));
     writeFileSync(join(out, "pictures/index.html"), picturePage(NAME));
+    mkdirSync(join(out, "whole"));
+    writeFileSync(join(out, "whole/index.html"), comesWholePage(NAME));
     mkdirSync(join(out, "styles"));
     writeFileSync(join(out, "styles/index.html"), stylesPage(NAME));
     for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME) })) {
@@ -1304,7 +1307,7 @@ async function main(): Promise<number> {
         await errorsHeard(page, errors);
         const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held) };
         const heard = () => heardHere(page, at.url, read, held);
-        const one = Object.entries({ ...alone, heard, fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
+        const one = Object.entries({ ...alone, heard, whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {
           await page.send("Page.navigate", { url: at.url });
           await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
@@ -1327,6 +1330,7 @@ async function main(): Promise<number> {
         await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
         readFetched(asked.slice(before), built, held);
         await stylesOpened(page, `${at.url}styles/`, NAME, held);
+        await comesWhole(page, `${at.url}whole/`, NAME, held);
         await textsFetched(page, at.url, NAME, errors, held);
         await workflowFetched(page, at.url, NAME, errors, held);
         await heard();

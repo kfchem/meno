@@ -648,6 +648,8 @@ export function returnedNow(was: Appeared, before: Graph<{ id: number }, unknown
  * as the view zooms or the typeface changes are drawn as they come, the structure kept in view. Those held now are told by `held`.
  *
  * One that was still leaving as it came back - a deletion undone at once - goes on from the size it was last drawn at (`shownAt`).
+ *
+ * `made` Infinity: the page is not seen yet (components/pageSeen). All of them have come, one on its way or held too.
  */
 export function appearedOnClock(
   appeared: Appeared,
@@ -667,7 +669,10 @@ export function appearedOnClock(
     live.add(t);
     let c = seen.get(t);
     const done = c != null && !holding?.has(t) && clock - c >= APPEAR_MS;
-    if (!done && (held?.has(t) || holding?.has(t))) {
+    if (made === Infinity) {
+      if (c == null || !done) seen.set(t, (c = clock - APPEAR_MS));
+      holding?.delete(t);
+    } else if (!done && (held?.has(t) || holding?.has(t))) {
       // (not started while held; started now as it is let go)
       c = clock;
       seen.set(t, c);
@@ -694,13 +699,13 @@ export function appearedOnClock(
 /**
  * `left` as the drawing's clock has it: each from the clock's time `clock` the drawing first saw it gone at, from the size it was
  * last drawn at (`shownAt`, by atom id: one coming into view still - where it is not drawn smaller, as the store has it), kept in
- * `seen` - one whose time was up by `made`, when the drawing was made, as gone already. Those first seen now: `fresh`.
+ * `seen` - one whose time was up by `made`, when the drawing was made, as gone already, and each on a page not seen yet (`made` Infinity). Those first seen now: `fresh`.
  */
 export function leftOnClock<L extends Left<{ id: number }, unknown>>(left: readonly L[], seen: WeakMap<L, { at: number; from: number }>, clock: number, made: number, shownAt: (id: number) => number | undefined): { left: L[]; fresh: readonly L[] } {
   const fresh: L[] = [];
   const out = left.map((l) => {
     let c = seen.get(l);
-    if (!c) {
+    if (!c || made === Infinity) {
       const late = made - l.at >= LEAVE_MS;
       c = late ? { at: clock - LEAVE_MS, from: l.from } : { at: clock, from: shownAt(l.atoms[0].id) ?? l.from };
       if (!late) fresh.push(l);

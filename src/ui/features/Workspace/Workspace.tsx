@@ -401,6 +401,7 @@ import { addStep } from "./utils/stepPutIn";
 import type { CaptionOf } from "./store/types";
 import { SHOWN_MARGIN, shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
+import { PageSeenContext, usePageShown } from "./components/pageSeen";
 import { Coming, WholeFrame } from "./components/wholeFrame";
 import { useHost } from "../../../lib/page/host";
 
@@ -465,6 +466,8 @@ function WorkspaceContent({
   const givesTalk = ownTab && given.has("slides");
   // (there from the start in the app; else null, and nothing drawn of it, till it is fetched: parts/registry)
   const conversations = usePart("conversations");
+  // (whether what comes on it is seen coming: components/pageSeen)
+  const pageShown = usePageShown(wholeDrawn, active || !!seenBeside);
   const fitNonce = useEditor((s) => s.fitNonce);
   const requestFit = useEditor((s) => s.requestFit);
 
@@ -4255,6 +4258,7 @@ function WorkspaceContent({
         {/* Conversations' frames, drawn as sets' are (docs/CONVERSATIONS.md) */}
         {conversations && <conversations.Frames />}
         {/* The drawing, laid out once for every layer below to draw from */}
+        <PageSeenContext.Provider value={pageShown.seen}>
         <DrawnLayoutProvider>
           {/* PDFs, under the drawing - an icon's name in its type - and one read in the column over the canvas's right side (docs/PDF.md) */}
           <PdfPictures>
@@ -4309,7 +4313,7 @@ function WorkspaceContent({
           <Suspense fallback={<Coming />}>
             <Labels2D />
           </Suspense>
-          {wholeDrawn && <WholeFrame active={active} drawn={wholeDrawn} />}
+          {pageShown.drawn && <WholeFrame active={active} drawn={pageShown.drawn} />}
           {/* the shaders a drawing is drawn with, made ready as the page starts: the first one drawn never waits a frame on them */}
           <WarmShaders2D />
           {/* the marks on it: valence problems, R/S and E/Z, what is drawn only by luck */}
@@ -4371,6 +4375,7 @@ function WorkspaceContent({
               becoming another drawn as the page's are (docs/PRESENTING.md, *Steps*) */}
           <TalkPage />
         </DrawnLayoutProvider>
+        </PageSeenContext.Provider>
         {/* the page's scale, for chips drawn on it in HTML */}
         <PageScale />
         {/* Molecules in 3D standing on the page (before PanZoom2D: a press on one is theirs) */}

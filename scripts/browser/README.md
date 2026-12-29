@@ -76,6 +76,8 @@ down, typed and pressed among; a bond is made double by its key, the pointer on 
 electron-pushing arrow is drawn by two presses, and a pen writes; an arrow drawn out by its
 end and back is no step; and, the browser saying it is a Mac's, a press with Ctrl is the
 right one. What came of each is read from the file saved.
+Then (`comesWhole.ts`; alone: `-- whole`) the clock of a page is stopped as it is
+reached into: it comes all the same, as it waits for no easing.
 Then the files are served from another site, and a page's policy forbids
 workers: the SMILES is laid out all the same, to the byte.
 Last (`pageFiles.ts`), each worker of the app's page is started from its built file and

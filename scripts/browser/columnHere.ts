@@ -97,7 +97,8 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
     const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, right, height }, column) => ({ x: x + scrollX + 8, y: y + scrollY + 8, width: (column?.getBoundingClientRect().x ?? right) - x - 16, height: height - 16 }))(document.getElementById("reads").getBoundingClientRect(), document.getElementById("reads").shadowRoot.querySelector("aside[aria-label=Texts]"))`);
     return { ...(await inkIn(page, box)), width: box.width };
   };
-  await until(`"reads" to be shown`, () => has("reads", `!!root.querySelector(".page.shown")`));
+  // (once it has faded in: before, the ink at an edge is too faint to be told)
+  await until(`"reads" to be shown`, () => has("reads", `!!root.querySelector(".page.shown") && getComputedStyle(root.querySelector(".page")).opacity === "1"`));
   const come = await beside();
   await rest(1200);
   const stood = await beside();
