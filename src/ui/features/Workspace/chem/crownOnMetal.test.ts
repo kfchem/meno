@@ -74,6 +74,9 @@ describe("a ring of three donors that caps a metal", () => {
     );
     expect(seen(q).places).toEqual(seen(p).places);
     expect(seen(r).places).toEqual(seen(p).places);
+    // (a methyl on one donor alone: that donor stands where it does, first in the text or second)
+    const [one, two] = await Promise.all(["Cl[Re]12(Cl)(Cl)<-N3(C)CC[NH]->1CC[NH]->2CC3", "Cl[Re]12(Cl)(Cl)<-[NH]3CCN->1(C)CC[NH]->2CC3"].map((t) => smilesDrawing(t, MENO)));
+    expect(seen(two).places).toEqual(seen(one).places);
   });
 
   it.each(["@OH1", "@OH2"])("three other ligands that all differ, arranged %s: said by wedges, and the bridge on the side of the two donors it joins", async (mark) => {
