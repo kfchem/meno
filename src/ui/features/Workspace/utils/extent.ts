@@ -48,7 +48,7 @@ type Selected = Pick<
   Partial<Pick<EditorState, "selCycles" | "cycles" | "docStyle3d" | "selPdfPage" | "relations" | "selPushes">>;
 
 /** The box round an orbital free on the page as it is drawn, half its lines' width with it. */
-const orbitalBox = (r: FreeOrbital, opts: LayoutOptions): Box => {
+export const orbitalBox = (r: FreeOrbital, opts: LayoutOptions): Box => {
   const b = freeOrbitalBox(r);
   const h = opts.lineWidthPx / 2;
   return { x0: b.x0 - h, y0: b.y0 - h, x1: b.x1 + h, y1: b.y1 + h };
