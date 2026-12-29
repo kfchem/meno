@@ -17,7 +17,7 @@ import { reachOverFrames } from "../../utils/molecule3d";
 import { isElementSymbol } from "../../../../../lib/roles/molblock";
 import { keptAsWords, madeWords, shortLabel, wordsSaid } from "../../chem/keptAsWords";
 import { typedOutward } from "../../chem/labelOutward";
-import { labelReading, labelTextOf, readLabel } from "../../utils/labelTyping";
+import { labelKeptOver, labelReading, labelTextOf, readLabel } from "../../utils/labelTyping";
 import { sayWords } from "../../utils/noticeWhile";
 import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviations";
 import { alkeneTyped } from "../../chem/eta";
@@ -173,7 +173,8 @@ export function createUiSlice(
       const changed = doc.edit(ids.length > 1 ? `change ${ids.length} atoms to ${value}` : value ? `change atom to ${value}` : "change atom", (d) => {
         const written = ids.reduce((acc, i) => {
           const at = acc.model.atoms.find((a) => a.id === i);
-          return at ? ops.setAtomChemistry(acc, i, chem(acc, at), as) : acc;
+          // (the label it has already, an R atom's number in it that what is behind it says: that atom as it is, nothing written)
+          return at && !labelKeptOver(at, value) ? ops.setAtomChemistry(acc, i, chem(acc, at), as) : acc;
         }, d);
         // (CH typed on a carbon of a C=C with two plain lines to a metal says that it is an alkene: chem/eta)
         const alkene = typedH ? alkeneTyped(written.model, ids, typedH[1] ? Number(typedH[1]) : 1) : null;

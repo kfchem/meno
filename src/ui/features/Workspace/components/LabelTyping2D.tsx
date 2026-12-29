@@ -219,12 +219,12 @@ function Typing({ session }: { session: Session }) {
   const text = ed.text;
   const shownText = c ? text.slice(0, c.from) + c.text + text.slice(c.to) : text;
   // (its first letter on the atom - a two-letter symbol's middle - as the drawing sets a label: utils/writtenLetters, as its bonds make room for it)
-  const { laid, dx, places: shownPlaces } = writtenLetters(shownText, fs, set);
+  const { laid, dx, places: shownPlaces } = writtenLetters(shownText, fs, set, atoms[index]);
   const items = lettersOver(atoms[index], laid.items);
   const mid = { x: at.x + dx, y: at.y };
   const onAtom = (p: CaptionPlaces): CaptionPlaces => ({ at: p.at.map((q) => ({ ...q, x: at.x + q.x })), lines: p.lines.map((l) => ({ y: at.y + l.y, x0: at.x + l.x0, x1: at.x + l.x1 })) });
   const shown = onAtom(shownPlaces);
-  const places = c ? onAtom(writtenLetters(text, fs, set).places) : shown;
+  const places = c ? onAtom(writtenLetters(text, fs, set, atoms[index]).places) : shown;
   // where a click is among its letters
   const room = (() => {
     const pad = PAD * fs;

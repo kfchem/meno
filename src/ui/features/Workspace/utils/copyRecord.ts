@@ -1,7 +1,7 @@
 /**
  * Meno's own record of a part of a drawing, and what a copy of one drawn flat puts on the clipboard beside its pictures: apart from
  * ./copyPaste, which reads both back and writes molecules in 3D, so that a page which only shows a drawing copies it (../copyForms,
- * ../copiedPng) with nothing drawn in 3D and nothing of a workspace reached (src/web/structure/tiers.test.ts).
+ * ../copiedPng) with nothing drawn in 3D and nothing of a workspace reached (src/web/workspace/tiers.test.ts).
  */
 import type { ClipItem } from "../../../../lib/clipboard";
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";

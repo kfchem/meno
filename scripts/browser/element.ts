@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { drawnText, type DrawnTextKind } from "../../src/ui/features/Workspace/chem/drawnText";
-import { shownFrom, STRUCTURE_ELEMENT as NAME } from "../../src/web/structure/element";
-import { renderStructure, type StructureOptions } from "../../src/web/structure/renderStructure";
+import { shownFrom, WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
+import { renderStructure, type StructureOptions } from "../../src/web/workspace/renderStructure";
 import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } from "../figure/still/browser";
 import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
@@ -55,7 +55,7 @@ const pageOf = (picture: string) => `<!doctype html>
 <style>body { height: 5000px; margin: 20px; font: 18px Georgia, serif; color: rgb(200, 30, 30); }</style></head>
 <body><p>A page of its own.</p><input id="field"><div><${NAME} id="made">${picture}</${NAME}></div><div id="more"></div>
 <script>window.keys = 0; addEventListener("keydown", () => { window.keys += 1; });</script>
-<script type="module" src="/meno/meno-structure.js"></script></body></html>`;
+<script type="module" src="/meno/meno-workspace.js"></script></body></html>`;
 
 /** All that is held of the element on the page at `url`; the picture it made there of the SMILES. */
 async function checked(page: Page, url: string, asked: string[]): Promise<string> {
@@ -86,13 +86,13 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   const alanine = await made(ALANINE);
   held("a picture made beforehand is kept", await page.evaluate<boolean>(`document.getElementById("made").get("svg").then((s) => s.includes("<text") && !!document.querySelector("#made > svg"))`));
   await sized("made", alanine);
-  held(`it takes the element and one typeface, nothing else (${parts().join(", ")})`, parts().every((p) => ["meno-structure", "element", "IBMPlexSans-Regular.woff2"].includes(p)) && parts().includes("IBMPlexSans-Regular.woff2"));
+  held(`it takes the element and one typeface, nothing else (${parts().join(", ")})`, parts().every((p) => ["meno-workspace", "element", "IBMPlexSans-Regular.woff2"].includes(p)) && parts().includes("IBMPlexSans-Regular.woff2"));
 
   const reaction = readFileSync(join(ROOT, "src/samples/diels-alder.rxn"), "utf8");
-  const inInk = await made(reaction, { ink: "page" });
-  heldSame("a file's picture, in the page's ink,", await put("file", { src: "/files/a.rxn", ink: "page" }), inInk);
-  await sized("file", inInk);
-  held("no paper is drawn in the page's ink, and the lines are of its colour", await page.evaluate<boolean>(`(() => { const svg = document.getElementById("file").shadowRoot.querySelector("svg"); return !svg.querySelector("rect") && getComputedStyle(svg.querySelector("line")).stroke === "rgb(200, 30, 30)"; })()`));
+  const filed = await made(reaction);
+  heldSame("a file's picture", await put("file", { src: "/files/a.rxn" }), filed);
+  await sized("file", filed);
+  held("it is on its paper, its lines in the style's colour whatever the page's words are in", await page.evaluate<boolean>(`(() => { const svg = document.getElementById("file").shadowRoot.querySelector("svg"); return !!svg.querySelector("rect") && getComputedStyle(svg.querySelector("line")).stroke === "rgb(20, 20, 20)"; })()`));
   held("a file that gives places takes no layout", parts().includes("picture") && !parts().some((p) => /^layout/.test(p)));
 
   const aspirin = await made(ASPIRIN);
@@ -258,10 +258,8 @@ async function edited(page: Page, asked: string[]): Promise<void> {
   // (ethane lies level in the middle, as the picture had it, its right end half a bond, 9.6 px, from there: a double-click on an atom draws a bond out of it)
   const end = { x: middle.x + 9.6, y: middle.y };
   await mouse("mouseMoved", end);
-  for (const clickCount of [1, 2]) {
-    await mouse("mousePressed", end, { button: "left", clickCount });
-    await mouse("mouseReleased", end, { button: "left", clickCount });
-  }
+  // (no frame waited for between them: where one takes long the button would be held, which is no click)
+  for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...end, button: "left", clickCount });
   const drawn = await page.evaluate<boolean>(`(async () => { for (let i = 0; i < 100 && ${el}.smiles !== "CCC"; i++) await new Promise((go) => setTimeout(go, 20)); return ${el}.smiles === "CCC"; })()`);
   held("a bond is drawn out of an atom by the pointer", drawn);
   await until("the change to be told", () => page.evaluate<boolean>(`window.told.some(([name, detail]) => name === "change" && detail.structures === 1 && !detail.empty)`));
@@ -656,12 +654,15 @@ async function copiedAndPasted(page: Page): Promise<void> {
   };
   // (turned on its side: laid out anew from the SMILES it would lie as every ethanol does)
   const turned = "\n  a drawing\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 O   0  0\n    0.0000    1.5000    0.0000 C   0  0\n    0.0000    3.0000    0.0000 C   0  0\n  1  2  1  0\n  2  3  1  0\nM  END\n";
-  await page.evaluate(`(async (el) => { el.value = ${JSON.stringify(turned)}; await el.ready; })(document.getElementById("from"))`);
+  // (given as it is reached into, while its page to draw on is still being made: the page holds what was given last)
+  await page.evaluate(`(async (el) => { el.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" })); el.value = ${JSON.stringify(turned)}; await el.ready; })(document.getElementById("from"))`);
   await enter("from");
   await key("a", "selectAll");
   await key("c", "copy");
   // (its height over its width: a line that stands)
   const stands = (id: string) => page.evaluate<number>(`((lines) => { const at = lines.map((l) => l.trim().split(/ +/)).filter((w) => /^[A-Z][a-z]?$/.test(w[3] ?? "")).map((w) => [+w[0], +w[1]]); const wide = (i) => Math.max(...at.map((a) => a[i])) - Math.min(...at.map((a) => a[i])); return wide(1) / Math.max(wide(0), 1e-3); })((document.getElementById("${id}").molfile ?? "").split("\\n"))`);
+  const given = await stands("from");
+  held(`what is given while the page to draw on is being made is what it holds (${given.toFixed(1)} times as high as wide)`, given > 100);
   await enter("to");
   await key("v", "paste");
   await until("the paste", () => has(`!!to.smiles`));
@@ -828,7 +829,7 @@ const FORM_PAGE = `<!doctype html>
 <${NAME} id="nameless" smiles="CCO"></${NAME}>
 <${NAME} id="unread" name="unread" smiles="C1CC"></${NAME}>
 <${NAME} id="nothing" name="nothing"></${NAME}></form>
-<script type="module" src="/meno/meno-structure.js"></script></body></html>`;
+<script type="module" src="/meno/meno-workspace.js"></script></body></html>`;
 
 /** The element as a form's field, as a visitor and the site's script work a form: what is sent, reset, disabled, and filled in again by the browser. */
 async function inAForm(page: Page, url: string, asked: string[]): Promise<void> {
@@ -861,7 +862,8 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
     await over();
     await until("the app's page in the form", pageShown);
     const end = await over(9.6);
-    for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, end, { button: "left", clickCount });
+    // (no frame waited for between them: where one takes long the button would be held, which is no click)
+    for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...end, button: "left", clickCount });
     await until("the bond, and its form told", () => page.evaluate<boolean>(`window.sent().compound === "CCC" && window.atChange.length > 0`));
   };
 
@@ -922,7 +924,7 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
 /** A page with one SMILES in it, which takes the element from the site `files`. */
 const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
-<body><${NAME} id="smiles" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-structure.js"></script></body></html>`;
+<body><${NAME} id="smiles" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-workspace.js"></script></body></html>`;
 
 /** The pages that do not let the layout's worker start as the app's does: the same drawing in each, and a fault said only where the layout itself is not to be had. */
 async function laidOutAnyway(page: Page, out: string, own: string, errors: string[], built: readonly Built[]): Promise<void> {

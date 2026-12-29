@@ -1,7 +1,7 @@
 // A page that takes the place of a picture of the same drawing has every atom where the picture has it, to half a pixel, and a picture
 // laid over a page every atom where the page has it (./seenFrom): the picture's own lines and letters against the view the page is given.
 import { expect, it, vi } from "vitest";
-import { shownFrom } from "../../../../web/structure/element";
+import { shownFrom } from "../../../../web/workspace/element";
 import { canvasSeen, laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom, type OnScreen, type SeenFrom } from "./seenFrom";
 
 const CANVAS: OnScreen = { left: 100, top: 40, width: 480, height: 320 };

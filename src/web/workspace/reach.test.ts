@@ -7,7 +7,7 @@ import { measured } from "../../testing/timeouts";
 const APART = (module: string) => shellOrStore(module) || /^(react|react-dom|three|@react-three\/[^/]+)(\/|$)/.test(module) || /^lib\/(net|platform)\//.test(module);
 
 it("a structure's picture reaches no file, no store, nothing of a shell, no React and nothing in 3D", () => {
-  const { apart, modules, lost } = reached("web/structure/renderStructure.ts", APART);
+  const { apart, modules, lost } = reached("web/workspace/renderStructure.ts", APART);
   expect(apart).toEqual([]);
   expect(lost).toEqual([]);
   // (it is the app's own way that is followed: the one door, and the app's picture)
@@ -27,7 +27,7 @@ it.each(["ui/features/Workspace/flatLayout.ts", "ui/features/Workspace/utils/ctf
 }, measured(1_500));
 
 it("is told from a SMILES's picture, and a file's with no places, which are laid out", () => {
-  const { apart } = reached("web/structure/renderStructure.ts", LAYS_OUT);
+  const { apart } = reached("web/workspace/renderStructure.ts", LAYS_OUT);
   expect(apart.map((way) => way.split(" > ").pop())).toEqual(expect.arrayContaining(["lib/layout/engine.ts", "lib/io/unplaced.ts"]));
 }, measured(1_500));
 

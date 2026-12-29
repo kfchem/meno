@@ -1,6 +1,6 @@
 /**
  * Structures said by their formulas, wherever a person reads one: what Clean-up and a reaction's atom map name a structure by, and what a
- * page that shows a drawing says of it. It counts, and lays nothing out, so that it is had without the layout (src/web/structure/picture).
+ * page that shows a drawing says of it. It counts, and lays nothing out, so that it is had without the layout (src/web/workspace/picture).
  */
 import { isElementSymbol } from "../../../../lib/chem/elements";
 import { formulaOf } from "../../../../lib/chem/hill";

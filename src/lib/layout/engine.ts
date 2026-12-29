@@ -336,7 +336,7 @@ const TURNED_OFF_LENGTHS = [1, 0.95];
 function groupsTurnedOff(own: LayoutInput, laid: Layout2D): Layout2D {
   if (!turningOff.on || !laid.solid.some(Boolean) || drawnByForms.has(laid)) return laid;
   const mol = perceive(own);
-  const atoms = own.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide }));
+  const atoms = own.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide, behind: a.behind }));
   const bonds = own.bonds.map(({ a, b, order }) => ({ a, b, order }));
   const lengths = own.bonds.map(({ a, b }) => ownMath.hypot(laid.x[a] - laid.x[b], laid.y[a] - laid.y[b])).sort((p, q) => p - q);
   const L = lengths[lengths.length >> 1] || 1;
@@ -428,7 +428,7 @@ export function faultsWritten(own: LayoutInput, laid: Layout2D): { unread: numbe
     const others = flat ? /^(label|hashes)/ : /^label/;
     for (const f of formFaults(mol, piece, pos, sys.atoms, { wedges: out.wedges, depth: out.depth }).faults) if (!others.test(f.kind)) seen.add(`${f.kind}: ${f.atoms.join(" ")}`);
   });
-  const atoms = own.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide }));
+  const atoms = own.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide, behind: a.behind }));
   const bonds = own.bonds.map(({ a, b, order }) => ({ a, b, order }));
   const lengths = own.bonds.map(({ a, b }) => ownMath.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b])).sort((p, q) => p - q);
   const L = lengths[lengths.length >> 1] || 1;
@@ -1433,7 +1433,7 @@ function readingsOf(input: LayoutInput, mol: Molecule, out: Layout2D): (LabelSid
 
 /** Where a whole drawing's labels, read as `reads` puts them, come within `near` of a bond or of each other (./labelsRead `landingOf`). */
 function labelsNear(input: LayoutInput, mol: Molecule, out: Layout2D, near: number, reads: readonly (LabelSide | undefined)[] | undefined): Set<string> {
-  const atoms = input.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide }));
+  const atoms = input.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i], charge: mol.charge[i], labelSide: a.labelSide, behind: a.behind }));
   return landingOf(atoms, input.bonds, (i) => ({ x: out.x[i], y: out.y[i] }), { wedges: out.wedges, hydrogens: out.hydrogens }, reads, near, undefined, near);
 }
 
@@ -6936,7 +6936,7 @@ function landingIn(mol: Molecule, piece: readonly number[], solid: readonly bool
     const [a, b] = k.split(",").map(Number);
     return index.has(a) && index.has(b) ? [{ a: index.get(a)!, b: index.get(b)!, order: mol.bonds[i].order }] : [];
   });
-  const atoms = piece.map((a) => ({ el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], labelSide: mol.input.atoms[a]?.labelSide }));
+  const atoms = piece.map((a) => ({ el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], labelSide: mol.input.atoms[a]?.labelSide, behind: mol.input.atoms[a]?.behind }));
   return (pos) => {
     const stereo = marksAt(pos);
     return landingOf(
@@ -6964,7 +6964,7 @@ function carriedThrough(mol: Molecule, piece: readonly number[], readings: (pos:
     const [a, b] = k.split(",").map(Number);
     return index.has(a) && index.has(b) ? [{ a: index.get(a)!, b: index.get(b)!, order: mol.bonds[i].order }] : [];
   });
-  const atoms = piece.map((a) => ({ el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], labelSide: mol.input.atoms[a]?.labelSide }));
+  const atoms = piece.map((a) => ({ el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], labelSide: mol.input.atoms[a]?.labelSide, behind: mol.input.atoms[a]?.behind }));
   return (pos, carried) => {
     const landed = landingOf(atoms, bonds, (i) => pos.get(piece[i])!, { wedges: [], hydrogens: [] }, readings(pos), LABEL_CLEARANCE, carried);
     return new Set([...landed].filter((k) => k.includes("/")));

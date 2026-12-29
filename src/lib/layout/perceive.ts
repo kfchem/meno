@@ -7,6 +7,7 @@ import type { Cumulated, Tetrahedral } from "./stereo";
 import type { LabelSide } from "./names";
 import type { FaceHand } from "../chem/perception/faceHands";
 import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
+import type { AbbreviationStructure } from "../chem/molecule";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
 import { dinucleotidesOf, nucleosidesOf, ringsDrawnAsSugars, type Dinucleotide, type Nucleoside, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
@@ -49,6 +50,8 @@ export type LayoutAtom = ChemAtom & {
    * left for them there.
    */
   labelSide?: LabelSide;
+  /** What its label stands for, where that says how the label is written: the R atoms whose numbers it names (lib/chem/rNumbers). */
+  behind?: AbbreviationStructure;
   /**
    * A stereocentre whose own H - one of its `hs` - is drawn as an atom whatever shows its configuration: an H something on the page
    * refers to, which the drawing keeps (docs/LAYOUT-2D.md, *An H the page refers to*). Drawn where an H drawn there goes, wedged only

@@ -133,8 +133,8 @@ article b { font-weight: 600; }
 .sections span { color: var(--muted); font-size: 15px; line-height: 1.5; }
 
 /* How do I...?: a gallery of what Meno makes, and pages of steps - each its
-   words, then a picture of the window with its spot marked as Meno's own
-   guide marks a part (src/ui/guide/GuideCard.tsx): a teal line, a faint halo.
+   words, then a picture of the window with its spot marked: a teal line,
+   a faint halo.
    The pictures are Meno's light window in either theme, so the marks keep
    Meno's own teal rather than the page's. */
 .sections .how a { background: var(--teal-soft); border-color: transparent; }

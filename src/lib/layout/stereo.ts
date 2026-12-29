@@ -279,6 +279,7 @@ export function placeStereo(
             edges: mol.bonds.map(({ a, b }) => [a, b] as [number, number]),
             elements: mol.el,
             hydrogens: mol.hs,
+            sides: mol.el.map((_, a) => mol.input.atoms[a]?.labelSide),
           },
           1,
         ).values(),

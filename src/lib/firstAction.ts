@@ -38,7 +38,7 @@ export const REST_MS = 4000;
 /**
  * Runs `run` once, after the first action, once the page has rested: done,
  * and then for `ms` nothing done and nothing under way (`busy`: the pointer
- * held, a key, an edit, a text field or Quick Add open, a menu or a guide, a
+ * held, a key, an edit, a text field or Quick Add open, a menu, a
  * plugin being set up, another card or question showing). Each change
  * (`changes`) starts the stretch again; where something is under way as it
  * ends, the next change that leaves nothing under way starts it again.

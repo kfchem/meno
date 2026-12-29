@@ -121,11 +121,11 @@ export async function readDrawingFile(name: string, held: string | Uint8Array, k
   if (out?.drawing == null) throw new Error(`${who.reader.name} found no drawing in ${called}.`);
   const read = drawingGiven(out.drawing);
   if ("problem" in read) throw new Error(`${called}: ${who.reader.name} gave a drawing ${read.problem === "large" ? `too large for Meno: more than ${read.most}` : "this Meno does not read"}.`);
-  const { nearly, bondIds, ...rest } = read;
-  const { list, more } = notCarriedGiven(out.notCarried, bondIds);
+  const { nearly, curves, bondIds, bracketsOf, ...rest } = read;
+  const { list, more } = notCarriedGiven(out.notCarried, { bondIds, bracketsOf });
   const { pictures, damaged, details } = await picturesGiven(out.drawing, coming, called);
   if (pictures.length) rest.record.pictures = pictures;
   rest.dropped.details += details;
   const lost: NotCarried[] = damaged ? [{ what: damaged === 1 ? "picture" : "pictures", count: damaged, how: "damaged" }] : [];
-  return { ...rest, notCarried: { list: [...list, ...nearly, ...lost], more } };
+  return { ...rest, notCarried: { list: [...list, ...nearly, ...curves, ...lost], more } };
 }

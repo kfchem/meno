@@ -5,7 +5,7 @@ import { APPEAR_MS, HELD_MOST_MS } from "../utils/appear";
 import { giveWay, type PageComing } from "../utils/pageComing";
 import { comeInFor, EMPTY_PAGE_MARK, emptyPageMarkMotion, markUnderPointer, pointerInsideMark, pointerRippleMotion } from "../utils/emptyPage";
 
-/** What the empty page says, in its two short lines (docs/WORKSPACE.md, *First steps*). */
+/** What the empty page says, in its two short lines (docs/WORKSPACE.md, *An empty page*). */
 export const EMPTY_PAGE_LINES = ["Double-click to add", "or drop a file"] as const;
 /** The whole of it as one sentence, for a screen reader. */
 export const EMPTY_PAGE_LINE = "Double-click to add, or drop a file.";

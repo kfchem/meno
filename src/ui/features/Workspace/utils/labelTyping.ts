@@ -17,6 +17,8 @@ import { isotopeMass } from "../../../../lib/chem/isotopes";
 import { writesGroup } from "../../../../lib/chem/labelOnBonds";
 import { implicitHydrogens } from "../../../../lib/chem/perception/hydrogens";
 import { reagentOf } from "../../../../lib/chem/reagents";
+import { rNumbersIn } from "../../../../lib/chem/rNumbers";
+import type { AtomChem } from "../../../../lib/chem/molecule";
 import type { Reading } from "../../../../lib/chem/smartLabel";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -179,6 +181,13 @@ export function labelTextOf(a: { el: string; charge?: number; isotope?: number; 
   if (a.el === "C" && !q && !a.isotope) return "";
   return `${a.isotope ?? ""}${a.el}${charge}`;
 }
+
+/**
+ * Whether `text`, written on atom `a`, is the label it has already with an R atom behind it whose number it names (lib/chem/rNumbers): R2N
+ * over an N with the substituent R(2). Kept as it is, what is behind it too: read as letters alone it would be an N with two R's.
+ */
+export const labelKeptOver = (a: Parameters<typeof labelTextOf>[0] & Pick<AtomChem, "abbrev">, text: string): boolean =>
+  text === labelTextOf(a) && rNumbersIn(a.el, a.abbrev) != null;
 
 /**
  * Where a letter typed begins a label (docs/EDITOR-2D.md, *Labels typed in place*): on the atom under the pointer when it is
