@@ -621,9 +621,9 @@ another time is not there with any.
   calls and all that is done as the module loads, and the rest, which imports that. Each
   statement is in one of the two, as it was written, so what a module keeps is kept once
   for the picture and the page. The sources, and the app's build, know nothing of it.
-  A part takes no file more than it did before it can be read in: the one helper of the
-  bundler's that they call is written into each, or a picture would wait for one more
-  answer from the site. What copies a structure only looked at is still built by itself.
+  The one helper of the bundler's that the picture's parts call is written into each: in a
+  file of its own, which the page asks for too, a picture would wait for one more answer
+  from the site. What copies a structure only looked at is still built by itself.
 - **Its workers' files, cut otherwise than the app's.** The source is one; the two builds
   put it in files each for where it is run. The app reads its files off the disk, so each
   of its workers is built whole: a file shared with the page holds all the page calls of

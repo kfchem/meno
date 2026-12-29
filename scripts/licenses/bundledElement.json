@@ -8,12 +8,6 @@
         "lock": "node_modules/opentype.js"
       },
       {
-        "name": "rolldown",
-        "version": "1.2.12",
-        "license": "MIT",
-        "lock": "node_modules/rolldown"
-      },
-      {
         "name": "vite",
         "version": "8.3.2",
         "license": "MIT",
@@ -231,12 +225,6 @@
         "version": "1.7.0",
         "license": "MIT",
         "lock": "node_modules/use-sync-external-store"
-      },
-      {
-        "name": "vite",
-        "version": "8.3.2",
-        "license": "MIT",
-        "lock": "node_modules/vite"
       },
       {
         "name": "webgl-sdf-generator",

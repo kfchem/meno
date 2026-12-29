@@ -1,9 +1,9 @@
 {
   "parts": {
     "element": 7740,
-    "editor": 2659000,
+    "editor": 1966500,
     "calculations": 69600,
-    "cleaning": 3700,
+    "cleaning": 3910,
     "column": 116500,
     "conversations": 85000,
     "looks": 16100,
@@ -15,26 +15,28 @@
     "copying": 599500,
     "picture": 294500,
     "reader": 16450,
-    "layout": 111300,
+    "layout": 40520,
+    "layoutShared": 47050,
+    "writer": 25940,
     "engine": 199500,
     "layoutWorker": 520,
     "complexesKept": 70000
   },
   "pages": {
     "a picture made beforehand": 7740,
-    "a molfile": 317500,
-    "a SMILES": 608800,
-    "a SMILES, no worker let start": 608300,
-    "a SMILES, and its molfile taken": 608800,
-    "the app's page by itself, no part fetched": 2285500,
-    "a structure looked at": 3023500,
-    "a drawing edited": 3023500,
-    "a drawing cleaned up": 3119500,
-    "a molecule looked at": 2721500,
-    "a structure read out of a picture": 2978000
+    "a molfile": 317000,
+    "a SMILES": 586000,
+    "a SMILES, no worker let start": 585500,
+    "a SMILES, and its molfile taken": 611900,
+    "the app's page by itself, no part fetched": 2300600,
+    "a structure looked at": 2471000,
+    "a drawing edited": 2471000,
+    "a drawing cleaned up": 2512000,
+    "a molecule looked at": 2437500,
+    "a structure read out of a picture": 2692500
   },
   "files": {
-    "editing": 133,
+    "editing": 120,
     "copying": 2
   }
 }
