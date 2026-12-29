@@ -34,7 +34,7 @@ export type PicturesComing = {
   taken(id: number): Uint8Array | null;
 };
 
-type Limits = Pick<typeof PICTURE_LIMITS, "count" | "one" | "all" | "part">;
+type Limits = Record<"count" | "one" | "all" | "part", number>;
 
 /** A part's bytes, of its base64; none, where it is not that. */
 function bytesOfPart(text: unknown, most: number): Uint8Array | null {

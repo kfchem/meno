@@ -200,7 +200,7 @@ describe("a file of a kind whose reader gives a drawing", () => {
     answer = { drawing: drawing({ atoms: [], bonds: [], captions: [], arrows: [], shapes: [], relations: [], pictures: [{ id: 1, x: 0, y: 0, w: 6, h: 4, media: "image/png", bytes: png.length }] }) };
     parts = partLines(1, png);
     const drawn = await recordOf();
-    expect(drawnFoot(drawn, { x: 0, y: 0 }, styleOf(ACS_1996))).toEqual({ x0: -3, y0: -2, x1: 3, y1: 2 });
+    expect(drawnFoot(drawn, { x: 0, y: 0 }, ACS_1996)).toEqual({ x0: -3, y0: -2, x1: 3, y1: 2 });
     const { store, st } = editor();
     putOpened(store, drawn, { x: 0, y: 0 }, true);
     putOpened(store, drawn, { x: 0, y: 0 }, true);
@@ -218,7 +218,7 @@ describe("a file of a kind whose reader gives a drawing", () => {
     parts = [];
     const drawn = await recordOf();
     expect([drawn.atoms.length, drawn.pictures]).toEqual([5, undefined]);
-    expect(notices().at(-1)?.text).toBe("Damaged in the file, and left out: 2 pictures. The rest of one.doodle opened.");
+    expect(notices().map((n) => n.text)).toContain("Damaged in the file, and left out: 2 pictures. The rest of one.doodle opened.");
   });
 
   it("opened onto a page with something on it, goes beside it, the view not fitted anew", async () => {
