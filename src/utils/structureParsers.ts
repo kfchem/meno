@@ -366,3 +366,15 @@ export function wholeXyzFrames(xyz: string, name = "The XYZ file"): { frames: At
 export function parseXYZ(xyz: string): Molecule[] {
   return wholeXyzFrames(xyz).frames.map((atoms) => ({ atoms, bonds: bondsByDistance(atoms) }));
 }
+
+export const normalizeNewlines = (s: string) => s.replace(/\r\n?/g, "\n");
+
+/**
+ * The molecules in a MOL, SD or XYZ file's text. What a file is, is
+ * decided elsewhere, once (lib/io/kinds); an RXN file is laid out as a
+ * scheme (`buildEditorModelFromRXN`).
+ */
+export function readMoleculesFromText(text: string, format: "mol" | "sdf" | "xyz"): Molecule[] {
+  const t = normalizeNewlines(text);
+  return format === "xyz" ? parseXYZ(t) : parseSDF(t);
+}
