@@ -16,7 +16,7 @@ import { readRecord } from "./copyPaste";
 import { drawingOfFile } from "./drawingFiles";
 import { putAndShown } from "./arrivalView";
 import { putPdfs, putPictures } from "./putRows";
-import { drawnFoot, footOf, freeRoomFor, importedScheme, offShapes, placeOpened, pointedPlace, roomByItself } from "./freePlace";
+import { drawnFoot, footOf, freeRoomFor, importedScheme, placeOpened, pointedPlace, roomByItself } from "./freePlace";
 import { style3dOf } from "../style3dOf";
 import { asFrames } from "./asConformers";
 import { bondedOtherwise, framesGroups, moleculeOf, type FramesAnswer, type ReadFile } from "./framesOfFiles";
@@ -84,18 +84,13 @@ type Pt = { x: number; y: number };
  * What a structure's file brings, added to the page as one step: at `at`
  * (dropped: ./freePlace `pointedPlace`), or in free space near it (`free`: opened - never into a
  * conversation's frame - or one of several files dropped or pasted there) - its arrow, "+" signs and molecules in 3D placed with its atoms.
- * `unpointed`: pasted with the pointer off the drawing, `at` the middle of the view: off the page's shapes (./freePlace `offShapes`).
+ * `unpointed`: pasted with the pointer off the drawing, `at` the middle of the view: over nothing there (./freePlace `roomByItself`).
  */
 export function putStructure(st: EditorState, result: ProcessedFileResult, at: Pt, free: false | "opened" | "dropped", unpointed = false): void {
   const drawingStyle = styleOf(st.docStyle);
   const style = style3dOf(st);
   const about = importedScheme(result, -result.centroid.x, -result.centroid.y, style);
-  const pointedAt = () => {
-    const foot = footOf(result, about, drawingStyle, style);
-    const to = pointedPlace(st, foot, at, drawingStyle);
-    return unpointed ? offShapes(st, foot, at, drawingStyle, to) : to;
-  };
-  const place = free ? placeOpened(st, result, about, at, drawingStyle, free === "dropped") : pointedAt();
+  const place = free ? placeOpened(st, result, about, at, drawingStyle, free === "dropped") : (unpointed ? roomByItself : pointedPlace)(st, footOf(result, about, drawingStyle, style), at, drawingStyle);
   const dx = place.x - result.centroid.x;
   const dy = place.y - result.centroid.y;
   const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
@@ -187,7 +182,7 @@ type Text = Extract<FileRead, { kind: "text" }>;
  * The files that can be one molecule's frames (utils/framesOfFiles) wait
  * for the question's answer (`ask`, given those of them bonded otherwise): none - the question let go - and none
  * of them is put down. `unpointed`: pasted with the pointer off the drawing,
- * `at` the middle of the view: each off the page's shapes. Whether anything was.
+ * `at` the middle of the view: each over nothing there. Whether anything was.
  */
 export async function putSeveral(
   get: () => EditorState,
@@ -215,8 +210,8 @@ export async function putSeveral(
   // what lands on the page without a question: one act of the chemist, one step to undo
   get().asOneStep("add files", () => {
     // PDFs and pictures put on the page where they were dropped (docs/PDF.md)
-    if (heldPdfs?.held.length) putPdfs({ getState: get }, heldPdfs.held, at, to.unpointed && "file");
-    if (pictures.length) putPictures({ getState: get }, pictures, at, to.unpointed && "file");
+    if (heldPdfs?.held.length) putPdfs({ getState: get }, heldPdfs.held, at, to.unpointed);
+    if (pictures.length) putPictures({ getState: get }, pictures, at, to.unpointed);
     // texts: held in the workspace, their sheets in a row where they were dropped
     if (texts.length) to.texts(texts);
     // records: what each holds, in free space from the drop, selected
@@ -231,7 +226,7 @@ export async function putSeveral(
       else putAndShown({ getState: get }, put);
     }
     // structures' files that are no group: each in free space, one beside the other
-    for (const k of alone) putStructure(get(), structures[k].result, at, "dropped");
+    for (const k of alone) putStructure(get(), structures[k].result, at, to.unpointed ? false : "dropped", to.unpointed);
   });
   const put = !!heldPdfs?.held.length || pictures.length > 0 || workspaces.length > 0 || texts.length > 0 || records.length > 0 || alone.length > 0;
   to.failed(failed);

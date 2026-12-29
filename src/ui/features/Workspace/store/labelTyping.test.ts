@@ -157,6 +157,15 @@ describe("a label's letters as they are written over its atom", () => {
     expect(shown(writtenLetters("NH3+", o.fontPx, set).items[0].runs!)).toBe("NH|_3|^+");
   });
 
+  it("sets the label an atom has already as it is kept: the number of the R atom behind R2N raised, and lowered once the letters say another", () => {
+    const over: Partial<LAtom> & { el: string } = { el: "R2N", abbrev: { atoms: [{ x: 0, y: 0, el: "N" }, { x: 1, y: 0, el: "R#", rgroups: [2] }], bonds: [{ a1: 0, a2: 1, order: 1 }], attach: [0] } };
+    const shown = (text: string, on?: typeof over) => writtenLetters(text, o.fontPx, set, on).items[0].runs!.map((r) => (r.sub ? "_" : r.sup ? "^" : "") + r.text).join("");
+    expect(shown("R2N", over)).toBe("R^2N");
+    expect(shown("R2N+", { ...over, charge: 1 })).toBe("R^2N^+");
+    expect(shown("R2NH", over)).toBe("R_2NH");
+    expect(shown("R2N")).toBe("R_2N");
+  });
+
   it("has a caret's place before each letter and at the end, a space's width for each space at its ends", () => {
     const { places, items } = writtenLetters("N3 ", o.fontPx, set);
     const along = runsPlaces(items[0].runs!, o.fontPx, set);

@@ -50,7 +50,7 @@ const firstOf = (parts: readonly string[], more = 0) => and([...parts.slice(0, N
  * damaged. Null where nothing was.
  */
 export function notAsInFile(name: string, dropped: Dropped, notCarried: { list: readonly NotCarried[]; more: number }, unread?: LeftOut): { title: string; text: string } | null {
-  const { arrows, pluses, captions, shapes, inks, relations, curvedArrows } = dropped.things;
+  const { arrows, pluses, captions, shapes, inks, relations, curvedArrows, groups } = dropped.things;
   const { earlier, ...left } = leftTogether(unread, { arrow: arrows ?? 0, plus: pluses ?? 0, caption: captions ?? 0, shape: shapes ?? 0, ink: inks ?? 0, push: relations ?? 0 });
   const list = leftOutList(left);
   const of = (how: NotCarried["how"]) => notCarried.list.filter((n) => n.how === how);
@@ -58,6 +58,7 @@ export function notAsInFile(name: string, dropped: Dropped, notCarried: { list: 
     ...of("left-out").map((n) => `${n.count} ${n.what}`),
     ...(list ? [list] : []),
     ...counted(curvedArrows ?? 0, "curved arrow", "curved arrows"),
+    ...counted(groups ?? 0, "group that brackets stand for", "groups that brackets stand for"),
     ...counted(dropped.details, "detail of the drawing", "details of the drawing"),
     ...counted(dropped.foreign, "thing no drawing holds", "things no drawing holds"),
   ];

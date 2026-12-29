@@ -230,6 +230,9 @@ export function readBetween(label: Labelled, ways: readonly (BondOut & { x: numb
   return { s: back ? { ...linker.s, attach: [...linker.s.attach].reverse(), chain: [...linker.s.chain].reverse() } : linker.s, takes: 2 };
 }
 
+/** Whether a label on these bonds is a piece of a chain between two atoms, OCH2O, whichever of its ends is on which bond. */
+export const pieceBetween = (label: Labelled, bonds: readonly BondOut[]): boolean => !!between(label, bonds);
+
 /** Whether a label is a piece of a chain between two atoms that does not say which of its ends is on which bond: C(O)O with both on one side. */
 export const endsUntold = (label: Labelled, ways: readonly (BondOut & { x: number; y: number })[]): boolean => !readBetween(label, ways) && !!between(label, ways);
 

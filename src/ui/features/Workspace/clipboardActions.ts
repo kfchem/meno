@@ -151,7 +151,7 @@ export function useClipboardActions(
   store: EditorStore,
   onError: (message: string, about?: readonly number[], lit?: readonly number[]) => void,
   openFiles?: (files: File[], at: Pt, unpointed: boolean) => Promise<unknown>,
-  onCoordinates?: (structures: CoordinateStructure[], at: Pt) => void,
+  onCoordinates?: (structures: CoordinateStructure[], at: Pt, unpointed: boolean) => void,
   laying?: ReturnType<typeof useLayingOut>["begun"],
   /** A copy the system refused, said till one works (utils/tiedSaying `useFailedSaying`): none, said as anything else is. */
   sayFailed?: (at: string, message: string) => void,
@@ -407,7 +407,7 @@ export function useClipboardActions(
           const structures = text && onCoordinates && !several ? readCoordinates(text, quotedTables()) : [];
           if (structures.length) {
             pastes.current = now;
-            onCoordinates!(structures, at);
+            onCoordinates!(structures, at, unpointed);
             return;
           }
           // (text that holds none: a table where the HTML beside it holds one, or it has tabs - before a picture, as a spreadsheet gives one of

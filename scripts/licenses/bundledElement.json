@@ -1,0 +1,260 @@
+{
+  "shows": {
+    "npm": [
+      {
+        "name": "opentype.js",
+        "version": "2.0.0",
+        "license": "MIT",
+        "lock": "node_modules/opentype.js"
+      },
+      {
+        "name": "rolldown",
+        "version": "1.2.12",
+        "license": "MIT",
+        "lock": "node_modules/rolldown"
+      },
+      {
+        "name": "vite",
+        "version": "8.3.2",
+        "license": "MIT",
+        "lock": "node_modules/vite"
+      },
+      {
+        "name": "zustand",
+        "version": "5.0.15",
+        "license": "MIT",
+        "lock": "node_modules/zustand"
+      }
+    ],
+    "beside": [
+      "IBM-Plex-OFL.txt",
+      "Arimo-OFL.txt",
+      "ACCeL-MIT.txt"
+    ]
+  },
+  "edits": {
+    "npm": [
+      {
+        "name": "@babel/runtime",
+        "version": "7.29.7",
+        "license": "MIT",
+        "lock": "node_modules/@babel/runtime"
+      },
+      {
+        "name": "@heroicons/react",
+        "version": "2.2.0",
+        "license": "MIT",
+        "lock": "node_modules/@heroicons/react"
+      },
+      {
+        "name": "@lezer/common",
+        "version": "1.5.3",
+        "license": "MIT",
+        "lock": "node_modules/@lezer/common"
+      },
+      {
+        "name": "@lezer/generator",
+        "version": "1.8.1",
+        "license": "MIT",
+        "lock": "node_modules/@lezer/generator"
+      },
+      {
+        "name": "@lezer/highlight",
+        "version": "1.2.4",
+        "license": "MIT",
+        "lock": "node_modules/@lezer/highlight"
+      },
+      {
+        "name": "@lezer/json",
+        "version": "1.0.3",
+        "license": "MIT",
+        "lock": "node_modules/@lezer/json"
+      },
+      {
+        "name": "@lezer/lr",
+        "version": "1.4.10",
+        "license": "MIT",
+        "lock": "node_modules/@lezer/lr"
+      },
+      {
+        "name": "@lezer/markdown",
+        "version": "1.7.2",
+        "license": "MIT",
+        "lock": "node_modules/@lezer/markdown"
+      },
+      {
+        "name": "@lezer/python",
+        "version": "1.1.19",
+        "license": "MIT",
+        "lock": "node_modules/@lezer/python"
+      },
+      {
+        "name": "@lezer/xml",
+        "version": "1.0.6",
+        "license": "MIT",
+        "lock": "node_modules/@lezer/xml"
+      },
+      {
+        "name": "@react-three/drei",
+        "version": "10.7.9",
+        "license": "MIT",
+        "lock": "node_modules/@react-three/drei"
+      },
+      {
+        "name": "@react-three/fiber",
+        "version": "9.8.1",
+        "license": "MIT",
+        "lock": "node_modules/@react-three/fiber"
+      },
+      {
+        "name": "bidi-js",
+        "version": "1.1.0",
+        "license": "MIT",
+        "lock": "node_modules/bidi-js"
+      },
+      {
+        "name": "clsx",
+        "version": "2.1.1",
+        "license": "MIT",
+        "lock": "node_modules/clsx"
+      },
+      {
+        "name": "fflate",
+        "version": "0.8.3",
+        "license": "MIT",
+        "lock": "node_modules/fflate"
+      },
+      {
+        "name": "framer-motion",
+        "version": "14.0.0",
+        "license": "MIT",
+        "lock": "node_modules/framer-motion"
+      },
+      {
+        "name": "its-fine",
+        "version": "2.1.1",
+        "license": "MIT",
+        "lock": "node_modules/its-fine"
+      },
+      {
+        "name": "motion",
+        "version": "14.0.0",
+        "license": "MIT",
+        "lock": "node_modules/motion"
+      },
+      {
+        "name": "motion-dom",
+        "version": "14.0.0",
+        "license": "MIT",
+        "lock": "node_modules/motion-dom"
+      },
+      {
+        "name": "motion-utils",
+        "version": "14.0.0",
+        "license": "MIT",
+        "lock": "node_modules/motion-utils"
+      },
+      {
+        "name": "opentype.js",
+        "version": "2.0.0",
+        "license": "MIT",
+        "lock": "node_modules/opentype.js"
+      },
+      {
+        "name": "react",
+        "version": "19.3.0",
+        "license": "MIT",
+        "lock": "node_modules/react"
+      },
+      {
+        "name": "react-dom",
+        "version": "19.3.0",
+        "license": "MIT",
+        "lock": "node_modules/react-dom"
+      },
+      {
+        "name": "react-use-measure",
+        "version": "2.1.7",
+        "license": "MIT",
+        "lock": "node_modules/react-use-measure"
+      },
+      {
+        "name": "rolldown",
+        "version": "1.2.12",
+        "license": "MIT",
+        "lock": "node_modules/rolldown"
+      },
+      {
+        "name": "scheduler",
+        "version": "0.28.0",
+        "license": "MIT",
+        "lock": "node_modules/scheduler"
+      },
+      {
+        "name": "suspend-react",
+        "version": "0.1.3",
+        "license": "MIT",
+        "lock": "node_modules/suspend-react"
+      },
+      {
+        "name": "tailwindcss",
+        "version": "4.3.3",
+        "license": "MIT",
+        "lock": "node_modules/tailwindcss"
+      },
+      {
+        "name": "three",
+        "version": "0.186.1",
+        "license": "MIT",
+        "lock": "node_modules/three"
+      },
+      {
+        "name": "troika-three-text",
+        "version": "0.52.5",
+        "license": "MIT",
+        "lock": "node_modules/troika-three-text"
+      },
+      {
+        "name": "troika-three-utils",
+        "version": "0.52.5",
+        "license": "MIT",
+        "lock": "node_modules/troika-three-utils"
+      },
+      {
+        "name": "troika-worker-utils",
+        "version": "0.52.0",
+        "license": "MIT",
+        "lock": "node_modules/troika-worker-utils"
+      },
+      {
+        "name": "use-sync-external-store",
+        "version": "1.7.0",
+        "license": "MIT",
+        "lock": "node_modules/use-sync-external-store"
+      },
+      {
+        "name": "vite",
+        "version": "8.3.2",
+        "license": "MIT",
+        "lock": "node_modules/vite"
+      },
+      {
+        "name": "webgl-sdf-generator",
+        "version": "1.1.1",
+        "license": "MIT",
+        "lock": "node_modules/webgl-sdf-generator"
+      },
+      {
+        "name": "zustand",
+        "version": "5.0.15",
+        "license": "MIT",
+        "lock": "node_modules/zustand"
+      }
+    ],
+    "beside": [
+      "IBM-Plex-OFL.txt",
+      "Arimo-OFL.txt",
+      "ACCeL-MIT.txt"
+    ]
+  }
+}

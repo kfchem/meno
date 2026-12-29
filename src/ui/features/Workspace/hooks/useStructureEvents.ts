@@ -428,7 +428,7 @@ export function useStructureEvents(
    * or the frames of one molecule (utils/framesOfFiles), at `asked`, where
    * they were dropped, or where the pointer is. Pasted with the pointer off
    * the drawing (`unpointed`), `at` is the middle of the view, and none lies
-   * on a shape or in one (utils/freePlace `offShapes`).
+   * over anything there (utils/freePlace `roomByItself`).
    */
   const openFilesAt = async (files: File[], at: { x: number; y: number }, again?: () => void, opened?: { path?: string; free?: boolean; unpointed?: boolean; asked?: { x: number; y: number } }): Promise<boolean> => {
     if (!files.length) return false;
@@ -455,7 +455,7 @@ export function useStructureEvents(
     if (read.kind === "pdf") {
       // (held where it can be: refused, named with why)
       const { held, refused } = await heldEach([read.file], async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) }));
-      if (held.length) putPdfs(store, held, at, unpointed && "file");
+      if (held.length) putPdfs(store, held, at, unpointed);
       if (refused) reportImportError("append", new Error(refused));
       else setImportError(null);
       return held.length > 0;
@@ -465,7 +465,7 @@ export function useStructureEvents(
       try {
         const held = await pictureToAdd(read.file.name, new Uint8Array(await read.file.arrayBuffer()));
         if (!held) throw new Error(`${read.file.name} is not a PNG or JPEG picture Meno can show.`);
-        putPictures(store, [held], at, unpointed && "file");
+        putPictures(store, [held], at, unpointed);
         setImportError(null);
       } catch (e) {
         reportImportError("append", e);

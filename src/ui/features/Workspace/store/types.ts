@@ -90,7 +90,8 @@ export type Atom = EditorAtom & {
   reads?: LabelSide;
   /**
    * The side its label runs to, where the chemist set it from the atom's menu (*Label side*): left (HO, MeO), right (OH, OMe), or
-   * its H on a line above or below its symbol (lib/chem/layout2d `Atom.labelSide`). Kept through moves, Clean-up and a Haworth
+   * its H, or the group of an atom written with what it carries (NMOM), on a line above or below its symbol (lib/chem/layout2d
+   * `Atom.labelSide`). Kept through moves, Clean-up and a Haworth
    * ring's labels; unset, Meno decides.
    */
   labelSide?: LabelSide;
