@@ -91,15 +91,37 @@ function squeezedOpened(input: LayoutInput, near: readonly (readonly number[])[]
   if (!rings.length || round.some((d) => closes(d) > 2) || (rings.length > 2 && round.every((d) => closes(d) !== 1))) return null;
   let out = laid;
   for (const [p, q] of rings) out = opened(input, near, out, m, p, q, RINGS_OPENED, drawn, true) ?? out;
-  return levelled(groupsOutward(near, out, m, round, rings), m, rings);
+  out = groupsOutward(near, out, m, round, rings);
+  // (two chlorides across the metal from each other, the one set out further to clear what lay on it: both as near as the nearer)
+  const alone = round.filter((d) => near[d].length === 1);
+  const from = (d: number) => ({ x: out.x[d] - out.x[m], y: out.y[d] - out.y[m] });
+  const far = (d: number) => ownMath.hypot(from(d).x, from(d).y);
+  const [x, y] = [[...out.x], [...out.y]];
+  for (const d of alone) {
+    const across = alone.find((o) => from(o).x * from(d).x + from(o).y * from(d).y < -0.99 * far(o) * far(d));
+    const to = across == null ? 1 : Math.min(1, far(across) / far(d));
+    [x[d], y[d]] = [out.x[m] + from(d).x * to, out.y[m] + from(d).y * to];
+  }
+  return levelled({ ...out, x, y }, m, rings);
 }
 
-/** `laid` turned about `m`, by the least there is, so that its one chelate - or its two, across `m` from each other - stands level with it, as one laid out alone does; as it is with chelates another way. */
+/**
+ * `laid` turned about `m`, by the least there is, so that its one chelate - or its two, across `m` from each other - stands level with it, as
+ * one laid out alone does; three donors in a row on neighbouring spokes with the middle one up on the left, from whatever drawing they were
+ * opened; as it is with chelates another way.
+ */
 function levelled(laid: Layout2D, m: number, rings: readonly (readonly [number, number])[]): Layout2D {
-  const ways = rings.map(([p, q]) => ownMath.atan2((laid.y[p] + laid.y[q]) / 2 - laid.y[m], (laid.x[p] + laid.x[q]) / 2 - laid.x[m]) / RAD);
-  const off = (deg: number) => deg - 180 * Math.round(deg / 180);
-  if (ways.some((w) => Math.abs(off(w - ways[0])) > 1)) return laid;
-  return Math.abs(off(ways[0])) > 1 ? turnedRound(laid, m, -off(ways[0])) : laid;
+  const way = (x: number, y: number) => ownMath.atan2(y - laid.y[m], x - laid.x[m]) / RAD;
+  const off = (deg: number, every: number) => deg - every * Math.round(deg / every);
+  const middle = rings.length === 2 ? rings[0].find((d) => rings[1].includes(d)) : undefined;
+  if (middle != null) {
+    const at = way(laid.x[middle], laid.y[middle]);
+    const beside = rings.flat().filter((d) => d !== middle).every((d) => Math.abs(Math.abs(off(way(laid.x[d], laid.y[d]) - at, 360)) - 60) <= 1);
+    return beside && Math.abs(off(150 - at, 360)) > 1 ? turnedRound(laid, m, off(150 - at, 360)) : laid;
+  }
+  const ways = rings.map(([p, q]) => way((laid.x[p] + laid.x[q]) / 2, (laid.y[p] + laid.y[q]) / 2));
+  if (ways.some((w) => Math.abs(off(w - ways[0], 180)) > 1)) return laid;
+  return Math.abs(off(ways[0], 180)) > 1 ? turnedRound(laid, m, -off(ways[0], 180)) : laid;
 }
 
 /** How many pairs of `atoms`, not bound to each other, lie on each other - nearer than `MEET` where both are written, than half a bond else - and how many bonds of them cross. */

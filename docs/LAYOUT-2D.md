@@ -3563,7 +3563,10 @@ round, as elements either).
   the rest, the other halfway from it to the ring; the middle donor of three
   has its one straight out (`squeezedOpened`). A metal's one chelate, or two
   across it from each other, then stand level with it, the whole drawing
-  turned by the least there is (`levelled`). It is taken only where less
+  turned by the least there is, and three donors in a row on neighbouring
+  spokes stand with the middle one up on the left (`levelled`); two
+  chlorides across the metal from each other are as near it as the nearer
+  of them was. It is taken only where less
   lies on itself so. Three donors that close on each other, a
   triazacyclononane's, stand on no three lines side by side and are left. A
   metal of four bonds with one

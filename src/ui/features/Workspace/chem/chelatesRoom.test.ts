@@ -163,4 +163,24 @@ describe("an octahedron's hand the drawing does not show", () => {
     // (each P with another at its own height's mirror, on its own side)
     for (const p of ps) expect(ps.some((q) => Math.hypot(q.x - p.x, q.y + p.y - 2 * metal.y) < 0.02 * NOMINAL_BOND_LENGTH)).toBe(true);
   }, 60000);
+
+  it("opens them with the chlorides across the metal at one length, and three donors in a row in one place whichever way they were drawn", async () => {
+    const spokes = (m: Model) => {
+      const metal = m.atoms.find((a) => a.el === "Ru" || a.el === "Mo")!;
+      const at = (id: number) => m.atoms.find((a) => a.id === id)!;
+      return m.bonds.flatMap((b) => (b.a === metal.id ? [at(b.b)] : b.b === metal.id ? [at(b.a)] : [])).map((a) => ({
+        el: a.el,
+        way: Math.round((Math.atan2(a.y - metal.y, a.x - metal.x) * 180) / Math.PI),
+        long: Math.hypot(a.x - metal.x, a.y - metal.y) / NOMINAL_BOND_LENGTH,
+      }));
+    };
+    const chlorides = spokes(await smilesDrawing(two("", "C"), MENO)).filter((s) => s.el === "Cl");
+    expect(chlorides).toHaveLength(2);
+    expect(chlorides[0].long).toBeCloseTo(chlorides[1].long, 2);
+    expect(chlorides[0].long).toBeLessThan(1.8);
+    for (const smiles of [triphosphine, "Cl[Mo]12(<-P(c3ccccc3)(CCP->1(c1ccccc1)c1ccccc1)CCP->2(c1ccccc1)c1ccccc1)(Cl)Cl"]) {
+      const ps = spokes(await smilesDrawing(smiles, MENO)).filter((s) => s.el === "P");
+      expect(ps.map((p) => p.way).sort((p, q) => p - q)).toEqual([-150, 90, 150]);
+    }
+  }, 60000);
 });
