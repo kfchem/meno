@@ -1162,7 +1162,7 @@ export const RUNS: Record<string, Run> = {
       const worker = await workerOf(uv);
       now([worker.id, worker.version]);
       now(await worker.reader.prepare("s", [], {}));
-      now(await worker.chem.request("converse", {}));
+      now(await worker.chem.request("converse", {} as never));
       tell("ext:stderr", JSON.stringify({ id: worker.id, line: "no more" }));
       tell("ext:exit", JSON.stringify({ id: worker.id, code: 1 }));
       now((await workerOf(files)).id);
