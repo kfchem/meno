@@ -6872,12 +6872,16 @@ All hover-based, as above.
     written at that width. *As wide as its words*, in their menu, is a line
     for each line typed again. The width is saved, copied and drawn with them.
   - Their spaces are set as typed (2026-10-19): a run of them between
-    words as wide as it is, not run into one; those at a line's ends -
-    before its first letter, after its last, and where a line is broken -
+    words as wide as it is, not run into one; and in lines that lie to the
+    left, or are spread, those before a line's first letter, which begins as
+    far in as it was typed - "    CHI3" under "e. CrCl2" - and goes on at the
+    edge where it is broken. The rest at a line's ends - after its last
+    letter, where a line is broken, and before the first letter of a line
+    that is centred or lies to the right -
     hang off its words, the caret a space on for each, so that the words
     stay where they are, centred on their letters. Kept, they are kept
-    without those, nor blank lines before or after (`keptWords`): what is
-    kept is what was drawn, and nothing moves.
+    without those that hang, nor blank lines before or after (`keptWords`):
+    what is kept is what was drawn, and nothing moves.
   - Their lines lie as their menu's *Align* row says (the maintainer, 2026-10-09): *Left*,
     *Centre* (as they come), *Right*, or *Justify* -
     spread to both edges, but for the last line of each line typed, which

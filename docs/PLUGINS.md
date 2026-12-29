@@ -1884,7 +1884,8 @@ since how far they run is known only in the typeface and size they are set
 in, which are the workspace's: Meno works the middle out as it puts them
 down (`lib/chem/captions` `wordsStart`). `start` is the same point however
 the lines are aligned: of words centred or to the right, the left end of
-the first line as it lies, not of the widest one. The lines after it lie
+the first line as it lies, not of the widest one - any spaces the line
+begins with before its first letter counted. The lines after it lie
 below. With both places the start is dropped and counted; with neither the
 caption is left out.
 

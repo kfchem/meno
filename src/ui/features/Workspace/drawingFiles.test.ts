@@ -20,7 +20,7 @@ import { notAsInFile } from "./utils/drawingFiles";
 import { H_CHOSEN_SAID } from "./utils/fileDrawn";
 import type { Drawn } from "./store/types";
 import { buildTextLabels, labelSetOf, placeLabel } from "../../../lib/chem/layout2d";
-import { wordsLabelSet, wordsSet, wordsFontPx } from "../../../lib/chem/captions";
+import { wordSpace, wordsLabelSet, wordsSet, wordsFontPx } from "../../../lib/chem/captions";
 import { ACS_1996, styleOf } from "../../../lib/chem/style";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { writeMolfile } from "../../../lib/chem/molWriter";
@@ -478,6 +478,25 @@ describe("words given by where they start, on the page", () => {
     const right = (await linesOf({ text: "Made\nup words here", align: "right" }, bondPt)).lines;
     expect(right[1].x).toBeLessThan(4 - 1);
     expect(notices()).toEqual([]);
+  });
+
+  it("a line that begins with spaces begins as far in, on the page, in a copy and in a saved workspace alike", async () => {
+    const bondPt = same(editor().st());
+    const text = "e. CrCl2\n    CHI3";
+    const { c, st, lines } = await linesOf({ text, align: "left" }, bondPt);
+    const opts = editorLayoutOptions(styleOf(st().docStyle));
+    const space = wordSpace(wordsFontPx(c, opts), wordsLabelSet(c, labelSetOf(opts)));
+    near(lines[0], 4, 3);
+    expect(lines[1].x).toBeCloseTo(4 + 4 * space, 6);
+    // (the first line itself begun so: its spaces where the file begins them, its letters after them)
+    const first = await linesOf({ text: "  CHI3\nTHF", align: "left" }, bondPt);
+    near(first.lines[0], 4 + 2 * space, 3);
+    expect(first.lines[1].x).toBeCloseTo(4, 6);
+    st().selectAll();
+    const inks = (d: Pick<Drawn, "captions">) => wordsSet(d.captions![0], opts, labelSetOf(opts)).items.map((t) => t.x - d.captions![0].x);
+    const page = inks(st());
+    expect(inks(readRecord(recordText(partTaken(st())!.part))!)).toEqual(page.map((x) => expect.closeTo(x, 9)));
+    expect(inks(readWorkspace(workspaceText(st()))!.drawn)).toEqual(page.map((x) => expect.closeTo(x, 9)));
   });
 
   it("from a file whose bond is printed longer: at the same place among its parts, its size by the same ratio", async () => {

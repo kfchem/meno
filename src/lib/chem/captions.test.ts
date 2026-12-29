@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, faceOf, keptWords, LIST_INDENT, listItem, marksAll, marksOf, MIDDLE_SHARE, oneFace, onArrowMiddle, restyled, stylesOf, withWordsNeed, wordsNeed, wordSpace, wordsSet } from "./captions";
+import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, faceOf, keptWords, LIST_INDENT, listItem, marksAll, marksOf, MIDDLE_SHARE, oneFace, onArrowMiddle, restyled, stylesOf, withWordsNeed, wordsNeed, wordSpace, wordsSet, wordsStart } from "./captions";
 import { setCustomAbbreviations } from "./abbreviations";
 import { ACS_LABEL_SET, labelBox, placeLabel, runsPlaces, runsWidth } from "./layout2d";
 import { advanceIn } from "./labelFonts";
@@ -565,6 +565,42 @@ describe("where a caret stands in a caption", () => {
     expect(wide.at[9]).toMatchObject({ line: 1, x: wide.lines[1].x0 });
   });
 
+  it("begins a line to the left as far in as it was typed: the spaces before its first letter as wide as they are", () => {
+    const sp = wordSpace(1, ACS_LABEL_SET);
+    const text = "e. CrCl2\n    CHI3";
+    const startsAt = (t: string, align: "left" | "justify" | "center" | "right", width?: number) => captionPlaces(t, 0, 0, 1, undefined, width, align).lines.map((l) => l.x0);
+    for (const align of ["left", "justify"] as const) {
+      for (const width of [undefined, 9]) {
+        const [first, second] = startsAt(text, align, width);
+        expect(second - first, `${align} ${width}`).toBeCloseTo(4 * sp, 9);
+      }
+    }
+    // (its letters drawn there: the C's middle where the line begins and half of it)
+    const at = (t: string) => captionSet(t, 0, 0, 1, undefined, 9, "left").items[1].x;
+    expect(at(text) - at(text.replace(/ {4}/, ""))).toBeCloseTo(4 * sp, 9);
+    // (the caret a space on for each of them, from the edge the other lines begin at)
+    const p = captionPlaces(text, 0, 0, 1, undefined, undefined, "left");
+    for (let k = 0; k < 5; k++) expect(p.at[9 + k].x - p.lines[0].x0).toBeCloseTo(k * sp, 9);
+    // (as wide as it reaches, the spaces with it: the box of the words)
+    const wide = (t: string) => captionSet(t, 0, 0, 1, undefined, undefined, "left").halfW * 2;
+    expect(wide("  OMe") - wide("OMe")).toBeCloseTo(2 * sp, 6);
+    // (a line broken at the width: what goes on after it begins at the edge; and one with a break of its own)
+    const [one, two] = startsAt("  aaa bbb", "left", runsWidth([{ text: "aaa bbb" }], 1));
+    expect([one, two].map((x) => x - two)).toEqual([expect.closeTo(2 * sp, 9), 0]);
+    const broken = captionPlaces("  aaa bbb", 0, 0, 1, undefined, undefined, "left", undefined, undefined, [6]).lines.map((l) => l.x0);
+    expect(broken[0] - broken[1]).toBeCloseTo(2 * sp, 9);
+    // (centred, or to the right, the letters lie as they did: the spaces hung before them)
+    for (const align of ["center", "right"] as const) expect(captionSet(text, 0, 0, 1, undefined, 9, align).items).toEqual(captionSet(text.replace(/ {4}/, ""), 0, 0, 1, undefined, 9, align).items);
+  });
+
+  it("starts where its spaces do: words given by where they start, the first of their lines a space or more in", () => {
+    const sizes = { fontPx: 1 };
+    const start = (text: string) => wordsStart({ text, x: 0, y: 0, align: "left" }, sizes).x;
+    const first = (text: string) => captionPlaces(text, 0, 0, 1, undefined, undefined, "left").lines[0].x0;
+    expect(first("   a\nbcd") - start("   a\nbcd")).toBeCloseTo(3 * wordSpace(1, ACS_LABEL_SET), 9);
+    expect(first("a\nbcd") - start("a\nbcd")).toBeCloseTo(0, 9);
+  });
+
   it("is kept without the spaces hung at its lines' ends, each letter with its style", () => {
     expect(keptWords("  OMe  ", []).text).toBe("OMe");
     expect(keptWords("a  b \n  c", []).text).toBe("a  b\nc");
@@ -572,6 +608,8 @@ describe("where a caret stands in a caption", () => {
     // (an item with nothing after its bullet yet, and a list's tabs: kept)
     expect(keptWords("• one\n• ", []).text).toBe("• one\n• ");
     expect(keptWords("\t• two", []).text).toBe("\t• two");
+    // (to the left, a line begins as far in as it was typed; a line of spaces alone is none)
+    expect(keptWords("a \n    b  \n  ", [], "left").text).toBe("a\n    b");
     const b = { bold: true as const };
     const kept = keptWords(" ab \n cd", [undefined, b, undefined, undefined, undefined, undefined, b, undefined]);
     expect(kept.text).toBe("ab\ncd");
