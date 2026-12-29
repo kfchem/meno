@@ -28,8 +28,8 @@ import { isMetal, METAL_BOND } from "../lib/layout/perceive";
 import {
   fromCtfile,
   stereoGroupsOf,
-  parseSDF,
-  parseXYZ,
+  normalizeNewlines,
+  readMoleculesFromText,
   type Molecule as ParsedMol,
 } from "./structureParsers";
 import { readRxnfile } from "../lib/chem/ctfile";
@@ -84,17 +84,7 @@ const QUERY_OF: Record<number, EditorBond["query"]> = {
   8: "any",
 };
 
-const normalizeNewlines = (s: string) => s.replace(/\r\n?/g, "\n");
-
-/**
- * The molecules in a MOL, SD or XYZ file's text. What a file is, is
- * decided elsewhere, once (lib/io/kinds); an RXN file is laid out as a
- * scheme (`buildEditorModelFromRXN`).
- */
-export function readMoleculesFromText(text: string, format: "mol" | "sdf" | "xyz"): ParsedMol[] {
-  const t = normalizeNewlines(text);
-  return format === "xyz" ? parseXYZ(t) : parseSDF(t);
-}
+export { readMoleculesFromText };
 
 export type RXNGroups = {
   reactants: ParsedMol[];

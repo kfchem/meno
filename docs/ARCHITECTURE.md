@@ -475,7 +475,9 @@ src/
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
                           kindTold.ts: what a file is among kinds given, without those registered;
                           structures.ts: Meno's own reading of MOL, SD, RXN, XYZ and PDB files, run in
-                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); drawingGiven.ts: the
+                          its worker, and the page's checks of what comes back (ctfiles.ts: of the first three); structures3d.ts: of files
+                          with places in 3D - PDB, XYZ, and a MOL or SD file's records in 3D (ctRecords.ts) - reaching
+                          no layout engine, SMILES reader or drawing's reader (structures3d.test.ts); drawingGiven.ts: the
                           fields a drawing a plugin's reader gives may hold, and its check; picturesGiven.ts: the
                           pictures handed over with it, gathered in parts and checked; writers.ts: who
                           writes each kind Export offers - Meno, or a plugin added - and what a
@@ -2015,6 +2017,10 @@ the kinds the plugins here or on offer online (their catalogue entries'
     the drawing, laid out, a reaction's arrow and "+" signs, and the
     molecules in 3D with their frames and energies - as `structures` in its
     answer. The page checks it (`checkedStructures`) as it would a plugin's.
+    What has places in 3D is read by `lib/io/structures3d.ts`, which can be
+    imported without the layout engine, the SMILES reader and the drawing's
+    readers: `readPdbStructures`, `readXyzStructures`, and `readCtRecords`,
+    a MOL or SD file's records, those drawn flat only named (`flatAt`).
   - The cube (`lib/calc/cube.ts`), from the layout Gaussian's documentation
     gives: a cube's molecule, in ångströms, and its grids as a list, each a
     promise, shown as it comes (a list's `shown`, opened by `shownLists` as
