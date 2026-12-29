@@ -45,6 +45,8 @@ import { CompoundsLit2D, NumbersLit2D } from "./NumbersLit2D";
 import { useNumbersLit } from "./numbersTogether";
 import { useThingRef } from "../presenting/talkAway";
 import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
+import { useNoPaper } from "../pageParts";
+import { cutOut } from "./cutOut";
 import { useHost } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
@@ -838,7 +840,11 @@ function LitAndShaded({ boxes, lit, shaded, gone }: { boxes: readonly PartBox[];
   const invalidate = useThree((st) => st.invalidate);
   const light = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
   // (shaded as a structure is, under the drawing: the page's white going over to the shade - opaque, so behind the bonds)
-  const shade = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", visible: false, toneMapped: false, ...UNDER_INK }), []);
+  const noPaper = useNoPaper();
+  const shade = useMemo(() => {
+    const solid = new THREE.MeshBasicMaterial({ color: "#ffffff", visible: false, toneMapped: false, ...UNDER_INK });
+    return noPaper ? cutOut(solid, SHADE_COLOR) : solid;
+  }, [noPaper]);
   useEffect(
     () => () => {
       light.dispose();

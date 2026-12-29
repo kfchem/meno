@@ -50,7 +50,7 @@ export function pastedLines(st: Pick<EditorState, "slides" | "docStyle">, text: 
   const opts = editorLayoutOptions(styleOf(st.docStyle));
   const [px, set] = [wordsFontPx({}, opts), labelSetOf(opts)];
   const { width, room } = pastedRoom(st, at, seen);
-  if (captionLines(text, px, set, width).length === captionLines(text, px, set).length) return null;
+  if (captionLines(text, px, set, width, undefined, "left").length === captionLines(text, px, set).length) return null;
   if (!room) return { width, at };
   const b = captionBox({ text, x: 0, y: 0, width, align: "left" }, opts);
   // (its top in the room first: higher than the room, it goes on under it)

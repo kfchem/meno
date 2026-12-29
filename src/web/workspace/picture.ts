@@ -13,6 +13,9 @@ import { emptyWorkspaceDocument } from "../../ui/features/Workspace/emptyDocumen
 import { flatSvg } from "../../ui/features/Workspace/flatLayout";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 
+/** What a picture, or the page, lies on. */
+export type Ground = "white" | "transparent";
+
 export type StructureOptions = {
   /** The drawing style, by its name in Meno's list (lib/chem/style `STYLE_PRESETS`): "meno", the default, "acs1996" and the others. */
   style?: string;
@@ -20,6 +23,8 @@ export type StructureOptions = {
   zoom?: number;
   /** What the text is called where it cannot be shown: its file's name. */
   name?: string;
+  /** What it lies on: "white", the default, a paper of its own; "transparent", nothing, all that is drawn as on white. Any other word is "white". */
+  ground?: Ground;
   /** Ends a layout nobody waits for any more. */
   signal?: AbortSignal;
 };
@@ -36,7 +41,10 @@ const IN_SPACE: readonly string[] = [MENO_KINDS.xyz.id, MENO_KINDS.pdb.id];
 export type StructureShown = { svg: string; said: string[] } | { svg: null; why: string; at?: number; length?: number; onPage?: true };
 
 /** The picture with the drawing it is of, and what that is called where it cannot be seen: its structures' formulas. */
-export type Pictured = (Extract<StructureShown, { svg: string }> & { drawn: Drawn; named: string }) | Extract<StructureShown, { svg: null }>;
+export type Pictured = (Extract<StructureShown, { svg: string }> & Omit<OnGround, "svg">) | Extract<StructureShown, { svg: null }>;
+
+/** A picture; `on`, the same on the other ground, or on the same. */
+type OnGround = { svg: string; on: (ground: Ground) => string; drawn: Drawn; named: string };
 
 /** What lays out what has no places: a SMILES, and a file's molecules given none (./layout). */
 export type LaysOut = Pick<typeof import("./layout"), "smilesLaidOut" | "laidOutWhereUnplaced">;
@@ -65,13 +73,14 @@ async function fileDrawn(text: string, kind: "mol" | "rxn", name: string, { layO
 }
 
 /** The picture of `drawn`, a drawing whose atoms have their places, and what it is called. */
-export function pictureOf(drawn: Drawn, style: DrawingStyle, zoom: number): { svg: string; drawn: Drawn; named: string } {
+export function pictureOf(drawn: Drawn, style: DrawingStyle, zoom: number, ground: Ground = "white"): OnGround {
   const svg = flatSvg(drawn, emptyWorkspaceDocument(), style);
-  return { svg: shownSvg(svg, zoom, COLORS.background), drawn, named: drawingNamed(drawn) };
+  const on = (to: Ground) => shownSvg(svg, zoom, to === "transparent" ? null : COLORS.background);
+  return { svg: on(ground), on, drawn, named: drawingNamed(drawn) };
 }
 
 /** `input` - a SMILES, a molfile or an RXN file, told by what it holds as Open tells it - drawn whole, or why it is not. */
-export async function pictured(input: string, { style = "meno", zoom = 1, name = "the text", signal }: StructureOptions, parts: PartsAsked): Promise<Pictured> {
+export async function pictured(input: string, { style = "meno", zoom = 1, name = "the text", ground, signal }: StructureOptions, parts: PartsAsked): Promise<Pictured> {
   const preset = STYLE_PRESETS.find((p) => p.id === style);
   if (!preset) return { svg: null, why: `There is no drawing style "${style}". There are: ${STYLE_PRESETS.map((p) => p.id).join(", ")}.` };
   if (!(zoom > 0 && Number.isFinite(zoom))) return { svg: null, why: "The zoom is not a number above 0." };
@@ -81,7 +90,7 @@ export async function pictured(input: string, { style = "meno", zoom = 1, name =
     const { unshown = [], ...drawn }: Drawn & { unshown?: string[] } = kind
       ? await fileDrawn(input, DRAWN[kind], name, parts)
       : await (await parts.layOut()).smilesLaidOut(input, preset.style, "refuse", signal);
-    return { ...pictureOf(drawn, preset.style, zoom), said: unshown };
+    return { ...pictureOf(drawn, preset.style, zoom, ground), said: unshown };
   } catch (e) {
     if (signal?.aborted) throw e;
     const { message, at, length, onPage } = e as Error & { at?: number; length?: number; onPage?: true };
