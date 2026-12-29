@@ -461,8 +461,37 @@ set and typed. What needs saying of the file is said by the app's own notices.
 `parts` names the parts of the app's page the element has (*The parts of the page*),
 apart by spaces or commas: `parts="drawing molecules"`. Nothing written is every part a
 browser's page can have. `calculations`, `conversations` and `pdfs` need a program of
-the computer's, and `files` is not here yet: named, they are left out, and the console
-says so once.
+the computer's: named, they are left out, and the console says so once.
+
+### Files in any page
+
+With the part `files` - there too where nothing is written in `parts` - an element with `edit="on"`
+opens, saves and exports as the app does, by the browser's own means
+(`lib/platform/page/files.ts`). The keys are the app's, heard only by the element that has
+the keys (`Workspace/saveKey.ts` `keysOf`); its *Open*, *Save* and *Save as* have no button
+there, as those stand in the app's title bar, which is not the page's.
+
+- **A workspace's file** (`.meno`) given by `src`, or its JSON by `value`, stands on the
+  page whole: drawings, molecules, words, texts, tables, pictures, slides. It is told by
+  how it begins, so its address need not end in `.meno`. What of it could not be read is
+  said by the element's mark. No picture shows it, so it waits for its turn as a file of
+  molecules does.
+- **Opened** by Ctrl/Cmd+O from the browser's chooser, or by a drop on the element: put
+  down as the app puts them (`giveFiles`, `openFilesAt`). A workspace's file takes the
+  place of all there is, as one step, so undo brings back what was there: the page has no
+  tabs (`Workspace` `inPlace`). Of several, the first is opened and the others are named.
+- **A drop** is told by the node under it (`lib/page/heardAt.ts`), which outside the
+  element's root is hidden. Files dragged over an element whose page is not there yet
+  bring it, and are opened once it is there.
+- **Saved** where the browser asks where, which then takes the next save without asking;
+  downloaded where it does not ask. Save suggests the name of the file given or opened.
+  A shell that adds nothing to a file it writes says so (`takesWhole`): what the workspace
+  keeps - texts, pictures - is then put into the file by the page (`workflow/keptJobs.ts`
+  `piecesPutIn`), where the app's shell adds it as it writes. So Meno opened whole in a
+  browser saves them too.
+- **Exported** by the menu of what is selected, as in the app, the plugins' kinds aside.
+- **Looked at**, an element takes no file and saves none: its save and open keys and a
+  drop on it are the site's, and *Export* and *Save picture* stay where the menu has them.
 
 ### A structure edited in any page
 
@@ -474,8 +503,8 @@ picture. Nothing the app does is written again for it. `Workspace` takes the
 parts of the app's page it has by one prop, `parts` (*The parts of the page*,
 below), from the element's attribute of that name. With `parts="drawing"` it is the
 drawing alone: no column, no slide, nothing made in 3D - so no menu offers a render, a
-slide, a step or a table there. Files saved, opened or dropped, and what is kept for
-another time, are not there with any.
+slide, a step or a table there, and no file is opened, dropped or saved. What is kept for
+another time is not there with any.
 
 - **There when it is reached into.** The pointer over the element, or the focus
   coming to it, mounts the page, which one import fetches (`tiers.test.ts`) - on
@@ -505,7 +534,7 @@ another time, are not there with any.
   `editchange` as `edit` changes. With `edit` turned off the picture is written anew.
 - **Keys** are heard by the element's host while the focus is inside it: from a
   press or a tap on it, or Enter on the element reached by Tab. The undo keys are
-  the app's own (`lib/doc/undoKey.ts`), and the save key is the site's. An Escape
+  the app's own (`lib/doc/undoKey.ts`); the save and open keys are the site's without the part `files`. An Escape
   with nothing under way gives them back, the focus then on the element itself, from
   where Tab goes on; what is under way - a gesture, words typed, a menu, a
   selection - it ends first (`columnEscape.ts` `onceEscapeHeard`, which shuts the
@@ -540,8 +569,8 @@ another time, are not there with any.
   the rest is, and that something was left out is said where the app says what a paste
   could not read; of a copy with no drawing in it, that nothing reads as one. A list of
   SMILES and a text of coordinates, which the app shows first, are words there.
-- **Nothing is kept** in the browser's storage, and no file is asked for: the
-  platform it runs on is a browser page's without either.
+- **Nothing is kept** in the browser's storage: the platform it runs on is a browser
+  page's without it.
 
 ### The parts of the page
 

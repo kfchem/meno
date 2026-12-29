@@ -215,7 +215,7 @@ function made(): CustomElementConstructor {
     /** What is shown: its picture, and the drawing and what it is called where they are known. */
     #now: Shown | null = null;
     /** The file given, where only the app's page shows it: molecules in 3D, several records. */
-    #file: { text: string; name?: string } | null = null;
+    #file: Edits.GivenFile | null = null;
     #beganWith = false;
     #saidReady = false;
     #asked = false;
@@ -255,6 +255,18 @@ function made(): CustomElementConstructor {
       this.addEventListener("focusin", () => void this.#reach());
       this.addEventListener("focusout", () => (this.#keys = false));
       this.addEventListener("click", () => void this.#reach(true));
+      // (files dragged over it bring the page, as the pointer does; dropped before it is there to take them, they are opened once it is)
+      this.addEventListener("dragover", (e) => {
+        if (!this.#takes(e)) return;
+        e.preventDefault();
+        void this.#reach(true);
+      });
+      this.addEventListener("drop", (e) => {
+        if (!this.#takes(e)) return;
+        e.preventDefault();
+        const files = [...e.dataTransfer!.files];
+        void this.#reach(true).then(() => this.#editor?.open(files));
+      });
       this.addEventListener("keydown", (e) => {
         // (only looked at: the whole of it, but where words of the page's are selected, which are the page's to copy)
         if (clipboardIntent(e) === "copy" && (this.#use() === "looked at" ? !this.shadowRoot!.activeElement : drawing !== this) && !this.empty && getSelection()?.isCollapsed !== false) {
@@ -296,7 +308,7 @@ function made(): CustomElementConstructor {
 
     formDisabledCallback(disabled: boolean): void {
       this.#disabled = disabled;
-      void this.rest(!!this.#editor?.more());
+      void this.rest(this.#onPageAlone());
     }
 
     formResetCallback(): void {
@@ -424,6 +436,17 @@ function made(): CustomElementConstructor {
       return this.#changed || this.#use() === "edited" ? this.#editor : null;
     }
 
+    /** Whether what it holds is shown on its page alone, by no picture. */
+    #onPageAlone(): boolean {
+      return !!(this.#file || this.#editor?.more());
+    }
+
+    /** Whether files dragged over it are the app's: edited, with the part they are of. One looked at leaves them to the site. */
+    #takes(e: DragEvent): boolean {
+      const parts = this.getAttribute("parts")?.split(/[\s,]+/).filter(Boolean) ?? [];
+      return !e.defaultPrevented && this.#use() === "edited" && !!e.dataTransfer?.types.includes("Files") && (!parts.length || parts.includes("all") || parts.includes("files"));
+    }
+
     /** Told once it is seen: the app's page is fetched, and what only that shows, with no picture of its author's, is shown in its turn. */
     seen(): void {
       // (not to be had: said once a visitor reaches for it)
@@ -439,7 +462,7 @@ function made(): CustomElementConstructor {
 
     /** `edit` changed: told, and the page put by, its document kept for the next time. */
     #switched(): void {
-      void this.rest(!!this.#editor?.more());
+      void this.rest(this.#onPageAlone());
       if (this.#beganWith) this.dispatchEvent(new CustomEvent("editchange", { detail: { edit: this.edit }, bubbles: true, composed: true }));
     }
 
@@ -501,6 +524,7 @@ function made(): CustomElementConstructor {
           return await this.#opened();
         }
         this.#editor = editor;
+        if (editor.said) this.#say(editor.said, false);
       } catch (e) {
         if (signal.aborted) return await this.#opened();
         if (this.#file && editing) return await this.#fault({ code: "structure", said: e instanceof Error ? e.message : String(e) }, signal);
@@ -514,7 +538,7 @@ function made(): CustomElementConstructor {
      * Its page at rest. One looked at, or with more on it than a drawing, `stays` as it is seen, the page's last frame; else the picture written anew of what it holds comes in
      * its place: laid under it atom on atom, then the page faded off it.
      */
-    async rest(stays = this.#use() === "looked at" || !!this.#editor?.more()): Promise<void> {
+    async rest(stays = this.#use() === "looked at" || this.#onPageAlone()): Promise<void> {
       if (!this.#editor || (drawing !== this && (stays || !this.#page.classList.contains("shown")))) return;
       if (drawing === this) {
         drawing = null;
@@ -672,7 +696,7 @@ function made(): CustomElementConstructor {
     }
 
     /** What is to be drawn, and what it is called: `value`, the attributes, or a text written into the element, in turn; null where nothing is given. */
-    async #asGiven(signal: AbortSignal): Promise<{ text: string; name?: string } | null> {
+    async #asGiven(signal: AbortSignal): Promise<Edits.GivenFile | null> {
       const text = this.#set ?? this.getAttribute("smiles");
       if (text !== null) return text.trim() ? { text } : null;
       const src = this.getAttribute("src");
@@ -682,7 +706,10 @@ function made(): CustomElementConstructor {
           const url = new URL(src, this.baseURI);
           name = nameOf(url);
           const answer = await fetch(url, { signal });
-          if (answer.ok) return { text: await answer.text(), name };
+          if (answer.ok) {
+            const bytes = new Uint8Array(await answer.arrayBuffer());
+            return { text: new TextDecoder().decode(bytes), name, bytes };
+          }
         } catch {}
         throw new NotHad("file", `${name} could not be fetched.`);
       }

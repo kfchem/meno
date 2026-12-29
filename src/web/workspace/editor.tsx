@@ -17,7 +17,7 @@ import { takeSteps } from "../../lib/doc/takeSteps";
 import { clipboardIntent, COPY_KEY, isTextTarget, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "../../lib/doc/shortcuts";
 import { elementHost, giveHost, HostGiven, type Host } from "../../lib/page/host";
 import { noPageZoom } from "../../lib/page/noPageZoom";
-import { setPlatform } from "../../lib/platform";
+import { platform, setPlatform } from "../../lib/platform";
 import { page as browserPage } from "../../lib/platform/page";
 import { clipboard } from "../../lib/platform/page/clipboard";
 import { loadAppSettings } from "../../lib/settings/appSettings";
@@ -33,13 +33,14 @@ import { pressHeld } from "../../ui/features/Workspace/components/pressHeld";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
 import { PARTS, partsHere, type PagePart, type PageParts, type PageUse } from "../../ui/features/Workspace/pageParts";
 import { STILL_KEPT } from "../../ui/features/Workspace/utils/pageRenderer";
+import { hearOpenKey, keysOf as pageKeysOf } from "../../ui/features/Workspace/saveKey";
 import { drawnOf, exportedDrawn, structureFileText } from "../../ui/features/Workspace/fileActions";
 import { connectStoreToDocument, storeOf } from "../../ui/features/Workspace/store";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { anySelected } from "../../ui/features/Workspace/store/slices/selectionSlice";
 import { extentIn, style3dOf } from "../../ui/features/Workspace/style3dOf";
 import { processFileContent } from "../../ui/features/Workspace/utils/io";
-import { openStructure } from "../../ui/features/Workspace/utils/readEach";
+import { openSaved, openStructure } from "../../ui/features/Workspace/utils/readEach";
 import Workspace from "../../ui/features/Workspace/Workspace";
 import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
 import { panelOpen } from "../../ui/features/Workspace/usePanelEscape";
@@ -47,13 +48,17 @@ import { PAGE_ITSELF, pageHasKeys } from "../../ui/features/Workspace/utils/spac
 import { turnedByItself } from "../../ui/features/Workspace/utils/turnedByItself";
 import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
 import { DURATION, EASE } from "../../ui/theme/motion";
+import { forgetFiles, giveFiles } from "../../ui/views/files";
+import { openable, workspaceIn } from "../../ui/views/openFile";
 import { pictureOf } from "./picture";
 
 /** What copies one only looked at, of this part's own modules: nothing is fetched again for it once this is there. */
 export { copied } from "./copying";
 
 /** What an element's page begins with: a drawing its picture was made from, a file read as the app reads one, or nothing. */
-export type Given = { drawn: Drawn } | { file: { text: string; name?: string } } | null;
+export type Given = { drawn: Drawn } | { file: GivenFile } | null;
+/** A file given: its text and, where it was fetched, its bytes. */
+export type GivenFile = { text: string; name?: string; bytes?: Uint8Array };
 
 /** What a page may hold that no picture of the drawing shows. */
 const MORE = ["molecules3d", "pictures", "texts", "pdfs", "slides", "sets", "steps", "conversations"] as const;
@@ -69,7 +74,7 @@ export function partsNamed(written: string | null): PageParts {
   for (const name of names) {
     if (here.has(name as PagePart) || said.has(name)) continue;
     said.add(name);
-    const why = !(name in PARTS) ? `There are: ${Object.keys(PARTS).join(", ")}; or "picture" alone.` : name === "files" ? "No file is opened or saved here yet." : "It needs a program of the computer's, which a page in a browser has none of.";
+    const why = !(name in PARTS) ? `There are: ${Object.keys(PARTS).join(", ")}; or "picture" alone.` : "It needs a program of the computer's, which a page in a browser has none of.";
     console.warn(`meno-workspace: the part "${name}" is not here. ${why}`);
   }
   return known;
@@ -77,6 +82,8 @@ export function partsNamed(written: string | null): PageParts {
 
 /** A drawing on its page: what it holds now, what the element's methods do to it, and its page shown or put by. */
 export type Editor = {
+  /** What is to be said of the file given: what of it could not be read, if anything. */
+  said: string | null;
   text(kind: DrawnTextKind): string;
   /** Whether nothing is on it. */
   empty(): boolean;
@@ -91,6 +98,8 @@ export type Editor = {
   cleanUp(): Promise<void>;
   /** What the Copy key copies there - of one looked at with nothing selected, the whole: whether the browser's clipboard has it. */
   copy(): Promise<boolean>;
+  /** Files put on it as the app opens them: a workspace in place of all there is, anything else beside it; each a step to undo. */
+  open(files: readonly File[]): Promise<void>;
   /** Its page brought in front, put to `use`: as it was left, where it is still seen so; else every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
   show(use: PageUse, frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
   /** Its page put at rest, its document, undo and selection kept: still seen as it was - for as long as it is not in front, where `stays` -, or till the picture given, null where there is nothing on it, is laid over it. */
@@ -101,6 +110,8 @@ export type Editor = {
 /** (one for every element's root: Meno's look, and its pointers) */
 let sheets: CSSStyleSheet[] | null = null;
 let begun: Promise<unknown> | null = null;
+/** How many pages there have been: each known by a name of its own, as the app's tabs are. */
+let pages = 0;
 
 /** The browser's clipboard, one for all of them. */
 const clip = clipboard();
@@ -108,10 +119,10 @@ const clip = clipboard();
 /** How long a paste's key waits, in ms, for the browser to say what is pasted: one that tells nothing of it is asked. */
 const PASTE_TOLD_WITHIN = 300;
 
-/** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage, and there are no files. */
+/** What all the elements' pages share, made ready once. Nothing is kept in the browser's storage. */
 function ready(): Promise<unknown> {
   if (!begun) {
-    setPlatform({ ...browserPage(), clipboard: clip, storage: null, files: null });
+    setPlatform({ ...browserPage(), clipboard: clip, storage: null });
     for (const [style, file] of [
       ["normal", new URL("../../assets/fonts/IBMPlexSans-Medium.woff2", import.meta.url)],
       ["italic", new URL("../../assets/fonts/IBMPlexSans-MediumItalic.woff2", import.meta.url)],
@@ -243,6 +254,7 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
 export async function editorIn(place: HTMLElement, given: Given, preset: string, written: string | null, changed: (structures: number) => void): Promise<Editor> {
   await ready();
   const parts = partsNamed(written);
+  const tabId = `structure-${++pages}`;
   const root = place.getRootNode() as ShadowRoot;
   root.adoptedStyleSheets = [...new Set([...looks(), ...root.adoptedStyleSheets])];
   const style = { preset, changes: {} };
@@ -262,11 +274,16 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   const page = new Page(layer);
   const host = elementHost(place, inner);
   giveHost(store, host);
+  let said: string | null = null;
   // (a file: opened as a tab is with one, seen whole)
   if (given && "file" in given) {
-    const { text, name = "" } = given.file;
+    const { text, name = "", bytes } = given.file;
     try {
-      openStructure(store.getState(), await processFileContent(name, text, undefined, undefined, store));
+      const saved = workspaceIn(name, bytes ?? new TextEncoder().encode(text));
+      if (saved) said = await openSaved(store, saved, true);
+      else openStructure(store.getState(), await processFileContent(name, text, undefined, undefined, store));
+      // (Save suggests its name)
+      if (name) store.getState().markOpenedOver(name);
       store.getState().requestFit();
     } catch (e) {
       for (const own of [inner, layer]) own.remove();
@@ -275,6 +292,15 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       unconnect();
     }
   } else unconnect();
+  const open = async (files: readonly File[]) => giveFiles(tabId, await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+  const choose = async () => {
+    const files = platform().files!;
+    const picked = await files.askOpen({ title: "Open", many: true, kinds: [{ name: "Files Meno opens", extensions: openable().map((ending) => ending.slice(1)) }] });
+    if (picked) await open(await Promise.all(picked.map(async ({ target, name }) => new File([(await files.read(target)) as BlobPart], name))));
+  };
+  const takesFiles = partsHere(parts).has("files");
+  /** The open key, heard while the page is edited. */
+  let openKeyOff = () => {};
   let use: PageUse = "edited";
   const kept = () => use === "looked at";
   /** The Copy key told the page; whether the browser's clipboard has what was copied. */
@@ -334,11 +360,12 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     react.render(
       <PageContext.Provider value={page}>
         <HostGiven value={host}>
-          <Workspace tabId="structure" document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} seenBeside={seenBeside} />
+          <Workspace tabId={tabId} document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} seenBeside={seenBeside} inPlace />
         </HostGiven>
       </PageContext.Provider>,
     );
   return {
+    said,
     text,
     more,
     empty: () => structureCount(now()) === 0 && !more(),
@@ -352,8 +379,11 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     },
     cleanUp: async () => void (kept() || (await cleanUp(store))),
     copy,
+    open,
     show(to, frame, shown, zoom) {
       use = to;
+      openKeyOff();
+      if (takesFiles && to === "edited") openKeyOff = hearOpenKey(pageKeysOf(host), () => void choose());
       keepSize(root.host as HTMLElement, frame);
       keepWithin(root.host as HTMLElement, inner);
       const made = picture(1);
@@ -396,6 +426,8 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       waited();
       turned.gone();
       unheard();
+      openKeyOff();
+      forgetFiles(tabId);
       unkeyed();
       react.unmount();
       for (const own of [inner, layer]) own.remove();

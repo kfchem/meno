@@ -26,8 +26,10 @@ export type StructureOptions = {
 
 /** The kinds of file drawn, and as which each is read: an SD file of one record as a molfile. */
 const DRAWN: Readonly<Record<string, "mol" | "rxn">> = { [MENO_KINDS.mol.id]: "mol", [MENO_KINDS.sdf.id]: "mol", [MENO_KINDS.rxn.id]: "rxn" };
-/** Those of molecules in 3D alone, which only the app's page shows. */
-const IN_SPACE: readonly string[] = [MENO_KINDS.xyz.id, MENO_KINDS.pdb.id];
+/** How a workspace's file begins, whatever it is named: a zip that says so. */
+const WORKSPACE_FILE = /^PK[^]{2,28}mimetypeapplication\/vnd\.kfchem\.meno/;
+/** Those only the app's page shows: of molecules in 3D alone, and a workspace, all that is in it. */
+const ON_PAGE: readonly string[] = [MENO_KINDS.xyz.id, MENO_KINDS.pdb.id, MENO_KINDS.workspace.id];
 
 /**
  * The picture, with what is to be said of it - what the text states that a drawing does not show, a sentence each - or why there is none,
@@ -75,8 +77,8 @@ export async function pictured(input: string, { style = "meno", zoom = 1, name =
   const preset = STYLE_PRESETS.find((p) => p.id === style);
   if (!preset) return { svg: null, why: `There is no drawing style "${style}". There are: ${STYLE_PRESETS.map((p) => p.id).join(", ")}.` };
   if (!(zoom > 0 && Number.isFinite(zoom))) return { svg: null, why: "The zoom is not a number above 0." };
-  const kind = kindAmong(name, input, KINDS)?.id;
-  if (!input.trim() || (kind && !DRAWN[kind])) return { svg: null, why: `No molecules found in ${name}. Supported formats: SMILES, MOL, RXN.`, ...(kind && IN_SPACE.includes(kind) ? { onPage: true } : {}) };
+  const kind = WORKSPACE_FILE.test(input) ? MENO_KINDS.workspace.id : kindAmong(name, input, KINDS)?.id;
+  if (!input.trim() || (kind && !DRAWN[kind])) return { svg: null, why: `No molecules found in ${name}. Supported formats: SMILES, MOL, RXN.`, ...(kind && ON_PAGE.includes(kind) ? { onPage: true } : {}) };
   try {
     const { unshown = [], ...drawn }: Drawn & { unshown?: string[] } = kind
       ? await fileDrawn(input, DRAWN[kind], name, parts)

@@ -188,6 +188,8 @@ export type Files = {
   askOpen(what: { title?: string; name?: string; many: boolean; kinds?: Kind[] }): Promise<Picked[] | null>;
   /** `bytes` written there, whole or not at all. `keepOld`: the file there first kept beside it. `save`: what `saving` gave for it. `appended`: files the shell adds to it itself. Where the old one is kept, and the file as it then is. */
   write(to: Target, bytes: Uint8Array, how?: { keepOld?: boolean; save?: number; appended?: Appended[] }): Promise<{ kept: string | null; now: FileNow | null }>;
+  /** There where it adds nothing to a file it writes: what a document keeps is put into its bytes by the page. */
+  takesWhole?: true;
   read(from: Target): Promise<Uint8Array>;
   /** The file `name` in `folder`, one the shell keeps (a job's); not there where it keeps none. */
   readIn?(folder: Target, name: string): Promise<Uint8Array>;

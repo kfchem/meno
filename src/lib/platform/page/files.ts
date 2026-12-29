@@ -38,6 +38,7 @@ export function files(): FilesPart {
     return one;
   };
   const part: Files = {
+    takesWhole: true,
     async askSave({ name, kinds }) {
       const suggestedName = asKind(name, kinds);
       const pick = (globalThis as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;

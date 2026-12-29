@@ -54,6 +54,11 @@ Then (`asItIsLeft.ts`) a grey molecule is left and come back to: the frame kept 
 colour of a light or a mark, is as large as it was in an element of another size and lies
 within the corners given; a press that comes with the pointer, or a finger's, turns the
 molecule or moves the view, never both; and `turning` begins and ends as it should.
+Then (`filesHere.ts`; alone: `npm run browser-element -- files`) a workspace's file with one of
+each kind of thing, made and read back by the app's own code run in Node (`page/whole.ts`), is
+given by its address, chosen in the browser's chooser and dropped, looked at, saved both ways a
+browser has, and a drawing exported: what is saved is what was given, and only the element with
+the keys answers them.
 On a page with a form, elements are its fields: what is sent, before and after a bond
 is drawn, reset, disabled by their fieldset, filled in again as the page is gone back
 to, and sent to the site.
