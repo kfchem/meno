@@ -49,7 +49,6 @@ export default function UndoButton({ doc }: { doc: UndoDoc | undefined }) {
         aria-disabled={!can}
         aria-haspopup="menu"
         aria-expanded={open}
-        data-guide="undo"
         title={undoTip(doc, active)}
         {...{ [KEEPS_PAGE]: "" }}
         onPointerUp={press.cancel}

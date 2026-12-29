@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { ABOVE_GUIDE_LAYER } from "../guide/layers";
+import { OVER_CANVAS_LAYER } from "./layers";
 import { usePage } from "../page";
 
 type Box = { left: number; top: number; width: number; height: number };
 
 /**
  * What the chemist opens over a part of the window - a canvas's menus,
- * cards and questions - drawn above the first-run guide (ui/guide/layers).
- * A tab's own layer holds all it draws below the guide, so these are drawn
- * in a layer of the window's own, laid exactly over `over` and shown while
+ * cards and questions - drawn above the window's notices and what is under
+ * way (./layers). A tab's own layer holds all it draws below those, so these
+ * are drawn in a layer of the window's own, laid exactly over `over` and shown while
  * `shown` - while its tab is in front - their places within it as they
  * were within `over`, and what they say of a click there as before.
  *
@@ -19,7 +19,7 @@ type Box = { left: number; top: number; width: number; height: number };
  * each measure: a canvas made again (its error boundary reset) is watched
  * in place of the one gone.
  */
-export default function AboveGuide({ over, shown, measureKey = "", children }: { over: RefObject<HTMLElement | null>; shown: boolean; measureKey?: string; children: ReactNode }) {
+export default function OverCanvas({ over, shown, measureKey = "", children }: { over: RefObject<HTMLElement | null>; shown: boolean; measureKey?: string; children: ReactNode }) {
   const [box, setBox] = useState<Box | null>(null);
   const page = usePage();
   const watched = useRef<{ el: HTMLElement; resized: ResizeObserver } | null>(null);
@@ -60,7 +60,7 @@ export default function AboveGuide({ over, shown, measureKey = "", children }: {
     // (it lets clicks through to the canvas under it; what is in it takes its own - and, as what is over the canvas, no text of it selected by the page)
     <div
       className="fixed select-none pointer-events-none [&>*]:pointer-events-auto"
-      style={{ zIndex: ABOVE_GUIDE_LAYER, ...(box && shown ? box : { display: "none" }) }}
+      style={{ zIndex: OVER_CANVAS_LAYER, ...(box && shown ? box : { display: "none" }) }}
     >
       {children}
     </div>,

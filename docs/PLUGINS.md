@@ -338,7 +338,7 @@ worked out from its geometry.
 
 ## A plugin to suggest for a file
 
-A plugin brings no guide, suggests no plugin and names no other plugin's kinds of file: it runs its program and converts what it wrote, and nothing else (the maintainer, 2026-10-31). The Getting started plugin, which brought Meno's first steps and a catalogue of plugins to suggest, is gone: the first steps are Meno's own (WORKSPACE.md, *First steps*), shown from Settings, *General*.
+A plugin brings no guide, suggests no plugin and names no other plugin's kinds of file: it runs its program and converts what it wrote, and nothing else (the maintainer, 2026-10-31). The Getting started plugin, which brought a first-run guide and a catalogue of plugins to suggest, is gone, and Meno has no first-run guide.
 
 Which plugins to suggest for a file no plugin added reads is worked out from what each plugin Meno knows of says it reads - its kinds, each told by its own marks, as a kind of a plugin added is (`lib/io/kinds` `offeredKinds`). Such a file is told as that kind, and Meno says which plugins would read it ("water.out (ORCA output): ORCA interface or cclib would read it."), each with Add, the file read again once one is added. The plugin whose program writes the kind (its `writtenBy`) is named first, the others in Meno's order. None of them is started or asked: only what its manifest says is looked at.
 
@@ -2415,8 +2415,7 @@ By the maintainer, 2026-10-10:
    one worker for each plugin; the same checks in Meno and its backend.
    The plugins Meno carries were rewritten in it, and behave as before.
 10. **The first-run guide was a plugin**, Getting started, from
-    2026-10-10; since 2026-10-31 the first steps are Meno's own, shown
-    when asked from Settings, *General* (WORKSPACE.md, *First steps*).
+    2026-10-10, until 2026-10-31. Meno has no first-run guide.
 11. **The plugins to suggest are worked out from what each plugin says it
     reads** (2026-10-31; before, from Getting started's catalogue): what a
     file is, where no plugin added reads it, is told by the kinds the

@@ -17,7 +17,7 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 - 「Read labels as they are meant」と「Write words on the page as they are meant」：略記で入力したラベルや、ページ（キャンバス）上に入力したテキストが、意味に合った表記に自動で整形されます。
 - 「Colours」：カラーパレットを、「Meno」「Okabe–Ito」、または「New set」で作成した独自のセットから選びます。
 - 「Say a workspace is large past」：保存時に確認画面を表示する、ワークスペースのファイルサイズのしきい値です。
-- 「First steps」は、Menoでの描き方を、ウィンドウの該当箇所の横で1手順ずつ紹介する短いガイドで、「Show」を選ぶと表示されます。「A long press」は、構造式全体を選択するときや、キャンバスの空白部分から範囲選択を始めるときに、押したまま動かさずに待つ時間で、「Shorter」「Normal」「Longer」から選びます。
+- 「A long press」は、構造式全体を選択するときや、キャンバスの空白部分から範囲選択を始めるときに、押したまま動かさずに待つ時間で、「Shorter」「Normal」「Longer」から選びます。
 - 「Meno's log」と、ログのフォルダーを開く「Open log folder」、そしてMenoに組み込まれたほかのソフトウェアとそれぞれのライセンスを示す「Licences」があります。
 
 ## Drawing {#drawing}

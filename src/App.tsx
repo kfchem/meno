@@ -50,8 +50,6 @@ import { textOf } from "./lib/io/text";
 import { kindOfFile } from "./lib/calc/probe";
 import { addedReaders } from "./lib/calc/workers";
 import { ALL_PLUGINS, READERS } from "./lib/calc/catalog";
-import { useGuide } from "./lib/guide/guide";
-import GuideCard from "./ui/guide/GuideCard";
 import { computerResources, fileNow, limitsOf, writeJobLimits } from "./lib/jobs";
 import { madeStoreOf } from "./ui/features/Workspace/store";
 import { stopRenders } from "./ui/features/Workspace/render/renders";
@@ -914,22 +912,6 @@ export default function App() {
   const openFilesRef = useRef(openFiles);
   openFilesRef.current = openFiles;
   useEffect(() => useFilesAsked.subscribe((s, prev) => s.asked !== prev.asked && void openFilesRef.current([...s.files])), []);
-  // (the first steps shown with no workspace in front - from Settings, General - brought to one: what they point at is a workspace's)
-  const stateNow = useRef(state);
-  stateNow.current = state;
-  useEffect(
-    () =>
-      useGuide.subscribe((g, prev) => {
-        if (g.open == null || prev.open != null) return;
-        const s = stateNow.current;
-        if (s.activeId && s.tabsById[s.activeId]?.content.kind === "workspace") return;
-        const workspace = [...s.tabOrder].reverse().find((id) => s.tabsById[id]?.content.kind === "workspace");
-        if (workspace) dispatch({ type: "SELECT_TAB", id: workspace });
-        else ctlNow.current.add();
-      }),
-    [],
-  );
-
   const resolveView = useCallback(
     (kind: string): ViewEntry | Promise<ViewEntry> => {
       if (kind in viewRegistry) return viewRegistry[kind as TabKind];
@@ -1018,7 +1000,6 @@ export default function App() {
           void ctl.openByKind?.("settings", { label: "Settings" });
         }}
       />
-      <GuideCard />
       <ConsentDialog />
       <FirstSetUpCard />
       <UpdateNotice />
