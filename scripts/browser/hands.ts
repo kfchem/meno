@@ -46,7 +46,8 @@ export function handsOn(page: Page) {
     await page.evaluate(`${found}.scrollIntoView({ block: "nearest" })`);
     // (pressed where it has come to rest - two frames drawn between looks, however slow the machine draws them - and is what is there)
     const at = () => page.evaluate<At | null>(`new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go(((b) => { if (!b) return null; const { x, y, width, height } = b.getBoundingClientRect(); const at = { x: x + width / 2, y: y + height / 2 }; return b.contains(b.getRootNode().elementFromPoint(at.x, at.y)) ? at : null; })(${found})))))`);
-    const heard = button === "right" ? "contextmenu" : "click";
+    // (what is no button may give the pointer to what it lies in as it is pressed, and hears the press begin alone)
+    const heard = button === "right" ? `"contextmenu"` : `b.matches("button, [role=menuitem]") ? "click" : "pointerdown"`;
     for (let tries = 1; ; tries++) {
       let last = await at();
       await until(`${what} at rest`, async () => {
@@ -57,7 +58,7 @@ export function handsOn(page: Page) {
       });
       // (what goes away as it is pressed hears no more; what stays and heard no whole press was moved from under the pointer between the
       //  look and the press, and is pressed where it then is - one that heard it and does nothing is not pressed again)
-      await page.evaluate(`void ((b) => { window.pressedHere = { b, heard: false }; b.addEventListener("${heard}", () => (window.pressedHere.heard = true), { capture: true, once: true }); })(${found})`);
+      await page.evaluate(`void ((b) => { window.pressedHere = { b, heard: false }; b.addEventListener(${heard}, () => (window.pressedHere.heard = true), { capture: true, once: true }); })(${found})`);
       await press(last!, button, clicks);
       // (an icon that is put down from under the pointer goes away without a click of its own, a moment after the press)
       if (await came(() => page.evaluate<boolean>("window.pressedHere.heard || !window.pressedHere.b.isConnected"), 1000)) return;
