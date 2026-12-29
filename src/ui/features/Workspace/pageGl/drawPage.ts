@@ -19,10 +19,10 @@ let sheet: { scene: THREE.Scene; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.Sha
 function sheetOf() {
   if (sheet) return sheet;
   const material = new THREE.ShaderMaterial({
-    uniforms: { picture: { value: null }, strength: { value: 1 } },
+    uniforms: { picture: { value: null }, strength: { value: 1 }, noPaper: { value: false } },
     vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    // (the colours as the canvas had them: nothing is worked out of them again)
-    fragmentShader: "uniform sampler2D picture; uniform float strength; varying vec2 at; void main() { gl_FragColor = vec4(texture2D(picture, at).rgb, strength); }",
+    // (the colours as the canvas had them: nothing is worked out of them again; on no paper with how much of each there was, all of it that strong)
+    fragmentShader: "uniform sampler2D picture; uniform float strength; uniform bool noPaper; varying vec2 at; void main() { vec4 was = texture2D(picture, at); gl_FragColor = noPaper ? was * strength : vec4(was.rgb, strength); }",
     transparent: true,
     depthTest: false,
     depthWrite: false,
@@ -67,6 +67,9 @@ export function drawPage(store: EditorStore, r: THREE.WebGLRenderer, page: THREE
   const { scene, mesh, camera: flat } = sheetOf();
   mesh.material.uniforms.picture.value = going.picture;
   mesh.material.uniforms.strength.value = strength;
+  const noPaper = !!page.userData.noPaper;
+  mesh.material.uniforms.noPaper.value = noPaper;
+  Object.assign(mesh.material, noPaper ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: strength } : { blending: THREE.NormalBlending });
   const { autoClear } = r;
   r.autoClear = false;
   r.render(scene, flat);

@@ -65,6 +65,12 @@ to, and sent to the site.
 Then the files are served from another site, and a page's policy forbids
 workers: the SMILES is laid out all the same, to the byte.
 
+`npm run browser-ground` lays an element on a transparent ground over white, a
+dark, a middling and a patterned ground (docs/ARCHITECTURE.md, *A structure shown in
+any page*): over white it is as on white, elsewhere no edge is lighter than its ink,
+and its picture, its page and its selection come and go with no pixel off. With a
+folder named after `--` it writes three pictures there.
+
 `npm run browser-looked` mounts the app's page whole, given to be looked at
 (docs/ARCHITECTURE.md, *The parts of the page*), on a document that holds one of
 every kind of thing (`page/looked.tsx`), and walks over it: each kind is clicked,
