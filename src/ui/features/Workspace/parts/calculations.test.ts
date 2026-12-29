@@ -67,6 +67,7 @@ it("a run asked for before it has come: not done where it does not come, and sai
   const gone = page();
   const goneBefore = workspaceText(gone.at());
   const [run, none] = [at().runStep(step), gone.at().runStep(gone.step)];
+  gone.at().stopAll();
   gone.at().leaveSteps();
   expect([asked.length, part("calculations"), workspaceText(at())]).toEqual([2, null, before]);
   const make = vi.fn(calculations.createStepRuns);
