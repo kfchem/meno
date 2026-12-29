@@ -15,6 +15,7 @@ import { anyPluginById, type Plugin } from "../../lib/calc/catalog";
 import { addPlugin } from "../../lib/calc/workers";
 import { addOnline } from "../../lib/calc/addOnline";
 import type { OpenedText } from "./texts";
+import { textOf } from "../../lib/io/text";
 import { isMarkdown } from "../../lib/text/markdown";
 import { colouringFor, SHELL_NAMES } from "../../lib/text/colouring";
 
@@ -194,6 +195,15 @@ export function workspaceOfFile(bytes: Uint8Array, name = "This workspace", from
     if (apart && elsewhere.length) file.letGo(elsewhere);
   });
   return file.workspace;
+}
+
+/** The workspace a file is, its JSON: a workspace's file, or a text that is one; none for any other. Thrown, naming it and saying why, where it is one that does not read. */
+export function workspaceIn(name: string, bytes: Uint8Array): string | null {
+  const text = workspaceOfFile(bytes, name) ?? textOf(bytes);
+  const kind = kindOf(name, text);
+  const unread = unreadWorkspaceSaid(name, text, kind);
+  if (unread) throw new Error(unread);
+  return kind?.id === MENO_KINDS.workspace.id ? text : null;
 }
 
 /**

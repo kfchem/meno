@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { heardAt } from "../../../page";
 import { useEasedTo, useOpening, GROW_MS, SHOW_MS } from "../../../theme/opening";
 import { useEditorStoreIfAny } from "../store";
 import { boxBegun } from "../store/gesture";
@@ -114,7 +115,7 @@ export function useFramesChip({
       setPinned(false);
     };
     const onPress = (e: PointerEvent) => {
-      const onCanvas = e.target instanceof HTMLCanvasElement;
+      const onCanvas = heardAt(e) instanceof HTMLCanvasElement;
       if (!onCanvas || hitNow.current({ x: e.clientX, y: e.clientY })?.key !== key) shut();
     };
     const onKey = (e: KeyboardEvent) => {

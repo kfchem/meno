@@ -3,9 +3,11 @@
  * (README.md): a tall page with a field, a key handler and styles of its own. A picture made beforehand, a file and a SMILES are put in it
  * one after the other; each is held to the picture Node makes of it, to its size and to what was fetched for it, and the page to
  * scrolling and typing as it did. Then the element's files stand on a site of their own, and a page's policy lets no worker be made in it:
- * a SMILES is laid out all the same, to the byte. Ends with status 0 only where all of it held and the page's console had no error.
+ * a SMILES is laid out all the same, to the byte. Last, what a page looked at or edited fetches is what its size is reckoned from, and each
+ * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -22,9 +24,13 @@ import { asItIsLeft, ETHANE } from "./asItIsLeft";
 import { partsFetched } from "./partsFetched";
 import { IN_THE_PICTURE, picturePage, pictureRead } from "./pictureRead";
 import { stylesOpened, stylesPage } from "./stylesOpened";
+import { columnHere } from "./columnHere";
+import { filesHere, wholeFiles } from "./filesHere";
+import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
 import { errorsHeard, served, until } from "./served";
+import { pageFilesHeld } from "./pageFiles";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O";
@@ -413,34 +419,41 @@ async function inSpace(page: Page): Promise<void> {
   const s = await reach("twelve");
   const ink = async (id: string) => inkIn(page, await boxOf(id));
   const same = (p: Ink, q: Ink) => Math.abs(p.sum - q.sum) < 0.002 * q.sum && Math.hypot(p.x - q.x, p.y - q.y) < 0.2;
-  /** Its ink with the pointer away from it, its chip shut again. */
+  /** Its ink with the pointer away from it. */
   const alone = async (id: string) => {
     await mouse("mouseMoved", { x: 2, y: 2 });
     await rest(700);
     return ink(id);
   };
-  // (its chip pressed opens as a slider)
+  /** The same once it stays as it is and `is` so, six seconds at the most: on a busy machine a molecule come to is drawn a while after. */
+  const settled = async (id: string, is: (seen: Ink) => boolean = () => true) => {
+    let [was, seen] = [await alone(id), await ink(id)];
+    for (let i = 0; i < 12 && !(same(was, seen) && is(seen)); i++) {
+      await rest(500);
+      [was, seen] = [seen, await ink(id)];
+    }
+    return seen;
+  };
   const slide = async (from: number, to: number) => {
-    await press({ x: s.x + 170, y: s.y + 168 });
-    await rest(300);
     await mouse("mouseMoved", { x: s.x + from, y: s.y + 169 });
     await mouse("mousePressed", { x: s.x + from, y: s.y + 169 }, { button: "left", clickCount: 1 });
-    for (let i = 1; i <= 8; i++) await mouse("mouseMoved", { x: s.x + from + ((to - from) * i) / 8, y: s.y + 169 }, { button: "left", buttons: 1 });
-    await rest(200);
+    for (let i = 1; i <= 4; i++) await mouse("mouseMoved", { x: s.x + from + ((to - from) * i) / 8, y: s.y + 169 }, { button: "left", buttons: 1 });
+    // (held still a while, it is open yet and goes on with the pointer)
+    await rest(700);
     await mouse("mouseMoved", { x: s.x + to, y: s.y + 169 }, { button: "left", buttons: 1 });
     await mouse("mouseReleased", { x: s.x + to, y: s.y + 169 }, { button: "left", clickCount: 1 });
   };
+  // (its chip pressed opens as a slider, and stays open; as it is given it shows its first)
+  await press({ x: s.x + 170, y: s.y + 168 });
+  const first = await settled("twelve");
   await slide(110, 292);
+  const last = await settled("twelve", (seen) => !same(first, seen));
   await slide(290, 100);
-  const first = await alone("twelve");
-  await slide(110, 292);
-  const last = await alone("twelve");
-  await slide(290, 100);
-  const again = await alone("twelve");
+  const again = await settled("twelve", (seen) => same(first, seen));
   held(`a file of twelve molecules is one stack, gone through on its slider to the last and back (ink ${[first, last, again].map((n) => n.sum.toFixed(0)).join(", ")})`, !same(first, last) && same(first, again));
   await slide(110, 292);
   await page.evaluate("document.activeElement.blur()");
-  const left = await alone("twelve");
+  const left = await settled("twelve", (seen) => same(last, seen));
   await reach("steps");
   await rest(1500);
   const still = await ink("twelve");
@@ -509,6 +522,8 @@ async function inSpace(page: Page): Promise<void> {
 
 /** What is held of an element that may be edited: the app's page in it, worked by the pointer and the keys as a visitor works it. */
 async function edited(page: Page): Promise<void> {
+  // (the pointer off where it was last pressed: the element would come under it, and be reached into)
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
   const el = 'document.getElementById("edited")';
   await page.evaluate(`(async () => {
     document.getElementById("more").replaceChildren();
@@ -1264,6 +1279,7 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "files/steps.xyz"), STEPS);
     writeFileSync(join(out, "files/peroxide.xyz"), PEROXIDE);
     writeFileSync(join(out, "files/ethane.xyz"), ETHANE);
+    const read = await wholeFiles(ROOT, join(out, "files"));
     mkdirSync(join(out, "form"));
     writeFileSync(join(out, "form/index.html"), FORM_PAGE);
     mkdirSync(join(out, "pictures"));
@@ -1279,11 +1295,19 @@ async function main(): Promise<number> {
       "true",
       async (page) => {
         await errorsHeard(page, errors);
+        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held) };
+        const one = Object.entries(alone).find(([name]) => process.argv.includes(name));
+        if (one) {
+          await page.send("Page.navigate", { url: at.url });
+          await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
+          return await one[1]();
+        }
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
         await inSpace(page);
         await asItIsLeft(page, held);
         const looked = [...asked];
+        for (const each of Object.values(alone)) await each();
         await edited(page);
         await switched(page);
         await besideEachOther(page);
@@ -1294,6 +1318,7 @@ async function main(): Promise<number> {
         await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
         await stylesOpened(page, `${at.url}styles/`, NAME, held);
         await laidOutAnyway(page, out, own, errors, built);
+        await pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });
       },
       // (a page gone back to is opened again, not kept as it was: the browser then fills its form in)
       [...browserOptions(), "--disable-features=BackForwardCache"],

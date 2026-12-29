@@ -17,6 +17,7 @@ import { DURATION, EASE_SLIDE, FADE } from "../../theme/motion";
 import { documentOf, useEditor, useEditorStore } from "./store";
 import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
+import { usePageUse } from "./pageParts";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
 import SetTableBody from "./workflow/SetTableBody";
 import { ColumnsNeed } from "./workflow/columnsNeed";
@@ -277,6 +278,7 @@ function Column({
   const locked = useLocked((s) => s.shas);
   const find = useEditor((s) => s.pdfFind);
   const editText = useEditor((s) => s.editText);
+  const looking = usePageUse() === "looked at";
   // (a text just made to be written in: given the keys as it shows)
   const toWrite = useEditor((s) => s.textToWrite);
   const closeTexts = useEditor((s) => s.closeTexts);
@@ -426,7 +428,7 @@ function Column({
               {markdown && !source ? (
                 <MarkdownBody entry={columnText(store, shown.id, shown.text)} reader={markdownReaderOf(columnText(store, shown.id, shown.text), shown.text)} value={shown.text} name={shown.name} />
               ) : (
-                <TextBody entry={columnText(store, shown.id, shown.text)} value={shown.text} name={shown.name} onChange={(v) => editText(shown.id, v)} write={toWrite === shown.id} onWrite={() => store.getState().wroteText()} />
+                <TextBody entry={columnText(store, shown.id, shown.text)} value={shown.text} name={shown.name} onChange={(v) => editText(shown.id, v)} asRead={looking} write={toWrite === shown.id} onWrite={() => store.getState().wroteText()} />
               )}
             </div>
           )}

@@ -47,15 +47,15 @@ function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): Sh
   const above = aboveSaid(rows);
   const from = (r: TableRow) => (r.energy != null ? r.from || "not stated" : "");
   const own: (ShownColumn<TableRow> | false)[] = [
-    has("compound") && { key: "compound", name: "Compound", title: "Its compound, by its letter in the set", width: "6rem", value: (r) => r.compound ?? null, text: (r) => r.compound ?? "" },
-    has("number") && { key: "number", name: "Conformer", title: "Its number among its compound's conformers", width: "6rem", numeric: true, value: (r) => r.number ?? null, text: (r) => (r.number != null ? String(r.number) : "") },
+    has("compound") && { key: "compound", name: "Compound", title: "Its compound, by its letter in the set", width: "96px", value: (r) => r.compound ?? null, text: (r) => r.compound ?? "" },
+    has("number") && { key: "number", name: "Conformer", title: "Its number among its compound's conformers", width: "96px", numeric: true, value: (r) => r.number ?? null, text: (r) => (r.number != null ? String(r.number) : "") },
     has("name") && { key: "name", name: "Name", title: "Its name", width: textWidth("Name", rows.map((r) => r.name ?? "")), value: (r) => r.name ?? null, text: (r) => r.name ?? "" },
-    has("energy") && { key: "energy", name: "E (Eh)", title: "Its energy, in hartrees", width: "7rem", numeric: true, value: (r) => r.energy ?? null, text: (r) => numberOf(r.energy, DIGITS.energy) },
+    has("energy") && { key: "energy", name: "E (Eh)", title: "Its energy, in hartrees", width: "112px", numeric: true, value: (r) => r.energy ?? null, text: (r) => numberOf(r.energy, DIGITS.energy) },
     has("above") && {
       key: "above",
       name: above ? "ΔE (kcal/mol)*" : "ΔE (kcal/mol)",
       title: `Its energy above its compound's lowest, in kcal/mol, among energies worked out the same way${above ? ` - ${above}` : ""}`,
-      width: "8rem",
+      width: "128px",
       numeric: true,
       value: (r) => r.above ?? null,
       text: (r) => numberOf(r.above, ABOVE_DECIMALS),
@@ -65,7 +65,7 @@ function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): Sh
       key: "share",
       name: "Share (%)",
       title: `Its share of its compound's conformers, ${sharesAt(rows)}${rows.some((r) => r.copies === true) ? ` - none where ${COPIES_WHY}` : ""}`,
-      width: "6rem",
+      width: "96px",
       numeric: true,
       value: (r) => r.share ?? null,
       text: (r) => (r.share != null ? numberText(r.share * 100, SHARE_DECIMALS) : ""),
@@ -73,7 +73,7 @@ function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): Sh
     },
     has("failed") && { key: "failed", name: "Failed", title: "Where it did not finish: why, in words - its energy no result", width: textWidth("Failed", rows.map((r) => r.failed ?? "")), quiet: true, value: (r) => r.failed ?? null, text: (r) => r.failed ?? "" },
     // (its place kept while its compound's symmetry is still being measured, where it has counts: empty until then)
-    (has("degeneracy") || rows.some((r) => r.molecule.degeneracies)) && { key: "degeneracy", name: "Alike", title: formsSaid(rows), width: "5rem", numeric: true, value: (r) => r.degeneracy ?? null, text: (r) => (r.degeneracy != null ? String(r.degeneracy) : "") },
+    (has("degeneracy") || rows.some((r) => r.molecule.degeneracies)) && { key: "degeneracy", name: "Alike", title: formsSaid(rows), width: "80px", numeric: true, value: (r) => r.degeneracy ?? null, text: (r) => (r.degeneracy != null ? String(r.degeneracy) : "") },
     has("energy") && { key: "from", name: "From", title: "What worked its energy out", width: textWidth("From", rows.map(from)), quiet: true, value: (r) => from(r) || null, text: from },
   ];
   return [
