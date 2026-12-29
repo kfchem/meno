@@ -531,6 +531,10 @@ const DOUBLE_MS = 400;
 const WIRES_ORDER = 4;
 /** Where a workflow's small marks are drawn: under the sets' frames (FrameTabs `FRAMES_ORDER`), as their HTML lay before the sets. */
 const MARKS_ORDER = FRAMES_ORDER - 0.9;
+/** Frame `f` drawn `k` of the way out from `p` (1 itself, 0 the point): a result set folding into its exit's port. */
+const towards = (f: Frame, p: { x: number; y: number }, k: number): Frame => ({ x0: p.x + (f.x0 - p.x) * k, x1: p.x + (f.x1 - p.x) * k, y0: p.y + (f.y0 - p.y) * k, y1: p.y + (f.y1 - p.y) * k });
+
+/** A step with nothing left to answer. */
 const NONE_WAIT: ReturnType<typeof waitingAt> = { waiting: [], answered: [], of: 0 };
 
 /** A step's id from its card's key ("step:12"). */
