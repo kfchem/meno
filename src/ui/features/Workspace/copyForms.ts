@@ -1,6 +1,6 @@
 /**
  * What a copy of a drawing puts on the clipboard, and how: the app's own copy (./clipboardActions) and that of a page which only shows the
- * drawing (src/web/structure/copying) alike. The clipboard is handed in; nothing of a page or a store is reached from here.
+ * drawing (src/web/workspace/copying) alike. The clipboard is handed in; nothing of a page or a store is reached from here.
  */
 import type { ClipItem, Flavor } from "../../../lib/clipboard";
 import { smilesText } from "./chem/drawnText";

@@ -11,27 +11,27 @@ const APP = (module: string) => shellOrStore(module) || /^(react|react-dom|three
 const LAYS_OUT = (module: string) => /^lib\/(layout\/(engine|assemble|ringSystem|metrics|stereo)|chem\/(abbreviationPlace|contract)|io\/unplaced)\.ts$/.test(module);
 
 it("the element by itself holds no chemistry and no drawing: every module it loads, by name", () => {
-  const { modules, lost } = reached("web/structure/meno-structure.ts", () => false, true);
+  const { modules, lost } = reached("web/workspace/meno-workspace.ts", () => false, true);
   expect(lost).toEqual([]);
-  expect(modules.sort()).toEqual(["lib/doc/shortcuts.ts", "ui/theme/colors.ts", "ui/theme/motion.ts", "web/structure/element.ts", "web/structure/faces.ts", "web/structure/meno-structure.ts"]);
+  expect(modules.sort()).toEqual(["lib/doc/shortcuts.ts", "ui/theme/colors.ts", "ui/theme/motion.ts", "web/workspace/element.ts", "web/workspace/faces.ts", "web/workspace/meno-workspace.ts"]);
 });
 
 /** What reads a file of a structure, and the numbering only a layout asks for. */
 const READS = (module: string) => /^(lib\/chem\/(ctfile|perception\/locants)|lib\/io\/ctfiles|utils\/(importers|structureParsers))\.ts$/.test(module);
 
 it("what draws a picture loads nothing that lays one out or reads a file, and nothing of the app's page", () => {
-  const { apart, lost } = reached("web/structure/picture.ts", (m) => APP(m) || LAYS_OUT(m) || READS(m));
+  const { apart, lost } = reached("web/workspace/picture.ts", (m) => APP(m) || LAYS_OUT(m) || READS(m));
   expect(apart.slice(0, 1)).toEqual([]);
   expect(lost).toEqual([]);
 }, measured(1_500));
 
 it("what lays a structure out loads nothing that reads a file, and what reads one nothing that lays out", () => {
-  expect(reached("web/structure/layout.ts", (m) => READS(m) && !m.endsWith("locants.ts")).apart).toEqual([]);
-  expect(reached("web/structure/reader.ts", (m) => APP(m) || LAYS_OUT(m)).apart).toEqual([]);
+  expect(reached("web/workspace/layout.ts", (m) => READS(m) && !m.endsWith("locants.ts")).apart).toEqual([]);
+  expect(reached("web/workspace/reader.ts", (m) => APP(m) || LAYS_OUT(m)).apart).toEqual([]);
 }, measured(1_500));
 
 /** What copies a structure only looked at, which the element alone asks for, by one import made with the first copy. */
-const COPIES = "web/structure/copying.ts";
+const COPIES = "web/workspace/copying.ts";
 
 it("what copies reaches nothing that edits, no workspace's store or document, nothing that saves, no React, no 3D engine and no worker", () => {
   const worker = (m: string) => /^(lib|ui|utils)\/.*\.tsx?$/.test(m) && /new Worker\(/.test(readFileSync(join(SRC, m), "utf8"));
@@ -50,17 +50,17 @@ it("where what edits is there, it copies too: nothing is fetched a second time",
 });
 
 /** What edits: the app's page, which the element alone asks for, by one import made when a visitor reaches into it. */
-const EDITS = "web/structure/editor.tsx";
+const EDITS = "web/workspace/editor.tsx";
 
 it("nothing it loads to show a structure, whatever is given, is of the app's page: that is reached by one import of the element's, made later, and what copies by another", () => {
-  const { apart, modules, lost } = reached("web/structure/meno-structure.ts", (m) => m === EDITS || m === COPIES || APP(m));
+  const { apart, modules, lost } = reached("web/workspace/meno-workspace.ts", (m) => m === EDITS || m === COPIES || APP(m));
   // (each way to anything of the app's page goes through what edits, and only the element goes there)
   expect(apart.filter((way) => !way.includes(EDITS) && !way.includes(COPIES))).toEqual([]);
-  expect(apart.filter((way) => way.endsWith(EDITS))).toEqual([`web/structure/meno-structure.ts > web/structure/element.ts > ${EDITS}`]);
-  expect(apart.filter((way) => way.endsWith(COPIES))).toEqual([`web/structure/meno-structure.ts > web/structure/element.ts > ${COPIES}`]);
-  for (const file of ["picture.ts", "reader.ts", "layout.ts", "faces.ts", "renderStructure.ts"]) expect(reached(`web/structure/${file}`, (m) => m === EDITS || m === COPIES).apart).toEqual([]);
+  expect(apart.filter((way) => way.endsWith(EDITS))).toEqual([`web/workspace/meno-workspace.ts > web/workspace/element.ts > ${EDITS}`]);
+  expect(apart.filter((way) => way.endsWith(COPIES))).toEqual([`web/workspace/meno-workspace.ts > web/workspace/element.ts > ${COPIES}`]);
+  for (const file of ["picture.ts", "reader.ts", "layout.ts", "faces.ts", "renderStructure.ts"]) expect(reached(`web/workspace/${file}`, (m) => m === EDITS || m === COPIES).apart).toEqual([]);
   expect(readFileSync(new URL("./element.ts", import.meta.url), "utf8").split('import("./editor")')).toHaveLength(2);
   expect(lost).toEqual([]);
   // (every part followed)
-  expect(modules).toEqual(expect.arrayContaining(["web/structure/picture.ts", "web/structure/reader.ts", "web/structure/layout.ts", "lib/layout/engine.ts"]));
+  expect(modules).toEqual(expect.arrayContaining(["web/workspace/picture.ts", "web/workspace/reader.ts", "web/workspace/layout.ts", "lib/layout/engine.ts"]));
 }, measured(1_500));

@@ -5,7 +5,7 @@ export function partOf(file: string): string {
   const apart = /^(editing|copying)[\\/]/.exec(file)?.[1];
   if (apart) return (apart === "editing" ? "editor" : apart) + (/worker-[\w-]{8}\.js$/i.test(file) ? "Workers" : "");
   const name = file.split(/[\\/]/).pop()!.replace(/\.js$/, "");
-  return name === "meno-structure" ? "element" : name.replace(/-[\w-]{8}$/, "");
+  return name === "meno-workspace" ? "element" : name.replace(/-[\w-]{8}$/, "");
 }
 
 /** A built module: its file, and those it imports as it loads, both under the build's folder. */

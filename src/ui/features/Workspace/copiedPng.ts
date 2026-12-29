@@ -1,7 +1,7 @@
 /**
  * A copied drawing's PNG, Meno's record in it: made of any picture that has flat things in it (./picture `pictureItems`), and of a drawing
- * that holds nothing in 3D by itself (`flatPicture`), as a page that only shows one copies it (src/web/structure/copying). No molecule in
- * 3D is drawn from here, and no store of a workspace's nor any file is reached (src/web/structure/tiers.test.ts).
+ * that holds nothing in 3D by itself (`flatPicture`), as a page that only shows one copies it (src/web/workspace/copying). No molecule in
+ * 3D is drawn from here, and no store of a workspace's nor any file is reached (src/web/workspace/tiers.test.ts).
  */
 import type { ClipItem } from "../../../lib/clipboard";
 import { withDpi, withText } from "../../../lib/binary/png";

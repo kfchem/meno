@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { drawnText, type DrawnTextKind } from "../../src/ui/features/Workspace/chem/drawnText";
-import { shownFrom, STRUCTURE_ELEMENT as NAME } from "../../src/web/structure/element";
-import { renderStructure, type StructureOptions } from "../../src/web/structure/renderStructure";
+import { shownFrom, WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
+import { renderStructure, type StructureOptions } from "../../src/web/workspace/renderStructure";
 import { browserOptions, foundBrowser, NO_BROWSER, withBrowserPage, type Page } from "../figure/still/browser";
 import { builtModules } from "../web/built";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
@@ -55,7 +55,7 @@ const pageOf = (picture: string) => `<!doctype html>
 <style>body { height: 5000px; margin: 20px; font: 18px Georgia, serif; color: rgb(200, 30, 30); }</style></head>
 <body><p>A page of its own.</p><input id="field"><div><${NAME} id="made">${picture}</${NAME}></div><div id="more"></div>
 <script>window.keys = 0; addEventListener("keydown", () => { window.keys += 1; });</script>
-<script type="module" src="/meno/meno-structure.js"></script></body></html>`;
+<script type="module" src="/meno/meno-workspace.js"></script></body></html>`;
 
 /** All that is held of the element on the page at `url`; the picture it made there of the SMILES. */
 async function checked(page: Page, url: string, asked: string[]): Promise<string> {
@@ -86,7 +86,7 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   const alanine = await made(ALANINE);
   held("a picture made beforehand is kept", await page.evaluate<boolean>(`document.getElementById("made").get("svg").then((s) => s.includes("<text") && !!document.querySelector("#made > svg"))`));
   await sized("made", alanine);
-  held(`it takes the element and one typeface, nothing else (${parts().join(", ")})`, parts().every((p) => ["meno-structure", "element", "IBMPlexSans-Regular.woff2"].includes(p)) && parts().includes("IBMPlexSans-Regular.woff2"));
+  held(`it takes the element and one typeface, nothing else (${parts().join(", ")})`, parts().every((p) => ["meno-workspace", "element", "IBMPlexSans-Regular.woff2"].includes(p)) && parts().includes("IBMPlexSans-Regular.woff2"));
 
   const reaction = readFileSync(join(ROOT, "src/samples/diels-alder.rxn"), "utf8");
   const inInk = await made(reaction, { ink: "page" });
@@ -828,7 +828,7 @@ const FORM_PAGE = `<!doctype html>
 <${NAME} id="nameless" smiles="CCO"></${NAME}>
 <${NAME} id="unread" name="unread" smiles="C1CC"></${NAME}>
 <${NAME} id="nothing" name="nothing"></${NAME}></form>
-<script type="module" src="/meno/meno-structure.js"></script></body></html>`;
+<script type="module" src="/meno/meno-workspace.js"></script></body></html>`;
 
 /** The element as a form's field, as a visitor and the site's script work a form: what is sent, reset, disabled, and filled in again by the browser. */
 async function inAForm(page: Page, url: string, asked: string[]): Promise<void> {
@@ -922,7 +922,7 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
 /** A page with one SMILES in it, which takes the element from the site `files`. */
 const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
-<body><${NAME} id="smiles" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-structure.js"></script></body></html>`;
+<body><${NAME} id="smiles" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-workspace.js"></script></body></html>`;
 
 /** The pages that do not let the layout's worker start as the app's does: the same drawing in each, and a fault said only where the layout itself is not to be had. */
 async function laidOutAnyway(page: Page, out: string, own: string, errors: string[], built: readonly Built[]): Promise<void> {

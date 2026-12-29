@@ -1,6 +1,6 @@
 /**
  * A flat drawing as text, by the one writer of each kind: what Export writes into a file (../fileActions `structureFileText`), what Copy as
- * SMILES copies (../clipboardActions), and what a page that shows the drawing gives of it (src/web/structure). No file, no clipboard and no
+ * SMILES copies (../clipboardActions), and what a page that shows the drawing gives of it (src/web/workspace). No file, no clipboard and no
  * store is reached from here.
  */
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";

@@ -8,17 +8,17 @@ import { renderStructure } from "./renderStructure";
 
 it("is imported where there is no page, and does nothing there", async () => {
   expect(typeof customElements).toBe("undefined");
-  expect((await import("./meno-structure")).STRUCTURE_ELEMENT).toMatch(/^[a-z]+-[a-z]+$/);
+  expect((await import("./meno-workspace")).WORKSPACE_ELEMENT).toMatch(/^[a-z]+-[a-z]+$/);
 });
 
 it("makes itself known once where elements can be", async () => {
   const known = new Map<string, unknown>();
   vi.stubGlobal("HTMLElement", class {});
   vi.stubGlobal("customElements", { get: (n: string) => known.get(n), define: vi.fn((n: string, c: unknown) => void known.set(n, c)) });
-  const { defineStructureElement, STRUCTURE_ELEMENT } = await import("./element");
-  defineStructureElement();
-  defineStructureElement();
-  expect([...known.keys()]).toEqual([STRUCTURE_ELEMENT]);
+  const { defineWorkspaceElement, WORKSPACE_ELEMENT } = await import("./element");
+  defineWorkspaceElement();
+  defineWorkspaceElement();
+  expect([...known.keys()]).toEqual([WORKSPACE_ELEMENT]);
   expect(customElements.define).toHaveBeenCalledTimes(1);
   vi.unstubAllGlobals();
 });
@@ -86,8 +86,8 @@ it("tells its form an empty value where nothing is given, and nothing where what
   vi.stubGlobal("CSSStyleSheet", class { replaceSync() {} });
   vi.stubGlobal("document", { readyState: "complete", createElement: () => new Node(), createElementNS: () => new Node() });
   vi.stubGlobal("customElements", { get: () => undefined, define: (_: string, c: typeof made) => void (made = c) });
-  const { defineStructureElement } = await import("./element");
-  defineStructureElement();
+  const { defineWorkspaceElement } = await import("./element");
+  defineWorkspaceElement();
   expect({ ...made }).toMatchObject({ formAssociated: true, observedAttributes: expect.arrayContaining(["name", "form-value"]) });
   const el = new made!();
   el.connectedCallback();
