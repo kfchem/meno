@@ -653,8 +653,12 @@ they hang from.
   the N's side and 128.8 on the other. A ring fused on at a link
   (chlorophyll's ring E) is set
   at the bottom, by the lower right corner; with none, the square stands
-  with the weight of the groups off its rings at the bottom (heme's two
-  propionic acids hang down), and of the ways as low, seen from either
+  with its acids at the bottom (heme's two propionic acids hang down): an
+  acid's carbon, or an ester's or an amide's, that a chain of carbon
+  holds to the ring, whatever heavier group the ring has besides (heme c's
+  two cysteines, each on by an S; heme a's long chain). Of the ways as low
+  in that, with the weight of all the groups off its rings at the bottom;
+  and of the ways as low, seen from either
   face, as its groups read clockwise from the left place of the upper left
   pyrrole: at the first place where two ways differ, the one with the
   lighter group there. So haem b, a coproporphyrin and a uroporphyrin have
@@ -688,13 +692,15 @@ they hang from.
   *What hangs from the square* (`tetrapyrroleGroups.ts`) - a haem's acids and
   vinyls, a uroporphyrin's eight acids; a group of six atoms in a row or more
   is a long chain (above) - can lie two ways, turned over in the bond that
-  holds it, and which is chosen for all of them together: first nothing
+  holds it, and which is chosen for all of them together, each acid's C=O
+  the upper of its two: first nothing
   within 1.5 bonds of anything else, the H of a label counted; then two alike
   either side of a link each other's mirror image; then as far apart as they
   go. So haem b's two acids turn away from each other, over the methyls beside
-  them. Then every acid's or amide's C=O at a group's end is the upper of its
-  two, as an acid's is elsewhere, and set back only where its OH or NH2 would
-  lie nearer something than it did: one of the eight in uroporphyrin III.
+  them. Every acid's or amide's C=O at a group's end is the upper of its
+  two, as an acid's is elsewhere - all eight in uroporphyrin I and III - and
+  goes below only where its OH or NH2 would lie plainly nearer something than
+  above (`CLEARER`): one of the eight where all are acetic acids.
 
   What else the metal holds is drawn so (2026-12-27):
   - *Inside the square* where it has room there: straight up from the
