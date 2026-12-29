@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { useIsPresent } from "motion/react";
+import { PAGE_ITSELF } from "../features/Workspace/utils/spaceTwice";
 import { usePage } from "../page";
 import { DURATION } from "./motion";
 
@@ -47,11 +48,16 @@ const LEAVING = "data-leaving";
  * long as the part was on the page - unseen at the end, and long on a slow
  * machine - and a Delete or a letter typed then went into it. The focus is
  * let go only where it is still in such a part: one already taken
- * elsewhere is left where it is.
+ * elsewhere is left where it is. In an element of a site's page it goes to
+ * the page itself (`PAGE_ITSELF`): let go to nothing, the keys would be the
+ * site's.
  */
 export function giveUpKeys(page: { activeElement: unknown }): void {
   const at = page.activeElement as { closest?(selector: string): unknown; blur?(): void } | null;
-  if (at?.closest?.(`[${LEAVING}]`)) at.blur?.();
+  if (!at?.closest?.(`[${LEAVING}]`)) return;
+  const itself = at.closest(`[${PAGE_ITSELF}]`) as Pick<HTMLElement, "focus"> | null;
+  if (itself) itself.focus({ preventScroll: true });
+  else at.blur?.();
 }
 
 /**

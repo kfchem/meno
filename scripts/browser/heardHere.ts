@@ -16,7 +16,7 @@ type Things = { captions?: { text: string; x: number; y: number }[]; arrows?: { 
 const PX = 32 / 3;
 
 export async function heardHere(page: Page, url: string, read: Read, held: (what: string, holds: boolean) => void): Promise<void> {
-  const { has, mouse, press, key, type, enter, pressOn, put, catchFiles, saved } = handsOn(page);
+  const { has, mouse, press, type, enter, pressOn, put, catchFiles, saved } = handsOn(page);
   let box = { x: 0, y: 0, width: 0, height: 0 };
   /** The site's page, opened anew. */
   const begun = async () => {
