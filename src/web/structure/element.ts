@@ -411,16 +411,24 @@ function made(): CustomElementConstructor {
     async #opened(): Promise<void> {
       await this.ready;
       if (this.#editor || this.#mark.hidden === false) return;
+      const { signal } = this.#turn;
       try {
         editing = await import("./editor");
         const drawn = this.#now ? (this.#now.drawn ?? (await this.#drawnBeside())) : null;
-        this.#editor = await editing.editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", (structures) => {
+        const editor = await editing.editorIn(this.#page, drawn, this.getAttribute("drawing-style") ?? "meno", (structures) => {
           // (changed by the site while its picture is shown: the picture anew)
           if (drawing !== this) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
           this.#edited();
           this.dispatchEvent(new CustomEvent("change", { detail: { empty: structures === 0, structures }, bubbles: true, composed: true }));
         });
+        // (something else was given meanwhile: a page of that)
+        if (signal.aborted) {
+          editor.gone();
+          return await this.#opened();
+        }
+        this.#editor = editor;
       } catch {
+        if (signal.aborted) return await this.#opened();
         this.#say(EDITING_NOT_HAD, false);
         this.dispatchEvent(new CustomEvent<StructureFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
       }
