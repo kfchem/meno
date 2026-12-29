@@ -37,6 +37,7 @@ import { useReaders } from "../../../lib/calc/workers";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { Elapsed } from "../../controls/Elapsed";
 import { useHost } from "../../../lib/page/host";
+import { useWholePage } from "./pageParts";
 
 /** What Quick Add puts down where it was opened. */
 export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "print" | "column" | "pen" | "conversation" | "chair" | "haworth" | "newman";
@@ -278,6 +279,9 @@ const PEN = {
 const OPENS = ["smiles", "scheme", "marks", "projections"] as const;
 const opens = (id: string): id is (typeof OPENS)[number] => (OPENS as readonly string[]).includes(id);
 
+/** What it offers only where the page has all of the app's parts (./pageParts). */
+const APP_ONLY: ReadonlySet<string> = new Set(["conversation", "slide", "print", "column"]);
+
 /**
  * What a double-click on empty space opens there: a bond, a chain, a
  * SMILES, words, a reaction arrow or a "+", each an icon - named as the
@@ -407,6 +411,9 @@ export default function QuickAdd({
   // (what a name looked up from it hears of it: Escape lets the look-up go, any other closing only closes - ./quickAddSmiles)
   const [ask] = useState(quickAddAsk);
   const page = usePage();
+  const whole = useWholePage();
+  const row = whole ? ROW : ROW.filter((c) => !APP_ONLY.has(c.id));
+  const scheme = whole ? SCHEME : SCHEME.filter((c) => !APP_ONLY.has(c.id));
   useEffect(() => {
     if (leaving) quickAddClosed(ask, "elsewhere", onGoesOn);
   }, [leaving, ask, onGoesOn]);
@@ -459,7 +466,7 @@ export default function QuickAdd({
     [steps, procedures, wired, calcMade],
   );
   // (its icons, the Calculations one among them, the gaps between them, the divider before Calculations, the card's padding: the rules and the field below span it whole)
-  const rowWidth = (ROW.length + 1) * (SIZE + GAP) + 8 + 9;
+  const rowWidth = whole ? (row.length + 1) * (SIZE + GAP) + 8 + 9 : row.length * (SIZE + GAP) + 8;
   // (a wire's: as wide as its rows, or the words saying there are none)
   const width = wired ? (steps.length ? calcWidth + 8 : 200) : calcOpen ? Math.max(rowWidth, calcWidth + 8) : rowWidth;
   // opened at its point on the page, up and to the right, whatever its size; the view eases along where it would lie past the canvas (useMenuAt) -
@@ -481,7 +488,7 @@ export default function QuickAdd({
     >
       {!wired && !typed && (
         <div className="flex items-center gap-0.5">
-          {ROW.map((c) => (
+          {row.map((c) => (
             <button
               key={c.id}
               aria-label={rowName(c)}
@@ -504,18 +511,22 @@ export default function QuickAdd({
               {(c.id === "scheme" || c.id === "marks" || c.id === "projections") && <OpensRow />}
             </button>
           ))}
-          <div className="mx-1 h-6 border-l border-gh-line" role="separator" />
-          <button
-            aria-label="Calculations"
-            aria-expanded={calcOpen}
-            data-tip="Calculations"
-            onClick={(e) => togglesOn(e.detail) && setOpen((o) => (o === "calculations" ? "none" : "calculations"))}
-            className={`meno-press rounded-md flex items-center justify-center text-gh-black transition-colors duration-150 ease-meno ${calcOpen ? "bg-gh-base" : "hover:bg-gh-base"}`}
-            style={{ width: SIZE, height: SIZE }}
-          >
-            {/* (as heavy as the glyphs beside it, drawn on a 20-unit square) */}
-            <CalculationsGlyph stroke={2.1} />
-          </button>
+          {whole && (
+            <>
+              <div className="mx-1 h-6 border-l border-gh-line" role="separator" />
+              <button
+                aria-label="Calculations"
+                aria-expanded={calcOpen}
+                data-tip="Calculations"
+                onClick={(e) => togglesOn(e.detail) && setOpen((o) => (o === "calculations" ? "none" : "calculations"))}
+                className={`meno-press rounded-md flex items-center justify-center text-gh-black transition-colors duration-150 ease-meno ${calcOpen ? "bg-gh-base" : "hover:bg-gh-base"}`}
+                style={{ width: SIZE, height: SIZE }}
+              >
+                {/* (as heavy as the glyphs beside it, drawn on a 20-unit square) */}
+                <CalculationsGlyph stroke={2.1} />
+              </button>
+            </>
+          )}
         </div>
       )}
       {/* (the SMILES field, likewise) */}
@@ -533,7 +544,7 @@ export default function QuickAdd({
         <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: panelShows(open, "scheme") ? "1fr" : "0fr", opacity: panelShows(open, "scheme") ? 1 : 0 }}>
           <div className="overflow-hidden" inert={!panelShows(open, "scheme")}>
             <div role="group" aria-label="Scheme" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
-              {SCHEME.map((c) =>
+              {scheme.map((c) =>
                 c.id === "orbitals" ? (
                   <RowIcon key={c.id} name={c.name} icon={c.icon} shown={open === "orbitals"} onClick={(e) => togglesOn(e.detail) && setOpen((o) => toggledPanel(o, "orbitals"))} />
                 ) : c.id === "table" ? (

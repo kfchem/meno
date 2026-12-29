@@ -31,11 +31,11 @@ import { textTakerOf, type OpenedText } from "./ui/views/texts";
 import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
 import { closedByKey, isCloseTabKey } from "./lib/doc/closeTab";
-import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, undoIntent } from "./lib/doc/shortcuts";
+import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut } from "./lib/doc/shortcuts";
+import { stepByKey } from "./lib/doc/undoKey";
 import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
 import { useNamesBeingWritten } from "./lib/doc/beingWritten";
 import { editFromMenu, editMenuState, fieldStep, tellCloseMenu, tellEditMenu, watchCloseMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
-import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
 import { openEachOnce, saverAsOf, saverOf, setTabsListed, slidesPdfOf } from "./lib/doc/savers";
 import { useFilesAsked } from "./ui/layouts/commands";
@@ -234,21 +234,9 @@ export default function App() {
   }, [state.activeId]);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const intent = undoIntent({
-        key: e.key,
-        ctrlKey: e.ctrlKey,
-        metaKey: e.metaKey,
-        shiftKey: e.shiftKey,
-        target: e.target,
-      });
-      if (!intent) return;
       const id = activeIdRef.current;
-      const held = id ? documentsRef.current.get(id) : undefined;
-      if (!held) return;
       // (taken as every other way takes them - the page's hold first: lib/doc/takeSteps - and the key no one else's)
-      if (takeSteps(held.doc, intent === "undo" ? -1 : 1) === "nothing") return;
-      e.preventDefault();
-      e.stopPropagation();
+      stepByKey(e, id ? documentsRef.current.get(id)?.doc : undefined);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);

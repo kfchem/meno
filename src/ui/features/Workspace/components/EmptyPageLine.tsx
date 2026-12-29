@@ -9,6 +9,8 @@ import { comeInFor, EMPTY_PAGE_MARK, emptyPageMarkMotion, markUnderPointer, poin
 export const EMPTY_PAGE_LINES = ["Double-click to add", "or drop a file"] as const;
 /** The whole of it as one sentence, for a screen reader. */
 export const EMPTY_PAGE_LINE = "Double-click to add, or drop a file.";
+/** The same where no file can be dropped (../pageParts): its first line alone. */
+const NO_FILES_LINE = "Double-click to add.";
 
 /** Where a ripple grows from: its own middle, as an SVG shape's box (not the drawing's corner). */
 const FROM_MIDDLE = { transformBox: "fill-box", transformOrigin: "center" } as const;
@@ -137,12 +139,12 @@ function useLineOpacity(page: PageComing | undefined) {
   return { opacity, words };
 }
 
-function Line({ right, page }: { right: number; page?: PageComing }) {
+function Line({ right, page, drops }: { right: number; page?: PageComing; drops: boolean }) {
   const { opacity, words } = useLineOpacity(page);
   return (
     <motion.div
       role="img"
-      aria-label={EMPTY_PAGE_LINE}
+      aria-label={drops ? EMPTY_PAGE_LINE : NO_FILES_LINE}
       data-empty-page-line
       className="pointer-events-none absolute inset-y-0 left-0 z-10 flex select-none items-center justify-center"
       style={{ right, opacity }}
@@ -150,7 +152,7 @@ function Line({ right, page }: { right: number; page?: PageComing }) {
       <div ref={words} className="flex flex-col items-center gap-[5px]">
         <Mark />
         <span className="text-xs text-gh-gray">{EMPTY_PAGE_LINES[0]}</span>
-        <span className="text-[11px] text-gh-gray">{EMPTY_PAGE_LINES[1]}</span>
+        {drops && <span className="text-[11px] text-gh-gray">{EMPTY_PAGE_LINES[1]}</span>}
       </div>
     </motion.div>
   );
@@ -162,9 +164,10 @@ function Line({ right, page }: { right: number; page?: PageComing }) {
  * `EMPTY_PAGE_MARK.comeIn` (at once where the system asks for less motion), and eased out as it stops holding - as a structure coming
  * onto the page comes, where that is why (`page`: `useLineOpacity`). Not an object of the page - never saved, exported, printed,
  * selected or filmed: HTML over it, taking no pointer, still as the page is zoomed or moved.
+ * `drops`: whether a file can be dropped, and is spoken of.
  * `right`: how much of the page's right side is covered (the column over it), so the line stands in the middle of what is seen.
  */
-export default function EmptyPageLine({ show, right = 0, still = EMPTY_PAGE_MARK.still, page }: { show: boolean; right?: number; still?: number; page?: PageComing }) {
+export default function EmptyPageLine({ show, right = 0, still = EMPTY_PAGE_MARK.still, page, drops = true }: { show: boolean; right?: number; still?: number; page?: PageComing; drops?: boolean }) {
   const shown = useHeldFor(show, still);
-  return <AnimatePresence>{shown && <Line key="empty-page-line" right={right} page={page} />}</AnimatePresence>;
+  return <AnimatePresence>{shown && <Line key="empty-page-line" right={right} page={page} drops={drops} />}</AnimatePresence>;
 }
