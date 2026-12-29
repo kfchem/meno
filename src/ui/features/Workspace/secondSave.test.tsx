@@ -27,6 +27,10 @@ import type { Appended } from "../../../lib/io/writeDocument";
 import { SAVING_SAID_AFTER_MS, SAVING_SAID_FOR_MS, savingSaid } from "../../../lib/doc/saving";
 import type { KeptJob, WorkflowStep } from "./store/types";
 import { measured } from "../../../testing/timeouts";
+import { appsJobs } from "../../../test/appsJobs";
+
+// (saved in the app, which has jobs and their folders)
+appsJobs();
 
 await (await import("../../../test/appsFiles")).appsFiles();
 
@@ -134,6 +138,8 @@ vi.mock("../../../lib/jobs", async (real) => ({
   },
   unstageJobFiles: async (save: string) => void io.staged.delete(save),
   clearSavedFolders: async () => ({ gone: [], left: [], at: null }),
+  // (the big files kept beside the steps' jobs: none of these workspaces has one another file holds)
+  keptFilesWhere: async (_target: string, _saved: string | null, _places: readonly string[], asked: readonly unknown[]) => ({ found: asked.map(() => null), holds: false }),
 }));
 vi.mock("../../../lib/doc/menoFileWriter", async () => {
   const { menoFileBytes: bytesOf } = await import("../../../lib/doc/menoFile");
