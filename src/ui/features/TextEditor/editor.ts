@@ -87,6 +87,8 @@ export class Editor implements FieldHost {
   viewH = 0;
   composing: Composing | null = null;
   focused = false;
+  /** Read alone, on a page given to be looked at: selected and copied in, and nothing typed, pasted or taken away. */
+  asRead = false;
   /** When the caret was last moved or typed at: it shows, steadily, a moment from then. */
   stirred = 0;
   /** How wide the longest line is, as far as it is known - and the line the IME is composing in, while it does. */
@@ -264,6 +266,7 @@ export class Editor implements FieldHost {
 
   /** An edit typed: made, the selection then `sel` - or the caret after what was put in. */
   edit(e: Edit, sel?: Sel): void {
+    if (this.asRead) return;
     const text = applyEdit(this.text, e);
     this.lines = new Lines(text);
     this.widest = Math.max(this.widest, lineWidth(this.lines.line(this.lines.at(e.from + e.insert.length))));
@@ -281,6 +284,7 @@ export class Editor implements FieldHost {
   }
 
   setComposing(c: Composing | null): void {
+    if (this.asRead) return;
     this.composing = c;
     this.stirred = performance.now();
     this.composedWide = 0;
