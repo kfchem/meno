@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -26,8 +27,8 @@ const workerOfTheseModules: Plugin = {
 
 /** The parts built apart from those that show: how `element.ts` asks for each, its file, and the folder it is built into. */
 const APART = [
-  { written: 'import("./editor")', input: { editor: "src/web/structure/editor.tsx" }, folder: "editing" },
-  { written: 'import("./copying")', input: { copying: "src/web/structure/copying.ts" }, folder: "copying" },
+  { written: 'import("./editor")', input: { editor: "src/web/workspace/editor.tsx" }, folder: "editing" },
+  { written: 'import("./copying")', input: { copying: "src/web/workspace/copying.ts" }, folder: "copying" },
 ];
 
 /**
@@ -35,12 +36,19 @@ const APART = [
  * app builds its own (its workers whole, beside it), and fetched by the element from there. Built with the parts that show, they would share
  * their modules, and each would carry what only the other calls of them: a page that shows a structure would fetch a quarter more for an
  * editor nobody opened.
+ *
+ * A plugin added to this build that has something to do in those too brings it by `api.inApart`, told the folder (scripts/licenses/notices.mjs,
+ * which notes what each holds).
  */
+let addedApart: ((folder: string) => Plugin[])[] = [];
 const builtApart: Plugin = {
   name: "meno:built-apart",
   enforce: "pre",
+  configResolved(config) {
+    addedApart = config.plugins.flatMap((p) => (p.api as { inApart?: (folder: string) => Plugin[] } | undefined)?.inApart ?? []);
+  },
   transform: {
-    filter: { id: /\/web\/structure\/element\.ts$/ },
+    filter: { id: /\/web\/workspace\/element\.ts$/ },
     async handler(code) {
       for (const { written, input, folder } of APART) {
         if (!code.includes(written)) this.error(`element.ts no longer asks for a part built apart as ${written}`);
@@ -51,7 +59,7 @@ const builtApart: Plugin = {
           base: "./",
           publicDir: false,
           logLevel: "error",
-          plugins: [react(), tailwindcss()],
+          plugins: [react(), tailwindcss(), ...addedApart.flatMap((added) => added(folder))],
           worker: { rolldownOptions: { output: names } },
           build: {
             write: false,
@@ -71,6 +79,31 @@ const builtApart: Plugin = {
   },
 };
 
+/** The line each built script opens with: `!` keeps it where a site's own build makes the script smaller again. */
+const NOTICES_LINE = "/*! Licences: THIRD-PARTY-NOTICES.txt */\n";
+
+const textAt = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+/**
+ * The licences beside the built files, for whoever serves them (docs/RELEASING.md, *Third-party notices*): Meno's own, the notices of the
+ * packages these files hold, and those kept in files of their own that go with them; and in each script, the line that points there. It is
+ * written once all is made smaller, in the workers and the parts built apart as in the rest.
+ */
+const licencesBeside: Plugin = {
+  name: "meno:licences-beside",
+  enforce: "post",
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (!file.fileName.endsWith(".js")) continue;
+      if (file.type === "chunk") file.code = NOTICES_LINE + file.code;
+      else file.source = NOTICES_LINE + (typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source));
+    }
+    const { shows, edits } = JSON.parse(textAt("scripts/licenses/bundledElement.json")) as Record<"shows" | "edits", { beside: string[] }>;
+    const beside = [...new Set([...shows.beside, ...edits.beside])].map((name) => [name, `src-tauri/resources/licenses/${name}`]);
+    for (const [fileName, path] of [["LICENSE", "LICENSE"], ["THIRD-PARTY-NOTICES.txt", "src/web/THIRD-PARTY-NOTICES.txt"], ...beside]) this.emitFile({ type: "asset", fileName, source: textAt(path) });
+  },
+};
+
 /**
  * The elements a page that is not Meno's shows structures by, built apart from the app (docs/ARCHITECTURE.md, *A structure shown in any
  * page*): ES modules with one entry, a chunk for each part fetched when it is needed, the typefaces beside them under their own names,
@@ -79,7 +112,7 @@ const builtApart: Plugin = {
 export default defineConfig({
   base: "./",
   publicDir: false,
-  plugins: [workerOfTheseModules, builtApart],
+  plugins: [workerOfTheseModules, builtApart, licencesBeside],
   build: {
     outDir: "dist-web",
     emptyOutDir: true,
@@ -88,16 +121,16 @@ export default defineConfig({
     reportCompressedSize: false,
     chunkSizeWarningLimit: 100_000,
     rolldownOptions: {
-      input: { "meno-structure": "src/web/structure/meno-structure.ts" },
+      input: { "meno-workspace": "src/web/workspace/meno-workspace.ts" },
       preserveEntrySignatures: "exports-only",
       output: {
-        entryFileNames: (chunk) => (chunk.name === "meno-structure" ? "[name].js" : "parts/[name]-[hash].js"),
+        entryFileNames: (chunk) => (chunk.name === "meno-workspace" ? "[name].js" : "parts/[name]-[hash].js"),
         // (one part for each tier: what the element takes itself, what draws, what lays out - and of that the engine, which the worker takes too)
         codeSplitting: {
           groups: [
-            { name: "element", test: /src\/web\/structure\/meno-structure\.ts$|vite\/(preload-helper|modulepreload)/, priority: 3 },
+            { name: "element", test: /src\/web\/workspace\/meno-workspace\.ts$|vite\/(preload-helper|modulepreload)/, priority: 3 },
             // (with what the reader and the layout both take, so that neither fetches the other for it)
-            { name: "picture", test: /src\/web\/structure\/picture\.ts$|Workspace\/utils\/(renumbered|arrangementInFiles)\.ts$|lib\/chem\/(tableMass|frontEdgeSgroup|quadrupleSgroup)\.ts$/, priority: 2 },
+            { name: "picture", test: /src\/web\/workspace\/picture\.ts$|Workspace\/utils\/(renumbered|arrangementInFiles)\.ts$|lib\/chem\/(tableMass|frontEdgeSgroup|quadrupleSgroup)\.ts$/, priority: 2 },
             { name: "engine", test: /src\/lib\/layout\/(engine|many|around|foldToward)\.ts$/, priority: 1 },
           ],
         },

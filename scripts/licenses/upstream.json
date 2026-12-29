@@ -141,6 +141,14 @@
       "file": "bezier-easing.LICENSE",
       "source": "https://raw.githubusercontent.com/gre/bezier-easing/b2ef4763387f54f4108506772f09a5ed6833b496/LICENSE",
       "what": "bezier-easing's licence, the file its comment links to, as its repository holds it (b2ef4763387f54f4108506772f09a5ed6833b496; the text unchanged since 2014)."
+    },
+    {
+      "in": "opentype.js",
+      "version": "2.0.0",
+      "read": "2026-12-29",
+      "file": "tiny-inflate-1.0.3.LICENSE",
+      "source": "https://raw.githubusercontent.com/foliojs/tiny-inflate/f4999b9c77263a97eb3a6942be247ece85a3d457/LICENSE",
+      "what": "tiny-inflate's licence, as its repository holds it at v1.0.3 (f4999b9c77263a97eb3a6942be247ece85a3d457), the version opentype.js's built files name as what they carry."
     }
   ]
 }

@@ -331,10 +331,18 @@ and in particular:
   when the bonds are within 10 degrees of vertical (#24).
 - **A label's side, set by hand** (the maintainer, 2026-12-02): the atom's
   menu has *Label side* - *Automatic*, *Left*, *Right*, and, for an
-  element's label with hydrogens to place, *Above* and *Below*. *Left* writes
+  element's label with hydrogens to place and for an atom written with the
+  group it carries, *Above* and *Below*. *Left* writes
   HO, MeO, Ph3P (a group read outward unit by unit, as at a left end);
   *Right* writes OH, OMe, PPh3; *Above* and *Below* put the H on a line of
-  their own over or under the symbol. *Automatic* is the rules above and in
+  their own over or under the symbol, and so the group of NMOM, NBoc or NMe:
+  the N on its atom, the MOM over or under it, as the drawing sets one by
+  itself where the row would lie on a bond (lib/chem/layout2d `overOrUnder`,
+  the one rule of both). Such a label is one that begins with its atom's
+  symbol and goes on, on two bonds or more; one on a single bond (OMe, CO2Et,
+  the NMe of a C=N), a name of its own (Boc), one written to its atom (Ph3P)
+  and a piece of a chain, whose last atom has a bond too (OCH2O), have the
+  row alone, by hand as by themselves. *Automatic* is the rules above and in
   *Placements*. A side is offered, and drawn, only where no bond of the atom
   leaves within 45 degrees of its way, so that the H or the group never sits
   on a bond nor a bond comes out of them (lib/chem/layout2d
@@ -359,7 +367,7 @@ and in particular:
   bonds, turned with it, leave free - an OH set *Right* turned over left to
   right is HO (*Left*), turned a quarter clockwise its H is below; a turn
   under 45 degrees leaves it, and where two are as near (exactly 45
-  degrees, a group's label a quarter turned) it keeps the side it had. In
+  degrees, an OMe a quarter turned) it keeps the side it had. In
   the same undo step as the turn.
 
 ### Pointer and keys, in 2D and 3D
@@ -760,7 +768,7 @@ which looks like no other part of Meno and was not shown in every view).
 
 | Right-clicked | Icons | Listed |
 |---|---|---|
-| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), label weight - regular or bold (one row; a label), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre), brackets around this (an atom that is a structure by itself), and last, greyed, how the donors of a centre of five or six stand as drawn (*How the donors of a centre of five or six stand*, below) |
+| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens, or is an atom on two bonds or more with the group it carries, NMOM; where the label has something to place), label weight - regular or bold (one row; a label), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre), brackets around this (an atom that is a structure by itself), and last, greyed, how the donors of a centre of five or six stand as drawn (*How the donors of a centre of five or six stand*, below) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: quadruple, wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
 | Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, label weight (each one row; the weight where there is a label), R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), add a step (one row; on a slide), print frame around this (these), box around this (these), brackets around this (these), use as input, save as abbreviation, save as template |
 | Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification, brackets around these, label weight (each one row; the weight where there is a label); draw as chair, flip chair, draw flat - on the rings they hold whole |
@@ -3875,6 +3883,14 @@ All hover-based, as above.
   so that an input method's candidates show there - an input method's
   full-width letters are taken as the ordinary ones once it gives them; Cut,
   Copy, Paste and Select All work on its letters as on words.
+  - **A label with an R atom behind it** - R²N, an N with the substituent R²,
+    from a reader or a file (docs/CTFILE.md, the table of what is drawn) - is
+    typed R2N, and says so when it is opened to be edited, its 2 raised while
+    its letters are those. Closed as it was, or typed again, it is kept with
+    what is behind it (`labelKeptOver`, utils/labelTyping): nothing is
+    written, no step. Any other letters are a label of their own, as over any
+    label: R2NH is an N with two R's. With no such atom behind it, R2N is
+    two R's too.
   - **A letter typed goes to the atom under the pointer when it is not
     among those selected, and to a whole structure's atom alone; several
     atoms picked take it together** (the maintainer, 2026-12-02; until then
@@ -4361,7 +4377,9 @@ All hover-based, as above.
   - **Their menu** (right-clicked on their line or count): *Delete
     brackets*, which leaves the atoms; *Write count…*, as a click on the
     count does; *Form*, square or round; *Select what is in them*. In a
-    MOL or SD file they are the format's repeat unit (docs/CTFILE.md).
+    MOL or SD file they are the format's repeat unit (docs/CTFILE.md); a
+    file a plugin reads has them where it states what its brackets are round
+    (docs/PLUGINS.md, *What brackets say*).
   - **A count that is a whole number** is how many times the unit is there:
     the formula, the mass, the SMILES, the 3D structure and the identity are
     those of the compound with the unit so many times, one after another,
@@ -5475,7 +5493,12 @@ All hover-based, as above.
     its two ends references (docs/REFERENCES.md, *Relations*): only its ends
     and what the chemist chose of it are kept, the curve laid by Meno's rule
     each time (`lib/chem/pushArrow`, `lib/chem/relation`, `utils/pushes`,
-    `utils/relations`, `PushArrows2D`, `PushDraw2D`; `relations`).
+    `utils/relations`, `PushArrows2D`, `PushDraw2D`; `relations`). What the
+    pointer ties an end to is one rule, here and for a curved arrow a file
+    draws (`lib/chem/relationEnds`; docs/PLUGINS.md, *Curved arrows*). One
+    tied for a file's has the small mark at the top right of its curve till
+    its head, its dots or what it is on is changed, or it is said to have been
+    checked; moved, bent or coloured, it keeps it.
 - **Arrows between atoms.** A thin curved arrow tying one atom to another,
   which says nothing by itself: what it shows - two H's near in space, a
   coupling, a correlation of any kind - is the chemist's, in words beside

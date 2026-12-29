@@ -10,7 +10,6 @@ import { MENU_MARGIN, MENU_OFF } from "./menuAt";
 import { useMenuAt, type MenuAnchor } from "./useMenuAt";
 import { listWidth } from "./quickAddLabel";
 import QuickAddCalculations from "./QuickAddCalculations";
-import { guideNotice } from "../../../lib/guide/guide";
 import { useChem } from "../../../lib/roles/worker";
 import { useFirstSetUp } from "../../../lib/plugins/firstSetUp";
 import type { StepKind } from "./workflow/kinds";
@@ -462,8 +461,6 @@ export default function QuickAdd({
   useEffect(() => {
     if (leaving) quickAddClosed(ask, "elsewhere", onGoesOn);
   }, [leaving, ask, onGoesOn]);
-  // (opened: a guide's step waiting for it goes on)
-  useEffect(() => guideNotice("quick-add"), []);
   useEffect(() => {
     if (leaving) return;
     // (a press elsewhere only closes it; a turn of the wheel closes it and zooms; Escape closes it, and lets a look-up it waits for
@@ -529,7 +526,7 @@ export default function QuickAdd({
       {...held}
       role="toolbar"
       aria-label="Add"
-      data-guide="quick-add"
+      data-place="quick-add"
       className="absolute z-50 rounded-lg border border-gh-line bg-white p-1 shadow-lg"
       style={{ left: from.x + MENU_OFF, top: from.y - MENU_OFF, transformOrigin: typed ? "center" : "top left", maxHeight: within.height - 2 * MENU_MARGIN, overflowY: "auto", ...(seen ? {} : { pointerEvents: "none" }) }}
     >

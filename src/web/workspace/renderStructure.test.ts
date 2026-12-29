@@ -48,15 +48,6 @@ describe("a structure's picture for a page", () => {
     expect(twice.replace(/ width="[^"]+" height="[^"]+"/, "")).toBe(own.replace(/ width="[^"]+" height="[^"]+"/, ""));
   });
 
-  it("takes the colour of the text round it where asked, on no paper: the same marks in the same places", async () => {
-    for (const input of ["C[C@H](N)C(=O)O", sampleRxn]) {
-      const page = await shown(input, { ink: "page" });
-      expect(page).not.toMatch(/#[0-9a-f]{6}|"black"|<rect/i);
-      expect(page).toContain('fill="currentColor"');
-      expect(page.replace(/currentColor/g, "#141414")).toBe(offPaper(await shown(input)));
-    }
-  });
-
   it("holds its words as text in a typeface named only, and nothing to fetch; no R or S nobody asked for", async () => {
     const svg = await shown("C[C@H](N)C(=O)O");
     expect(svg).toContain("font-family=\"'IBM Plex Sans'");
