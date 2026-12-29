@@ -1689,7 +1689,7 @@ export default function PartMenu({
           // (what its card says that a chemist copies: no words on the page are selected)
           ...(target.lines ?? []).map((l, i) => ({ name: l.name, changes: false, keys: "", run: () => void copyText(l.text), ...(i === 0 ? { divider: true } : {}) })),
           ...(step?.adopt ?? []).map((a, i) => ({ part: "calculations" as const, name: `Adopt ${a.job}`, keys: "", run: a.run, ...(i === 0 ? { divider: true } : {}) })),
-          ...(step?.onShowFiles ? [{ part: "results" as const, name: "Show files", changes: false, keys: "", run: step.onShowFiles }] : []),
+          ...(step?.onShowFiles ? [{ part: ["results", "calculations"] as const, name: "Show files", changes: false, keys: "", run: step.onShowFiles }] : []),
           ...(onSaveProcedure ? [{ name: "Save as procedure…", keys: "", run: onSaveProcedure, divider: !!step?.onShowLog }] : []),
           ...(onRepeatSteps ? [{ name: "Repeat these steps", keys: "", run: onRepeatSteps }] : []),
           ...(step?.keepRaw

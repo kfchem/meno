@@ -14,6 +14,7 @@ import { defaultsFrom, valuesOf, type Option, type OptionValues } from "../../..
 import { RING_CONFORMERS, roundsChosen, soughtOptions } from "../../../../lib/chem/conformersSought";
 import { isRole, roleOptionsRole } from "../../../../lib/plugins/roles";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { platform } from "../../../../lib/platform";
 import type { InstalledDecl } from "../../../../lib/plugins/manifest";
 import { tooOld, whereIs } from "../../../../lib/plugins/whereInstalled";
 import { systemHere } from "../../../../lib/plugins/here";
@@ -194,6 +195,9 @@ export const stepRole = (kind: StepKind, by: string) => `step:${by}:${kind}`;
  * step's own values stay its own (decided: 17).
  */
 export const stepOptions = (step: Pick<WorkflowStep, "kind" | "by">, by = byOf(step)) => defaultsFrom(optionsFor(step.kind, by), useAppSettings.getState().options[stepRole(step.kind, by)]);
+
+/** Whether step `s` is done by a plugin that cannot be had here: one Meno knows nothing of, in a shell that has no plugins (a page in a browser). */
+export const beyondReach = (by: string): boolean => !!by && by !== MENO.id && platform().plugins === null && !pluginById(by);
 
 /** A step's option values: its own, else Settings' for its kind (`stepOptions`), else each option's default. */
 export const stepValues = (step: Pick<WorkflowStep, "kind" | "by" | "options">, by = byOf(step)) => optionsOf(stepOptions(step, by), step.options);

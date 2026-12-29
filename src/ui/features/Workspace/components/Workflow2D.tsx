@@ -53,6 +53,7 @@ import { usePresence } from "../../../theme/presence";
 import { holdOrMove } from "../utils/holdPress";
 import { holdsWith } from "../longPress";
 import { pressMovedUnder } from "./viewGoal";
+import { usePageUse, usePartsGiven } from "../pageParts";
 import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
 import { DURATION, EASE, eased } from "../../../theme/motion";
@@ -553,6 +554,8 @@ const stepOfKey = (key: string) => Number(key.slice(key.indexOf(":") + 1));
  * with no workflow too (./SelectionPort2D).
  */
 export default function Workflow2D() {
+  const looked = usePageUse() === "looked at";
+  const given = usePartsGiven();
   const host = useHost();
   const store = useEditorStore();
   const sets = useEditor((s) => s.sets);
@@ -1234,6 +1237,8 @@ export default function Workflow2D() {
             {...(wireRefused?.step === s.id ? { refused: wireRefused.said } : {})}
             selected={selFlow.steps.has(s.id)}
             open={openStep === s.id}
+            looked={looked}
+            runsNothing={!given.has("calculations")}
             onClose={() => store.getState().setWorkflowView({ openStep: null, choosingAtoms: null })}
             inputs={inputsFor(s.kind, byOf(s)).map((p) => ({ id: p.id, name: p.name, look: portLook("take", { step: s.id, port: p.id }), wires: wiredFrom.get(takeKey(s.id, p.id))?.length }))}
             optionList={takes}

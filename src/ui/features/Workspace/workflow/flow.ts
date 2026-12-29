@@ -19,7 +19,7 @@ import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "
 import { levelOf } from "../../../../lib/calc/output";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, takesNothing, type SetHolds, type SetKind, type ValueKind, isSetKind } from "./kinds";
-import { byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
+import { beyondReach, byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, ASK, SEVERAL, type RowIn } from "./asked";
 import { CARRIER, UNSAID } from "./checkOptions";
@@ -655,7 +655,8 @@ function asFiled(doc: Flow, electrons: ReadonlySet<number>, pairs: PairsTaken = 
  * drawn, which are put there instead (`ranOn`), with what no key says: the map numbers of the molecules in 3D.
  */
 export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true, apart?: Apart): string {
-  const values = stepValues(step, by);
+  // (of a plugin that cannot be had here nothing says the options: those its run had, with what the step says of its own over them)
+  const values = beyondReach(by) ? { ...step.ran?.options, ...step.options } : stepValues(step, by);
   // (and, a Render's, the plugins its look and studio are of, by version)
   // (and the options taken from a property, each by the property's name: what each entry takes is in its properties, keyed below)
   // (nor where several match on a property, or electrons in no bond may be paired or not, or a file does not place an H, done with as they are unless it is to ask: a run made before that could be chosen is one of the same)
@@ -826,6 +827,8 @@ export const identityWaited = (model: Model): boolean => waitedOn.has(model);
  * out, once, and until that is known it is not said to be the same. By those too where atoms carry map numbers, which the key does not say.
  */
 function ranOnStill(doc: Flow, step: WorkflowStep, by: string, ran: StepRan): boolean {
+  // (one that takes nothing in ran on its options alone, and on its plugin's version, which a shell that cannot have the plugin cannot tell)
+  if (takesNothing(step.kind) && beyondReach(by)) return Object.entries(step.options ?? {}).every(([o, v]) => ran.options?.[o] === v);
   const mapped = ran.on && (ran.on.mapped || anyMapped(doc.model) || (ran.on.maps != null && (ran.on.maps !== "0" || !!doc.molecules3d?.some(numbersSaid))));
   if (inputKey(doc, step, by) === ran.input && !mapped) return true;
   return !!redrawnInto(doc, step, by, ran)?.every(([ids, was]) => {
