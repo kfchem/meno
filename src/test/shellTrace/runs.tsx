@@ -815,7 +815,7 @@ export const RUNS: Record<string, Run> = {
       connectStoreToDocument(store, doc);
       const on = () => void lines.push(`# on the page: ${store.getState().pictures.map((p) => `${p.name} ${p.media}${p.forSlides ? ", another for slides" : ""}`).join("; ")}`);
       step("a film on a transparent background, and its film with transparency");
-      made = [{ entry: 0, file: "film.mp4", media: "video/mp4", matte: "below" }, { entry: 0, file: "film.mov", media: "video/quicktime" }];
+      made = [{ entry: 0, file: "film.mp4", media: "video/mp4", matte: "below" }, { entry: 0, file: "clear-film.mov", media: "video/quicktime" }];
       await startRender(store, [store.getState().molecules3d[0].id], { kind: "film", width: 320, shape: "16:9", motion: "turn", seconds: 3, fps: 8 }, {});
       on();
       step("a step's picture");
