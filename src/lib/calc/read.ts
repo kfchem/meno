@@ -208,8 +208,8 @@ export async function readStructureFile(name: string, text: string, kind: Kind):
   return checkedStructures(out.structures, called);
 }
 
-/** A drawing read from a file: a record made of what a drawing may hold and no more, what of the answer was dropped, what the reader says it did not carry - and, with it, what Meno drew as the nearest there is - and the H the file does not place (`chosen`). */
-export type DrawingOfFile = { record: Record<string, unknown>; dropped: Dropped; notCarried: { list: NotCarried[]; more: number }; chosen: HChosen[] };
+/** A drawing read from a file: a record made of what a drawing may hold and no more, what of the answer was dropped, what the reader says it did not carry - and, with it, what Meno drew as the nearest there is - and the H the file does not place (`chosen`) and the captions placed by where their words start (`starts`). */
+export type DrawingOfFile = { record: Record<string, unknown>; dropped: Dropped; notCarried: { list: NotCarried[]; more: number }; chosen: HChosen[]; starts: number[] };
 
 /**
  * Reads a file of a kind whose reader gives a drawing (`Kind.drawing`):

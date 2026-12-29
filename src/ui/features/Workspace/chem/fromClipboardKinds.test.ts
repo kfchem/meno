@@ -49,7 +49,7 @@ describe("text pasted of a kind whose reader gives a drawing", () => {
       record: { format: "meno-structure", version: 6, bondPt: 20, atoms: [{ id: 1, x: 0, y: 0, el: "C" }], bonds: [] },
       dropped: { things: {}, details: 0, foreign: 0 },
       notCarried: { list: [{ what: "spectra", count: 2, how: "left-out" }], more: 0 },
-      chosen: [],
+      chosen: [], starts: [],
     });
     await writeClipboard([{ flavor: "text", text: "DOODLE PAGE\n" }]);
     expect((await structureOnClipboard())?.atoms).toMatchObject([{ el: "C" }]);
