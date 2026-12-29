@@ -2,7 +2,9 @@
 import { atomSaid } from "../../../../lib/chem/smilesStereo";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
-import { fragmentsOf, laidOut, partOf } from "./cleanUp";
+import { laidOut } from "./cleanUp";
+import { fragmentsOf } from "./pieces";
+import { partOf } from "./structuresIn";
 import type { Given } from "./givenConfiguration";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import type { LayoutInput } from "../../../../lib/layout/perceive";

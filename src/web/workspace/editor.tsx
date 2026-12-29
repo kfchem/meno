@@ -28,8 +28,7 @@ import { cursorCss } from "../../ui/theme/cursors";
 import { sheetInRoot } from "../../ui/theme/sheetInRoot";
 import "../../ui/features/Workspace/parts/onNeed";
 import { allThere } from "../../ui/features/Workspace/parts/needs";
-import { cleanUp } from "../../ui/features/Workspace/chem/cleanUp";
-import { layoutWorkersFound } from "../../ui/features/Workspace/chem/layOut";
+import { cleanUp } from "../../ui/features/Workspace/chem/cleaningAsked";
 import { drawnText, structureCount, type DrawnTextKind } from "../../ui/features/Workspace/chem/drawnText";
 import { onceEscapeHeard } from "../../ui/features/Workspace/columnEscape";
 import { beganOnPage, ownTouches } from "../../ui/features/Workspace/components/pageTouches";
@@ -156,7 +155,7 @@ function ready(): Promise<unknown> {
       ["italic", new URL("../../assets/fonts/IBMPlexSans-MediumItalic.woff2", import.meta.url)],
     ] as const)
       document.fonts.add(new FontFace("IBM Plex Sans", `url("${file.href}")`, { display: "block", weight: "500", style }));
-    begun = Promise.all([loadAppSettings(), layoutWorkersFound()]);
+    begun = loadAppSettings();
   }
   return begun;
 }

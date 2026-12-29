@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cleanUp, CleanUpRefused, DRAWN_FLAT } from "../chem/cleanUp";
+import { cleanUp } from "../chem/cleanUp";
+import { CleanUpRefused, DRAWN_FLAT } from "../chem/cleanUpSaid";
 import { identityOfDrawn } from "../chem/identityOf";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

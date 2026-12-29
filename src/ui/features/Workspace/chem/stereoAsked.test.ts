@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { drawnFromSmiles } from "./testdata/identityCases";
 import { isomersToMake } from "./openStereo";
-import { asksFirst, askWords, blockOf, openIn, type Open } from "./make3d";
-import { stereoOpenOf, stereoOpenSaid } from "./fromSmiles";
+import { asksFirst, askWords, blockOf, openIn, type Open } from "./blocks3d";
+import { stereoOpenOf } from "./fromSmiles";
+import { stereoOpenSaid } from "./openSaid";
 import { blocksRead, leavesOpen } from "./menoIsomers";
 
 /**

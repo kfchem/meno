@@ -16,9 +16,8 @@
  * turning a stereo bond of its own and nothing else there (`turnedByHand`): its label shows it. A structure whose every unit inverted -
  * two or more - is one note: its mirror image. No DOM, no store: identity's answers it asks are kept by chem/identityOff.
  */
-import type { ConfigurationUnit } from "../../../../lib/chem/perception/stereo/compare";
-import { compared } from "../../../../lib/chem/perception/stereo/compare";
-import { fragmentsHolding } from "../chem/cleanUp";
+import { type ConfigurationUnit, compared } from "../../../../lib/chem/perception/stereo/compare";
+import { fragmentsHolding } from "../chem/pieces";
 import { candidatesDrawn } from "../chem/candidatesDrawn";
 import { identityText } from "../../../../lib/chem/identity";
 import { comparedTo, type Shape } from "../../../../lib/chem/perception/polyhedral";

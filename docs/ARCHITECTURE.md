@@ -736,6 +736,16 @@ kept and done in its order as it comes. Those with a door:
   (`store/slices/runs.ts`), each kept till the part has come. The page keeps what a step is and what it gave, how a set is laid and which
   runs still stand (`workflow/setsLaid`), what makes two structures one compound (`compoundKeys`), and what a file and a card ask of a
   program's answer (`programsKept`);
+- `cleaning`, what lays structures out and makes them in 3D: Clean-up and *Draw flat*, a structure read from a SMILES, a MOL block, a name or a
+  ring's size laid out, molecules in 3D made from a drawing and a drawing from one. All go by the one door (`chem/cleaningAsked`), so a
+  structure is drawn the same whichever way it is asked for. It is no part by name, and no document needs it: what it makes is a drawing or
+  a molecule like any other. In a browser it is asked for as Quick Add, or the menu of the page, of what is drawn or of a molecule in 3D,
+  opens, by a SMILES pasted, by the key and by the element's `cleanUp()`; a way to start the layout's workers that the page lets be is
+  looked for with it, so a page only looked at starts none. Asked before it has come, a Clean-up is done as it comes, of the structures
+  still as they were: one edited meanwhile, undone or taken away is let go of, as one edited while it is laid out is. The page keeps what
+  draws, what reads what a drawing states, and what is asked before: which structures a Clean-up is of (`chem/piecesAsked`,
+  `partSelected`, `mappedSteps`), what of a drawing a 3D structure is made of (`chem/blocks3d`), whether two drawings say the same
+  (`chem/sameStereo`), and the engine itself where a label's group is placed by it (`lib/chem/abbreviationPlace`);
 - `column`, the texts and their column: the column at the page's side with all it shows (texts, PDFs, sets' tables, the slides' steps), what
   the canvas draws of it, the texts' sheets on the page, and the grammars both are read by. In a browser a document that holds a text, or a
   PDF read in the column, is shown once it is there; else it is asked for as a menu that offers a text, a table or the slides' steps opens,

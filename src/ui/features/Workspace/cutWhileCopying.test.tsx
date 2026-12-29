@@ -9,7 +9,7 @@ import { addMolecule3d, createWorkspaceDocument, type WorkspaceDocument } from "
 import { readRecord } from "./utils/copyPaste";
 import { partTaken } from "./utils/partTaken";
 import { ringsOf } from "./utils/rings";
-import { signatureOf } from "./chem/make3d";
+import { signatureOf } from "./utils/drawnLink";
 import type { ArrowAtomMap } from "./store/types";
 import { structuresOf } from "./workflow/entries";
 import { selectionMover, selectionMoving } from "./utils/dragSelection";

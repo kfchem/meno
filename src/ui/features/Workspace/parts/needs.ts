@@ -11,6 +11,8 @@ import { need, toCome, type PartName } from "./registry";
 const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } = {
   // (a run under way, looked at till it ends; what a run gave is the document's, and drawn without it)
   calculations: (doc) => !!doc.steps?.some((s) => s.running),
+  // (asked for by a gesture alone: what is laid out, and what is made in 3D, is drawn by the page)
+  cleaning: () => false,
   // (a text's sheet, and the column where it opens on one, or on a PDF: a set's table, or the slides' steps, by a gesture alone)
   column: (doc) => !!doc.texts?.length || !!doc.textsLost?.length || !!doc.pdfs?.some((p) => p.reading),
   conversations: (doc) => !!doc.conversations?.length,

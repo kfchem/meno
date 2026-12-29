@@ -9,7 +9,7 @@ import type { WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, RanAnew, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { compoundHash } from "./compoundOf";
 import { recordsWithRoles } from "./schemeRoles";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { readAnew } from "../chem/readSince";
 import { LANDING, THIS_PASS } from "./repeat";
 import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsMolecules, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";

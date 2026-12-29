@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
-import type { Molecule3D } from "../store/types";
+import type { Molecule3D, Model } from "../store/types";
 import { bondLines, pictureMarks, solidOf, withCentres } from "./molecule3d";
-import { blocksOf, centresIn, moleculeOf } from "../chem/make3d";
+import { moleculeOf } from "../chem/make3d";
+import { blocksOf, centresIn } from "../chem/blocks3d";
 import { linkOf } from "./drawnLink";
 import type { Conformers } from "../../../../lib/roles/client";
-import type { Model } from "../store/types";
 import { shadedLines } from "../components/shading3d";
 import { keptOf, resultsOf } from "../workflow/run";
 

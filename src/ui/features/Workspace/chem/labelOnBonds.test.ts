@@ -16,7 +16,7 @@ import { labelReading } from "../utils/labelTyping";
 import { cleanUp } from "./cleanUp";
 import { drawnSmiles } from "./drawnSmiles";
 import { keptAsWords, shortLabel, wordsSaid, type Words } from "./keptAsWords";
-import { blocksOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 import { marksOf, valenceMessage } from "./marks";
 import { bondedByNumbers, blockOf, formulaByNumbers } from "./testdata/contractedBlock";
 import { allExpanded, atom, docOf, drawnOut, filesOf, formulaOf, keyOf, read, tie } from "./testdata/labelPlaces";

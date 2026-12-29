@@ -8,7 +8,7 @@ import { lettersTall, textHad, textOf, type PageText } from "../../../../lib/pdf
 import { documentOf, useEditor, useEditorStore } from "../store";
 import type { CompoundSource, DrawnRecord, Model, WorkflowSet } from "../store/types";
 import { drawingSvg } from "../fileActions";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
 import { pagesSaid, PDF_GONE, regionOf, rowNumbers, rowPages, rowPdfs, rowsCopied } from "../utils/compoundSet";

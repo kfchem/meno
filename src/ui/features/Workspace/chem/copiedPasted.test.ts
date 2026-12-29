@@ -11,7 +11,8 @@ import { textPut } from "../utils/textOnPage";
 import { COMPLEXES } from "./arrowsTyped.fixtures";
 import { smilesToCopy } from "./drawnSmiles";
 import { structureOnClipboard } from "./fromClipboard";
-import { structureFromSmiles, withoutStereoOpen, type Arrived } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen, type Arrived } from "./openSaid";
 import { identityOfStructure } from "./identityOf";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)

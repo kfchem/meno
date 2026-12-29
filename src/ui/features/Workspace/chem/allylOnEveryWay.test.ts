@@ -17,7 +17,8 @@ import { cleanUp } from "./cleanUp";
 import { smilesToCopy } from "./drawnSmiles";
 import { allylChain } from "./eta";
 import { forFlatReaders } from "./drawing";
-import { molblockArriving, opensAt, smilesSaid, stereoOpenSaid, structureFromSmiles } from "./fromSmiles";
+import { molblockArriving, opensAt, structureFromSmiles } from "./fromSmiles";
+import { smilesSaid, stereoOpenSaid } from "./openSaid";
 import { allylEndsNotGiven, identityInputOf, identityOfDrawn, labelsDrawnOut } from "./identityOf";
 
 const style = styleOf(createWorkspaceDocument().getState().style);

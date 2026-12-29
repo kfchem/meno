@@ -7,7 +7,7 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
 import { refAtoms } from "../../../../lib/chem/reference";
 import { isFree } from "../../../../lib/chem/relation";
 import { COLORS } from "../../../theme/colors";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { drawingSvg } from "../fileActions";
 import type { Drawn, EditorState, Slide, Thing } from "../store/types";
 import { sharedAsked, type SharedAsked } from "../utils/atomsShared";

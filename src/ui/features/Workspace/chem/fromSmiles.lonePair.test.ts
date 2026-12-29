@@ -8,7 +8,7 @@ import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { cleanUp } from "./cleanUp";
 import { drawingOf } from "./drawing";
-import { nextFree } from "./engineLayout";
+import { nextFree } from "./pieces";
 import { identity } from "../../../../lib/chem/identity";
 import { identityInputOf, identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
@@ -205,7 +205,8 @@ describe("a sulfur, a phosphorus or a selenium centre as a SMILES, no plugin at 
   ];
 
   it.each(CENTRES)("$name is drawn with its configuration on a single bond, each hand its own, the same typed, pasted, in a conversation and cleaned up", async ({ smiles, at, round, marks: many = 1 }) => {
-    const { smilesDrawing, ownSmilesPlaced, withoutStereoOpen } = await import("./fromSmiles");
+    const { smilesDrawing, ownSmilesPlaced } = await import("./fromSmiles");
+    const { withoutStereoOpen } = await import("./openSaid");
     const said: string[] = [];
     for (const [mark, sense] of [["@", -1], ["@@", 1]] as const) {
       const text = smiles.replace("#", mark);
@@ -230,7 +231,7 @@ describe("a sulfur, a phosphorus or a selenium centre as a SMILES, no plugin at 
   });
 
   it("keeps a sulfinyl imine's E and Z beside its S: four isomers, the S and the phenyl drawn on the sides of N=C the text gives", async () => {
-    const { withoutStereoOpen } = await import("./fromSmiles");
+    const { withoutStereoOpen } = await import("./openSaid");
     const ids = new Set<string>();
     for (const mark of ["@", "@@"])
       for (const [slash, together] of [["/", false], ["\\", true]] as const) {

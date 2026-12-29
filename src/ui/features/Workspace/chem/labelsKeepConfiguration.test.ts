@@ -19,10 +19,13 @@ import { contractToAbbreviation, createWorkspaceDocument, emptyWorkspaceDocument
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
 import { sameAtomsHeld } from "./atomsHeld";
-import { cleanUp, DRAWN_FLAT, NOT_ITS_CONFIGURATION } from "./cleanUp";
+import { cleanUp, NOT_ITS_CONFIGURATION } from "./cleanUp";
+import { DRAWN_FLAT } from "./cleanUpSaid";
 import { drawnSmiles } from "./drawnSmiles";
-import { nextFree, stereoOf } from "./engineLayout";
-import { drawingOf, smilesMadeDrawn, structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { stereoOf } from "./stereoOf";
+import { nextFree } from "./pieces";
+import { drawingOf, smilesMadeDrawn, structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { biarylWedged } from "./testdata/axesDrawn";
 

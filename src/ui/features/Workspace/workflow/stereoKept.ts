@@ -9,7 +9,7 @@
  */
 import type { Bond, Model } from "../store/types";
 import { degrees, narrowEnd } from "../chem/drawing";
-import { stereoOf } from "../chem/engineLayout";
+import { stereoOf } from "../chem/stereoOf";
 import { compared, type Alike, type ConfigurationUnit, type Difference, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import { alikeIn } from "../chem/alikeGroups";
 

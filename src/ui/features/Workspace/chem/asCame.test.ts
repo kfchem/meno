@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { asCameSaid, drawingOf, withoutStereoOpen } from "./fromSmiles";
+import { drawingOf } from "./fromSmiles";
+import { asCameSaid, withoutStereoOpen } from "./openSaid";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { measured } from "../../../../testing/timeouts";
 

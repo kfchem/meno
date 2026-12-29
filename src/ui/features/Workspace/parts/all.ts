@@ -1,5 +1,6 @@
 /** Every part there from the start, in the files the app begins with: imported by the app, before its first frame (./registry). */
 import { calculations } from "./calculations";
+import { cleaning } from "./cleaning";
 import { column } from "./column";
 import { conversations } from "./conversations";
 import { looks } from "./looks";
@@ -9,5 +10,5 @@ import { renders } from "./renders";
 import { workflow } from "./workflow";
 import { give, type Doors, type PartName } from "./registry";
 
-const ALL: Doors = { calculations, column, conversations, looks, pictureReading, presenting, renders, workflow };
+const ALL: Doors = { calculations, cleaning, column, conversations, looks, pictureReading, presenting, renders, workflow };
 for (const name of Object.keys(ALL) as PartName[]) give(name, ALL[name]);

@@ -12,7 +12,9 @@ import { linkOf, signatureOf } from "../utils/drawnLink";
 import { stereoAsked } from "./asked3d";
 import { keptMap, mapMadeSaid, noMapSaid, partialSaid, reactionOf, sideOfMolecule, type Side3D } from "./atomMap";
 import { stepStands } from "./cycleMaps";
-import { bareAtomsOf, blocksOf, conformersOnPage, moleculeOf } from "./make3d";
+import { part } from "../parts/registry";
+import { cleaningThere } from "./cleaningAsked";
+import { bareAtomsOf, blocksOf } from "./blocks3d";
 import { mapAtoms, MappingStopped } from "./mapAtoms";
 
 type Store = { getState: () => EditorState };
@@ -65,9 +67,10 @@ export function useAtomMaps(
       chem ??= (await chemWorker("conformers")).asking({ signal });
       const declared = rolePlugin("conformers")?.roleOptions.conformers ?? [];
       const options = valuesOf(declared, useAppSettings.getState().options[roleOptionsRole("conformers")]);
-      const [c] = await conformersOnPage(chem, stereoAsked(signal), block, "one", options, useAppSettings.getState());
+      const making = part("cleaning") ?? (await cleaningThere());
+      const [c] = await making.conformersOnPage(chem, stereoAsked(signal), block, "one", options, useAppSettings.getState());
       if (!c) throw new Error("A structure of the reaction has no 3D structure.");
-      const m = moleculeOf(c, block);
+      const m = making.moleculeOf(c, block);
       out.push({ molecule: { atoms: m.atoms, bonds: m.bonds }, drawnFrom: m.drawnFrom ?? [] });
     }
     // (a lone ion - Cl-, Na+ - an atom alone in 3D)

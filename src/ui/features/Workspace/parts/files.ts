@@ -28,6 +28,13 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     // (the worker products are enumerated in, made by the app as it begins)
     window: ["main.tsx"],
   },
+  cleaning: {
+    // (what lays out and makes, and all it is made of, conversations and steps ask too: `OFF_THE_PAGE`)
+    own: [`${W}parts/cleaning.ts`, `${W}chem/namedArriving.ts`, `${W}projections/flatBeside.ts`],
+    // (what is asked of a drawing before, or said after, and what asks the door)
+    page: ["blocks3d", "cleaningAsked", "cleanUpSaid", "formulaSaid", "hydrogensFolded", "mappedSteps", "meanwhile", "openSaid", "partSelected", "piecesAsked", "sameStereo", "unreadWedges"].map((name) => `${W}chem/${name}.ts`),
+    window: [],
+  },
   column: {
     own: [
       `${W}parts/column.ts`,
@@ -107,7 +114,7 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
 };
 
 /**
- * Files of more than one part and of no page: what a step says of itself (`kindSaid`), what a run makes of a set's entries, and the work of
+ * Files of more than one part and of no page: what a step says of itself (`kindSaid`), what a run makes of a set's entries, the work of
  * the steps whose card says it in their own words, with the lib's behind them. What a page keeps, copies and saves a step by stands apart
  * from each, in files the page has (`kinds`, `entries`, `positions`, `lib/steps/numbering` ...). And what a talk makes of its slides'
  * steps, and what becomes something else in one (`pairs`, `morphs`), which the slides' part and the list of steps in the column both ask.
@@ -119,6 +126,11 @@ export const OFF_THE_PAGE: readonly string[] = [
   ...["add", "base", "ensemble", "filter", "group", "join", "match", "tag"].map((name) => `lib/nodes/${name}.ts`),
   ...["compareBonding", "restraints", "species"].map((name) => `lib/steps/${name}.ts`),
   ...["calc/expansionDrawn", "calc/wfx", "energyDiagram"].map((name) => `lib/${name}.ts`),
+  // (Clean-up, the laying out of what is read from text, and the making of 3D: ./cleaning, conversations and steps)
+  ...["alikeAcross", "besides", "chelatePairs", "chelatesRoom", "cleanUp", "complexesApart", "complexesKept", "conformerRounds", "engineLayout", "facesMade", "formulaRead", "formulaReadOff", "fromSmiles", "givenKept", "growing", "guestsKept", "heldPieces", "hydrogensAsked", "insideRings", "ionsBeside", "keptClear", "keptMatched", "labelsAtMetals", "layOut", "make3d", "namedWhereCrossed", "pageConformers", "partsAlone", "partsApart", "projectionKept", "roundsJudge", "settle", "shapesLaid", "shownConformers", "smilesLaidOut", "tiedTo", "toShape"].map((name) => `${W}chem/${name}.ts`),
+  `${W}utils/smilesDrawn.ts`,
+  "lib/chem/metalHolds.ts",
+  ...["around", "arylAmine", "foldToward", "heldRest", "many", "smilesInput"].map((name) => `lib/layout/${name}.ts`),
 ];
 
 /** Whether `module` is of the part `name` alone. */

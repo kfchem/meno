@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { elementOf } from "../../../../lib/chem/elements";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { labelsDrawnOut } from "../chem/identityOf";
 import { formulaRead } from "../chem/nameLookup";
 import { CASES } from "../chem/testdata/planarChiral";

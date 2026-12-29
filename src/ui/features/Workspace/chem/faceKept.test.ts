@@ -5,9 +5,10 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { cleanUp } from "./cleanUp";
-import { nextFree } from "./engineLayout";
+import { nextFree } from "./pieces";
 import { facesDrawn } from "./facesDrawn";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { apart, same } from "./testdata/oneDrawing";
 import { CASES, CP, hands, inEachRing, josiphos, mirrored, pair, turned } from "./testdata/planarChiral";
 

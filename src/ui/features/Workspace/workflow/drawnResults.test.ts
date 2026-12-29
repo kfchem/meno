@@ -9,7 +9,7 @@ import { addSet, addStep, connect, membersSettled, removeStep, removeWire } from
 import { keepRun, placeResults, runStep, showRun, type RunResults, type RunWith } from "./run";
 import { inputEntries, resultsNow } from "./setsLaid";
 import { DRAWN_ON_PAGE, PX } from "./look";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readWorkflow } from "./saved";
 import { noting } from "../utils/readNotes";

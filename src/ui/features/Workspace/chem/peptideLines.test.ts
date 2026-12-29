@@ -13,7 +13,8 @@ import { drawWordsOffered } from "../utils/drawWords";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import type { Model } from "../store/types";
 import { structureOnClipboard } from "./fromClipboard";
-import { smilesArriving, withoutStereoOpen } from "./fromSmiles";
+import { smilesArriving } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
 import { resolve, type PeptideReading } from "./resolve";
 

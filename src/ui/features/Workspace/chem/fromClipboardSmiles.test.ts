@@ -13,7 +13,7 @@ import { SEVERAL_SMILES, structureOnClipboard } from "./fromClipboard";
 /** What a SMILES read is asked for - and with text after a space ignored or refused - and what it gives: one atom per letter, in a row - the SMILES's own reading is Meno's reader's. */
 const asked: string[] = [];
 const after: (string | undefined)[] = [];
-vi.mock("./fromSmiles", () => ({
+vi.mock("./cleaningAsked", () => ({
   smilesArriving: async (smiles: string, _style?: unknown, space?: string): Promise<Model> => {
     asked.push(smiles);
     after.push(space);

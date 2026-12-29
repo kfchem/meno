@@ -3,7 +3,8 @@ import type { Conformers } from "../../../../lib/roles/client";
 import { chemMolblock } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { etaBound } from "./etaBound";
-import { blocksOf, moleculeOf } from "./make3d";
+import { moleculeOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 
 const L = 1.5;
 

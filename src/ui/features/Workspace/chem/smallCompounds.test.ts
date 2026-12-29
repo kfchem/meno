@@ -9,7 +9,7 @@ import { createWorkspaceDocument } from "../document";
 import { enterDoes, fieldReadings, fieldRows } from "../quickAddSmiles";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { smilesToCopy } from "./drawnSmiles";
 import { structureOnClipboard } from "./fromClipboard";
 import { keptAsWords } from "./keptAsWords";

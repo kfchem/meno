@@ -7,7 +7,7 @@
  * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts); cleaning: of Clean-up, as it comes (./cleaningFetched.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -27,6 +27,7 @@ import { comesWhole, comesWholePage } from "./comesWhole";
 import { slidesFetched, slidesPages } from "./slidesFetched";
 import { stylesOpened, stylesPage } from "./stylesOpened";
 import { textsFetched, textsPages } from "./textsFetched";
+import { cleaningFetched, cleaningPages } from "./cleaningFetched";
 import { workflowFetched, workflowPages } from "./workflowFetched";
 import { columnHere } from "./columnHere";
 import { heardHere } from "./heardHere";
@@ -348,7 +349,8 @@ function torsionOf([a, b, c, d]: number[][]): number {
 }
 
 /** What is held of molecules in 3D in an element: each on the app's page, seen by itself with no press, turned, gone through, measured; and with `edit` its values set. */
-async function inSpace(page: Page): Promise<void> {
+/** `beforeEdit`: called before the first of them is edited, and a menu of one that offers more than looking opened. */
+async function inSpace(page: Page, beforeEdit: () => void): Promise<void> {
   await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
   await page.evaluate(`(async () => {
     document.activeElement.blur();
@@ -406,6 +408,7 @@ async function inSpace(page: Page): Promise<void> {
   held(`the torsion angle measured is the one its places give by hand, a right angle (${await words("peroxide")})`, (await words("peroxide")).includes("90.0°"));
   const places = async () => (await page.evaluate<string>(`document.getElementById("peroxide").get("sdf")`)).split("\n").slice(4, 8).map((l) => l.trim().split(/ +/).slice(0, 3).map(Number));
   held("nothing given was changed by it, and no change is told", torsionOf(await places()).toFixed(1) === "90.0" && (await page.evaluate<number>("window.told.length")) === 0);
+  beforeEdit();
   await page.evaluate(`document.getElementById("peroxide").edit = "on"`);
   await mouse("mouseMoved", { x: 2, y: 2 });
   await reach("peroxide");
@@ -1293,7 +1296,7 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "whole/index.html"), comesWholePage(NAME));
     mkdirSync(join(out, "styles"));
     writeFileSync(join(out, "styles/index.html"), stylesPage(NAME));
-    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME) })) {
+    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME), ...cleaningPages(NAME) })) {
       mkdirSync(join(out, folder));
       writeFileSync(join(out, folder, "index.html"), html);
     }
@@ -1308,7 +1311,7 @@ async function main(): Promise<number> {
         await errorsHeard(page, errors);
         const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held) };
         const heard = () => heardHere(page, at.url, read, held);
-        const one = Object.entries({ ...alone, heard, whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, held), slides: () => slidesFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
+        const one = Object.entries({ ...alone, heard, whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {
           await page.send("Page.navigate", { url: at.url });
           await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
@@ -1316,9 +1319,9 @@ async function main(): Promise<number> {
         }
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
-        await inSpace(page);
+        let looked: readonly string[] = [];
+        await inSpace(page, () => (looked = [...asked]));
         await asItIsLeft(page, held);
-        const looked = [...asked];
         for (const each of Object.values(alone)) await each();
         await edited(page);
         await switched(page);
@@ -1335,6 +1338,7 @@ async function main(): Promise<number> {
         await textsFetched(page, at.url, NAME, errors, held);
         await workflowFetched(page, at.url, NAME, errors, held);
         await slidesFetched(page, at.url, NAME, errors, held);
+        await cleaningFetched(page, at.url, NAME, errors, held);
         await heard();
         await laidOutAnyway(page, out, own, errors, built);
         await pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });

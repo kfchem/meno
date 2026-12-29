@@ -21,7 +21,8 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { movedBy, numberedApart } from "../utils/renumbered";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { cleanUp, CleanUpRefused } from "./cleanUp";
+import { cleanUp } from "./cleanUp";
+import { CleanUpRefused } from "./cleanUpSaid";
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
 const out = process.env.LAYOUT_TIMING_OUT ? resolve(process.env.LAYOUT_TIMING_OUT) : resolve(root, ".layout/cleanup-timing.json");

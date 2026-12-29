@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { writeClipboard } from "../../../../lib/clipboard";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { saveTemplate } from "../utils/templates";
 import { structureOnClipboard } from "./fromClipboard";
-import { withoutStereoOpen, type Arrived } from "./fromSmiles";
+import { withoutStereoOpen, type Arrived } from "./openSaid";
 import { identityOfStructure } from "./identityOf";
 
 // (no plugin at hand: a name is Meno's own to read and draw)

@@ -16,7 +16,7 @@ import type { Model } from "../store/types";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { drawingOf, readAs } from "./drawing";
-import { nextFree } from "./engineLayout";
+import { nextFree } from "./pieces";
 import * as ownMath from "../../../../lib/ownMath";
 
 type Pt = { x: number; y: number };

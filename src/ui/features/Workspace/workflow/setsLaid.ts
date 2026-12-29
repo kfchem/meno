@@ -1,7 +1,7 @@
 /** Sets laid on the page, and which of a step's runs still stand (docs/WORKFLOWS.md): what the page asks without running anything (./run). */
 import { addMolecules3d, appendModel, moveMolecules3d, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, StepRan, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { movedBy, numberedApart } from "../utils/renumbered";
 import { drawnEntries, setMembers, structureMember, recordNumber, placedRecord, structureIdAt, type DrawnEntry, type Frame } from "./entries";

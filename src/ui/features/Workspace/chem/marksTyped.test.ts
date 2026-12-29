@@ -159,7 +159,8 @@ describe("a metal's mark, put on a page that holds a structure already: by paste
     forgetLaidOut();
     const { writeClipboard } = await import("../../../../lib/clipboard");
     const { structureOnClipboard } = await import("./fromClipboard");
-    const { structureFromSmiles, withoutStereoOpen } = await import("./fromSmiles");
+    const { structureFromSmiles } = await import("./fromSmiles");
+    const { withoutStereoOpen } = await import("./openSaid");
     const { connectStoreToDocument, createEditorStore } = await import("../store");
     const { createWorkspaceDocument } = await import("../document");
     const { centredAt } = await import("../utils/copyPaste");

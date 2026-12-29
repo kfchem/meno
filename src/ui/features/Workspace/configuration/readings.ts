@@ -9,7 +9,7 @@ import { unreadWhy } from "../../../../lib/layout/drawn";
 import type { Said } from "../../../../lib/chem/perception/stereo/compare";
 import type { Shape } from "../../../../lib/chem/perception/polyhedral";
 import { drawingOf } from "../chem/drawing";
-import { unreadWedges } from "../chem/engineLayout";
+import { unreadWedges } from "../chem/unreadWedges";
 import { structuresApart } from "../chem/pieces";
 import { shapesOfDrawing } from "../chem/shapesOfDrawing";
 import { stereoOf } from "../chem/stereoOf";

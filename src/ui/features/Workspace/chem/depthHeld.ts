@@ -8,7 +8,8 @@
 import type { Atom, Model } from "../store/types";
 import { withRecognisedDepth } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
-import { fragmentsHolding, partOf } from "./cleanUp";
+import { fragmentsHolding } from "./pieces";
+import { partOf } from "./structuresIn";
 import { drawingOf } from "./drawing";
 import type { WorkspaceDocument } from "../document";
 

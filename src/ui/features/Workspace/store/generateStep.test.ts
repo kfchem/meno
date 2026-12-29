@@ -73,8 +73,8 @@ vi.mock("../chem/fromSmiles", async (actual) => {
   };
 });
 // (such a drawing's block carries its label, the SMILES: what is read of it to leave open, above, looks there)
-vi.mock("../chem/make3d", async (actual) => {
-  const real = await actual<typeof import("../chem/make3d")>();
+vi.mock("../chem/blocks3d", async (actual) => {
+  const real = await actual<typeof import("../chem/blocks3d")>();
   return {
     ...real,
     blockOf: (part: Model) => {

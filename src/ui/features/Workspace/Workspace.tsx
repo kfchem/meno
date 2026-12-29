@@ -4,7 +4,7 @@ import { conformersOffered, joinKnownNot, joinOffered } from "./utils/asConforme
 import { superposeOffered, superpositionOffered } from "./utils/superposeOffered";
 import IconTips from "./components/IconTips";
 import { cardBeside, EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
-import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
+import { noPluginSaid, useRoleOffer, chemAtHand, chemWorker, useChem } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
 import { crossingMenu } from "./chem/crossings";
@@ -20,7 +20,7 @@ import { menuHolds } from "./menuRoom";
 import { holdingCardOpen, writingShutsMenu } from "./menuCards";
 import { documentOf, useEditor, useEditorStore, EditorProvider } from "./store";
 import { DROP_SAID_STAYS_MS, letDropSaidGo, useDropSaid } from "./utils/dropSaid";
-import { anySelected, selectedOf } from "./store/slices/selectionSlice";
+import { anySelected, selectedOf, type SelectableKind } from "./store/slices/selectionSlice";
 import { useStructureEvents } from "./hooks/useStructureEvents";
 import { useCanvasSetup } from "./hooks/useCanvasSetup";
 import PageHits from "./pageGl/PageHits";
@@ -77,7 +77,8 @@ import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { molblockArriving, opensDrawn, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
+import { cleaningThere, cleanUp, drawnFlatOn, molblockArriving, namedArriving, opensDrawn, smilesArriving } from "./chem/cleaningAsked";
+import { smilesSaid, withoutStereoOpen, type Arrived } from "./chem/openSaid";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -187,13 +188,14 @@ import {
   presentIntent,
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
-import { chemAtHand, chemWorker, useChem } from "../../../lib/roles/worker";
 import { useCheckingFiles, useDownloads, useFetched } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { fragmentOf, fragmentsHolding } from "./chem/pieces";
+import { CleanUpRefused, DRAWN_FLAT, failureSaid, NotAllAsAsked, type CleanUpAsked } from "./chem/cleanUpSaid";
+import { partSelected } from "./chem/partSelected";
 import { shapeOfAtom } from "./chem/shapeOfAtom";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedAtMenu, askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
@@ -220,7 +222,7 @@ import { startTurnOnce } from "./utils/turnOnce";
 import { useOfficeLink } from "./hooks/useOfficeLink";
 import { useDropZone } from "../../../lib/drop";
 import type { DocumentStore } from "../../../lib/doc";
-import type { WorkspaceDocument } from "./document";
+import { type WorkspaceDocument, HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD } from "./document";
 import { EYE_HEIGHT, eyeOf } from "./utils/page";
 import Molecules3D from "./components/Molecules3D";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
@@ -263,11 +265,10 @@ import Ask3D from "./Ask3D";
 import Cycles2D from "./components/Cycles2D";
 import { arrowsNear, cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
 import { branchBeyond, branchPath, MARGIN as CYCLE_MARGIN } from "../../../lib/chem/cycle";
-import { inRow, numbersOf } from "./components/structureDrag";
+import { inRow, numbersOf, setStructureSay } from "./components/structureDrag";
 import { pickedStructure } from "./utils/pdfStructures";
 import StructureFlight from "./components/StructureFlight";
 import CompoundCard from "./components/CompoundCard";
-import { setStructureSay } from "./components/structureDrag";
 import CoordinatesCard from "./CoordinatesCard";
 import SmilesListCard from "./SmilesListCard";
 import type { SmilesList } from "./utils/smilesList";
@@ -279,7 +280,10 @@ import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
 import { placedBeside } from "./utils/figurePlaces";
 import { sayOfWorkspace } from "../../notices";
-import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaSaid, formulaOf, growOn, onlyAdded, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
+import type { Growth, Turned } from "./chem/make3d";
+import { linkOf } from "./utils/drawnLink";
+import { formulaSaid, onlyAdded } from "./chem/formulaSaid";
+import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, likeOf, openIn, type Block, type Box, type Open } from "./chem/blocks3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
 import { asked3d, stereoAsked } from "./chem/asked3d";
@@ -292,16 +296,14 @@ import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
 import { partTyped } from "./utils/entryTyped";
 import { openedOver, wordsTyped } from "./utils/wordsTyped";
-import { groupTyped, namedArriving, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
+import { groupTyped, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
 import { onRingsOffered, projectionOffered } from "./projections/ringMenu";
 import { chairsOn, flatSplit, flipsOn, ringsAmongAtoms } from "./projections/onRings";
-import { drawnFlatOn } from "./projections/flatBeside";
 import { flatsGivenBack } from "./projections/flatAgain";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
-import type { SelectableKind } from "./store/slices/selectionSlice";
 import { onBond, twoPhased, type OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbitals";
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unitScope, unselectedScope } from "./utils/menuScope";
@@ -319,20 +321,19 @@ import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
 import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, metalAloneSaid, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
-import { structuresOf } from "./workflow/entries";
+import { structuresOf, heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
 import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
 import { stepMapAt, stepOfMap } from "./chem/cycleMaps";
 import { partsOffered } from "./utils/joinedParts";
 import { useAtomMaps } from "./chem/useAtomMaps";
 import { turnOnto } from "./utils/align3d";
-import type { ArrowFormPatch, Caption, Drawn, EditorState, Grown3D, Model, Molecule3D, Paper, PictureFrom, WordsFrom } from "./store/types";
+import type { ArrowFormPatch, Caption, Drawn, EditorState, Grown3D, Model, Molecule3D, Paper, PictureFrom, WordsFrom, CaptionOf } from "./store/types";
 import { resultKey, resultsOn } from "../../../lib/calc/results";
 import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
 import { tableOfText } from "../../../lib/table";
 import { TABLE_SET } from "./workflow/model";
 import { questionNow, undoAsked } from "./workflow/deleteAsked";
-import { heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
 import { setStructures } from "./workflow/setsLaid";
 import { openSettingsAt } from "../SettingsPanel/section";
 import DrawnAlone from "./components/DrawnAlone";
@@ -362,7 +363,6 @@ import { shapeFrom } from "./components/shapeFrom";
 import { bracketsFrom } from "./components/bracketsFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
-import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD } from "./document";
 import { atomLabelOffered } from "./chem/wordsAsLabel";
 import { drawWordsOffered } from "./utils/drawWords";
 import { putAndShown } from "./utils/arrivalView";
@@ -390,7 +390,6 @@ import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCa
 import { compoundsAsked, cycleCompounds, numberedFrom, schemeArrows, notNumberedSaid as notNumberedInScheme, type Numbered } from "./utils/compoundNumbers";
 import { stepPlace } from "./utils/stepGoing";
 import { addStep } from "./utils/stepPutIn";
-import type { CaptionOf } from "./store/types";
 import { SHOWN_MARGIN, shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
 import { PageSeenContext, usePageShown } from "./components/pageSeen";
@@ -901,6 +900,7 @@ function WorkspaceContent({
         // (the plugins' workers, and the options the conformers plugin takes, as chosen in Settings, Chemistry, on its 3D card - as a
         //  conversation's 3D structure asks them: chem/asked3d)
         const { chem, stereo, options, draws } = await asked3d(stop.signal);
+        const making = part("cleaning") ?? (await cleaningThere());
         type Rising = Parameters<ReturnType<typeof store.getState>["riseMolecules3d"]>[0][number];
         // (each made, where it rises from - put where it comes to rest once all are made)
         const rising: (Omit<Rising, "m"> & { m: Omit<Rising["m"], "at"> })[] = [];
@@ -913,16 +913,16 @@ function WorkspaceContent({
           const window3d = useAppSettings.getState().chemistry.window3d ?? WINDOW_3D;
           // (as many as the molecule needs, in rounds, where its plugin's search takes draws: given a window first - make3d pageRounds)
           const chosen = useAppSettings.getState().chemistry;
-          const rounds = pageRounds(block, chosen, draws);
+          const rounds = making.pageRounds(block, chosen, draws);
           if (rounds && "needs" in rounds) throw new Error(rounds.needs);
           // (in rounds: shown once each has had its first, the rest going on after - docs/WORKSPACE.md, *As its search goes on*)
-          const growth = rounds ? await conformersGrowing(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds, () => stopped || gone()) : null;
+          const growth = rounds ? await making.conformersGrowing(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds, () => stopped || gone()) : null;
           if (growth) growths.push({ growth, block, several: growth.first.length > 1, from: rising.length, window3d });
-          const isomersMade = (growth ? growth.first : await conformersOnPage(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds)).map((c) => withinWindow(c, window3d));
+          const isomersMade = (growth ? growth.first : await making.conformersOnPage(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds)).map((c) => making.withinWindow(c, window3d));
           // (several stereoisomers: their R and S shown, to tell them apart)
-          const ms = isomersMade.map((c) => moleculeOf(c, block, isomersMade.length > 1));
+          const ms = isomersMade.map((c) => making.moleculeOf(c, block, isomersMade.length > 1));
           const model = store.getState().model;
-          const turned = ms.map((m) => turnedOver(m, model, look3d));
+          const turned = ms.map((m) => making.turnedOver(m, model, look3d));
           // (each with its chip under it and its notes' mark to its right: seen whole only with them - utils/fitExtent `madeRoom`)
           const notes = Math.max(0, ...ms.map((m) => {
             const placed = { ...m, id: 0, at: { x: 0, y: 0 } };
@@ -937,7 +937,7 @@ function WorkspaceContent({
         // the page - or, made again, where the one made before stood
         // (chem/besideDrawings, docs/WORKSPACE.md *Beside its drawing*)
         const rows = replacing
-          ? { at: fromDrawings.map((d) => rowFrom(d.turned, replacing.at)), inView: true, box: null }
+          ? { at: fromDrawings.map((d) => making.rowFrom(d.turned, replacing.at)), inView: true, box: null }
           : placeBeside(
               fromDrawings.map((d) => ({ drawing: boxOf(d.block.drawn ?? d.block.part), items: d.turned })),
               viewBox(),
@@ -996,8 +996,8 @@ function WorkspaceContent({
           stopped = true;
         };
         on3d = growths.flatMap(idsOf);
-        await growOn(
-          growths.map((g) => ({ growth: g.growth, ids: idsOf(g), shownAs: (c: Conformers) => grownOf(moleculeOf(withinWindow(c, g.window3d), g.block, g.several)) })),
+        await making.growOn(
+          growths.map((g) => ({ growth: g.growth, ids: idsOf(g), shownAs: (c: Conformers) => grownOf(making.moleculeOf(making.withinWindow(c, g.window3d), g.block, g.several)) })),
           {
             grow: (id, grown) => store.getState().grow3d(id, grown),
             settle: (id) => {
@@ -1115,8 +1115,9 @@ function WorkspaceContent({
       try {
         // (laid out in the drawing's style, as Clean-up lays it out)
         const style = styleOf(st.docStyle);
-        const { model: formula, link, ...told } = await formulaOf(async () => ((await chemAtHand("drawing")) ? chemWorker("drawing") : null), mol, st.frames3d[id] ?? 0, style);
-        const placed = centredAt(formula, formulaPlace(mol, formula, style3dOf(store.getState())));
+        const making = part("cleaning") ?? (await cleaningThere());
+        const { model: formula, link, ...told } = await making.formulaOf(async () => ((await chemAtHand("drawing")) ? chemWorker("drawing") : null), mol, st.frames3d[id] ?? 0, style);
+        const placed = centredAt(formula, making.formulaPlace(mol, formula, style3dOf(store.getState())));
         store.getState().drawFormula3d(id, placed, link);
         // (the atoms whose bonds' orders its places do not tell for certain: selected on the drawing, and said)
         const drawnFrom = store.getState().molecules3d.find((x) => x.id === id)?.drawnFrom;
@@ -1194,6 +1195,8 @@ function WorkspaceContent({
   // (its menu offers Read as structure)
   const edited = usePageUse() === "edited";
   useAhead("pictureReading", menu?.kind === "picture" && edited);
+  // (the menus of what is drawn, of a molecule in 3D and of the page offer Clean up and what makes the one of the other)
+  useAhead("cleaning", !!menu && (menu.kind == null || menu.kind === "molecule3d") && edited);
   // (an arrow's menu, and the page's own, offer the styles' panel)
   useAhead("looks", (menu?.kind === "arrow" || (!!menu && menu.kind == null && menu.selection !== "here")) && edited);
   // (the page's own offers New text; a slide's its steps, and a set's its table, in the column)
@@ -1602,6 +1605,8 @@ function WorkspaceContent({
   }, [writingBegun]);
   // and what a double-click on empty space can put down there (QuickAdd)
   const quickAdd = useEditor((s) => s.quickAdd);
+  // (what is typed there is laid out)
+  useAhead("cleaning", !!quickAdd && edited);
   // the pen's card, while writing with a mouse or a trackpad (docs/PRESENTING.md, *Handwriting*)
   const inkMode = useEditor((s) => s.inkMode);
   const endInk = useCallback(() => store.getState().setInkMode(null), [store]);

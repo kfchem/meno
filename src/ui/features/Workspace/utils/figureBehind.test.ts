@@ -8,7 +8,7 @@ import { shapesOf, type FigureDrawn, type FigurePath, type PathStep, type Point 
 import { BOLD_BAR } from "../../../../lib/figure/structure";
 import { figureOfSvg } from "../../../../testing/drawnFigure";
 import { measured } from "../../../../testing/timeouts";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { identityOfDrawn } from "../chem/identityOf";
 import { emptyWorkspaceDocument } from "../document";
 import { drawingSvg } from "../fileActions";

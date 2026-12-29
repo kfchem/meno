@@ -12,7 +12,7 @@ import { enterDoes, fieldReadings, fieldRows } from "../quickAddSmiles";
 import { grow, grownBy, NO_ATOM, NO_BOND, NO_PLACE, ONLY_RINGS_FUSE, putGrown, RING_STEP, SPIRO_ON_AN_ATOM, type GrowOn } from "./grow";
 import { ringAtPoint } from "./ringBySize";
 import { identityOfDrawn } from "../chem/identityOf";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { drawnFromSmiles } from "./smilesDrawn";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 

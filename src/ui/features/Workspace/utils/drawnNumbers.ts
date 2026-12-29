@@ -15,7 +15,7 @@
 import { locants } from "../../../../lib/chem/perception/locants";
 import { heavyOrbits, mapStanding, NUMBERING_ATOMS_BUDGET } from "../chem/atomMap";
 import { atomOrder } from "../chem/atomOrder";
-import { structuresIn } from "../chem/cleanUp";
+import { structuresIn } from "../chem/structuresIn";
 import { identityInputOf } from "../chem/identityOf";
 import type { Arrow, Atom, Model, Molecule3D } from "../store/types";
 import type { StructureMap } from "../chem/structureMaps";

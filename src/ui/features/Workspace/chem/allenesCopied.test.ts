@@ -10,7 +10,8 @@ import { createWorkspaceDocument } from "../document";
 import type { Molecule3D, Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
 import { drawnWritten } from "./drawnSmiles";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
 import { formulaOf } from "./make3d";
 

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { DOT_LARGE, EVEN_RING, MARK_IN_RING, MINUS_BY, ROUND_UNREAD, SIGN_BETWEEN, SIGN_BY, TWO_IN_RING, UNEVEN_LINE } from "../../../../lib/figure/read";
 import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "../../../../lib/figure/drawn";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { CHART_OUT, figureFrom } from "./figures";
 
 type P = [number, number];

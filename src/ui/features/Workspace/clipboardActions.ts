@@ -17,7 +17,7 @@ import { STEREO_NOT_WRITTEN } from "./workflow/stereoColumn";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
 import { sayOfWorkspace } from "../../notices";
 import { SEVERAL_SMILES, structureOnClipboard } from "./chem/fromClipboard";
-import { smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles";
+import { smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/openSaid";
 import type { useLayingOut } from "./layingOut";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import { leftOutSaid } from "./utils/readNotes";

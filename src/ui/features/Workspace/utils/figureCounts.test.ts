@@ -9,7 +9,7 @@ import type { FigureDrawn, FigurePath } from "../../../../lib/figure/drawn";
 import { BESIDE_READ, BESIDE_UNREAD, DASHED_BOND, DASHED_ROW, ENDS_AT_BOND, HASH_OF_ONE, INK_UNREAD, LETTERS_UNREAD } from "../../../../lib/figure/read";
 import { figureOfSvg, letterAt } from "../../../../testing/drawnFigure";
 import { measured } from "../../../../testing/timeouts";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { identityOfDrawn } from "../chem/identityOf";
 import { emptyWorkspaceDocument } from "../document";
 import { drawingSvg } from "../fileActions";
