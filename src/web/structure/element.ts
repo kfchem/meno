@@ -146,6 +146,7 @@ export async function shownFrom(text: string, options: Parameters<typeof import(
 
 /** The element whose page is drawn now: the app's pages share one renderer, which is with one of them at a time; the others show their pictures. */
 let drawing: { rest(): void } | null = null;
+const goesTo = (one: { rest(): void }) => void (drawing = one);
 
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
@@ -290,7 +291,7 @@ function made(): CustomElementConstructor {
       await (this.#coming ??= this.#opened().finally(() => (this.#coming = null)));
       if (!this.#editor || !this.isConnected || this.edit !== "on" || drawing === this) return;
       drawing?.rest();
-      drawing = this;
+      goesTo(this);
       this.#editor.draw(true);
       const had = document.activeElement === this;
       // (the keys are the page's inside the element from here, and Tab goes on from it to what is after)

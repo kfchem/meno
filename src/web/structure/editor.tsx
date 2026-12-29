@@ -82,7 +82,7 @@ export async function editorIn(place: HTMLElement, drawn: Drawn | null, preset: 
   const store = storeOf(doc);
   // (put down as a paste is, and that is where its history begins)
   const unconnect = connectStoreToDocument(store, doc);
-  if (drawn) store.getState().pasteModel(drawn);
+  if (drawn) store.getState().pasteModel(drawn, "add structure");
   store.getState().clearSel();
   doc.reset(doc.getState());
   unconnect();
