@@ -4,6 +4,8 @@
  * the answer comes a tick later. What is not plain data - a map, a date, an
  * object of a class, a function that is no listener - or an answer given at
  * once throws, with where it was. Each part's tests run once through it.
+ * What is no call but plain data, known at once (lib/platform/types
+ * `Plugins.computer`), crosses the same.
  */
 import type { Platform } from "../lib/platform";
 
@@ -34,6 +36,7 @@ export function plainOnly(p: Platform): Platform {
     return Object.fromEntries(
       Object.entries(of as Record<string, (...args: unknown[]) => unknown>).map(([method, run]) => {
         const where = `${name}.${method}`;
+        if (typeof run !== "function") return [method, crossed(run, where)];
         return [
           method,
           (...args: unknown[]) => {

@@ -1,0 +1,23 @@
+computer_resources {}
+jobs_limits {"cores":6,"memory":12288,"awake":true}
+jobs_folder {}
+program_stamp {"path":"/opt/p"}
+job_start {"payload":{"plugin":"p","program":"a"}}
+job_start {"payload":{"plugin":"p","program":"b","args":["-x","1"],"files":[{"name":"in.txt","text":"H 0 0 0\n"}],"stdin":"in.txt","cores":2,"memory":512,"path":"/opt/p","then":[{"program":"after","args":["out.txt"]}],"key":"k","label":"water Optimise","reads":["out.txt"],"needs":["q"],"presets":["r"]}}
+job_state {"id":"job-b"}
+job_log {"id":"job-b","from":0}
+job_log {"id":"job-b","from":4}
+job_log {"id":"job-b","from":8}
+job_files {"id":"job-b"}
+job_read {"id":"job-b","name":"work/out.txt"}
+job_digest {"id":"job-b"}
+job_folder {"id":"job-b"}
+jobs_list {}
+jobs_stop {"ids":["job-a","job-gone","job-b"]}
+jobs_stop {"ids":["job-a"]}
+job_state {"id":"job-a"}
+job_stop_alone {"id":"job-c"}
+job_trim {"id":"job-b"}
+jobs_finished_bytes {}
+job_remove {"id":"job-b"}
+jobs_clear_finished {}

@@ -1,0 +1,35 @@
+# what a job's folder gives, and where files asked for are
+job_kept {"id":"job-a","also":[]}
+job_kept {"id":"job-a","also":["work/more.txt"]}
+# [{"files":[{"name":"log.txt","size":4,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","deflated":6,"role":"log"}],"unread":[]},{"files":[{"name":"log.txt","size":4,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","deflated":6,"role":"log"}],"unread":[]}]
+job_files_where {"target":"/work/page.meno","asked":[{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","job":"job-a","name":"log.txt","size":4,"from":["/work/page.meno"]},{"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","job":"job-a","name":"work/out.txt","size":14,"from":["/work/page.meno"]}],"whole":true}
+# [{"from":"/work/page.meno","via":"/work/page (old).meno"},null]
+kept_files_where {"target":"/work/new.meno","saved":"/work/page.meno","places":["/work/page.meno"],"asked":[{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":4,"at":"/data/x.out"},{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","pdf":true}],"lost":["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],"whole":false}
+# {"found":[null,null],"holds":false}
+kept_files_where {"target":"/work/new.meno","saved":null,"places":[],"asked":[{"sha256":"","of":"job-a"}],"lost":[],"whole":true}
+# {"found":[null],"holds":false}
+# one set down for a save, and taken away again
+job_file_staged {"bytes":14,"text":"what it wrote\n"} {"headers":{"save":"save-1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+job_files_unstaged {"save":"save-1"}
+# a copy of the file opened
+file_now {"path":"/work/page.meno"}
+opened_kept {"path":"/work/page.meno","size":10,"mtime":1,"files":[{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":4}]}
+opened_kept {"path":"/work/page.meno","size":10,"mtime":null,"files":[]}
+# [{"size":10,"mtime":1},"/held/copy.meno","/held/copy.meno"]
+# written back out: from a file, a name that is not plain among them, from a copy beside it, from its bytes, and as it is there
+job_write_back {"bytes":0,"text":""} {"headers":{"job":"job-a","name":"work/out.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","from":"%2Fwork%2Fp%C3%A4ge%201.meno"}}
+# {"work":"/jobs/job-a/work","differs":false}
+job_write_back {"bytes":0,"text":""} {"headers":{"job":"job-a","name":"work/out.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","from":"%2Fwork%2Fpage.meno","via":"%2Fwork%2Fpage%20(old).meno"}}
+# {"work":"/jobs/job-a/work","differs":false}
+job_write_back {"bytes":14,"text":"what it wrote\n"} {"headers":{"job":"job-a","name":"work/out.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+# {"work":"/jobs/job-a/work","differs":false}
+job_write_back {"bytes":0,"text":""} {"headers":{"job":"job-a","name":"work/out.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+# {"work":"/jobs/job-a/work","differs":false}
+# a job's log read from the workspace's file
+job_files_where {"target":"/work/page.meno","asked":[{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","job":"job-a","name":"log.txt","size":4,"from":["/work/page.meno"]}],"whole":true}
+job_write_back {"bytes":0,"text":""} {"headers":{"job":"job-a","name":"log.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","from":"%2Fwork%2Fpage.meno","via":"%2Fwork%2Fpage%20(old).meno"}}
+plugin:fs|read_text_file {"path":"/jobs/job-a/log.txt"}
+# "what it said\n"
+# the folders of what was saved cleared
+job_clear_saved {"path":"/work/page.meno","jobs":[{"job":"job-a","files":[{"name":"log.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":4}]}]}
+# {"gone":["job-a"],"left":[],"at":{"size":10,"mtime":1}}

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "zustand";
 import { useAppSettings } from "../settings/appSettings";
 import { locate, lookAgainOnceDone, lookFor, lookForAll, tooOld, useInstalled, whereIs } from "./installed";
+import { pluginsBy } from "../../test/appsPlugins";
 
 vi.mock("./here", () => ({ systemHere: () => "macos" }));
 
@@ -18,7 +19,7 @@ function backend(onPath: Record<string, string> = {}) {
     if (located && located.endsWith(`/${name}`)) return { path: located };
     return onPath[name] ? { path: onPath[name] } : null;
   });
-  return { ask: ask as never, asked };
+  return { ask: pluginsBy(ask), asked };
 }
 
 beforeEach(() => {
@@ -63,7 +64,7 @@ describe("a program installed separately", () => {
   it("keeps where it was located, whatever a look begun before answers after", async () => {
     // (the window coming back as the file dialog closes: a look begun with nothing located yet, answering late)
     let late: (v: unknown) => void = () => {};
-    const slow = ((_cmd: string, a?: Record<string, unknown>) => (a?.located ? Promise.resolve({ path: a.located }) : new Promise((go) => (late = go)))) as never;
+    const slow = pluginsBy((_cmd, a) => (a?.located ? Promise.resolve({ path: a.located }) : new Promise((go) => (late = go))));
     const looking = lookFor("quanta", "quanta", slow);
     expect(await locate("quanta", QUANTA, async () => "/Applications/quanta_6/quanta", slow)).toBe("/Applications/quanta_6/quanta");
     late(null);
@@ -74,21 +75,21 @@ describe("a program installed separately", () => {
   it("is located on macOS by picking the app that holds it: the program inside it kept", async () => {
     const inside = "/Applications/Lumen.app/Contents/MacOS/Lumen";
     const asked: unknown[] = [];
-    const ask = (async (_cmd: string, a?: Record<string, unknown>) => (asked.push(a), a?.located === "/Applications/Lumen.app" ? { path: inside, version: "5.2.2" } : null)) as never;
+    const ask = pluginsBy(async (_cmd, a) => (asked.push(a), a?.located === "/Applications/Lumen.app" ? { path: inside, version: "5.2.2" } : null));
     expect(await locate("lumen", LUMEN, async () => "/Applications/Lumen.app", ask)).toBe(inside);
     expect(useAppSettings.getState().plugins.programs["lumen:lumen"]).toBe(inside);
     // (what was picked alone is asked for - never another copy found elsewhere - and its version kept)
     expect(asked).toEqual([{ plugin: "lumen", name: "lumen", located: "/Applications/Lumen.app", exact: true }]);
     expect(useInstalled.getState().chosen["lumen:lumen"]).toEqual({ path: inside, version: "5.2.2" });
     // (an app that holds something else is not it)
-    const elsewhere = (async () => ({ path: "/Applications/Other.app/x/Lumen" })) as never;
+    const elsewhere = pluginsBy(async () => ({ path: "/Applications/Other.app/x/Lumen" }));
     await expect(locate("lumen", LUMEN, async () => "/Applications/Lumen.app", elsewhere)).rejects.toThrow(/not Lumen/);
   });
 
   it("where its plugin says how to ask, is of a version Meno takes: an older one said, and not run", async () => {
     const why = "Meno needs Lumen 5.0 or later; this one is 4.1.1";
     const old = "/Applications/Lumen 4.1.app/Contents/MacOS/Lumen";
-    const ask = (async () => ({ path: old, version: "4.1.1", why })) as never;
+    const ask = pluginsBy(async () => ({ path: old, version: "4.1.1", why }));
     // looked for: none to run, and why
     expect(await lookFor("lumen", "lumen", ask)).toBeNull();
     expect(whereIs("lumen", "lumen")).toBeNull();
@@ -97,7 +98,7 @@ describe("a program installed separately", () => {
     await expect(locate("lumen", LUMEN, async () => "/Applications/Lumen 4.1.app", ask)).rejects.toThrow(`${why}.`);
     expect(useAppSettings.getState().plugins.programs["lumen:lumen"]).toBeUndefined();
     // a newer one found later: run, and nothing said against it
-    const now = (async () => ({ path: "/Applications/Lumen.app/Contents/MacOS/Lumen", version: "5.2.2" })) as never;
+    const now = pluginsBy(async () => ({ path: "/Applications/Lumen.app/Contents/MacOS/Lumen", version: "5.2.2" }));
     expect(await lookFor("lumen", "lumen", now)).toBe("/Applications/Lumen.app/Contents/MacOS/Lumen");
     expect(tooOld("lumen", "lumen")).toBeUndefined();
   });

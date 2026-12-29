@@ -44,8 +44,8 @@ import { handsSettled } from "./handsSettled";
 import { calcShowing, heldOutput, outputBytes, sha256Of } from "../../../../lib/calc/asks";
 import { writeMenoFile } from "../../../../lib/doc/menoFileWriter";
 import { ENTRY_BYTES, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type KeptName } from "../../../../lib/doc/menoFile";
-import { isTauri } from "@tauri-apps/api/core";
 import { keptFilesWhere, type AskedKeptFile } from "../../../../lib/jobs";
+import { platform } from "../../../../lib/platform";
 import type { Appended } from "../../../../lib/io/writeDocument";
 import { markNotHad } from "../../../../lib/doc/notHad";
 import { sha256Hex } from "../../../../lib/binary/sha256";
@@ -384,7 +384,7 @@ const NOWHERE: typeof keptFilesWhere = async (_t, _s, _p, asked) => ({ found: as
  * (`inRoom`), given back as `jobs`.
  */
 export async function workspaceFile(state: Saved & { savedPath?: string | null }, jobs?: JobsKept, ways: KeptWays = {}): Promise<SavedFile> {
-  const { whole = false, over, where = isTauri() ? keptFilesWhere : NOWHERE, most = MOST_COUNTED } = ways;
+  const { whole = false, over, where = platform().jobs ? keptFilesWhere : NOWHERE, most = MOST_COUNTED } = ways;
   const savedPath = state.savedPath ?? null;
   const target = ways.target ?? savedPath;
   // (a large result set's molecules too: they are on no page - WorkflowSet.collection - and those an earlier run a step keeps gave, which *Show* puts back there)

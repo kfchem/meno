@@ -131,6 +131,38 @@ which conversation, what it may do there and what the person is told are
 `conversation/outside.ts`'s and the back end's (CONVERSATIONS.md, *The outside
 entrance, as built*).
 
+The network (`network`, asked by `lib/net`): the app's record of it, read as
+Meno starts and kept up with, offline mode, a purpose's leave given and
+withdrawn, and the components fetched from the wwPDB's dictionary. The app's
+alone, and null in a page: nothing is asked there, and a component is not looked
+up, which is said. Whether a purpose may use the network is asked of the chemist
+on the page, before anything is asked of the app (`lib/net/network.ts`
+`askToConnect`), and the app lets nothing through that was not allowed.
+
+Jobs (`jobs`, asked by `lib/runners` and `lib/jobs`): a program run for a
+workflow's step, begun, looked at, stopped and taken away, each known by its id;
+what the computer has and what jobs may use of it; the folder they are made in;
+and their files as a workspace's file keeps them, listed, found, set down for a
+save and written back out. The app's alone, and null in a page, which runs no
+program: nothing is asked there, and a saved workspace's own files are sent from
+the page. What a job is, when one is the same and what a save keeps of it are
+`lib/jobs`, `lib/jobKeys` and `workflow/keptJobs`'s. A calculation's output no
+longer held is read again where it was, or asked of the chemist, through `files`
+(`lib/io/chosen.ts` `bytesAt`, `askWhich`).
+
+Plugins (`plugins`, asked through `lib/plugins/ofPlugins.ts`): the list of those
+online, one's files got and taken away, those in place; their environments made,
+stopped and taken away, with the records of them in Meno's own folder; their
+workers started, handed a line, heard and stopped, and the computer kept awake
+for them; where a program installed separately is; and a model plugin's key, kept
+or forgotten and never given back. The app's alone, and null in a page, which
+runs no plugin: what is asked there all the same fails, saying so. What a plugin
+may do, what is asked of the chemist first and when a worker runs are
+`lib/pyEnv`'s and `lib/plugins`'s. Which system and processor this computer has
+(`plugins.computer`) is the one thing known without a call: a list of plugins is
+drawn by it at once, and it never changes while Meno runs; everything else is
+answered by a promise, and `platform.test.ts` holds it to that.
+
 The clipboard (`clipboard`) and what is dragged in from other programs
 (`drops`), both asked for by `lib/clipboard` and `lib/drop` in Meno's own
 terms, `ClipItem` and `Flavor`: in the app the system's clipboard and the
@@ -369,6 +401,7 @@ src/
   test/plainOnly.ts       a platform held to plain data, for its parts' tests
   test/appsPdf.ts         the app's reader of PDFs as the platform, for tests that stand in for its commands
   test/appsFiles.ts       the app's files likewise
+  test/appsPlugins.ts     the app's plugins likewise
   test/shellTrace/        what reaches the desktop shell in a fixed set of runs, held to the byte
   lib/page/               host.ts: where a page hears its keys, the wheel and the focus (*Where a page hears
                           its keys*); typesInto.ts: whether a key is typed into something
@@ -1758,6 +1791,18 @@ the kinds the plugins here or on offer online (their catalogue entries'
   added), and
   the readers chosen to read it as well (`alsoReadersFor`), kept as
   `files` in the settings.
+- The document, and what it calls, load no reader, no plugin's code and no
+  job's: they ask `lib/calc/reading.ts`, which names what reads a file or a
+  SMILES for them, and which the app fills in as it starts
+  (`lib/platform/startReaders.ts`, `lib/calc/readingHere.ts`). In a browser
+  page, a script or a worker nothing is filled in: Meno still reads what it
+  reads by itself - a structure's own file, a cube, a WFX file - its reading
+  loaded as the first one comes (`lib/calc/menoAlone.ts`), and a file only a
+  plugin reads is one nothing reads, said in the words for one. What is only asked of the plugins - which are
+  added, listed online, where their programs are - stands apart from the code
+  that finds it out (`lib/plugins/added.ts`, `listed.ts`, `whereInstalled.ts`).
+  `lib/calc/reading.test.ts` reads the imports, and holds this; and that nothing
+  the document loads reaches the desktop shell.
 - `lib/calc/workers.ts` starts a reader's worker the first time it is asked
   to read, as `lib/roles/worker.ts` does, and asks it through
   `lib/calc/client.ts`: `{"op": "read", "kind", "name", "text"}` - Meno has
@@ -2357,21 +2402,21 @@ closing quits Meno once they have been asked to stop.
 | Command | Called from | Purpose |
 | --- | --- | --- |
 | `log_page` | `lib/log.ts` | A line of the page's errors or warnings into Meno's log (`logfile.rs`), cut at 4000 bytes. |
-| `py_env_python_path_uv` | `lib/pyEnv.ts` | Resolve the venv's Python path under app data. |
-| `py_env_setup_uv` | `lib/pyEnv.ts` | Create the venv and install the lock file with `uv`. |
-| `py_env_setup_uv_here` | `lib/pyEnv.ts` | Create the venv of a plugin whose lock names no package out of the `uv` and the Python already in the data folder, `uv` told to use no network; says whether it did, and touches nothing where either is missing. |
-| `py_env_setup_pixi` | `lib/pyEnv.ts` | Make a plugin's environment with pixi from its `pixi.toml` and `pixi.lock` - pixi itself first, where it is not here - and keep what activation sets (`pixienv.rs`). |
-| `py_env_setup_stop` | `lib/pyEnv.ts` | The set-up under way for a purpose ended: its download let go of, uv or pixi ended with what it started (`setupstop.rs`). |
-| `py_env_remove` | `lib/pyEnv.ts` | A plugin's environment and its record of being set up taken away as it is removed in Settings, *Plugins* - and, with the last pixi made, pixi's cache and home. |
-| `plugin_files` | `lib/pyEnv.ts` | A plugin's files besides its environment (its manifest's `downloads`): where they stand, and - asked to - fetched under its setting-up purpose, checked by their SHA-256, kept in `files` beside its environment (`plugfiles.rs`; `plugin-files:progress` as they come). |
-| `catalogue_get` | `lib/plugins/online.ts` | The catalogue of the plugins online: fetched and checked (`fetch`), or the one kept; the one kept, saying why, where a fetch fails (`catalogue.rs`). |
-| `plugin_stage`, `plugin_commit`, `plugin_discard` | `lib/plugins/online.ts` | A plugin's files from the catalogue: fetched, checked and unpacked into a stage; taken into use as its version, `current` naming it; or thrown away (`catalogue.rs`). |
+| `py_env_python_path_uv` | `lib/platform/app/plugins.ts` | Resolve the venv's Python path under app data. |
+| `py_env_setup_uv` | `lib/platform/app/plugins.ts` | Create the venv and install the lock file with `uv`. |
+| `py_env_setup_uv_here` | `lib/platform/app/plugins.ts` | Create the venv of a plugin whose lock names no package out of the `uv` and the Python already in the data folder, `uv` told to use no network; says whether it did, and touches nothing where either is missing. |
+| `py_env_setup_pixi` | `lib/platform/app/plugins.ts` | Make a plugin's environment with pixi from its `pixi.toml` and `pixi.lock` - pixi itself first, where it is not here - and keep what activation sets (`pixienv.rs`). |
+| `py_env_setup_stop` | `lib/platform/app/plugins.ts` | The set-up under way for a purpose ended: its download let go of, uv or pixi ended with what it started (`setupstop.rs`). |
+| `py_env_remove` | `lib/platform/app/plugins.ts` | A plugin's environment and its record of being set up taken away as it is removed in Settings, *Plugins* - and, with the last pixi made, pixi's cache and home. |
+| `plugin_files` | `lib/platform/app/plugins.ts` | A plugin's files besides its environment (its manifest's `downloads`): where they stand, and - asked to - fetched under its setting-up purpose, checked by their SHA-256, kept in `files` beside its environment (`plugfiles.rs`; `plugin-files:progress` as they come). |
+| `catalogue_get` | `lib/platform/app/plugins.ts` | The catalogue of the plugins online: fetched and checked (`fetch`), or the one kept; the one kept, saying why, where a fetch fails (`catalogue.rs`). |
+| `plugin_stage`, `plugin_commit`, `plugin_discard` | `lib/platform/app/plugins.ts` | A plugin's files from the catalogue: fetched, checked and unpacked into a stage; taken into use as its version, `current` naming it; or thrown away (`catalogue.rs`). |
 | `plugin_files_remove` | - | A plugin's files taken away: `current` first, then its folder (`catalogue.rs`). |
-| `ext_spawn_sidecar` | `lib/plugins/process.ts` | Spawn a process with piped stdio; returns an id. |
-| `ext_stdin` | `lib/plugins/process.ts` | Write to a sidecar's stdin: to a model plugin's worker, whole lines alone, each a JSON object and none a converse (`model.rs`). |
-| `ext_kill` | `lib/plugins/process.ts` | Kill a sidecar and emit `ext:exit`; `takenBack`: because the person took back what it was on. |
-| `ext_converse` | `lib/plugins/process.ts` | A converse request to a model plugin's worker, the person's key added from the keychain; the one way such a request reaches it (`model.rs`). |
-| `model_key_set`, `model_key_forget`, `model_key_held` | `lib/roles/modelKey.ts` | A model plugin's key kept in the system's keychain, forgotten, or whether one is kept - never read back (`model.rs`). |
+| `ext_spawn_sidecar` | `lib/platform/app/plugins.ts` | Spawn a process with piped stdio; returns an id. |
+| `ext_stdin` | `lib/platform/app/plugins.ts` | Write to a sidecar's stdin: to a model plugin's worker, whole lines alone, each a JSON object and none a converse (`model.rs`). |
+| `ext_kill` | `lib/platform/app/plugins.ts` | Kill a sidecar and emit `ext:exit`; `takenBack`: because the person took back what it was on. |
+| `ext_converse` | `lib/platform/app/plugins.ts` | A converse request to a model plugin's worker, the person's key added from the keychain; the one way such a request reaches it (`model.rs`). |
+| `model_key_set`, `model_key_forget`, `model_key_held` | `lib/platform/app/plugins.ts` | A model plugin's key kept in the system's keychain, forgotten, or whether one is kept - never read back (`model.rs`). |
 | `entrance_command` | `lib/platform/app/entrance.ts` | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and where Meno listens - the folder, or on Windows the pipe's name - given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
 | `entrance_code` | `lib/platform/app/entrance.ts` | A code for one conversation of the asking window's, its scope `frame` or `page`: its signs, shown as `K7Q2-M9XD`, and its end (ms); refused, said why, where no plugin in place fills the role, where the conversation holds a pair, or where another Meno is taking sessions. |
 | `entrance_cancel`, `entrance_end` | `lib/platform/app/entrance.ts` | A conversation's live code taken away; its pair ended by the person. |
@@ -2390,7 +2435,7 @@ closing quits Meno once they have been asked to stop.
 | `write_document` | `lib/platform/app/documents.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `leave_at_once` | `lib/doc/unsavedWork.ts` | `yes`: *Leave at once* pressed as Meno closes: the documents still being written are given up as it goes, not waited for; else that was called off (`underway.rs`; docs/FILE-IO.md, *Not closed on a file being written*). |
-| `opened_kept` | `lib/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
+| `opened_kept` | `lib/platform/app/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
 | `font_families` | `lib/platform/app/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
 | `font_file` | `lib/platform/app/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/platform/app/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). HTML, beside the text of a table: `public.html` on a Mac, "HTML Format" on Windows, its header of byte offsets written and read by `to_html_format` and `from_html_format`; a header that says what cannot be, more than 4,000,000 bytes, and a writing not known are as no HTML. |
@@ -2399,21 +2444,21 @@ closing quits Meno once they have been asked to stop.
 | `drop_catch`, `drop_release`, `drop_takes` | `lib/platform/app/drops.ts` | Windows: a drag from another program, not of files, over a part of the page that takes such drags, taken from the webview by a window of Meno's laid over it (`native-drag` tells the page where it is); that window taken away once the page can read the drag; whether the page takes it where it now is. `drop_catch` says whether this platform does so - a Mac's page reads drags as they are. |
 | `ole_started_for_office`, `ole_in_use` | `lib/platform/app/office.ts` | Windows: whether Windows started this Meno for Office, and whether Office still holds any of its structures (`ole.rs`); elsewhere, no. |
 | `ole_take_pending`, `ole_update`, `ole_close` | `lib/platform/app/office.ts` | Windows: the structures Office has asked to have opened since the page last looked; one drawn afresh, given back to its document; one done with, its tab closed. |
-| `net_state` | `lib/net/network.ts` | Offline or not, what is allowed, tasks under way, recent connections. |
-| `net_set_offline`, `net_grant`, `net_revoke` | `lib/net/network.ts` | Offline mode; a purpose's leave to use the network, given or withdrawn. |
-| `net_note_blocked` | `lib/net/network.ts` | Records a connection the window was kept from making. |
-| `ccd_components` | `lib/net/components.ts` | Chemical components by id: those kept, and - asked to - the rest fetched from the wwPDB under the purpose `ccd` and kept, else listed as missing (`ccd.rs`). |
+| `net_state` | `lib/platform/app/network.ts` | Offline or not, what is allowed, tasks under way, recent connections. |
+| `net_set_offline`, `net_grant`, `net_revoke` | `lib/platform/app/network.ts` | Offline mode; a purpose's leave to use the network, given or withdrawn. |
+| `net_note_blocked` | `lib/platform/app/network.ts` | Records a connection the window was kept from making. |
+| `ccd_components` | `lib/platform/app/network.ts` | Chemical components by id: those kept, and - asked to - the rest fetched from the wwPDB under the purpose `ccd` and kept, else listed as missing (`ccd.rs`). |
 | `present_window` | `lib/platform/app/window.ts` | The window made to cover its screen for a talk, or back; whether that changed it, how far down from the top a slide keeps clear of, and whether the presenter has a view on another screen (`present.rs`). |
 | `present_swap` | `lib/platform/app/window.ts` | The talk's window and the presenter's view each put on the other's screen, and so again the next time these screens are there (`present.rs`, `screens.rs`). |
 | `opened_files` | `lib/openedFiles.ts` | The workspace files opened from outside Meno that the page has not taken yet, taken (`opened.rs`; `opened-files` as one comes). |
 | `update_state`, `update_check`, `update_restart_check`, `update_restart` | `lib/update.ts` | Where keeping Meno up to date is; a look (and download) through the proxy; whether a restart into the update downloaded may be asked for (not while jobs wait or run that installing would stop); that restart, once the window is left for good - Meno quits, the update installed as it does, and is started again. |
 | `window_seen` | `lib/platform/app/window.ts` | Whether the main window can be seen now - not where its own state says it is minimised or hidden (`windowseen.rs`; `window:seen` as it changes): the page's running marks ask no frames while it cannot. |
-| `job_start` | `lib/jobs.ts` | A job's folder made, its input written, its runner started; returns its id. |
-| `program_where` | `lib/plugins/installed.ts` | Where a plugin's program installed separately is, as a job would take it - where the chemist located it (that alone, `exact`, for one just picked), where the system finds programs, or where it is usually installed - with its version and, where it is too old for Meno, why; none, where it is found nowhere. |
-| `job_state`, `jobs_list` | `lib/jobs.ts` | A job's record, or every job's - *gone* where its runner went without saying how it ended. |
-| `job_log`, `job_files`, `job_read`, `job_folder` | `lib/jobs.ts` | A job's log from a byte on; the files in its folder, one read; where they are. |
-| `jobs_stop`, `job_remove`, `jobs_clear_finished` | `lib/jobs.ts` | Jobs asked to stop, together; a finished job's folder taken away, or every finished one's. |
-| `job_trim`, `jobs_finished_bytes` | `lib/jobs.ts` | What a finished job made taken out of its folder, its log and input kept; the bytes every finished job's folder holds. |
+| `job_start` | `lib/platform/app/jobs.ts` | A job's folder made, its input written, its runner started; returns its id. |
+| `program_where` | `lib/platform/app/plugins.ts` | Where a plugin's program installed separately is, as a job would take it - where the chemist located it (that alone, `exact`, for one just picked), where the system finds programs, or where it is usually installed - with its version and, where it is too old for Meno, why; none, where it is found nowhere. |
+| `job_state`, `jobs_list` | `lib/platform/app/jobs.ts` | A job's record, or every job's - *gone* where its runner went without saying how it ended. |
+| `job_log`, `job_files`, `job_read`, `job_folder` | `lib/platform/app/jobs.ts` | A job's log from a byte on; the files in its folder, one read; where they are. |
+| `jobs_stop`, `job_remove`, `jobs_clear_finished` | `lib/platform/app/jobs.ts` | Jobs asked to stop, together; a finished job's folder taken away, or every finished one's. |
+| `job_trim`, `jobs_finished_bytes` | `lib/platform/app/jobs.ts` | What a finished job made taken out of its folder, its log and input kept; the bytes every finished job's folder holds. |
 
 Events: `uv:log`, `uv:err` (plain strings); `ext:stdout`, `ext:stderr`,
 `ext:exit` (JSON strings `{ id, line? }`). `ext:exit` is emitted exactly once

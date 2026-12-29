@@ -25,6 +25,7 @@ import { registerKinds } from "./lib/io/kinds";
 import { setInstalled } from "./lib/plugins/known";
 
 await (await import("./test/appsFiles")).appsFiles();
+(await import("./test/appsPlugins")).appsPlugins();
 
 // (the shell as its parts have it: the tabs' controller, the tabs and their documents, the question drawn; the window's own closing; and how it came out)
 const app = vi.hoisted(() => ({

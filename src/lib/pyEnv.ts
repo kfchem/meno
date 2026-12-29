@@ -1,21 +1,12 @@
-import {
-  exists,
-  readTextFile,
-  BaseDirectory,
-  mkdir,
-} from "@tauri-apps/plugin-fs";
-import { writeAppFile } from "./io/writeDocument";
 import { CarriesBackEnd } from "./plugins/failureSaid";
 import { filesSetUp, PIXI, pixiSetUp, UV, uvSetUp, type SetUpReach } from "./plugins/setUpSources";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
-import { arch, platform } from "@tauri-apps/plugin-os";
 import { pixiDownload, pixiPlatform } from "./pixiLock";
 import { watchComing } from "./net/coming";
 import { askToConnect, useNetwork, type ConsentRequest } from "./net/network";
 import { PLUGINS, type PythonPlugin } from "./calc/catalog";
-import { systemHere } from "./plugins/here";
+import { processorHere, systemHere } from "./plugins/here";
+import { ofPlugins } from "./plugins/ofPlugins";
 
 /** Why nothing was fetched - Meno works offline, or the person said no to the download - and what to do then. */
 const notFetched = (label: string) =>
@@ -47,7 +38,7 @@ const pluginOf = (profile: PyProfile): PythonPlugin | undefined => PLUGINS.find(
  * size, or their SHA-256 not the manifest's: changed, or damaged, since; and
  * those there that could not be read, each with why.
  */
-type FilesState = { folder: string; missing: string[]; bytes: number; changed?: string[]; unreadable?: string[] };
+export type FilesState = { folder: string; missing: string[]; bytes: number; changed?: string[]; unreadable?: string[] };
 
 /** The plugins whose kept files are being read through for their SHA-256, by id, with their names - said where setting them up is (`filesOf`). */
 export const useCheckingFiles = create<Record<string, string>>(() => ({}));
@@ -66,11 +57,11 @@ const CHECK_SAID_AFTER_MS = 300;
  * used, when they are read through (src-tauri/src/plugfiles.rs `there`).
  */
 async function filesOf(plugin: PythonPlugin, hosts?: readonly string[], through = true): Promise<FilesState> {
-  if (hosts) return invoke<FilesState>("plugin_files", { plugin: plugin.id, fetch: true, hosts });
-  if (!through) return invoke<FilesState>("plugin_files", { plugin: plugin.id, fetch: false, through: false });
+  if (hosts) return ofPlugins((p) => p.fetchFiles(plugin.id, hosts));
+  if (!through) return ofPlugins((p) => p.filesOf(plugin.id, false));
   const said = setTimeout(() => useCheckingFiles.setState({ [plugin.id]: plugin.name }), CHECK_SAID_AFTER_MS);
   try {
-    return await invoke<FilesState>("plugin_files", { plugin: plugin.id, fetch: false, hosts });
+    return await ofPlugins((p) => p.filesOf(plugin.id, true));
   } finally {
     clearTimeout(said);
     // (replaced, not merged: a merge would keep the plugin it leaves out)
@@ -93,7 +84,7 @@ const forget = (store: typeof useDownloads, id: string) => store.setState((s) =>
  * Blender's); the backend takes the same (src-tauri/src/plugfiles.rs
  * `needed`).
  */
-export function setUpFiles(plugin: Pick<PythonPlugin, "downloads"> | undefined, system = systemHere(), processor: string = arch()): PythonPlugin["downloads"] {
+export function setUpFiles(plugin: Pick<PythonPlugin, "downloads"> | undefined, system = systemHere(), processor = processorHere()): PythonPlugin["downloads"] {
   return (plugin?.downloads ?? []).filter((d) => (!d.system || d.system === system) && (!d.arch || d.arch === processor));
 }
 
@@ -109,7 +100,7 @@ export const sizeOf = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixe
 const licenceOf = (plugin: Pick<PythonPlugin, "name" | "licence">) => (plugin.licence ? ` ${plugin.name} is under the ${plugin.licence} licence.` : "");
 
 /** About how much its packages are to download on this computer, in bytes, where its manifest says (`packageBytes`). */
-export function packagesToFetch(plugin: Pick<PythonPlugin, "packageBytes">, system = systemHere(), processor: string = arch()): number | undefined {
+export function packagesToFetch(plugin: Pick<PythonPlugin, "packageBytes">, system = systemHere(), processor = processorHere()): number | undefined {
   return plugin.packageBytes?.find((d) => d.system === system && (!d.arch || d.arch === processor))?.bytes;
 }
 
@@ -136,9 +127,11 @@ function besides(plugin: PythonPlugin | undefined): { need: string } & SetUpReac
 
 /** A plugin's files fetched - the user having allowed it - from the hosts asking named, how far they have come kept as they come. */
 async function fetchFiles(plugin: PythonPlugin, hosts: readonly string[]): Promise<void> {
-  const stop = await listen<{ plugin: string; done: number; total: number }>("plugin-files:progress", (e) => {
-    if (e.payload.plugin === plugin.id && e.payload.total > 0) useDownloads.setState({ [plugin.id]: e.payload.done / e.payload.total });
-  });
+  const stop = await ofPlugins((p) =>
+    p.onFiles((come) => {
+      if (come.plugin === plugin.id && come.total > 0) useDownloads.setState({ [plugin.id]: come.done / come.total });
+    }),
+  );
   try {
     await filesOf(plugin, hosts);
   } finally {
@@ -172,16 +165,16 @@ async function sayingHowFar<T>(plugin: PythonPlugin, purpose: string, tool: read
   }
 }
 
-async function ensureDir(rel: string, baseDir: BaseDirectory) {
+/** The folder `rel` of Meno's local data folder, and each it is in, made where it is not there. */
+async function ensureDir(rel: string) {
   const parts = rel.split("/").filter(Boolean);
   let cur = "";
   for (const p of parts) {
     cur = cur ? `${cur}/${p}` : p;
-    const has = await exists(cur, { baseDir }).catch(() => false);
+    const has = await ofPlugins((o) => o.isThere(cur)).catch(() => false);
     if (!has) {
       try {
-        // (with the folder it is in, where that is not there yet: the local data folder, the first time)
-        await mkdir(cur, { baseDir, recursive: true });
+        await ofPlugins((o) => o.makeFolder(cur));
       } catch {
         /* Ignore EEXIST, etc. */
       }
@@ -191,10 +184,10 @@ async function ensureDir(rel: string, baseDir: BaseDirectory) {
 
 /** `data` as JSON at `rel` in Meno's local data folder, whole or not at all: a note cut short would have an environment set up again. */
 async function writeJsonSafe(rel: string, data: unknown) {
-  await writeAppFile(rel, JSON.stringify(data, null, 2), "local");
+  await ofPlugins((p) => p.keep(rel, JSON.stringify(data, null, 2)));
 }
 
-type PyEnvInfo = {
+export type PyEnvInfo = {
   os: "windows" | "macos" | "linux";
   /** What makes it: uv, or pixi - a reader's whose environment needs conda-forge. */
   host: "uv" | "pixi";
@@ -228,17 +221,16 @@ type Stamp = { lockSha?: string; py?: string; files?: string[] };
  * its place - nothing written in the maker's folder - so that an environment set up then is not set up again.
  */
 async function readStamp(info: PyEnvInfo, profile: PyProfile): Promise<Stamp> {
-  const local = { baseDir: BaseDirectory.AppLocalData };
   const read = async (rel: string): Promise<Stamp | null> => {
     try {
-      return JSON.parse(await readTextFile(rel, local));
+      return JSON.parse(await ofPlugins((p) => p.text(rel)));
     } catch {
       return null;
     }
   };
-  if (await exists(info.stampPath, local)) return (await read(info.stampPath)) ?? {};
+  if (await ofPlugins((p) => p.isThere(info.stampPath))) return (await read(info.stampPath)) ?? {};
   const old = oldStampPath(info.host, profile);
-  const kept = (await exists(old, local)) ? await read(old) : null;
+  const kept = (await ofPlugins((p) => p.isThere(old))) ? await read(old) : null;
   if (!kept) return {};
   // (where writing it fails, it is read there again the next time)
   await writeJsonSafe(info.stampPath, kept).catch(() => {});
@@ -260,7 +252,7 @@ async function baseInfo(
   lockPath: string,
   pyVer = "3.12"
 ): Promise<PyEnvInfo> {
-  const os = await platform();
+  const os = await ofPlugins(async (p) => p.computer?.system);
   const plugin = pluginOf(profile);
   const pixi = plugin?.env === "pixi";
   return {
@@ -307,35 +299,27 @@ type EnvOptions = {
 async function envState(profile: PyProfile, opts?: EnvOptions) {
   const plugin = pluginFor(profile);
   // (its lock in the folder of its version in use, in Meno's local data folder: lib/plugins/known)
-  const useDefault = await exists(plugin.lock, {
-    baseDir: BaseDirectory.AppLocalData,
-  });
+  const useDefault = await ofPlugins((p) => p.isThere(plugin.lock));
   // (a plugin's environment from its own lock, or none: never from another's)
   if (!useDefault && !opts?.lockPath) throw new Error(`${plugin.name}'s lock is not in its folder.`);
   const lockPath = opts?.lockPath ?? plugin.lock;
 
   const info = await baseInfo(profile, lockPath, opts?.pythonVersion ?? "3.12");
 
-  const lockText = await readTextFile(info.lockPath, {
-    baseDir: BaseDirectory.AppLocalData,
-  });
+  const lockText = await ofPlugins((p) => p.text(info.lockPath));
   const lockSha = await sha256(lockText);
 
   // (and the files besides that the user was told of, as it was set up: by their SHA-256)
   const stamp = await readStamp(info, profile);
 
-  const venvPy = await invoke<string>("py_env_python_path_uv", {
-    payload: info,
-  });
+  const venvPy = await ofPlugins((p) => p.pythonOf(info));
 
   // (made: its interpreter there - or, for pixi's, the activation kept once
   // it is made; the interpreter there is a link the webview's file scope
   // cannot follow, and in a folder whose name starts with a dot)
   const made = info.host === "pixi" ? `${info.venvHome}/activation.json` : `${info.venvHome}/${info.venvPythonRel}`;
   const needSetup =
-    !(await exists(made, {
-      baseDir: BaseDirectory.AppLocalData,
-    })) ||
+    !(await ofPlugins((p) => p.isThere(made))) ||
     stamp.lockSha !== lockSha ||
     stamp.py !== info.pythonVersion;
   // (a plugin's files besides, each there whole)
@@ -405,7 +389,7 @@ export async function stopSetUp(profile: PyProfile): Promise<void> {
   for (const g of mine) g.stopped = true;
   // (asked until it has ended: a step the backend was only just given may not be there yet to be stopped)
   while (mine.some((g) => underWay.has(g))) {
-    await invoke("py_env_setup_stop", { purpose: `python-env:${profile}` });
+    await ofPlugins((p) => p.stopSetUp(`python-env:${profile}`));
     await new Promise((r) => setTimeout(r, ASKED_AGAIN_MS));
   }
 }
@@ -455,12 +439,12 @@ async function madeReady(profile: PyProfile, opts: EnvOptions | undefined, goOn:
   const extra = besides(pluginOf(profile));
   // (who downloads what: the packages' maker, and Meno the plugin's files besides)
   const downloads = (maker: string) => `${maker}, fetched the first time it is needed, downloads ${extra.need ? "the packages, and Meno the rest" : "them"} - once`;
-  await ensureDir(info.stampPath.replace(/\/[^/]*$/, ""), BaseDirectory.AppLocalData);
+  await ensureDir(info.stampPath.replace(/\/[^/]*$/, ""));
 
   // (Python alone, and uv and that Python here from another plugin's: made of them, with nothing to ask)
   if (needSetup && opts?.fromHere && !gather && info.host === "uv" && !told.length) {
     await unmade();
-    if (await invoke<boolean>("py_env_setup_uv_here", { payload: info })) {
+    if (await ofPlugins((p) => p.setUpFromHere(info))) {
       goOn();
       await stampNow();
       return venvPy as string;
@@ -470,7 +454,7 @@ async function madeReady(profile: PyProfile, opts: EnvOptions | undefined, goOn:
   if (needSetup && info.host === "pixi") {
     // (a conda-forge environment: what pixi downloads on this computer, from its lock)
     const plugin = pluginOf(profile)!;
-    const download = pixiDownload(lockText, pixiPlatform(info.os, arch()));
+    const download = pixiDownload(lockText, pixiPlatform(info.os, processorHere()));
     const mb = Math.round(download.bytes / 1e6 / 10) * 10;
     // (where from, as said - and all the set-up may reach: net.rs)
     const setUp = pixiSetUp(download.pypi, setUpFiles(plugin));
@@ -492,7 +476,7 @@ async function madeReady(profile: PyProfile, opts: EnvOptions | undefined, goOn:
     if (gather) return venvPy as string;
     await unmade();
     goOn();
-    await sayingHowFar(plugin, info.purpose, PIXI.hosts, download.bytes, () => invoke("py_env_setup_pixi", { payload: { ...info, hosts: setUp.hosts } }));
+    await sayingHowFar(plugin, info.purpose, PIXI.hosts, download.bytes, () => ofPlugins((p) => p.setUp(info, setUp.hosts)));
     await stampNow();
   } else if (needSetup) {
     // The first time, the user says whether it may download at all.
@@ -527,7 +511,7 @@ async function madeReady(profile: PyProfile, opts: EnvOptions | undefined, goOn:
     if (gather) return venvPy as string;
     await unmade();
     goOn();
-    await sayingHowFar(plugin, info.purpose, UV.hosts, packagesToFetch(plugin, systemHere(), arch()), () => invoke("py_env_setup_uv", { payload: { ...info, hosts: setUp.hosts } }));
+    await sayingHowFar(plugin, info.purpose, UV.hosts, packagesToFetch(plugin, systemHere(), processorHere()), () => ofPlugins((p) => p.setUp(info, setUp.hosts)));
     await stampNow();
   }
   if (needFiles) {
@@ -567,5 +551,6 @@ export async function setUpQuestions(profile: PyProfile): Promise<ConsentRequest
  * Settings' *Plugins* removes.
  */
 export async function removePyEnv(profile: PyProfile): Promise<void> {
-  await invoke("py_env_remove", { payload: await baseInfo(profile, lockOf(profile)) });
+  const env = await baseInfo(profile, lockOf(profile));
+  await ofPlugins((p) => p.removeEnv(env));
 }

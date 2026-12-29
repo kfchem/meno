@@ -15,6 +15,8 @@ import "./window.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+// The app's readers of files, filled in before anything is read (lib/calc/reading)
+import "./lib/platform/startReaders";
 import { isTauri } from "@tauri-apps/api/core";
 import { refreshPlugins } from "./lib/plugins/known";
 import { beforeFirstDraw } from "./startUp";

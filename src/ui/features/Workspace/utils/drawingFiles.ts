@@ -8,7 +8,7 @@
  */
 import type { Dropped, NotCarried } from "../../../../lib/io/drawingGiven";
 import type { Kind } from "../../../../lib/io/kinds";
-import { readDrawingFile } from "../../../../lib/calc/read";
+import { reading } from "../../../../lib/calc/reading";
 import { useNotices } from "../../../notices";
 import type { Drawn } from "../store/types";
 import { readRecord } from "./copyPaste";
@@ -16,7 +16,7 @@ import { leftOutList, leftOutSaid, leftTogether, type LeftOut } from "./readNote
 
 /** What file `name` holds - `held`, its text, or its bytes where its kind is bytes - as its reader's drawing: what is not on the page as the file has it said, on the page of the workspace it is read for (`on`, its store: ./io `processFileContent`). */
 export async function drawingOfFile(name: string, held: string | Uint8Array, kind: Kind, on?: object): Promise<Drawn> {
-  const { record, dropped, notCarried } = await readDrawingFile(name, held, kind);
+  const { record, dropped, notCarried } = await reading().drawing(name, held, kind);
   const read = readRecord(JSON.stringify(record));
   if (!read) throw new Error(`${name || "The file"} could not be read.`);
   const { leftOut, ...drawn } = read;

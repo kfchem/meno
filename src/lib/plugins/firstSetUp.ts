@@ -27,7 +27,6 @@
  * the list, or the plugin's own few files, being fetched as it is pressed come to their end first, in seconds.
  */
 import { setUpFailed } from "./failureSaid";
-import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { allowAnswered, formatBytes, useNetwork, type ConsentRequest } from "../net/network";
 import { useAppSettings } from "../settings/appSettings";
@@ -37,6 +36,7 @@ import { packagesToFetch, setUpQuestions, sizeOf } from "../pyEnv";
 import { CATALOGUE_HOSTS, CATALOGUE_PURPOSE, offeredFor, offersOf, type Catalogue, type CatalogueEntry } from "./catalogue";
 import { systemHere } from "./here";
 import { refreshPlugins } from "./known";
+import { ofPlugins } from "./ofPlugins";
 import { CATALOGUE_REQUEST, getPlugin, listOnline, useOnline } from "./online";
 import { firstSetUpWait } from "../roles/worker";
 import { pypi, UV } from "./setUpSources";
@@ -299,7 +299,7 @@ function gotHere(entry: CatalogueEntry) {
 }
 
 export const DEPS: FirstSetUpDeps = {
-  setUpBefore: () => invoke<string[]>("plugins_set_up_before"),
+  setUpBefore: () => ofPlugins((p) => p.setUpBefore()),
   filledHere: async () => {
     const filling = pluginsFilling(FIRST_ROLE);
     const removed = useAppSettings.getState().plugins.removed;

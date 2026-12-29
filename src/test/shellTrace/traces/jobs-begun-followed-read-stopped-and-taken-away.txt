@@ -1,0 +1,44 @@
+# what this computer has, and what jobs may use of it
+computer_resources {}
+# {"cores":8,"physical":4,"memory":16384}
+jobs_limits {"cores":6,"memory":12288,"awake":true}
+jobs_folder {}
+# {"path":"/jobs","own":true,"missing":false}
+# two begun: one asked for barely, one with all a job may be given
+program_stamp {"path":"/opt/p"}
+# "/opt/p 12 3"
+job_start {"payload":{"plugin":"p","program":"a"}}
+# "job-a"
+job_start {"payload":{"plugin":"p","program":"b","args":["-x","1"],"files":[{"name":"in.txt","text":"H 0 0 0\n"}],"stdin":"in.txt","cores":2,"memory":512,"path":"/opt/p","then":[{"program":"after","args":["out.txt"]}],"key":"k","label":"water Optimise","reads":["out.txt"],"needs":["q"],"presets":["r"]}}
+# "job-b"
+# one followed to its end, its log in pieces
+job_state {"id":"job-b"}
+job_log {"id":"job-b","from":0}
+# "one\n"
+job_log {"id":"job-b","from":4}
+# "two\n"
+job_log {"id":"job-b","from":8}
+# "done"
+# "done"
+# what it gave, and where it is
+job_files {"id":"job-b"}
+job_read {"id":"job-b","name":"work/out.txt"}
+job_digest {"id":"job-b"}
+job_folder {"id":"job-b"}
+# [["work/out.txt"],"what it wrote","dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","/jobs/job-b"]
+# a plugin's jobs that wait or run
+jobs_list {}
+# ["job-a"]
+# three stopped in one turn, one of them not there; then one, and one alone
+jobs_stop {"ids":["job-a","job-gone","job-b"]}
+# ["stopped","no job gone","stopped"]
+jobs_stop {"ids":["job-a"]}
+job_state {"id":"job-a"}
+job_stop_alone {"id":"job-c"}
+# room made: one trimmed, one taken away, and every finished one
+job_trim {"id":"job-b"}
+jobs_finished_bytes {}
+# [1024,4096]
+job_remove {"id":"job-b"}
+jobs_clear_finished {}
+# 2

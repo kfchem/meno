@@ -9,38 +9,19 @@
  * the newest such copy found; where each is, as Meno last looked, and its
  * version, are kept here for a step's card and Settings to say at once.
  */
-import { invoke } from "@tauri-apps/api/core";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { create } from "zustand";
 import { useAppSettings } from "../settings/appSettings";
 import type { InstalledDecl } from "./manifest";
 import { systemHere } from "./here";
+import { ofPlugins, type OfPlugins } from "./ofPlugins";
+import { programKey, tooOld, useInstalled, whereIs, type Chosen } from "./whereInstalled";
 
-/** A program installed separately, as it is known: by its plugin and its name there. */
-export const programKey = (plugin: string, name: string) => `${plugin}:${name}`;
-
-/** A copy of a program installed separately, as the backend chose it (jobs.rs `Chosen`): where it is; its version, where it says; why it will not do, where it is too old for Meno. */
-export type Chosen = { path: string; version?: string; why?: string };
+export { programKey, tooOld, useInstalled, whereIs, type Chosen };
 
 const chosenOf = (v: unknown): Chosen | null => {
   const c = v as Partial<Chosen> | null;
   if (!c || typeof c.path !== "string") return null;
   return { path: c.path, ...(typeof c.version === "string" ? { version: c.version } : {}), ...(typeof c.why === "string" ? { why: c.why } : {}) };
 };
-
-/**
- * Where each program installed separately is, by key: its path, or null
- * where none fit to run is found; unset, not looked for yet - and the copy
- * chosen, as the backend said (`chosen`): its version, and why it will not
- * do, where it is too old.
- */
-export const useInstalled = create<{ where: Record<string, string | null>; chosen: Record<string, Chosen | null> }>(() => ({ where: {}, chosen: {} }));
-
-/** Where Meno last found a program installed separately: its path; null, nowhere fit to run; undefined, not looked for yet. */
-export const whereIs = (plugin: string, name: string): string | null | undefined => useInstalled.getState().where[programKey(plugin, name)];
-
-/** Why a program installed separately will not do, as Meno last looked: the copy found is too old ("Meno needs Blender 5.0 or later; this one is 4.1"); undefined where it will, or none is found. */
-export const tooOld = (plugin: string, name: string): string | undefined => useInstalled.getState().chosen[programKey(plugin, name)]?.why;
 
 /**
  * Each program's latest look, by key: a look answers only where none was
@@ -57,14 +38,14 @@ let looks = 0;
  * and keeps where it is: its path, or null where none will do (`tooOld` says
  * why, where one is too old).
  */
-export async function lookFor(plugin: string, name: string, ask: typeof invoke = invoke): Promise<string | null> {
+export async function lookFor(plugin: string, name: string, of: OfPlugins = ofPlugins): Promise<string | null> {
   const key = programKey(plugin, name);
   const mine = ++looks;
   latest.set(key, mine);
   const located = useAppSettings.getState().plugins.programs[key];
   let chosen: Chosen | null = null;
   try {
-    chosen = chosenOf(await ask("program_where", { plugin, name, located: located ?? null }));
+    chosen = chosenOf(await of((p) => p.programWhere({ plugin, name, located: located ?? null })));
   } catch {
     chosen = null;
   }
@@ -76,9 +57,9 @@ export async function lookFor(plugin: string, name: string, ask: typeof invoke =
 }
 
 /** Looks for every program installed separately that `plugins` run, for this system. */
-export async function lookForAll(plugins: readonly { id: string; installed: readonly InstalledDecl[] }[], ask: typeof invoke = invoke): Promise<void> {
+export async function lookForAll(plugins: readonly { id: string; installed: readonly InstalledDecl[] }[], of: OfPlugins = ofPlugins): Promise<void> {
   const here = systemHere();
-  await Promise.all(plugins.flatMap((p) => p.installed.filter((d) => here == null || d.files[here]).map((d) => lookFor(p.id, d.name, ask))));
+  await Promise.all(plugins.flatMap((p) => p.installed.filter((d) => here == null || d.files[here]).map((d) => lookFor(p.id, d.name, of))));
 }
 
 /** A plugin's state while it waits its turn to be added, is being added, or is being taken away (lib/calc/workers `ReaderState`). */
@@ -121,17 +102,14 @@ export function lookAgainOnceDone(
 export async function locate(
   plugin: string,
   decl: InstalledDecl,
-  pick: () => Promise<string | null> = async () => {
-    const picked = await openDialog({ title: `Locate ${decl.label}`, multiple: false, directory: false });
-    return typeof picked === "string" ? picked : null;
-  },
-  ask: typeof invoke = invoke,
+  pick: () => Promise<string | null> = () => ofPlugins((p) => p.askProgram(`Locate ${decl.label}`)),
+  of: OfPlugins = ofPlugins,
 ): Promise<string | null> {
   const picked = await pick();
   if (!picked) return null;
   const file = systemHere() ? decl.files[systemHere()!] : undefined;
   // (what was picked alone - never another copy found elsewhere)
-  const chosen = chosenOf(await ask("program_where", { plugin, name: decl.name, located: picked, exact: true }).catch(() => null));
+  const chosen = chosenOf(await of((p) => p.programWhere({ plugin, name: decl.name, located: picked, exact: true })).catch(() => null));
   const where = chosen?.path ?? null;
   // (an app picked: the program the backend found inside it)
   const app = picked.replace(/\/+$/, "");

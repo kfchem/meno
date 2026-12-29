@@ -23,7 +23,7 @@ import type { DropZone, Dropped } from "../../../../lib/drop";
 import { readRecord } from "../utils/copyPaste";
 import { kindOf, MARK_REACH, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
 import { startOfFile } from "../../../../lib/io/text";
-import { NotRead } from "../../../../lib/calc/read";
+import { NotRead } from "../../../../lib/calc/found";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { sayNoneTold } from "../../../views/openFile";
 import { anyKindById } from "../../../../lib/calc/catalog";

@@ -22,7 +22,10 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
+import { appsJobs } from "../test/appsJobs";
 import { coresCountedSaid, finished, processesOf, quietFor, quietSaid, quietShort, followJob, keptText, liveJobsOf, runningOf, threadsOf, pageThreadsOf, MOST_THREADS, limitsOf, overLimits, startJob, stopJobsAndWait, type Job } from "./jobs";
+
+appsJobs();
 
 describe("jobs", () => {
   beforeEach(() => {

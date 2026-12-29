@@ -6,7 +6,7 @@
  * whenever it comes to stand there.
  */
 import { create } from "zustand";
-import type { Found, Unread } from "./read";
+import type { Found, Unread } from "./found";
 
 export const useReadings = create<{ bySource: Record<string, (Found | Unread)[]> }>(() => ({ bySource: {} }));
 

@@ -7,9 +7,12 @@ import { clipboard } from "./clipboard";
 import { drops } from "./drops";
 import { entrance } from "./entrance";
 import { files } from "./files";
+import { jobs } from "./jobs";
+import { network } from "./network";
 import { office } from "./office";
 import { open } from "./open";
 import { pdf } from "./pdf";
+import { plugins } from "./plugins";
 import { storage } from "./storage";
 import { desktop, type Transport } from "./transport";
 import { typefaces } from "./typefaces";
@@ -38,14 +41,14 @@ export const app = (shell: Transport = desktop): Platform => ({
   open,
   // (lib/log)
   log: NOT_YET,
-  // (lib/plugins, lib/pyEnv, lib/runners)
-  plugins: NOT_YET,
-  // (lib/jobs)
-  jobs: NOT_YET,
+  // (./plugins)
+  plugins: plugins(shell),
+  // (./jobs)
+  jobs: jobs(shell),
   // (./entrance)
   entrance: entrance(shell),
-  // (lib/net)
-  network: NOT_YET,
+  // (./network)
+  network: network(shell),
   // (lib/update)
   update: NOT_YET,
 });

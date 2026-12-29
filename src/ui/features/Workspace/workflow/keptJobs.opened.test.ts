@@ -7,8 +7,10 @@ import { JOB_FILE_MEDIA, menoFileBytes, readMenoFile } from "../../../../lib/doc
 import { workspaceOfFile } from "../../../views/openFile";
 import { dropNotedSources, findJobFiles, heldJobFile, heldJobPacked, heldJobPlaces, heldJobSource, holdJobFilesOf, jobFileBack, jobsToKeep, keptLogOf, noteJobFilesSaved } from "./keptJobs";
 import { appsDocuments } from "../../../../test/appsFiles";
+import { appsJobs } from "../../../../test/appsJobs";
 
 appsDocuments();
+appsJobs();
 
 // The job files of a workspace opened, had from the copy Meno makes of its file (docs/FILE-IO.md, *A step's jobs*),
 // and written back out from wherever they are. Meno's backend stood in for, as src-tauri openedcopy.rs and

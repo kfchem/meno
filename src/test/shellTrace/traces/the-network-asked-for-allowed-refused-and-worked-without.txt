@@ -1,0 +1,46 @@
+# the record read, twice asked for, and kept up with
+net_state {}
+plugin:event|listen {"event":"net:task","target":{"kind":"Any"},"handler":1}
+plugin:event|listen {"event":"net:connection","target":{"kind":"Any"},"handler":2}
+# offline false; allowed: app-update; tasks: t1 under way; connections: example.org open
+# offline false; allowed: app-update; tasks: t1 done; connections: example.org done, example.net blocked
+# the window kept from an address, and from no address
+net_note_blocked {"host":"example.com","reason":"the window is kept from the network"}
+# Settings: two purposes allowed
+net_set_offline {"offline":false}
+net_grant {"purpose":"app-update"}
+net_grant {"purpose":"plugin-catalogue"}
+# offline false; allowed: app-update, plugin-catalogue; tasks: t1 done; connections: example.org done, example.net blocked
+# components Meno keeps, asking nothing
+ccd_components {"ids":["HOH"],"fetch":false}
+# 0 read, absent: 
+# components to be fetched: no
+ccd_components {"ids":["HOH","ATP","ZZZ"],"fetch":false}
+# Look up chemical components in the wwPDB's dictionary? No
+# not looked up
+# offline false; allowed: app-update, plugin-catalogue; tasks: t1 done; connections: example.org done, example.net blocked
+# components to be fetched: yes, and not asked again
+ccd_components {"ids":["HOH","ATP","ZZZ"],"fetch":false}
+# Look up chemical components in the wwPDB's dictionary? Yes
+net_grant {"purpose":"ccd"}
+ccd_components {"ids":["ATP","ZZZ"],"fetch":true,"hosts":["files.wwpdb.org"]}
+# 0 read, absent: ZZZ
+ccd_components {"ids":["ATP"],"fetch":false}
+ccd_components {"ids":["ATP"],"fetch":true,"hosts":["files.wwpdb.org"]}
+# 0 read, absent: ZZZ
+# offline false; allowed: app-update, ccd, plugin-catalogue; tasks: t1 done; connections: example.org done, example.net blocked
+# allowed no more, then offline: fetched none, and asked nothing
+net_revoke {"purpose":"ccd"}
+net_set_offline {"offline":true}
+ccd_components {"ids":["ATP"],"fetch":false}
+# not looked up
+# allowed on a card: false
+# offline true; allowed: app-update, plugin-catalogue; tasks: t1 done; connections: example.org done, example.net blocked
+# back, one question for two purposes, and a yes given on a card
+net_set_offline {"offline":false}
+# Set up two? Yes
+net_grant {"purpose":"python-env:a"}
+net_grant {"purpose":"python-env:b"}
+net_grant {"purpose":"plugin-catalogue"}
+# allowed on a card: true
+# offline false; allowed: app-update, plugin-catalogue, python-env:a, python-env:b; tasks: t1 done; connections: example.org done, example.net blocked

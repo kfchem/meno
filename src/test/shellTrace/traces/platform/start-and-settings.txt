@@ -1,2 +1,7 @@
+plugins_installed {}
+net_state {}
+listen net:task
+listen net:connection
+net_set_offline {"offline":false}
 write_app_file {"bytes":158,"text":"{\n  \"format\": 1,\n  \"drawingStyle\": {\n    \"preset\": \"rsc\",\n    \"changes\": {}\n  },\n  \"pictures\": {\n    \"dpi\": 1200\n  },\n  \"canvas\": {\n    \"resolution\": 2\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}
 write_app_file {"bytes":119,"text":"{\n  \"format\": 1,\n  \"drawingStyle\": {\n    \"preset\": \"rsc\",\n    \"changes\": {}\n  },\n  \"pictures\": {\n    \"dpi\": 1200\n  }\n}\n"} {"headers":{"rel":"settings.json","base":"data"}}

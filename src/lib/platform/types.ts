@@ -5,7 +5,8 @@
  *
  * A part is null where the shell has no such thing, and one ability of a
  * part a method that is not there; what is not there is not offered: no
- * entry drawn for it, never one that fails when pressed. Every method
+ * entry drawn for it, never one that fails when pressed. One plain value is
+ * known at once, `plugins.computer`, and never changes; every method
  * answers by a promise, or is told a listener and gives its end; what goes
  * in and comes out is plain data - text, numbers, lists, records, bytes -
  * and nothing is known by being the same object (src/test/plainOnly holds a
@@ -18,9 +19,13 @@
 import type { ClipItem, Flavor } from "../clipboard";
 import type { FigureDrawn } from "../figure/drawn";
 import type { Appended, FileNow } from "../io/writeDocument";
+import type { AskedJobFile, AskedKeptFile, ClearedSaved, FoundJobFile, Job, JobAsk, JobFolderFiles, JobsFolder, KeptFilesWhere, WrittenBack } from "../jobs";
 import type { OfficeStructure } from "../ole";
 import type { Back } from "../pageBack";
+import type { NetConnection, NetTask } from "../net/network";
 import type { MakePlan } from "../pdf/make";
+import type { InstalledPlugin } from "../plugins/known";
+import type { FilesState, PyEnvInfo } from "../pyEnv";
 import type { Printing } from "../pdf/print";
 import type { HeldPdf, PdfLink } from "../pdf/reader";
 
@@ -179,8 +184,8 @@ export type Kind = { name: string; extensions: string[] };
 export type Files = {
   /** Where to write a file, asked, `name` suggested - a name, or one beside a file given out before; it has one of the endings of `kinds`, whatever it was called. */
   askSave(what: { title: string; name: string; kinds?: Kind[] }): Promise<Picked | null>;
-  /** Files to read, asked. */
-  askOpen(what: { title?: string; many: boolean; kinds: Kind[] }): Promise<Picked[] | null>;
+  /** Files to read, asked; of any kind where none is named. `name`: the one looked for, or one beside a file given out before. */
+  askOpen(what: { title?: string; name?: string; many: boolean; kinds?: Kind[] }): Promise<Picked[] | null>;
   /** `bytes` written there, whole or not at all. `keepOld`: the file there first kept beside it. `save`: what `saving` gave for it. `appended`: files the shell adds to it itself. Where the old one is kept, and the file as it then is. */
   write(to: Target, bytes: Uint8Array, how?: { keepOld?: boolean; save?: number; appended?: Appended[] }): Promise<{ kept: string | null; now: FileNow | null }>;
   read(from: Target): Promise<Uint8Array>;
@@ -253,6 +258,162 @@ export type Entrance = {
 /** Null where no program outside Meno can reach it. */
 export type EntrancePart = Entrance | null;
 
+// ---- The network: what goes out of Meno, and whether it may (lib/net)
+
+/** What the shell knows as Meno starts: offline or not, the purposes allowed, the tasks under way, the recent connections. */
+export type NetworkRecord = { offline: boolean; granted: string[]; tasks: NetTask[]; connections: NetConnection[] };
+/** Components of the wwPDB's dictionary, each its file's text by its name; those it has none of; and those not kept here, not asked of it. */
+export type ComponentsFound = { found: Record<string, string>; absent: string[]; missing: string[] };
+
+/** The shell lets connections through or not and keeps the record; whether a purpose may is asked of the person before, on the page (lib/net/network). */
+export type Network = {
+  record(): Promise<NetworkRecord>;
+  /** Told of each task and each connection as it begins, changes and ends, from when this is answered until what it gives is called. */
+  watch(onTask: (task: NetTask) => void, onConnection: (connection: NetConnection) => void): Promise<() => void>;
+  /** A connection the page was kept from, put on the record. */
+  noteBlocked(host: string, reason: string): Promise<void>;
+  setOffline(offline: boolean): Promise<void>;
+  /** A purpose the person allowed; and one allowed no more. */
+  grant(purpose: string): Promise<void>;
+  revoke(purpose: string): Promise<void>;
+  /** The components of these names kept on this computer: nothing fetched. */
+  componentsKept(ids: string[]): Promise<ComponentsFound>;
+  /** These fetched, from `hosts` alone, and kept: refused where the person has not allowed it. */
+  fetchComponents(ids: string[], hosts: readonly string[]): Promise<ComponentsFound>;
+};
+/** Null where Meno has no network of its own to answer for. */
+export type NetworkPart = Network | null;
+
+// ---- Jobs: programs run for a workflow's steps, apart from Meno (lib/jobs, lib/runners)
+
+/** Each job is known by its id, and a file of its by its name in the job's folder. What a job is, and when one is the same, is lib/jobs' and lib/jobKeys'. */
+export type Jobs = {
+  /** One made, to wait its turn: its id. */
+  start(ask: JobAsk): Promise<string>;
+  state(id: string): Promise<Job>;
+  /** Every one, those asked for first first. */
+  list(): Promise<Job[]>;
+  /** What its log says from byte `from` on, and where to read from next. */
+  log(id: string, from: number): Promise<{ text: string; next: number }>;
+  files(id: string): Promise<string[]>;
+  read(id: string, name: string): Promise<string>;
+  /** All it gave, as one digest. */
+  digest(id: string): Promise<string>;
+  folder(id: string): Promise<Target>;
+  /** Asked to stop, together; why, of each that could not be. */
+  stop(ids: string[]): Promise<Record<string, string>>;
+  /** One stopped alone: recorded failed, its step goes on. */
+  stopAlone(id: string): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** Every finished one's folder taken away: how many. */
+  clearFinished(): Promise<number>;
+  /** What a finished one's program made taken out of its folder: the bytes freed. */
+  trim(id: string): Promise<number>;
+  /** The bytes the finished ones' folders hold. */
+  finishedBytes(): Promise<number>;
+  /** A program installed separately, as it is now: where it is, its size, when it was written. */
+  programStamp(path: string): Promise<string>;
+  /** The computer's cores and its memory, in MiB. */
+  resources(): Promise<{ cores: number; physical: number; memory: number }>;
+  /** What all may use at once, and whether the computer is kept awake for them. */
+  limit(limits: { cores: number; memory: number; awake: boolean }): Promise<void>;
+  /** The folder they are made in. */
+  madeIn(): Promise<JobsFolder>;
+  /** A folder, asked of the person; null where they chose none. */
+  askFolder(title: string): Promise<Target | null>;
+  /** They are made in `folder` from now on; null: in Meno's own again. */
+  makeIn(folder: Target | null): Promise<JobsFolder>;
+  /** The files a workspace may keep of one, `also` looked for by name; null where its folder is not here. */
+  kept(id: string, also: readonly string[]): Promise<JobFolderFiles | null>;
+  /** Where each file `asked` for a save to `to` is; read whole and checked, where `whole`. */
+  filesWhere(to: Target, asked: readonly AskedJobFile[], whole: boolean): Promise<(FoundJobFile | null)[]>;
+  /** The same of a workspace's own files, looked for in `places` too; and whether `saved` may hold one found nowhere, or one of `lost`. */
+  keptFilesWhere(what: { to: Target; saved: Target | null; places: readonly Target[]; asked: readonly AskedKeptFile[]; lost: readonly string[]; whole: boolean }): Promise<KeptFilesWhere>;
+  /** One file's bytes set down for the save `save`; and all of that save's taken away. */
+  setDown(save: string, sha256: string, bytes: Uint8Array): Promise<void>;
+  takeAway(save: string): Promise<void>;
+  /** A copy made for the session of a workspace's file, as it was opened, with `files` in it: where it is. */
+  copyOpened(file: Target, now: { size: number; mtime: number | null }, files: readonly { sha256: string; size: number }[]): Promise<string>;
+  /** A file kept of a job written back out: from a workspace's file, from its bytes, or - `there` - as it was written before. */
+  writeBack(file: { job: string; name: string; sha256: string }, source: { from: string; via?: string } | { bytes: Uint8Array } | { there: true }): Promise<WrittenBack>;
+  /** The log of a job whose file was written back out, read. */
+  logWrittenBack(back: WrittenBack): Promise<string>;
+  /** The folders of `jobs` put in the Trash, each once `file` is found to hold all of it. */
+  clearSaved(file: Target, jobs: readonly { job: string; files: readonly { name: string; sha256: string; size: number }[] }[]): Promise<ClearedSaved>;
+};
+/** Null where no program can be run. */
+export type JobsPart = Jobs | null;
+
+// ---- Plugins: their files, their environments, their workers, and the programs they run (lib/plugins, lib/pyEnv)
+
+/** What plugins' files are built for: the system, and the processor, as the shell names them. */
+export type Computer = { system: string; processor: string };
+/** A line a worker wrote, and whose. */
+export type WorkerLine = { id: string; line: string };
+
+/** What a plugin is, what may be fetched for it, and when its worker runs is lib/plugins' and lib/pyEnv's. `at`: a file's place in Meno's own folder of plugins and their environments. */
+export type Plugins = {
+  /** This computer; null where it is not known. No call: it is asked as a list is drawn, and never changes while Meno runs. */
+  readonly computer: Computer | null;
+  /** Those in place, each its manifest as written. */
+  inPlace(): Promise<InstalledPlugin[]>;
+  /** Those whose environments were set up here before, by id. */
+  setUpBefore(): Promise<string[]>;
+  /** The list of those online, fetched now, or the one kept; null where there is none. */
+  listed(fetch: boolean): Promise<{ catalogue: unknown; fetchedAt?: string; kept?: string } | null>;
+  /** One's files fetched and checked, apart from those in use; then taken into use, or thrown away. */
+  stage(id: string, version: string): Promise<{ stage: string; manifest: string }>;
+  commit(stage: string): Promise<void>;
+  discard(stage: string): Promise<void>;
+  removeFiles(id: string): Promise<void>;
+  /** Where the files it downloads stand, each read `through`, or only looked for. */
+  filesOf(plugin: string, through: boolean): Promise<FilesState>;
+  /** The same, those missing fetched first, from `hosts` alone. */
+  fetchFiles(plugin: string, hosts: readonly string[]): Promise<FilesState>;
+  /** Told how far they have come, from when this is answered until what it gives is called; as is every listener here. */
+  onFiles(heard: (come: { plugin: string; done: number; total: number }) => void): Promise<() => void>;
+  isThere(at: string): Promise<boolean>;
+  text(at: string): Promise<string>;
+  makeFolder(at: string): Promise<void>;
+  /** `text` kept at `at`, whole or not at all. */
+  keep(at: string, text: string): Promise<void>;
+  /** Where it is, as a program is told. */
+  pathOf(at: string): Promise<string>;
+  /** Where an environment's Python is, or will be. */
+  pythonOf(env: PyEnvInfo): Promise<string>;
+  /** An environment made, what it needs fetched from `hosts` alone. */
+  setUp(env: PyEnvInfo, hosts: readonly string[]): Promise<void>;
+  /** One made of what is on this computer alone: whether it was. */
+  setUpFromHere(env: PyEnvInfo): Promise<boolean>;
+  /** What is being set up for `purpose` ended. */
+  stopSetUp(purpose: string): Promise<void>;
+  removeEnv(env: PyEnvInfo): Promise<void>;
+  /** A worker started: its id. */
+  start(entry: string, args: readonly string[]): Promise<string>;
+  /** Told each line any worker answers, each it complains with, and each that is gone, by its id. */
+  onSaid(heard: (said: WorkerLine) => void): Promise<() => void>;
+  onComplaint(heard: (said: WorkerLine) => void): Promise<() => void>;
+  onGone(heard: (id: string) => void): Promise<() => void>;
+  /** Text handed to one. */
+  hand(id: string, data: string): Promise<void>;
+  /** A request to converse, the person's key added to it on its way. */
+  converse(id: string, request: string): Promise<void>;
+  /** One stopped; `takenBack`: because the person took back what it was on. */
+  kill(id: string, takenBack: boolean): Promise<void>;
+  /** The computer kept awake for a worker at work, or let go. */
+  keepAwake(held: boolean): Promise<void>;
+  /** Where a program installed separately is: where `located`, and there alone where `exact`, else where the system finds it. */
+  programWhere(program: { plugin: string; name: string; located: string | null; exact?: true }): Promise<unknown>;
+  /** A program's file, asked of the person; null where they chose none. */
+  askProgram(title: string): Promise<string | null>;
+  /** Whether a model plugin's key is kept; one kept; forgotten. It is never given back. */
+  keyHeld(plugin: string): Promise<boolean>;
+  keepKey(plugin: string, key: string): Promise<void>;
+  forgetKey(plugin: string): Promise<void>;
+};
+/** Null where no plugin can be added. */
+export type PluginsPart = Plugins | null;
+
 // ---- Meno's log
 
 export type Log = { say(level: "error" | "warn", text: string): void };
@@ -260,12 +421,6 @@ export type LogPart = NotYet<Log>;
 
 // ---- What not every shell has: each one's type is written by the change that moves it
 
-/** Plugins, their environments and their processes. */
-export type PluginsPart = NotYet<object | null>;
-/** Jobs of a workflow's steps: each known by its id, its state asked of the shell, its files reached through it. */
-export type JobsPart = NotYet<object | null>;
-/** The network's record, consent and offline mode. */
-export type NetworkPart = NotYet<object | null>;
 /** Meno kept up to date. */
 export type UpdatePart = NotYet<object | null>;
 
