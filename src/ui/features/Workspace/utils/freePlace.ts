@@ -1,5 +1,6 @@
 import { arrowBox, besidesBoxes, captionBox, orbitalBox, shapeFrame, type Box } from "./extent";
 import { labelBoxes, labelledPart } from "./labelBoxes";
+import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { conversationRooms, cycleRooms, holds, nearestWithin, outOfRooms, touching } from "./conversationRooms";
 import { cardRect } from "../pageGl/conversationCard";
 import { wordsAsLaid } from "./arrowWords";
@@ -18,6 +19,7 @@ import { openedAsStack } from "./stacks";
 import { greatest } from "../../../../lib/chem/lists";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
+import { shapeExtent } from "../../../../lib/chem/shapeWords";
 import { freeOrbitals } from "../../../../lib/chem/relation";
 import { bondLinePtOf } from "../../../../lib/chem/shapes";
 import { firstTurn } from "./firstTurn";
@@ -77,7 +79,7 @@ const NONE = new Set<number>();
  * Boxes round all there is on the page, selected or not, each as it is
  * drawn (./extent) - its structures' labels as far as the layout sets their
  * letters (`labelBoxes`, as they are drawn: an NHBoc or a PO3H2 reaches well
- * past its atom) - a workflow's sets and its steps' cards: a structure put
+ * past its atom), its shapes with all they draw and what lies in them (`shapeRooms`) - a workflow's sets and its steps' cards: a structure put
  * down in a set's frame would be taken as what the set holds
  * (workflow/entries), and one on a step's card would hide it - the circle
  * of each catalytic cycle, and the frames of renders under way, where what
@@ -110,13 +112,21 @@ const chipsAround = (st: EditorState, labels: readonly Box[]): ChipsAround => ({
 /** `st` without the cycles a thing may stand on (./conversationRooms `cycleRooms`): those round the point `at`, which the person put it at or where what it is made of lies; none given, all of them. */
 export const offCycles = (st: EditorState, at?: Pt): EditorState => ({ ...st, cycles: at ? st.cycles.filter((c) => cycleRooms({ cycles: [c] }, at).length) : [] });
 
-export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
+/** Each of `st`'s shapes, all it draws: a rectangle or an ellipse with its inside, a line by its own box, brackets with the word at them. */
+const shapeRooms = (st: Pick<EditorState, "shapes" | "model">, style: DrawingStyle): Box[] => {
+  const opts = editorLayoutOptions(style);
+  return withTheirWords(st.shapes, bracketsSaid(st.shapes, st.model)).map((s) => shapeExtent(s, opts));
+};
+
+/** The boxes round all there is on the page (above). `framed`: its shapes by their frames, as they are lined up by (./extent `shapeFrame`), not by all they draw - for the view that shows what came, and for files dropped at a point. */
+export function pageBoxes(st: EditorState, style: DrawingStyle, framed = false): Box[] {
   const out = besidesBoxes(
-    { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selPushes: NONE },
+    { ...st, shapes: [], sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selPushes: NONE },
     style,
   );
   const labels = labelBoxes(labelledPart(st.model), style);
   out.push(...labels);
+  out.push(...(framed ? st.shapes.map(shapeFrame) : shapeRooms(st, style)));
   // (and where renders under way will put what they make: render/renders)
   out.push(...(st.renderFrames ?? []));
   // (a catalytic cycle whole: what comes by itself lies neither on its circle nor in it)
@@ -201,8 +211,8 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
-/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs, words, shapes, writing by hand and orbitals free of it, where it has any: all of it one block, as `centredAt` puts it down. */
-export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
+/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs, words, shapes, writing by hand and orbitals free of it, where it has any: all of it one block, as `centredAt` puts it down. `whole`: its shapes with all they draw, the word at brackets too, as what comes by itself is measured (`roomByItself`). */
+export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = false): Box {
   const pad = NOMINAL_BOND_LENGTH / 2;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const take = (b: Box) => {
@@ -217,7 +227,7 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle): Box {
   for (const c of model.captions ?? []) take(captionBox(c, editorLayoutOptions(style)));
   for (const b of (model.arrows ?? []).map(arrowBox)) take({ x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad });
   const opts = editorLayoutOptions(style);
-  for (const s of model.shapes ?? []) take(shapeFrame(s));
+  for (const b of whole ? shapeRooms({ shapes: model.shapes ?? [], model }, style) : (model.shapes ?? []).map(shapeFrame)) take(b);
   for (const q of (model.pictures ?? []).flatMap(cornersOf)) take({ x0: q.x, y0: q.y, x1: q.x, y1: q.y });
   for (const o of freeOrbitals(model.relations ?? [])) take(orbitalBox(o, opts));
   for (const k of model.inks ?? []) {
@@ -272,10 +282,33 @@ export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingSt
   const there = standing(st, style);
   const inside = by.length ? roomInFrame(st, foot, at, by, () => there) : null;
   if (inside) return inside;
+  return nearestRoom(st, there, foot, at);
+}
+
+/** `at` itself where `foot` about it touches nothing `there`, nor a conversation's frame; else the nearest free room, clear by a bond's length. */
+function nearestRoom(st: EditorState, there: readonly Box[], foot: Box, at: Pt): Pt {
   const rooms = conversationRooms(st);
   if (!touching([...there, ...rooms], foot, at)) return at;
   return freeOutside(there, rooms, foot, at, NOMINAL_BOND_LENGTH);
 }
+
+/**
+ * Where a thing goes that comes by itself, nobody having pointed a place for
+ * it - a file's drawing opened, a paste with the pointer off the drawing -
+ * near `at`, the middle of the view: as one asked for there goes
+ * (`freeRoomFor`), and clear of the page's shapes too, neither on one nor in
+ * it. A shape is a place to put a thing only for the person's own hand.
+ */
+export const roomByItself = (st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt => nearestRoom(st, pageBoxes(offCycles({ ...st, slides: [] }), style), foot, at);
+
+/**
+ * Where a thing pasted with the pointer off the drawing goes that may lie
+ * over what is there - words, a picture, a file - its place `to` found:
+ * there, unless it would lie on a shape or in one; then in the free room
+ * nearest `at` (`roomByItself`), its box there `bare`, where `foot` is that
+ * of a row moved along (`pointedPlace`).
+ */
+export const offShapes = (st: EditorState, foot: Box, at: Pt, style: DrawingStyle, to: Pt, bare = foot): Pt => (touching(shapeRooms(st, style), foot, to) ? roomByItself(st, bare, at, style) : to);
 
 /**
  * Where a thing goes that the person pastes or drops at `at` - a drawing, a
@@ -316,7 +349,7 @@ export function pointedFoot(st: EditorState, drawn: Drawn, at: Pt, style: Drawin
  */
 export function placeOpened(st: EditorState, result: ProcessedFileResult, scheme: ImportedScheme, at: Pt, drawingStyle: DrawingStyle, dropped = false): Pt & { beyond: boolean } {
   const reach = 24;
-  const there = pageBoxes(dropped ? offCycles(st, at) : st, drawingStyle);
+  const there = pageBoxes(dropped ? offCycles(st, at) : st, drawingStyle, dropped);
   const foot = footOf(result, scheme, drawingStyle, style3dOf(st));
   const place = (dropped ? roomInFrame(st, foot, at, [at], () => there) : null) ?? freeOutside(there, conversationRooms(st), foot, at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH, reach);
   // (put past the edge of all there is, out of the view, perhaps: the view is to go to it)

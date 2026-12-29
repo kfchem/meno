@@ -5,7 +5,7 @@ import type { QuickAddChoice } from "../QuickAdd";
 import type { Drawn, EditorState } from "../store/types";
 import { conversationRooms, outOfRooms } from "./conversationRooms";
 import type { Box } from "./extent";
-import { drawnFoot, freeRoomFor, roomInFrame, standing } from "./freePlace";
+import { drawnFoot, offShapes, roomByItself, roomInFrame, standing } from "./freePlace";
 import { centredAt, drawnInStyle } from "./copyPaste";
 
 type Pt = { x: number; y: number };
@@ -72,12 +72,13 @@ export function sheetPlace<S extends { x: number; y: number; w: number; h: numbe
 /**
  * Where a paste goes that nobody pointed a place for - the pointer off the drawing, `middle` the view's: there, or just outside a
  * conversation's frame it would lie in. `what`: what is pasted, a drawing or its box about the point it is put at, once it is known.
- * A drawing goes over nothing that stands there: to the nearest free room, as a structure typed does (./freePlace `freeRoomFor`) - but
- * one pasted `again`, a step on from the last (./copyPaste `pastePlace`), stays that step from it.
+ * A drawing goes over nothing that stands there, nor on a shape or in one: to the nearest free room (./freePlace `roomByItself`) - but
+ * one pasted `again`, a step on from the last (./copyPaste `pastePlace`), stays that step from it, unless a shape is there (`offShapes`).
  */
 export function unpointedPaste(st: EditorState, middle: Pt, what?: Drawn | Box, again = false): Pt {
   const style = styleOf(st.docStyle);
-  const drawing = what && !("x0" in what) ? drawnFoot(drawnInStyle(centredAt(what, middle), st.docStyle), middle, style) : null;
-  if (drawing && !again) return freeRoomFor(st, drawing, middle, style);
-  return outOfRooms(conversationRooms(st), drawing ?? (what as Box | undefined) ?? about(1), middle);
+  const drawing = what && !("x0" in what) ? drawnFoot(drawnInStyle(centredAt(what, middle), st.docStyle), middle, style, true) : null;
+  if (drawing && !again) return roomByItself(st, drawing, middle, style);
+  const to = outOfRooms(conversationRooms(st), drawing ?? (what as Box | undefined) ?? about(1), middle);
+  return drawing ? offShapes(st, drawing, middle, style, to) : to;
 }

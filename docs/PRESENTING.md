@@ -667,6 +667,12 @@ words, a width they break into lines at, and how their lines lie.
   on, is brought to the front or sent to the back (docs/EDITOR-2D.md, *Front
   and back*). A shape with no fill lets a press inside it through to what is
   under it; its line is its own.
+- **A thing is put on a shape, or in it, by the person's own hand**: pasted
+  or dropped with the pointer there, typed there, or dragged in. A file
+  opened, and a paste with the pointer off the drawing, come to rest clear of
+  every shape, as of structures: a box and a circle with their inside, a line
+  by its own box, brackets with the word at them (`utils/freePlace`
+  `roomByItself`).
 - **Saved, copied, undone, and in pictures as vectors.**
 
 ### Brackets
