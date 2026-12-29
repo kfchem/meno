@@ -3,7 +3,7 @@ import type { EditorStore } from "../store";
 import type { Drawn, EditorState } from "../store/types";
 import { centredAt, drawnInStyle } from "./copyPaste";
 import type { Box } from "./extent";
-import { pageBoxes, pointedFoot, pointedPlace } from "./freePlace";
+import { offShapes, pageBoxes, pointedFoot, pointedPlace } from "./freePlace";
 
 /** What a thing put down may be, by the page's lists (a conversation's frame shows itself: store/slices/conversationsSlice). */
 const LISTS = ["molecules3d", "arrows", "pluses", "captions", "pictures", "pdfs", "texts", "slides", "shapes", "cycles", "inks", "sets", "steps"] as const;
@@ -36,11 +36,13 @@ export function putAndShown<R>(store: Pick<EditorStore, "getState">, put: () => 
   return made;
 }
 
-/** `drawn` put down centred at the point `at` the person pastes or drops it at (./freePlace `pointedPlace`), as one step to undo; seen, where it went elsewhere - or wherever it went (`given`: a drawing a reader gave of a file dropped, as a structure's file is). */
-export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string, given = false): void {
+/** `drawn` put down centred at the point `at` the person pastes or drops it at (./freePlace `pointedPlace`), as one step to undo; seen, where it went elsewhere - or wherever it went (`given`: a drawing a reader gave of a file dropped, as a structure's file is). `unpointed`: a file's, pasted with the pointer off the drawing, `at` the middle of the view: off the page's shapes (./freePlace `offShapes`). */
+export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string, given = false, unpointed = false): void {
   const st = store.getState();
   const style = styleOf(st.docStyle);
-  const to = pointedPlace(st, pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style), at, style);
+  const foot = pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style);
+  const asked = pointedPlace(st, foot, at, style);
+  const to = unpointed ? offShapes(st, foot, at, style, asked) : asked;
   const put = () => st.pasteModel(centredAt(drawn, to), step);
   if (to === at && !given) put();
   else putAndShown(store, put);

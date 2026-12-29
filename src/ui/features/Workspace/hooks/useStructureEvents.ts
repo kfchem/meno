@@ -458,21 +458,23 @@ export function useStructureEvents(
    * were read as molecules in 3D with the same atoms in the same order,
    * Meno asks - every time - whether they are each a molecule of its own,
    * or the frames of one molecule (utils/framesOfFiles), at `asked`, where
-   * they were dropped, or where the pointer is.
+   * they were dropped, or where the pointer is. Pasted with the pointer off
+   * the drawing (`unpointed`), `at` is the middle of the view, and none lies
+   * on a shape or in one (utils/freePlace `offShapes`).
    */
-  const openFilesAt = async (files: File[], at: { x: number; y: number }, again?: () => void, opened?: { path?: string; free?: boolean; asked?: { x: number; y: number } }): Promise<boolean> => {
+  const openFilesAt = async (files: File[], at: { x: number; y: number }, again?: () => void, opened?: { path?: string; free?: boolean; unpointed?: boolean; asked?: { x: number; y: number } }): Promise<boolean> => {
     if (!files.length) return false;
-    if (files.length === 1) return openOneAt(await readOne(files[0], opened?.path, store), at, again, opened?.free);
-    return openSeveralAt(await Promise.all(files.map((f) => readOne(f, opened?.path, store))), at, again, opened?.asked ?? pointerRef.current);
+    if (files.length === 1) return openOneAt(await readOne(files[0], opened?.path, store), at, again, opened?.free, opened?.unpointed);
+    return openSeveralAt(await Promise.all(files.map((f) => readOne(f, opened?.path, store))), at, again, opened?.asked ?? pointerRef.current, opened?.unpointed);
   };
 
   /** One file, as Open puts it: alone, it is said why it could not be read - and where a plugin added would read it, with those that would. */
-  const openOneAt = async (read: FileRead, at: { x: number; y: number }, again?: () => void, free?: boolean): Promise<boolean> => {
+  const openOneAt = async (read: FileRead, at: { x: number; y: number }, again?: () => void, free?: boolean, unpointed = false): Promise<boolean> => {
     // PDFs: held, and put on the page where they were dropped (docs/PDF.md)
     if (read.kind === "pdf") {
       // (held where it can be: refused, named with why)
       const { held, refused } = await heldEach([read.file], async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) }));
-      if (held.length) putPdfs(store, held, at);
+      if (held.length) putPdfs(store, held, at, unpointed && "file");
       if (refused) reportImportError("append", new Error(refused));
       else setImportError(null);
       return held.length > 0;
@@ -482,7 +484,7 @@ export function useStructureEvents(
       try {
         const held = await pictureToAdd(read.file.name, new Uint8Array(await read.file.arrayBuffer()));
         if (!held) throw new Error(`${read.file.name} is not a PNG or JPEG picture Meno can show.`);
-        putPictures(store, [held], at);
+        putPictures(store, [held], at, unpointed && "file");
         setImportError(null);
       } catch (e) {
         reportImportError("append", e);
@@ -498,14 +500,14 @@ export function useStructureEvents(
     }
     // a text: held in the workspace, its sheet on the page where it was dropped - or clear of what lies there -, shown in its column
     if (read.kind === "text") {
-      putTexts([read], at, again, free);
+      putTexts([read], at, again, free, unpointed);
       return true;
     }
     // a record dropped: what it holds, beside what is drawn, selected
     if (read.kind === "record") {
       // (opened rather than dropped: in free space near the middle of the view, never in a conversation's frame)
       if (free) putOpened(store, read.drawn, at, read.given);
-      else putPointed(store, read.drawn, at, "add structure", read.given);
+      else putPointed(store, read.drawn, at, "add structure", read.given, unpointed);
       setImportError(null);
       return true;
     }
@@ -515,7 +517,7 @@ export function useStructureEvents(
     }
     try {
       // (opened rather than dropped: in free space near the middle of the view)
-      putStructure(store.getState(), read.result, at, free ? "opened" : false);
+      putStructure(store.getState(), read.result, at, free ? "opened" : false, unpointed);
       setImportError(null);
       return true;
     } catch (err) {
@@ -525,10 +527,10 @@ export function useStructureEvents(
   };
 
   /** Texts held in the workspace, their sheets on the page about `at`, in clear room there (utils/putRows `putSheets`; `opened`: `at` the middle of the view), the last shown in its column - and said where no plugin added tells what they are. */
-  const putTexts = (texts: Extract<FileRead, { kind: "text" }>[], at: { x: number; y: number }, again?: () => void, opened = false) => {
+  const putTexts = (texts: Extract<FileRead, { kind: "text" }>[], at: { x: number; y: number }, again?: () => void, opened = false, unpointed = false) => {
     if (!texts.length) return;
     const held = texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) }));
-    putSheets(store, held, at, opened);
+    putSheets(store, held, at, opened, unpointed);
     setImportError(null);
     // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
     const headOf = (name: string) => texts.find((t) => t.file.name === name)?.head ?? "";
@@ -539,12 +541,13 @@ export function useStructureEvents(
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */
-  const openSeveralAt = (reads: FileRead[], at: { x: number; y: number }, again: (() => void) | undefined, askedAt: { x: number; y: number } | null): Promise<boolean> =>
+  const openSeveralAt = (reads: FileRead[], at: { x: number; y: number }, again: (() => void) | undefined, askedAt: { x: number; y: number } | null, unpointed = false): Promise<boolean> =>
     putSeveral(store.getState, reads, at, {
       // (read again, where a plugin added tells what they are: those texts alone, not the whole drop)
-      texts: (texts) => putTexts(texts, at, again && (() => void openFilesAt(texts.map((t) => t.file), at))),
+      texts: (texts) => putTexts(texts, at, again && (() => void openFilesAt(texts.map((t) => t.file), at, undefined, { unpointed })), false, unpointed),
       failed: (failed) => (failed.length ? reportImportError("append", new Error(failed.join(" "))) : setImportError(null)),
       ask: (groups, otherwise) => askFrames(groups, otherwise, askedAt),
+      unpointed,
     });
 
   const dismissImportError = () => setImportError(null);
