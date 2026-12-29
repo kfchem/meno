@@ -24,13 +24,16 @@ export default function NearlyNotes2D() {
   const arrows = useEditor((s) => s.arrows);
   const shapes = useEditor((s) => s.shapes);
   const { opts } = useDrawnLayout();
+  // (what words over an arrow, or an arrow with words over it, are laid by: asked for only where one of them has a mark)
+  const laid = captions.some((c) => c.nearly && (c.arrow != null || c.stands)) || (arrows.some((a) => a.nearly) && captions.some((c) => c.arrow != null));
+  const model = useEditor((s) => (laid ? s.model : null));
   const said = useMemo((): readonly Said[] => {
     const [words, lines, boxes] = [captions.filter((c) => c.nearly), arrows.filter((a) => a.nearly), shapes.filter((s) => s.nearly && s.kind !== "brackets")];
     if (!words.length && !lines.length && !boxes.length) return NONE;
     // (words over an arrow as they lie there, and the arrow as they have it drawn)
-    const page = { captions, arrows };
-    const lying = words.some((c) => c.arrow != null || c.stands) ? new Map(wordsAsLaid(page, opts).map((c) => [c.id, c])) : null;
-    const drawn = lines.length && captions.some((c) => c.arrow != null) ? new Map(arrowsAsLaid(page, opts).map((a) => [a.id, a])) : null;
+    const page = model && { model, captions, arrows };
+    const lying = page && words.length ? new Map(wordsAsLaid(page, opts).map((c) => [c.id, c])) : null;
+    const drawn = page && lines.length ? new Map(arrowsAsLaid(page, opts).map((a) => [a.id, a])) : null;
     const out = [
       ...words.map((c): Said => {
         const b = captionBox(lying?.get(c.id) ?? c, opts);
@@ -43,7 +46,7 @@ export default function NearlyNotes2D() {
       ...boxes.map((s): Said => ({ kind: "shape", id: s.id, at: [Math.max(s.x0, s.x1), Math.max(s.y0, s.y1), 0], notes: nearlyOfThing(s.nearly, () => shapeNow(s)) })),
     ].filter((x) => x.notes.length);
     return out.length ? out : NONE;
-  }, [captions, arrows, shapes, opts]);
+  }, [captions, arrows, shapes, model, opts]);
   // (one gone - its thing edited, said to be checked, deleted - kept where it was while its sign fades out)
   const shown = usePresence(said, (s) => `${s.kind}:${s.id}`, FADE_MS);
   return (
