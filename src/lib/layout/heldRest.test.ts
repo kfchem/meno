@@ -105,20 +105,28 @@ describe("a part cleaned up with the rest held where it is", () => {
     expect(flippable(mol, sidesOf(mol))).toEqual([]);
   });
 
-  it("draws a chain's C(CH3)2, and a silyl ether's Si, at four right angles, the chain through it as the rest has its ends: turned there, or straight on", () => {
+  it("draws a chain's C(CH3)2, and a silyl ether's Si, as the whole drawing has it: at four right angles, the chain turned there or straight on, and a long chain's in the zigzag", () => {
     // (a chain straight on through a C(CH3)2: its ends two bonds apart)
     const straight: Drawn = [{ x: -1.5, y: -Math.sqrt(3) / 2 }, { x: -1, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 1.5, y: Math.sqrt(3) / 2 }];
-    for (const [smiles, part, centre, ends, places, turned] of [
-      ["CCCCC(C)(C)CCCC", [4, 5, 6], 4, [3, 7], undefined, 90],
-      [TBS, [0, 1, 2], 1, [3, 7], undefined, 180],
-      ["CCC(C)(C)CC", [2, 3, 4], 2, [1, 5], straight, 180],
+    const square = [90, 90, 90, 90];
+    const zigzag = [60, 90, 90, 120];
+    for (const [smiles, part, centre, ends, places, turned, round] of [
+      // (the chain's length past the part is not seen in the part: the whole structure says it)
+      ["CCCCC(C)(C)CCCC", [4, 5, 6], 4, [3, 7], undefined, 120, zigzag],
+      ["CCCCC(C)(C)CCCC", [0, 1, 2, 3, 4, 5, 6], 4, [3, 7], undefined, 120, zigzag],
+      ["CCCCCCCCC(C)(O)CCCCCCC", [6, 7, 8, 9, 10, 11, 12], 8, [7, 11], undefined, 120, zigzag],
+      // (long in the part, but on a ring past it)
+      ["CCCCCC(C)(C)CCCCc1ccccc1", [0, 1, 2, 3, 4, 5, 6, 7, 8], 5, [4, 8], undefined, 180, square],
+      ["CCCCCC(C)(C)CCCCc1ccccc1", [5, 6, 7], 5, [4, 8], undefined, 180, square],
+      [TBS, [0, 1, 2], 1, [3, 7], undefined, 180, square],
+      ["CCC(C)(C)CC", [2, 3, 4], 2, [1, 5], straight, 180, square],
     ] as const) {
       const g = fromSmiles(smiles);
       const at = places ?? whole(g).places;
       const through = (p: Drawn) => Math.abs(deg(wrap(angleOf(sub(p[ends[0]], p[centre])) - angleOf(sub(p[ends[1]], p[centre])))));
-      expect(through(at)).toBeCloseTo(turned, 4);
+      expect([smiles, part, gaps(g, at, centre), Math.round(through(at))]).toEqual([smiles, part, round, turned]);
       const after = cleaned(g, part, shaken(at, part));
-      expect(gaps(g, after, centre)).toEqual([90, 90, 90, 90]);
+      expect([smiles, part, gaps(g, after, centre)]).toEqual([smiles, part, round]);
       expect(through(after)).toBeCloseTo(turned, 4);
     }
   });

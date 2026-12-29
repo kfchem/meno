@@ -338,8 +338,9 @@ describe("the conventions, whichever way the flat drawing lies", () => {
     for (const m of [flat, labelled]) {
       const chair = asChair(m, r);
       const at = new Map(chair.atoms.map((a) => [a.id, a]));
-      // (the OH straight up or down from its ring atom: axial; the OMe equatorial)
-      expect(Math.abs(at.get(hydroxyl.id)!.x - at.get(r)!.x), m === flat ? "drawn out" : "label").toBeLessThan(1e-6);
+      // (the OH up or down from its ring atom, turned no more than clears it of the OMe's O: axial; the OMe equatorial)
+      const [o, c] = [at.get(hydroxyl.id)!, at.get(r)!];
+      expect(Math.abs(o.x - c.x) / Math.abs(o.y - c.y), m === flat ? "drawn out" : "label").toBeLessThan(Math.tan((15 * Math.PI) / 180));
       expect(axialOf(chair), m === flat ? "drawn out" : "label").toMatchObject({ axial: 1, equatorial: 1 });
     }
   }, measured(1000));
