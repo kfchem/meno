@@ -136,6 +136,7 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   held("what is no reaction has no RXN file, and says so", (await given("smiles", "rxn")).startsWith("refused: An RXN file holds a reaction"));
   held("a picture alone has no structure to give, and says so", (await given("made", "smiles")).startsWith("refused: Only a picture is written here"));
   held("a new SMILES takes the place of the one shown", (await page.evaluate<string>(`(() => { const el = document.getElementById("smiles"); el.setAttribute("smiles", "CCO"); return el.get("svg"); })()`)) === (await made("CCO")));
+  await inTheMiddle(page, box);
   await until("the picture before it to be gone", () => page.evaluate<boolean>(`document.getElementById("smiles").shadowRoot.querySelectorAll(".frame svg").length === 1`));
 
   await page.evaluate(`document.getElementById("field").focus()`);
@@ -176,6 +177,42 @@ async function checked(page: Page, url: string, asked: string[]): Promise<string
   const away = [...went.filter((w) => !w.startsWith(`${origin}/`) && !w.startsWith("data:")), ...asked.filter((a) => !/^\/(meno\/|files\/a\.rxn$|$)/.test(a))];
   held(`nothing but the element's own files and the file named was asked for${away.length ? `: ${away.join(", ")}` : ""}`, away.length === 0);
   return own ?? "";
+}
+
+/** What is held of where a picture that is only looked at stands in a box of the site's: a larger one, one too small for it, and none. */
+async function inTheMiddle(page: Page, box: (id: string) => Promise<{ x: number; y: number; width: number; height: number }>): Promise<void> {
+  const natural = /width="([^"]+)" height="([^"]+)"/.exec(await made("OCC(N)C(=O)O"))!.slice(1).map(Number);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 2, mobile: false });
+  await page.evaluate(`(async () => {
+    const own = ${JSON.stringify(await made("OCC(N)C(=O)O"))};
+    const held = Object.assign(document.createElement("div"), { id: "boxes" });
+    document.body.prepend(held);
+    for (const [id, size, inside] of [["roomy", "width: 420px; height: 260px", ""], ["roomy-made", "width: 420px; height: 260px", own], ["tight", "width: 40px; height: 200px", ""], ["low", "width: 200px; height: 20px", ""], ["bare", "", ""]]) {
+      const el = Object.assign(document.createElement("${NAME}"), { id, innerHTML: inside });
+      el.style.cssText = size;
+      if (!inside) el.setAttribute("smiles", "OCC(N)C(=O)O");
+      held.append(el);
+      await el.ready;
+    }
+    await new Promise((go) => setTimeout(go, 400));
+  })()`);
+  const pictured = (id: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`((el) => (({ x, y, width, height }) => ({ x, y, width, height }))((el.shadowRoot.querySelector(".frame > svg") ?? el.querySelector("svg")).getBoundingClientRect()))(document.getElementById("${id}"))`);
+  for (const id of ["roomy", "roomy-made"]) {
+    const [at, ink] = [await box(id), await inkIn(page, await box(id))];
+    // (its paper is a margin alike on every side of the ink)
+    const [x, y] = [(ink.x0 + ink.x1) / 2 - at.width / 2, (ink.y0 + ink.y1) / 2 - at.height / 2];
+    held(`in a larger box the drawing stands in the middle ("${id}": its ink's middle ${x.toFixed(2)}, ${y.toFixed(2)} px from the box's)`, Math.abs(x) <= 0.5 && Math.abs(y) <= 0.5);
+    const p = await pictured(id);
+    held(`and as large as it is (${p.width.toFixed(1)} x ${p.height.toFixed(1)} px)`, Math.abs(p.width - natural[0]) < 0.1 && Math.abs(p.height - natural[1]) < 0.1);
+  }
+  for (const id of ["tight", "low"]) {
+    const [at, p] = [await box(id), await pictured(id)];
+    held(`in a box too small for it it is no larger than the box, in its middle ("${id}": ${p.width.toFixed(1)} x ${p.height.toFixed(1)} in ${at.width} x ${at.height} px)`, p.width < at.width + 0.1 && p.height < at.height + 0.1 && Math.abs(p.x + p.width / 2 - at.x - at.width / 2) < 0.1 && Math.abs(p.y + p.height / 2 - at.y - at.height / 2) < 0.1);
+  }
+  const bare = await box("bare");
+  held(`with no size given it is as large as its drawing (${bare.width.toFixed(1)} x ${bare.height.toFixed(1)} px)`, Math.abs(bare.width - natural[0]) < 0.1 && Math.abs(bare.height - natural[1]) < 0.1);
+  await page.evaluate(`document.getElementById("boxes").remove()`);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
 }
 
 /** What is held of an element that may be edited: the app's page in it, worked by the pointer and the keys as a visitor works it. */

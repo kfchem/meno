@@ -302,6 +302,8 @@ show structures: a custom element, its name held in one constant
 (`src`), a text written into it (`<script type="text/plain">`) or a picture made
 beforehand by `renderStructure`, which it keeps as it is. By default it shows and
 does not edit (`edit`: *A structure edited in any page*, below).
+In a box larger than its drawing, looked at or edited, the drawing stands in the
+middle, no larger than its own size but with `zoom="fit"`.
 
 To a screen reader it is a picture called by its formula, or by the author's
 `label`; of several structures, each one's formula, as the app names structures

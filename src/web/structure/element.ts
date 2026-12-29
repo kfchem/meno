@@ -70,15 +70,14 @@ const LOOK = `
   outline: 1px solid transparent; outline-offset: 1px; transition: outline-color ${DURATION.base}s ${easing}; }
 :host(:focus), :host(:focus-within) { outline-color: var(--meno-highlight); }
 :host([hidden]) { display: none; }
-.frame { position: relative; width: 100%; height: 100%; }
+.frame, .given { position: relative; width: 100%; height: 100%; display: grid; grid: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .frame > svg, ::slotted(svg) { display: block; max-width: 100%; max-height: 100%; }
-.given { width: 100%; height: 100%; }
 :host(:is([edit="on"], [edit="ask"])) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
-:host(:is([edit="on"], [edit="ask"])) .frame { display: grid; place-items: center; min-width: inherit; min-height: inherit; }
+:host(:is([edit="on"], [edit="ask"])) .frame { min-width: inherit; min-height: inherit; }
 .page { position: absolute; inset: 0; outline: none; opacity: 0; visibility: hidden; transition: opacity ${DURATION.move}s ${easing}, visibility ${DURATION.move}s; }
 .page.shown { opacity: 1; visibility: visible; transition: opacity ${DURATION.move}s ${easing}; }
 .frame > svg:not([width]) { width: 100%; height: 100%; }
-.frame > .waiting, .frame > .leaving { position: absolute; inset: 0 auto auto 0; }
+.frame > .waiting, .frame > .leaving { position: absolute; inset: 0; margin: auto; }
 .frame > .waiting { visibility: hidden; }
 .mark { position: absolute; top: 0; right: 0; width: 16px; height: 16px; border-radius: 8px; background: var(--meno-attention); color: var(--meno-paper);
   font: 600 12px/16px "IBM Plex Sans", "IBM Plex Sans JP", sans-serif; text-align: center; cursor: default; z-index: 1; }
