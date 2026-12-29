@@ -23,6 +23,7 @@
  */
 import { useEffect, useRef, type RefObject } from "react";
 import { readDrop, type ClipItem, type Flavor } from "./clipboard";
+import { heardAt } from "./page/heardAt";
 import { platform } from "./platform";
 
 /** What is known of a drag before it is dropped: whether it is of files. */
@@ -177,7 +178,7 @@ function startRouting() {
   const over = (e: DragEvent) => {
     if (own.inside()) return;
     const drag = dragOf(e);
-    if (!router.over(e.target as Element, drag)) return;
+    if (!router.over(heardAt(e) as Element, drag)) return;
     e.preventDefault();
     // A drop takes a copy: what was dragged out of Word or PowerPoint stays
     // where it was (as a move, the document would mark itself changed)
@@ -203,7 +204,7 @@ function startRouting() {
         void platform().drops?.letGo();
       }
       const dropped = { x: e.clientX, y: e.clientY, files: [...(e.dataTransfer?.files ?? [])], read: readDrop };
-      if (router.drop(e.target as Element, dragOf(e), dropped)) e.preventDefault();
+      if (router.drop(heardAt(e) as Element, dragOf(e), dropped)) e.preventDefault();
     },
     true,
   );

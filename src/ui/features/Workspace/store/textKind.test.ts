@@ -1,3 +1,4 @@
+import "../parts/all";
 import { describe, expect, it } from "vitest";
 import { holdOutputsOf } from "../../../../lib/calc/asks";
 import { readMenoFile } from "../../../../lib/doc/menoFile";

@@ -8,7 +8,8 @@
  * was lost at, not read again, as the pointer over it would ask at every
  * move. Where there are no workers - tests - it is read here.
  */
-import { figureRead, type FigurePngJob, type FigureStructures } from "./structuresRead";
+import { need, part } from "../parts/registry";
+import type { FigurePngJob, FigureStructures } from "./structuresRead";
 import { pngPixels } from "./pictures";
 import { keptWorker } from "../../../../lib/work/keptWorker";
 
@@ -17,14 +18,18 @@ const MOST_MS = 60_000;
 const lane = () => keptWorker<{ job: FigurePngJob }, { read: FigureStructures }>(() => new Worker(new URL("./structuresWorker.ts", import.meta.url), { type: "module" }), { most: MOST_MS });
 const lanes = { urgent: lane(), background: lane() };
 
+/** One read here, where there are no workers. */
+async function readHere({ picture, ...rest }: FigurePngJob): Promise<FigureStructures> {
+  const { figureRead } = part("pictureReading") ?? (await need("pictureReading"));
+  if (!picture) return figureRead(rest);
+  const { png, ...p } = picture;
+  const px = await pngPixels(new Uint8Array(png));
+  return figureRead({ ...rest, picture: { ...p, width: px.width, height: px.height, data: px.data.buffer as ArrayBuffer } });
+}
+
 /** A figure's structures, read in a worker - the urgent one for a figure the pointer is on, the other for those read ahead. */
 export function figureReadOff(job: FigurePngJob, urgent: boolean): Promise<FigureStructures> {
-  if (typeof Worker === "undefined") {
-    const { picture, ...rest } = job;
-    if (!picture) return Promise.resolve().then(() => figureRead(rest));
-    const { png, ...p } = picture;
-    return pngPixels(new Uint8Array(png)).then((px) => figureRead({ ...rest, picture: { ...p, width: px.width, height: px.height, data: px.data.buffer as ArrayBuffer } }));
-  }
+  if (typeof Worker === "undefined") return readHere(job);
   // (the bytes the reader gave, and a picture's PNG, go over as they are: no copy)
   const transfer = [...(job.drawn instanceof ArrayBuffer ? [job.drawn] : []), ...(job.picture ? [job.picture.png] : [])];
   const key = `${job.sha256}:${job.page}:${job.k}${job.picture ? ":picture" : ""}`;

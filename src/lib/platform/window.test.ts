@@ -19,7 +19,11 @@ function browserPage({ extended = false, opens = true, refuses = false, already 
   const asked: string[] = [];
   const page = {
     fullscreenElement: already ? {} : (null as object | null),
+    changed: [] as (() => void)[],
+    addEventListener: (_: string, heard: () => void) => void page.changed.push(heard),
+    removeEventListener: (_: string, heard: () => void) => void page.changed.splice(page.changed.indexOf(heard), 1),
     documentElement: {
+      matches: () => page.fullscreenElement !== null,
       requestFullscreen: async () => {
         asked.push("full");
         if (refuses) throw new TypeError("refused");
@@ -80,6 +84,50 @@ describe("the window, for a talk", () => {
     expect(await (await presentingIn("page")).windowFullScreen(true)).toEqual(NONE);
     browserPage({ refuses: true });
     expect(await (await presentingIn("page")).windowFullScreen(true)).toEqual(NONE);
+  });
+
+  it("is told left where the browser's own Escape leaves it, which no page hears as a key - and not where the talk ends it", async () => {
+    browserPage();
+    const p = await presentingIn("page");
+    const left: string[] = [];
+    const page = document as unknown as { fullscreenElement: object | null; changed: (() => void)[] };
+    const change = (to: object | null) => ((page.fullscreenElement = to), page.changed.forEach((heard) => heard()));
+    const unheard = p.fullScreenLeft(() => left.push("left"));
+    await p.windowFullScreen(true);
+    change(page.fullscreenElement);
+    expect(left).toEqual([]);
+    change(null);
+    change(null);
+    expect(left).toEqual(["left"]);
+    await p.windowFullScreen(true);
+    await p.windowFullScreen(false);
+    change(null);
+    expect(left).toEqual(["left"]);
+    unheard();
+    expect(page.changed).toEqual([]);
+    // (the app's shell is told of its own Escape as a key)
+    standInShell();
+    (await presentingIn("app")).fullScreenLeft(() => left.push("app"))();
+  });
+
+  it("is one element's own in a site's page: no second window, and the site's full screen left as it is", async () => {
+    const asked = browserPage({ extended: true });
+    const { window: talkWindow } = await import("./page/window");
+    let full = false;
+    const el = { matches: () => full, requestFullscreen: async () => void ((full = true), asked.push("element")) } as unknown as Element;
+    const own = talkWindow(() => el);
+    (document as unknown as { fullscreenElement: object }).fullscreenElement = {};
+    expect(await own.fullScreen(true)).toEqual({ ...NONE, made: true });
+    expect(asked).toEqual(["element"]);
+    // (left by the visitor: nothing more of the site's page is)
+    full = false;
+    await own.fullScreen(false);
+    expect(asked).toEqual(["element"]);
+    await own.fullScreen(true);
+    await own.fullScreen(false);
+    expect(asked).toEqual(["element", "element", "back"]);
+    expect([own.say, own.onSaid]).toEqual([undefined, undefined]);
+    expect(await talkWindow(() => null).fullScreen(true)).toEqual(NONE);
   });
 
   it("is left as it is where no shell is", async () => {

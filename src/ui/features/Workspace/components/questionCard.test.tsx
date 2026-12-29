@@ -23,6 +23,7 @@ import { answeredKey, answerPart, questionCard, type AnsweredRow, type QuestionC
 import { DrawnLayoutContext, drawnZoomOf, DrawnZoomContext, type DrawnLayout } from "./drawnLayoutContext";
 import { fittedModel, fittedScale } from "./fittedModel";
 import QuestionCard2D, { ChoiceButtons } from "./QuestionCard2D";
+import { viewGoalOf } from "./viewGoal";
 import { COLORS } from "../../../theme/colors";
 import { SELECTION_SHADE } from "./selectionShade";
 
@@ -493,6 +494,58 @@ describe("the card of what a step asks", () => {
     expect(drawn()).toBeGreaterThanOrEqual(4);
     await press();
     expect(drawn()).toBe(0);
+  });
+
+  it("eases the view along for answers opened past the canvas's edge, as far as they lie past it, and leaves it where they are all seen", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    extend(THREE as never);
+    /** Where the view goes as the first row's choices are pressed, the card's top `down` px under the canvas's: by how much, in px, and how tall the row is then. */
+    const opened = async (down: number) => {
+      const { doc, step, read } = await asked(1, 7);
+      const { waiting, of } = read();
+      const heard = new Map<string, (e: unknown) => void>();
+      const up = new Set<(e: unknown) => void>();
+      vi.stubGlobal("window", { addEventListener: (type: string, f: (e: unknown) => void) => void (type === "pointerup" && up.add(f)), removeEventListener: (_type: string, f: (e: unknown) => void) => void up.delete(f) });
+      vi.stubGlobal("requestAnimationFrame", (f: (t: number) => void) => setTimeout(() => f(performance.now()), 16));
+      vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+      const root = createRoot({ style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement);
+      const page: DrawnLayout = { atoms: [], bonds: [], opts, layout: lay({ atoms: [], bonds: [] }), laidAt: 20 };
+      let state!: () => { advance: (t: number) => void; camera: THREE.OrthographicCamera; gl: { domElement: unknown } };
+      const y = (300 - down) * PX;
+      await act(async () => {
+        await root.configure({ gl: nothingDrawn(heard) as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: 1 / PX, position: [0, 0, 10] } });
+        state = root.render(
+          <EditorProvider tabId="opened-past" document={doc}>
+            <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
+              <DrawnLayoutContext.Provider value={page}>
+                <PageHits>
+                  <QuestionCard2D step={step} x={0} y={y} waiting={waiting} of={of} order={106} onAnswer={() => {}} />
+                </PageHits>
+              </DrawnLayoutContext.Provider>
+            </DrawnZoomContext.Provider>
+          </EditorProvider>,
+        ).getState as never;
+      });
+      const settle = async () => {
+        for (let i = 0; i < 12; i++) await act(async () => (await new Promise((r) => setTimeout(r, 40)), state().advance(i)));
+      };
+      await settle();
+      const choice = ASKED.head + ASKED.pad + CHOICE_AT.row + ASKED.choice / 2;
+      const at = { clientX: 400 + ASKED_W / PX / 2, clientY: down + choice, button: 0, buttons: 1, target: state().gl.domElement, preventDefault: () => undefined, stopImmediatePropagation: () => undefined, stopPropagation: () => undefined };
+      await act(async () => heard.get("pointerdown")!(at));
+      await act(async () => [...up].forEach((f) => f(at)));
+      await settle();
+      const goal = viewGoalOf(state().camera);
+      await act(async () => void root.unmount());
+      vi.unstubAllGlobals();
+      return goal;
+    };
+    expect(await opened(20)).toBeUndefined();
+    const goal = (await opened(500))!;
+    expect(goal.x).toBe(0);
+    // (down the page: what lay under the canvas's lower edge comes up)
+    expect(goal.y).toBeLessThan(-40 * PX);
+    expect(goal.zoom).toBeCloseTo(1 / PX, 9);
   });
 
   it("is kept clear of by a card put down after it", async () => {

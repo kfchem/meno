@@ -2428,7 +2428,8 @@ comes in its own pull request.
   add: got, then set up as any plugin is, asking first. (The plugin for
   stereoisomers is named only for a drawing that leaves a configuration
   open: ethanol, or a drawing with its wedges, needs the one that makes
-  structures in 3D alone.) Where the list is
+  structures in 3D alone; where neither is here, that one is named first,
+  whatever is drawn.) Where the list is
   not here yet, it offers to list them, asking first too; offline, it says
   the list needs the network. The list is fetched only with the
   chemist's consent - asked first, or already given for the list, when it

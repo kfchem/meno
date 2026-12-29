@@ -6,7 +6,7 @@
  * nor what the person lets it do (`amend`).
  */
 import type { WorkspaceDocument } from "../document";
-import { framedForCard } from "../pageGl/conversationCard";
+import { framedForCard } from "../pageGl/conversationFrame";
 import { NEW_RIGHTS, type Conversation, type Rights, type Said, type Sent } from "./types";
 
 const finite = (...xs: number[]) => xs.every(Number.isFinite);

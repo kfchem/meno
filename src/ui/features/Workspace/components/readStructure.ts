@@ -12,8 +12,9 @@ import type { EditorStore } from "../store";
 import type { PictureItem } from "../store/types";
 import { styleOf } from "../../../../lib/chem/style";
 import { conversationRooms, pageBoxes } from "../utils/freePlace";
-import { placedBeside } from "../utils/figures";
-import { readBox, readPicture } from "../utils/readFigure";
+import { placedBeside } from "../utils/figurePlaces";
+import { doorFor } from "../parts/asked";
+import { part } from "../parts/registry";
 
 type Region = { x0: number; y0: number; x1: number; y1: number };
 
@@ -44,7 +45,10 @@ export async function readStructure(
   ui.working(by === "plugin" ? "Reading the picture with the plugin…" : "picture" in source ? "Reading the picture…" : "Reading the figure…");
   ui.say(null);
   try {
-    const read = "picture" in source ? await readPicture(source.picture, by) : await readBox(source.sha256, source.page, source.box, ui.working, by);
+    // (what reads them: there in the app; on its way in a page that is not Meno's, what was asked is done once it has come)
+    const reads = part("pictureReading") ?? (await doorFor("pictureReading", store));
+    if (!reads) return;
+    const read = "picture" in source ? await reads.readPicture(source.picture, by) : await reads.readBox(source.sha256, source.page, source.box, ui.working, by);
     if ("none" in read) {
       ui.say(read.none);
       // (a picture Meno read nothing from: the plugin chosen to read pictures offered by name - run only when the chemist asks)

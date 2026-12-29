@@ -409,7 +409,9 @@ structures stand at an arrow's two sides, `lib/chem/arrowSides.ts`):
 
 - **Which structures.** The reactants are the structure nearest the arrow's
   tail and those standing on from it, each within four bonds of the last (room
-  for a "+"); the products, likewise from its point. Reagents written over or
+  for a "+"); the products, likewise from its point. The nearest stands within
+  five bonds of that end or, in the arrow's own line, within eight: a row put
+  down by hand and not lined up yet is one scheme, numbered to its end. Reagents written over or
   under the arrow are not of the reaction. The menu offers the map only where
   something stands on either side. Two joined by a "+" midway between them may
   stand farther apart, up to eight bonds each from it, in the arrow's row or

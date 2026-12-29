@@ -18,7 +18,7 @@ import type { WorkspaceDocument } from "../document";
 import { CHANGED_SINCE, type Changed, type Lit, type PageCalls, type Shown3D } from "./change";
 import { noteTurns } from "../store/turnJournal";
 import { noteFrames } from "../store/frameJournal";
-import { PART_WAY } from "./said";
+import { MAY_NOT_PROPOSE, PART_WAY } from "./said";
 import type { Turn3D } from "../store/types";
 import { namesSeen, thingsTold } from "./thingsTold";
 import type { View3D } from "./tools";
@@ -280,9 +280,6 @@ const notRead = (x: Answered): Answered => ({ by: "tool", tool: x.tool, answer: 
 export function readNotSent(c: Conversation, to: Receiver | null): Answered[] {
   return c.said.flatMap((x) => (x.by === "tool" && !x.outside && !hadBy(x, to) && rightOf(x.tool) === "read" && x.answer !== MAY_NOT_READ ? [x] : []));
 }
-
-/** Why a change is refused where the conversation may not propose any. */
-const MAY_NOT_PROPOSE = "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens";
 
 /** Whether a refusal is a turn's own, which says nothing of the page: said to one who may not read it too. Each of a call it stopped begins so (`stoppedBefore`). */
 const ofTheTurn = (why: string) => why === MAY_NOT_PROPOSE || why.startsWith("Stopped ");

@@ -11,7 +11,8 @@ import { readStereo, type DrawnAtom, type DrawnBond } from "../../../../lib/layo
 import { layout2D } from "../../../../lib/layout/engine";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { chair } from "../../../../lib/layout/testdata/projections";
-import { figureFrom, figureLabels, type FigureResult } from "./figures";
+import { figureFrom, figureLabels } from "./figures";
+import type { FigureResult } from "./figurePlaces";
 
 /** A bond on the page, in points. */
 const L = 20;

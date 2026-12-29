@@ -94,7 +94,8 @@ import type { Shape } from "../pageGl/shapes";
 import { cardState, passSaid, refusedState } from "../workflow/cardState";
 import { runViews } from "../workflow/runViews";
 import { stateInRuns } from "../workflow/runOrder";
-import { useHost } from "../../../../lib/page/host";
+import { topmostAt, useHost } from "../../../../lib/page/host";
+import { heardAt } from "../../../page";
 
 type Pt = { x: number; y: number };
 
@@ -837,7 +838,7 @@ export default function Workflow2D() {
     // (a port: a step's input, or a set's giving - found by its shape on the page, as the page's WebGL takes the pointer - or one
     //  on a card opened over the rest, in its HTML)
     const port = hitAt({ x: ev.clientX, y: ev.clientY }, (key) => key.startsWith("port:"));
-    const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+    const el = topmostAt(gl.domElement, ev.clientX, ev.clientY);
     const on = dropOn(port?.key ?? null, { take: el?.closest("[data-take]")?.getAttribute("data-take"), give: el?.closest("[data-give-set]")?.getAttribute("data-give-set") }, (x) => exitSets.get(`${x.step}:${x.exit}`)?.id);
     if (on) return on;
     if (el !== gl.domElement) return null;
@@ -1083,7 +1084,7 @@ export default function Workflow2D() {
     const letGo = () => store.getState().setWorkflowView({ chosenSet: null });
     const onPress = (e: PointerEvent) => {
       // (its tab is drawn by WebGL: what is under the press asked of the page's regions)
-      const hit = e.target === gl.domElement ? hitNow.current({ x: e.clientX, y: e.clientY }) : null;
+      const hit = heardAt(e) === gl.domElement ? hitNow.current({ x: e.clientX, y: e.clientY }) : null;
       if (!(hit?.key === `set:${chosenSet}` && hit.part === "tab")) letGo();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -1365,8 +1366,7 @@ export default function Workflow2D() {
           state: under ? { ...line, turning: false } : line,
           ...(state === "running" && run?.view.line ? { said: run.view.line, ...(s.kind === "render" ? { saidInWords: true as const } : {}) } : {}),
           ...(state === "running" && run && (run.view.share != null || run.view.total > 1) ? { progress: run.view.share ?? run.view.ended / run.view.total } : {}),
-          // (how long it has run goes on by the second on the card, whole there: not said again beside it, standing still)
-          stateTip: [line.clock ? "" : line.text, s.ran?.named].filter(Boolean).join("\n"),
+          named: s.ran?.named,
           selected: selFlow.steps.has(s.id),
           inputs: inputs.length > 1 && !under ? inputs.map((p) => p.name) : [],
           inputRooms: inputs.map((p) => (countsIn.get(takeKey(s.id, p.id)) ?? 0) * countRoom(Math.max(2, wiredFrom.get(takeKey(s.id, p.id))?.length ?? 0))),
@@ -1607,7 +1607,7 @@ export default function Workflow2D() {
     const bar = eased("bar");
     const d = cardFace(
       { ...item, opacity, lineColour: edgeColour(eased("chosen") ?? (item.selected ? 1 : 0)), ...(rgb.every((v) => v != null) ? { toneColour: ofShares(rgb[0]!, rgb[1]!, rgb[2]!) } : {}), ...(item.progress != null && bar != null ? { progress: bar } : {}) },
-      statePointed === stepOfKey(item.key),
+      !moving && statePointed === stepOfKey(item.key),
     );
     cards.shapes.push(...d.shapes);
     cards.texts.push(...d.texts);

@@ -3,7 +3,7 @@
  * a word - and what may not: a signed size or heat, and a tail of more than one line. (Found in review.)
  */
 import { describe, expect, it } from "vitest";
-import { leadingLabel } from "./pageStructures";
+import { leadingLabel } from "./compoundWords";
 
 describe("a number heading a line, with what follows its comma", () => {
   it("takes a yield or a ratio set with a sign, a space before its percent, or on a second line", () => {

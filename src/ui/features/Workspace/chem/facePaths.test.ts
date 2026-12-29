@@ -1,5 +1,6 @@
 // Which face of a ring its metal is on, beyond the page's own Clean-up (faceKept.test.ts): in a file saved and opened, in a SMILES copied and
 // read, from a molecule in 3D, and by a conversation's own commands.
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildEditorModelFromRXN, moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { writeMolfile, writeRxnfile, writeSdf } from "../../../../lib/chem/molWriter";

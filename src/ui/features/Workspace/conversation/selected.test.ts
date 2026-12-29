@@ -17,6 +17,7 @@ import { selectionCount } from "../utils/menuScope";
 import { cardMiddle, conversationsIn, selectable } from "./selected";
 import { pressCard, pressTab } from "./cardPress";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
+import "../parts/all";
 
 // A conversation is selected by its card as the page's other things are, and moves with the rest of the selection - by the arrow keys
 // and by a drag - as its tab drags it: its frame with its card, what lies inside left where it is, and what the card comes to cover eased

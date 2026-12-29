@@ -7,7 +7,8 @@
  */
 import type { Asked3D } from "../chem/asked3d";
 import type { FigureSource } from "../components/readStructure";
-import type { FigureResult, Unread } from "../utils/figures";
+import { need } from "../parts/registry";
+import type { FigureResult, Unread } from "../utils/figurePlaces";
 
 export type Programs = {
   /** The workers a 3D structure is made by, and the options they are asked with - let go of when `signal` ends. */
@@ -22,7 +23,7 @@ let put: Programs | null = null;
 export async function programsNow(): Promise<Programs> {
   if (put) return put;
   // (loaded as they are first asked for: what reaches the plugins' workers and the reader is the page's, never loaded for a conversation that asks none)
-  const [{ asked3d }, { readBox, readPicture }] = await Promise.all([import("../chem/asked3d"), import("../utils/readFigure")]);
+  const [{ asked3d }, { readBox, readPicture }] = await Promise.all([import("../chem/asked3d"), need("pictureReading")]);
   return { asked3d, read: (s, by) => ("picture" in s ? readPicture(s.picture, by) : readBox(s.sha256, s.page, s.box, undefined, by)) };
 }
 

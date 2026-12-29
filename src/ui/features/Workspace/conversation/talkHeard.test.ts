@@ -1,4 +1,5 @@
 // Held beside talk.test.ts: the words of a reply that comes quickly are shown while it comes, not only once it pauses; and a reply stopped before it said anything keeps no empty reply of the model's.
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

@@ -26,6 +26,8 @@ export type AtomsCounted = (part: Model) => HeavyAtoms;
 const SIDE_GAP_BONDS = 4;
 /** How near the arrow's tail or point the nearest structure must be: in bonds (as an RXN file takes a reaction, chem/reactionFile). */
 const NEAR_BONDS = 5;
+/** How far on in its own line an arrow reaches, where nothing stands nearer: a row put down by hand, not lined up yet. In bonds, as far as a "+" midway joins. */
+const IN_LINE_BONDS = 8;
 
 /** How far to one side of the line between two structures an arrow may lie and still stand between them: in bonds. */
 const BETWEEN_BONDS = 1;
@@ -630,6 +632,12 @@ class ArrowSides {
     return of.taken;
   }
 
+  /** Whether a structure `off` from an arrow's end is near enough to be the nearest there: within `NEAR_BONDS`, or on in the arrow's own line within `IN_LINE_BONDS`. */
+  private reaches(arrow: Arrow, side: SideName, { s, off }: { s: Placed; off: number }): boolean {
+    if (off < NEAR_BONDS * NOMINAL_BOND_LENGTH) return true;
+    return off < IN_LINE_BONDS * NOMINAL_BOND_LENGTH && this.fromLine(arrow, side, s.box) <= NEARER_BONDS * NOMINAL_BOND_LENGTH;
+  }
+
   /** The same, gone on with only as far as is asked: one structure's neighbours at a time. */
   private growing(arrow: Arrow, side: SideName, elsewhere: (s: Placed, first: Placed | null) => boolean, begun?: Placed): Growing {
     const { from, to } = arrowEnds(arrow);
@@ -637,7 +645,7 @@ class ArrowSides {
     const at: Box = { x0: end.x, y0: end.y, x1: end.x, y1: end.y };
     const apart = (p: Box, q: Box) => this.others(arrow).some((b) => standsBetween(b, p, q));
     const left = this.byDistance(arrow, side);
-    const first = begun ?? left.find(({ s, off }) => off < NEAR_BONDS * NOMINAL_BOND_LENGTH && !apart(at, s.box) && !elsewhere(s, null))?.s ?? this.atPlus(arrow, side, (s) => !apart(at, s.box) && !elsewhere(s, null));
+    const first = begun ?? left.find((of) => this.reaches(arrow, side, of) && !apart(at, of.s.box) && !elsewhere(of.s, null))?.s ?? this.atPlus(arrow, side, (s) => !apart(at, s.box) && !elsewhere(s, null));
     if (!first) return { taken: [], which: new Set(), on: () => false };
     const taken = [first];
     const which = new Set(first.of);

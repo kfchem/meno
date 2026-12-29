@@ -45,6 +45,7 @@ import { thingsNamed } from "../presenting/slideSteps";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import type { Molecule3D } from "./types";
 import { appsFiles } from "../../../../test/appsFiles";
+import "../parts/all";
 
 await appsFiles();
 

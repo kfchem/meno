@@ -13,7 +13,7 @@ import { chemistry } from "../../../../lib/chem/molecule";
 import { style3dOf } from "../style3dOf";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { boxFitted, eyeOf, middleAfterPan } from "../utils/page";
-import { besideColumn, letViewGoalGo, setViewGoal, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
+import { besideColumn, letViewGoalGo, setViewGoal, setViewOpened, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
 import { canvasSeen } from "../utils/seenFrom";
 import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
 import { viewToShow } from "../utils/viewShow";
@@ -284,6 +284,8 @@ export default function FitToContent2D({
       cam.zoom = z;
       cam.updateProjectionMatrix();
       cam.position.set(cx, cy, cam.position.z);
+      // (made with this to show: with the column over it from the first, whole beside that too - ./coverLayer)
+      if (firstView) setViewOpened(cam);
       // (PanZoom2D hears of a fit from the store, before this canvas is told of it: it has the view's middle as it was, and would set it back
       //  there at its next frame, the zoom kept - what reaches further to one side than the other then cut off. A drawing's file: taken up from here)
       if (store.getState().fitKept === trigger) setViewRelaid(cam);

@@ -6,6 +6,7 @@
  * page: Boc-tyramine O-tosylate, its atoms knocked off their places, an arrow, and the same with a bromine beside its methyl. With nothing
  * on it each way that lays out the whole structure writes both of its groups by name, which is what would take them away.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as k } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";

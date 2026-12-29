@@ -77,8 +77,8 @@ export type CardFaceOf = {
   toneColour?: string;
   /** Its edge's colour as it eases as the card is chosen or let go (Workflow2D): the accent where chosen, the hairline else, where none is given. */
   lineColour?: string;
-  /** Its full words, said in the tip as its state is pointed at: the state's, and the run's name. */
-  stateTip?: string;
+  /** What its run said by name, in the tip as its state is pointed at. */
+  named?: string;
   selected: boolean;
   /** Its inputs' names, beside their ports on its left, where it takes more than one. */
   inputs: readonly string[];
@@ -259,10 +259,12 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
     );
   const stateRect = { x0: c.x + P(textLeft), x1: c.x + P(textLeft + col), y0: c.y - P(stateTop + laid.state.length * CARD.line), y1: c.y - P(stateTop) };
   const regions: Region[] = [{ key: c.key, part: "card", rect: box, z }];
-  if (c.stateTip) regions.push({ key: c.key, part: "state", rect: stateRect, z: z + 1 });
-  const tip = statePointed && c.stateTip ? { key: `${c.key}:state`, text: c.stateTip, x: (stateRect.x0 + stateRect.x1) / 2, y: (stateRect.y0 + stateRect.y1) / 2, w: stateRect.x1 - stateRect.x0, h: stateRect.y1 - stateRect.y0 } : null;
+  // (in the tip as they are pointed at: the state's words where the card has no room for all of them - or, going on by the second, none that stand still - and what its run named)
+  const tipSaid = [ticking || spaced(laid.state.join(" ")) === spaced(c.state.text) ? "" : c.state.text, c.named].filter(Boolean).join("\n");
+  if (tipSaid) regions.push({ key: c.key, part: "state", rect: stateRect, z: z + 1 });
+  const tip = statePointed && tipSaid ? { key: `${c.key}:state`, text: tipSaid, x: (stateRect.x0 + stateRect.x1) / 2, y: (stateRect.y0 + stateRect.y1) / 2, w: stateRect.x1 - stateRect.x0, h: stateRect.y1 - stateRect.y0 } : null;
   return { shapes, texts, icons, regions, heightPx: h, tip, clock };
 }
 
-/** How wide `text` is in a card's state line (`cardFace`): whether it is cut, and so wants its tip. */
-export const stateCut = (text: string) => textWidth(text, 11) > 2 * (CARD.w - 2 * CARD.hair - 2 * CARD.side - CARD.icon - CARD.gap);
+/** Words with each run of spaces as one, as lines broken at them are put together again. */
+const spaced = (text: string) => text.replace(/\s+/g, " ").trim();

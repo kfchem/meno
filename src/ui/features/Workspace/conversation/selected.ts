@@ -1,4 +1,5 @@
-import { cardRect } from "../pageGl/conversationCard";
+import { cardRect } from "../pageGl/conversationFrame";
+import { part } from "../parts/registry";
 import { molecules3dIn } from "../utils/selection";
 import type { Conversation } from "./types";
 
@@ -23,10 +24,13 @@ export function cardMiddle(c: Framed): Pt | null {
 /** Whether a conversation can be selected: it has a card on the page. */
 export const selectable = (c: Framed): boolean => cardMiddle(c) != null;
 
+/** Of `conversations`, those a gesture that takes all it comes over may take: the ones there to be seen. With what draws them not there (../parts/registry) that is none: they are kept, and never selected, moved or deleted unseen. */
+export const inSight = <C extends Framed>(conversations: readonly C[]): C[] => (part("conversations") ? conversations.filter(selectable) : []);
+
 /** The conversations whose card's middle a box (two corners) or a lasso (its points) takes, as a step is taken by its card's. */
 export function conversationsIn(conversations: readonly Framed[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
   return molecules3dIn(
-    conversations.flatMap((c) => {
+    inSight(conversations).flatMap((c) => {
       const at = cardMiddle(c);
       return at ? [{ id: c.id, at }] : [];
     }),

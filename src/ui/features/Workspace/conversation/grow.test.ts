@@ -5,6 +5,7 @@
  * pointer - lit, one change set with the turn's others; refused where the field refuses, in its words, and where it would reach past
  * the frame.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";

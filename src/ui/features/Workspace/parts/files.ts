@@ -1,0 +1,72 @@
+/**
+ * Which files are a part's own, by path under src: what a page that is not Meno's does not fetch till the part is needed, and what nothing
+ * outside the part imports but its door (./registry). Read by the tests alone (apart.test.ts).
+ */
+import type { PartName } from "./registry";
+
+type Files = {
+  /** The part's own: each a file, or a folder with all in it. */
+  own: readonly string[];
+  /** Files in those folders that are the page's, there whether or not the part is: what keeps, moves, selects and saves its records. */
+  page: readonly string[];
+  /** The app's own window, which no other page mounts: it may name the part's files as they are. */
+  window: readonly string[];
+};
+
+const W = "ui/features/Workspace/";
+
+export const PART_FILES: { readonly [N in PartName]: Files } = {
+  column: {
+    own: [
+      `${W}parts/column.ts`,
+      `${W}TextColumn.tsx`,
+      `${W}LockedPdf.tsx`,
+      `${W}presenting/StepList.tsx`,
+      `${W}utils/markdownSheet.ts`,
+      ...["ColumnText", "FindField", "MarkdownRows", "MarkdownText", "PdfColumn", "PictureFlight", "PrintButton", "TextFind", "TextFlight", "TextSheets2D", "WordsFlight"].map((name) => `${W}components/${name}.tsx`),
+      ...["columnDrawn", "fingerScroll", "sheetPictures", "textFinding", "textFlightSetting"].map((name) => `${W}components/${name}.ts`),
+      ...["CompoundSetTableBody", "SetTableBody", "StructuresTableBody", "ValueTableBody"].map((name) => `${W}workflow/${name}.tsx`),
+      ...["index.ts", "MarkdownBody.tsx", "TextBody.tsx", "columnText.ts", "editor.ts", "linePictures.ts", "markdownCode.ts", "markdownLinks.ts", "markdownPictures.ts", "markdownReader.ts", "useMarkdownType.ts"].map((name) => `ui/features/TextEditor/${name}`),
+      ...["colouring", "find", "grammars", "shell"].map((name) => `lib/text/${name}.ts`),
+    ],
+    page: [],
+    window: [],
+  },
+  conversations: {
+    own: [
+      `${W}parts/conversations.ts`,
+      `${W}conversation/`,
+      `${W}components/AskCard2D.tsx`,
+      `${W}components/ConversationGone2D.tsx`,
+      `${W}components/ConversationLit2D.tsx`,
+      `${W}pageGl/askCard.ts`,
+      `${W}pageGl/conversationCard.ts`,
+      `${W}pageGl/conversationCardParts.ts`,
+      `${W}pageGl/conversationScroll.ts`,
+      "ui/features/SettingsPanel/ConversationSettings.tsx",
+    ],
+    page: ["discarded", "ops", "saved", "scope", "selected", "sentence", "trial", "types", "waits"].map((name) => `${W}conversation/${name}.ts`),
+    window: ["App.tsx", "ui/features/SettingsPanel/", "ui/views/leaving.ts"],
+  },
+  looks: {
+    own: [`${W}parts/looks.ts`, ...["ArrowStylePanel", "DocumentStylePanel", "Styles3DPart", "components/Shown3D"].map((name) => `${W}${name}.tsx`), "ui/features/StyleEditor/"],
+    page: [],
+    window: ["App.tsx", "ui/features/SettingsPanel/"],
+  },
+  pictureReading: {
+    own: [`${W}parts/pictureReading.ts`, "lib/figure/", ...["figures", "pageStructures", "pictureOff", "pictureWorker", "readFigure", "structuresRead", "structuresWorker", "tracedPicture"].map((name) => `${W}utils/${name}.ts`)],
+    page: ["lib/figure/letters.ts"],
+    window: [],
+  },
+  renders: {
+    own: [`${W}parts/renders.ts`, `${W}render/`, "lib/scene/"],
+    page: ["filmSteps", "frameWords", "presets", "renderer", "renderOptions", "savePicture"].map((name) => `${W}render/${name}.ts`),
+    window: ["App.tsx"],
+  },
+};
+
+/** Whether `module` is of the part `name` alone. */
+export const isOf = (name: PartName, module: string): boolean => {
+  const { own, page } = PART_FILES[name];
+  return !page.includes(module) && own.some((at) => (at.endsWith("/") ? module.startsWith(at) : module === at));
+};

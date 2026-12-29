@@ -1,4 +1,5 @@
 import type { Turn3D } from "../store/types";
+import { cross, dot, facing, lying, norm, standing, unit, without, type Seen } from "./atomsApart";
 
 /**
  * The turn that lays points in 3D best over points on the page: of all
@@ -36,15 +37,16 @@ export function turnOver(from: ArrayLike<number>, to: ArrayLike<number>): Turn3D
  * up it, its least towards the viewer - so that a linear molecule (HCN) is
  * seen side-on, not end-on as one ball, and a planar one face-on. Of the
  * points `xyz` (x, y and z in turn): the axes of their spread about their
- * centre (Jacobi's sweeps), and the turn laying them over those axes on the
- * page (`turnOnto`). None for one point, or points all in one place.
+ * centre (Jacobi's sweeps), and the turn laying those axes along the page's
+ * (`turnOver`). None for one point, or points all in one place.
  *
  * The same molecule is always seen the same way, whatever noise its
  * coordinates carry - two calculations of it alike: each axis pointing the
  * way the lowest-numbered point off it lies; and where the spread is alike
  * two or three ways (`ALIKE`, a symmetric top - benzene, methane), the axes
  * in that plane, or space, taken through the lowest-numbered points off
- * the rest, not as the sweeps happen to leave them.
+ * the rest, not as the sweeps happen to leave them. Such a molecule is then
+ * turned so that no atom of it hides another: ./atomsApart.
  */
 export function principalTurn(xyz: ArrayLike<number>): Turn3D | undefined {
   const n = Math.floor(xyz.length / 3);
@@ -82,29 +84,18 @@ export function principalTurn(xyz: ArrayLike<number>): Turn3D | undefined {
   // (each pointing the way the lowest-numbered point off it lies)
   e1 = towards(e1, d, off);
   e2 = towards(e2, d, off);
-  // (where each point lies along the two: on the page, across and up)
-  const onPage = new Float64Array(2 * n);
-  d.forEach((p, i) => {
-    onPage[2 * i] = dot(p, e1);
-    onPage[2 * i + 1] = dot(p, e2);
-  });
-  return turnOnto(xyz, onPage);
+  // (and a symmetric top turned from there where an atom would hide another; one alike all three ways always, as it
+  //  has no view of its own)
+  const now: Seen = [e1, e2];
+  [e1, e2] = (alike(l1, l3) ? standing(d, off) : alike(l1, l2) ? facing(d, now, off) : alike(l2, l3) ? lying(d, now, off) : undefined) ?? now;
+  // (where each point lies so: across the page, up it, and towards the viewer)
+  const e3 = cross(e1, e2);
+  return turnOver(xyz, d.flatMap((p) => [dot(p, e1), dot(p, e2), dot(p, e3)]));
 }
 
 /** How alike two spreads along principal axes may be, as a share of the largest, to be taken as one: a symmetric top's, with noise. */
 export const ALIKE = 0.02;
 
-const dot = (p: readonly number[], q: readonly number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
-const norm = (p: readonly number[]) => Math.sqrt(dot(p, p));
-const unit = (p: readonly number[]) => {
-  const l = norm(p) || 1;
-  return p.map((v) => v / l);
-};
-const without = (p: readonly number[], along: readonly number[]) => {
-  const k = dot(p, along);
-  return p.map((v, i) => v - k * along[i]);
-};
-const cross = (p: readonly number[], q: readonly number[]) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
 /** `v`, or the other way, so that the lowest-numbered point lying off the plane across it lies its way. */
 const towards = (v: number[], d: readonly number[][], off: number) => {
   const first = d.find((p) => Math.abs(dot(p, v)) > off);
