@@ -9,6 +9,7 @@ import { carriedOf } from "../utils/workspace";
 import { layoutEmf } from "../../../../lib/chem/emf";
 import { ACS_1996 } from "../../../../lib/chem/style";
 import type { InkLook } from "./types";
+import "../../../../testing/slidesThere";
 
 function editor() {
   const doc = createWorkspaceDocument();

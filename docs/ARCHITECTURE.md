@@ -762,9 +762,17 @@ kept and done in its order as it comes. Those with a door:
   else it is asked for as the pointer comes onto a selection's port or a selection's menu opens, by a step, a procedure or a table put down,
   or by a copy pasted that holds one. It is no part by name: a workflow is drawn on a page given without `steps` too. The page keeps what a
   set, a step and a wire are, and the port that makes a selection an input, with a wire pulled out of it (`components/SelectionPort2D`,
-  `wireDrawn`): pulled before the part has come, the set is made and the wire let go where it was, as it comes.
+  `wireDrawn`): pulled before the part has come, the set is made and the wire let go where it was, as it comes;
+- `presenting`, the slides and print frames as they lie on the page, the talk given from them with its fades, morphs and the presenter's
+  view, what a slide's steps are worked out by as one is added (`presenting/pairs`, `morphs`, `stepThings`), and what is written for paper:
+  a frame's print, the slides' PDF, Export's PDF and columns. In a browser a document that holds a slide is shown once it is there; else it
+  is asked for as the pointer comes onto one of Quick Add's icons for slides and print, as a selection's menu opens where the drawing is
+  edited, or by a copy pasted that holds one. It is no part by name: `slides` in `pageParts.ts` says whether a page offers them, and they are
+  drawn on a page given without it too. The page keeps what a slide and its steps are, how they are put down, moved, reordered, deleted and
+  copied (`presenting/slideSteps`, `printFrames`). A talk asked for before the part has come begins as it comes, once, and not where a key,
+  a press or a scroll came meanwhile (`present` in the store's slides).
 
-What a step says of itself is of the last two alike: how it does its work and what it still needs of its options, each kind's in words of
+What a step says of itself is of `calculations` and `workflow` alike: how it does its work and what it still needs of its options, each kind's in words of
 its own (`workflow/kindSaid`, `stepNeeds`), and the files those words come from (`barrierStep`, `substituents`, `lib/nodes`,
 `lib/energyDiagram` ...). A card says it and a run refuses by it; a page with no step asks for none of it, and the store asks it of the door
 as a step is put down (`optionsNeed`). The page keeps the record of each kind (`workflow/kinds`: what it takes and gives, its name, its
@@ -793,7 +801,8 @@ How they are kept:
   however many gestures waited; the next need asks for it anew. `npm run browser-element` refuses the part of a picture's reading once and
   holds all of this (`scripts/browser/pictureRead.ts`), and holds the styles' panel back to see it slide open whole once it comes
   (`stylesOpened.ts`), and the texts' part, for a new text and for a file that holds one (`textsFetched.ts`), and the workflow's,
-  for a wire pulled out of a selection and for a file that holds a set (`workflowFetched.ts`).
+  for a wire pulled out of a selection and for a file that holds a set (`workflowFetched.ts`), and the slides', for one put down from Quick Add and for a file that holds
+  some (`slidesFetched.ts`).
 - **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.

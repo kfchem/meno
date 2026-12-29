@@ -1,9 +1,8 @@
 /**
  * *Slides as PDF…*, on a slide's menu and on the save icon's: where to write
  * it asked first, then the slides made a PDF (./slidesPdf) and written. One
- * at a time: asked for again while one is being made, it does nothing.
+ * at a time: ./usePrints.
  */
-import { useCallback, useRef } from "react";
 import { SolidsNotDrawn } from "../../../../lib/chem/layout2d";
 import { DEFAULT_LABEL_FAMILY, type Cut } from "../../../../lib/chem/labelFonts";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
@@ -19,7 +18,7 @@ import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import type { PageDeps } from "./printPage";
 import { slideDrawing, slidesPdf, suggestedPdfPath } from "./slidesPdf";
-import { pageDeps } from "./usePrintFrame";
+import { pageDeps } from "./printFrame";
 
 /** The file the canvas draws a typeface's letters from - its own bold, italic or both, asked for `as` those: null where it draws them from the default one's, or has none of its own so. */
 export async function fontOf(family: string, as: Cut = {}): Promise<FontFile | null> {
@@ -83,31 +82,25 @@ export function pdfDeps(st: EditorState, style: DrawingStyle, drawing: PageDeps[
 }
 
 /** Writes the slides to a PDF the chemist names; `say` told what was left out, or why there is none, and `working` that it is being made. */
-export function useSlidesPdf(store: EditorStore, say: (words: string) => void, working: (words: string | null) => void, sayFailed?: (at: string, words: string) => void, works?: (at: string) => void): () => Promise<void> {
-  const busy = useRef(false);
-  return useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      const st = store.getState();
-      const taken = st.openedName ? await takenBeside(withEnding(st.openedName, "pdf"), isThere) : undefined;
-      const path = await askWhere({ title: "Slides as PDF", name: suggestedPdfPath(st, taken), kinds: [{ name: "PDF", extensions: ["pdf"] }] });
-      if (!path) return;
-      working("Making the PDF…");
-      // (the page as it is once the place is chosen)
-      const now = store.getState();
-      const style = styleOf(now.docStyle);
-      const { bytes, said } = await slidesPdf(now, style, pdfDeps(now, style), path);
-      await writeDocument(path, bytes);
-      works?.("slides");
-      if (said) say(said);
-    } catch (e) {
-      const why = e instanceof SolidsNotDrawn ? "No PDF was made: the molecules in 3D could not be drawn." : `No PDF was made: ${e instanceof Error ? e.message : String(e)}`;
-      if (sayFailed) sayFailed("slides", why);
-      else say(why);
-    } finally {
-      working(null);
-      busy.current = false;
-    }
-  }, [store, say, working, sayFailed, works]);
+export async function writeSlides(store: EditorStore, say: (words: string) => void, working: (words: string | null) => void, sayFailed?: (at: string, words: string) => void, works?: (at: string) => void): Promise<void> {
+  try {
+    const st = store.getState();
+    const taken = st.openedName ? await takenBeside(withEnding(st.openedName, "pdf"), isThere) : undefined;
+    const path = await askWhere({ title: "Slides as PDF", name: suggestedPdfPath(st, taken), kinds: [{ name: "PDF", extensions: ["pdf"] }] });
+    if (!path) return;
+    working("Making the PDF…");
+    // (the page as it is once the place is chosen)
+    const now = store.getState();
+    const style = styleOf(now.docStyle);
+    const { bytes, said } = await slidesPdf(now, style, pdfDeps(now, style), path);
+    await writeDocument(path, bytes);
+    works?.("slides");
+    if (said) say(said);
+  } catch (e) {
+    const why = e instanceof SolidsNotDrawn ? "No PDF was made: the molecules in 3D could not be drawn." : `No PDF was made: ${e instanceof Error ? e.message : String(e)}`;
+    if (sayFailed) sayFailed("slides", why);
+    else say(why);
+  } finally {
+    working(null);
+  }
 }

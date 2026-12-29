@@ -846,7 +846,7 @@ size: a figure for a paper, a page of a handout, a poster's panel.
     PDFs as they lie, as their authors allow printing them - one that may
     not be printed is left out of the print, and that is said; so is a
     picture whose image cannot be read, or is damaged - in a notice, *Not in
-    the print*, as of an SVG (`usePrintFrame` `leftOutOfPrint`). It stays
+    the print*, as of an SVG (`printFrame` `leftOutOfPrint`). It stays
     until it is let go, with its workspace: out of sight while another tab
     is in front, back with it, and gone as it is closed.
   Under the drawing: the PDFs' pages, then the pictures - and where things
@@ -1501,7 +1501,7 @@ on the page shows there).
   pictures). A kind added to `WorkspaceDocument` without an answer there
   does not compile, and its test, which reads the document's kinds from
   its source, fails. `printPage` gives the pictures it could not have.
-  `useSlidesPdf.ts`: the dialog, the typefaces' files and the pictures'
+  `writeSlides.ts`: the dialog, the typefaces' files and the pictures'
   pixels of the window, and the file written (`lib/io/writeDocument`).
 - `lib/pdf/drawnPages.ts` reads the page's SVG and writes it as a page's
   content: the few elements and attributes `createSVG` and `paperSvg`
@@ -1567,7 +1567,7 @@ on the page shows there).
   (`paperSvg`: an SVG the paper's size in points, its view the frame's, the
   drawing's SVG - fileActions `seenDrawingSvg`, molecules in 3D at 300 dpi
   - put where it lies, the PDFs' pages and pictures under it).
-  `presenting/usePrintFrame.ts`: *Print…*. `lib/pdf/print.ts`
+  `presenting/printFrame.ts`: *Print…*. `lib/pdf/print.ts`
   `showPageToPrinter`: the page put in the window's print document, its
   images and typefaces made ready, the dialog asked for on the paper -
   `src-tauri/src/pdf.rs` `pdf_print_window` with a `paper`, which on macOS

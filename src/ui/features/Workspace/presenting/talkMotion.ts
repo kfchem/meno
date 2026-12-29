@@ -7,7 +7,7 @@
  * one goes as the other comes and lies all the while over and under what it did. Pure: times in ms, on a clock of the caller's.
  */
 import { easeInOut } from "./zoomPath";
-import { clicksOf, thingsNamed, timesOf } from "./slideSteps";
+import { clicksOf, sameAway, thingsNamed, timesOf } from "./slideSteps";
 import type { SlideStep, Thing } from "../store/types";
 import type { Black } from "./stage";
 
@@ -72,8 +72,6 @@ export const END_MS = 220;
 
 /** A share too small to be seen: half a step of a colour on the screen. */
 const NONE = 1 / 512;
-
-export const sameAway = (a: Away, b: Away): boolean => a.length === b.length && a.every((k, i) => k === b[i]);
 
 export const atRest = (away: Away): Motion => ({ under: away, start: null, legs: [], steps: false });
 

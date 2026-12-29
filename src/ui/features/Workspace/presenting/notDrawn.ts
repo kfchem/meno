@@ -1,6 +1,6 @@
 /**
  * What of the page has no lines, words or image where the page is written for paper or another program - on a slide's page of a PDF
- * (./slidesPdf) and the presenter's small picture of it (./talkPictures), in a print (./usePrintFrame), in Export's PDF, SVG and PNG
+ * (./slidesPdf) and the presenter's small picture of it (./talkPictures), in a print (./printFrame), in Export's PDF, SVG and PNG
  * (../fileActions), in the pictures a copy puts on the clipboard (../clipboardActions: the EMF, the PNG) - by what it is called: said
  * there, never left out without a word. Of every kind of thing a page holds, `ON_A_SLIDE` says how it is with it, and `WAYS_OUT` where
  * one of these ways is otherwise: a kind more has no place in it, and does not compile, until it is answered for.
@@ -71,6 +71,10 @@ export const WAYS_OUT = {
   copy: ["pdfs", "pictures"],
 } as const satisfies Record<string, readonly ("pdfs" | "pictures")[]>;
 export type WayOut = keyof typeof WAYS_OUT;
+
+/** Whether a part holds anything an Export draws: a structure, an arrow, a "+", words, a picture, a molecule in 3D, a shape, writing by hand, a catalytic cycle, an orbital free on the page. */
+export const draws = (part: Drawn): boolean =>
+  !!(part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length || part.relations?.length || part.pictures?.length);
 
 /** Everywhere on the page: a frame all of it lies in. */
 export const EVERYWHERE = { x: 0, y: 0, w: Infinity, h: Infinity };

@@ -70,6 +70,21 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     page: ["lib/figure/letters.ts"],
     window: [],
   },
+  presenting: {
+    own: [
+      `${W}parts/presenting.ts`,
+      ...["Letters2D", "RelationsOnWay", "Slides2D", "StepMarks2D", "StepPairs2D", "joinLine", "slideNumber"].map((name) => `${W}components/${name}.tsx`),
+      ...["HeldNotes", "InBetween", "PresentLayer", "Presenter", "TalkMorphs", "TalkPage"].map((name) => `${W}presenting/${name}.tsx`),
+      ...["columnAgain", "columnPicture", "drawnBetween", "moleculesBetween", "pageMix", "partPdf", "placing", "presenterPictures", "printFrame", "printPage", "slidesPdf", "stepMarks", "talkAhead", "talkFades", "talkPictures", "talkPresenter", "talkTurns", "talkWays", "wordsBetween", "writeSlides"].map((name) => `${W}presenting/${name}.ts`),
+      ...["drawnFonts", "drawnPages", "write"].map((name) => `lib/pdf/${name}.ts`),
+      "lib/picture/jpegParts.ts",
+      "ui/presenter/",
+    ],
+    // (what keeps, moves, selects and saves slides and their steps, and what a talk leaves off the page's own things)
+    page: ["AwayGroup.tsx", "columnFrame.ts", "guideFade.ts", "guides.ts", "notDrawn.ts", "notInSaid.ts", "printFrames.ts", "slideSteps.ts", "slides.ts", "stage.ts", "talkAway.ts", "usePrints.ts", "zoomPath.ts"].map((name) => `${W}presenting/${name}`),
+    // (the presenter's view, a window of its own)
+    window: ["presenter.tsx"],
+  },
   renders: {
     own: [`${W}parts/renders.ts`, `${W}render/`, "lib/scene/"],
     page: ["filmSteps", "frameWords", "presets", "renderer", "renderOptions", "savePicture"].map((name) => `${W}render/${name}.ts`),
@@ -94,9 +109,12 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
 /**
  * Files of more than one part and of no page: what a step says of itself (`kindSaid`), what a run makes of a set's entries, and the work of
  * the steps whose card says it in their own words, with the lib's behind them. What a page keeps, copies and saves a step by stands apart
- * from each, in files the page has (`kinds`, `entries`, `positions`, `lib/steps/numbering` ...).
+ * from each, in files the page has (`kinds`, `entries`, `positions`, `lib/steps/numbering` ...). And what a talk makes of its slides'
+ * steps, and what becomes something else in one (`pairs`, `morphs`), which the slides' part and the list of steps in the column both ask.
  */
 export const OFF_THE_PAGE: readonly string[] = [
+  ...["morphs", "pairs", "stepThings", "stepsOnStacks", "talk", "talkMotion"].map((name) => `${W}presenting/${name}.ts`),
+  ...["atomsSharedOff", "laidOver3d"].map((name) => `${W}utils/${name}.ts`),
   ...["addStep", "barrierStep", "checkStructures", "convergedSaid", "ensembleStep", "entriesMade", "enumerate", "joinStep", "kindSaid", "pairs", "setAside", "stepNeeds", "stereoKept", "stereoisomers", "structuresTable", "substituents", "takeFrames", "wireLanes"].map((name) => `${W}workflow/${name}.ts`),
   ...["add", "base", "ensemble", "filter", "group", "join", "match", "tag"].map((name) => `lib/nodes/${name}.ts`),
   ...["compareBonding", "restraints", "species"].map((name) => `lib/steps/${name}.ts`),

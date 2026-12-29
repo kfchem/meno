@@ -6,6 +6,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { SlideStep } from "../store/types";
 import { talkWithPage } from "./talkPictures.fixture";
 import { REST_MS, TalkPresenter } from "./talkPresenter";
+import "../../../../testing/slidesThere";
 
 const words = (id: number) => ({ thing: "caption" as const, id });
 const HERE = { is: "here" } as const;

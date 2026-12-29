@@ -1665,7 +1665,7 @@ As this part of step 5 was built (#155, from main beside step 3):
     set holds in its frame - of a selection those selected, of a slide those
     lying on it - is said in the same notice, by kind and count: "A PDF, 2 texts
     and a workflow on the page." (`notInSvg`; Export's PDF says it in the
-    same words, `presenting/usePrintFrame` `leftOutOfPrint`). That notice is
+    same words, `presenting/printFrame` `leftOutOfPrint`). That notice is
     one, of the last way out taken: the next print, export or copy puts its
     own in its place, or, leaving nothing out, lets it go
     (`presenting/notInSaid`). A slide's Export takes the pictures lying on it. A copy's pictures for

@@ -7,6 +7,7 @@ import { menuScope } from "../utils/menuScope";
 import { pointOfStyle } from "../restyle";
 import { frameOfPaper, printFrameAround } from "../presenting/printFrames";
 import { DEFAULT_STYLE_CHOICE } from "../../../../lib/chem/style";
+import "../../../../testing/slidesThere";
 
 function editor() {
   const doc = createWorkspaceDocument();
