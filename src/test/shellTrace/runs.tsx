@@ -520,7 +520,6 @@ export const RUNS: Record<string, Run> = {
       "plugin:fs|exists": false,
     },
     go: async ({ step }) => {
-      await paperThere();
       const { WRITERS } = await import("../../lib/io/writers");
       const page = await workspace();
       step("Save, where it has no file yet");
@@ -574,6 +573,7 @@ export const RUNS: Record<string, Run> = {
       // (a PDF packed by Meno's own code: packed by the machine's, its bytes would differ from one machine to another)
       vi.stubGlobal("CompressionStream", undefined);
       const page = await workspace();
+      await paperThere();
       page.store.setState({ openedName: "/work/ethane.mol" });
       for (const kind of ["mol", "sdf", "rxn", "svg", "pdf"] as const) {
         step(`Export as ${WRITERS[kind].name}, of what was opened from a file, under a name with no ending`);
