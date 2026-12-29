@@ -18,6 +18,7 @@
 import type { ClipItem, Flavor } from "../clipboard";
 import type { FigureDrawn } from "../figure/drawn";
 import type { Appended, FileNow } from "../io/writeDocument";
+import type { AskedJobFile, AskedKeptFile, ClearedSaved, FoundJobFile, Job, JobAsk, JobFolderFiles, JobsFolder, KeptFilesWhere, WrittenBack } from "../jobs";
 import type { OfficeStructure } from "../ole";
 import type { Back } from "../pageBack";
 import type { NetConnection, NetTask } from "../net/network";
@@ -180,8 +181,8 @@ export type Kind = { name: string; extensions: string[] };
 export type Files = {
   /** Where to write a file, asked, `name` suggested - a name, or one beside a file given out before; it has one of the endings of `kinds`, whatever it was called. */
   askSave(what: { title: string; name: string; kinds?: Kind[] }): Promise<Picked | null>;
-  /** Files to read, asked. */
-  askOpen(what: { title?: string; many: boolean; kinds: Kind[] }): Promise<Picked[] | null>;
+  /** Files to read, asked; of any kind where none is named. `name`: the one looked for, or one beside a file given out before. */
+  askOpen(what: { title?: string; name?: string; many: boolean; kinds?: Kind[] }): Promise<Picked[] | null>;
   /** `bytes` written there, whole or not at all. `keepOld`: the file there first kept beside it. `save`: what `saving` gave for it. `appended`: files the shell adds to it itself. Where the old one is kept, and the file as it then is. */
   write(to: Target, bytes: Uint8Array, how?: { keepOld?: boolean; save?: number; appended?: Appended[] }): Promise<{ kept: string | null; now: FileNow | null }>;
   read(from: Target): Promise<Uint8Array>;
@@ -280,6 +281,66 @@ export type Network = {
 /** Null where Meno has no network of its own to answer for. */
 export type NetworkPart = Network | null;
 
+// ---- Jobs: programs run for a workflow's steps, apart from Meno (lib/jobs, lib/runners)
+
+/** Each job is known by its id, and a file of its by its name in the job's folder. What a job is, and when one is the same, is lib/jobs' and lib/jobKeys'. */
+export type Jobs = {
+  /** One made, to wait its turn: its id. */
+  start(ask: JobAsk): Promise<string>;
+  state(id: string): Promise<Job>;
+  /** Every one, those asked for first first. */
+  list(): Promise<Job[]>;
+  /** What its log says from byte `from` on, and where to read from next. */
+  log(id: string, from: number): Promise<{ text: string; next: number }>;
+  files(id: string): Promise<string[]>;
+  read(id: string, name: string): Promise<string>;
+  /** All it gave, as one digest. */
+  digest(id: string): Promise<string>;
+  folder(id: string): Promise<Target>;
+  /** Asked to stop, together; why, of each that could not be. */
+  stop(ids: string[]): Promise<Record<string, string>>;
+  /** One stopped alone: recorded failed, its step goes on. */
+  stopAlone(id: string): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** Every finished one's folder taken away: how many. */
+  clearFinished(): Promise<number>;
+  /** What a finished one's program made taken out of its folder: the bytes freed. */
+  trim(id: string): Promise<number>;
+  /** The bytes the finished ones' folders hold. */
+  finishedBytes(): Promise<number>;
+  /** A program installed separately, as it is now: where it is, its size, when it was written. */
+  programStamp(path: string): Promise<string>;
+  /** The computer's cores and its memory, in MiB. */
+  resources(): Promise<{ cores: number; physical: number; memory: number }>;
+  /** What all may use at once, and whether the computer is kept awake for them. */
+  limit(limits: { cores: number; memory: number; awake: boolean }): Promise<void>;
+  /** The folder they are made in. */
+  madeIn(): Promise<JobsFolder>;
+  /** A folder, asked of the person; null where they chose none. */
+  askFolder(title: string): Promise<Target | null>;
+  /** They are made in `folder` from now on; null: in Meno's own again. */
+  makeIn(folder: Target | null): Promise<JobsFolder>;
+  /** The files a workspace may keep of one, `also` looked for by name; null where its folder is not here. */
+  kept(id: string, also: readonly string[]): Promise<JobFolderFiles | null>;
+  /** Where each file `asked` for a save to `to` is; read whole and checked, where `whole`. */
+  filesWhere(to: Target, asked: readonly AskedJobFile[], whole: boolean): Promise<(FoundJobFile | null)[]>;
+  /** The same of a workspace's own files, looked for in `places` too; and whether `saved` may hold one found nowhere, or one of `lost`. */
+  keptFilesWhere(what: { to: Target; saved: Target | null; places: readonly Target[]; asked: readonly AskedKeptFile[]; lost: readonly string[]; whole: boolean }): Promise<KeptFilesWhere>;
+  /** One file's bytes set down for the save `save`; and all of that save's taken away. */
+  setDown(save: string, sha256: string, bytes: Uint8Array): Promise<void>;
+  takeAway(save: string): Promise<void>;
+  /** A copy made for the session of a workspace's file, as it was opened, with `files` in it: where it is. */
+  copyOpened(file: Target, now: { size: number; mtime: number | null }, files: readonly { sha256: string; size: number }[]): Promise<string>;
+  /** A file kept of a job written back out: from a workspace's file, from its bytes, or - `there` - as it was written before. */
+  writeBack(file: { job: string; name: string; sha256: string }, source: { from: string; via?: string } | { bytes: Uint8Array } | { there: true }): Promise<WrittenBack>;
+  /** The log of a job whose file was written back out, read. */
+  logWrittenBack(back: WrittenBack): Promise<string>;
+  /** The folders of `jobs` put in the Trash, each once `file` is found to hold all of it. */
+  clearSaved(file: Target, jobs: readonly { job: string; files: readonly { name: string; sha256: string; size: number }[] }[]): Promise<ClearedSaved>;
+};
+/** Null where no program can be run. */
+export type JobsPart = Jobs | null;
+
 // ---- Meno's log
 
 export type Log = { say(level: "error" | "warn", text: string): void };
@@ -289,8 +350,6 @@ export type LogPart = NotYet<Log>;
 
 /** Plugins, their environments and their processes. */
 export type PluginsPart = NotYet<object | null>;
-/** Jobs of a workflow's steps: each known by its id, its state asked of the shell, its files reached through it. */
-export type JobsPart = NotYet<object | null>;
 /** Meno kept up to date. */
 export type UpdatePart = NotYet<object | null>;
 

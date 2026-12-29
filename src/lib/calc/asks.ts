@@ -12,11 +12,9 @@
  * (`findOutput`), the file chosen taken only if it is the same.
  */
 import { create } from "zustand";
-import { isTauri } from "@tauri-apps/api/core";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { readFile } from "@tauri-apps/plugin-fs";
 import type { KeptData, MenoFile } from "../doc/menoFile";
 import { readerById, readerIdOfLine, type ReaderPlugin } from "./catalog";
+import { askWhich, bytesAt } from "../io/chosen";
 import { kindOf } from "../io/kinds";
 import { textOf } from "../io/text";
 import type { Reader } from "./client";
@@ -76,9 +74,9 @@ export function holdOutputsOf(file: MenoFile): void {
 export type ReadAt = (path: string) => Promise<string | null>;
 
 const readAt: ReadAt = async (path) => {
-  if (!isTauri()) return null;
   // (as Open reads: bytes, as lib/io/text reads them - the text its hash was taken of)
-  return readFile(path).then((bytes) => textOf(bytes), () => null);
+  const bytes = await bytesAt(path);
+  return bytes && textOf(bytes);
 };
 
 /** An output kept where it was, read again: its text, where it is there and unchanged - the same SHA-256 - and kept for the session; else none. */
@@ -139,8 +137,8 @@ export async function outputBytes(source: { sha256: string; path?: string }, rea
 export type Pick = (source: CalcSource) => Promise<{ path: string; text: string } | null>;
 
 const pickWithDialog: Pick = async (source) => {
-  const picked = await openDialog({ title: `Find ${source.name}`, defaultPath: source.path ?? source.name, multiple: false });
-  if (typeof picked !== "string") return null;
+  const picked = await askWhich({ title: `Find ${source.name}`, name: source.path ?? source.name });
+  if (picked == null) return null;
   const text = await readAt(picked);
   return text == null ? null : { path: picked, text };
 };

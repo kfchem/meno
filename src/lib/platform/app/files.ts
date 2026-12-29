@@ -21,8 +21,8 @@ export const files = (shell: Transport): Files => ({
     const path = await save({ title, defaultPath: name, ...(kinds ? { filters: kinds } : {}) });
     return path ? picked(asKind(path, kinds)) : null;
   },
-  async askOpen({ title, many, kinds }) {
-    const paths = await open({ ...(title ? { title } : {}), multiple: many, filters: kinds });
+  async askOpen({ title, name, many, kinds }) {
+    const paths = await open({ ...(title ? { title } : {}), ...(name ? { defaultPath: name } : {}), multiple: many, ...(kinds ? { filters: kinds } : {}) });
     return paths ? [paths].flat().map(picked) : null;
   },
   read: (from) => readFile(pathOf(from)),

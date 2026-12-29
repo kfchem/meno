@@ -139,6 +139,17 @@ up, which is said. Whether a purpose may use the network is asked of the chemist
 on the page, before anything is asked of the app (`lib/net/network.ts`
 `askToConnect`), and the app lets nothing through that was not allowed.
 
+Jobs (`jobs`, asked by `lib/runners` and `lib/jobs`): a program run for a
+workflow's step, begun, looked at, stopped and taken away, each known by its id;
+what the computer has and what jobs may use of it; the folder they are made in;
+and their files as a workspace's file keeps them, listed, found, set down for a
+save and written back out. The app's alone, and null in a page, which runs no
+program: nothing is asked there, and a saved workspace's own files are sent from
+the page. What a job is, when one is the same and what a save keeps of it are
+`lib/jobs`, `lib/jobKeys` and `workflow/keptJobs`'s. A calculation's output no
+longer held is read again where it was, or asked of the chemist, through `files`
+(`lib/io/chosen.ts` `bytesAt`, `askWhich`).
+
 The clipboard (`clipboard`) and what is dragged in from other programs
 (`drops`), both asked for by `lib/clipboard` and `lib/drop` in Meno's own
 terms, `ClipItem` and `Flavor`: in the app the system's clipboard and the
@@ -2377,7 +2388,7 @@ closing quits Meno once they have been asked to stop.
 | `write_document` | `lib/platform/app/documents.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `leave_at_once` | `lib/doc/unsavedWork.ts` | `yes`: *Leave at once* pressed as Meno closes: the documents still being written are given up as it goes, not waited for; else that was called off (`underway.rs`; docs/FILE-IO.md, *Not closed on a file being written*). |
-| `opened_kept` | `lib/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
+| `opened_kept` | `lib/platform/app/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
 | `font_families` | `lib/platform/app/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
 | `font_file` | `lib/platform/app/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/platform/app/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). HTML, beside the text of a table: `public.html` on a Mac, "HTML Format" on Windows, its header of byte offsets written and read by `to_html_format` and `from_html_format`; a header that says what cannot be, more than 4,000,000 bytes, and a writing not known are as no HTML. |
@@ -2395,12 +2406,12 @@ closing quits Meno once they have been asked to stop.
 | `opened_files` | `lib/openedFiles.ts` | The workspace files opened from outside Meno that the page has not taken yet, taken (`opened.rs`; `opened-files` as one comes). |
 | `update_state`, `update_check`, `update_restart_check`, `update_restart` | `lib/update.ts` | Where keeping Meno up to date is; a look (and download) through the proxy; whether a restart into the update downloaded may be asked for (not while jobs wait or run that installing would stop); that restart, once the window is left for good - Meno quits, the update installed as it does, and is started again. |
 | `window_seen` | `lib/platform/app/window.ts` | Whether the main window can be seen now - not where its own state says it is minimised or hidden (`windowseen.rs`; `window:seen` as it changes): the page's running marks ask no frames while it cannot. |
-| `job_start` | `lib/jobs.ts` | A job's folder made, its input written, its runner started; returns its id. |
+| `job_start` | `lib/platform/app/jobs.ts` | A job's folder made, its input written, its runner started; returns its id. |
 | `program_where` | `lib/plugins/installed.ts` | Where a plugin's program installed separately is, as a job would take it - where the chemist located it (that alone, `exact`, for one just picked), where the system finds programs, or where it is usually installed - with its version and, where it is too old for Meno, why; none, where it is found nowhere. |
-| `job_state`, `jobs_list` | `lib/jobs.ts` | A job's record, or every job's - *gone* where its runner went without saying how it ended. |
-| `job_log`, `job_files`, `job_read`, `job_folder` | `lib/jobs.ts` | A job's log from a byte on; the files in its folder, one read; where they are. |
-| `jobs_stop`, `job_remove`, `jobs_clear_finished` | `lib/jobs.ts` | Jobs asked to stop, together; a finished job's folder taken away, or every finished one's. |
-| `job_trim`, `jobs_finished_bytes` | `lib/jobs.ts` | What a finished job made taken out of its folder, its log and input kept; the bytes every finished job's folder holds. |
+| `job_state`, `jobs_list` | `lib/platform/app/jobs.ts` | A job's record, or every job's - *gone* where its runner went without saying how it ended. |
+| `job_log`, `job_files`, `job_read`, `job_folder` | `lib/platform/app/jobs.ts` | A job's log from a byte on; the files in its folder, one read; where they are. |
+| `jobs_stop`, `job_remove`, `jobs_clear_finished` | `lib/platform/app/jobs.ts` | Jobs asked to stop, together; a finished job's folder taken away, or every finished one's. |
+| `job_trim`, `jobs_finished_bytes` | `lib/platform/app/jobs.ts` | What a finished job made taken out of its folder, its log and input kept; the bytes every finished job's folder holds. |
 
 Events: `uv:log`, `uv:err` (plain strings); `ext:stdout`, `ext:stderr`,
 `ext:exit` (JSON strings `{ id, line? }`). `ext:exit` is emitted exactly once

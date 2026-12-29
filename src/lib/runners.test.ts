@@ -9,7 +9,10 @@ vi.mock("@tauri-apps/api/core", async (actual) => ({
   },
 }));
 
+import { appsJobs } from "../test/appsJobs";
 import { runnerOf, runners, THIS_COMPUTER } from "./runners";
+
+appsJobs();
 
 describe("the runners", () => {
   it("are this computer's alone for now, which has every job not named for another", () => {

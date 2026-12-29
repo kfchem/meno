@@ -7,8 +7,10 @@
  * seam - its jobs named by its id before theirs (`<runner>:<job>`), so that
  * every job says which runner has it. Core knows no scheduler.
  */
-import { invoke } from "@tauri-apps/api/core";
+import { fileOf } from "./io/chosen";
 import type { Job, JobAsk } from "./jobs";
+import { platform } from "./platform";
+import type { Jobs } from "./platform/types";
 
 /** What a runner does: each of a job's ways, by the job's id. */
 export type Runner = {
@@ -34,6 +36,12 @@ export type Runner = {
   clearFinished(): Promise<number>;
 };
 
+/** `what` asked of the shell's jobs (lib/platform `jobs`), as it is wanted; refused where no program can be run. */
+export const ofJobs = <T>(what: (jobs: Jobs) => Promise<T>): Promise<T> => {
+  const jobs = platform().jobs;
+  return jobs ? what(jobs) : Promise.reject(new Error("Jobs run in the app only."));
+};
+
 /** The jobs asked to stop in this turn, told to the runner together: those of a step of many entries end at once, not one after another. */
 let stopping: { ids: string[]; asked: Promise<Record<string, string>> } | null = null;
 
@@ -42,7 +50,7 @@ function stopTogether(id: string): Promise<void> {
     const ids: string[] = [];
     const asked = Promise.resolve().then(() => {
       stopping = null;
-      return invoke<Record<string, string>>("jobs_stop", { ids });
+      return ofJobs((jobs) => jobs.stop(ids));
     });
     stopping = { ids, asked };
   }
@@ -56,18 +64,18 @@ function stopTogether(id: string): Promise<void> {
 export const THIS_COMPUTER: Runner = {
   id: "this-computer",
   name: "This computer",
-  start: (ask) => invoke<string>("job_start", { payload: ask }),
-  state: (id) => invoke<Job>("job_state", { id }),
-  list: () => invoke<Job[]>("jobs_list"),
-  log: (id, from) => invoke<{ text: string; next: number }>("job_log", { id, from }),
-  files: (id) => invoke<string[]>("job_files", { id }),
-  read: (id, name) => invoke<string>("job_read", { id, name }),
-  digest: (id) => invoke<string>("job_digest", { id }),
-  folder: (id) => invoke<string>("job_folder", { id }),
+  start: (ask) => ofJobs((jobs) => jobs.start(ask)),
+  state: (id) => ofJobs((jobs) => jobs.state(id)),
+  list: () => ofJobs((jobs) => jobs.list()),
+  log: (id, from) => ofJobs((jobs) => jobs.log(id, from)),
+  files: (id) => ofJobs((jobs) => jobs.files(id)),
+  read: (id, name) => ofJobs((jobs) => jobs.read(id, name)),
+  digest: (id) => ofJobs((jobs) => jobs.digest(id)),
+  folder: (id) => ofJobs((jobs) => jobs.folder(id)).then(fileOf),
   stop: stopTogether,
-  stopAlone: (id) => invoke<void>("job_stop_alone", { id }),
-  remove: (id) => invoke<void>("job_remove", { id }),
-  clearFinished: () => invoke<number>("jobs_clear_finished"),
+  stopAlone: (id) => ofJobs((jobs) => jobs.stopAlone(id)),
+  remove: (id) => ofJobs((jobs) => jobs.remove(id)),
+  clearFinished: () => ofJobs((jobs) => jobs.clearFinished()),
 };
 
 const RUNNERS = new Map<string, Runner>([[THIS_COMPUTER.id, THIS_COMPUTER]]);

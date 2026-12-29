@@ -7,6 +7,7 @@ import { clipboard } from "./clipboard";
 import { drops } from "./drops";
 import { entrance } from "./entrance";
 import { files } from "./files";
+import { jobs } from "./jobs";
 import { network } from "./network";
 import { office } from "./office";
 import { open } from "./open";
@@ -39,10 +40,10 @@ export const app = (shell: Transport = desktop): Platform => ({
   open,
   // (lib/log)
   log: NOT_YET,
-  // (lib/plugins, lib/pyEnv, lib/runners)
+  // (lib/plugins, lib/pyEnv)
   plugins: NOT_YET,
-  // (lib/jobs)
-  jobs: NOT_YET,
+  // (./jobs)
+  jobs: jobs(shell),
   // (./entrance)
   entrance: entrance(shell),
   // (./network)

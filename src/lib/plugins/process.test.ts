@@ -66,6 +66,9 @@ import type { PythonPlugin } from "../calc/catalog";
 import { ChemNotAsked } from "../roles/client";
 import { IDLE_MS } from "./idle";
 import { onWorkerStopped, stopWorker, workerOf, workerRunning } from "./process";
+import { appsJobs } from "../../test/appsJobs";
+
+appsJobs();
 
 const plugin = { id: "manyread", name: "manyread", profile: "plugin-manyread", worker: "plugins/manyread/0.2.1/worker.py", roles: [], reads: [], writes: [] } as unknown as PythonPlugin;
 

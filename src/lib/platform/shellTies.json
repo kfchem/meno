@@ -5,11 +5,9 @@
     "src/main.tsx": 1
   },
   "files": {
-    "src/lib/calc/asks.ts": 3,
     "src/lib/defaultApps.ts": 1,
     "src/lib/doc/editMenu.ts": 2,
     "src/lib/doc/unsavedWork.ts": 1,
-    "src/lib/jobs.ts": 1,
     "src/lib/log.ts": 1,
     "src/lib/openedFiles.ts": 2,
     "src/lib/plugins/awake.ts": 1,
@@ -22,15 +20,11 @@
     "src/lib/plugins/usedBefore.ts": 1,
     "src/lib/pyEnv.ts": 4,
     "src/lib/roles/modelKey.ts": 1,
-    "src/lib/runners.ts": 1,
     "src/lib/update.ts": 3,
-    "src/ui/features/SettingsPanel/JobSettings.tsx": 2,
     "src/ui/features/SettingsPanel/LicenceSettings.tsx": 1,
     "src/ui/features/SettingsPanel/LogSettings.tsx": 1,
     "src/ui/features/SettingsPanel/PictureSettings.tsx": 1,
     "src/ui/features/Workspace/utils/readFigure.ts": 1,
-    "src/ui/features/Workspace/utils/workspace.ts": 1,
-    "src/ui/features/Workspace/workflow/keptJobs.ts": 1,
     "src/ui/layouts/WindowButtons.tsx": 2
   }
 }

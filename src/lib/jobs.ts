@@ -7,11 +7,11 @@
  * fit what Settings lets jobs use; each has its log, and a record of how it
  * ended.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import { targetOf } from "./io/chosen";
 import { platform } from "./platform";
 import type { CalculationSettings } from "./settings/appSettings";
-import { runnerOf } from "./runners";
+import type { Target } from "./platform/types";
+import { ofJobs, runnerOf } from "./runners";
 
 export { computerCores, MOST_THREADS, pageThreadsOf, runningOf, threadsOf } from "./cores";
 
@@ -105,7 +105,7 @@ export const readJobFile = (id: string, name: string) => runnerOf(id).read(id, n
 /** What a job gave, as one digest - compared when it is taken up again. */
 export const jobDigest = (id: string) => runnerOf(id).digest(id);
 /** A program installed separately as it is now, for a job's key: where it is, its size, and when it was written. */
-export const programStamp = (path: string) => invoke<string>("program_stamp", { path });
+export const programStamp = (path: string) => ofJobs((jobs) => jobs.programStamp(path));
 /** Where a job's files are, for *Show files*. */
 export const jobFolder = (id: string) => runnerOf(id).folder(id);
 
@@ -118,7 +118,7 @@ export type UnreadJobFile = { name: string; size: number | null; role: KeptRole;
 /** What a job's folder gives a workspace's file to keep (src-tauri keptjobs.rs `kept_files`): its files, and those there that could not be read; and whether it holds more than Meno looks at (`more`), files of it then in neither list. */
 export type JobFolderFiles = { files: KeptJobFile[]; unread: UnreadJobFile[]; more?: true };
 /** A job's files a workspace may keep, and those that could not be read, where its folder is on this computer; null where it is not. `also`: the names of those a workspace's file has of it, looked for by name where the folder holds more than Meno looks at. */
-export const jobKept = (id: string, also: readonly string[] = []) => invoke<JobFolderFiles | null>("job_kept", { id, also });
+export const jobKept = (id: string, also: readonly string[] = []) => ofJobs((jobs) => jobs.kept(id, also));
 /** A file the page may read, as it is now: its size, and when it was last written (ms); none where it is not there or may not be read (src-tauri keptjobs.rs `file_now`). */
 export const fileNow = async (path: string): Promise<{ size: number; mtime: number | null } | null> => (await platform().files?.now?.(targetOf(path))) ?? null;
 /** A job file a save keeps whose job's folder the page did not find (src-tauri keptjobs.rs `job_files_where`): by its SHA-256, its job, its name and size there, and the workspace files to look in first (`from`). */
@@ -132,7 +132,7 @@ export type FoundJobFile = { from?: string; via?: string };
  * back out to; each where `whole` read whole and checked by its SHA-256,
  * else by its name and size alone.
  */
-export const jobFilesWhere = (target: string, asked: readonly AskedJobFile[], whole: boolean) => invoke<(FoundJobFile | null)[]>("job_files_where", { target, asked, whole });
+export const jobFilesWhere = (target: string, asked: readonly AskedJobFile[], whole: boolean) => ofJobs((jobs) => jobs.filesWhere(targetOf(target), asked, whole));
 /** One of a workspace's own files a save keeps - an output, a text, a PDF, a picture - asked for by its SHA-256: its size, where known without reading it; an output's own file, where it was read from (`at`); whether it is a PDF Meno may hold (`pdf`). */
 /** Or a step's job (`of`, its SHA-256 then none): what the file saved over keeps of it, asked of that file alone (`KeptFilesWhere`'s `named`). */
 export type AskedKeptFile = { sha256: string; size?: number; at?: string; pdf?: boolean; of?: string };
@@ -152,13 +152,13 @@ export type NamedJobFile = { job: string; name: string; role: KeptRole | ""; siz
  * by SHA-256), or does not read as a whole workspace.
  */
 export const keptFilesWhere = (target: string, saved: string | null, places: readonly string[], asked: readonly AskedKeptFile[], whole: boolean, lost: readonly string[] = []) =>
-  invoke<KeptFilesWhere>("kept_files_where", { target, saved, places, asked, lost, whole });
+  ofJobs((jobs) => jobs.keptFilesWhere({ to: targetOf(target), saved: saved == null ? null : targetOf(saved), places: places.map(targetOf), asked, lost, whole }));
 /** One job file's bytes, sent alone, set down by Meno for the save `save` - checked by its SHA-256 - to be added to the file as it is written (keptjobs.rs `job_file_staged`). */
-export const stageJobFile = async (save: string, sha256: string, bytes: Uint8Array): Promise<void> => void (await invoke("job_file_staged", bytes, { headers: { save, sha256 } }));
+export const stageJobFile = async (save: string, sha256: string, bytes: Uint8Array): Promise<void> => void (await ofJobs((jobs) => jobs.setDown(save, sha256, bytes)));
 /** The job files set down for the save `save` taken away: a save that was not written (keptjobs.rs `job_files_unstaged`). */
-export const unstageJobFiles = (save: string) => invoke<void>("job_files_unstaged", { save });
+export const unstageJobFiles = (save: string) => ofJobs((jobs) => jobs.takeAway(save));
 /** A copy of the workspace file at `path` made by Meno for the session, as the page read it and with each of `files` in it, and where it is (src-tauri openedcopy.rs); none where none was made, or the page has no Meno behind it. */
-export const openedKept = async (path: string, size: number, mtime: number | null, files: readonly { sha256: string; size: number }[]): Promise<string | null> => (isTauri() ? invoke<string>("opened_kept", { path, size, mtime, files }).catch(() => null) : null);
+export const openedKept = async (path: string, size: number, mtime: number | null, files: readonly { sha256: string; size: number }[]): Promise<string | null> => (await platform().jobs?.copyOpened(targetOf(path), { size, mtime }, files).catch(() => null)) ?? null;
 export type WrittenBack = { work: string; differs: boolean };
 /**
  * A file a workspace kept of the job `id` written back out (src-tauri
@@ -169,9 +169,9 @@ export type WrittenBack = { work: string; differs: boolean };
  * is not it was left as it is.
  */
 export const writeJobBack = (id: string, name: string, sha256: string, source: { from: string; via?: string } | { bytes: Uint8Array } | { there: true }) =>
-  "from" in source
-    ? invoke<WrittenBack>("job_write_back", new Uint8Array(), { headers: { job: id, name, sha256, from: encodeURIComponent(source.from), ...(source.via ? { via: encodeURIComponent(source.via) } : {}) } })
-    : invoke<WrittenBack>("job_write_back", "bytes" in source ? source.bytes : new Uint8Array(), { headers: { job: id, name, sha256 } });
+  ofJobs((jobs) => jobs.writeBack({ job: id, name, sha256 }, source));
+/** The log of a job whose log was so written back out, as it is there. */
+export const logWrittenBack = (back: WrittenBack) => ofJobs((jobs) => jobs.logWrittenBack(back));
 /** Asks a job to stop: its program, and everything it started - or, waiting, it never starts. */
 export const stopJob = (id: string) => runnerOf(id).stop(id);
 /** Asks a job alone to stop - as `stopJob`, but recorded failed, "stopped by you" (`STOPPED_ALONE`): its step goes on, bringing in what its other jobs gave. */
@@ -181,15 +181,15 @@ export const STOPPED_ALONE = "stopped by you";
 /** What a save's job folders came to (src-tauri keptjobs.rs `job_clear_saved`): the jobs whose folders went to the Trash; those left, and why - `quiet` where nothing is amiss, a job not finished; and the saved file as it was read back, none where it could not be. */
 export type ClearedSaved = { gone: string[]; left: { job: string; why: string; quiet: boolean }[]; at: { size: number; mtime: number | null } | null };
 /** After a save to `path`: the folders of `jobs` moved to the system's Trash, each only where the file there, read back, holds every file of its record whole (src-tauri keptjobs.rs `job_clear_saved`). This computer's runner's: the only one there is yet. */
-export const clearSavedFolders = (path: string, jobs: { job: string; files: { name: string; sha256: string; size: number }[] }[]) => invoke<ClearedSaved>("job_clear_saved", { path, jobs });
+export const clearSavedFolders = (path: string, jobs: { job: string; files: { name: string; sha256: string; size: number }[] }[]) => ofJobs((here) => here.clearSaved(targetOf(path), jobs));
 /** A finished job's folder taken away. */
 export const removeJob = (id: string) => runnerOf(id).remove(id);
 /** Every finished job's folder taken away: how many. */
 export const clearFinishedJobs = () => runnerOf().clearFinished();
 /** What a finished job's program made taken out of its folder, its log and what it was given kept: the bytes freed. (This computer's runner's: the only one there is yet.) */
-export const trimJob = (id: string) => invoke<number>("job_trim", { id });
+export const trimJob = (id: string) => ofJobs((jobs) => jobs.trim(id));
 /** How many bytes the finished jobs' folders hold, all together. (This computer's runner's, as `trimJob`.) */
-export const finishedJobsBytes = () => invoke<number>("jobs_finished_bytes");
+export const finishedJobsBytes = () => ofJobs((jobs) => jobs.finishedBytes());
 
 /** How many finished jobs' files are kept, and how much they hold where that is known: "None", "1 job, 4 MB". */
 export function keptText(kept: number, bytes: number | null): string {
@@ -206,16 +206,18 @@ export type JobsFolder = {
   missing: boolean;
 };
 /** The working folder this computer's jobs are made in, whether it is Meno's own, and whether it is there. */
-export const jobsFolder = () => invoke<JobsFolder>("jobs_folder");
+export const jobsFolder = () => ofJobs((jobs) => jobs.madeIn());
+/** A working folder for them, asked of the chemist; none where they chose none. */
+export const askJobsFolder = (title: string) => ofJobs((jobs) => jobs.askFolder(title));
 /** Jobs made in a working folder chosen - or in Meno's own again (null): refused, saying why, while any job waits or runs. */
-export const chooseJobsFolder = (path: string | null) => invoke<JobsFolder>("jobs_folder_choose", { path });
+export const chooseJobsFolder = (folder: Target | null) => ofJobs((jobs) => jobs.makeIn(folder));
 
 /**
  * This computer's cores - each a thread it runs at once, two to a physical
  * core where it runs two on each - its physical cores, and its memory in MiB
  * (nought where it could not be told), as its system says.
  */
-export const computerResources = () => invoke<{ cores: number; physical: number; memory: number }>("computer_resources");
+export const computerResources = () => ofJobs((jobs) => jobs.resources());
 
 /** A plugin's jobs that wait or run: those taking it away would stop. */
 export async function liveJobsOf(plugin: string, list: () => Promise<Job[]> = listJobs): Promise<Job[]> {
@@ -301,7 +303,7 @@ export function overLimits(jobs: readonly { memory?: number }[], limits: { memor
 }
 
 /** What jobs may use, told to this computer's runner: every job waiting takes it up at once. */
-export const writeJobLimits = (limits: { cores: number; memory: number; awake: boolean }) => invoke<void>("jobs_limits", limits);
+export const writeJobLimits = (limits: { cores: number; memory: number; awake: boolean }) => ofJobs((jobs) => jobs.limit(limits));
 
 /** How often a job followed is looked at. */
 const FOLLOW_MS = 500;
