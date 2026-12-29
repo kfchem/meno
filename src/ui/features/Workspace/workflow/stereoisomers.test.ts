@@ -5,7 +5,7 @@ import { HEXAGON, v3000 } from "../../../../lib/chem/testdata/v3000";
 import { drawnGroupsOf } from "../../../../lib/chem/stereoOpen";
 import { stereoisomersAnswer, stereoisomersHow } from "./stereoisomers";
 import { STEREO_OPTIONS } from "./stereoOptions";
-import { kindInfo, optionsOf } from "./kinds";
+import { optionsOf } from "./kinds";
 import { howOf, kindSaid } from "./kindSaid";
 import { asAnswered } from "./programs";
 import { askedAs, questionOn, readAsked, wordsOf } from "./asked";

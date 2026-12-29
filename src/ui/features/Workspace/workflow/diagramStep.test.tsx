@@ -11,7 +11,6 @@ import { countOf, MARKS_UNREAD } from "./entries";
 import { canWire, inputKey, resultOf, stateOf } from "./flow";
 import { addSet, addStep, addTableSet, connect, updateStep } from "./model";
 import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "./diagramOptions";
-import { kindInfo } from "./kinds";
 import { howOf, kindSaid } from "./kindSaid";
 import { stepOptions } from "./doers";
 import { runStep, whyNot, type RunWith } from "./run";

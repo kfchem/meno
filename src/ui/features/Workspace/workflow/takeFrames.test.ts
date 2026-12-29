@@ -3,7 +3,6 @@ import type { Property } from "../../../../lib/entry";
 import type { Molecule3D } from "../store/types";
 import { factor } from "../../../../lib/units";
 import { addMolecule3d, emptyWorkspaceDocument } from "../document";
-import { kindInfo } from "./kinds";
 import { kindSaid } from "./kindSaid";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";

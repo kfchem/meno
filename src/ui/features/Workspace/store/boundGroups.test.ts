@@ -81,7 +81,7 @@ describe("a plugin's step run as jobs, an option taken from a property", () => {
 
   it("is said on the step's line as = n", async () => {
     restore = withSteps();
-    const { howOf } = await import("../workflow/kinds");
+    const { howOf } = await import("../workflow/kindSaid");
     const decl = PLUGINS.find((p) => p.id === "tightbind")!.steps.find((s) => s.kind === "optimise") as unknown as { options: Option[] };
     expect(howOf(decl.options.filter((o) => o.id === "cycles"), {}, undefined, { cycles: "n" })).toBe("= n");
   });

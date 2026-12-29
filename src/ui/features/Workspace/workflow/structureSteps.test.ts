@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { SetEntry } from "./entries";
-import { kindInfo } from "./kinds";
 import { kindSaid } from "./kindSaid";
 import { runMeno, STATE_FINISHED } from "./meno";
 

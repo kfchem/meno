@@ -6,6 +6,7 @@ import { calcRenumbered, keptRenumbered, setEntries, unlikeMade, type SetEntry }
 import { dihedral } from "../../../../lib/steps/measure";
 import { atomMapPlan, measuredSet } from "./structureSteps";
 import { kindInfo } from "./kinds";
+import { kindSaid } from "./kindSaid";
 import { runMeno, runMenoPair } from "./meno";
 import { energiesFrom } from "./setTable";
 import { convergedIn, convergedOf } from "./converged";
@@ -413,7 +414,7 @@ describe("Atom map, as a step: sides of several structures", () => {
   });
 
   it("asks how each input's entries are taken and whether bonds may change - none has a default - and says what was chosen: an input taken as one side, and the bonds", () => {
-    const k = kindInfo("atom-map");
+    const k = { ...kindInfo("atom-map"), ...kindSaid("atom-map") };
     expect(k.inputs?.map((p) => p.name)).toEqual(["Molecules", "Reference"]);
     expect([k.made, ...(k.others ?? []).map((x) => x.name)]).toEqual(["Mapped", "Not mapped", "Bond changes"]);
     expect(k.needs?.({})).toBe("Choose how the molecules are taken");
