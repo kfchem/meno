@@ -1,5 +1,5 @@
 import { pageIndex } from "./drawnLink";
-import { opensAt } from "../chem/fromSmiles";
+import { opensAt } from "../chem/cleaningAsked";
 import { OPEN_NOT_TOLD, openCentresAmong, type Opens, type OpenTold, type SmilesDrawn } from "../chem/openSaid";
 import type { EditorState, Model } from "../store/types";
 

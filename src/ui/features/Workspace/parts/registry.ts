@@ -8,6 +8,7 @@
  */
 import type { PagePart } from "../pageParts";
 import type { calculations } from "./calculations";
+import type { cleaning } from "./cleaning";
 import type { column } from "./column";
 import type { conversations } from "./conversations";
 import type { looks } from "./looks";
@@ -15,9 +16,10 @@ import type { pictureReading } from "./pictureReading";
 import type { renders } from "./renders";
 import type { workflow } from "./workflow";
 
-/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `column`, `looks`, `pictureReading`, `renders`, `workflow`. */
+/** The parts that have a door, and what each gives. One that is no part by name (`PARTS`) is of what asks for it: `cleaning`, `column`, `looks`, `pictureReading`, `renders`, `workflow`. */
 export type Doors = {
   calculations: typeof calculations;
+  cleaning: typeof cleaning;
   column: typeof column;
   conversations: typeof conversations;
   looks: typeof looks;

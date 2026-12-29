@@ -21,7 +21,7 @@ import { ChemStopped } from "../../../../lib/roles/client";
 import { failureSaid, offlineWords, startFailure } from "../../../../lib/plugins/failureSaid";
 import { ASKED_IN_TURN, foundOf, inTurn, isHere, isWhole, listSaid, lookupConsentOf, lookupHosts, lookupPurpose, MOST_NAMED, NAME_MOST, onlyFound, whereAsked, type Answer, type NameFound, type NamedStructure } from "./nameLookup";
 import { workedOut, type WorkOutSteps } from "./foundWorkedOut";
-import { smilesBlock } from "./fromSmiles";
+import { smilesBlock } from "./cleaningAsked";
 import { STEREO_ASK_MS } from "./openSaid";
 
 /**

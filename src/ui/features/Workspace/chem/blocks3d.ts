@@ -5,7 +5,6 @@ import { repeatsWhy, unitsWritten, WRITTEN_MOST, WRITTEN_MOST_3D } from "./repea
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Like } from "../../../../lib/roles/client";
-import { lone } from "./partsAlone";
 import { chemMolblock, isElementSymbol, molIndex } from "../../../../lib/roles/molblock";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";

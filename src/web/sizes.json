@@ -3,6 +3,7 @@
     "element": 7730,
     "editor": 2690000,
     "calculations": 69500,
+    "cleaning": 3700,
     "column": 116500,
     "conversations": 85000,
     "looks": 16100,
@@ -24,14 +25,15 @@
     "a SMILES": 608400,
     "a SMILES, no worker let start": 607900,
     "a SMILES, and its molfile taken": 608400,
-    "the app's page by itself, no part fetched": 2424000,
-    "a structure looked at": 3165000,
-    "a drawing edited": 3165000,
-    "a molecule looked at": 2862000,
-    "a structure read out of a picture": 3124000
+    "the app's page by itself, no part fetched": 2330000,
+    "a structure looked at": 3068000,
+    "a drawing edited": 3068000,
+    "a drawing cleaned up": 3164000,
+    "a molecule looked at": 2766000,
+    "a structure read out of a picture": 3023000
   },
   "files": {
-    "editing": 103,
+    "editing": 120,
     "copying": 2
   }
 }

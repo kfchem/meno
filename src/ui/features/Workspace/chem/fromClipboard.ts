@@ -9,7 +9,6 @@ import { readRecord, readMarkedSmiles } from "../utils/copyPaste";
 import { drawnOf, processFileContent } from "../utils/io";
 import { drawingOfFile } from "../utils/drawingFiles";
 import { joinedSmiles, looksLikeSmiles, plainlyNoSmiles } from "../utils/looksLikeSmiles";
-import { namedArriving } from "../utils/quickAddSmiles";
 import { noCompoundSaid, readsAsName } from "../utils/readsAsName";
 import { templateDrawing, templateNamed } from "../utils/templates";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
@@ -17,7 +16,7 @@ import { compoundBeforeSmiles, isLetterLine, isPeptideLine, wholeByName } from "
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
-import { opensDrawn, smilesArriving } from "./fromSmiles";
+import { namedArriving, opensDrawn, smilesArriving } from "./cleaningAsked";
 import type { Arrived } from "./openSaid";
 
 /**

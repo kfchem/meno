@@ -5,7 +5,7 @@
  */
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import type { Property } from "../../../../lib/entry";
-import { smilesArriving } from "../chem/fromSmiles";
+import { smilesArriving } from "../chem/cleaningAsked";
 import { OPEN_NOT_TOLD, smilesSaid, withoutStereoOpen, type Arrived, type Opens, type OpenTold, type StereoOpen } from "../chem/openSaid";
 import { drawnHashesAsked } from "../workflow/entries";
 import type { DrawnModel } from "../store/types";
