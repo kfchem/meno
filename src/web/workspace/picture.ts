@@ -24,11 +24,16 @@ export type StructureOptions = {
   signal?: AbortSignal;
 };
 
+/** The kinds of file drawn, and as which each is read: an SD file of one record as a molfile. */
+const DRAWN: Readonly<Record<string, "mol" | "rxn">> = { [MENO_KINDS.mol.id]: "mol", [MENO_KINDS.sdf.id]: "mol", [MENO_KINDS.rxn.id]: "rxn" };
+/** Those of molecules in 3D alone, which only the app's page shows. */
+const IN_SPACE: readonly string[] = [MENO_KINDS.xyz.id, MENO_KINDS.pdb.id];
+
 /**
  * The picture, with what is to be said of it - what the text states that a drawing does not show, a sentence each - or why there is none,
- * in a sentence: and where in a SMILES the fault is.
+ * in a sentence: where in a SMILES the fault is, and whether the app's page shows what a picture does not.
  */
-export type StructureShown = { svg: string; said: string[] } | { svg: null; why: string; at?: number; length?: number };
+export type StructureShown = { svg: string; said: string[] } | { svg: null; why: string; at?: number; length?: number; onPage?: true };
 
 /** The picture with the drawing it is of, and what that is called where it cannot be seen: its structures' formulas. */
 export type Pictured = (Extract<StructureShown, { svg: string }> & { drawn: Drawn; named: string }) | Extract<StructureShown, { svg: null }>;
@@ -70,16 +75,16 @@ export async function pictured(input: string, { style = "meno", zoom = 1, name =
   const preset = STYLE_PRESETS.find((p) => p.id === style);
   if (!preset) return { svg: null, why: `There is no drawing style "${style}". There are: ${STYLE_PRESETS.map((p) => p.id).join(", ")}.` };
   if (!(zoom > 0 && Number.isFinite(zoom))) return { svg: null, why: "The zoom is not a number above 0." };
-  const kind = kindAmong("", input, KINDS)?.id;
-  if (!input.trim() || (kind && kind !== MENO_KINDS.mol.id && kind !== MENO_KINDS.rxn.id)) return { svg: null, why: `No molecules found in ${name}. Supported formats: SMILES, MOL, RXN.` };
+  const kind = kindAmong(name, input, KINDS)?.id;
+  if (!input.trim() || (kind && !DRAWN[kind])) return { svg: null, why: `No molecules found in ${name}. Supported formats: SMILES, MOL, RXN.`, ...(kind && IN_SPACE.includes(kind) ? { onPage: true } : {}) };
   try {
     const { unshown = [], ...drawn }: Drawn & { unshown?: string[] } = kind
-      ? await fileDrawn(input, kind === MENO_KINDS.rxn.id ? "rxn" : "mol", name, parts)
+      ? await fileDrawn(input, DRAWN[kind], name, parts)
       : await (await parts.layOut()).smilesLaidOut(input, preset.style, "refuse", signal);
     return { ...pictureOf(drawn, preset.style, zoom), said: unshown };
   } catch (e) {
     if (signal?.aborted) throw e;
-    const { message, at, length } = e as Error & { at?: number; length?: number };
-    return { svg: null, why: message, ...(at != null ? { at, length } : {}) };
+    const { message, at, length, onPage } = e as Error & { at?: number; length?: number; onPage?: true };
+    return { svg: null, why: message, ...(at != null ? { at, length } : {}), ...(onPage ? { onPage } : {}) };
   }
 }

@@ -202,6 +202,88 @@ describe("a change neither kept nor discarded, the page changed otherwise since"
     expect(waitingOf(u.talking("A"))).toHaveLength(1);
   });
 
+  it("discarded with something of the person's undone after it: no redo brings it back", async () => {
+    const r = await rig();
+    r.doc.edit("the person's own", (d) => ({ ...d, pluses: [{ id: 800, x: 700, y: 700 }] }));
+    const before = r.page();
+    await r.does("A", "person");
+    r.doc.undo();
+    expect(r.discard("A")).toBe("dropped");
+    expect(r.page()).toBe(before);
+    expect(r.doc.redo()).toBe(false);
+    expect([r.atoms("A"), waitingOf(r.talking("A")).length]).toEqual([0, 0]);
+    // (the person's own from before it, undone and redone as ever)
+    r.doc.undo();
+    expect(r.doc.getState().pluses).toHaveLength(0);
+    r.doc.redo();
+    expect(r.page()).toBe(before);
+  });
+
+  it.each(ORDERS)("a Discard undone: what it took back waits again, lit and counted, to be kept or discarded; redone, it waits no more: $order", async ({ order, A }) => {
+    const r = await rig();
+    await r.does(...order);
+    const [had, page, b] = [waitingOf(r.talking("A")), r.page(), waitingOf(r.talking("B"))];
+    expect(r.discard("A")).toBe("dropped");
+    const without = r.page();
+    for (const end of ["discard", "keep"] as const) {
+      r.doc.undo();
+      expect(r.page()).toBe(page);
+      expect(waitingOf(r.talking("A"))).toEqual(had);
+      expect(r.talking("A").running).toBe(false);
+      // (further back, and there again: it waits as it did)
+      r.doc.undo();
+      r.doc.redo();
+      expect(waitingOf(r.talking("A"))).toEqual(had);
+      r.doc.redo();
+      expect(r.page()).toBe(without);
+      expect(waitingOf(r.talking("A"))).toEqual([]);
+      r.doc.undo();
+      if (end === "discard") {
+        expect(r.discard("A")).toBe("dropped");
+        expect(r.page()).toBe(without);
+        expect(r.atoms("A")).toBe(0);
+      } else {
+        r.keep("A");
+        expect([r.page(), r.atoms("A")]).toEqual([page, 3 * A]);
+        expect(waitingOf(r.talking("A"))).toEqual([]);
+        // (kept: no undo or redo makes it wait again, the Discard's own among them)
+        for (const go of [r.doc.undo, r.doc.redo, r.doc.redo, r.doc.undo]) {
+          expect(go()).toBe(true);
+          expect(waitingOf(r.talking("A"))).toEqual([]);
+        }
+        expect(r.page()).toBe(page);
+      }
+      expect(waitingOf(r.talking("B"))).toEqual(b);
+    }
+  });
+
+  it("a Discard undone, and the page changed since: what it took back waits on, beside what comes next", async () => {
+    const r = await rig();
+    await r.does("A", "B");
+    r.discard("A");
+    r.doc.undo();
+    await r.does("person", "A");
+    expect(waitingOf(r.talking("A"))).toHaveLength(2);
+    // (nothing of the Discard is left to redo, and undo of the rest leaves it waiting)
+    r.doc.undo();
+    r.doc.undo();
+    expect(waitingOf(r.talking("A")).filter((w) => r.doc.getState().model.atoms.some((a) => w.lit!.atoms.includes(a.id)))).toHaveLength(1);
+    expect(r.discard("A")).toBe("dropped");
+    expect([r.atoms("A"), r.atoms("B")]).toEqual([0, 3]);
+  });
+
+  it("a Discard that took the newer alone, undone: both wait again, in their order, and nothing says it was refused", async () => {
+    const r = await rig();
+    await r.does("A", "inside", "A", "person");
+    const had = waitingOf(r.talking("A"));
+    expect(r.discard("A")).toBe("since");
+    expect(waitingOf(r.talking("A"))).toHaveLength(1);
+    r.doc.undo();
+    expect(waitingOf(r.talking("A"))).toEqual(had);
+    r.doc.redo();
+    expect(waitingOf(r.talking("A")).map((w) => [w.changed, w.refused])).toEqual([[had[0].changed, "since"]]);
+  });
+
   it("one whose step a full history has let go waits as any other", async () => {
     const r = await rig();
     await r.does("A", "person");

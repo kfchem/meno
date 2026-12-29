@@ -58,7 +58,7 @@ it("tells its form an empty value where nothing is given, and nothing where what
     dataset = {};
     style = { removeProperty() {} };
     kept = new Set<string>();
-    classList = { contains: (c: string) => this.kept.has(c), toggle: (c: string, on: boolean) => void (on ? this.kept.add(c) : this.kept.delete(c)) };
+    classList = { contains: (c: string) => this.kept.has(c), remove: (c: string) => void this.kept.delete(c), toggle: (c: string, on: boolean) => void (on ? this.kept.add(c) : this.kept.delete(c)) };
     append() {}
     setAttribute() {}
     addEventListener() {}
@@ -107,3 +107,17 @@ it("tells its form an empty value where nothing is given, and nothing where what
   expect(sent).toHaveLength(4);
   vi.unstubAllGlobals();
 }, measured(1_000));
+
+const IN_DEPTH = "\n  made      3D\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n" + ["    0.0000    0.0000    0.0000 O", "    0.9600    0.0000    0.0000 H", "   -0.2400    0.7400    0.5600 H"].map((l) => `${l}   0  0  0  0  0  0  0  0  0  0  0  0\n`).join("") + "  1  2  1  0\n  1  3  1  0\nM  END\n";
+
+it.each([
+  ["an XYZ file", "a.xyz", "3\n\nO 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n", true],
+  ["a molfile whose atoms spread in depth", "a.mol", IN_DEPTH, true],
+  ["an SD file of two records", "a.sdf", `${PLACED_MOL.trimEnd()}\n$$$$\n${PLACED_MOL.trimEnd()}\n$$$$\n`, true],
+  ["a molfile cut short", "a.mol", PLACED_MOL.slice(0, PLACED_MOL.length / 2), undefined],
+  ["words", "a.txt", "no molecule", undefined],
+])("says of %s whether the app's page shows what no picture does", async (_, name, text, onPage) => {
+  const shown = await shownFrom(text, { name });
+  expect(shown.svg).toBeNull();
+  expect("onPage" in shown ? shown.onPage : undefined).toBe(onPage);
+});

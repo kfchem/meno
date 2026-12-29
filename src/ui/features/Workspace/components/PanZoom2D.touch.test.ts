@@ -58,7 +58,9 @@ const state = {
   fitNonce: 0,
   moveDrag: { active: false },
   hovered: { atomId: null },
-  hovered3d: null,
+  hovered3d: null as { id: number } | null,
+  pressed3d: null as { id: number } | null,
+  setPressed3d: (on: { id: number } | null) => void (state.pressed3d = on),
   panHold: { active: false },
   inkMode: false,
   shapeDraft: null,
@@ -86,6 +88,12 @@ vi.mock("../store", () => ({
   useEditor: (pick?: (s: typeof state) => unknown) => (pick ? pick(state) : state),
   useEditorStore: () => store,
 }));
+
+/** What the molecules on the page do at a press on the canvas. */
+let molecules = () => {};
+/** Whether the page was given to be looked at. */
+let looked = false;
+vi.mock("../store/lookedAt", () => ({ lookedAt: () => looked }));
 
 /** The window: heard first, in the capture phase, then the element a finger came down on, which hears all that finger's later events, unless the window's handler kept the event to itself. */
 const win = Object.assign(new EventTarget(), { setTimeout, clearTimeout });
@@ -131,6 +139,8 @@ beforeAll(async () => {
   Object.assign(globalThis, { window: win, PointerEvent: Event, KeyboardEvent: Event, HTMLElement: Part });
   const { ownTouches } = await import("./pageTouches");
   ownTouches(win as never, shown as never);
+  // (heard before the pan hears it, as Molecules3D's listeners are)
+  canvas.addEventListener("pointerdown", () => molecules());
   const { PanZoom2D } = await import("./PanZoom2D");
   PanZoom2D();
   fingerScroll(column as never, { scrollBy: (_dx, dy) => scrolled.push(dy), pinch: { begin: () => 0, to: () => {} } }, { ask: () => 1, cancel: () => {} });
@@ -280,5 +290,41 @@ describe("a view the column takes along", () => {
     expect(viewAt().x).toBeCloseTo(before.x + 40);
     expect(viewGoalOf(camera)).toBeUndefined();
     letViewGoalGo(camera);
+  });
+
+  it("on a page looked at, leaves a press on a molecule to the molecule, though nothing was found under it before; and no other press, whatever was", async () => {
+    looked = true;
+    // (as Molecules3D hears it, on the canvas: what the press is on)
+    let on: { id: number } | null = { id: 1 };
+    molecules = () => {
+      state.setPressed3d(on);
+      state.hovered3d = on;
+    };
+    const moved = async (under: typeof on, before: typeof on, part = canvas) => {
+      await wait(150);
+      rest();
+      on = under;
+      state.hovered3d = before;
+      const at = viewAt();
+      drag(30, 400, 300, 100, part);
+      const then = viewAt();
+      rest();
+      return Math.abs(then.y - at.y) > 50;
+    };
+    const chip = new Part(box);
+    try {
+      expect(await moved({ id: 1 }, null)).toBe(false);
+      expect(await moved({ id: 1 }, { id: 1 })).toBe(false);
+      // (a measurement's value off it, a picture over it: Molecules3D finds no molecule there)
+      expect(await moved(null, { id: 1 })).toBe(true);
+      expect(await moved(null, null)).toBe(true);
+      // (a chip over it: the canvas does not hear the press, the molecule pressed last none of its)
+      state.pressed3d = { id: 1 };
+      expect(await moved({ id: 1 }, null, chip)).toBe(true);
+    } finally {
+      molecules = () => {};
+      state.hovered3d = null;
+      looked = false;
+    }
   });
 });

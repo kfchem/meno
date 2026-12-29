@@ -13,6 +13,7 @@ import { createRoot, useFrame, type RootState } from "@react-three/fiber";
 import { STYLE_3D } from "../../../lib/chem/style3d";
 import { SAMPLE_3D, SAMPLE_TURN } from "../StyleEditor/sample3d";
 import { FakeCanvas, FakeRenderer, FakeWindow } from "../../../test/fakeWebGL";
+import { STILL_KEPT } from "./utils/pageRenderer";
 
 vi.mock("three", async (original) => ({ ...(await original<typeof import("three")>()), WebGLRenderer: (await import("../../../test/fakeWebGL")).FakeRenderer }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -189,6 +190,32 @@ describe("the page's canvas", () => {
     expect(b.own.holds).toBe(drawnAs("b"));
     vi.advanceTimersByTime(5000);
     expect([b.own.width, b.own.height]).toEqual([1, 1]);
+  });
+
+  it("keeps the picture of one left for as long as it is not in front, where that is asked of it", async () => {
+    const a = await workspace("a");
+    await a.front(false);
+    const b = await workspace("b");
+    b.own.within.add(`[${STILL_KEPT}]`);
+    vi.useFakeTimers();
+    await b.front(false, true);
+    await a.front(true);
+    vi.advanceTimersByTime(60_000);
+    expect(b.own.holds).toBe(drawnAs("b"));
+    // (drawn anew as something on it changes, and at another size, the page in front there again after it)
+    a.frames.length = 0;
+    b.state.scene.name = "b, changed";
+    b.gl.setSize(400, 300);
+    expect([b.own.width, b.own.style.width]).toEqual([1600, "800px"]);
+    b.state.advance(0);
+    expect(b.own.holds).toBe(drawnAs("b, changed"));
+    expect([b.own.width, b.own.height, b.own.style.width, b.own.style.left]).toEqual([800, 600, "400px", "50%"]);
+    await Promise.resolve();
+    expect([a.seen().holds, a.frames.length]).toEqual([drawnAs("a"), 1]);
+    b.state.scene.name = "b";
+    await a.front(false, true);
+    await b.front(true);
+    expect([b.own.width, b.own.height, b.own.style.width, b.own.style.left]).toEqual([1, 1, "400px", ""]);
   });
 
   it("draws nothing for a workspace behind, but for its pictures drawn into targets", async () => {

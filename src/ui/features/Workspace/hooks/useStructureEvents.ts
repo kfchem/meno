@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { holdOpening, openingOf, takeOpening, useEditorStore } from "../store";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { endsDrag, movePress, startPress, type Press } from "../utils/press";
-import { editorModelOf, openedPlace, processFileContent, type ProcessedFileResult } from "../utils/io";
-import { isBlankDocument, schemeOf, type ImportedScheme, type WorkspaceDocument } from "../document";
+import { processFileContent } from "../utils/io";
+import { schemeOf } from "../document";
 import { structureInDrop } from "../chem/fromClipboard";
 import { putPointed } from "../utils/arrivalView";
 import { putPdfs, putPictures, putSheets } from "../utils/putRows";
@@ -17,7 +17,6 @@ import { isWorkspaceFile, readKept, readWorkspace } from "../utils/workspace";
 import { openWorkspacesFrom } from "../../../../lib/clipboard";
 import { askToOpenFiles } from "../../../layouts/commands";
 import type { Drawn } from "../store/types";
-import { style3dOf } from "../style3dOf";
 import type { DropZone, Dropped } from "../../../../lib/drop";
 
 import { readRecord } from "../utils/copyPaste";
@@ -29,9 +28,8 @@ import { sayNoneTold } from "../../../views/openFile";
 import { anyKindById } from "../../../../lib/calc/catalog";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
-import { importedScheme as importedSchemeOf } from "../utils/freePlace";
 import { drawingOfFile } from "../utils/drawingFiles";
-import { openGiven, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
+import { openGiven, openStructure, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
 import { useHost } from "../../../../lib/page/host";
@@ -90,20 +88,6 @@ export function useStructureEvents(
     const p = pageAt(v.x, v.y, camRef.current);
     return { x: p.x, y: p.y };
   };
-
-  // An import is one undo step: the model goes into the document as a whole,
-  // rather than being replayed atom by atom.
-  const toModel = editorModelOf;
-
-  // A file's reaction arrow and pluses, moved by (dx, dy) along with its
-  // atoms, and its molecules in 3D standing in a row about `at`: placed in
-  // the same edit as its atoms are (utils/freePlace `importedScheme`).
-  const importedScheme = (
-    result: Pick<ProcessedFileResult, "arrow" | "pluses" | "molecules3d"> & { model?: ProcessedFileResult["model"] },
-    dx: number,
-    dy: number,
-    at: { x: number; y: number } = { x: 0, y: 0 },
-  ): ImportedScheme => importedSchemeOf(result, dx, dy, style3dOf(store.getState()), at);
 
   // Effect: Initial Payload
   useEffect(() => {
@@ -179,17 +163,7 @@ export function useStructureEvents(
           initialPath,
           store,
         );
-        const st = store.getState();
-        const { add, dx, dy } = openedPlace(isBlankDocument(st as unknown as WorkspaceDocument), st.model.atoms, result);
-        const shifted = {
-          atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })),
-          bonds: result.model.bonds,
-        };
-        // The file the tab was opened with is where its document starts:
-        // nothing to undo, nothing unsaved - unless the canvas was drawn on
-        // as it was read: then it is added beside that, one step to undo.
-        if (add) st.appendModel(toModel(shifted), importedScheme(result, dx, dy));
-        else st.openModel(toModel(shifted), importedScheme(result, dx, dy));
+        openStructure(store.getState(), result);
         if (openedFile && initialFilename) store.getState().markOpenedOver(initialPath ?? initialFilename);
         setImportError(null);
       } catch (e) {

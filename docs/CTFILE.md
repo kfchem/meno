@@ -19,7 +19,7 @@ written back as RXN files.
 
 Everything below is read and kept (`CtMolecule`, carried on a file's
 molecule as `Molecule.ct`) - of an SD file, each record's molfile and its
-title, its first line; the record's data items are not kept:
+title, its first line; of the record's data items, three (below):
 
 - **Atoms**: coordinates; symbol, or a reserved type (R#, A, Q, X, M, R, *,
   LP) or an atom list (L, `[N,O]`, `NOT [S,Se]`); mass (V2000's mass
@@ -67,10 +67,9 @@ title, its first line; the record's data items are not kept:
   products, then reagents.
 
 Not read: an SD file's data items - the `> <name>` fields after each
-record's M  END, among them the energy Meno writes for each frame of a
-molecule in 3D saved with all its frames (`readSDfile`) - but a record
-in 3D's `Charge` and `Multiplicity`, which Meno writes and reads back
-(docs/FILE-IO.md, lib/io/ctRecords `speciesItems`); V3000 3D blocks
+record's M  END - but a record in 3D's `Energy (Eh)`, `Charge` and
+`Multiplicity`, which Meno writes and reads back (docs/FILE-IO.md, *An SD
+file*; lib/io/ctRecords `speciesItems`); V3000 3D blocks
 and templates (SCSR), RDfiles and XDfiles.
 
 A connection table that ends before the atoms and bonds its counts line

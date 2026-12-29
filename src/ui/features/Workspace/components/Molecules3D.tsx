@@ -66,6 +66,8 @@ import { useHost } from "../../../../lib/page/host";
 
 /** How far back the moves go that say how fast a molecule was turning when let go, in ms. */
 const RECENT_MS = 64;
+/** How long, at most, a turn's first move is taken to have been on its way, in ms: about a frame, however long the press was held still before it. */
+const FRAME_MS = 16;
 /**
  * A copy splitting off the molecule it was made from (a value set on a
  * result): how long it takes, in seconds - `SPLIT_LEAST` at least, and no
@@ -82,7 +84,8 @@ type Press = {
   id: number;
   group: number[];
   pointerId: number;
-  /** Where the press began, on the screen. */
+  /** When it came down, in the clock of the pointer's events, and where, on the screen. */
+  at: number;
   sx: number;
   sy: number;
   /** The atom pressed on, or else the bond: what a click chooses. */
@@ -490,23 +493,24 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           }, { first: e });
           return;
         }
+        // (and by as far as it has travelled already: a quick drag may be told in this one move)
         gesture.current = turnFrom(g, e);
         setActive({ kind: "turn", group: [g.id] });
-        return;
       }
-      if (g.kind === "turn") {
-        const dx = e.clientX - g.x;
-        const dy = e.clientY - g.y;
+      const turning = gesture.current;
+      if (turning?.kind === "turn") {
+        const dx = e.clientX - turning.x;
+        const dy = e.clientY - turning.y;
         const len = Math.hypot(dx, dy);
         if (len === 0) return;
         const angle = (style.turnPerHalfWidth * len) / Math.max(dom.clientWidth / 2, 1);
         // (a drag to the right turns the near side right; down turns it down)
         const axis = new THREE.Vector3(dy, dx, 0).normalize();
-        for (const id of g.group) turnBy(id, axis, angle);
-        const recent = [...g.recent, { t: e.timeStamp, angle, dt: e.timeStamp - g.t }].filter(
+        for (const id of turning.group) turnBy(id, axis, angle);
+        const recent = [...turning.recent, { t: e.timeStamp, angle, dt: e.timeStamp - turning.t }].filter(
           (r) => e.timeStamp - r.t <= RECENT_MS,
         );
-        gesture.current = { ...g, x: e.clientX, y: e.clientY, t: e.timeStamp, axis, recent };
+        gesture.current = { ...turning, x: e.clientX, y: e.clientY, t: e.timeStamp, axis, recent };
       }
       invalidate();
     };
@@ -514,7 +518,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     // a press that travels: on a molecule not selected, it turns it
     const turnFrom = (g: Press, e: PointerEvent): Going => {
       spins.current.delete(g.id);
-      return { ...g, group: [g.id], kind: "turn", x: g.sx, y: g.sy, t: e.timeStamp, axis: new THREE.Vector3(0, 1, 0), was: store.getState().turns3d[g.id], recent: [] };
+      return { ...g, group: [g.id], kind: "turn", x: g.sx, y: g.sy, t: Math.max(g.at, e.timeStamp - FRAME_MS), axis: new THREE.Vector3(0, 1, 0), was: store.getState().turns3d[g.id], recent: [] };
     };
     const onDown = (e: PointerEvent) => {
       if (gesture.current) return;
@@ -560,7 +564,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         dom.setPointerCapture(e.pointerId);
       } catch {}
       const { atom, bond } = on;
-      const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e, IS_MAC), copy: copiesOnDrag(e, IS_MAC), moved: false };
+      const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, at: e.timeStamp, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e, IS_MAC), copy: copiesOnDrag(e, IS_MAC), moved: false };
       // held still, it selects the molecule - spreading out from the atom pressed on; with Shift or Alt (Option) held, never
       // (longPress `holdsWith`) - with Ctrl or ⌘, as a click with it does: added
       const selected = st.sel3d.has(m.id);
