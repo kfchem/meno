@@ -11,15 +11,16 @@ import { openSaved } from "../../src/ui/features/Workspace/utils/readEach";
 import { doerNamed, howKept } from "../../src/ui/features/Workspace/workflow/doerKept";
 import { byOf } from "../../src/ui/features/Workspace/workflow/doers";
 import { cardState } from "../../src/ui/features/Workspace/workflow/cardState";
-import { stateOf } from "../../src/ui/features/Workspace/workflow/flow";
+import { inputKey, stateOf } from "../../src/ui/features/Workspace/workflow/flow";
 import { findJobFiles, holdJobFilesOf, jobsToKeep, logHad } from "../../src/ui/features/Workspace/workflow/keptJobs";
 import { runViews } from "../../src/ui/features/Workspace/workflow/runViews";
 import { updateStep } from "../../src/ui/features/Workspace/workflow/model";
 import { workspaceIn } from "../../src/ui/views/openFile";
+import fragswap from "../../src/test/plugins/fragswap/manifest.json?raw";
 import lumen from "../../src/test/plugins/lumen/manifest.json?raw";
 import sketchkit from "../../src/test/plugins/sketchkit/manifest.json?raw";
 import { workspaceFile } from "../../src/ui/features/Workspace/utils/workspace";
-import { withSteps } from "./page/steps";
+import { ranHere, withSteps } from "./page/steps";
 
 const here = platform();
 type Manifest = { id: string; version: string };
@@ -54,6 +55,31 @@ describe("a workflow that has been run", () => {
     const stateIn = (doc: Doc) => stateOf(doc, doc.steps!.find((s) => s.id === done.id)!, byOf(done));
     expect(stateIn(updateStep(d, done.id, { options: { ...done.options, [Object.keys(done.ran!.options!)[0]]: "another" } }))).toBe("changed");
     expect(stateIn({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a, i) => (i ? a : { ...a, el: "N" })) } })).toBe("changed");
+  });
+
+  it("says why a step failed, or that it was stopped, where its options were its plugin's own defaults; and one of its own that its plugin no longer has changes nothing", async () => {
+    const bytes = await withSteps();
+    const byKind = (d: Doc) => d.steps!.filter((s) => s.kind === "conformers" && s.ran);
+    const had = await opened(bytes);
+    type Step = NonNullable<Doc["steps"]>[number];
+    const says = (d: Doc, change: (s: Step) => Step) => {
+      const at = { ...d, steps: d.steps!.map(change) };
+      return byKind(at).map((s) => stateOf(at, s, byOf(s)));
+    };
+    const as = ["done", "changed", "failed", "stopped"];
+    const gone = (s: Step): Step => ({ ...s, options: { ...s.options, "no-longer": "x" } });
+    // (a file of before: no word of who did it, and of one that did not end well, or that ran at once, the step's own values alone)
+    const before = (s: Step): Step => (s.ran ? { ...s, ran: { ...s.ran, doer: undefined, jobs: undefined, options: s.options } } : s);
+    const drawnAnew = (d: Doc): Doc => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a, i) => (i ? a : { ...a, el: "N" })) } });
+    expect([says(had, (s) => s), says(had, gone)]).toEqual([as, as]);
+    put();
+    setPlatform(page());
+    const d = await opened(bytes);
+    expect([says(d, (s) => s), says(d, gone), says(d, before)]).toEqual([as, as, as]);
+    // (what the run does say is told: another structure, and one of its own set otherwise since)
+    expect([says(drawnAnew(d), (s) => s), says(drawnAnew(d), before)]).toEqual([Array(4).fill("changed"), ["changed", "changed", "failed", "stopped"]]);
+    const own = Object.keys(d.steps!.find((s) => s.kind === "conformers")!.ran!.options!)[0];
+    expect(says(d, (s) => (s.ran ? { ...before({ ...s, options: { [own]: "one" } }), options: { [own]: "another" } } : s))).toEqual(Array(4).fill("changed"));
   });
 
   it("names in every card the plugin that did it, and says its options, as where that plugin is; a file of before they were kept says what it said, and is not changed by being opened", async () => {
@@ -121,6 +147,33 @@ describe("a workflow that has been run", () => {
     expect(runViews({ steps, jobsSeen: {}, readying: {}, menoWorking: {}, passes: {}, quietAfter: 10 }).get(left.id)!.waiting).toBe(true);
   });
 
+  it("says of a step made from seeds, where no plugin can be had, that it is done, and changed with another seed, with none wired in any more, and with one its run did not have", () => {
+    put(fragswap);
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    connectStoreToDocument(store, doc);
+    const atoms = ["C", "O"].map((el, i) => ({ id: i + 1, el, x: 1.3 * i, y: 0, r: 0.9 }));
+    doc.edit("draw", (d) => ({ ...d, model: { atoms, bonds: [{ id: 5, a: 1, b: 2, order: 1 as const }] }, nextId: 100 }));
+    const set = store.getState().addSet({ x0: -3, y0: -3, x1: 6, y1: 3 });
+    const step = store.getState().addStep("generate", "fragswap", 20, 0);
+    store.getState().connect({ set }, step);
+    doc.edit("run", (d) => ranHere(d, step, { said: "2 made from 1 seed" }));
+    const now = doc.getState();
+    const of = (d: Doc) => d.steps!.find((s) => s.id === step)!;
+    const says = (d: Doc) => stateOf(d, of(d), "fragswap");
+    const ranAs = (d: Doc, ran: object): Doc => ({ ...d, steps: d.steps!.map((s) => (s.id === step ? { ...s, ran: { ...s.ran!, ...ran } } : s)) });
+    const other: Doc = { ...now, model: { ...now.model, bonds: now.model.bonds.map((b) => ({ ...b, order: 2 as const })) } };
+    const unwired: Doc = { ...now, wires: [] };
+    expect(of(now).ran!.on!.structures).toHaveLength(1);
+    expect([now, other].map(says)).toEqual(["done", "changed"]);
+    put();
+    setPlatform(page());
+    expect([now, other, unwired, ranAs(now, { on: undefined })].map(says)).toEqual(["done", "changed", "changed", "changed"]);
+    expect(inputKey(other, of(other), "fragswap")).not.toBe(inputKey(now, of(now), "fragswap"));
+    // (what a file cannot tell: one of before its runs kept the seeds, and one that failed, which keeps none)
+    expect([ranAs(now, { on: undefined, doer: undefined }), ranAs(other, { on: undefined, ok: false })].map(says)).toEqual(["done", "failed"]);
+  });
+
   it("says of a step that takes nothing in, where no plugin can be had, that it is done while it is set as its run was, and changed once it is not", async () => {
     put();
     setPlatform(page());
@@ -129,6 +182,7 @@ describe("a workflow that has been run", () => {
       const s = { id: 900, kind: "generate", by: "not-here", x: 0, y: 90, options, ran: { at: 1, ok: true, said: "3 structures", input: "of its plugin's version", options: { count: "3", seed: "7" } } } as unknown as NonNullable<Doc["steps"]>[number];
       return stateOf({ ...d, steps: [...d.steps!, s] }, s, "not-here");
     };
-    expect([made({ count: "3" }), made({ count: "4" })]).toEqual(["done", "changed"]);
+    // (nor is one its plugin no longer has, which its run had not either, a change)
+    expect([made({ count: "3" }), made({ count: "4" }), made({ count: "3", "no-longer": "x" })]).toEqual(["done", "changed", "done"]);
   });
 });

@@ -263,12 +263,22 @@ function unlinked<M extends { drawnFrom?: unknown; drawnAs?: unknown }>({ drawnF
   return m;
 }
 
-/** A run put with its step as it ends, with who did it and how it was set, as its card says it (workflow/doneBy). */
-const setRan = (doc: WorkspaceDocument, id: number, ran: StepRan): WorkspaceDocument => putRan(doc, id, withDoer(doc, id, ran));
-
 export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState, w: Pick<RunWith, "extentOf">) {
   /** An edit that brings a step's results, or takes them away: each structure drawn comes into view, or leaves, eased (utils/appear). */
   const edit: typeof doc.edit = (...a) => comingIntoView(() => doc.edit(...a));
+  /** What each step's run began as, by step: when, and every option its key was made of, the defaults it had then among them. */
+  const ranWith = new Map<number, { at: number; options: OptionValues }>();
+  /** The key of a plugin's step as its run begins, at `at` (flow `inputKey`): the options it is made of kept for the run to hold, however it ends. */
+  const keyAt = (at: number, d: WorkspaceDocument, step: WorkflowStep, by: string): string => {
+    // (of one whose plugin is not here nothing says them: its own values stay with the run)
+    if (pluginById(by)) ranWith.set(step.id, { at, options: stepValues(step, by) });
+    return inputKey(d, step, by);
+  };
+  /** A run put with its step as it ends, with every option it ran with - one read from its jobs has them from those -, who did it and how it was set, as its card says it (workflow/doneBy). */
+  const setRan = (x: WorkspaceDocument, id: number, ran: StepRan): WorkspaceDocument => {
+    const was = ranWith.get(id);
+    return putRan(x, id, withDoer(x, id, was?.at === ran.at && !ran.jobs?.length ? { ...ran, options: was.options } : ran));
+  };
   /** Those waiting for a step's jobs to end: kept once it has none. */
   const waiters = new Map<number, (() => void)[]>();
   /** Steps whose results are being read back. */
@@ -447,12 +457,17 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!step) return;
     const by = byOf(step);
     const at = Date.now();
-    const key = inputKey(d, step, by);
+    const key = keyAt(at, d, step, by);
     const why = whyNot(d, step, by);
     if (why) return void fail(id, why, at, key);
     // (a branch that gave nothing this time: ended at once, its exits empty - no job, no worker asked)
     const none = emptyIn(d, step, by);
-    if (none) return void edit("run step", (x) => ranEmpty(x, id, none, key, { ...w, byOf, now: at }));
+    if (none)
+      return void edit("run step", (x) => {
+        const put = ranEmpty(x, id, none, key, { ...w, byOf, now: at });
+        const ran = by === "meno" ? undefined : stepOf(put, id)?.ran;
+        return ran ? setRan(put, id, ran) : put;
+      });
     // (which stereoisomer each entry is, where the kind needs it known: asked first, every entry its own)
     const kind = kindInfo(step.kind);
     const input3d = by === "meno" ? inputOf(d, id) : null;
@@ -1198,7 +1213,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (get().menoWorking[id]) return;
     const d = doc.getState();
     const step = stepOf(d, id)!;
-    const key = inputKey(d, step, plugin.id);
+    const key = keyAt(at, d, step, plugin.id);
     const input = inputOf(d, id);
     if (!input) return void fail(id, "Nothing comes into it", at, key);
     // (working, as Meno's steps are said to be - how many structures it has been through - and stopped as they are: its worker stopped, started afresh when next asked)
@@ -1431,7 +1446,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   async function runDrawnAtOnce(id: number, plugin: PythonPlugin, at: number): Promise<void> {
     const d = doc.getState();
     const step = stepOf(d, id)!;
-    const key = inputKey(d, step, plugin.id);
+    const key = keyAt(at, d, step, plugin.id);
     const input = inputOf(d, id)!;
     // (those on the page, or those a large result set holds off it)
     const entries = inputEntries(d.model, input);
@@ -1575,7 +1590,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   async function runGenerate(id: number, plugin: PythonPlugin, at: number): Promise<void> {
     const d = doc.getState();
     const step = stepOf(d, id)!;
-    const key = inputKey(d, step, plugin.id);
+    const key = keyAt(at, d, step, plugin.id);
     const options: OptionValues = stepValues(step, plugin.id);
     // (made from seeds, where its plugin says so: the structures wired in, each given as its blocks - those a large
     //  result set holds off the page too)
@@ -1671,7 +1686,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   async function runAtOnce(id: number, plugin: PythonPlugin, at: number): Promise<void> {
     const d = doc.getState();
     const step = stepOf(d, id)!;
-    const key = inputKey(d, step, plugin.id);
+    const key = keyAt(at, d, step, plugin.id);
     const input = inputOf(d, id)!;
     if (input.holds === "structures") return void fail(id, ON_DRAWN, at, key);
     const gives = givesFor(step.kind, input.holds);
@@ -1743,7 +1758,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   async function runValuesAtOnce(id: number, plugin: PythonPlugin, at: number): Promise<void> {
     const d = doc.getState();
     const step = stepOf(d, id)!;
-    const key = inputKey(d, step, plugin.id);
+    const key = keyAt(at, d, step, plugin.id);
     const input = inputOf(d, id)!;
     if (input.holds === "structures") return void fail(id, ON_DRAWN, at, key);
     const gives = givesFor(step.kind, input.holds);
@@ -1886,7 +1901,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   async function runJobs(id: number, plugin: PythonPlugin, at: number, ready: Readying): Promise<void> {
     const d = doc.getState();
     const step = stepOf(d, id)!;
-    const key = inputKey(d, step, plugin.id);
+    const key = keyAt(at, d, step, plugin.id);
     const input = inputOf(d, id)!;
     const options: OptionValues = stepValues(step, plugin.id);
     // (what it takes: what came in - or, a kind of two inputs, each start paired with an end, those that cannot be worked out refused with why)
@@ -2143,7 +2158,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   async function renderEach(id: number, plugin: PythonPlugin, at: number, ready: Readying): Promise<void> {
     const d = doc.getState();
     const step = stepOf(d, id)!;
-    const key = inputKey(d, step, plugin.id);
+    const key = keyAt(at, d, step, plugin.id);
     const input = inputOf(d, id)!;
     const entries = renderEntries(d, id);
     if (!entries.length) return void fail(id, "Nothing came in", at, key);

@@ -442,9 +442,14 @@ opens a folder.
   a key (`workflow/flow.ts` `inputKey`), and its options are in it, whose defaults its
   plugin says. Where no plugin can be had (`workflow/doers.ts` `beyondReach`: the shell
   has none, and the step's is not known) they are taken from its run, which keeps
-  them all, with the step's own over them. So a step done, failed or stopped says so
-  still, and one set otherwise, or given another input, says that it has changed. In
-  a shell that has plugins nothing of this holds.
+  them all however it ended, with the step's own over them; one of its own that the run
+  has not is one its plugin no longer takes. So a step done, failed or stopped says so
+  still, and one set otherwise, or given another input, says that it has changed. Two
+  runs have no key to be made again (`keyTells`): one in a file saved before runs kept
+  every option, and one of a step made from its plugin alone or from seeds, whose key
+  has the plugin's version in it. They go by what the run does keep, its options and
+  the structures drawn that came in, and say nothing has changed that these do not
+  tell. In a shell that has plugins nothing of this holds.
 - **Looked at**, a card is opened, its options and its runs read, and shut. What would
   change them cannot be pressed (`StepCard` `looked`), as the store would do nothing.
 - **Who did it and with what** are said as the card said them in the app: each run

@@ -48,10 +48,11 @@ const ETHANOL = {
 } as unknown as Drawn;
 
 
-/** A step's run as one of a plugin's leaves it: on what comes in now. */
-const ranHere = (d: WorkspaceDocument, id: number, more: Partial<NonNullable<WorkflowStep["ran"]>>): WorkspaceDocument => {
+/** A step's run as the app leaves it, on what comes in now: a plugin's with every option it ran with, however it ended, Meno's with the step's own. */
+export const ranHere = (d: WorkspaceDocument, id: number, more: Partial<NonNullable<WorkflowStep["ran"]>>): WorkspaceDocument => {
   const s = d.steps!.find((x) => x.id === id)!;
-  return setRan(d, id, withDoer(d, id, { at: 1_700_000_000_000, ok: true, said: "", input: inputKey(d, s, byOf(s)), options: stepValues(s), ...more }));
+  const options = byOf(s) === "meno" ? s.options : stepValues(s);
+  return setRan(d, id, withDoer(d, id, { at: 1_700_000_000_000, ok: true, said: "", input: inputKey(d, s, byOf(s)), kind: s.kind, ...(options ? { options } : {}), ...more }));
 };
 
 /** The file; its picture rendered with `look`, one of a plugin's where that plugin is there. */
@@ -102,7 +103,8 @@ export async function withSteps(look?: string): Promise<Uint8Array> {
     d = addMolecule3d(d, { ...found, calc: { ...found.calc!, source: output } });
     d = markMade(holdMembers(d, out(done), [{ molecule: d.molecules3d!.slice(-1)[0].id }]), out(done), { ...resultOf(d, done)!.made!, holds: "conformers" });
     ran(step("rank", 26, -34, out(done)));
-    d = withStepRuns(d, done, [{ at: 1_600_000_000_000, ok: true, said: "2 conformers", input: "before", options: {}, kind: "conformers", jobs: [JOB(0)] }]);
+    const setAs = stepValues(d.steps!.find((s) => s.id === done)!);
+    d = withStepRuns(d, done, [{ ...withDoer(d, done, { at: 1_600_000_000_000, ok: true, said: "2 conformers", input: "before", options: setAs, jobs: [JOB(0)] }), kind: "conformers" }]);
     const changed = step("conformers", 0, -46, drawn, "sketchkit");
     d = ranHere(d, changed, { said: "3 conformers", input: "before" });
     const failed = step("conformers", 26, -46, drawn, "sketchkit");
