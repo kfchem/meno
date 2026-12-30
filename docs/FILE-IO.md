@@ -1327,6 +1327,11 @@ How these behave:
     "Large.meno was not saved.", "Large.meno is not saved yet: its save asks
     something first." - for all that its tab holds would go by now. It comes in
     anew and takes no press for a moment, as one that comes after an answer.
+  - A save begun while the question stands - its name was still being asked
+    for as the window was asked to close - may leave nothing to ask about:
+    the question goes then, and Meno closes once that is written, as asked.
+    Where another tab still has changes, the question stays, about that. A
+    tab asked about does the same.
   - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once, or as the window
     could not be closed: `goes_now`, `quitask.rs`), its back end sees to what is still being written, for a page that has stopped
     or a computer shutting down asks nothing: each write is given a moment to
