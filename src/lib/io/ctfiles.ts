@@ -39,6 +39,8 @@ export function readCtfile(kind: "mol" | "sdf" | "rxn", filename: string, conten
   // The MOL parser returns an empty molecule rather than nothing for
   // unrecognised text, so check atoms, not molecules.
   if (!model.atoms.length) throw noMolecules(name);
+  // (those laid out just now, for the page to clear the labels at their metals: utils/io)
+  const laidOut = records.flatMap((r, j) => (molecules[flatAt[j]] !== read[flatAt[j]] && r.atoms.length ? [r.atoms] : []));
   // (several records with atoms: each one's atoms and title, for a stack of them)
   const held = records.filter((r) => r.atoms.length);
   // (a record's text with its structure - each record a structure of its own on the page, not a stack's)
@@ -46,5 +48,5 @@ export function readCtfile(kind: "mol" | "sdf" | "rxn", filename: string, conten
     const text = r.atoms.length ? captionItem(items[flatAt[j]]) : null;
     return text ? [{ atoms: r.atoms, text }] : [];
   });
-  return { model, centroid, ...(held.length > 1 ? { records: held } : {}), ...(captions.length ? { captions } : {}), ...(molecules3d.length ? { molecules3d } : {}), ...leftOut };
+  return { model, centroid, ...(held.length > 1 ? { records: held } : {}), ...(laidOut.length ? { laidOut } : {}), ...(captions.length ? { captions } : {}), ...(molecules3d.length ? { molecules3d } : {}), ...leftOut };
 }

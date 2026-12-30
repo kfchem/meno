@@ -45,7 +45,10 @@ and in particular:
     offset, so that such a move finds the same place as the system's
     own at any screen scale: Chromium gives a move Meno makes its offset
     divided by the screen's pixel ratio, and at 150 % a wheel's zoom lit
-    another bond (2026-11-02; `utils/pageEvents`).
+    another bond (2026-11-02; `utils/pageEvents`). What the pointer has
+    left goes dark by such a move too, and by a move of the hand, where an
+    atom or a bond came or went elsewhere meanwhile, by Undo say; an atom a
+    bond key drew on to stays lit.
 - **Drawing is dragging bonds out of atoms**, and the editor is made for
   that way of drawing rather than for keys to learn: no keyboard shortcut
   builds a structure (agreed 2026-09-27); the bond keys only set a bond's
@@ -1492,7 +1495,8 @@ atom labelled 8 is no ring.
   is not on the page, it goes where the field puts what it draws.
 - Before Enter, the field names the ring under it as it names a molecule the
   dictionary has - its name and its formula, on the same chip, in the same
-  row (QuickAdd `DrawAs`): *cyclooctane · C8H16* with nothing selected or a
+  row (QuickAdd `DrawAs`), an ion's formula with its charge, *chloride · Cl-*:
+  *cyclooctane · C8H16* with nothing selected or a
   bond, *cyclooctyl · C8H15* with an atom, the ring then a group joined by a
   bond of its own - IUPAC's names, cyclopropane to cycloicosane (undec- for
   eleven, icos- for twenty). Fused on a bond, it still says the ring's own

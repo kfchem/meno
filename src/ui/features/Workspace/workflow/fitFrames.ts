@@ -34,7 +34,7 @@ import { cardRect } from "../pageGl/conversationFrame";
 import { drawnIn, inside, recordNumber, structuresOf, setMembers, type Frame } from "./entries";
 import { BETWEEN, CHIP, CARD_H, CARD_W, LEAST_W, SET_PAD, SET_TOP } from "./look";
 import { exitsOf } from "./kinds";
-import { fitSet, moveSet, resizeSet } from "./model";
+import { fitSet, holdTurned, moveSet, resizeSet } from "./model";
 import { unseenSets } from "./onPage";
 import type { RunWith } from "./run";
 import { keepExitsUnder, NUMBER_ROOM, roomOf } from "./setsLaid";
@@ -467,6 +467,25 @@ export function framesSettled(doc: WorkspaceDocument, down: WorkspaceDocument | 
   const fitted = framesFitted(doc, undefined, extentOf);
   // (sets pushed clear first: what a pushed frame comes to lie over is then eased out of it, as of any frame that moved)
   return down ? cardsCleared(pushedOut(framesCleared(fitted, down), down, extentOf), down, extentOf) : fitted;
+}
+
+/**
+ * `doc` as the pointer is let go (`down`: as it was when it was pressed), each chemist's set keeping how the molecules in 3D it has come to
+ * hold since are turned now (`turns`, by id; `WorkflowSet.turned`), as a step's set keeps how its own were as it was laid out: its frame
+ * is fitted to them as they are seen, and one turned by hand after moves nothing. One it held already is as it was kept.
+ */
+export function turnsKept(doc: WorkspaceDocument, down: WorkspaceDocument, turns: Readonly<Record<number, Turn3D>>): WorkspaceDocument {
+  let out = doc;
+  for (const set of doc.sets ?? []) {
+    if (set.made || !set.members?.some((m) => "molecule" in m)) continue;
+    const prior = down.sets?.find((b) => b.id === set.id);
+    if (prior?.members === set.members) continue;
+    const had = new Set(prior ? setMembers(down, prior).molecules : []);
+    const now = setMembers(doc, set).molecules;
+    if (now.every((id) => had.has(id))) continue;
+    out = holdTurned(out, set.id, now, now.map((id) => (had.has(id) ? set.turned?.[id] : turns[id])));
+  }
+  return out;
 }
 
 /** `p` and `q` overlap by more than a rounding in both directions. */
