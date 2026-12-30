@@ -811,12 +811,17 @@ function made(): CustomElementConstructor {
 
     /** Whether a structure is given beside a picture made beforehand. */
     #beside(): boolean {
-      return !!(this.#set ?? this.getAttribute("smiles") ?? this.getAttribute("src") ?? this.#writtenIn());
+      return !!(this.#asText() ?? this.getAttribute("src") ?? this.#writtenIn());
+    }
+
+    /** The structure given as text: `value`, or the attribute, which is not given where it is empty. */
+    #asText(): string | null {
+      return this.#set ?? (this.getAttribute("smiles")?.trim() ? this.getAttribute("smiles") : null);
     }
 
     /** What is to be drawn, and what it is called: `value`, the attributes, or a text written into the element, in turn; null where nothing is given. */
     async #asGiven(signal: AbortSignal): Promise<Edits.GivenFile | null> {
-      const text = this.#set ?? this.getAttribute("smiles");
+      const text = this.#asText();
       if (text !== null) return text.trim() ? { text } : null;
       const src = this.getAttribute("src");
       if (src) {
