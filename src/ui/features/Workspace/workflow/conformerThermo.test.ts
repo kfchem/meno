@@ -117,6 +117,11 @@ describe("Frequencies on a conformer set", () => {
     expect(lists(opened)).toEqual(lists(molecule));
     const [entry] = setEntries([molecule], "conformers");
     expect(entryOfSet(entry, "a").properties["thermo.free-energy"]).toMatchObject({ value: -5.05, unit: "Eh" });
+    // (optimised, its way there is not kept in the set, nor what its calculation says of each frame of it)
+    const way = { ...tightbindFrequencies(one.xyz, -5.07, -5.05), frames: [one.xyz.map((v) => v * 1.01), one.xyz], energies: [-5.06, -5.07] };
+    const optimised = workedOf("optimise", one, way, ["tightbind 1.0.0"]);
+    if (isFailure(optimised)) throw new Error(optimised.why);
+    expect(lists(resultsOf({ ok: true, holds: "conformers", kept: [optimised as Worked], aside: [], said: "" }, "optimise").molecules[0])).toEqual([]);
     // (of several, the molecule's one calculation is no one's: none)
     expect(lists(frequencied().molecule)).toEqual([]);
   });
