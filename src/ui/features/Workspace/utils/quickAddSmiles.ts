@@ -1,5 +1,5 @@
 import type { Drawn, EditorState, Model } from "../store/types";
-import { centredAt } from "./copyPaste";
+import { centredAt, levelAt } from "./copyPaste";
 import { styleOf } from "../../../../lib/chem/style";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import type { Layout2D } from "../../../../lib/layout/engine";
@@ -120,7 +120,7 @@ function arrived(store: FoundStore, asked: Asked, drawn: Model, step: string): v
 }
 
 /**
- * `drawn` put down centred where `asked` was opened, as one step to undo: on a catalytic
+ * `drawn` put down where `asked` was opened, centred across and its rings level there (./copyPaste `levelAt`), as one step to undo: on a catalytic
  * cycle's line, where by it; over nothing - where something is there
  * already, in the free room nearest, in a conversation's frame only where
  * the points the chemist asked for it by lie in it too (`by`; ./freePlace).
@@ -149,10 +149,11 @@ function askedBy(asked: Asked): AskedBy {
   return pointer ? { pointer } : null;
 }
 
-/** Where `drawn` goes, put down centred where `asked` was opened (`placedAt`) or at the pointer's point `aimed`, and the box it goes to where that is not just there - nothing put down. */
+/** Where `drawn` goes, put down where `asked` was opened (`placedAt`) or at the pointer's point `aimed`, and the box it goes to where that is not just there - nothing put down. */
 function placeFor<D extends Drawn>(st: EditorState, asked: Asked, drawn: D, by: AskedBy, aimed?: Pt): { placed: D; shown: { x0: number; y0: number; x1: number; y1: number } | null } {
   const style = styleOf(st.docStyle);
-  const at = aimed ?? asked.at;
+  const point = aimed ?? asked.at;
+  const at = levelAt(drawn, point);
   const byItself = unpointed(asked, aimed);
   let placed = centredAt(drawn, at);
   const [thing] = st.cycles.length ? cycleThings(placed, [], style) : [];
@@ -160,7 +161,7 @@ function placeFor<D extends Drawn>(st: EditorState, asked: Asked, drawn: D, by: 
   const target = line ? { x: at.x + line.x, y: at.y + line.y } : at;
   if (line) placed = centredAt(drawn, target);
   const foot = drawnFoot(placed, target, style, byItself);
-  const free = (byItself ? roomByItself : freeRoomFor)(st, foot, target, style, !by ? [] : "words" in by ? [by.words] : [target, by.pointer]);
+  const free = (byItself ? roomByItself : freeRoomFor)(st, foot, target, style, !by ? [] : "words" in by ? [by.words] : [line ? { x: point.x + line.x, y: point.y + line.y } : point, by.pointer]);
   const moved = free.x !== target.x || free.y !== target.y;
   if (moved) placed = centredAt(drawn, free);
   return { placed, shown: moved ? { x0: free.x + foot.x0, y0: free.y + foot.y0, x1: free.x + foot.x1, y1: free.y + foot.y1 } : null };
