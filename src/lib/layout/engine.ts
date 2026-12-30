@@ -77,6 +77,7 @@ import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./stero
 import { skeletonsIn, skeletonsLaid } from "./skeletonFrame";
 import { lactonesCounterclockwise, lactonesIn, lactonesLaid, lactonesLow, type LaidLactone } from "./lactoneFrame";
 import { crowdingProlines } from "./prolineRoom";
+import { ringsClearOfChain } from "./ringsClearOfChain";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
@@ -2636,6 +2637,13 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         const [now, was] = [flaws(again), flaws(best.pos)];
         if (now.every((f, i) => f <= was[i] + 1e-9)) for (const [a, p] of again) best.pos.set(a, p);
       }
+    }
+    // (a side chain's ring standing over the next residue's N turned to its other side, where that has room: `ringsClearOfChain`)
+    const cleared = level && chainHere && !lift ? ringsClearOfChain(mol, piece, level.chain, best.pos, (atoms) => still(atoms) || turned.some((side) => side.some((a) => atoms.includes(a)))) : null;
+    if (cleared) {
+      const flaws = drawnFlaws(mol, piece, depth, solid, keepsAnti);
+      const [now, was] = [flaws(cleared), flaws(best.pos)];
+      if (now.every((f, i) => f <= was[i] + 1e-9)) for (const [a, p] of cleared) best.pos.set(a, p);
     }
     // (a molecule's symmetry made plain: two parts alike - actinomycin D's two lactones - drawn as each other's mirror image, the line
     // between them upright, `symmetryShown`; a large ring the same all round with its parts drawn alike, `symmetryCopied`)
