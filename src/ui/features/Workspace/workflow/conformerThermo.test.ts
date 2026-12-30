@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { boltzmann } from "../../../../lib/boltzmann";
 import type { DiagramValue } from "../../../../lib/energyDiagram";
 import { geometryKey } from "../../../../lib/entry";
+import { resultsOn } from "../../../../lib/calc/results";
 import { factor } from "../../../../lib/units";
 import { addMolecule3d, emptyWorkspaceDocument } from "../document";
 import { structureFileText } from "../fileActions";
@@ -100,6 +101,24 @@ describe("Frequencies on a conformer set", () => {
     });
     // (not the modes' displacements, which are large: those stay with a molecule's own calculation)
     expect(molecule.properties!.every((p) => !("modes" in p))).toBe(true);
+  });
+
+  it("a set of one conformer keeps its calculation whole, as its output opened has it: its vibrations listed in its menu, and moving it - through a save too", () => {
+    const lists = (m: Pick<Molecule3D, "calc">) => resultsOn(m.calc?.results, "list");
+    const one = water(1, 0);
+    const done = workedOf("frequencies", one, tightbindFrequencies(one.xyz, -5.07, -5.05), ["tightbind 1.0.0"], { name: "water.out" } as never);
+    if (isFailure(done)) throw new Error(done.why);
+    const as = (holds: "molecules" | "conformers") => ({ ...resultsOf({ ok: true, holds, kept: [done as Worked], aside: [], said: "" }, "frequencies").molecules[0], id: 2, at: { x: 0, y: 0 } }) as Molecule3D;
+    const molecule = as("conformers");
+    expect(molecule.conformerSet).toBe(true);
+    expect(lists(molecule).map((l) => [l.label, l.rows.length, l.rows[0].move?.length])).toEqual([["Vibrations", 3, 9]]);
+    expect(molecule.calc).toEqual(as("molecules").calc);
+    const opened = readCarried3D(JSON.parse(JSON.stringify(carriedOf({ molecules3d: [molecule], turns3d: {}, frames3d: {} })[0])))!;
+    expect(lists(opened)).toEqual(lists(molecule));
+    const [entry] = setEntries([molecule], "conformers");
+    expect(entryOfSet(entry, "a").properties["thermo.free-energy"]).toMatchObject({ value: -5.05, unit: "Eh" });
+    // (of several, the molecule's one calculation is no one's: none)
+    expect(lists(frequencied().molecule)).toEqual([]);
   });
 
   it("keeps each one's imaginary frequencies apart from none worked out - computed, none; computed, some; not computed", () => {

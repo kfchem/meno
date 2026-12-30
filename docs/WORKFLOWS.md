@@ -1999,7 +1999,8 @@ beside its edge - being drawn over all of it.
   again, "none" is still none. (Until 2026-10-24 a conformer set dropped
   them: a Frequencies step on one gave nothing downstream.) The modes'
   displacements stay with a molecule of one geometry's calculation, not
-  each frame's;
+  each frame's: a set of one conformer keeps its calculation whole, so
+  that its menu lists its vibrations as an output's opened does;
 - **As conformers**: the same entries, as a conformer set, all of a
   compound's in one atom order.
 
