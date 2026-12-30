@@ -341,8 +341,7 @@ and in particular:
   their own over or under the symbol, and so the group of NMOM, NBoc or NMe:
   the N on its atom, the MOM over or under it, as the drawing sets one by
   itself where the row would lie on a bond (lib/chem/layout2d `overOrUnder`,
-  the one rule of both). The H of that atom stays beside it where its bonds
-  leave room: CHOH is CH with OH over or under it (LAYOUT-2D.md). Such a label is one that begins with its atom's
+  the one rule of both). Such a label is one that begins with its atom's
   symbol and goes on, on two bonds or more; one on a single bond (OMe, CO2Et,
   the NMe of a C=N), a name of its own (Boc), one written to its atom (Ph3P)
   and a piece of a chain, whose last atom has a bond too (OCH2O), have the

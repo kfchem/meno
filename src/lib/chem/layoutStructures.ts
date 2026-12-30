@@ -1,5 +1,5 @@
 import { isName, nameBox } from "../layout/names";
-import { buildTextLabels, groupSides, layoutMolecule, movedBy, rowsOf, type Atom, type Bond, type Circle, type LabelRows, type Layout, type LayoutOptions, type Motion, type TextItem, type Turning, type Vec2, type Whose } from "./layout2d";
+import { buildTextLabels, groupSides, layoutMolecule, movedBy, type Atom, type Bond, type Circle, type LabelRows, type Layout, type LayoutOptions, type Motion, type TextItem, type Turning, type Vec2, type Whose } from "./layout2d";
 
 /**
  * A drawing laid out a structure at a time: what `layoutMolecule` makes of
@@ -305,7 +305,7 @@ export function labelRows(atoms: readonly Atom[], bonds: readonly Bond[], opts: 
       magnifiedOptions(opts, atoms[i].magnified ?? 1),
       near.map((b) => ({ ...b, a1: here.get(b.a1)!, a2: here.get(b.a2)!, endpoints: undefined })),
     ).find((t) => t.atom === 0);
-    if (label) out.set(i, rowsOf(label));
+    if (label) out.set(i, label.stack ?? "row");
   }
   return out;
 }

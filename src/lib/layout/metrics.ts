@@ -607,7 +607,7 @@ export function ringIrregularity(
  */
 export function inkBoxes(el: string, hs: number, ways: readonly { x: number; y: number }[], side?: LabelSide): { x0: number; x1: number; y0: number; y1: number }[] {
   // (a name set by hand on two lines, NMOM: its atom's symbol, and the group over or under it)
-  if ((side === "above" || side === "below") && isName(el)) return Object.values(twoLineBoxes(el, side, ways));
+  if ((side === "above" || side === "below") && isName(el)) return Object.values(twoLineBoxes(el, side));
   return inkBoxesWith(el, hs, () => (ways.length || side ? hydrogenSpot(ways, side) : { x: 0.5, y: 0 }));
 }
 

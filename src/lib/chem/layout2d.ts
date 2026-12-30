@@ -36,7 +36,7 @@ import { groupsAlike, identity, type IdentityInput } from "./identity";
 import { greatest, least, pushAll } from "./lists";
 import { bondingPairs, isQuadruple, ofTheStructure } from "./perception/graph";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
-import { clearRowSide, hydrogenBeside, hydrogensNext, isName, LABEL_SIDE_CLEAR_DEG, LABEL_SIDES, namesLaid, rowClearer, type LabelSide } from "../layout/names";
+import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, LABEL_SIDES, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
 import { outlinedRun } from "./svgOutlines";
 import { losesSpaces, svgPieces } from "./svgPieces";
@@ -111,9 +111,7 @@ export type Atom = AtomChem & {
   writing?: Writing;
 };
 /** How the label of an atom written with what it carries - CHPh, NBoc - is set: on a row, or the rest of it on a line over or under its symbol. */
-export type LabelRows = "row" | "above" | "below" | `${"above" | "below"}, H ${"after" | "before"}`;
-/** How a label is set, as `Atom.rows` says it: the H of its atom's own beside the symbol, before or after it, with the rest over or under them (CH and OH), or all that follows the symbol there (N and Boc). */
-export const rowsOf = (t: Pick<TextItem, "stack" | "ownHydrogens">): LabelRows => (!t.stack ? "row" : t.ownHydrogens ? `${t.stack}, H ${t.ownHydrogens.side}` : t.stack);
+export type LabelRows = "row" | "above" | "below";
 /**
  * What an atom's bonds stop short of while a label is written over it:
  * `items`, the letters as they are written there, about the atom - or,
@@ -472,11 +470,6 @@ export type TextItem = {
    * it: CH2 between two bonds rising either side has its H2 underneath.
    */
   stack?: "below" | "above";
-  /**
-   * In two lines, the H of the symbol's own atom that stay on its line, and in how many runs (CHOH's H; SiH2Me's H and 2): after the symbol, or
-   * before it (lib/layout/names `hydrogenBeside`).
-   */
-  ownHydrogens?: { side: "after" | "before"; runs: number };
   /**
    * The whole symbol centred on the atom rather than its first letter: an Si
    * between bonds leaving straight out to either side sits square between
@@ -1056,8 +1049,7 @@ export function computeBounds(atoms: Atom[]): { min: Vec2; max: Vec2 } {
  * A label set as ACS 1996 has it: the first letter of the element symbol
  * centred on the atom - the C of Cl, as of CH3 - and the rest following on
  * either side at the typeface's own advances, all on one baseline but for
- * subscripts. A stacked label sets what follows the symbol - and the H of
- * its own atom, kept beside it (`TextItem.ownHydrogens`) - on a line of
+ * subscripts. A stacked label sets what follows the symbol on a line of
  * its own, below or above, its first letter centred under the symbol's.
  */
 export function placeLabel(
@@ -1106,7 +1098,7 @@ export function placeLabel(
     return out;
   }
   // (a charge or a radical after the symbol stays beside it)
-  let firstLineEnd = anchor + (t.ownHydrogens?.side === "after" ? t.ownHydrogens.runs : 0);
+  let firstLineEnd = anchor;
   while (firstLineEnd + 1 < runs.length && (runs[firstLineEnd + 1].sup || runs[firstLineEnd + 1].mark)) firstLineEnd++;
   if (t.stack && firstLineEnd + 1 < runs.length) {
     // the symbol, and whatever precedes it, on the first line
@@ -1340,7 +1332,7 @@ function hullsOf(fontSize: number, set: LabelSet, alike?: Map<string, Vec2[][]>)
 }
 
 /** What a label writes and how it is set about its atom, wherever that is: two labels of which it is the same reach alike from their atoms, at one size in one label set. */
-export const labelWritten = (t: TextItem): string => JSON.stringify([t.runs ?? t.text, t.anchorRun, t.stack, t.ownHydrogens, t.centreSymbol, t.beside, t.twoElectrons]);
+export const labelWritten = (t: TextItem): string => JSON.stringify([t.runs ?? t.text, t.anchorRun, t.stack, t.centreSymbol, t.beside, t.twoElectrons]);
 
 /** The box a label takes up, so the drawing's bounds can make room for it. */
 function expandBoundsForLabels(
@@ -3241,10 +3233,7 @@ function twoElectronsAt(a: Atom, t: TextItem, ways: readonly number[]): TextItem
   const anchor = t.anchorRun ?? 0;
   const tailFrom = runs.findIndex((_, k) => k > anchor && isTail(runs, k, anchor));
   if (runs.some((r, k) => k < anchor && !r.sup)) taken.push(Math.PI);
-  // (the H of its own beside it in two lines, and the rest over or under it)
-  const beside = t.ownHydrogens?.side === "after" ? t.ownHydrogens.runs : 0;
-  if (beside) taken.push(0);
-  if (runs.some((r, k) => k > anchor + beside && (tailFrom < 0 || k < tailFrom) && !r.mark)) taken.push(t.stack === "above" ? Math.PI / 2 : t.stack === "below" ? -Math.PI / 2 : 0);
+  if (runs.some((r, k) => k > anchor && (tailFrom < 0 || k < tailFrom) && !r.mark)) taken.push(t.stack === "above" ? Math.PI / 2 : t.stack === "below" ? -Math.PI / 2 : 0);
   // (a charge after the symbol, above its line: up and to the right)
   if (tailFrom >= 0) taken.push(Math.PI / 4);
   const angle = { up: Math.PI / 2, down: -Math.PI / 2, left: Math.PI, right: 0 } as const;
@@ -3420,38 +3409,28 @@ export function buildTextLabels(
     const fall = Math.max(...(ways.get(i) ?? []).map((w) => -w.dir.y));
     return rise < fall - 1e-6 ? "above" : fall < rise - 1e-6 ? "below" : (away.get(i)?.y ?? 0) >= 0 ? "below" : "above";
   };
-  /** A group's label, `row`, on two lines: its atom's `symbol` where it is, the rest over or under it - the H of that atom's own, where the label goes on after them, on the symbol's line on their `side` (lib/layout/names `hydrogensNext`). */
-  const onTwoLines = (row: TextItem, symbol: string, stack: "above" | "below", centred: { centreSymbol?: boolean }, side: "after" | "before" | null): TextItem => {
+  /** A group's label, `row`, on two lines: its atom's `symbol` where it is, the rest over or under it. */
+  const onTwoLines = (row: TextItem, symbol: string, stack: "above" | "below", centred: { centreSymbol?: boolean }): TextItem => {
     const [runs, k] = [row.runs!, row.anchorRun!];
-    const [before, on, rest] = [runs.slice(0, k), { ...runs[k], text: symbol }, runs[k].text.slice(symbol.length)];
-    const after = [...(rest ? [{ ...runs[k], text: rest }] : []), ...runs.slice(k + 1)];
-    const next = side && hydrogensNext(symbol + after.map((r) => r.text).join(""), symbol);
-    // (their count is a run of its own, a subscript; a charge written at the symbol is before them, and they stay with the rest)
-    const many = next?.count ? 1 : 0;
-    if (!side || !next || !after[0].text.startsWith(next.letter) || (many && (after[0].text !== next.letter || after[1]?.text !== next.count))) return { ...row, runs: [...before, on, ...after], stack, ...centred };
-    const own = [{ ...after[0], text: next.letter }, ...after.slice(1, 1 + many)];
-    const others = [...(after[0].text.length > 1 ? [{ ...after[0], text: after[0].text.slice(1) }] : []), ...after.slice(1 + many)];
-    const ownHydrogens = { side, runs: own.length };
-    return { ...row, runs: side === "after" ? [...before, on, ...own, ...others] : [...own, ...before, on, ...others], ...(side === "before" ? { anchorRun: k + own.length } : {}), stack, ownHydrogens, ...centred };
+    const rest = runs[k].text.slice(symbol.length);
+    return { ...row, runs: [...runs.slice(0, k), { ...runs[k], text: symbol }, ...(rest ? [{ ...runs[k], text: rest }] : []), ...runs.slice(k + 1)], stack, ...centred };
   };
   // (each atom's bonds, read the first time a label asks for them)
   let bondsAt: Map<number, Bond[]> | null = null;
   /**
    * An atom written with what it carries - CHPh, CMe2, NBoc, CO2Me - on the line set for it by hand (`labelSidesFree`), over or under
    * its symbol, or as it is set on its way (`Atom.rows`). None set, and between bonds on both sides of it: its row where that lies clear of
-   * the bonds beside it, else its symbol on the atom and the rest on a line of its own, as a CH's H is set there (`lineBetween`) - the H of
-   * CHPh beside its C all the same, on the side its bonds leave clear (lib/layout/names `hydrogenBeside`). A piece
+   * the bonds beside it, else its symbol on the atom and the rest on a line of its own, as a CH's H is set there (`lineBetween`). A piece
    * of a chain, OCH2O, has its other end's bond at the end of its row: always the row.
    */
   const offTheBonds = (row: TextItem, a: Atom, i: number, centred: { centreSymbol?: boolean }): TextItem => {
     const here = ways.get(i) ?? [];
-    const set = sideOf(a, i);
-    const side = set ?? a.rows;
+    const side = sideOf(a, i) ?? a.rows;
     if (side === "left" || side === "right" || side === "row") return row;
-    const dirs = here.map((w) => w.dir);
-    if (!side && (opts.units !== "world" || !leftward.has(i) || !rightward.has(i) || rowClearer(dirs))) return row;
+    if (!side && (opts.units !== "world" || !leftward.has(i) || !rightward.has(i) || rowClearer(here.map((w) => w.dir)))) return row;
     const symbol = overOrUnder(a, here.map((w) => ({ order: w.order, to: atoms[w.to] })));
     if (!symbol || !row.runs![row.anchorRun!].text.startsWith(symbol)) return row;
+    if (side) return onTwoLines(row, symbol, side, centred);
     bondsAt ??= bondsByAtom(bonds);
     const at = bondsAt;
     // (the bonds that go on from the atoms its own lead to; of its own, whose ends may touch its letters, the far part of what is always seen)
@@ -3464,30 +3443,18 @@ export function buildTextLabels(
         ...on.map((b) => ({ p: atoms[b.a1], q: atoms[b.a2], order: b.order ?? 1, bold: b.display === "bold" || b.display === "wedge" })),
       ];
     });
-    const letterSet = labelSetOf(opts);
+    const set = labelSetOf(opts);
     const met = (t: TextItem) => {
-      const hulls = labelHulls(t, opts.fontPx, letterSet, false);
+      const hulls = labelHulls(t, opts.fontPx, set, false);
       // (a row alike at a peak and in a valley, though a count hangs lower than its letters rise: the CF2 of a chain)
       const letters = (t.stack ? [1] : [1, -1]).flatMap((up) => hulls.map((hull) => hull.map((p) => ({ x: t.x + p.x, y: t.y + up * p.y }))));
       return lines.filter((l) => letters.some((hull) => lineOnLetter(l.p, l.q, hull, chargeRoom(opts, l)))).length;
     };
-    /** On two lines, its atom's own H on the side where they lie on none of the lines. */
-    const inTwo = (stack: "above" | "below") =>
-      onTwoLines(row, symbol, stack, centred, hydrogenBeside(dirs, (at) => {
-        const t = onTwoLines(row, symbol, stack, centred, at);
-        return !!t.ownHydrogens && met({ ...t, runs: t.runs!.slice(0, t.anchorRun! + 1 + (at === "after" ? t.ownHydrogens.runs : 0)) }) > 0;
-      }));
-    if (side) {
-      if (set === "above" || set === "below") return inTwo(set);
-      // (on its way, as it was: its H where they were, too)
-      const [stack, own] = side.split(", H ") as ["above" | "below", ("after" | "before")?];
-      return onTwoLines(row, symbol, stack, centred, own ?? null);
-    }
     const onRow = met(row);
     if (!onRow) return row;
     // (on the side its bonds lean from; on the other where only that one is clear, its letters going on to the right along a bond that rises there)
     const leaning = lineBetween(i);
-    const [near, far] = [leaning, leaning === "above" ? "below" as const : "above" as const].map(inTwo);
+    const [near, far] = [leaning, leaning === "above" ? "below" as const : "above" as const].map((stack) => onTwoLines(row, symbol, stack, centred));
     const [onNear, onFar] = [met(near), met(far)];
     return Math.min(onNear, onFar) >= onRow ? row : onFar < onNear ? far : near;
   };

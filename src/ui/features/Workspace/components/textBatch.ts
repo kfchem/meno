@@ -367,7 +367,6 @@ const SET_BY = Object.keys({
   runs: 0,
   anchorRun: 0,
   stack: 0,
-  ownHydrogens: 0,
   centreSymbol: 0,
   beside: 0,
   twoElectrons: 0,

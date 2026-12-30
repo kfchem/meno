@@ -514,7 +514,7 @@ function paired(w: Becoming, inA: (a: number, b: number) => boolean, inB: (a: nu
     const fills = (l: readonly Side[]) => l.filter((s) => "fill" in s.ink);
     pairUp(fills(la), fills(lb), em, "under", "over");
     const rest = (l: readonly Side[]) => l.filter((s) => !("fill" in s.ink));
-    const whole = (s: Side) => ("text" in s.ink ? JSON.stringify([s.ink.text.runs ?? s.ink.text.text, s.ink.text.anchorRun ?? 0, s.ink.text.stack, s.ink.text.ownHydrogens?.side, s.ink.text.centreSymbol, s.ink.text.beside]) : "");
+    const whole = (s: Side) => ("text" in s.ink ? JSON.stringify([s.ink.text.runs ?? s.ink.text.text, s.ink.text.anchorRun ?? 0, s.ink.text.stack, s.ink.text.centreSymbol, s.ink.text.beside]) : "");
     const [ta, tb] = [rest(la), rest(lb)];
     // (written alike in both, whole; else letter by letter, those both have staying)
     const [ka, kb] = [new Set(ta.map(whole)), new Set(tb.map(whole))];
@@ -546,7 +546,7 @@ function lettersOf(s: Side, opts: LayoutOptions): Side[] {
   const t = s.ink.text;
   if (t.beside) return [s];
   const set = labelSetOf(opts);
-  const { runs: _runs, anchorRun: _anchor, stack: _stack, ownHydrogens: _own, centreSymbol: _centre, ...bare } = t;
+  const { runs: _runs, anchorRun: _anchor, stack: _stack, centreSymbol: _centre, ...bare } = t;
   const runs: TextRun[] = t.runs ?? [{ text: t.text }];
   return placeLabel(t, t.fontPx, set).flatMap((placed, k) => {
     if (placed.mark) return [];

@@ -489,7 +489,7 @@ function labelBoxes(p: ChairPicture, px: readonly number[], py: readonly number[
   const side = p.sides?.[a];
   const abs = (b: Box, at: Pt = { x: 0, y: 0 }): Box => ({ x0: px[a] + (at.x + b.x0) * p.L, x1: px[a] + (at.x + b.x1) * p.L, y0: py[a] + (at.y + b.y0) * p.L, y1: py[a] + (at.y + b.y1) * p.L });
   const el = p.el[a];
-  if (isName(el)) return [abs(nameBox(el, side === "left" || (side !== "right" && bondsFromRight(ways)), side === "above" || side === "below" ? side : undefined, ways))];
+  if (isName(el)) return [abs(nameBox(el, side === "left" || (side !== "right" && bondsFromRight(ways)), side === "above" || side === "below" ? side : undefined))];
   const out = [abs(nameBox(el, false))];
   const hs = p.hs[a] ?? 0;
   if (hs > 0 && (ways.length || side)) {
