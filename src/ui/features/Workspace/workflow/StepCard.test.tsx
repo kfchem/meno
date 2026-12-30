@@ -80,7 +80,9 @@ describe("an open step's runs", () => {
     if (Array.isArray(n)) return n.flatMap(buttons);
     if (!n || typeof n !== "object" || !("props" in n)) return [];
     const e = n as ReactElement<{ onClick: () => void; children: ReactNode }>;
-    return [...(e.type === "button" ? [e] : []), ...buttons(e.props.children)];
+    // (its options are given by a function: what they are while the card is open)
+    const inner = e.props.children as ReactNode | ((held: object, leaving: boolean) => ReactNode);
+    return [...(e.type === "button" ? [e] : []), ...buttons(typeof inner === "function" ? inner({}, false) : inner)];
   };
 
   it("are each kept and shown by its own buttons, the run that is shown with none to show it", () => {
