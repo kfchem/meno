@@ -13,9 +13,15 @@ import { protonatedAmineHeld } from "./lonePairs";
 import { tiesOf } from "./ties";
 
 const input = (smiles: string) => smilesInput(smiles) as unknown as IdentityInput;
-/** `g` with its atoms in another order (the order `seed` gives). */
+/** `g` with its atoms in another order, a different one for each `seed`. */
 function shuffled(g: IdentityInput, seed: number): IdentityInput {
-  const order = g.atoms.map((_, i) => i).sort((p, q) => ((p * 7919 + seed * 104729) % 1009) - ((q * 7919 + seed * 104729) % 1009) || p - q);
+  let x = seed * 7919;
+  const order = g.atoms.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    x = (x * 1103515245 + 12345) % 2147483648;
+    const j = Math.floor((x / 2147483648) * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
   const at = new Map(order.map((old, now) => [old, now]));
   const to = (i: number) => (i < 0 ? i : at.get(i)!);
   return {
@@ -108,6 +114,21 @@ describe("the donors of a complex that are stereocentres", () => {
   });
 });
 
+describe("a complex whose drawing says which donors are across from each other", () => {
+  // (by the N's places in the text; the last: each middle N across from an end of the other ligand, which tells its own two arms apart)
+  it.each([
+    ["[Co(tacn)2]3+", "[Co+3]123456.[NH]17CC[NH]2CC[NH]3CC7.[NH]48CC[NH]5CC[NH]6CC8", [[0, 3], [1, 4], [2, 5]]],
+    ["[Co(dien)2]3+, the two middle N across", "[Co+3]123456.[NH2]1CC[NH]2CC[NH2]3.[NH2]4CC[NH]5CC[NH2]6", [[1, 4], [0, 3], [2, 5]]],
+    ["[Co(dien)2]3+, neither middle N across from the other", "[Co+3]123456.[NH2]1CC[NH]2CC[NH2]3.[NH2]4CC[NH]5CC[NH2]6", [[1, 3], [0, 4], [2, 5]]],
+  ])("%s: no N is open, one stereoisomer, as with nothing said", (_name, smiles, across) => {
+    const g = input(smiles);
+    const n = g.atoms.flatMap((a, i) => (a.el === "N" ? [i] : []));
+    const said = { ...g, arrangements: [{ metal: g.atoms.findIndex((a) => a.el === "Co"), pairs: across.map(([p, q]) => [n[p], n[q]] as [number, number]) }] };
+    expect(openOf(said)).toBe("");
+    expect(count(said)).toBe(1);
+  });
+});
+
 describe("a donor whose arms come back to the metal, and that is a stereocentre", () => {
   // (two arms of cyclen's may stand one on each side of it; an N with three unlike arms is one hand or the other)
   it.each([
@@ -117,6 +138,69 @@ describe("a donor whose arms come back to the metal, and that is a stereocentre"
     const g = input(smiles);
     expect(placesOpen(g).open.flatMap((p) => (p.kind === "centre" ? [g.atoms[p.at].el] : [])).join(" ")).toBe(open);
     expect(count(g)).toBe(NOT_COUNTED_CAGE);
+  });
+});
+
+describe("a ring on a metal with a second bridge between two of its donors", () => {
+  const said = (g: IdentityInput) => placesOpen(g).open.flatMap((p) => (p.kind === "centre" ? [g.atoms[p.at].el] : [])).sort().join(" ");
+  const orders = (smiles: string) => [input(smiles), ...Array.from({ length: 12 }, (_, k) => shuffled(input(smiles), k + 1))];
+
+  // (two N joined by two bridges: which of the two bridges lies toward the third N is no matter, the two alike, and says nothing of how
+  //  that third N stands. Its methyl stands to one side or the other, and so does the methyl on the carbon beside it)
+  it.each([
+    ["the third N methylated", "Cl[Cu]123Cl.N145CCN2(CC4)CCN3(C)C(C)C5"],
+    ["the third N with its H", "Cl[Cu]123Cl.N145CCN2(CC4)CC[NH]3C(C)C5"],
+  ])("a ring of nine, %s and a methyl beside it: that C and that N are open, four stereoisomers", (_name, smiles) => {
+    for (const g of orders(smiles)) {
+      expect(openOf(g)).toBe("C N");
+      expect(count(g)).toBe(4);
+    }
+  });
+
+  // (the second bridge longer than the ring's own: which of the two lies toward the third N makes two compounds, mirror images neither)
+  it.each([
+    ["of three atoms", "Cl[Cu]123Cl.N145CCN2(CCC4)CC[NH]3CC5"],
+    ["of five", "Cl[Cu]123Cl.N145CCN2(CCOCC4)CC[NH]3CC5"],
+  ])("a ring of nine, the second bridge %s: every N is open", (_name, smiles) => {
+    for (const g of orders(smiles)) expect(said(g)).toBe("N N N");
+    expect(count(input(smiles))).toBe(_name === "of three atoms" ? 2 : 4);
+  });
+
+  // (a ring of twelve, two N beside each other joined by a second bridge, the other two with two unlike arms on the metal: the bridge is
+  //  no arm, and the two N that have one are open)
+  it("a ring of twelve with two unlike arms on the metal: the two N of the arms are open", () => {
+    for (const g of orders("[Gd]123456.N178CCN2(CC7)CCN3(CC(=O)O5)CCN4(CC(N)=O6)CC8")) expect(said(g)).toBe("N N");
+  });
+
+  // (the second bridge across the ring: the metal lies in the cleft, each arm bound beside it, one way only)
+  it("a ring of twelve bridged across, an arm on each of the other two N: none is open, one stereoisomer, in every order", () => {
+    for (const g of orders("[Cu]123456.N17(CC(=O)O5)CCN28CCN3(CC(=O)O6)CCN4(CC8)CC7")) {
+      expect(openOf(g)).toBe("");
+      expect(count(g)).toBe(1);
+    }
+  });
+
+  it("takes the hands its N have in the folded shape, by the places of the atoms, and in every order", () => {
+    const g = input("[Cu]123456.N17(CC(=O)O5)CCN28CCN3(CC(=O)O6)CCN4(CC8)CC7");
+    // (the N along the axes from the metal, the two joined across at right angles; each N's carbons lean toward the N they lead to, an arm toward its O)
+    const n = g.atoms.flatMap((a, i) => (a.el === "N" ? [i] : []));
+    const way = new Map([[n[0], [0, 0, 1]], [n[1], [1, 0, 0]], [n[2], [0, 0, -1]], [n[3], [0, 1, 0]]]);
+    const near = (i: number) => g.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
+    const toward = (c: number, from: number) => way.get(near(c).flatMap((d) => near(d)).find((x) => x !== from && way.has(x) && x !== c) ?? -1) ?? (from === n[0] ? [-1, 0, 0] : [0, -1, 0]);
+    const det = ([a, b, c]: number[][]) => a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    const atoms = g.atoms.map((a, i) => {
+      if (!way.has(i)) return a;
+      const own = near(i).filter((c) => c !== 0);
+      return { ...a, tetra: { neighbours: [0, ...own], volume: (det(own.map((c) => toward(c, i).map((x, k) => x + way.get(i)![k] * 0.5))) > 0 ? 1 : -1) as 1 | -1 } };
+    });
+    for (let k = 0; k < 12; k++) expect(count(k ? shuffled({ ...g, atoms }, k) : { ...g, atoms })).toBe(1);
+  });
+
+  it("beside a second ligand whose own small ring ties two centres: each its own set, counted", () => {
+    for (const g of orders("Cl[Co+2]12345.[NH]16CC[NH]2CC[NH]3CC6.[NH2]4C7CC7[NH2]5")) {
+      expect(openOf(g)).toBe("");
+      expect(count(g)).toBe(1);
+    }
   });
 });
 

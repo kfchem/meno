@@ -989,6 +989,9 @@ same way (docs/CIP.md, *Open places*): the bis complex of
 gadolinium. A centre held in a cage only by its metal, with no tie to
 follow, is counted where it is no open place (the N of a tren or an EDTA
 complex); where it is one, none is counted, as for a cage left open.
+A donor that is no place but for how a drawing says its metal's donors
+stand is left ungiven, and adds no stereoisomer. Two ligands of one
+metal are counted each by itself.
 A fused bicycle counts its cis and trans forms; a small one,
 bicyclo[m.n.0] with m + n of four or fewer ([1.1.0], [2.1.0], [2.2.0],
 [3.1.0]), whose rings can only be joined cis, its cis form alone. Two

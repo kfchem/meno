@@ -84,31 +84,16 @@ const pairOf = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
  *   ring of `ARM_RING_MOST` atoms or fewer with it, the metal is held well off the ring, and every arm is on its side of it: those
  *   donors are tied to each other (DOTA's four N). Two arms alone may stand one on each side, the metal between them.
  *   Cyclam's ring, of fourteen, has room for its metal in its middle: a link of three, not taken.
+ * - A donor with a second bridge to another of the ring's, of any length, is not tied by the ring. Which of its two bridges is on the
+ *   far side is a choice of its own: with two alike no centre comes of it, with two unlike one does, and either way it says nothing of
+ *   how the ring's other donors stand.
  */
 function ringsOnMetals(g: TiedGraph, around: readonly (readonly number[])[]): Tie[] {
-  const isMetal = (i: number) => metal.has(g.atoms[i].el.replace(/[\^.].*$/, ""));
   const out: Tie[] = [];
   for (let m = 0; m < g.atoms.length; m++) {
-    if (!isMetal(m)) continue;
-    const donors = [...new Set(around[m])].filter((d) => !isMetal(d)).sort((p, q) => p - q);
-    if (donors.length < 3) continue;
-    const donor = new Set(donors);
-    // (every way from donor `d`, by `first` where it is given, on to another of the metal's donors past no third: its atoms between, `most` or fewer)
-    const waysFrom = (d: number, most: number, first?: number): { to: number; between: number[] }[] => {
-      const found: { to: number; between: number[] }[] = [];
-      const walk = (at: number, between: number[]) => {
-        for (const x of around[at]) {
-          if (x === d || x === m || between.includes(x) || isMetal(x)) continue;
-          if (donor.has(x)) {
-            if (between.length) found.push({ to: x, between });
-          } else if (between.length < most) walk(x, [...between, x]);
-        }
-      };
-      if (first == null) walk(d, []);
-      else if (!donor.has(first) && !isMetal(first)) walk(first, [first]);
-      return found;
-    };
-    const links = new Map(donors.map((d) => [d, waysFrom(d, LINK_MOST)]));
+    const on = donorsOn(g, around, m);
+    if (!on) continue;
+    const { donors, waysFrom, bridged, links } = on;
     // (each ring once: from its lowest donor, the donor after it lower than the one before it)
     const rings: { at: number[]; links: number[][] }[] = [];
     const close = (at: number[], between: number[][]) => {
@@ -125,11 +110,11 @@ function ringsOnMetals(g: TiedGraph, around: readonly (readonly number[])[]): Ti
       const inRing = new Set([...at, ...round.flat()]);
       const next = (k: number) => round[k][0];
       const before = (k: number) => round[(k + n - 1) % n][round[(k + n - 1) % n].length - 1];
+      const fourth = (k: number) => around[at[k]].filter((x) => x !== m && !inRing.has(x));
       // (a donor's arm back to the metal: its one neighbour that is neither the metal nor of the ring)
-      const armed = (k: number) =>
-        around[at[k]].some((x) => x !== m && !inRing.has(x) && waysFrom(at[k], ARM_RING_MOST - 3, x).some((w) => !w.between.some((y) => inRing.has(y))));
-      const held = at.map((_, k) => k).filter((k) => n === 3 || armed(k));
-      if (held.length < 3) continue;
+      const armed = (k: number) => fourth(k).some((x) => waysFrom(at[k], ARM_RING_MOST - 3, x).some((w) => !w.between.some((y) => inRing.has(y))));
+      const held = at.map((_, k) => k).filter((k) => (n === 3 || armed(k)) && !fourth(k).some((x) => bridged(x, at[k], inRing)));
+      if (held.length < (n === 3 ? 2 : 3)) continue;
       held.forEach((k, i) => {
         for (const l of held.slice(i + 1)) {
           const [p, q] = at[k] < at[l] ? [k, l] : [l, k];
@@ -139,6 +124,79 @@ function ringsOnMetals(g: TiedGraph, around: readonly (readonly number[])[]): Ti
     }
   }
   return out;
+}
+
+/** Whether atom `i` is a metal, its element told as identity's form writes it (a mark after its symbol). */
+const metalAt = (g: TiedGraph, i: number): boolean => metal.has(g.atoms[i].el.replace(/[\^.].*$/, ""));
+
+/** The donors of the metal `m`, three or more, and the ways from one to another through its ligand; null where `m` is no metal or holds fewer. */
+function donorsOn(g: TiedGraph, around: readonly (readonly number[])[], m: number) {
+  if (!metalAt(g, m)) return null;
+  const donors = [...new Set(around[m])].filter((d) => !metalAt(g, d)).sort((p, q) => p - q);
+  if (donors.length < 3) return null;
+  const donor = new Set(donors);
+  // (every way from donor `d`, by `first` where it is given, on to another of the metal's donors past no third: its atoms between, `most` or fewer)
+  const waysFrom = (d: number, most: number, first?: number): { to: number; between: number[] }[] => {
+    const found: { to: number; between: number[] }[] = [];
+    const walk = (at: number, between: number[]) => {
+      for (const x of around[at]) {
+        if (x === d || x === m || between.includes(x) || metalAt(g, x)) continue;
+        if (donor.has(x)) {
+          if (between.length) found.push({ to: x, between });
+        } else if (between.length < most) walk(x, [...between, x]);
+      }
+    };
+    if (first == null) walk(d, []);
+    else if (!donor.has(first) && !metalAt(g, first)) walk(first, [first]);
+    return found;
+  };
+  /** Whether the atom `first`, off donor `d`, leads to another donor of the ring `inRing` with none of the ring's atoms, the metal or a donor between: a second bridge, however long. */
+  const bridged = (first: number, d: number, inRing: ReadonlySet<number>): boolean => {
+    const seen = new Set([first]);
+    for (const at of seen) {
+      if (donor.has(at) || metalAt(g, at)) continue;
+      for (const x of around[at]) {
+        if (x === d || x === m) continue;
+        if (!inRing.has(x)) seen.add(x);
+        else if (donor.has(x)) return true;
+      }
+    }
+    return false;
+  };
+  return { donors, waysFrom, bridged, links: new Map(donors.map((d) => [d, waysFrom(d, LINK_MOST)])) };
+}
+
+/**
+ * The atoms whose hand is no choice of their own once it is known how a metal's donors stand, each with that metal: a donor joined by
+ * one or two atoms (`LINK_MOST`) to each of two others - a donor of 1,4,7-triazacyclononane's, the middle N of a diethylenetriamine -
+ * and an atom that three short bridges join to the metal (`ties`: a cage's bridgehead, the metal the other: a tris(pyrazolyl)borate's
+ * B). Its arms go where those donors are, so which way round it stands is the metal's own hand. A drawing says which donors are across
+ * from each other, and may say by its wedges which way round they turn, and so can tell alike arms apart by where their ends are: that
+ * is a difference of the metal's, and makes no stereocentre of the atom (./open, rule 5).
+ */
+export function heldOnMetals(g: TiedGraph, ties: readonly Tie[]): Map<number, number> {
+  const around: number[][] = g.atoms.map(() => []);
+  for (const b of g.bonds) {
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  const out = new Map<number, number>();
+  for (let m = 0; m < g.atoms.length; m++) {
+    const on = donorsOn(g, around, m);
+    if (!on) continue;
+    for (const d of on.donors) {
+      const ways = on.links.get(d)!;
+      if (ways.some((p) => ways.some((q) => q.to !== p.to && !p.between.some((x) => q.between.includes(x))))) out.set(d, m);
+    }
+    for (const { a, b } of ties) if (a === m || b === m) out.set(a === m ? b : a, m);
+  }
+  return out;
+}
+
+/** `s` without what it says of how the donors of `metals` stand: which are across from each other, and which way round they turn. */
+export function withoutStanding<S extends { arrangements?: readonly { metal: number }[]; shaped?: readonly { metal: number }[] }>(s: S, metals: ReadonlySet<number>): S {
+  const other = (x: { metal: number }) => !metals.has(x.metal);
+  return { ...s, ...(s.arrangements ? { arrangements: s.arrangements.filter(other) } : {}), ...(s.shaped ? { shaped: s.shaped.filter(other) } : {}) };
 }
 
 /** A centre's lone pair, as a fourth place among its neighbours (a three-bond centre's: quinuclidine's N). */

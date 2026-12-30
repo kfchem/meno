@@ -24,6 +24,9 @@
  *    place a centre, is idle where, whichever way those places are set, two of the arms come out alike: three arms of two ways each
  *    (tris(sec-butyl)methane's middle carbon). Arms whose open places stand at different atoms can all come out different, and leave
  *    it open; so the ways are tried - sixteen at most - each asked of `alikeIn`, not reasoned from the count.
+ * 5. An atom whose hand follows from how a metal's donors stand (./ties `heldOnMetals`), or a set such atoms are tied in, is asked
+ *    without what is read of that: a drawing of [Co(tacn)2]3+ says which N are across from each other, and the N are no more places
+ *    by it than in the same complex told by its bonds alone.
  * End chalcogens of one element on a P, As, Sb, S, Se or Te are alike by `alikeIn` itself (a phosphate diester's P is no place).
  *
  * No stereoisomer is made and no identity is written, but for the two ways of a tied set. The places the structure's own symmetry takes onto each other are asked once for
@@ -36,7 +39,7 @@ import { canonicalWritten, symmetryClasses, symmetryOrbits, type SymmetryInput }
 import { alikeIn, type AlikeTest } from "./alike";
 import { candidates } from "./candidates";
 import { runsThrough } from "./runs";
-import { tiesOf, volumeOfThree, type Tie } from "./ties";
+import { heldOnMetals, tiesOf, volumeOfThree, withoutStanding, type Tie } from "./ties";
 import type { Tetrahedral } from "./types";
 
 /** An open place: a centre by its atom; a double bond, an allene's axis or an odd cumulene by its two ends. */
@@ -77,6 +80,8 @@ type Unit = {
   key: string;
   /** What ties a tied set's centres. */
   ties?: readonly Tie[];
+  /** The metals whose donors' places it is asked without (rule 5): those that hold it. */
+  held?: ReadonlySet<number>;
 };
 
 /** The most places asked of a structure of `n` atoms, all rounds together; past it, those not settled are said open. */
@@ -140,7 +145,8 @@ export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
     const cs = candidates(g);
     const centres = new Set(cs.flatMap((c) => (c.kind === "centre" ? [c.at] : [])));
     // (the tied sets: ties whose two ends are both centres, those sharing a centre joined)
-    const ties = tiesOf(g).filter((t) => centres.has(t.a) && centres.has(t.b));
+    const allTies = tiesOf(g);
+    const ties = allTies.filter((t) => centres.has(t.a) && centres.has(t.b));
     const setOf = new Map<number, Set<number>>();
     for (const t of ties) {
       const p = setOf.get(t.a) ?? new Set([t.a]);
@@ -149,9 +155,15 @@ export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
       for (const x of all) setOf.set(x, all);
     }
     const sets = [...new Set(setOf.values())];
+    // (only where a drawing says how a metal's donors stand: rule 5)
+    const onMetal = asked.arrangements?.length || asked.shaped?.length ? heldOnMetals(g, allTies) : new Map<number, number>();
+    const heldBy = (atoms: readonly number[]) => {
+      const by = new Set(atoms.flatMap((x) => (onMetal.has(x) ? [onMetal.get(x)!] : [])));
+      return by.size ? { held: by } : {};
+    };
     for (const all of sets) {
       const atoms = [...all].sort((p, q) => p - q);
-      const u: Unit = { kind: "tied", atoms, read: atoms.some((x) => !!g.atoms[x].tetra), doubtful: true, key: `t:${atoms.join(",")}`, ties: ties.filter((t) => all.has(t.a)) };
+      const u: Unit = { kind: "tied", atoms, read: atoms.some((x) => !!g.atoms[x].tetra), doubtful: true, key: `t:${atoms.join(",")}`, ties: ties.filter((t) => all.has(t.a)), ...heldBy(atoms) };
       add(u);
       for (const x of atoms) inSet.set(x, u);
     }
@@ -160,7 +172,7 @@ export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
       if (c.kind === "centre") {
         if (inSet.has(c.at)) continue;
         const doubtful = endsCentre(asked.atoms[c.at].el) || (asked.atoms[c.at].hs ?? 0) >= 2 || shareClass(near[c.at]);
-        add({ kind: "centre", atoms: [c.at], read: !!g.atoms[c.at].tetra, doubtful, key: `c:${c.at}` });
+        add({ kind: "centre", atoms: [c.at], read: !!g.atoms[c.at].tetra, doubtful, key: `c:${c.at}`, ...heldBy([c.at]) });
       } else if (c.kind === "bond") {
         const b = g.bonds[c.at];
         const doubtful = [b.a, b.b].some((e) => endsCentre(asked.atoms[e].el)) || shareClass(groupsAt(b.a, b.b)) || shareClass(groupsAt(b.b, b.a));
@@ -219,6 +231,9 @@ export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
     };
   };
 
+  // (rule 5: `s` as `u` is asked of it, without how the donors of the metals that hold it stand)
+  const seenBy = (u: Unit, s: SymmetryInput): SymmetryInput => (u.held ? withoutStanding(s, u.held) : s);
+
   // (rule 3: whether the two ways of the tied set `u` are one compound, the rest as it is held)
   let told = true;
   const turnedAlike = (u: Unit, open: readonly Unit[]): boolean => {
@@ -242,11 +257,11 @@ export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
       told &&= one.complete && other.complete;
       return false;
     };
-    if (alike(heldWith(open, u))) return true;
+    if (alike(seenBy(u, heldWith(open, u)))) return true;
     // (a ring on its metal with a centre open on each of its arms, or on some of them: idle where it is so whichever way they are set)
     const free = open.filter((x) => x !== u);
     if (!free.length || free.length > RING_ARMS_TRIED || !u.ties!.some((t) => t.metal != null) || free.some((x) => x.kind !== "centre")) return false;
-    return waysOf(free.map((x) => x.atoms[0])).every(alike);
+    return waysOf(free.map((x) => x.atoms[0])).every((s) => alike(seenBy(u, s)));
   };
   // (the structure with the centres `free` set each way they can be together, the configurations read kept)
   const waysOf = (free: readonly number[]): SymmetryInput[] =>
@@ -352,9 +367,9 @@ export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
         let gone: boolean;
         if (u.kind === "centre") {
           centres ??= test(heldWith(now));
-          gone = centres(u.atoms[0]) || threeArms(u.atoms[0], now);
+          gone = centres(u.atoms[0]) || (!!u.held && test(seenBy(u, heldWith(now)))(u.atoms[0])) || threeArms(u.atoms[0], now);
         } else if (u.kind === "tied") {
-          const t = test(heldWith(now, u));
+          const t = test(seenBy(u, heldWith(now, u)));
           gone = u.atoms.some((x) => t(x)) || turnedAlike(u, now);
         } else {
           const [e, f] = u.atoms;
@@ -380,11 +395,11 @@ export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
     if (u.doubtful) {
       const now = settle();
       if (u.kind === "tied") {
-        const t = test(heldWith(now, undefined, u));
+        const t = test(seenBy(u, heldWith(now, undefined, u)));
         out = !u.atoms.some((x) => t(x));
       } else {
         readHeld ??= test(heldWith(now));
-        out = u.kind === "centre" ? !readHeld(u.atoms[0]) && !threeArms(u.atoms[0], now) : !readHeld(u.atoms[0], u.atoms[1]) && !readHeld(u.atoms[1], u.atoms[0]);
+        out = u.kind === "centre" ? !readHeld(u.atoms[0]) && !(u.held && test(seenBy(u, heldWith(now)))(u.atoms[0])) && !threeArms(u.atoms[0], now) : !readHeld(u.atoms[0], u.atoms[1]) && !readHeld(u.atoms[1], u.atoms[0]);
       }
     }
     stated.set(u, out);

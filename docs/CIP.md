@@ -364,8 +364,20 @@ docs/EDITOR-2D.md).
     place on their metal. Two arms alone may stand one on each side.
   - A longer link ties nothing: cyclam's four N are open, and the three of
     1,5,9-triazacyclododecane.
+  - A donor with a second bridge to another of the ring's donors, of any
+    length, is not tied by the ring: which of its two bridges is on the
+    far side is a choice of its own, and says nothing of the others.
   - A centre open on such a ring's arms, four at most, is set every way:
     DOTA with a methyl on each arm has four open centres, not eight.
+- **How a metal's donors stand makes no centre of a donor**
+  (`heldOnMetals`): a drawing says which donors are across from each
+  other, and by its wedges which way round they turn. A donor joined by
+  one or two atoms to each of two others, and an atom that three short
+  bridges join to the metal (a tris(pyrazolyl)borate's B), stand as those
+  donors make them stand. So such an atom, and a tied set of them, is
+  asked without that, and a complex has the same open places drawn as in
+  a SMILES that says nothing of it. The hand of the metal itself is not
+  among the open places.
 - **Three or four alike arms** on a centre, each of which can come out only
   two ways, leave it saying nothing: two of the arms always come out alike
   (tris(sec-butyl)methane's middle carbon). Arms alike in their atoms but
