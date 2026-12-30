@@ -308,19 +308,29 @@ export async function inAnyPage(page: Page, url: string, name: string, errors: s
     at = await box("space");
     const middle = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
     const seen = async () => (await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { ...at, scale: 1 } })).data;
+    // (the same twice, further apart than a frame of it is kept while its canvas comes or goes: that one's edges are a little otherwise)
+    const settled = async () => {
+      let now = await seen();
+      for (let i = 0; i < 8; i++) {
+        await rest(1500);
+        const next = await seen();
+        if (next === now) break;
+        now = next;
+      }
+      return now;
+    };
+    const come = await settled();
     await mouse("mouseMoved", { x: at.x + 6, y: at.y + 6 });
     await press({ x: at.x + 6, y: at.y + 6 });
     await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", ...middle, deltaX: 0, deltaY: -240 });
     await mouse("mouseMoved", { x: 999, y: 799 });
     await ev("document.activeElement.blur()");
-    await rest(1200);
-    const before = await seen();
+    const before = await settled();
     await ev(`(() => { window.space = ${el("space")}; window.space.remove(); })()`);
     await rest(1500);
     await ev('document.getElementById("more").append(window.space)');
     await shown("space");
-    await rest(1200);
-    held("a molecule in 3D put back is seen as it was left", (await seen()) === before);
+    held("a molecule in 3D put back is seen as it was left", before !== come && (await settled()) === before);
   });
 
   await part("a browser that gives no WebGL", async () => {
