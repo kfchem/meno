@@ -48,7 +48,7 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a drawing edited": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a drawing cleaned up": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE, "editing/cleaning", "editing/layOut"],
   "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/menoAlone"],
-  "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/pictureReading", "editing/pictureWorker"],
+  "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/pictureReading", "editing/pictureWorker", "editing/structuresWorker"],
 };
 
 /** The files a page of `asked` parts fetches of `built`, each once. */
