@@ -230,6 +230,14 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await away();
   await page.evaluate(`(() => { document.activeElement.blur(); scrollTo(0, 0); document.getElementById("more").style.cssText = ""; })()`);
 
+  // Put by and reached into again in one go, as on a machine that has not drawn the one before the other comes
+  await reach("looked");
+  await page.evaluate(`((el) => { el.setAttribute("edit", "on"); el.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" })); })(document.getElementById("looked"))`);
+  await until("the page of one switched to editing with the pointer on it", () => has("looked", `!!root.querySelector(".page.shown:not([inert])")`));
+  held("switched to editing with the pointer on it, its page is there to be worked on", true);
+  await page.evaluate(`document.getElementById("looked").removeAttribute("edit")`);
+  await away();
+
   // Cut short as its page was coming: those after it are shown all the same, and so is it where it is still there
   await away();
   const cutShort = (how: string) =>

@@ -5,7 +5,7 @@
  * What comes on a page that is seen eases in. What a page not yet seen is given stands there at once: nobody would see it come, and
  * who waits for the page would wait for that. Each thing that eases as it comes asks here as it sets out.
  */
-import { createContext, useContext, useMemo, useRef } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef } from "react";
 
 const ALWAYS = () => true;
 
@@ -18,12 +18,14 @@ export const usePageSeen = () => useContext(PageSeenContext);
 export function usePageShown(wholeDrawn: (() => void) | undefined, shown: boolean): { seen: () => boolean; drawn: (() => void) | undefined } {
   const told = useRef(false);
   if (!shown) told.current = false;
+  // (one and the same, whoever is told: what is on the page asks it)
+  const seen = useCallback(() => told.current, []);
   return useMemo(() => {
     if (!wholeDrawn) return { seen: ALWAYS, drawn: undefined };
     const drawn = () => {
       told.current = true;
       wholeDrawn();
     };
-    return { seen: () => told.current, drawn };
-  }, [wholeDrawn]);
+    return { seen, drawn };
+  }, [wholeDrawn, seen]);
 }
