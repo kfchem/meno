@@ -733,7 +733,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // its stereocentres' and double bonds' labels: all, or those its drawing left open
   // (each by its atoms' own numbers, which stay theirs as other atoms come and go)
   const stereoMarks = useMemo(
-    () => stereoMarks3d({ stereo: given.stereo, bonds: given.bonds }, props.stereoShown).map((mark) => ({ ...mark, key: mark.atoms.map((i) => parts.ids[i]).join("-"), ids: mark.atoms.map((i) => parts.ids[i]) })),
+    () => stereoMarks3d({ stereo: given.stereo, bonds: given.bonds }, props.stereoShown).map((mark) => {
+      const idsOf = (atoms: readonly number[]) => atoms.map((i) => parts.ids[i]);
+      return { ...mark, key: idsOf(mark.atoms).join("-"), ids: { atoms: idsOf(mark.atoms), around: idsOf(mark.around) } };
+    }),
     [given.stereo, given.bonds, props.stereoShown, parts],
   );
   // (and each hidden kept a while as it fades out - longer than its fade,
@@ -1218,7 +1221,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     else if (shown.current.distanceToSquared(goal) > 1e-8) {
       shown.current.lerp(goal, 1 - Math.exp(-step / PLACE_TAU));
       moving = true;
-    }
+    } else shown.current.copy(goal);
     placed.current.position.copy(shown.current);
     // rising, it alone is seen in perspective for the moment of its rise (a
     // dolly zoom: the page as it was), and back
@@ -1939,15 +1942,16 @@ function Molecule3DView(props: Molecule3DViewProps) {
       // (an atom's ball at rest: the look it is going over to, as large as drawn, not swollen under the pointer, risen)
       const atRest = (i: number) => (i < parts.own.atoms ? radiusAtRest(i) : 0);
       const restBondR = (fromR + (bondRadiusOf(style.secondary) - fromR) * fill.current) * WORLD_PER_ANGSTROM;
-      for (const { item: mark, leaving } of stereoNow.current) {
+      for (const { item, leaving } of stereoNow.current) {
+        // (its atoms by their own numbers: one going stays on them, whatever their index now)
+        const now = (ids: readonly number[]) => ids.map((id) => parts.ids.indexOf(id));
+        const mark = { ...item, atoms: now(item.ids.atoms), around: now(item.ids.around).filter((i) => i >= 0) };
+        if (mark.atoms.includes(-1)) continue;
         const l = stereoAnchors.current.get(mark.key);
         if (!l?.anchor) continue;
-        // (its atoms by their own numbers: one going stays on them, whatever their index now)
-        const on = mark.ids.map((id) => parts.ids.indexOf(id));
-        if (on.includes(-1)) continue;
         const at = l.anchor.position.set(0, 0, 0);
-        for (const i of on) at.add(v.set(p[3 * i], p[3 * i + 1], p[3 * i + 2]));
-        at.divideScalar(on.length);
+        for (const i of mark.atoms) at.add(v.set(p[3 * i], p[3 * i + 1], p[3 * i + 2]));
+        at.divideScalar(mark.atoms.length);
         const parent = l.anchor.parent;
         if (!l.ink || !parent) continue;
         parent.updateWorldMatrix(true, false);
@@ -1960,7 +1964,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
           }
         }
         // (out past the ball - or the bond - as far as the drawing's style sets its R and S off its atoms)
-        const own = ((on.length === 1 ? atRest(on[0]) : restBondR) * g) / pxIn;
+        const own = ((mark.atoms.length === 1 ? atRest(mark.atoms[0]) : restBondR) * g) / pxIn;
         entries.push({ mark, leaving, anchor: l.anchor, ink: l.ink, o: onScreen(parent, at.x, at.y, at.z), own });
       }
       const spots = balls ? stereoSpotsShown(entries, stereoMarks, balls, sticks, valuesPlaced, natural, props.stereoFont.gap, props.stereoFont.parentheses) : new Map<string, LabelBox>();
