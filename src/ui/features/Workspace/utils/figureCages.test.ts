@@ -2,6 +2,8 @@
  * Read as structure on cages drawn in perspective (lib/figure/cages, lib/figure/structure `cageDepth`): each is read as the compound it was
  * drawn from, or what is not read of it is said at the atom - never another arrangement, or a centre left out, with nothing said.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLE_PRESETS, styleOf } from "../../../../lib/chem/style";
 import { CAGE_READ, CAGE_SAID } from "../../../../lib/figure/cages";
@@ -97,6 +99,21 @@ describe("a cage Meno draws in perspective, read back from a figure", () => {
       expect(said(got), smiles).not.toContain(CAGE_SAID);
     }
     // (its picture is read with atoms too many, and says so: figurePolycyclicPictures.test.ts)
+  });
+
+  it("has most centres of tetrodotoxin and ibogaine as they are in figures kept from before, none the wrong way round, and the rest open", { timeout: measured(6000) }, () => {
+    const TETRODOTOXIN = "C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@]([C@H]4O)(O2)O)O)N)O)O)O";
+    const IBOGAINE = "CC[C@H]1C[C@@H]2C[C@@H]3[C@H]1N(C2)CCC4=C3NC5=C4C=C(C=C5)OC";
+    /** Each atom's configuration, in identity's own order; and the text without them. */
+    const centres = (text: string) => text.split("||")[0].split(";").map((a) => /@-?1/.exec(a)?.[0] ?? "");
+    const plain = (text: string) => text.replace(/@-?1/g, "");
+    for (const [file, smiles, read, open] of [["tetrodotoxin-meno", TETRODOTOXIN, 7, 2], ["tetrodotoxin-rsc", TETRODOTOXIN, 7, 2], ["ibogaine-menoserif", IBOGAINE, 3, 1]] as const) {
+      const got = of(asLines(JSON.parse(readFileSync(resolve(__dirname, `../../../../lib/figure/fixtures/${file}.json`), "utf8")) as FigureDrawn));
+      expect(plain(got), file).toBe(plain(typed(smiles)));
+      const known = centres(typed(smiles));
+      const each = centres(got).map((c, i) => (c === known[i] ? (c ? "right" : "") : c ? "wrong" : "open"));
+      expect([each.filter((e) => e === "right").length, each.filter((e) => e === "open").length, each.includes("wrong")], file).toEqual([read, open, false]);
+    }
   });
 
   it("is copied as SMILES with every centre, and read back from its lines says each centre it gives no configuration, in every style", { timeout: measured(9000) }, () => {
