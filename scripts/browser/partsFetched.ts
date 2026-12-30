@@ -15,8 +15,14 @@ export const ticking = (page: Page, file: string): Promise<number[]> =>
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => { const now = performance.now(); most = Math.max(most, now - last); last = now; if (on) port2.postMessage(0); };
     port2.postMessage(0);
-    await new Promise((r) => setTimeout(r, 500));
-    const still = most;
+    // (a page just opened has work of its own yet: read once half a second has gone by with none that holds it, or ten)
+    let still = 0;
+    for (let k = 0; k < 20; k++) {
+      most = 0;
+      await new Promise((r) => setTimeout(r, 500));
+      still = most;
+      if (still < 50) break;
+    }
     most = 0;
     const began = performance.now();
     await import(${JSON.stringify(file)});
