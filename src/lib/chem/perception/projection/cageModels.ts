@@ -408,7 +408,7 @@ function minimised(f: (v: Float64Array, g: Float64Array) => number, v: Float64Ar
     const way = g.map((x) => -x);
     const parts = kept.map(() => 0);
     for (let k = kept.length - 1; k >= 0; k--) go(way, -(parts[k] = kept[k].r * dot(kept[k].s, way)), kept[k].y);
-    const last = kept.at(-1);
+    const last = kept.length ? kept[kept.length - 1] : null;
     if (last) {
       const by = 1 / (last.r * dot(last.y, last.y));
       for (let i = 0; i < n; i++) way[i] *= by;
