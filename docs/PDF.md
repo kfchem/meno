@@ -3203,11 +3203,18 @@ certainty from the set's own port, those to check from its *To check*.
 - **Finding it.** The PDF's right-click menu, on the page or in the column:
   *Compounds as a set*.
 - **Doing it.** Chosen, a set named "Compounds of" the PDF's name is put
-  beside the PDF, to its right and level with its top where that is clear,
-  and opened as a table in the column. It is seen beside the column,
-  whole across, and stays so as it gets wider with the compounds put in
-  it: the view eases along, or out as little as needed, until the chemist
-  presses, types or scrolls (`compoundSetFill` `shownAsFilled`). The PDF's pages are then gone
+  beside the PDF, to its right and level with its top where that is clear
+  for rows as wide as it lays them, and opened as a table in the column. It
+  is seen beside the column, whole across, and stays so as it gets wider
+  with the compounds put in it: the view eases along, or out as little as
+  needed, until the chemist presses, types or scrolls (`compoundSetFill`
+  `shownAsFilled`). How tall it will be nobody knows before the pages are
+  read: where the rows put in it would take it over something else on the
+  page, the set glides, with all it holds, to the nearest place where the
+  whole of it has room, and what stands there stays (`roomAsFilled`). It
+  does so only as it was made and filled: once the chemist has moved,
+  named or sized it, changed what it holds or wired it to a step, it stays
+  where it is. The PDF's pages are then gone
   through for their numbers at once, not waiting for the hands to rest,
   and the set fills as each page is read; the table's head says how far
   it is ("12 compounds · reading p. 4 of 9") while its pages are being
