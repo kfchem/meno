@@ -7,7 +7,8 @@
  * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); steps: of a workflow that has been run (./stepsShown.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts); cleaning: of Clean-up, as it comes (./cleaningFetched.ts); dragged: of a drag that parts of the page come under (./draggedMeanwhile.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); steps: of a workflow that has been run (./stepsShown.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts); cleaning: of Clean-up, as it comes (./cleaningFetched.ts); dragged: of a drag that parts of the page come under (./draggedMeanwhile.ts); any: of it in any author's page (./anyPage.ts); left: of its page as a visitor finds and leaves it (./asItIsLeft.ts)
+ *   npm run browser-element -- steps slow=8 rounds=5   # the page's own thread as much slower, and a part named gone through as often, each round told
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -32,6 +33,7 @@ import { exportingFetched, exportingPages } from "./exportingFetched";
 import { pluginsFetched, pluginsPages } from "./pluginsFetched";
 import { draggedMeanwhile, draggedPages } from "./draggedMeanwhile";
 import { workflowFetched, workflowPages } from "./workflowFetched";
+import { anyPages, inAnyPage } from "./anyPage";
 import { columnHere } from "./columnHere";
 import { heardHere } from "./heardHere";
 import { filesHere, wholeFiles } from "./filesHere";
@@ -59,6 +61,8 @@ const KEPT = { "cache-control": "max-age=3600" };
 const twice = (asked: readonly string[]) => [...new Set(asked.filter((a, i) => asked.indexOf(a) !== i))];
 
 const failed: string[] = [];
+/** A number given by its name, as `slow=8`. */
+const given = (name: string) => Number(process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1) ?? 1);
 
 function held(what: string, holds: boolean): void {
   if (!holds) failed.push(`it does not hold that ${what}`);
@@ -1342,7 +1346,7 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "whole/index.html"), comesWholePage(NAME));
     mkdirSync(join(out, "styles"));
     writeFileSync(join(out, "styles/index.html"), stylesPage(NAME));
-    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME), ...cleaningPages(NAME), ...exportingPages(NAME), ...pluginsPages(NAME), ...draggedPages(NAME) })) {
+    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME), ...cleaningPages(NAME), ...exportingPages(NAME), ...pluginsPages(NAME), ...draggedPages(NAME), ...(await anyPages(ROOT, out, NAME)) })) {
       mkdirSync(join(out, folder));
       writeFileSync(join(out, folder, "index.html"), html);
     }
@@ -1355,14 +1359,27 @@ async function main(): Promise<number> {
       "true",
       async (page) => {
         await errorsHeard(page, errors);
+        await page.send("Emulation.setCPUThrottlingRate", { rate: given("slow") });
         const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held), steps: () => stepsShown(page, readFileSync(join(out, "files/steps.meno")), read, held) };
         const heard = () => heardHere(page, at.url, read, held);
         const dragged = () => draggedMeanwhile(page, at.url, NAME, readFileSync(join(out, "files/steps.meno")), read, held);
-        const one = Object.entries({ ...alone, heard, dragged, whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), copied: () => exportingFetched(page, at.url, NAME, errors, held), plugins: () => pluginsFetched(page, at.url, NAME, errors, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
+        const one = Object.entries({ ...alone, heard, dragged, left: () => asItIsLeft(page, held), any: () => inAnyPage(page, at.url, NAME, errors, held), whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), copied: () => exportingFetched(page, at.url, NAME, errors, held), plugins: () => pluginsFetched(page, at.url, NAME, errors, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {
-          await page.send("Page.navigate", { url: at.url });
-          await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
-          return await one[1]();
+          for (let round = 1, fallen = 0; round <= given("rounds"); round++) {
+            const before = failed.length + errors.length;
+            // (a page of its own to each round, whatever the last left on it)
+            await page.send("Page.navigate", { url: `${at.url}?${round}` });
+            try {
+              await until("the page and its elements", () => page.evaluate<boolean>(`location.search === "?${round}" && document.readyState === "complete" && !!customElements.get("${NAME}")`));
+              await one[1]();
+            } catch (e) {
+              errors.push(e instanceof Error ? e.message : String(e));
+            }
+            const said = [...failed, ...errors].length - before;
+            if (said) fallen++;
+            if (given("rounds") > 1) console.log(`round ${round}: ${said ? "fell" : "held"} (${fallen} fallen of ${round})`);
+          }
+          return;
         }
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
@@ -1389,6 +1406,7 @@ async function main(): Promise<number> {
         await exportingFetched(page, at.url, NAME, errors, held);
         await pluginsFetched(page, at.url, NAME, errors, held);
         await dragged();
+        await inAnyPage(page, at.url, NAME, errors, held);
         await heard();
         await laidOutAnyway(page, out, own, errors, built);
         await pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });

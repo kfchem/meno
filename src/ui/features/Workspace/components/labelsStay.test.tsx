@@ -127,7 +127,7 @@ async function mount(whole?: () => void) {
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
   const doc = createWorkspaceDocument();
-  const page = (words: string, front: boolean) => (
+  const page = (words: string, front: boolean, whole?: () => void) => (
     <EditorProvider tabId="t" document={doc}>
       <DrawnZoomContext.Provider value={drawnZoomOf(1)}>
         <Page words={words} front={front} whole={whole} />
@@ -139,7 +139,9 @@ async function mount(whole?: () => void) {
   const state = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { advance(t: number): void } } }>).get(canvas)!.store.getState();
   let clock = 0;
   return {
-    type: (words: string, front = true) => act(async () => void root.render(page(words, front))),
+    type: (words: string, front = true, told = whole) => act(async () => void root.render(page(words, front, told))),
+    /** Put by and brought in front again, for `told` to be told, before it is drawn in between. */
+    putByAndBack: (words: string, told: () => void) => act(async () => [false, true].forEach((front) => root.render(page(words, front, front ? told : whole)))),
     frame: () => act(async () => state.advance((clock += 16))),
   };
 }
@@ -211,6 +213,20 @@ describe("the first whole frame of a page", () => {
     await type("CH2Cl2, 0 ");
     await frame();
     expect(told).toHaveLength(2);
+  }, 60_000);
+
+  it("is told to who shows it again before it was drawn put by, and once", async () => {
+    let [first, again] = [0, 0];
+    const { type, frame, putByAndBack } = await mount(() => first++);
+    await type("CH2Cl2, 0 ");
+    await vi.waitFor(async () => {
+      await lettersSet();
+      await frame();
+      expect(first).toBe(1);
+    }, { timeout: 20_000 });
+    await putByAndBack("CH2Cl2, 0 ", () => again++);
+    for (let i = 0; i < 5; i++) await frame();
+    expect([first, again]).toEqual([1, 1]);
   }, 60_000);
 
   it("waits for no letter's easing in, which nobody would see: it is whole at the frame after the last is set", async () => {

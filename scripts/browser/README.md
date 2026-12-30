@@ -70,6 +70,10 @@ site's till the element has the keys. These share a visitor's hands (`hands.ts`)
 On a page with a form, elements are its fields: what is sent, before and after a bond
 is drawn, reset, disabled by their fieldset, filled in again as the page is gone back
 to, and sent to the site.
+Then (`anyPage.ts`; alone: `-- any`) it is put into a page as authors do: by a library that sets
+properties, before its script has come, moved while it is drawn, under a transform and `zoom` - where
+it is held to one as large by itself -, among every style that comes down to an element, as the
+browser itself lists them, taken out for good, when it must be freed, put back, and without WebGL.
 Then (`heardHere.ts`; alone: `-- heard`) what a press in one is taken for, which the
 window is told of as one on the element: an icon rested on says its name; words are put
 down, typed and pressed among; a bond is made double by its key, the pointer on it; an
