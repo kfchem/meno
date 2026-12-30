@@ -216,6 +216,24 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   word at their corner; and the number under one that a step numbered
   is as strong as it. Nothing of a structure, or by it, has a time of
   its own.
+- **A mark comes, goes and changes by itself by one rule**
+  (`utils/markPresence`, `components/markPresence`): a reaction arrow, a
+  "+", a shape, an electron-pushing arrow, an arrow between atoms and an
+  orbital put down come from nothing to their strength over `base`, at
+  their size and in their place, eased out (`easeOut`); taken off, they go
+  the same way back, as words do. One changed where it lies - an arrow's
+  kind, its dashes, its weight, its place where no hand is on it - goes
+  over there: what it was goes as what it is comes, the two together never
+  fainter than either; a colour alone, a shape's fill, in `quick`. Words
+  given another colour or typeface do so once their new letters are drawn.
+  Undo and redo do the same, and a change in the middle of another goes on
+  from what is drawn. One on a structure stays on its atoms, wherever they
+  go meanwhile. The document is changed at once, and nothing of what is
+  going takes the pointer. What comes or goes with a structure is as
+  strong as that instead; what a hand holds is as the hand has it, and one
+  drawn out is put down as strong as it was seen. There at once are the
+  marks of a file opened, of a page or a tab first shown, of a talk, and of
+  every drawing of the page made for a picture, a print or a slide.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.

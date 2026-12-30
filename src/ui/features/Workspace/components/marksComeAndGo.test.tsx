@@ -35,6 +35,7 @@ async function page() {
   quit.push(p.unmount);
   const st = () => p.store.getState();
   /** How strong each thing seen is drawn, the strongest first; and where its middle is across the page. */
+  const first = new WeakMap<THREE.Material, { through: boolean; version: number }>();
   const inks = () => {
     const out: { ink: number; x: number }[] = [];
     p.three.scene.updateMatrixWorld(true);
@@ -42,7 +43,10 @@ async function page() {
       const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
       if (!m.isMesh || !m.geometry.attributes.position?.count || !(m.material.opacity > 0)) return;
       m.geometry.computeBoundingBox();
-      out.push({ ink: m.material.opacity, x: m.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld).x });
+      // (one first drawn opaque is drawn whole, whatever its opacity says since, till its program is made anew: `needsUpdate`)
+      const made = first.get(m.material) ?? { through: m.material.transparent, version: m.material.version };
+      first.set(m.material, made);
+      out.push({ ink: made.through || (m.material.transparent && m.material.version > made.version) ? m.material.opacity : 1, x: m.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld).x });
     });
     return out.sort((a, b) => b.ink - a.ink);
   };
@@ -85,6 +89,7 @@ describe("the page's marks come and go eased", () => {
     expect(own(came[came.length - 1])).toBeGreaterThan(0);
     const went = await p.after(() => p.doc.undo());
     expect(own(went[2])).toBeGreaterThan(0);
+    expect(Math.min(...went[4].map((x) => x.ink))).toBeLessThan(1);
     expect(own(went[went.length - 1])).toBe(0);
     const back = await p.after(() => p.doc.redo());
     expect(back[back.length - 1]).toEqual(came[came.length - 1]);

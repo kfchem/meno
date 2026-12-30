@@ -307,7 +307,7 @@ describe("what belongs to a structure comes and goes with it", () => {
   it("words given another colour: the old go as the new come, once those are drawn, and neither is blank", async () => {
     const { doc, after, words } = await page();
     await words([{ id: 1, text: "some words", x: 7, y: 0.4 }]);
-    const seen = await after(() => void doc.edit("colour", (d) => ({ ...d, captions: d.captions.map((c) => ({ ...c, marks: [{ from: 0, to: 10, color: "#c0392b" }] })) })), 30);
+    const seen = await after(() => void doc.edit("colour", (d) => ({ ...d, captions: (d.captions ?? []).map((c) => ({ ...c, marks: [{ from: 0, to: 10, color: "#c0392b" }] })) })), 30);
     const by = seen.map((f) => (f.words.get("some words") ?? []).map((w) => +w.strength.toFixed(2)));
     expect(by[0]).toEqual([1]);
     expect(by.slice(0, 16).filter((w) => !w.length || Math.abs(w.reduce((a, x) => a + x, 0) - 1) > 0.02)).toEqual([]);
