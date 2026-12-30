@@ -66,7 +66,7 @@ describe("a wire into a card that names its inputs", () => {
     });
     // (nothing is painted there, so that a drawing, a set or words under a name are seen whole: each wire is drawn without it)
     const page = readFileSync(new URL("../components/Workflow2D.tsx", import.meta.url), "utf8");
-    expect(page).toContain("const behind = inputBacks(steps, wiresAt);");
+    expect(page).toContain("const behind = [...inputBacks(steps, wiresAt), ...(talking ? [] : nameBacks(names))];");
     expect(page).not.toMatch(/shapes=\{[^}]*(inputBacks|behind)/);
     const wires = page.match(/<WireLine [^\n]*/g)!;
     expect(wires).toHaveLength(2);
@@ -87,6 +87,12 @@ function stretches(r: Ribbon): [number, number][] {
 }
 
 describe("a wire's ribbon", () => {
+  it("is whole where it only grazes the room about a name, and left out where it runs through its letters", () => {
+    const name = { x0: 0, x1: 40 * PX, y0: 0, y1: 12 * PX };
+    const level = (y: number) => [{ x: -50 * PX, y: y * PX }, { x: 90 * PX, y: y * PX }];
+    expect([-1, 1, 2, 3, 6, 9, 10, 11, 13].map((y) => behindNames(level(y), [name]).length)).toEqual([0, 0, 0, 1, 1, 1, 0, 0, 0]);
+  });
+
   const bent = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }];
 
   it("is whole where it passes behind nothing: two points to each of the wire's, a pair of triangles between", () => {
@@ -124,7 +130,8 @@ describe("a wire's ribbon", () => {
       for (const dy of [-160, -80, 0, 80, 160]) {
         const { pts, names } = wireInto("optimise", 0, dx, dy);
         const behind = behindNames(pts, names);
-        expect(behind).toEqual(names.filter((f) => lineCrosses(pts, f)));
+        // (those whose letters it runs through: short of the 2 px kept clear about them)
+        expect(behind).toEqual(names.filter((f) => lineCrosses(pts, { x0: f.x0 + 2 * PX, x1: f.x1 - 2 * PX, y0: f.y0 + 2 * PX, y1: f.y1 - 2 * PX })));
         const seen = stretches(wireRibbon(pts, behind));
         const length = seen.reduce((sum, [from, to]) => sum + to - from, 0);
         if (behind.length) {

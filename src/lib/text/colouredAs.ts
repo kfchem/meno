@@ -3,7 +3,7 @@
  * (./colouring), so that a file is known for a text where none of them is there.
  */
 import { grammarText } from "../plugins/known";
-import { folded, holdsMark } from "../plugins/manifest";
+import { folded, holdsMark } from "../plugins/declared";
 import { extensionOf, kindOf, kinds, textKinds, type Kind, type PluginGrammar, type TextKind } from "../io/kinds";
 
 /** What a grammar of Lezer's reads. */

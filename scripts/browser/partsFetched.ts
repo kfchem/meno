@@ -6,7 +6,10 @@ import type { Page } from "../figure/still/browser";
 export const HOLD_MOST = 100;
 
 /** The parts the page's own menu, a selection's port or its menu asks for ahead, by what it offers, and a file with a text, a set or a slide in it: not had where a structure or a molecule is only looked at, and held by a check of its own where they are needed (stylesOpened.ts, textsFetched.ts, workflowFetched.ts). */
-export const OFFERED_BY_THE_PAGE: readonly string[] = ["calculations", "cleaning", "column", "looks", "presenting", "workflow"];
+export const OFFERED_BY_THE_PAGE: readonly string[] = ["calculations", "cleaning", "column", "exporting", "looks", "presenting", "workflow"];
+
+/** The part a copy asks for, of a page only looked at too: which copy first asked for it is held where that is made (./element.ts `lookedOver`, ./exportingFetched.ts). */
+const ASKED_BY_A_COPY = "exporting";
 
 /** How long, in ms, the page went without a turn at the longest, left ticking: before, and as `file`, a part's, is fetched and read in; and how long that took. */
 export const ticking = (page: Page, file: string): Promise<number[]> =>
@@ -38,7 +41,7 @@ export async function partsFetched(page: Page, { looked, asked }: { looked: read
   for (const name of Object.keys(PART_FILES)) {
     const files = built.map((b) => b.fileName).filter((f) => f.startsWith(`editing/${name}-`));
     held(`${name} is a file of its own`, files.length === 1);
-    held(`no page asked for ${name}, needed by nothing on it`, !(OFFERED_BY_THE_PAGE.includes(name) ? looked : asked).some((a) => a.endsWith(files[0])));
+    if (name !== ASKED_BY_A_COPY) held(`no page asked for ${name}, needed by nothing on it`, !(OFFERED_BY_THE_PAGE.includes(name) ? looked : asked).some((a) => a.endsWith(files[0])));
     const [still, came, whole] = await ticking(page, `/meno/${files[0]}`);
     console.log(`${name}: fetched and read in within ${whole.toFixed(1)} ms, the page held ${came.toFixed(1)} ms at the longest (${still.toFixed(1)} ms with nothing coming)`);
     held(`${name} holds the page no longer than ${HOLD_MOST} ms as it is read in`, came <= Math.max(HOLD_MOST, 2 * still));

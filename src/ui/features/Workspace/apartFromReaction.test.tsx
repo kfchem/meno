@@ -14,6 +14,7 @@ import { WRITERS } from "../../../lib/io/writers";
 import { readRxnfile } from "../../../lib/chem/ctfile";
 import { readClipboard } from "../../../lib/clipboard";
 import { useNotices } from "../../notices";
+import "../../../testing/exportingThere";
 
 await (await import("../../../test/appsFiles")).appsFiles();
 

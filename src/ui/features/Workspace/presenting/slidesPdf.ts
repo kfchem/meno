@@ -11,7 +11,8 @@
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { pdfOfPages, type PagesDeps } from "../../../../lib/pdf/drawnPages";
 import { withEnding } from "../../../../lib/io/beside";
-import { holdsOf, seenDrawingSvgs, suggestedExportPath, type PictureState } from "../fileActions";
+import { holdsOf, suggestedExportPath, type PictureState } from "../fileActions";
+import { seenDrawingSvgs } from "../exportMade";
 import { pointOfStyle } from "../restyle";
 import type { EditorState, Slide } from "../store/types";
 import { talkOf } from "./printFrames";

@@ -88,7 +88,7 @@ describe("where no plugin can be added - a page, or no shell -", () => {
     setPlatform(p);
     const { forThisSystem, processorHere, systemHere } = await import("../plugins/here");
     expect([systemHere(), processorHere(), forThisSystem({ systems: ["windows"] })]).toEqual([null, "", true]);
-    const { refreshPlugins } = await import("../plugins/known");
+    const { refreshPlugins } = await import("../plugins/inPlace");
     await expect(refreshPlugins()).rejects.toThrow("Plugins run in the app only.");
     const { keyHeld } = await import("../roles/modelKey");
     expect(await keyHeld("p")).toEqual({ why: "Plugins run in the app only." });

@@ -9,7 +9,7 @@ import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { learnPrinting, NOT_ALLOWED, printDpi, releasePicture, showPageToPrinter } from "../../../../lib/pdf/print";
 import { boxPicture } from "../../../../lib/pdf/reader";
 import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
-import { seenDrawingSvgs } from "../fileActions";
+import { seenDrawingSvgs } from "../exportMade";
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { couldNotBeRead, onPageAlone, pictureShown } from "../utils/pictureShown";

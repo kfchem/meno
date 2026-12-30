@@ -12,7 +12,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { canAddHydrogens, ligandGroups, stillUnknown } from "./completeness";
 import { partCopied, withoutParts } from "./partOf3d";
-import { pdbFileText } from "../fileActions";
+import { pdbFileText } from "../exportMade";
 import { WORLD_PER_ANGSTROM } from "./molecule3d";
 
 const ribbons = () => true;

@@ -29,7 +29,7 @@ import { combine } from "../../../../lib/calc/read";
 import type { ReaderOutput } from "../../../../lib/calc/output";
 import { bondsByDistance } from "../../../../utils/structureParsers";
 import { readMoleculesFromText } from "../../../../utils/importers";
-import { pdbFileText, structureFileText } from "../fileActions";
+import { pdbFileText, structureFileText } from "../exportMade";
 import type { Carried3D, Molecule3D } from "../store/types";
 import { setEntries } from "../workflow/entries";
 import { readCarried3D } from "./copyPaste";

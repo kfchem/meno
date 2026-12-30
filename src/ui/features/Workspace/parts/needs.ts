@@ -16,10 +16,14 @@ const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } =
   // (a text's sheet, and the column where it opens on one, or on a PDF: a set's table, or the slides' steps, by a gesture alone)
   column: (doc) => !!doc.texts?.length || !!doc.textsLost?.length || !!doc.pdfs?.some((p) => p.reading),
   conversations: (doc) => !!doc.conversations?.length,
+  // (asked for by a gesture alone: a file, or what is on the clipboard)
+  exporting: () => false,
   // (its styles, and all drawn in them, are the page's: the panels that change them are opened by a gesture)
   looks: () => false,
   // (asked for by a gesture alone: what was read is a structure like any other)
   pictureReading: () => false,
+  // (asked for by a gesture alone: what a plugin not here does is offered where it is asked for)
+  plugins: () => false,
   // (a slide's frame or a print frame's, wherever it lies: a talk is given from slides alone)
   presenting: (doc) => !!doc.slides?.length,
   // (what a render made is a picture; one under way is the page's, and in no document)
