@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { footOf, freePlace, labelBoxes, labelledPart, pageBoxes, shownBeside, takenBy3d } from "./freePlace";
+import { drawnFoot, footOf, freePlace, labelBoxes, labelledPart, pageBoxes, shownBeside, takenBy3d } from "./freePlace";
+import { bracketedGroups } from "../../../../lib/chem/layout2d";
 import { blocksOf, boxOf } from "../chem/blocks3d";
 import { placeBeside } from "../chem/besideDrawings";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
@@ -182,5 +183,28 @@ describe("a drawing's labels measured by the part of it they need", () => {
     expect(labelBoxes(labelledPart(model), style)).toEqual([box]);
     // (and not the whole chain is taken)
     expect(labelledPart(model).atoms.map((a) => a.id)).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe("the room of a repeat unit at a chain's end", () => {
+  it("reaches as far as the bracket past its last atom and the count at it", () => {
+    const L = NOMINAL_BOND_LENGTH;
+    const unit = { id: 1, type: "SRU", label: "n" } as const;
+    const atoms = [0, 1, 2, 3, 4, 5].map((i) => ({ id: i + 1, el: "C", x: i * L * Math.cos(Math.PI / 6), y: (i % 2) * L * 0.5, ...(i > 2 ? { sgroups: [unit] } : {}) }));
+    const bonds = [0, 1, 2, 3, 4].map((i) => ({ id: 10 + i, a: i + 1, b: i + 2, order: 1 as const }));
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    store.setState({ model: { atoms, bonds } } as never);
+    const st = store.getState();
+    const style = styleOf(st.docStyle);
+    const last = atoms[5];
+    // (known: one bracket across the bond the unit is left by, one past its last atom, the count beside that one)
+    const [group] = bracketedGroups(atoms as never, bonds.map((b, i) => ({ a1: i, a2: i + 1, order: 1 })) as never, editorLayoutOptions(style), 1);
+    const past = Math.max(...group.lines.flat().map((q) => q.x));
+    expect(past).toBeGreaterThan(last.x + L / 2);
+    const reach = Math.max(...pageBoxes(st, style).map((b) => b.x1));
+    expect(reach).toBeGreaterThan(past);
+    expect(drawnFoot(st.model, { x: 0, y: 0 }, style).x1).toBeCloseTo(reach, 9);
   });
 });

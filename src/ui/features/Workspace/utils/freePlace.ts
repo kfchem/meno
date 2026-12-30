@@ -1,5 +1,5 @@
 import { arrowBox, besidesBoxes, captionBox, orbitalBox, shapeFrame, type Box } from "./extent";
-import { labelBoxes, labelledPart } from "./labelBoxes";
+import { groupBoxes, labelBoxes, labelledPart } from "./labelBoxes";
 import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { conversationRooms, cycleRooms, holds, nearestWithin, outOfRooms, touching } from "./conversationRooms";
 import { cardRect } from "../pageGl/conversationFrame";
@@ -127,7 +127,7 @@ export function pageBoxes(st: EditorState, style: DrawingStyle, framed = false):
     style,
   );
   const labels = labelBoxes(labelledPart(st.model), style);
-  out.push(...labels);
+  out.push(...labels, ...groupBoxes(st.model, style));
   out.push(...(framed ? st.shapes.map(shapeFrame) : shapeRooms(st, style)));
   // (and where renders under way will put what they make: render/renders)
   out.push(...(st.renderFrames ?? []));
@@ -187,7 +187,7 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
   };
   const { x: cx, y: cy } = result.centroid;
   for (const a of result.model.atoms) take(a.x - cx - pad, a.y - cy - pad, a.x - cx + pad, a.y - cy + pad);
-  for (const b of labelBoxes(labelledPart(result.model), drawingStyle)) take(b.x0 - cx, b.y0 - cy, b.x1 - cx, b.y1 - cy);
+  for (const b of [...labelBoxes(labelledPart(result.model), drawingStyle), ...groupBoxes(result.model, drawingStyle)]) take(b.x0 - cx, b.y0 - cy, b.x1 - cx, b.y1 - cy);
   // (its "+" signs, each a label's size, as the page measures them: ./extent)
   const plusHalf = editorLayoutOptions(drawingStyle).fontPx / 2;
   for (const p of scheme.pluses ?? []) take(p.x - plusHalf, p.y - plusHalf, p.x + plusHalf, p.y + plusHalf);
@@ -224,7 +224,7 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = fal
     y1 = Math.max(y1, b.y1 - at.y);
   };
   for (const a of model.atoms) take({ x0: a.x - pad, y0: a.y - pad, x1: a.x + pad, y1: a.y + pad });
-  for (const b of labelBoxes(labelledPart(model), style)) take(b);
+  for (const b of [...labelBoxes(labelledPart(model), style), ...groupBoxes(model, style)]) take(b);
   for (const p of model.pluses ?? []) take({ x0: p.x - pad, y0: p.y - pad, x1: p.x + pad, y1: p.y + pad });
   for (const c of model.captions ?? []) take(captionBox(c, editorLayoutOptions(style)));
   for (const b of (model.arrows ?? []).map(arrowBox)) take({ x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad });
