@@ -4723,7 +4723,8 @@ drawing's file opened; whatever is pasted with the pointer off the drawing,
 a structure, words, a table, a picture, a PDF or another file; and what is
 typed in Space's field and goes to the middle of the view
 (docs/EDITOR-2D.md, *Quick Add's field by Space*). A slide, and a catalytic
-cycle's circle, are places to put such a thing on. A place the person points
+cycle's circle, are places to put such a thing on - a slide not for another
+slide: one pasted or brought by a record so goes clear of those there. A place the person points
 at - a paste under the pointer, a drop, Quick Add double-clicked open - is
 theirs: a shape there is in the way of nothing, and what is pasted or
 dropped lies over what is there too.

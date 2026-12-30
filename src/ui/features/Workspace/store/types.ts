@@ -1210,7 +1210,9 @@ export type WorkflowSet = {
    * was laid out, by the molecule's id - none, one laid out as its
    * coordinates have it, as every one of a set saved before sets kept this.
    * Its frame is fitted to them so turned (workflow/fitFrames
-   * `memberBoxes`), however they are turned by hand since.
+   * `memberBoxes`), however they are turned by hand since. A chemist's set:
+   * how each was turned as the set was put round it, or it was brought in
+   * (workflow/fitFrames `turnsKept`).
    */
   turned?: Record<number, Turn3D>;
   /** A result set of a series made from one template: the core its structures share, by their atoms' places (`SeriesCore`). */

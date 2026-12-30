@@ -80,7 +80,7 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     window: ["App.tsx", "ui/features/SettingsPanel/"],
   },
   pictureReading: {
-    own: [`${W}parts/pictureReading.ts`, "lib/figure/", ...["figures", "pageStructures", "pictureOff", "pictureWorker", "readFigure", "structuresRead", "structuresWorker", "tracedPicture"].map((name) => `${W}utils/${name}.ts`)],
+    own: [`${W}parts/pictureReading.ts`, "lib/figure/", ...["askedOff", "figures", "pageStructures", "pictureOff", "pictureWorker", "readFigure", "structuresRead", "structuresWorker", "tracedPicture"].map((name) => `${W}utils/${name}.ts`)],
     page: ["lib/figure/letters.ts"],
     window: [],
   },

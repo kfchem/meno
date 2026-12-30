@@ -304,11 +304,13 @@ function nearestRoom(st: EditorState, there: readonly Box[], foot: Box, at: Pt):
  * drawing, a structure typed in Space's field - near `at`, the middle of the
  * view: as one asked for there goes (`freeRoomFor`, `by` too), and clear of
  * the page's shapes, neither on one nor in it. A shape is a place to put a
- * thing only for the person's own hand.
+ * thing only for the person's own hand. A slide is one for this too - but not
+ * for what `brings` a slide of its own, a slide copied or a record with one,
+ * which goes clear of the slides there as well.
  */
-export function roomByItself(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, by: readonly Pt[] = []): Pt {
+export function roomByItself(st: EditorState, foot: Box, at: Pt, style: DrawingStyle, by: readonly Pt[] = [], brings: Pick<Drawn, "slides"> = {}): Pt {
   const inside = by.length ? roomInFrame(st, foot, at, by, () => standing(st, style)) : null;
-  return inside ?? nearestRoom(st, pageBoxes(offCycles({ ...st, slides: [] }), style), foot, at);
+  return inside ?? nearestRoom(st, pageBoxes(offCycles(brings.slides?.length ? st : { ...st, slides: [] }), style), foot, at);
 }
 
 /**

@@ -114,7 +114,7 @@ export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, 
   const st = store.getState();
   const whole = given && isBlankDocument(st.writing());
   const style = styleOf(st.docStyle);
-  const put = () => st.pasteModel(centredAt(drawn, roomByItself(st, pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, true), at, style)), "add structure");
+  const put = () => st.pasteModel(centredAt(drawn, roomByItself(st, pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, true), at, style, [], drawn)), "add structure");
   if (!whole) return putAndShown(store, put);
   put();
   store.getState().requestFit();
@@ -233,7 +233,7 @@ export async function putSeveral(
       const st = get();
       const style = styleOf(st.docStyle);
       const foot = pointedFoot(st, drawnInStyle(centredAt(r.drawn, at), st.docStyle), at, style, to.unpointed);
-      const place = to.unpointed ? roomByItself(st, foot, at, style) : freeRoomFor(st, foot, at, style, [at]);
+      const place = to.unpointed ? roomByItself(st, foot, at, style, [], r.drawn) : freeRoomFor(st, foot, at, style, [at]);
       const put = () => st.pasteModel(centredAt(r.drawn, place), "add structure");
       // (one a reader gave of its file: shown where it was dropped too, as a structure's file is; pasted where nobody pointed, any)
       if (place === at && !r.given && !to.unpointed) put();

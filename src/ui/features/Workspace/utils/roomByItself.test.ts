@@ -17,6 +17,7 @@ import type { Box } from "./extent";
 import { drawnFoot, freeRoomFor, pageBoxes } from "./freePlace";
 import { groupRead } from "./grow";
 import { putPasted, putPdfs, putPictures, putSheets, putWords } from "./putRows";
+import { boxOf } from "../presenting/slides";
 import { putDownFound, putDownGroup, putDownSmiles } from "./quickAddSmiles";
 import { putDownWords } from "./wordsTyped";
 import { putOpened, putSeveral, putStructure, readOne } from "./readEach";
@@ -175,6 +176,25 @@ describe("with no shape in it, a place found is as it is without them", () => {
     p.st().addSlide({ ...MIDDLE, w: 40 * B, h: 22 * B } as never);
     putOpened(p.store, drawn(), MIDDLE);
     expect(middleOf(p)).toEqual(MIDDLE);
+  });
+
+  it.each([["with a structure on it", drawn()], ["with nothing on it", { atoms: [], bonds: [] }]])("a slide itself, %s: a bond's length clear of the slide there, blank where it would lie or not", async (_what, on) => {
+    const sheet = { ...MIDDLE, w: 40 * B, h: 22 * B };
+    const bringing = { ...on, slides: [{ id: 1, ...sheet }] } as Drawn;
+    const ways: [string, (p: Page) => unknown][] = [
+      ["opened", (p) => putOpened(p.store, bringing, MIDDLE)],
+      ["among files pasted", (p) => putSeveral(p.st, [{ kind: "record", name: "a", drawn: bringing }], MIDDLE, { ...to, unpointed: true })],
+      ["a file's, pasted", (p) => putPointed(p.store, bringing, MIDDLE, undefined, false, true)],
+      ["pasted", (p) => p.st().pasteModel(centredAt(bringing, unpointedPaste(p.st(), MIDDLE, bringing)))],
+    ];
+    for (const [way, put] of ways) {
+      const p = page();
+      p.st().addSlide(sheet as never);
+      await put(p);
+      const [there, came] = p.st().slides.map(boxOf);
+      expect(there, way).toEqual({ x0: -20 * B, x1: 20 * B, y0: -11 * B, y1: 11 * B });
+      expect(apart(came, there), way).toBeGreaterThanOrEqual(B - 1e-9);
+    }
   });
 });
 

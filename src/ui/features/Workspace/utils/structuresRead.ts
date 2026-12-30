@@ -12,7 +12,9 @@ import { pageStructuresOf, pictureUnread, type CompoundLabel, type PageMarks, ty
 import type { GlyphShape } from "../../../../lib/figure/glyphs";
 import { LEAST_BOND, PICTURE_DPI, PICTURE_DPI_MOST, pictureDpi, type PictureAt } from "../../../../lib/figure/tracedRead";
 import { pictureRead } from "./tracedPicture";
-import { lettersAsShapes } from "./figures";
+import { figureFrom, lettersAsShapes, pictureResult } from "./figures";
+import type { FigureRead } from "../../../../lib/figure/read";
+import type { FigureResult, Unread } from "./figurePlaces";
 import { wordsInBox, blanksInBox, boldInBox } from "./boxWords";
 
 /**
@@ -62,4 +64,17 @@ export function figureRead(job: FigureJob): FigureStructures {
   // press saying why - as a structure refused is, never nothing on the pointer's path)
   const small = traced && "none" in traced && traced.lines?.length && !read.structures.length ? [pictureUnread(traced.lines, job.k, traced.none, LEAST_BOND * (p?.at.scale ?? 0))] : [];
   return { structures: [...read.structures, ...small], marks: read.marks[0] ?? { segments: [], points: [], boxes: [] }, labels: read.labels, ...(picture ? { picture } : {}) };
+}
+
+/**
+ * What *Read as structure* asks of a worker (./askedOff): a figure as the reader drew it, with the system's letters where its labels are
+ * outlines, or a picture as it was traced (./pictureOff) - and the file and the page its atoms are tied to.
+ */
+export type AskedJob = { sha256: string; page?: number } & ({ drawn: FigureDrawn; known: GlyphShape[] } | { traced: FigureRead });
+
+/** A figure, or a traced picture, as a structure: each atom tied to where it was drawn; or why it gave none. */
+export function askedRead(job: AskedJob): FigureResult | Unread {
+  const { sha256, page } = job;
+  if ("drawn" in job) return figureFrom(job.drawn, sha256, page ?? 0, job.known);
+  return pictureResult(job.traced, (x, y) => ({ sha256, ...(page == null ? {} : { page }), x, y, bond: job.traced.bond }));
 }

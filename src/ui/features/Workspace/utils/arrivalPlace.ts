@@ -81,5 +81,5 @@ export function unpointedPaste(st: EditorState, middle: Pt, drawn?: Drawn, again
   const style = styleOf(st.docStyle);
   const foot = pointedFoot(st, drawnInStyle(centredAt(drawn, middle), st.docStyle), middle, style, true);
   const step = again ? outOfRooms(rooms, foot, middle) : null;
-  return step && !touching(shapeRooms(st, style), foot, step) ? step : roomByItself(st, foot, middle, style);
+  return step && !touching(shapeRooms(st, style), foot, step) ? step : roomByItself(st, foot, middle, style, [], drawn);
 }
