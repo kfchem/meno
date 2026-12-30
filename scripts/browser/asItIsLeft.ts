@@ -157,7 +157,8 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     await comesToRest(page, picture(id));
     const last = await ofMolecule(id);
     const apart = await otherwise(page, before, last);
-    return { apart, turned: apart > TURNED, moved: Math.abs(last.x - before.x) };
+    // (nor any mark on it: one that did not turn, held, is selected, and is seen otherwise for that)
+    return { apart, turned: apart > TURNED && !last.coloured, moved: Math.abs(last.x - before.x) };
   };
   const STEPS = [0.25, 0.5, 0.75, 1];
   const byMouse = async (from: { x: number; y: number }, by: number) => {
@@ -175,7 +176,7 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await reach("looked");
   // (the chip first, and the view taken back by it: it hangs as low as the molecule reaches, so once that is turned no one knows where)
   const byChip = await pressed("looked", byMouse, 46);
-  held(`pressed on its frames' chip as the pointer comes onto it and dragged at once, the view moves, as by one on nothing, and nothing turns (moved ${byChip.moved.toFixed(1)} px, ${byChip.apart.toFixed(3)} of its ink otherwise)`, !byChip.turned && Math.abs(byChip.moved - 60) < 4);
+  held(`pressed on its frames' chip as the pointer comes onto it and dragged at once, the view moves, as by one on nothing, and nothing turns (moved ${byChip.moved.toFixed(1)} px, ${byChip.apart.toFixed(3)} of its ink otherwise)`, byChip.apart <= SAME && Math.abs(byChip.moved - 60) < 4);
   await pressed("looked", (from) => byMouse({ x: from.x + 60, y: from.y }, -60), 46);
   const turned = await pressed("looked", byMouse);
   held(`the same on the molecule turns it, and the view stays (moved ${turned.moved.toFixed(1)} px, ${turned.apart.toFixed(3)} of its ink otherwise)`, turned.turned && turned.moved < 4);
