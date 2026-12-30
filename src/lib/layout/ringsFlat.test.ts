@@ -20,7 +20,7 @@ const marksAlone = (out: Layout2D): Layout2D => ({ ...out, depth: out.depth.map(
 const IN_SPACE: [string, string][] = [
   ["cocaine, a tropane", "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC"],
   ["tropinone, a tropane with no centre given", "CN1C2CCC1CC(=O)C2"],
-  ["scopolamine, a tropane with an epoxide", "CN1[C@@H]2CC(C[C@H]1[C@H]3[C@@H]2O3)OC(=O)[C@H](CO)C4=CC=CC=C4"],
+  ["scopolamine, a tropane with an epoxide", "CN1[C@@H]2C[C@H](C[C@H]1[C@H]3[C@@H]2O3)OC(=O)[C@H](CO)C4=CC=CC=C4"],
   ["norcocaine, an NH inside a ring of seven", "COC(=O)[C@H]1[C@H](C[C@@H]2CC[C@H]1N2)OC(=O)c1ccccc1"],
   ["epibatidine, an NH across a ring of six", "C1C[C@@H]2[C@H](C[C@H]1N2)c1ccc(Cl)nc1"],
   ["quinine, a quinuclidine", "COC1=CC2=C(C=CN=C2C=C1)[C@H]([C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)O"],

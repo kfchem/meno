@@ -1,7 +1,7 @@
 /**
  * A centre of a cage left open keeps its mark: cleaned up, drawn flat and back, *Draw flat* giving a flat drawing back beside it, a group
  * on it or an atom beside it changed; and an element changed that makes such a centre marks it (projections/shownByPlace, docs/EDITOR-2D.md
- * *Drawn in perspective*). No wedge, hash or H is ever put on the solid for it. Which centre is open is known from what is drawn: a methyl
+ * *Drawn in perspective*). Clean-up draws such a cage flat, the centres given on wedges and this one plain. Which centre is open is known from what is drawn: a methyl
  * put where no place has a word, or one of two methyls alike made an OH.
  */
 import { describe, expect, it } from "vitest";
@@ -53,7 +53,7 @@ const CAGES = [
 ] as const;
 
 describe("a cage's open centre keeps its mark", () => {
-  it.each(CAGES)("%s: cleaned up, drawn flat and back - open and marked, no wedge added to the solid, the compound the same", async (_, smiles, i) => {
+  it.each(CAGES)("%s: cleaned up, drawn flat and back - open and marked, the centres given on wedges, the compound the same", async (_, smiles, i) => {
     const { m, at } = openAt(smiles, i);
     const is = identityOfDrawn(m).text;
     const page = pageOf(m);
@@ -63,7 +63,7 @@ describe("a cage's open centre keeps its mark", () => {
       expect([openIn(now), marks(now)]).toEqual([[at], [at]]);
       expect(read(now)).not.toContain(at);
       expect(identityOfDrawn(now).text).toBe(is);
-      if (!("perspective" in options)) expect([wedges(now), now.atoms.length]).toEqual([0, m.atoms.length]);
+      expect(wedges(now)).toBeGreaterThan(0);
     }
   });
 
@@ -177,16 +177,16 @@ describe("an element or a group changed on a cage", () => {
   };
   // (the atom changed, what it is made, and the atom that is a centre then: it bears four unlike groups by hand)
   it.each([
-    ["bornane, one of C7's two methyls an OH", "C[C@]12CC[C@H](CC1)C2(C)C", 8, "O", 7],
-    ["bornane, the other", "C[C@]12CC[C@H](CC1)C2(C)C", 9, "O", 7],
-    ["3,3-dimethyltropane, one methyl OMe", "CN1C2CCC1CC(C)(C)C2", 9, "OMe", 7],
-    ["2,2-difluoronorbornane, one F a Br", "FC1(F)CC2CCC1C2", 2, "Br", 1],
-    ["tropane, its N made C", "CN1C2CCC1CCC2", 1, "C", 1],
-  ] as const)("%s: the centre it makes is open and marked, and stays so cleaned up", async (_, smiles, i, to, at) => {
+    ["bornane, one of C7's two methyls an OH", "C[C@]12CC[C@H](CC1)C2(C)C", 8, "O", 7, 2],
+    ["bornane, the other", "C[C@]12CC[C@H](CC1)C2(C)C", 9, "O", 7, 2],
+    ["3,3-dimethyltropane, one methyl OMe", "CN1C2CCC1CC(C)(C)C2", 9, "OMe", 7, 2],
+    ["2,2-difluoronorbornane, one F a Br", "FC1(F)CC2CCC1C2", 2, "Br", 1, 0],
+    ["tropane, its N made C", "CN1C2CCC1CCC2", 1, "C", 1, 2],
+  ] as const)("%s: the centre it makes is open and marked, and stays so cleaned up", async (_, smiles, i, to, at, given) => {
     const { m, ids, page } = change(smiles, i, to);
     expect([openIn(m), marks(m)]).toEqual([[ids[at]], [ids[at]]]);
     await page.clean();
-    expect([openIn(page.model()), marks(page.model()), wedges(page.model())]).toEqual([[ids[at]], [ids[at]], 0]);
+    expect([openIn(page.model()), marks(page.model()), wedges(page.model())]).toEqual([[ids[at]], [ids[at]], given]);
   });
 
   it("marks nothing where no centre is made, and keeps what a centre says and what an open one does not", () => {
