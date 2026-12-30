@@ -166,13 +166,14 @@ describe("a cage that is not laid flat", () => {
     expect(drawn(smiles).d.solid.some(Boolean)).toBe(true);
   }, measured(2500));
 
-  it("is one with none of its centres given: there is no mark to make room for, and it stays as its solid", () => {
-    const { input, d } = drawn(longer.replace(/\[(C)@+H?\]/g, "$1"));
-    expect(given(input)).toEqual([]);
-    expect(d.solid.some(Boolean)).toBe(true);
-    expect(drawn(longer).d.solid.some(Boolean)).toBe(false);
-  }, measured(2500));
 });
+
+it("one with none of its centres given is laid flat as it is with all of them: its solid would show what is left open", () => {
+  const { input, d } = drawn(longer.replace(/\[(C)@+H?\]/g, "$1"));
+  expect(given(input)).toEqual([]);
+  expect(d.solid.some(Boolean)).toBe(false);
+  expect(drawn(longer).d.solid.some(Boolean)).toBe(false);
+}, measured(2500));
 
 // A cage laid flat round a three-membered ring on its one-atom bridge (docs/LAYOUT-2D.md, *A cage opened round its epoxide*): the
 // nucleus of the trichothecenes. The known answers: the configuration given, from the marks alone (`readFromMarks`), and the shape.

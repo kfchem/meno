@@ -14,7 +14,7 @@ import { readAs } from "./drawing";
 type Pt = { x: number; y: number };
 
 /** The largest ring that has nothing in it: a larger one, a macrocycle, is drawn round its metal, and round its own groups. */
-const LARGEST = 8;
+export const LARGEST = 8;
 
 /**
  * The rings of `m` nothing may stand in, by its atoms' places in it: each of at most `LARGEST` atoms, flat, with no metal in it and bound to

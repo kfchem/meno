@@ -59,11 +59,12 @@ export function etaBound(part: Model): Model {
  * are no such bonds, and the count no longer holds - left to the plugin,
  * it reads the metal as two-valent still and binds each Cp by one carbon,
  * an H on the metal. Left out, as for a metal drawn by hand; the drawing
- * keeps it.
+ * keeps it. A label bound by one atom wherever it stands, PPh3, is written
+ * out on the bond drawn: the count holds, and the metal's hydrides with it.
  */
 function withoutStaleValence(m: Model): Model {
   const byId = new Map(m.atoms.map((a) => [a.id, a]));
-  const ligandOf = (a: Atom | undefined) => !!a && (a.el === "*" || !!a.abbrev || !isElementSymbol(a.el));
+  const ligandOf = (a: Atom | undefined, metal: Atom, b: Bond) => !!a && (a.el === "*" || !!a.abbrev || (!isElementSymbol(a.el) && !!boundLigand(a, metal, b)));
   const bound = new Set<number>();
   for (const b of m.bonds) {
     for (const [x, y] of [
@@ -71,7 +72,7 @@ function withoutStaleValence(m: Model): Model {
       [b.b, b.a],
     ]) {
       const metal = byId.get(x);
-      if (metal?.valence != null && isMetal(readAs(metal)) && (b.endpoints?.length || ligandOf(byId.get(y)))) bound.add(x);
+      if (metal?.valence != null && isMetal(readAs(metal)) && (b.endpoints?.length || ligandOf(byId.get(y), metal, b))) bound.add(x);
     }
   }
   if (!bound.size) return m;

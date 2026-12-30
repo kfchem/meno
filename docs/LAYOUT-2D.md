@@ -1222,7 +1222,7 @@ they hang from.
   - *Labels near each other* are the one fault weighed beside the solid's: no more of them than the solid has faults. Clean-up writes bielschowskysin's acetate as AcO, and that label stands near the lactone's O, apart from it; in its solid an O lies on a bond. Drawn from its SMILES, the acetate written out, the flat drawing has nothing at fault. It is laid flat both ways.
   - *Why the finished drawing*. A system's own measure counts the room that the bonds out of it have (`flatCost`), before what hangs from them is laid out. Bielschowskysin's rings lie flat with nothing at fault and no bond crossing; only the methyl on its dihydrofuran, inside the ring of eight, seems to have no place, and in the finished drawing it has one. So the flat drawing taken is the first whose rings alone have no fault and no bond crossing (`clearFlat`), of those a structure typed with no configuration is offered (next), and the finished drawing says whether it is kept.
   - *What it leaves*. A lone cage, a polyhedron and a sugar drawn as a chair are never asked; nor is a cage drawn as it is alone in a large ring (`cageAsAlone`).
-- **A structure typed with no configuration** (`openSolid.ts`): a system with a stereocentre in it, of a structure that gives no configuration anywhere - no centre marked, no axis - is drawn flat, its centres plain: never projected whole, never a cage in perspective with rings fused onto it, never chairs or its forms. Each of those shows every centre in it by depth, so the centres the text leaves open would read as one stereoisomer (aconitine, gelsemine, tetrodotoxin, paeoniflorin typed without their centres; before, each was drawn as the solid of one of its isomers). It is the same on every path into the page: placed from a SMILES, the Clean-up key, a conversation. A lone cage keeps its solid whatever is given (camphor, a tropane, adamantane): its shape is what the drawing is for. A structure with any configuration given keeps its solid as before, a centre it leaves unmarked read from the solid as the rest are; another piece typed beside it, a salt's ion or a second molecule, is a structure of its own. Its flat drawing is chosen with what hangs from it: where the system is bridged, each flat drawing the flat layout weighs - eased, laid from each of its rings in turn, its bridge across the face of a ring - is offered (each once: one turned or mirrored is the same), and the whole drawing with each is judged by the faults the drawings by forms are judged by (`formFaults`): first the fewest faults - a label on a bond, an atom on a bond, labels on each other - then the fewest bonds crossing. A crossing is no fault here but is counted, and stays plain: a flat drawing carries no depth, so no bond is broken behind another, and the bridge across a ring's face is drawn flat too. Aconitine typed without its centres has no label on a bond and no atom on a bond, three bonds crossing; gelsemine two, paeoniflorin three, huperzine A and picrotoxinin one each. Tetrodotoxin's system has no flat drawing among these without an atom on a bond: it keeps the first, with four bonds crossing.
+- **A structure typed with no configuration** (`openSolid.ts`): a system with a stereocentre in it, of a structure that gives no configuration anywhere - no centre marked, no axis - is drawn flat, its centres plain: never projected whole, never a cage in perspective with rings fused onto it, never chairs or its forms. Each of those shows every centre in it by depth, so the centres the text leaves open would read as one stereoisomer (aconitine, gelsemine, tetrodotoxin, paeoniflorin typed without their centres; before, each was drawn as the solid of one of its isomers). It is the same on every path into the page: placed from a SMILES, the Clean-up key, a conversation. A lone cage, or one with an epoxide on it, is laid flat too, the way *Perspective*, *Flat* lays it, where any centre in it is open, whether others are given or not (camphor, cocaine, tropine, a pinene, scopolamine): a given centre is marked, an open one plain. It keeps its solid where every centre in it is given, or none can be - adamantane, cubane, norbornane, and tropinone, whose bridgeheads can stand in one way only - and where no flat drawing of it reads (epibatidine's NH lies on the bonds of the ring round it). Any other system of a structure with any configuration given keeps its solid as before, a centre it leaves unmarked read from the solid as the rest are; another piece typed beside it, a salt's ion or a second molecule, is a structure of its own. Its flat drawing is chosen with what hangs from it: where the system is bridged, each flat drawing the flat layout weighs - eased, laid from each of its rings in turn, its bridge across the face of a ring - is offered (each once: one turned or mirrored is the same), and the whole drawing with each is judged by the faults the drawings by forms are judged by (`formFaults`): first the fewest faults - a label on a bond, an atom on a bond, labels on each other - then the fewest bonds crossing. A crossing is no fault here but is counted, and stays plain: a flat drawing carries no depth, so no bond is broken behind another, and the bridge across a ring's face is drawn flat too. Aconitine typed without its centres has no label on a bond and no atom on a bond, three bonds crossing; gelsemine two, paeoniflorin three, huperzine A and picrotoxinin one each. Tetrodotoxin's system has no flat drawing among these without an atom on a bond: it keeps the first, with four bonds crossing.
 - **What a solid shows by its shape.** A stereocentre of a solid drawn in
   perspective shows its configuration by the drawing, and carries no
   wedge, wherever the drawing read with its depth, as Meno reads one
@@ -1564,8 +1564,15 @@ they hang from.
   two methyls carries it on alike (`chainCarries`): didodecyldimethylammonium,
   dimethyldioctylsilane. So does a carbon with one end and one small group,
   of three atoms at most and in no ring - a CH2OH, a cyano, a carboxyl -
-  the two of them on the wider side; three long chains on one carbon are
-  left as they were. A part laid out
+  the two of them on the wider side. **Three long chains and one atom more**
+  on a carbon - trioctylmethanol, 7-hexyl-7-methyltridecane - are drawn as
+  trihexylmethane is, the atom added (`threeChains.ts`): the two longest
+  level in one line through the carbon, the third straight up from it and
+  then level, the OH beside the third, every bond on the lattice. The
+  chains are plain ones, of four atoms or more, the line of nine or more,
+  and nothing else is in the structure; triethylmethanol, a chain with a
+  double bond in it, a group of more than one atom (a carboxyl) and a
+  nitrogen with three chains are drawn as before. A part laid out
   alone, whose chain goes on past it, is told by the whole structure
   whether it is such a carbon (`LayoutAtom.longChain`), so that a part
   cleaned up with the rest held is drawn as the whole is. A chain of
@@ -2263,7 +2270,12 @@ made after could put an H that was clear into something (`squareUp` in
     it at least 0.4 of a bond more room and adds no fault
     (`ringsClearOfChain.ts`; Leu-enkephalin's tyrosine 1.00 to 1.73). A
     residue inside the chain has no freer side and stands as it did, a bond
-    from the N. The two bonds the chain
+    from the N. Sent toward the N end by another ring, the angle at its CH2
+    opened, such a ring comes nearer to the C=O before it than a bond, 0.60
+    in dermorphin's third residue: it goes over to the next N-H with that
+    angle as it was, where it has a quarter of a bond more room there, the
+    H counted (0.93 from it), and stays where a proline's ring stands on
+    that side. The two bonds the chain
     leaves the pentagon by lie 24 degrees off its bisectors so, by rule,
     and the bisector instrument does not read a proline's N and alpha
     carbon where the main chain runs through them, the chain's bond the
@@ -4051,8 +4063,16 @@ writes them where a placement has the groups (`namesStanding`).
   middle bond, a label's letters on a bond as wide as
   it is drawn, a label inside a ring it is no part of, be it clear of every
   line of it - `chem/insideRings`, a ring of eight atoms or fewer, flat, not
-  bound by its face) and shows
-  what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
+  bound by its face - and a ligand squeezed between the rings of others,
+  below) and shows
+  what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. A ligand of two
+  atoms or more is squeezed where a bond of it has a ring of another ligand
+  on either side, both nearer than one bond to both its atoms, though it
+  touches neither: the CO of Vaska's complex, 0.54 of a bond from a phenyl
+  on each side. There the groups with those rings are written by name where
+  they stand, PPh3 twice, and no other atom moves. A chloride, which ends
+  where the rings begin, does not count. Of 185 complexes drawn, that one
+  alone has a ligand so; the next nearest have 1.5. Else it is laid out
   with those of its groups by name that lie on something there - where
   none does but the rest has no room beside them (an isopropyl of
   BrettPhos on its own ring), or it could not be laid out drawn out at

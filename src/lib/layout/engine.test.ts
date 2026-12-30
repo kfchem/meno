@@ -554,9 +554,12 @@ describe("layout2D", () => {
       ]);
       const camphor: LayoutInput = {
         ...skeleton,
-        atoms: skeleton.atoms.map((a, i) =>
-          i === 7 ? { el: "O" } : i === 3 ? { el: "C", tetra: { neighbours: [2, 4, 6, -1], volume } } : a,
-        ),
+        // (its hydrogens said, by which its other bridgehead, held by the one given, is known to be given too)
+        atoms: skeleton.atoms.map((a, i) => ({
+          ...a,
+          ...(i === 7 ? { el: "O" } : i === 3 ? { tetra: { neighbours: [2, 4, 6, -1], volume } } : {}),
+          hs: [0, 0, 2, 1, 2, 2, 0, 0, 3, 3, 3][i],
+        })),
       };
       const { y, depth } = layout2D(camphor);
       // round the six-membered ring the cage is drawn on, the higher on the

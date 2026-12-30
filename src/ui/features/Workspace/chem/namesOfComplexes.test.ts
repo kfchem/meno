@@ -36,7 +36,8 @@ describe("a complex by its own name", () => {
     ["transplatin", "Pt", "Cl2H6N2Pt", ["Cl-Cl", "N-N"]],
     ["carboplatin", "Pt", "C6H12N2O4Pt", ["N-O", "N-O"]],
     ["oxaliplatin", "Pt", "C8H14N2O4Pt", ["N-O", "N-O"]],
-    ["Vaska's complex", "Ir", "C37H30ClIrOP2", ["C-Cl", "P-P"]],
+    // (its phosphines by name: its CO would stand between their phenyls)
+    ["Vaska's complex", "Ir", "C37H30ClIrOP2", ["C-Cl", "PPh3-PPh3"]],
   ] as const)("%s has the donors its name says across the metal", async (name, metal, formula, pairs) => {
     const m = await put(name);
     expect([resolve(name, "molecule").readings[0].as, templateFormula(m), across(m, metal)]).toEqual(["label", formula, pairs]);
