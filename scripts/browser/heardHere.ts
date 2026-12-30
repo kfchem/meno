@@ -41,6 +41,8 @@ export async function heardHere(page: Page, url: string, read: Read, held: (what
   const icon = (name: string) => pressOn("heard", `"${name}" of Quick Add`, iconOf(name));
   const drag = async (from: At, to: At, more: object = {}, between?: () => Promise<void>, upAt = to) => {
     await mouse("mouseMoved", from, more);
+    // (what lies under it is known a frame later, which a hand's press always is)
+    await page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))");
     const by = (i: number): At => ({ x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 });
     await draggedOn(page, from, [by(1)], more);
     for (let i = 1; i <= 8; i++) {

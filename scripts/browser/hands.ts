@@ -37,7 +37,7 @@ export function handsOn(page: Page) {
   /** `command`: what the browser itself does for the key in a field, which it does by its window's menu. */
   const key = async (name: string, modifiers = 0, command?: string) => {
     const code = { key: name, modifiers, windowsVirtualKeyCode: CODES[name] ?? name.toUpperCase().charCodeAt(0) };
-    for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, ...code, ...(command && type === "rawKeyDown" ? { commands: [command] } : {}) });
+    await Promise.all(["rawKeyDown", "keyUp"].map((type) => page.send("Input.dispatchKeyEvent", { type, ...code, ...(command && type === "rawKeyDown" ? { commands: [command] } : {}) })));
   };
   /** `text` typed where the keys are, letter by letter. */
   const type = async (text: string) => {

@@ -427,6 +427,8 @@ async function inSpace(page: Page, beforeEdit: () => void): Promise<void> {
   await page.evaluate(`document.getElementById("peroxide").edit = "on"`);
   await mouse("mouseMoved", { x: 2, y: 2 });
   await reach("peroxide");
+  // (its page comes anew to be edited: the atoms are pressed where they then stand)
+  await comesToRest(page, async () => pictureIn(page, await boxOf("peroxide")));
   for (const [x, y] of [[165, 114], [176, 136], [216, 136], [227, 114]]) await press({ x: b.x + x, y: b.y + y });
   await press({ x: b.x + 227, y: b.y + 114 }, "right");
   await choose("peroxide", "Set torsion angle…");
@@ -435,7 +437,7 @@ async function inSpace(page: Page, beforeEdit: () => void): Promise<void> {
   const set = await once(places, (now) => Math.abs(torsionOf(now) - 120) < 0.05);
   const apart = (p: number[], q: number[]) => Math.hypot(...p.map((v, i) => v - q[i]));
   held(`with edit it is set, and its atoms go there: ${torsionOf(set).toFixed(2)} degrees, each bond as long as it was (${[apart(set[0], set[1]), apart(set[1], set[2]), apart(set[2], set[3])].map((d) => d.toFixed(3)).join(", ")})`, Math.abs(torsionOf(set) - 120) < 0.05 && [0.96, 1.45, 0.96].every((d, i) => Math.abs(apart(set[i], set[i + 1]) - d) < 0.001));
-  held("and that is a change told", await page.evaluate<boolean>(`window.told.some(([id, name]) => id === "peroxide" && name === "change")`));
+  held("and that is a change told", await came(() => page.evaluate<boolean>(`window.told.some(([id, name]) => id === "peroxide" && name === "change")`), 10_000));
   await page.evaluate("document.activeElement.blur()");
 
   const s = await reach("twelve");

@@ -28,8 +28,8 @@ export async function pluginsFetched(page: Page, url: string, name: string, erro
   await until("the page a plugin is asked for on", () => page.evaluate<boolean>(`location.pathname === "/plugins/" && document.readyState === "complete" && !!customElements.get("${name}")`));
   await page.evaluate('document.getElementById("plugins").ready');
   await enter("plugins");
-  await key(" ");
-  await key(" ");
+  // (as one: so far apart as a slow machine may take them they are two, not one twice)
+  await Promise.all([key(" "), key(" ")]);
   await until("Quick Add's field", () => has("plugins", '!!root.activeElement?.matches("input, textarea")'));
   await type("C1CC1)");
   // (Enter as a field hears it, with its own character)
