@@ -267,6 +267,8 @@ function made(): CustomElementConstructor {
     /** Whether what it holds was changed since it was given. */
     #changed = false;
     #disabled = false;
+    /** Whether what is given is still to be shown: it was taken out of the page before that. */
+    #owed = false;
     /** What its form had of it as the attributes give it, and how often the form was told. */
     #first: string | null = null;
     #tellings = 0;
@@ -323,7 +325,21 @@ function made(): CustomElementConstructor {
     }
 
     connectedCallback(): void {
-      if (this.#beganWith) return this.#watched();
+      // (set as properties before the script was there, they hide those of this class: the last of them `value`, which goes before the attributes)
+      for (const name of [...Object.keys(WRITTEN), "smiles", "edit", "value"] as "value"[]) {
+        if (!Object.hasOwn(this, name)) continue;
+        const early = this[name];
+        delete (this as Partial<WorkspaceElement>)[name];
+        this[name] = early;
+      }
+      if (this.#beganWith) {
+        if (!this.#turn.signal.aborted) return this.#watched();
+        // (back in the page: what was on its way as it was taken out is begun again)
+        if (this.#owed) return this.#ask();
+        this.#turn = new AbortController();
+        if (this.#edits()) this.#anew();
+        return this.#watched();
+      }
       // (the focus taken as a field takes it, but where the page says otherwise; an element made one after the page was read has missed
       //  the browser's own turn at `autofocus`)
       if (!this.hasAttribute("tabindex")) this.tabIndex = 0;
@@ -389,9 +405,10 @@ function made(): CustomElementConstructor {
       return this.#set ?? this.getAttribute("smiles") ?? "";
     }
 
-    set value(text: string) {
-      this.#set = String(text);
-      if (this.isConnected) this.#ask();
+    set value(text: string | null | undefined) {
+      this.#set = text === null || text === undefined ? null : String(text);
+      // (out of the page too, as an attribute written there: it is shown once it is back)
+      if (this.#beganWith) this.#ask();
     }
 
     get edit(): "off" | "on" {
@@ -707,12 +724,15 @@ function made(): CustomElementConstructor {
     /** What is given now, drawn once however many attributes a page's script sets together. */
     #ask(): void {
       if (this.#asked) return;
-      this.#asked = true;
+      this.#asked = this.#owed = true;
       this.#turn.abort();
       this.#settled = this.#begun().then(() => {
         this.#asked = false;
         const turn = (this.#turn = new AbortController());
-        return this.#draw(turn.signal).then(() => (this.#settled === mine ? undefined : this.#settled));
+        return this.#draw(turn.signal).then(() => {
+          this.#owed &&= turn.signal.aborted;
+          return this.#settled === mine ? undefined : this.#settled;
+        });
       });
       const mine = this.#settled;
     }
