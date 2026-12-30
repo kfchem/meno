@@ -2263,7 +2263,12 @@ made after could put an H that was clear into something (`squareUp` in
     it at least 0.4 of a bond more room and adds no fault
     (`ringsClearOfChain.ts`; Leu-enkephalin's tyrosine 1.00 to 1.73). A
     residue inside the chain has no freer side and stands as it did, a bond
-    from the N. The two bonds the chain
+    from the N. Sent toward the N end by another ring, the angle at its CH2
+    opened, such a ring comes nearer to the C=O before it than a bond, 0.60
+    in dermorphin's third residue: it goes over to the next N-H with that
+    angle as it was, where it has a quarter of a bond more room there, the
+    H counted (0.93 from it), and stays where a proline's ring stands on
+    that side. The two bonds the chain
     leaves the pentagon by lie 24 degrees off its bisectors so, by rule,
     and the bisector instrument does not read a proline's N and alpha
     carbon where the main chain runs through them, the chain's bond the
