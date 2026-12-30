@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useEditor } from "../store";
-import type { Relation, Talking } from "../store/types";
+import type { Talking } from "../store/slices/conversationsSlice";
+import type { Relation } from "../store/types";
 import type { Left } from "../utils/appear";
 import { MarkPresence, wordOf, type MarkGone, type MarkLook, type MarkStep } from "../utils/markPresence";
 import { selectionMoving } from "../utils/dragSelection";

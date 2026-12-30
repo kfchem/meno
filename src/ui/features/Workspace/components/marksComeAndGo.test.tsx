@@ -82,12 +82,12 @@ describe("the page's marks come and go eased", () => {
     const came = await p.after(() => put(p));
     expect(came.map((f) => f.filter((x) => x.ink < 1 - 1e-9).length > rest.filter((x) => x.ink < 1).length)).toEqual(came.map((_, k) => k < LAST));
     expect(Math.min(...came[0].map((x) => x.ink))).toBeCloseTo(Math.min(coming(0), ...rest.map((x) => x.ink)), 6);
-    expect(own(came.at(-1)!)).toBeGreaterThan(0);
+    expect(own(came[came.length - 1])).toBeGreaterThan(0);
     const went = await p.after(() => p.doc.undo());
     expect(own(went[2])).toBeGreaterThan(0);
-    expect(own(went.at(-1)!)).toBe(0);
+    expect(own(went[went.length - 1])).toBe(0);
     const back = await p.after(() => p.doc.redo());
-    expect(back.at(-1)).toEqual(came.at(-1));
+    expect(back[back.length - 1]).toEqual(came[came.length - 1]);
   });
 
   it("an arrow made an equilibrium, and a shape filled, go over in their place", async () => {
@@ -110,8 +110,8 @@ describe("the page's marks come and go eased", () => {
     const faint = (f: { ink: number; x: number }[]) => f.filter((x) => x.ink < 1).map((x) => x.x);
     const [first] = await p.after(() => p.doc.undo(), 2);
     expect(first.length).toBeGreaterThan(rest);
-    const [then] = await p.after(() => p.st().moveAtoms(p.st().model.atoms.map((a) => ({ id: a.id, x: a.x + 10, y: a.y })), "g"), 2);
-    expect(faint(then)[0] - faint(first)[0]).toBeGreaterThan(5);
+    const then = await p.after(() => p.st().moveAtoms(p.st().model.atoms.map((a) => ({ id: a.id, x: a.x + 10, y: a.y })), "g"), 6);
+    expect(faint(then[then.length - 1])[0] - faint(first)[0]).toBeGreaterThan(5);
   });
 
   it("a file opened: its marks are there at once, and nothing is left of the page before", async () => {

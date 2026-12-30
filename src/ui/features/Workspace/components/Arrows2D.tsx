@@ -12,6 +12,7 @@ import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import type { ArrowHeld } from "../document";
+import type { Arrow } from "../store/types";
 import { selectedAmong } from "../store/slices/selectionSlice";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty, type EmptyPress } from "../utils/clickCount";
@@ -64,9 +65,9 @@ const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).
 
 /** How an arrow looks as it lies (utils/markPresence): not where, what it is not seen by, nor its one line longer than the other, which is gone over to by itself. */
 const NOT_LOOK = ["id", "x", "y", "level", "color", "atomMap", "nearly", "longer"];
-const lookOf = (a: LaidArrow) => ({ form: wordOf(a, NOT_LOOK), colour: a.color ?? "" });
+const lookOf = (a: Arrow) => ({ form: wordOf(a, NOT_LOOK), colour: a.color ?? "" });
 /** Whether an arrow goes over to how it is now by itself: a head grown out of its line or drawn back into it, one drawn back off a structure. */
-const goesOver = (was: LaidArrow, now: LaidArrow) => headsOf(was) > 1 || headsOf(now) > 1 || drawnBack(was, now);
+const goesOver = (was: Arrow, now: Arrow) => headsOf(was) > 1 || headsOf(now) > 1 || drawnBack(was, now);
 
 /**
  * The arrows: each dragged to move it, the one under the pointer the one a

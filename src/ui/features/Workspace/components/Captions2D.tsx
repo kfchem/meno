@@ -253,25 +253,34 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
   if (!tied && (hasMentions(shown) || numbersLit)) setTied(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: as `laid`
   const numbers = useMemo(() => (tied ? placesAbout(shown, fs, set, { w: laid.halfW, h: laid.halfH }) : undefined), [tied, shown, fs, set, laid, fonts]);
-  // its typeface or its colour changed: the words as they were fading out as those in the new one fade in (TAU.quick)
+  // its typeface or its colour changed: the words as they were fading out as those in the new one fade in (TAU.quick), once those are drawn
   const colours = useMemo(() => coloursOf(c), [c]);
-  const [face, setFace] = useState({ n: 0, font: c.font, text: c.text, colours });
-  const [going, setGoing] = useState<{ n: number; font: string | undefined; items: readonly TextItem[] } | null>(null);
-  const last = useRef(cells.there);
+  const looks = useRef<{ face: { n: number; font?: string; text: string; colours: string }; going: { n: number; font?: string; items: readonly TextItem[]; begun?: true } | null }>({ face: { n: 0, font: c.font, text: c.text, colours }, going: null });
+  const [, again] = useState(0);
+  // (as they were drawn, the same letters: none of them set anew)
+  const drawnNow = anew?.items ?? relaid.items;
+  const last = useRef(drawnNow);
   const coming = useRef(1);
   const leaving = useRef(0);
-  if (face.font !== c.font || face.text !== c.text || face.colours !== colours) {
+  if (looks.current.face.font !== c.font || looks.current.face.text !== c.text || looks.current.face.colours !== colours) {
+    const { face, going } = looks.current;
     // (other words in the same typeface: theirs at once, their colours with them)
     const over = face.font !== c.font || face.text === c.text;
-    setFace({ n: over ? face.n + 1 : face.n, font: c.font, text: c.text, colours });
+    looks.current = { face: { n: over ? face.n + 1 : face.n, font: c.font, text: c.text, colours }, going: over ? { n: face.n, font: face.font, items: last.current } : going };
     if (over) {
-      setGoing({ n: face.n, font: face.font, items: last.current });
       coming.current = 0;
       leaving.current = 1;
     }
   }
+  const { face, going } = looks.current;
+  /** The new are drawn: the old begin to go. */
+  const begins = () => {
+    if (!looks.current.going || looks.current.going.begun) return;
+    looks.current.going = { ...looks.current.going, begun: true };
+    again((n) => n + 1);
+  };
   useLayoutEffect(() => {
-    last.current = cells.there;
+    last.current = drawnNow;
   });
   // (given back by what was written in their place: seen at once, as that was - else faded in, as they come)
   const [fadeIn] = useState(() => strength == null && store.getState().captionLeft?.id !== c.id);
@@ -281,7 +290,7 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
   const [eased, setEased] = useState(false);
   if (strength != null && !eased) setEased(true);
   // (each typeface's words drawn by their own, kept as they were while they go: none of them set anew)
-  const faces = [...(going && going.n !== face.n ? [{ n: going.n, font: going.font, items: going.items, opacity: leaving }] : []), { n: face.n, font: c.font, items: anew?.items ?? relaid.items, opacity: going ? coming : undefined }];
+  const faces = [...(going && going.n !== face.n ? [{ n: going.n, font: going.font, items: going.items, opacity: leaving }] : []), { n: face.n, font: c.font, items: drawnNow, opacity: going ? coming : undefined }];
   return (
     <group ref={there} position={[c.x, c.y, 0]} scale={[size, size, 1]} userData={atLevel(c.level)}>
       <group position={[-cells.by.x, -cells.by.y, 0]}>
@@ -292,7 +301,7 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
             family={f.font}
             fadeIn={fadeIn}
             opacity={f.opacity ?? (eased ? strong : undefined)}
-            onDrawn={f.n === face.n && !gone ? (t) => (store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t)) : undefined}
+            onDrawn={f.n === face.n && !gone ? (t) => (begins(), store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t)) : undefined}
           />
         ))}
         {anew?.layers.map((l) => <WholeTexts2D key={l.key} texts={l.items} family={c.font} opacity={l.opacity} onDrawn={l.drawn} />)}
@@ -304,7 +313,7 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
       {cells.fading}
       {anew?.way}
       {lines !== toLines && <Eased from={lines} to={toLines} onStep={setLines} />}
-      {going && (
+      {going?.begun && (
         <Eased
           key={face.n}
           from={0}
@@ -312,7 +321,9 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
           onStep={(k) => {
             coming.current = k;
             leaving.current = 1 - k;
-            if (k === 1) setGoing(null);
+            if (k < 1) return;
+            looks.current.going = null;
+            again((n) => n + 1);
           }}
         />
       )}

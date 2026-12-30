@@ -7,6 +7,8 @@ import { createWorkspaceDocument } from "../document";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { strengthOf } from "../utils/appear";
+import { DURATION } from "../../../theme/motion";
+import { markStrength } from "../utils/markPresence";
 import { pageAsLaid } from "../utils/arrowWords";
 import type { Caption } from "../store/types";
 import { DrawnLayoutProvider } from "./DrawnLayout";
@@ -291,11 +293,26 @@ describe("what belongs to a structure comes and goes with it", () => {
     expect(looks).toEqual({ deleted: [], "done again": [] });
   });
 
-  it("an arrow, a + and words put down by themselves are there at once, or come as words do", async () => {
+  it("an arrow and a + put down by themselves come by themselves, at their size, whatever structure is there", async () => {
     const { doc, st, after } = await page();
     await after(() => st().putRead(chain(0, 0) as never), 60);
     const [first] = await after(() => void doc.edit("things", (d) => ({ ...d, arrows: [{ id: 1, x: 7, y: 0.4, angle: 0, length: 4 }], pluses: [{ id: 1, x: -2, y: 0.4 }] }) as never), 1);
-    expect([first.arrows, first.pluses]).toEqual([[{ strength: 1, size: 1 }], [{ strength: 1, size: 1 }]]);
+    const strength = markStrength(1 / 60 / DURATION.base);
+    for (const [seen] of [first.arrows, first.pluses]) {
+      expect(seen.size).toBe(1);
+      expect(seen.strength).toBeCloseTo(strength, 6);
+    }
+  });
+
+  it("words given another colour: the old go as the new come, once those are drawn, and neither is blank", async () => {
+    const { doc, after, words } = await page();
+    await words([{ id: 1, text: "some words", x: 7, y: 0.4 }]);
+    const seen = await after(() => void doc.edit("colour", (d) => ({ ...d, captions: d.captions.map((c) => ({ ...c, marks: [{ from: 0, to: 10, color: "#c0392b" }] })) })), 30);
+    const by = seen.map((f) => (f.words.get("some words") ?? []).map((w) => +w.strength.toFixed(2)));
+    expect(by[0]).toEqual([1]);
+    expect(by.slice(0, 16).filter((w) => !w.length || Math.abs(w.reduce((a, x) => a + x, 0) - 1) > 0.02)).toEqual([]);
+    expect(by.filter((w) => w.length === 2).length).toBeGreaterThan(8);
+    expect(by[29]).toEqual([1]);
   });
 
   it("an arrow and words that stayed as the structure they came with was deleted stay as they are as it comes back", async () => {

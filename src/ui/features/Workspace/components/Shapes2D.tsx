@@ -171,16 +171,17 @@ export function ShapeInk({ area, pieces, width, fill: filled, line: lined, eases
     },
     [thin, width, base],
   );
+  // (`eases`: see-through from its first frame, one on its way out beginning whole)
   return (
     <group>
       {fill && (
         <mesh geometry={fill} frustumCulled={false} raycast={NO_RAYCAST}>
-          <meshBasicMaterial color={filled.color} toneMapped={false} transparent={filled.opacity < 1} opacity={filled.opacity} />
+          <meshBasicMaterial color={filled.color} toneMapped={false} transparent={eases || filled.opacity < 1} opacity={filled.opacity} />
         </mesh>
       )}
       {line && (
         <mesh geometry={line} position={[0, 0, SHAPES_STEP / 4]} frustumCulled={false} raycast={NO_RAYCAST}>
-          <meshBasicMaterial ref={strokeRef} color={lined.color} toneMapped={false} transparent={lined.opacity < 1} opacity={lined.opacity} side={THREE.DoubleSide} />
+          <meshBasicMaterial ref={strokeRef} color={lined.color} toneMapped={false} transparent={eases || lined.opacity < 1} opacity={lined.opacity} side={THREE.DoubleSide} />
         </mesh>
       )}
     </group>
