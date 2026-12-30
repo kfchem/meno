@@ -21,8 +21,8 @@ import { sharesOnceKnown } from "../utils/molecule3d";
 import { heldList, rowAtSaid } from "./convergedSaid";
 import { formsShown, symmetryToAsk } from "./forms";
 import { copiesOf } from "./copies";
-import { calcFrame, compoundLetter, frameXyz, framesOf, nameOf, numberingOf } from "./entries";
-import { foundOf, frameMarks, marksOf, nameGiven, vibrationsAt } from "./entriesMade";
+import { calcFrame, compoundLetter, frameXyz, framesOf, nameOf, numberingOf, vibrationsAt } from "./entries";
+import { foundOf, frameMarks, marksOf, nameGiven } from "./entriesMade";
 import { FAILURE_WORDS, UNREAD_STATE } from "./failures";
 import { headOf } from "./tableText";
 

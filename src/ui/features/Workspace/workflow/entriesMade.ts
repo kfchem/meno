@@ -250,21 +250,6 @@ export function calcProperties(e: SetEntry): Record<string, Property> {
   return { ...thermoOf(e, at.geometry), ...(vibrations ? { vibrations } : {}), ...(modes ? { modes: motionsProperty(modes) } : {}) };
 }
 
-/**
- * A frame's own vibrations, as a molecule made of some frames of it keeps
- * them: those it carries, else its calculation's where that is of this frame.
- * Nothing where none were worked out for it.
- */
-export function vibrationsAt(m: Molecule3D, f: number): Record<string, Property> {
-  const n = framesOf(m);
-  const own = m.properties?.length === n ? m.properties[f] : undefined;
-  if (own?.vibrations) return { vibrations: own.vibrations, ...(own.modes ? { modes: own.modes } : {}) };
-  if (!m.calc?.results || f !== calcFrame(m, n)) return {};
-  const xyz = f === 0 ? m.atoms.flatMap((a) => [a.x, a.y, a.z]) : m.frames![f - 1];
-  const { vibrations, modes } = calcProperties({ compound: 0, number: 1, atoms: m.atoms, bonds: m.bonds, xyz, calc: m.calc });
-  return { ...(vibrations ? { vibrations } : {}), ...(modes ? { modes } : {}) };
-}
-
 /** An entry without what it carries of a calculation (`CALC_CARRIED`): of a geometry it is no longer at, or one a new calculation reads again. */
 export function withoutCarried(e: SetEntry): SetEntry {
   if (!e.properties || !CALC_CARRIED.some((k) => k in e.properties!)) return e;

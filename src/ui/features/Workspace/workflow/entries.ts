@@ -16,6 +16,7 @@ import { anewSaid, FREQUENCY, geometryKey, propertyIn, type At, type By, type En
 import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signedAlike, structureText } from "../utils/drawnLink";
 import { lowestKnown, lowestOf, type Lowest } from "../utils/lowest";
+import { motionsProperty } from "../utils/motions";
 import type { Identity } from "../../../../lib/chem/identity";
 import { structureInputOf } from "../chem/identityOf";
 import { unitsSaid } from "../chem/repeatUnits";
@@ -1187,6 +1188,21 @@ export function vibrationsOf(e: SetEntry, at: At): { vibrations?: Property; mode
     vibrations: { value: { table: { columns: [FREQUENCY], rows: freqs.map((f) => [f]) } }, unit: "none", at, ...(by ? { by } : {}), status: "computed" },
     ...(modes ? { modes: { value: { modes }, unit: "none" as const, at, ...(by ? { by } : {}), status: "computed" as const } } : {}),
   };
+}
+
+/**
+ * A frame's own vibrations, as a molecule made of some frames of it keeps
+ * them (utils/motions): those it carries, else its calculation's where that
+ * is of this frame. Nothing where none were worked out for it.
+ */
+export function vibrationsAt(m: Molecule3D, f: number): Record<string, Property> {
+  const n = framesOf(m);
+  const own = m.properties?.length === n ? m.properties[f] : undefined;
+  if (own?.vibrations) return { vibrations: own.vibrations, ...(own.modes ? { modes: own.modes } : {}) };
+  if (!m.calc?.results || f !== calcFrame(m, n)) return {};
+  const xyz = frameXyz(m, f);
+  const { vibrations, modes } = vibrationsOf({ compound: 0, number: 1, atoms: m.atoms, bonds: m.bonds, xyz, calc: m.calc }, { geometry: geometryKey(xyz), ...(m.calc.solvation ? { solvent: m.calc.solvation } : {}) });
+  return { ...(vibrations ? { vibrations } : {}), ...(modes ? { modes: motionsProperty(modes) } : {}) };
 }
 
 /**
