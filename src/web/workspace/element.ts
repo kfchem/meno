@@ -29,9 +29,20 @@ export interface WorkspaceElement extends HTMLElement {
   value: string;
   /** The `edit` attribute: "on", the visitor may change the drawing, on the app's own page, from when they reach into it. Anything else is "off", looking only. */
   edit: "off" | "on";
-  /** The structure as it is being edited, at once; null before a visitor has reached into it, or where it has none of that kind - `get` waits, and says why. */
-  readonly smiles: string | null;
+  /** The structure as it is being edited, at once; null before a visitor has reached into it, or where it has none of that kind - `get` waits, and says why. `smiles` set is the attribute written, null taking it away. */
+  smiles: string | null;
   readonly molfile: string | null;
+  /** The other attributes, each as it is written, "" where it is not: set, the attribute is written; null, undefined or false takes it away. What puts a page together by script sets a property where an element has one of the name. */
+  src: string;
+  zoom: string;
+  drawingStyle: string;
+  parts: string;
+  label: string;
+  ground: string;
+  turning: string;
+  name: string;
+  formValue: string;
+  disabled: boolean;
   /** The drawing's last step taken back, or done again; all of it taken away; all of it laid out anew. Nothing before a visitor has reached into it. */
   undo(): void;
   redo(): void;
@@ -66,6 +77,15 @@ type Shown = { svg: string; on?: (ground: Ground) => string; drawn?: Drawn; name
 
 /** The attributes that change what is drawn. */
 const DRAWN_BY = ["smiles", "src", "zoom", "drawing-style", "parts"];
+
+/** The attributes that are properties by the same name and nothing more; those of two words as script writes them. */
+const WRITTEN = { src: "src", zoom: "zoom", drawingStyle: "drawing-style", parts: "parts", label: "label", ground: "ground", turning: "turning", name: "name", formValue: "form-value", disabled: "disabled" };
+
+/** `attribute` of `el` written as `to`; nothing, or false, takes it away. */
+function write(el: Element, attribute: string, to: unknown): void {
+  if (to === null || to === undefined || to === false) el.removeAttribute(attribute);
+  else el.setAttribute(attribute, to === true ? "" : String(to));
+}
 
 /** The words given as a ground that are none, each said once. */
 const noGrounds = new Set<string>();
@@ -215,7 +235,7 @@ function inTurn(shows: () => Promise<void>): void {
 
 /** The element's class, made where a page's elements can be. */
 function made(): CustomElementConstructor {
-  return class extends HTMLElement implements WorkspaceElement {
+  const Made = class extends HTMLElement implements Omit<WorkspaceElement, keyof typeof WRITTEN> {
     static observedAttributes = [...DRAWN_BY, "label", "edit", "name", "form-value", "ground"];
     static formAssociated = true;
 
@@ -379,7 +399,7 @@ function made(): CustomElementConstructor {
     }
 
     set edit(to: "off" | "on") {
-      this.setAttribute("edit", to);
+      write(this, "edit", to);
     }
 
     get empty(): boolean {
@@ -388,6 +408,10 @@ function made(): CustomElementConstructor {
 
     get smiles(): string | null {
       return this.#atOnce("smiles");
+    }
+
+    set smiles(to: string | null) {
+      write(this, "smiles", to);
     }
 
     get molfile(): string | null {
@@ -855,6 +879,18 @@ function made(): CustomElementConstructor {
       this.#inside.ariaLabel = this.#page.ariaLabel = [this.getAttribute("label") ?? (this.#now?.named || UNNAMED), this.#tip.textContent].filter(Boolean).join(". ");
     }
   };
+  for (const [name, attribute] of Object.entries(WRITTEN))
+    Object.defineProperty(Made.prototype, name, {
+      configurable: true,
+      enumerable: true,
+      get(this: Element) {
+        return attribute === "disabled" ? this.hasAttribute(attribute) : (this.getAttribute(attribute) ?? "");
+      },
+      set(this: Element, to: unknown) {
+        write(this, attribute, to);
+      },
+    });
+  return Made;
 }
 
 /** Makes the element known to the page, where there is one and it is not known yet. */
