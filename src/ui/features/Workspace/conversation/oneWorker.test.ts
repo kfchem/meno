@@ -3,6 +3,7 @@
  * a time, and the other waits. What waits is made as it is handed over, so that what the person switched off meanwhile holds for it.
  * Through the page's own store, the plugin's own queue and a stand-in for the backend.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 type Heard = (e: { payload: string }) => void;

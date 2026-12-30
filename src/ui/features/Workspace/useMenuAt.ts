@@ -1,5 +1,5 @@
 import { useLayoutEffect, type RefObject } from "react";
-import { MENU_OFF, panFor } from "./menuAt";
+import { MENU_OFF, panFor, standsOverColumn } from "./menuAt";
 
 /** What a menu needs of the canvas to stand at a point on the page and keep it there. */
 export type MenuAnchor = {
@@ -25,12 +25,27 @@ export type MenuAnchor = {
  * long as it stands (`hold`): once it has shut, and nothing else the view
  * moved for is open, the view eases back where it was before the first menu
  * moved it - unless the chemist, or a row, has moved it meanwhile (menuRoom).
- * Without `anchor` it stands at `from`, as it first renders.
+ * Without `anchor` it stands at `from`, as it first renders. Asked for in the
+ * column (`overColumn`), it stands over it by the pointer, whole in the
+ * window, and nothing of the page moves for it.
  */
-export function useMenuAt(ref: RefObject<HTMLElement | null>, from: { x: number; y: number }, anchor: MenuAnchor | undefined): void {
+export function useMenuAt(ref: RefObject<HTMLElement | null>, from: { x: number; y: number }, anchor: MenuAnchor | undefined, overColumn = false): void {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !anchor) return;
+    if (overColumn) {
+      const stand = () => {
+        const view = anchor.room();
+        if (!view) return;
+        const c = standsOverColumn(from, { width: el.offsetWidth, height: el.offsetHeight }, view);
+        el.style.left = `${c.left}px`;
+        el.style.top = `${c.top}px`;
+      };
+      stand();
+      const grown = new ResizeObserver(stand);
+      grown.observe(el);
+      return () => grown.disconnect();
+    }
     let last = "";
     // (the point on the page that it was opened at, taken once)
     const at = anchor.world(from);

@@ -22,7 +22,7 @@ import {
   type Point,
 } from "./geometry";
 import { metalSlots } from "./hapto";
-import { endsOnChain } from "./mainChain";
+import { chainCarries, endsOnChain } from "./mainChain";
 import { isMetal, key, METAL_BOND, orderOf, squarePlanarMetal, straightThrough, threeRingTip, twoLonePairsOnFour, type Molecule } from "./perceive";
 import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
@@ -1069,7 +1069,7 @@ export function onLongChain(mol: Molecule, a: number): boolean {
   const inRing = { has: (b: number) => mol.ringsOf[b].length > 0 };
   const chain = {
     neighbours: mol.neighbours,
-    carbon: (b: number) => mol.el[b] === "C",
+    carbon: (b: number) => chainCarries((c) => mol.el[c], mol.neighbours, b),
     inRing,
     heavy: (b: number) => mol.el[b] !== "H",
     straight: (b: number) => straightThrough(mol, b),

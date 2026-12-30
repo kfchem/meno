@@ -13,7 +13,7 @@ import type { PdfItem } from "../store/types";
 import { rowNumbers, type CompoundRow } from "../utils/compoundSet";
 import { compoundRowsIn, compoundSetPlace, readCompounds } from "../utils/compoundRowsNow";
 import { indexGoing, indexPlaces, indexProgress, numbersRead } from "../utils/compoundIndex";
-import { familyOf } from "../utils/pageStructures";
+import { familyOf } from "../utils/compoundWords";
 import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../utils/compoundSetPage";
 import { findSet } from "../workflow/flow";
 import { frameOf, no, NO_ROOM, onPdf, type Changed, type PageCalls, type Planned } from "./change";

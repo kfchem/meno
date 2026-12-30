@@ -5,6 +5,7 @@
  * the turn's one change set, Discard giving the page back exactly, Keep then undo too; no atom or bond it did not name moved or
  * renamed; and the page after it the page after the person's own call. Then known answers for what `set` gained here.
  */
+import "../parts/all";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoked = vi.hoisted(() => vi.fn(async () => undefined));
@@ -717,7 +718,7 @@ describe("the one table of commands, swept", () => {
       // (its line, the card's and the column's: not done, and why - never what it would have done, which reads as done)
       const [row] = exchangeRows(p.conversation().said).filter((r) => r.kind === "call");
       if (row.kind !== "call") throw new Error(k.entry);
-      expect(callLine(row.call, row.answer), k.entry).toBe(`Not done: ${reads ? "This conversation may not read the page" : "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens"}`);
+      expect(callLine(row.call, row.answer), k.entry).toBe(`Not done: ${reads ? "This conversation may not read the page" : '"May propose changes there" is off. Double-click this conversation\'s card or tab to turn it on'}`);
       expect(callLine(row.call, row.answer), k.entry).not.toContain(callSaid(row.call));
     }
   }, measured(600));

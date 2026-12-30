@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { Box } from "../../../../lib/figure/drawn";
 import { figureRead } from "./structuresRead";
-import { PRESS_WIDENED, structureAt } from "./pageStructures";
+import { PRESS_WIDENED, structureAt } from "./structureAt";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { dragStructure, setStructureSay } from "../components/structureDrag";

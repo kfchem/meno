@@ -9,6 +9,7 @@
  * Outside React it is had by what the code acts for - `useNotices.on(doc)`:
  * a workspace's document or its store, which knows the page it stands on.
  */
+import { heardAt } from "../lib/page/heardAt";
 import { createContext, useContext } from "react";
 import { createStore, useStore, type StateCreator, type StoreApi } from "zustand";
 
@@ -27,6 +28,10 @@ export class Page {
   get root(): Document | ShadowRoot {
     return this.over ? (this.over.getRootNode() as Document | ShadowRoot) : document;
   }
+  /** How wide what the page is shown in is, in CSS pixels, known before anything is drawn on it: the element of its own root, or the app's window. */
+  get width(): number {
+    return (this.over && (this.root as ShadowRoot).host?.clientWidth) || window.innerWidth;
+  }
   /** Where what never leaves the page's root is heard: something scrolled, the pointer going from one part to another. */
   get within(): Window | Document | ShadowRoot {
     return this.over ? this.root : window;
@@ -37,11 +42,7 @@ export class Page {
   }
 }
 
-/**
- * The node an event began on. An event out of a root of an element's own is told, to whoever listens outside that root, as begun on the
- * element; the node itself is first on its path. (An open root: a closed one keeps its nodes from the path.)
- */
-export const heardAt = (e: Pick<Event, "target"> & Partial<Pick<Event, "composedPath">>): EventTarget | null => e.composedPath?.()[0] ?? e.target;
+export { heardAt };
 
 /**
  * A layer for the overlays of a page drawn in `root`, a root of an element's own: fixed to the window, so that the element's box cuts

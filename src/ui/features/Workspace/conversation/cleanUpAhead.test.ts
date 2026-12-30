@@ -1,5 +1,6 @@
 // A conversation's `clean_up` of many atoms is made ready before it is put on the page, as the person's is (store `relayoutAhead`), and
 // what its answer reads of the structures with it: the same page and the same answer as one put on at once, with nothing left to read then.
+import "../parts/all";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

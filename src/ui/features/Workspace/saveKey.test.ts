@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PointerPage, pageEvent, type Part } from "../../../test/pointerPage";
 import { keptBy } from "../../controls/keptOnLeaving";
 import { askKeys } from "../../layouts/asking";
-import { hearOpenKey, hearSaveKey } from "./saveKey";
+import type { Host } from "../../../lib/page/host";
+import { askSave, hearOpenKey, hearSaveKey, keysOf } from "./saveKey";
 
 /**
  * Ctrl/Cmd+S from wherever the keys are (docs/FILE-IO.md, *The save
@@ -151,4 +152,29 @@ describe("what is typed in the field as the workspace is saved from it", () => {
     p.press();
     expect(p.did).toEqual(["kept", "save"]);
   });
+});
+
+it("in an element the save and open keys are heard on the element itself, which has them where nothing in it does", () => {
+  const el = new PointerPage(800, 600).part();
+  const inner = new PointerPage(800, 600).part();
+  const on = (at: Part) => ({ addEventListener: at.addEventListener.bind(at), removeEventListener: at.removeEventListener.bind(at) });
+  const host = { ...on(el), inner: on(inner), active: () => null } as unknown as Host;
+  const did: string[] = [];
+  const stop = [hearSaveKey(keysOf(host), () => ({ save: () => did.push("save"), saveAs: () => did.push("save as") })), hearOpenKey(keysOf(host), () => void did.push("open"))];
+  const press = (key: string) => {
+    const e = pageEvent("keydown", { key, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, repeat: false, isComposing: false, keyCode: key.toUpperCase().charCodeAt(0) });
+    el.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  expect([press("s"), press("o"), did]).toEqual([true, true, ["save", "open"]]);
+  for (const f of stop) f();
+  expect([press("s"), press("o"), did.length]).toEqual([false, false, 2]);
+});
+
+it("asked for by a page's own button, a save is the key's: whether it was saved, and nothing while a save asks about its size", async () => {
+  const asked: string[] = [];
+  const files = { save: async () => (asked.push("save"), true), saveAs: async () => (asked.push("save as"), false) };
+  const none = { activeElement: null };
+  expect([await askSave(none, files, "save"), await askSave(none, files, "saveAs"), await askSave(none, { ...files, sizeAsked: {} }, "save")]).toEqual([true, false, false]);
+  expect(asked).toEqual(["save", "save as"]);
 });

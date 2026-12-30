@@ -2,7 +2,7 @@ import { arrowBox, besidesBoxes, captionBox, orbitalBox, shapeFrame, type Box } 
 import { labelBoxes, labelledPart } from "./labelBoxes";
 import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { conversationRooms, cycleRooms, holds, nearestWithin, outOfRooms, touching } from "./conversationRooms";
-import { cardRect } from "../pageGl/conversationCard";
+import { cardRect } from "../pageGl/conversationFrame";
 import { wordsAsLaid } from "./arrowWords";
 export { labelBoxes, labelledPart, conversationRooms, outOfRooms };
 import type { Drawn, EditorState, Model } from "../store/types";

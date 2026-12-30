@@ -4,6 +4,7 @@
  * since, the same plugin at another host, a page opened where another is set up. What the card and the send log say was sent counts from
  * the hand-over - but for a request that surely never left. Through the page's own store.
  */
+import "../parts/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

@@ -42,6 +42,14 @@ export interface WorkspaceElement extends HTMLElement {
    * there. Whether the browser's clipboard has it: a browser may let a page write there only from a person's press. Never refused.
    */
   copy(): Promise<boolean>;
+  /**
+   * What the open and the save key do, for a button of the page's own: the browser's chooser, and what is chosen put on the page; what is on
+   * it saved as a workspace's file, where it was saved last or where the browser asks. Whether it was done: false where it was called off.
+   * To be called from a person's press, without which a browser asks for no file. Of one only looked at, or without the part `files`,
+   * nothing is saved, as by the key, and `open` is refused, saying why.
+   */
+  open(): Promise<boolean>;
+  save(): Promise<boolean>;
   /** Whether no structure is shown. */
   readonly empty: boolean;
   /** Settled once what was given last is shown, its typeface in place, or its fault is said. Never refused. */
@@ -72,6 +80,7 @@ const UNNAMED = "Chemical structure";
 
 const PART_NOT_HAD = "A part of Meno could not be loaded, so the structure is not shown.";
 const PAGE_NOT_HAD = "The page to look at the structure on could not be loaded. The structure stays a picture.";
+const ONLY_LOOKED_AT = 'This element is only looked at, and opens no file: that takes edit="on".';
 const EDITING_NOT_HAD = "Editing could not be loaded. The structure can still be looked at and copied.";
 
 const easing = `cubic-bezier(${EASE.join()})`;
@@ -134,18 +143,15 @@ function nameOf(url: URL): string {
 }
 
 /** A fault that is not the structure's own: its file, or a part of Meno, not to be had. */
-class NotHad extends Error {
-  readonly code: "file" | "part";
-  constructor(code: "file" | "part", said: string) {
-    super(said);
-    this.code = code;
-  }
-}
+const notHad = (code: "file" | "part", said: string) => Object.assign(new Error(said), { code });
+
+/** The fault an error is: the structure's own, but where it says which other (a browser's own errors have a number there). */
+const faultOf = (e: Partial<WorkspaceFault & Error>): WorkspaceFault => ({ code: typeof e.code === "string" ? e.code : "structure", said: e.message ?? String(e) });
 
 /** A part of Meno's, loaded; where it cannot be, said so. */
 function part<T>(loading: Promise<T>): Promise<T> {
   return loading.catch(() => {
-    throw new NotHad("part", PART_NOT_HAD);
+    throw notHad("part", PART_NOT_HAD);
   });
 }
 
@@ -224,7 +230,7 @@ function made(): CustomElementConstructor {
     /** What is shown: its picture, and the drawing and what it is called where they are known. */
     #now: Shown | null = null;
     /** The file given, where only the app's page shows it: molecules in 3D, several records. */
-    #file: { text: string; name?: string } | null = null;
+    #file: Edits.GivenFile | null = null;
     #beganWith = false;
     #saidReady = false;
     #asked = false;
@@ -268,6 +274,18 @@ function made(): CustomElementConstructor {
       this.addEventListener("focusin", () => void this.#reach());
       this.addEventListener("focusout", () => (this.#keys = false));
       this.addEventListener("click", () => void this.#reach(true));
+      // (files dragged over it bring the page, as the pointer does; dropped before it is there to take them, they are opened once it is)
+      this.addEventListener("dragover", (e) => {
+        if (!this.#takes(e)) return;
+        e.preventDefault();
+        void this.#reach(true);
+      });
+      this.addEventListener("drop", (e) => {
+        if (!this.#takes(e)) return;
+        e.preventDefault();
+        const files = [...e.dataTransfer!.files];
+        void this.#reach(true).then(() => this.#editor?.open(files));
+      });
       this.addEventListener("keydown", (e) => {
         // (only looked at: the whole of it, but where words of the page's are selected, which are the page's to copy)
         if (clipboardIntent(e) === "copy" && (this.#use() === "looked at" ? !this.shadowRoot!.activeElement : drawing !== this) && !this.empty && getSelection()?.isCollapsed !== false) {
@@ -310,7 +328,7 @@ function made(): CustomElementConstructor {
 
     formDisabledCallback(disabled: boolean): void {
       this.#disabled = disabled;
-      void this.rest(!!this.#editor?.more());
+      void this.rest(this.#onPageAlone());
     }
 
     formResetCallback(): void {
@@ -419,6 +437,18 @@ function made(): CustomElementConstructor {
       }
     }
 
+    async open(): Promise<boolean> {
+      if (this.#use() !== "edited") throw new Error(ONLY_LOOKED_AT);
+      await this.#reach();
+      return drawing === this && this.#editor!.choose();
+    }
+
+    async save(): Promise<boolean> {
+      if (this.#use() !== "edited") return false;
+      await this.#reach();
+      return drawing === this && this.#editor!.save();
+    }
+
     focus(options?: FocusOptions): void {
       super.focus(options);
       void this.#reach(true);
@@ -438,6 +468,17 @@ function made(): CustomElementConstructor {
       return this.#changed || this.#use() === "edited" ? this.#editor : null;
     }
 
+    /** Whether what it holds is shown on its page alone, by no picture. */
+    #onPageAlone(): boolean {
+      return !!(this.#file || this.#editor?.more());
+    }
+
+    /** Whether files dragged over it are the app's: edited, with the part they are of. One looked at leaves them to the site. */
+    #takes(e: DragEvent): boolean {
+      const parts = this.getAttribute("parts")?.split(/[\s,]+/).filter(Boolean) ?? [];
+      return !e.defaultPrevented && this.#use() === "edited" && !!e.dataTransfer?.types.includes("Files") && (!parts.length || parts.includes("all") || parts.includes("files"));
+    }
+
     /** Told once it is seen: the app's page is fetched, and what only that shows, with no picture of its author's, is shown in its turn. */
     seen(): void {
       // (not to be had: said once a visitor reaches for it)
@@ -453,7 +494,7 @@ function made(): CustomElementConstructor {
 
     /** `edit` changed: told, and the page put by, its document kept for the next time. */
     #switched(): void {
-      void this.rest(!!this.#editor?.more());
+      void this.rest(this.#onPageAlone());
       if (this.#beganWith) this.dispatchEvent(new CustomEvent("editchange", { detail: { edit: this.edit }, bubbles: true, composed: true }));
     }
 
@@ -519,7 +560,8 @@ function made(): CustomElementConstructor {
       // (one still only its last frame takes no focus)
       if (!this.#keys || this.#page.inert || !this.#page.classList.contains("shown")) return;
       this.#keys = false;
-      this.#page.focus({ preventScroll: true });
+      // (what of the page was pressed on has them already: a text's field)
+      if (!this.#page.contains(this.shadowRoot!.activeElement)) this.#page.focus({ preventScroll: true });
     }
 
     async #opened(): Promise<void> {
@@ -543,9 +585,10 @@ function made(): CustomElementConstructor {
           return await this.#opened();
         }
         this.#editor = editor;
+        if (editor.said) this.#say(editor.said, false);
       } catch (e) {
         if (signal.aborted) return await this.#opened();
-        if (this.#file && editing) return await this.#fault({ code: "structure", said: e instanceof Error ? e.message : String(e) }, signal);
+        if (this.#file && editing) return await this.#fault(faultOf(e as Error), signal);
         if (looked) return console.warn(PAGE_NOT_HAD, e);
         this.#say(EDITING_NOT_HAD, false);
         this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
@@ -556,7 +599,7 @@ function made(): CustomElementConstructor {
      * Its page at rest. One looked at, or with more on it than a drawing, `stays` as it is seen, the page's last frame; else the picture written anew of what it holds comes in
      * its place: laid under it atom on atom, then the page faded off it.
      */
-    async rest(stays = this.#use() === "looked at" || !!this.#editor?.more()): Promise<void> {
+    async rest(stays = this.#use() === "looked at" || this.#onPageAlone()): Promise<void> {
       if (!this.#editor || (drawing !== this && (stays || !this.#page.classList.contains("shown")))) return;
       if (drawing === this) {
         drawing = null;
@@ -691,7 +734,7 @@ function made(): CustomElementConstructor {
         if (!signal.aborted) await this.#shown(shown.said);
       } catch (e) {
         if (signal.aborted) return;
-        await this.#fault({ code: e instanceof NotHad ? e.code : "structure", said: e instanceof Error ? e.message : String(e) }, signal);
+        await this.#fault(faultOf(e as Error), signal);
       }
     }
 
@@ -715,7 +758,7 @@ function made(): CustomElementConstructor {
     }
 
     /** What is to be drawn, and what it is called: `value`, the attributes, or a text written into the element, in turn; null where nothing is given. */
-    async #asGiven(signal: AbortSignal): Promise<{ text: string; name?: string } | null> {
+    async #asGiven(signal: AbortSignal): Promise<Edits.GivenFile | null> {
       const text = this.#set ?? this.getAttribute("smiles");
       if (text !== null) return text.trim() ? { text } : null;
       const src = this.getAttribute("src");
@@ -725,9 +768,12 @@ function made(): CustomElementConstructor {
           const url = new URL(src, this.baseURI);
           name = nameOf(url);
           const answer = await fetch(url, { signal });
-          if (answer.ok) return { text: await answer.text(), name };
+          if (answer.ok) {
+            const bytes = new Uint8Array(await answer.arrayBuffer());
+            return { text: new TextDecoder().decode(bytes), name, bytes };
+          }
         } catch {}
-        throw new NotHad("file", `${name} could not be fetched.`);
+        throw notHad("file", `${name} could not be fetched.`);
       }
       const written = this.#writtenIn();
       return written === null ? null : { text: written };

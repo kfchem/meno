@@ -1,9 +1,10 @@
 /**
  * What a 3D structure needs a plugin for (chem/asked3d): one that leaves nothing open - ethanol, or butan-2-ol with its wedge drawn -
  * the plugin that makes structures in 3D alone, and where that one is missing it is the one named and offered; one drawn without a
- * configuration, the plugin for its stereoisomers too, as ever. The same from the page and through a conversation. The plugins stood in
+ * configuration, the plugin for its stereoisomers too, named only where the other is here. The same from the page and through a conversation. The plugins stood in
  * for where their workers are started (lib/plugins/process): which of them are here is each test's to say, and each says what it was asked.
  */
+import "../parts/all";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -123,6 +124,14 @@ beforeEach(() => {
 describe("a 3D structure with no plugin here", () => {
   it("names, and offers, the plugin that makes structures in 3D for ethanol: nothing of it is open", async () => {
     await expect(onPage(ETHANOL)).rejects.toThrow("Needs a plugin: Structures in 3D, and their conformers.");
+    expect(useRoleOffer.getState().role).toBe("conformers");
+  });
+
+  it("names, and offers, the same for butan-2-ol drawn without a wedge: a structure in 3D is what was asked for", async () => {
+    await expect(onPage(butanol())).rejects.toThrow("Needs a plugin: Structures in 3D, and their conformers.");
+    expect(useRoleOffer.getState().role).toBe("conformers");
+    useRoleOffer.setState({ role: null });
+    expect(await inConversation(butanol())).toEqual({ ok: false, answer: `No 3D structure could be made: ${noPluginSaid("conformers")}`, molecules: 0 });
     expect(useRoleOffer.getState().role).toBe("conformers");
   });
 

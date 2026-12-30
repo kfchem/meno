@@ -26,6 +26,7 @@ import { pageAt } from "../utils/page";
 import { JOIN, Join } from "./joinLine";
 import { usePartFrame } from "./slideNumber";
 import { useHost } from "../../../../lib/page/host";
+import { heardAt } from "../../../page";
 
 /** How much of a line is seen with either of its two selected. */
 const LIT = 0.95;
@@ -74,7 +75,7 @@ function Waiting({ opacity }: { opacity: () => number }) {
     const can = canBecome(was, from, view);
     if (!own || !can.length) return was.dropMorph();
     const height = Math.min(...talkOf(was.slides).map((s) => s.h));
-    const over = (e: { target: EventTarget | null }) => e.target === el;
+    const over = (e: Event) => heardAt(e) === el;
     const toWorld = (e: PointerEvent): Pt => {
       const r = el.getBoundingClientRect();
       const p = pageAt(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1), camera);

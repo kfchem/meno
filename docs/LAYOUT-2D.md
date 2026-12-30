@@ -1560,7 +1560,12 @@ they hang from.
   (3,6-dimethyl-3,4,5-octatriene), it stays level. **A carbon with two ends on it**
   carries a chain of eight carbons or more on in its zigzag, its two ends
   60 degrees apart on the wider side (`mainChain.ts` `endsOnChain`), as the
-  same carbon is drawn where its configuration is given. A part laid out
+  same carbon is drawn where its configuration is given. An N or a Si with
+  two methyls carries it on alike (`chainCarries`): didodecyldimethylammonium,
+  dimethyldioctylsilane. So does a carbon with one end and one small group,
+  of three atoms at most and in no ring - a CH2OH, a cyano, a carboxyl -
+  the two of them on the wider side; three long chains on one carbon are
+  left as they were. A part laid out
   alone, whose chain goes on past it, is told by the whole structure
   whether it is such a carbon (`LayoutAtom.longChain`), so that a part
   cleaned up with the rest held is drawn as the whole is. A chain of
@@ -2249,7 +2254,16 @@ made after could put an H that was clear into something (`squareUp` in
     and each label, its H where one is written, nearer than 0.8 of a bond to
     a bond of a proline's ring - as near as two labels crowd - weighs what
     an atom on a bond does, and the side chain is turned the other way or
-    away (`prolineRoom.ts` `crowdingProlines`). The two bonds the chain
+    away (`prolineRoom.ts` `crowdingProlines`). A ring hung by one CH2 -
+    phenylalanine's, tyrosine's, histidine's - drawn on toward the C end
+    stands a bond straight above the next residue's N, that N's H between
+    the two, and as far from the next C=O; toward the N end it stands so
+    over the C=O before it. The residue at the N end has none before it, so
+    its ring is turned there, over the bond it hangs by, where that gives
+    it at least 0.4 of a bond more room and adds no fault
+    (`ringsClearOfChain.ts`; Leu-enkephalin's tyrosine 1.00 to 1.73). A
+    residue inside the chain has no freer side and stands as it did, a bond
+    from the N. The two bonds the chain
     leaves the pentagon by lie 24 degrees off its bisectors so, by rule,
     and the bisector instrument does not read a proline's N and alpha
     carbon where the main chain runs through them, the chain's bond the
@@ -3595,7 +3609,23 @@ round, as elements either).
   (`NAMES_MEET`). A 1,10-phenanthroline, whose rings hold
   its two donors a set way apart, cannot stand further out: such groups at
   its positions 3 and 8 can lie on each other. A ligand of three donors or more
-  is left as it is. A metal of four bonds with one
+  is left as it is, and so is a chelate ring of four atoms or of seven,
+  unless the drawing still lies on itself (2026-12-30): two atoms nearer than
+  half a bond, two written ones nearer than 0.75, or bonds that cross. Then
+  every chelate of the metal is opened alike, to 1.8 bonds - a dppm's ring of
+  four, a dppb's of seven, both rings of a triphos - and the groups on its
+  donors are turned out from the next ligand: of a donor's two phenyls the one
+  beside the metal's bond up to 120 degrees from that bond, 60 left between
+  the rest, the other halfway from it to the ring; the middle donor of three
+  has its one straight out (`squeezedOpened`). A metal's one chelate, or two
+  across it from each other, then stand level with it, the whole drawing
+  turned by the least there is, and three donors in a row on neighbouring
+  spokes stand with the middle one up on the left (`levelled`); two
+  chlorides across the metal from each other are as near it as the nearer
+  of them was. It is taken only where less
+  lies on itself so. Three donors that close on each other, a
+  triazacyclononane's, stand on no three lines side by side and are left. A
+  metal of four bonds with one
   chelate is laid out square: the chelate's two ends side by side, its
   other two ligands on the right angles left. A tridentate - dien, tacn -
   is set meridional (its two outer donors on one line, its middle one on

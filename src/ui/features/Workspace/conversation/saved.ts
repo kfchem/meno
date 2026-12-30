@@ -5,7 +5,7 @@
  * a thing said that is not, likewise, the rest of its conversation kept.
  */
 import { leftOut } from "../utils/readNotes";
-import { framedForCard } from "../pageGl/conversationCard";
+import { framedForCard } from "../pageGl/conversationFrame";
 import type { Conversation, Rights, Said, Sent, SentPicture, SentTo, ToolCall } from "./types";
 
 const MOST_TEXT = 1_000_000;

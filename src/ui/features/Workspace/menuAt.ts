@@ -28,3 +28,10 @@ export function panFor(menu: PxBox, view: PxBox, cover: number, margin = MENU_MA
     dy: slide(view.top + margin, view.bottom - margin, menu.top, menu.bottom),
   };
 }
+
+/** Where a menu `size` large stands that is asked for at `from` in the column, which does not move with the page: its corner by the point as any menu's, and as far from there as it must be to lie whole in the window, `view` large. */
+export function standsOverColumn(from: { x: number; y: number }, size: { width: number; height: number }, view: { width: number; height: number }): { left: number; top: number } {
+  const [left, top] = [from.x + MENU_OFF, from.y - MENU_OFF];
+  const { dx, dy } = panFor({ left, top, right: left + size.width, bottom: top + size.height }, { left: 0, top: 0, right: view.width, bottom: view.height }, 0);
+  return { left: left + dx, top: top + dy };
+}

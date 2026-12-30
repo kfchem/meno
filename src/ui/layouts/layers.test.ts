@@ -17,7 +17,7 @@ describe("the window's layers", () => {
     const to = source.indexOf("</OverCanvas>");
     expect(from).toBeGreaterThan(0);
     expect(to).toBeGreaterThan(from);
-    for (const opened of ["<PartMenu", "<ColourCard", "<QuickAdd", "<ExportCard", "<OrdersCard", "<RenderCard", "<PenCard", "<Ask3D", "<ConfirmDiscard", "<NameDialog"]) {
+    for (const opened of ["<PartMenu", "<ColourCard", "<QuickAdd", "<ExportCard", "<OrdersCard", "<renders.Card", "<PenCard", "<Ask3D", "<ConfirmDiscard", "<NameDialog"]) {
       const at = source.indexOf(opened);
       expect(at, opened).toBeGreaterThan(from);
       expect(at, opened).toBeLessThan(to);

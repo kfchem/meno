@@ -4,7 +4,8 @@ import type { FigureDrawn, FigurePath } from "../../../../lib/figure/drawn";
 import { GROUP_IN_RING } from "../../../../lib/figure/read";
 import { letterAt } from "../../../../testing/drawnFigure";
 import { figureFrom } from "./figures";
-import { captionOf, compoundLabelsOf, labelText, type PageMarks, type PageStructure, type PageWord } from "./pageStructures";
+import { compoundLabelsOf, type PageMarks, type PageStructure, type PageWord } from "./pageStructures";
+import { captionOf, labelText } from "./compoundWords";
 
 const NONE: PageMarks = { segments: [], points: [], boxes: [] };
 const BOND = 14.4;
