@@ -33,6 +33,16 @@ describe("an opening on an empty page", () => {
     st().addPlus(50, 50);
     opening.put(() => st().addPdfs([{ name: "another.pdf", sha256: "b".repeat(64), pages }], { x: 80, y: 0 }));
     expect(unsaved()).toBe(true);
+  });
+
+  it("is over once the page is saved between two of its puts: the second is not in the page's file", () => {
+    const { store, st, unsaved } = page();
+    const opening = openingOn(store);
+    opening.put(() => st().addPdfs([{ name: "made-up.pdf", sha256, pages }], { x: 0, y: 0 }));
+    st().markSavedAs("/made/up/one.meno");
+    expect(unsaved()).toBe(false);
+    opening.put(() => st().addPdfs([{ name: "another.pdf", sha256: "b".repeat(64), pages }], { x: 80, y: 0 }));
+    expect(unsaved()).toBe(true);
     st().markSavedAs("/made/up/one.meno");
     openingOn(store).put(() => st().addPlus(60, 60));
     expect(unsaved()).toBe(true);

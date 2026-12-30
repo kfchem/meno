@@ -19,7 +19,8 @@ export function openingOn(store: Pick<EditorStore, "getState">): Opening {
   return {
     put: (put) => {
       // (what has only been learnt of it meanwhile leaves it so: `history().dirty`, not the state it was at)
-      const only = !doc.history().dirty;
+      // (and saved between two puts, the page has a file, which the next is not in)
+      const only = !doc.history().dirty && !store.getState().savedPath;
       const made = put();
       if (only && doc.history().dirty) doc.markOpened();
       return made;
