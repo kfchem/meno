@@ -35,6 +35,10 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/shapesOfDrawing.ts": 1,
   // (the layout's own input, its atoms made through readAs: a metal of six whose chelates are given their room - chelatesRoom)
   "ui/features/Workspace/chem/chelatesRoom.ts": 1,
+  // (the same input: a metal of six that a ring of three donors caps, and which end of a crossing bond is that metal - crownOnMetal, crownBehind)
+  "ui/features/Workspace/chem/crownOnMetal.ts": 3,
+  // (the same input: a bond between two metals - metalPairEven)
+  "ui/features/Workspace/chem/metalPairEven.ts": 2,
   // (a file's drawing before it is on the page, each of its atoms an element: which of its bonds are a metal's, for its size - computeScaleForMols)
   "utils/importers.ts": 2,
   // (whether a structure can be read otherwise at all, by a label or a metal in it - a held group counts by its name; and the atoms made

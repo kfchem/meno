@@ -26,7 +26,8 @@ export async function partsFetched(page: Page, { looked, asked }: { looked: read
       const began = performance.now();
       await import(${JSON.stringify(`/meno/${files[0]}`)});
       const whole = performance.now() - began;
-      await new Promise((r) => setTimeout(r, 300));
+      // (to when it is there, and no longer: a pause of the page's own after that is none of the part's)
+      most = Math.max(most, performance.now() - last);
       on = false;
       return [still, most, whole];
     })()`);
