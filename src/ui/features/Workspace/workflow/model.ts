@@ -13,7 +13,8 @@ import type { Bound } from "../../../../lib/boundOptions";
 import { inside, lyingTogether, membersOf, middleOfAtoms, placesOf, readingOrder, setMembers, memberRecord, recordOn, structureMember, type Frame } from "./entries";
 import { CHART_PX, NAME_DOWN, PX, SET_PAD, SET_TOP, TABLE_PX, tableBodyPx } from "./look";
 import { canWire, inputKey, ranOn, resultOf, sameEnd, wireRefusal, wiresInto } from "./flow";
-import { cardHighOf, exitsOf, inputsOf, ONE_INPUT, type StepKind } from "./kinds";
+import { cardHighOf, exitsOf, inputPlace, ONE_INPUT, rightInputs, type StepKind } from "./kinds";
+import { gapPast } from "./exitNames";
 import { byOf, inputsFor } from "./doers";
 import { CARD_H, CARD_W, GAP, BETWEEN, PORT_DOWN, portDown } from "./look";
 import { frameAt, placeBelow, placeCard, placeNearest, selfOfWire } from "./place";
@@ -239,8 +240,8 @@ export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEn
   const bare: WorkspaceDocument = { ...doc, nextWorkflowId: id + 1, steps: [...(doc.steps ?? []), { id, kind, x, y, ...(by ? { by } : {}) }] };
   const port = connect(bare, from, id).wires?.find((w) => w.to.step === id)?.to.port;
   // (the wire ends where it was let go: the card as far down as its input is below the first)
-  const down = port ? portDown(Math.max(0, inputsOf(kind).findIndex((p) => p.id === port))) - PORT_DOWN : 0;
-  const at = port ? placeNearest(doc, x, y + down, selfOfWire(doc, from)) : placeCard(doc, x, y, { x, y });
+  const input = inputPlace(kind, port);
+  const at = port ? placeNearest(doc, input.right ? x - CARD_W : x, y + portDown(input.k) - PORT_DOWN, selfOfWire(doc, from)) : placeCard(doc, x, y, { x, y });
   const added = addStep(doc, kind, at.x, at.y, options, by, outside);
   return port ? connect(added, from, id, port) : added;
 }
@@ -263,6 +264,8 @@ export function withExits(doc: WorkspaceDocument, stepId: number, outside = fals
   if (!step) return doc;
   let next = doc;
   let top = step.y;
+  // (beside a card with inputs under its exits, past their names and a lane for each port's wires: exitNames `gapPast`)
+  const gap = rightInputs(step.kind) ? gapPast(step.kind) : GAP;
   for (const exit of exitsOf(step.kind)) {
     const high = exit.of ? CARD_H / 2 : CARD_H;
     const was = resultOf(next, step.id, exit.id);
@@ -270,8 +273,8 @@ export function withExits(doc: WorkspaceDocument, stepId: number, outside = fals
     //  from its own exit's port: place `lineFrom`)
     if (!was) {
       const setId = next.nextWorkflowId ?? 1;
-      next = holdMembers(addSet(next, frameAt(step.x + CARD_W + GAP, top, CARD_W, high), { step: step.id, exit: exit.id }), setId, []);
-      const frame = placeBelow(next, step.x + CARD_W + GAP, top, CARD_W, high, { step: step.id, set: setId, outside, within: { x: step.x + CARD_W / 2, y: step.y - cardHighOf(step.kind) / 2 } });
+      next = holdMembers(addSet(next, frameAt(step.x + CARD_W + gap, top, CARD_W, high), { step: step.id, exit: exit.id }), setId, []);
+      const frame = placeBelow(next, step.x + CARD_W + gap, top, CARD_W, high, { step: step.id, set: setId, outside, within: { x: step.x + CARD_W / 2, y: step.y - cardHighOf(step.kind) / 2 } });
       next = resizeSet(next, setId, frame);
       top = frame.y0 - BETWEEN;
     } else top = was.y0 - BETWEEN;

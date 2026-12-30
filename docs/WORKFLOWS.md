@@ -1489,7 +1489,10 @@ any option can name - *Options from a property*).
   stands at its frame's top left. *In* is its input from outside. Inside
   its frame, *This pass* is the set its first steps take, and *Again* and
   *Done* are the inputs what its steps give lands on: *Again* to go round
-  once more, *Done* when an entry is finished. Outside, *Out* holds what
+  once more, *Done* when an entry is finished. They stand on the card's
+  right side, under *This pass* and *Out* (kinds `StepPort.right`): its
+  left side is the frame's edge, and a wire into them from inside would
+  have to leave the frame to come in there. Outside, *Out* holds what
   reached *Done* over all its passes.
 - **The steps it holds** are those whose cards' middles lie inside its
   frame, in reading order: a step dragged in joins it, one dragged out
@@ -4674,8 +4677,15 @@ page could not be read after one run.
     turn outside it, it turns between the frame's edge and the names beside
     its input, half a bond in at most, and less where a card or a set lies
     there. Where every such way would go through one, it runs as it would
-    without the frame. *Done* is on the card's left side, which is the frame's edge:
-    a wire into it comes in from the left, as into any input.
+    without the frame. So too a wire into *Again* or *Done*: it comes in from
+    the right, under its port's name, at a level no higher than its port.
+  - **Beside a Repeat's card** each of the four ports on its right side has a
+    lane of its own (place `besideCard`), whichever way its lines go: the
+    lowest port's nearest the card, past the names there, so that no line runs
+    on another port's or through a name. They share the room from the names to
+    what stands beside the card, half a bond each at most. *This pass* and
+    *Out*, first put down, stand far enough from the card for that; put down
+    before, they stay where they are, and the lanes are closer.
   - **The lines to a step's own sets** beside it, one under another, each
     turn up or down in a lane of their own (place `exitLane`): of those going
     down, the lower exit's further left, so that none runs on another,

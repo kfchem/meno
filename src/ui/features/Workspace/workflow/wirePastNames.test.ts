@@ -28,6 +28,8 @@ describe("a wire into a card that names its inputs", () => {
       for (const wires of [1, 3]) {
         const longest = Math.max(...inputRoomsOf({ id: 1, kind, x: 0, y: 0 }, () => wires).map((f) => -f.x0));
         inputsOf(kind).forEach((p, k) => {
+          // (one on the card's right side comes in there: repeatPorts.test)
+          if (p.right) return;
           for (const past of [WORD_TURN / PX, 16, 24, 40])
             for (let dy = -200; dy <= 200; dy += 40) {
               const { pts, q, names, straight } = wireInto(kind, k, longest / PX + past, dy, wires);
