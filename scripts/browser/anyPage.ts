@@ -7,7 +7,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "vite";
 import type { Page } from "../figure/still/browser";
-import { handsOn, rest } from "./hands";
+import { handsOn } from "./hands";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 const HEAD = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Any page</title><link rel="icon" href="data:,">';

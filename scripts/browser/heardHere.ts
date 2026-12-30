@@ -5,8 +5,9 @@
  * What came of each is read from the file the element saves.
  */
 import type { Page } from "../figure/still/browser";
-import { CTRL, handsOn, rest, type At } from "./hands";
+import { CTRL, handsOn, type At } from "./hands";
 import { inkIn } from "./ink";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 type Read = (bytes: Uint8Array) => Record<string, unknown>;

@@ -5,8 +5,9 @@
  * for it anew, and is done as it comes.
  */
 import type { Page } from "../figure/still/browser";
-import { handsOn, rest } from "./hands";
+import { handsOn } from "./hands";
 import { heldBack } from "./rowsPressed";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 const LIST = "List the plugins online";

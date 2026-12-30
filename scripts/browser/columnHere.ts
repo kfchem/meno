@@ -4,8 +4,9 @@
  * the site or the page under it hears; and in a narrow element the column stands within its box.
  */
 import type { Page } from "../figure/still/browser";
-import { handsOn, OF_TEXT, rest, type At } from "./hands";
+import { handsOn, OF_TEXT, type At } from "./hands";
 import { inkIn } from "./ink";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 type Read = (bytes: Uint8Array) => Record<string, unknown>;

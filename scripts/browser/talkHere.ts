@@ -4,7 +4,8 @@
  * then as it was; and where the browser gives no full screen, it is given in the element's own box, and is over once the keys are gone elsewhere.
  */
 import type { Page } from "../figure/still/browser";
-import { CTRL, differs, handsOn, rest, SHIFT } from "./hands";
+import { CTRL, differs, handsOn, SHIFT } from "./hands";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 export async function talkHere(page: Page, read: (bytes: Uint8Array) => Record<string, unknown>, asked: readonly string[], held: (what: string, holds: boolean) => void): Promise<void> {

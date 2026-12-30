@@ -7,6 +7,7 @@ import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
 import { LONG_PRESSES } from "../../src/ui/features/Workspace/constants";
 import type { Page } from "../figure/still/browser";
 import { comesToRest, goesOn, inkIn, otherwise, pictureIn, type Box, type Ink } from "./ink";
+import { rest } from "./pace";
 import { until } from "./served";
 
 /** Ethane, in three frames, its middle bond longer in each: its middle is the middle of what is seen, however it is turned. */
@@ -31,7 +32,6 @@ const SAME = 0.005;
 const HELD_STILL = 250;
 
 export async function asItIsLeft(page: Page, held: (what: string, holds: boolean) => void): Promise<void> {
-  const rest = (ms: number) => new Promise((go) => setTimeout(go, ms));
   const has = (id: string, code: string) => page.evaluate<boolean>(`((el, root) => ${code})(document.getElementById("${id}"), document.getElementById("${id}").shadowRoot)`);
   const mouse = (type: string, at: { x: number; y: number }, more: object = {}) => page.send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "none", ...more });
   const away = () => mouse("mouseMoved", { x: 2, y: 2 });

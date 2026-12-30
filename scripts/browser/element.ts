@@ -41,6 +41,7 @@ import { stepsShown } from "./stepsShown";
 import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
+import { atPace, given, paced, rest, restIn } from "./pace";
 import { came, errorsHeard, served, until } from "./served";
 import { pageFilesHeld, readFetched } from "./pageFiles";
 
@@ -61,8 +62,6 @@ const KEPT = { "cache-control": "max-age=3600" };
 const twice = (asked: readonly string[]) => [...new Set(asked.filter((a, i) => asked.indexOf(a) !== i))];
 
 const failed: string[] = [];
-/** A number given by its name, as `slow=8`. */
-const given = (name: string) => Number(process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1) ?? 1);
 
 function held(what: string, holds: boolean): void {
   if (!holds) failed.push(`it does not hold that ${what}`);
@@ -220,7 +219,7 @@ async function inTheMiddle(page: Page, box: (id: string) => Promise<{ x: number;
       held.append(el);
       await el.ready;
     }
-    await new Promise((go) => setTimeout(go, 400));
+    await new Promise((go) => setTimeout(go, ${paced(400)}));
   })()`);
   const pictured = (id: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`((el) => (({ x, y, width, height }) => ({ x, y, width, height }))((el.shadowRoot.querySelector(".frame > svg") ?? el.querySelector("svg")).getBoundingClientRect()))(document.getElementById("${id}"))`);
   for (const id of ["roomy", "roomy-made"]) {
@@ -266,7 +265,7 @@ async function lookedOver(page: Page, asked: string[]): Promise<void> {
   await until("the app's page to be fetched, an element being seen", async () => there());
   held("and it is drawn in none till one is reached into", await page.evaluate<boolean>(`![...document.querySelectorAll("${NAME}")].some((el) => el.shadowRoot.querySelector("canvas"))`));
   const boxOf = (id: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.getElementById("${id}").getBoundingClientRect())`);
-  const rest = (ms: number) => page.evaluate(`new Promise((go) => setTimeout(go, ${ms}))`);
+  const rest = (ms: number) => restIn(page, ms);
   const mouse = async (type: string, at: { x: number; y: number }, more: object = {}) => {
     await page.send("Input.dispatchMouseEvent", { type, ...at, button: "none", ...more });
     await page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))");
@@ -382,7 +381,7 @@ async function inSpace(page: Page, beforeEdit: () => void): Promise<void> {
   held("before the page is there, a file of molecules in 3D is a quiet empty box, or its author's own picture", await has("twelve", `!root.querySelector(".frame > svg") && root.querySelector(".mark").hidden && !el.empty`));
   for (const id of ["twelve", "steps", "peroxide"]) await until(`"${id}" to be shown in its turn`, () => has(id, `!!root.querySelector(".page.shown")`));
   const boxOf = (id: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x: x + 4, y: y + 4, width: width - 8, height: height - 8 }))(document.getElementById("${id}").getBoundingClientRect())`);
-  const rest = (ms: number) => page.evaluate(`new Promise((go) => setTimeout(go, ${ms}))`);
+  const rest = (ms: number) => restIn(page, ms);
   await rest(1500);
   for (const id of ["twelve", "steps", "peroxide"]) held(`"${id}" is seen with no press (ink ${(await inkIn(page, await boxOf(id))).sum.toFixed(0)})`, (await inkIn(page, await boxOf(id))).sum > 1000);
   held("its author's own picture stays till a visitor reaches into it", await has("own", `!root.querySelector(".page.shown") && !!el.querySelector("img")`));
@@ -674,7 +673,7 @@ async function switched(page: Page): Promise<void> {
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, over];
   })()`);
   const frames = (n: number) => page.evaluate(`new Promise((go) => { let n = ${n}; const on = () => (n-- ? requestAnimationFrame(on) : go()); on(); })`);
-  await new Promise((go) => setTimeout(go, 400));
+  await rest(400);
   const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(${el}.getBoundingClientRect())`);
   const picture = await inkIn(page, box);
   held("an element that may be edited shows its picture alone, with no button on it", await page.evaluate<boolean>(`((root) => !root.querySelector("button, [role=button]") && root.querySelector(".mark").hidden && !root.querySelector(".page.shown") && root.querySelectorAll("svg").length === 1)(${el}.shadowRoot)`));
@@ -767,7 +766,7 @@ async function keysAndFingers(page: Page): Promise<void> {
   })()`);
   const has = (code: string) => page.evaluate<boolean>(`((left, right) => ${code})(document.getElementById("left"), document.getElementById("right"))`);
   const boxOf = (id: string) => page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.getElementById("${id}").getBoundingClientRect())`);
-  const frames = () => page.evaluate("new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 30))))");
+  const frames = () => page.evaluate(`new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, ${paced(30)}))))`);
   const corner = async (id: string) => {
     const b = await boxOf(id);
     return { x: b.x + 14, y: b.y + b.height - 14 };
@@ -796,7 +795,7 @@ async function keysAndFingers(page: Page): Promise<void> {
     await page.evaluate("window.stopped = []");
     const scrolled = await page.evaluate<number>("scrollY");
     await mouse("mouseWheel", at, { deltaX: 0, deltaY: 60, modifiers });
-    await page.evaluate("new Promise((go) => setTimeout(go, 400))");
+    await restIn(page, 400);
     const now = await page.evaluate<number>("scrollY");
     await page.evaluate("scrollTo(0, 0)");
     await frames();
@@ -819,7 +818,7 @@ async function keysAndFingers(page: Page): Promise<void> {
     await finger("touchStart", [from]);
     for (let i = 1; i <= 8; i++) await finger("touchMove", [{ x: from.x, y: from.y - 15 * i }]);
     await finger("touchEnd", []);
-    await page.evaluate("new Promise((go) => setTimeout(go, 300))");
+    await restIn(page, 300);
     const scrolled = (await page.evaluate<number>("scrollY")) > 20;
     await page.evaluate("scrollTo(0, 0)");
     await frames();
@@ -1069,7 +1068,7 @@ async function copiedAndPasted(page: Page): Promise<void> {
   held("Cut takes it off the page and puts it on the clipboard", true);
   await page.evaluate(`navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([JSON.stringify({ format: "meno-structure", version: 1, atoms: [], bonds: [], sheets: [{ name: "a", text: "words", at: { x: 0, y: 0, w: 100, h: 100 } }] })], { type: "text/plain" }) })])`);
   await key("v", "paste");
-  await new Promise((go) => setTimeout(go, 600));
+  await rest(600);
   const said = await page.evaluate<string>(`document.getElementById("to").shadowRoot.querySelector(".page").textContent + [...document.getElementById("to").shadowRoot.children].map((c) => c.textContent).join(" ")`);
   held("what is no drawing is not put on the page, and that is said", (await has(`!to.smiles`)) && said.includes("nothing on the clipboard that reads as a drawing"));
 
@@ -1145,7 +1144,7 @@ async function toldNoPaste(page: Page, key: (name: string, command?: string) => 
   const drawn = () => page.evaluate<string>(`document.getElementById("to").smiles`);
   const press = async () => {
     await key("v", "none");
-    await new Promise((go) => setTimeout(go, 800));
+    await rest(800);
     return drawn();
   };
   const emptied = async () => {
@@ -1191,7 +1190,7 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
     await until("the form's page", () => page.evaluate<boolean>(`location.pathname === "/form/" && document.readyState === "complete" && !!customElements.get("${NAME}")`));
     // (what the browser fills in again comes once the page is read)
     await page.evaluate(`(async () => {
-      await new Promise((go) => setTimeout(go, 100));
+      await new Promise((go) => setTimeout(go, ${paced(100)}));
       await Promise.all([...document.querySelectorAll("${NAME}")].map((el) => el.ready));
       window.sent = () => Object.fromEntries(new FormData(document.getElementById("form")));
       window.atChange = [];
@@ -1246,7 +1245,7 @@ async function inAForm(page: Page, url: string, asked: string[]): Promise<void> 
   held("disabled, by its fieldset, it is not sent and shows what was drawn", await page.evaluate<boolean>(`(async () => !("compound" in window.sent()) && !("untouched" in window.sent()) && (await ${el}.get("smiles")) === "CCC")()`));
   const at = await over();
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at, { button: "left", clickCount: 1 });
-  await new Promise((go) => setTimeout(go, 400));
+  await rest(400);
   for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Delete", windowsVirtualKeyCode: 46 });
   held("reached into, it is looked at alone: a click and the Delete key leave it as it was", await page.evaluate<boolean>(`${el}.get("smiles").then((s) => s === "CCC")`));
   await page.evaluate(`document.getElementById("set").disabled = false`);
@@ -1280,6 +1279,9 @@ const smallPage = (files: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>A page</title><link rel="icon" href="data:,"></head>
 <body><${NAME} id="smiles" parts="picture" smiles="${ASPIRIN}"></${NAME}><script type="module" src="${files}meno/meno-workspace.js"></script></body></html>`;
 
+/** The picture an element of the page makes of a SMILES, as it is asked for it. */
+const pictureMade = (page: Page, smiles: string) => page.evaluate<string>(`(() => { const el = document.createElement("${NAME}"); el.setAttribute("smiles", "${smiles}"); el.setAttribute("parts", "picture"); document.body.append(el); return el.get("svg"); })()`);
+
 /** The pages that do not let the layout's worker start as the app's does: the same drawing in each, and a fault said only where the layout itself is not to be had. */
 async function laidOutAnyway(page: Page, out: string, own: string, errors: string[], built: readonly Built[]): Promise<void> {
   const servers: Server[] = [];
@@ -1293,7 +1295,7 @@ async function laidOutAnyway(page: Page, out: string, own: string, errors: strin
     const asked: string[] = [];
     const files = await at(dir, asked, { ...KEPT, "access-control-allow-origin": "*" });
     const folder = join(out, name);
-    mkdirSync(folder);
+    mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "index.html"), smallPage(files));
     const says = policy(files);
     const before = errors.length;
@@ -1366,59 +1368,73 @@ async function main(): Promise<number> {
       browser,
       "about:blank",
       "true",
-      async (page) => {
+      async (opened) => {
+        const page = atPace(opened);
         await errorsHeard(page, errors);
-        await page.send("Emulation.setCPUThrottlingRate", { rate: given("slow") });
-        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held), steps: () => stepsShown(page, readFileSync(join(out, "files/steps.meno")), read, held) };
-        const heard = () => heardHere(page, at.url, read, held);
-        const dragged = () => draggedMeanwhile(page, at.url, NAME, readFileSync(join(out, "files/steps.meno")), read, held);
-        const one = Object.entries({ ...alone, heard, dragged, left: () => asItIsLeft(page, held), any: () => inAnyPage(page, at.url, NAME, errors, held), parts: () => partsFetched(page, { looked: [], asked: [] }, built, held), keys: () => keysAndFingers(page), pasted: () => copiedAndPasted(page), whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), copied: () => exportingFetched(page, at.url, NAME, errors, held), plugins: () => pluginsFetched(page, at.url, NAME, errors, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
-        if (one) {
-          for (let round = 1, fallen = 0; round <= given("rounds"); round++) {
-            const before = failed.length + errors.length;
-            // (a page of its own to each round, whatever the last left on it)
-            await page.send("Page.navigate", { url: `${at.url}?${round}` });
+        await page.send("Emulation.setCPUThrottlingRate", { rate: given("slow", 1) });
+        await page.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
+        // (what goes before one in the whole run, and it asks for: what was fetched before a page was edited, and the picture of a SMILES the page made)
+        let looked: readonly string[] = [];
+        let own: string | undefined;
+        /** Each part by its name, in the order the whole run goes through them on one page and those after it. */
+        const parts: Readonly<Record<string, () => Promise<unknown>>> = {
+          first: async () => (own = await checked(page, at.url, asked)),
+          looked: () => lookedOver(page, asked),
+          space: () => inSpace(page, () => (looked = [...asked])),
+          left: () => asItIsLeft(page, held),
+          files: () => filesHere(page, join(out, "files"), read, held),
+          talk: () => talkHere(page, read, asked, held),
+          column: () => columnHere(page, read, held),
+          steps: () => stepsShown(page, readFileSync(join(out, "files/steps.meno")), read, held),
+          edited: () => edited(page),
+          switched: () => switched(page),
+          beside: () => besideEachOther(page),
+          keys: () => keysAndFingers(page),
+          pasted: () => copiedAndPasted(page),
+          form: () => inAForm(page, at.url, asked),
+          parts: () => partsFetched(page, { looked, asked: looked.length ? asked : [] }, built, held),
+          picture: async () => {
+            const before = asked.length;
+            await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
+            readFetched(asked.slice(before), built, held);
+          },
+          styles: () => stylesOpened(page, `${at.url}styles/`, NAME, held),
+          whole: () => comesWhole(page, `${at.url}whole/`, NAME, held),
+          fetched: () => textsFetched(page, at.url, NAME, errors, held),
+          workflow: () => workflowFetched(page, at.url, NAME, errors, read, held),
+          slides: () => slidesFetched(page, at.url, NAME, errors, held),
+          cleaning: () => cleaningFetched(page, at.url, NAME, errors, held),
+          copied: () => exportingFetched(page, at.url, NAME, errors, held),
+          plugins: () => pluginsFetched(page, at.url, NAME, errors, held),
+          dragged: () => draggedMeanwhile(page, at.url, NAME, readFileSync(join(out, "files/steps.meno")), read, held),
+          any: () => inAnyPage(page, at.url, NAME, errors, held),
+          heard: () => heardHere(page, at.url, read, held),
+          policy: async () => laidOutAnyway(page, out, own ?? (await pictureMade(page, ASPIRIN)), errors, built),
+          built: () => pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held }),
+        };
+        const alone = Object.keys(parts).filter((name) => process.argv.slice(2).includes(name));
+        if (!alone.length) {
+          for (const part of Object.values(parts)) await part();
+          return;
+        }
+        for (const name of alone)
+          for (let round = 1, fallen = 0; round <= given("rounds", 1); round++) {
+            const before = [failed.length, errors.length];
+            // (a page of its own to each, whatever the last left on it, and its files fetched anew)
+            await page.send("Network.clearBrowserCache");
+            asked.length = 0;
+            // (the first opens the page itself, and counts what that asks for)
+            if (name !== "first") await page.send("Page.navigate", { url: `${at.url}?${name}-${round}` });
             try {
-              await until("the page and its elements", () => page.evaluate<boolean>(`location.search === "?${round}" && document.readyState === "complete" && !!customElements.get("${NAME}")`));
-              await one[1]();
+              if (name !== "first") await until("the page and its elements", () => page.evaluate<boolean>(`location.search === "?${name}-${round}" && document.readyState === "complete" && !!customElements.get("${NAME}")`));
+              await parts[name]();
             } catch (e) {
               errors.push(e instanceof Error ? e.message : String(e));
             }
-            const said = [...failed, ...errors].length - before;
-            if (said) fallen++;
-            if (given("rounds") > 1) console.log(`round ${round}: ${said ? "fell" : "held"} (${fallen} fallen of ${round})`);
+            const said = [...failed.slice(before[0]), ...errors.slice(before[1])];
+            if (said.length) fallen++;
+            if (alone.length > 1 || given("rounds", 1) > 1) console.log([`${name}, round ${round}: ${said.length ? "fell" : "held"} (${fallen} fallen of ${round})`, ...said].join("\n  "));
           }
-          return;
-        }
-        const own = await checked(page, at.url, asked);
-        await lookedOver(page, asked);
-        let looked: readonly string[] = [];
-        await inSpace(page, () => (looked = [...asked]));
-        await asItIsLeft(page, held);
-        for (const each of Object.values(alone)) await each();
-        await edited(page);
-        await switched(page);
-        await besideEachOther(page);
-        await keysAndFingers(page);
-        await copiedAndPasted(page);
-        await inAForm(page, at.url, asked);
-        await partsFetched(page, { looked, asked }, built, held);
-        const before = asked.length;
-        await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
-        readFetched(asked.slice(before), built, held);
-        await stylesOpened(page, `${at.url}styles/`, NAME, held);
-        await comesWhole(page, `${at.url}whole/`, NAME, held);
-        await textsFetched(page, at.url, NAME, errors, held);
-        await workflowFetched(page, at.url, NAME, errors, read, held);
-        await slidesFetched(page, at.url, NAME, errors, held);
-        await cleaningFetched(page, at.url, NAME, errors, held);
-        await exportingFetched(page, at.url, NAME, errors, held);
-        await pluginsFetched(page, at.url, NAME, errors, held);
-        await dragged();
-        await inAnyPage(page, at.url, NAME, errors, held);
-        await heard();
-        await laidOutAnyway(page, out, own, errors, built);
-        await pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });
       },
       // (a page gone back to is opened again, not kept as it was: the browser then fills its form in)
       [...browserOptions(), "--disable-features=BackForwardCache"],

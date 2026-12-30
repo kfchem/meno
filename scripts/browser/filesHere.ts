@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { createServer } from "vite";
 import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
 import type { Page } from "../figure/still/browser";
-import { CTRL, differs, handsOn, rest, SHIFT } from "./hands";
+import { CTRL, differs, handsOn, SHIFT } from "./hands";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 type Made = { whole(pdf: boolean): Promise<Uint8Array>; read(bytes: Uint8Array): Record<string, unknown> };

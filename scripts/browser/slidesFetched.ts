@@ -5,8 +5,9 @@
  * file that holds slides is shown only once the part is there, with them from the first frame seen.
  */
 import type { Page } from "../figure/still/browser";
-import { CTRL, handsOn, rest, SHIFT, type At } from "./hands";
+import { CTRL, handsOn, SHIFT, type At } from "./hands";
 import { heldBack } from "./rowsPressed";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 const root = 'document.getElementById("slides").shadowRoot';

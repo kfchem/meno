@@ -6,8 +6,9 @@
  */
 import type { Page } from "../figure/still/browser";
 import { PAGE_PX } from "../../src/ui/features/Workspace/utils/pageScale";
-import { CTRL, differs, handsOn, rest, type At } from "./hands";
+import { CTRL, differs, handsOn, type At } from "./hands";
 import { inkIn } from "./ink";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 type Held = (what: string, holds: boolean) => void;

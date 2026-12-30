@@ -1,6 +1,7 @@
 /** A visitor's hands on the elements of a site's page, for the checks of them (./filesHere.ts, ./talkHere.ts, ./columnHere.ts, ./heardHere.ts): the pointer and the keys as the browser itself gets them, and what is waited for before each. */
 import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
 import type { Page } from "../figure/still/browser";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 export const CTRL = 2;
@@ -11,8 +12,6 @@ export const SHIFT = 8;
 export type At = { x: number; y: number };
 
 const CODES: Record<string, number> = { Escape: 27, Enter: 13, ArrowRight: 39, ArrowLeft: 37, Delete: 46, Backspace: 8, Tab: 9 };
-
-export const rest = (ms: number) => new Promise((go) => setTimeout(go, ms));
 
 export function handsOn(page: Page) {
   const has = (id: string, code: string) => page.evaluate<boolean>(`((el, root) => ${code})(document.getElementById("${id}"), document.getElementById("${id}").shadowRoot)`);

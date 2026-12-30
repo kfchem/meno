@@ -11,6 +11,7 @@ import { runnerImport } from "vite";
 import type { Page } from "../figure/still/browser";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { OFFERED_BY_THE_PAGE } from "./partsFetched";
+import { nothingFor } from "./pace";
 import { came, served, until } from "./served";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -55,7 +56,7 @@ async function fetchedOnce(page: Page, out: string, name: string, built: readonl
       const scripts = () => asked.filter((a) => a.endsWith(".js")).map((a) => a.replace("/meno/", ""));
       const reckoned = fetchedFor(PAGES[what], built);
       await came(async () => reckoned.every((file) => scripts().includes(file)), 30_000);
-      await page.evaluate(`new Promise((go) => setTimeout(go, ${NO_MORE_MS}))`);
+      await nothingFor(NO_MORE_MS);
       const [more, fewer] = [scripts().filter((file, i, all) => !reckoned.includes(file) || all.indexOf(file) !== i), reckoned.filter((file) => !scripts().includes(file))];
       held(`${what} fetches the ${reckoned.length} files its size is reckoned from, each once${more.length ? `; more: ${more.join(", ")}` : ""}${fewer.length ? `; not: ${fewer.join(", ")}` : ""}`, !more.length && !fewer.length);
     } finally {
@@ -68,7 +69,7 @@ async function fetchedOnce(page: Page, out: string, name: string, built: readonl
 /** That a page of one element its author keeps a picture and one that goes on to the page fetches what both show by once, and that the first goes on as well once it may. */
 async function sharedByBoth(page: Page, out: string, name: string, headers: Readonly<Record<string, string>>, held: Held): Promise<void> {
   const folder = join(out, "kept-and-not");
-  mkdirSync(folder);
+  mkdirSync(folder, { recursive: true });
   cpSync(join(out, "meno"), join(folder, "meno"), { recursive: true });
   const structure = 'smiles="CC(=O)Oc1ccccc1C(=O)O" style="display: block; width: 500px; height: 300px"';
   writeFileSync(join(folder, "index.html"), pageWith(name, structure).replace("<body>", `<body><${name} id="kept" parts="picture" ${structure}></${name}>`));
@@ -117,7 +118,7 @@ async function eachWorkerAsked(page: Page, out: string, url: string, built: read
   const { WORKERS, askedInPage, answeredRight } = (await runnerImport<typeof import("./workers")>(join(ROOT, "scripts/browser/workers.ts"), { configFile: false, root: ROOT, logLevel: "error" })).module;
   const files = new Map(built.flatMap(({ fileName }) => [...fileName.matchAll(/^(?:editing|parts)\/(\w+)Worker-[\w-]{8}\.js$/g)].map(([file, name]) => [name, file] as const)));
   held(`the ${files.size} workers built are those with a question here`, [...files.keys()].sort().join() === Object.keys(WORKERS).sort().join());
-  mkdirSync(join(out, "workers"));
+  mkdirSync(join(out, "workers"), { recursive: true });
   writeFileSync(join(out, "workers/index.html"), '<!doctype html><title>A page with no element</title><link rel="icon" href="data:,">');
   await page.send("Page.navigate", { url: `${url}workers/` });
   await until("a page with no element", () => page.evaluate<boolean>(`location.href === "${url}workers/" && document.readyState === "complete"`));

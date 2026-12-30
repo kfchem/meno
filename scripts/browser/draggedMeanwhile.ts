@@ -4,8 +4,9 @@
  * an empty place, of a molecule in 3D and of a step's result ask ahead for four parts, held back till the result is being dragged by its tab.
  */
 import type { Page } from "../figure/still/browser";
-import { CTRL, handsOn, rest } from "./hands";
+import { CTRL, handsOn } from "./hands";
 import { heldBack } from "./rowsPressed";
+import { rest } from "./pace";
 import { until } from "./served";
 import { placeOn, type Framed } from "./stepsShown";
 
