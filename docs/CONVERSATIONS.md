@@ -1778,7 +1778,12 @@ on its card:
 - *Keep* lets the light and the faint drawing go, eased out; *Discard*
   takes every change back - each thing deleted back by its own name, an
   arrow between atoms with it - and they go with it. Kept, one undo does the
-  same. Talking, lit and drawn faint are the view's, never saved.
+  same. A structure that comes back goes from faint to whole where it
+  stands, at its size, with what came with it, over the time a put-down
+  takes; till its letters are set the faint drawing is drawn on, so that it
+  is in view in every frame (`fromFaint` in `components/DrawnLayout`,
+  `components/backFromFaint.test.tsx`). Talking, lit and drawn faint are
+  the view's, never saved.
 - **Discard, where the page has changed since**
   (`conversation/takenBack`). Where the change set is the newest step, it
   is dropped from the history, and nothing is left to redo: what the
