@@ -37,15 +37,17 @@ const altGr = (e: KeyLike) => e.getModifierState?.("AltGraph") === true;
  */
 export const mayWrite = (e: KeyLike, mac = IS_MAC): boolean => altGr(e) || (!e.ctrlKey && !e.metaKey && (!e.altKey || mac));
 
-/** The letter a key pressed over an atom starts its label with, or null: with Option or AltGr held only one it gives, never by its key. */
+/**
+ * What a key pressed over an atom starts its label with, or null: a letter, or the "(" of a label begun by a group in parentheses,
+ * (MeO)2CH. With Option or AltGr held only what it gives, never the letter on it.
+ */
 export function labelKey(e: KeyLike): string | null {
-  if (e.key && e.key.length === 1 && /[a-zA-Z]/.test(e.key) && !e.isComposing && e.keyCode !== 229) {
-    return e.key;
-  }
-  // an input method's key: the letter on the key pressed
-  if ((e.isComposing || e.keyCode === 229) && !e.altKey && !altGr(e)) {
+  const ime = e.isComposing || e.keyCode === 229;
+  if (!ime && /^[a-zA-Z(]$/.test(e.key)) return e.key;
+  // an input method's key: the letter on the key pressed; a "(", its full-width one too, by what is given, as its key differs from keyboard to keyboard
+  if (ime && !e.altKey && !altGr(e)) {
     const m = /^Key([A-Z])$/.exec(e.code ?? "");
-    return m ? m[1].toLowerCase() : null;
+    return m ? m[1].toLowerCase() : /^[(\uff08]$/.test(e.key) ? "(" : null;
   }
   return null;
 }
