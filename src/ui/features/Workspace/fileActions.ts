@@ -48,7 +48,6 @@ import { readerClient } from "../../../lib/calc/workers";
 import { writtenOf } from "./utils/written";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
 import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
-import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { tieRenumbered } from "./utils/tiedCaptions";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 import { notInSvg, picturesInSvg } from "./utils/pictureShown";
@@ -59,7 +58,6 @@ import { sayNotIn } from "./presenting/notInSaid";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
 import { framesWritten, looseApart, recordTitles, setRecordsOf, setsWhole, wordedAtoms } from "./utils/sdRecords";
-import { type PictureState } from "./drawingLayout";
 
 /** A drawing laid out and written as a picture, for those that take it from here. */
 export { drawingLayout, drawingSvg, exportPxPerWorld, type PictureState } from "./drawingLayout";
