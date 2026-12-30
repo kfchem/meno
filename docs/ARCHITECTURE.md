@@ -430,6 +430,44 @@ to, what was drawn comes back as it lay, but not its undo: the browser is given 
 molfile, or an RXN file of a reaction, to keep, and nothing of an element that was not
 changed.
 
+### Steps and results in any page
+
+A workspace's file with a workflow that has been run stands on an element's page as
+it was left: its sets, wires and cards, the tables, energy diagrams, lists, molecules
+and pictures its steps gave. Nothing is run there: a page in a browser has no jobs, so
+the part `calculations` is not there, and with it no Run, Stop or Adopt, nor *Show files*, which
+opens a folder.
+
+- **What a step says.** Whether what comes into a step is still what it ran on is told by
+  a key (`workflow/flow.ts` `inputKey`), and its options are in it, whose defaults its
+  plugin says. Where no plugin can be had (`workflow/doers.ts` `beyondReach`: the shell
+  has none, and the step's is not known) they are taken from its run, which keeps
+  them all however it ended, with the step's own over them; one of its own that the run
+  has not is one its plugin no longer takes. So a step done, failed or stopped says so
+  still, and one set otherwise, or given another input, says that it has changed. Two
+  runs have no key to be made again (`keyTells`): one in a file saved before runs kept
+  every option, and one of a step made from its plugin alone or from seeds, whose key
+  has the plugin's version in it. They go by what the run does keep, its options and
+  the structures drawn that came in, and say nothing has changed that these do not
+  tell. In a shell that has plugins nothing of this holds.
+- **Looked at**, a card is opened, its options and its runs read, and shut. What would
+  change them cannot be pressed (`StepCard` `looked`), as the store would do nothing.
+- **Who did it and with what** are said as the card said them in the app: each run
+  keeps the plugin's name and its options in words, and a picture rendered with a
+  look from a plugin that plugin's version, so that it is still what it ran on
+  (`workflow/doneBy`; docs/FILE-IO.md). The options themselves are not shown, since
+  nothing there says what they may be. In a file saved before these were kept, the card says what
+  the app says of a plugin it does not know, and such a picture is said to have changed.
+- **A log** is offered (*Show log*) only where the file kept it (`workflow/keptJobs`
+  `logHad`), and is read out of what the page holds of the file; saved again, the file
+  keeps the job files it had, and a job it had nothing of is left so. A step saved while it ran says
+  *Running*, with nothing turning: whether it runs still is not known there.
+- **A table is opened**, sorted and scrolled, a diagram's level pressed and conformers gone through and shown
+  together whether or not the page may be changed. What opens in the column is offered where the column is (the part `texts`).
+- Parts left out leave the document whole: it is drawn and saved with its steps and results.
+
+`npm run browser-element -- steps` opens such a file, looked at and edited.
+
 ### A structure looked at in any page
 
 Looking is the app's own page too, with `use="looked at"` (*The parts of the page*):
@@ -740,7 +778,8 @@ page, is no matter of parts: it is whose keys they are, asked of the host.
 
 What a part runs may have a door: one module of its own in `Workspace/parts/` that gives, as one object, the components the page mounts
 of it and the functions the store asks of it. Everything outside the part takes it from the registry (`parts/registry.ts`) and by no
-import: `part(name)`, the door or null and never a promise; `usePart(name)`, the same for what is drawn, drawn anew as the part comes;
+import: `part(name)`, the door or null and never a promise; `usePart(name)`, the same for what is drawn, drawn anew as the part comes,
+which ends no drag on the page: one is heard on the window or by the canvas, and neither is made anew;
 `need(name)`, which fetches it, once however many ask; `whenThere(name, act, lost)`, a gesture done at once where the part is there, else
 kept and done in its order as it comes. Those with a door:
 
@@ -762,6 +801,12 @@ kept and done in its order as it comes. Those with a door:
   draws, what reads what a drawing states, and what is asked before: which structures a Clean-up is of (`chem/piecesAsked`,
   `partSelected`, `mappedSteps`), what of a drawing a 3D structure is made of (`chem/blocks3d`), whether two drawings say the same
   (`chem/sameStereo`), and the engine itself where a label's group is placed by it (`lib/chem/abbreviationPlace`);
+- `exporting`, what is written of the page for other programs: the card *Export* opens, the pictures of a drawing (`exportMade`, `picture`,
+  `render3d`), a PDB file, and the pictures a copy has with it, Office's among them. In a browser it is asked for as something is selected on
+  a page being edited or a menu opens, so that a copy finds it there: a browser lets a page write its clipboard only for a few seconds after
+  the press. A copy made before it has come waits for it; where it cannot be had, the structure is copied without its picture, and that is
+  said. The page keeps a drawing's text as a MOL, SD, RXN or XYZ file (`fileActions` `drawnFileText`), what a copy holds for Meno, the
+  reading of a PNG pasted (`structureInPicture`), and the saving of a workspace, which needs none of it;
 - `column`, the texts and their column: the column at the page's side with all it shows (texts, PDFs, sets' tables, the slides' steps), what
   the canvas draws of it, the texts' sheets on the page, and the grammars both are read by. In a browser a document that holds a text, or a
   PDF read in the column, is shown once it is there; else it is asked for as a menu that offers a text, a table or the slides' steps opens,
@@ -778,6 +823,15 @@ kept and done in its order as it comes. Those with a door:
   The tracing is done in its workers, there as in the app, and no plugin is needed for Meno's own reading. What the page asks of a figure
   already read - where it goes, which atom lies at a place, which structure the pointer is over, how a compound's number is written - is the
   page's own (`utils/figurePlaces`, `structureAt`, `compoundWords`, `boxWords`);
+- `plugins`, the plugins online: the list of them fetched and read, the files of one got and checked, and the manifests of those in place
+  read (`lib/plugins/online`, `catalogue`, `manifest`, `inPlace`). It is no part by name, and no document needs it: it is asked for by what
+  offers a plugin where none here does what was asked. In a browser, where the shell runs no plugin, that is the line under Quick Add's
+  field for a text nothing reads (`RoleOffer`), which asks for it as it appears and says from the press on that the plugins are listed, and
+  the button that lists them for a file nothing reads (`ui/views/openFile` `sayNoneTold`). `lib/`, which imports nothing of the page's,
+  asks no door: who has an entry of the list has it of what read the list, and gets its files by that (`lib/plugins/listed` `getPlugin`).
+  The page keeps the list as it was read (`listed`), what is offered of it on this computer (`offers`), the plugins Meno knows of (`known`),
+  what is asked of a manifest once read (`declared`: its marks looked for in a file, the names it is known by) and how far a first set-up
+  has come (`setUpCard`). In the app the set-ups as Meno starts (`firstSetUp`, `usedBefore`) and Settings take the files as they are;
 - `renders`, the card a render is asked in, the scene written of what is rendered (`render/renderScene`, `lib/scene`) and the renders under
   way with their frames (`render/renders`). What it makes is a picture, which no document needs it for. The page keeps which plugin renders
   and how far a job is said to be (`render/renderer`), and what may be asked of one, a step's options among them (`render/renderOptions`,
@@ -836,7 +890,7 @@ How they are kept:
   holds all of this (`scripts/browser/pictureRead.ts`), and holds the styles' panel back to see it slide open whole once it comes
   (`stylesOpened.ts`), and the texts' part, for a new text and for a file that holds one (`textsFetched.ts`), and the workflow's,
   for a wire pulled out of a selection, twice, and for a file that holds a set (`workflowFetched.ts`), and the slides', for one put down from Quick Add and for a file that holds
-  some (`slidesFetched.ts`).
+  some (`slidesFetched.ts`), and the plugins', for a text nothing reads offered to be looked up as a name (`pluginsFetched.ts`).
 - **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.
@@ -2278,7 +2332,7 @@ Reader plugins (docs/FILE-IO.md, docs/PLUGINS.md) are sidecars too, one
 profile each, named `plugin-<id>` as every plugin's is. Each is a folder
 of its own, `meno-plugins/plugins/<id>/`, and stands alone: it knows of no
 other plugin, and Meno names none of them. Its manifest (`lib/plugins/manifest.ts`;
-the folders found by `lib/plugins/known.ts`, the plugins Meno knows of) is data saying what it is, what makes its environment (its lock and
+the folders read by `lib/plugins/inPlace.ts` into `known.ts`, the plugins Meno knows of) is data saying what it is, what makes its environment (its lock and
 `worker.py` in its folder), every kind of file it knows - each it reads
 told by marks, text, never a pattern - and the kinds it reads by id, its
 own or Meno's; it is checked as data however it came (docs/PLUGINS.md,
@@ -2955,6 +3009,7 @@ closing quits Meno once they have been asked to stop.
 | `font_file` | `lib/platform/app/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/platform/app/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). HTML, beside the text of a table: `public.html` on a Mac, "HTML Format" on Windows, its header of byte offsets written and read by `to_html_format` and `from_html_format`; a header that says what cannot be, more than 4,000,000 bytes, and a writing not known are as no HTML. |
 | `clipboard_file_names`, `clipboard_file` | `lib/platform/app/clipboard.ts` | The files copied in the Finder or Explorer: their names, in order, and one's bytes by its place - the page names no path. |
+| `open_workspaces_from` | `lib/platform/app/drops.ts` | The workspace files the clipboard holds, or that were just dropped (`board`), opened by their paths as one opened from the system is - saved back to where they lie - and how many there were (`clipboard.rs`, `opened.rs`; none of a drop on Windows, whose files are read from their bytes). |
 | `drag_read` | `lib/platform/app/drops.ts` | The first of the kinds asked for in what was just dropped - a picture or an object dragged out of Word or PowerPoint - read as the clipboard is: on a Mac the drag pasteboard, on Windows what Meno's window over the page read (`drop.rs`). |
 | `drop_catch`, `drop_release`, `drop_takes` | `lib/platform/app/drops.ts` | Windows: a drag from another program, not of files, over a part of the page that takes such drags, taken from the webview by a window of Meno's laid over it (`native-drag` tells the page where it is); that window taken away once the page can read the drag; whether the page takes it where it now is. `drop_catch` says whether this platform does so - a Mac's page reads drags as they are. |
 | `ole_started_for_office`, `ole_in_use` | `lib/platform/app/office.ts` | Windows: whether Windows started this Meno for Office, and whether Office still holds any of its structures (`ole.rs`); elsewhere, no. |

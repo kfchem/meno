@@ -10,7 +10,8 @@
 import { shownOptions, type Option, type OptionValues } from "../../../../lib/options";
 import { ALL_PLUGINS, stoppedOf, type Offered, type Plugin } from "../../../../lib/calc/catalog";
 import { compareVersions, type InterfaceDecl } from "../../../../lib/plugins/depends";
-import { PLAIN_STUDIO, type PresetLook, type PresetMotion, type PresetStudio } from "../../../../lib/plugins/manifest";
+import { PLAIN_STUDIO } from "../../../../lib/plugins/declared";
+import type { PresetLook, PresetMotion, PresetStudio } from "../../../../lib/plugins/manifest";
 
 /** What a plugin's presets' options are remembered under (lib/settings/appSettings `options`), by its id. */
 export const presetOptionsKey = (id: string) => `preset:${id}`;

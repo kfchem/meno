@@ -80,7 +80,6 @@ import { chainFrom } from "./components/chainFrom";
 import { cleaningThere, cleanUp, drawnFlatOn, molblockArriving, namedArriving, opensDrawn, smilesArriving } from "./chem/cleaningAsked";
 import { smilesSaid, withoutStereoOpen, type Arrived } from "./chem/openSaid";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
-import ExportCard from "./ExportCard";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import { apartFromArrowSaid, leftOutOfFileSaid, saidOnCard } from "./utils/leftOutOfFile";
 import { sdRecordsSaid } from "./utils/sdRecords";
@@ -108,17 +107,18 @@ import ConfirmDiscard from "../../layouts/ConfirmDiscard";
 import OverCanvas from "../../layouts/OverCanvas";
 import NameDialog from "../../layouts/NameDialog";
 import { ErrorBoundary, StoppedCard } from "../../layouts/ErrorBoundary";
+import { logHad } from "./workflow/keptJobs";
 import { flowOf, partsBounds, procedureParts, type FlowParts } from "./workflow/parts";
 import { procedureNeeds, proceduresSaved, saveProcedure, suggestedName } from "./workflow/procedures";
 import { pluginWriters, WRITERS, type Writer } from "../../../lib/io/writers";
 import { anyPluginById, WRITER_PLUGINS } from "../../../lib/calc/catalog";
 import { addPlugin, useReaders } from "../../../lib/calc/workers";
 import { addOnline } from "../../../lib/calc/addOnline";
-import { useOnline } from "../../../lib/plugins/online";
+import { useOnline } from "../../../lib/plugins/listed";
 import { knownOfMolecules } from "./utils/written";
 import { carriedOf, cutShort } from "./utils/workspace";
 import type { Conformers } from "../../../lib/roles/client";
-import { runAllNote, runNote } from "./workflow/earlierRuns";
+import { runAllNote, runNote, stopAllNote } from "./workflow/earlierRuns";
 import { canStop } from "./workflow/leaves";
 import { ranBy, shownAfterRun, untouchedSince, type PageNow } from "./workflow/runShown";
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
@@ -201,12 +201,12 @@ import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedAtMenu, askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
-import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, pictureDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
+import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
 import { doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
 import { frameOfSelection, putAroundSelection, selectionMadeSet } from "./parts/askedAbout";
 import type { Doors } from "./parts/registry";
-import { part } from "./parts/registry";
+import { ahead, part } from "./parts/registry";
 import { useAhead, usePart } from "./parts/usePart";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
@@ -835,7 +835,7 @@ function WorkspaceContent({
   useEffect(() => {
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
-  const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [store, protonating]);
+  const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && protonating ? { id: protonating.id, atoms, on: store } : null), [store, protonating]);
   // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
   const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
   // (while they are being worked out and none is on the page yet: how it is ended - by an undo, which takes nothing else, or by the card let go)
@@ -844,7 +844,7 @@ function WorkspaceContent({
     landingChains.current?.();
     setAskingChains(null);
   }, []);
-  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [store, askingChains]);
+  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.on(store).getState().mark(atoms && askingChains ? { id: askingChains.id, atoms, on: store } : null), [store, askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
     async (id: number) => {
@@ -1610,6 +1610,15 @@ function WorkspaceContent({
   const quickAdd = useEditor((s) => s.quickAdd);
   // (what is typed there is laid out)
   useAhead("cleaning", !!quickAdd && edited);
+  // (Copy and Export are likely next: a copy goes on the clipboard within a moment of its press, or a browser refuses it)
+  // (heard of the store itself: the page is not drawn anew for it, under a drag that has just selected what it moves)
+  useAhead("exporting", !!menu && edited);
+  useEffect(() => {
+    if (!edited || part("exporting")) return;
+    const look = (st: EditorState) => void (anySelected(st) && ahead("exporting"));
+    look(store.getState());
+    return store.subscribe(look);
+  }, [edited, store]);
   // the pen's card, while writing with a mouse or a trackpad (docs/PRESENTING.md, *Handwriting*)
   const inkMode = useEditor((s) => s.inkMode);
   const endInk = useCallback(() => store.getState().setInkMode(null), [store]);
@@ -2388,6 +2397,8 @@ function WorkspaceContent({
   };
   // Export: the kind and its options asked in a card over the canvas, then the file's name
   const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside; overWords?: boolean; cut?: string[] } | null>(null);
+  // (there as the card is, which opens with it)
+  const exportingHere = exporting && part("exporting");
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
   const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, listed, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
@@ -2414,7 +2425,9 @@ function WorkspaceContent({
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at, ...(taken.part.column && presenting ? { cut: presenting.cutSaid(state, taken.part.column, styleOf(state.docStyle)) } : {}) });
+    const card: typeof exporting = { writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, ...at, ...(taken.part.column && presenting ? { cut: presenting.cutSaid(state, taken.part.column, styleOf(state.docStyle)) } : {}) };
+    // (of what was selected as it was asked, where the card itself is still to come)
+    doWith("exporting", store, () => setExporting(card));
   };
   // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
   const exportAsk = useEditor((s) => s.exportAsk);
@@ -2487,7 +2500,7 @@ function WorkspaceContent({
     ...(steps.length
       ? [
           { name: "Run all", part: "calculations" as const, keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(wholeFlow(store.getState())) },
-          ...(steps.some((x) => canStop(store.getState(), x.id)) ? [{ name: "Stop all", part: "calculations" as const, keys: "", run: () => store.getState().stopAll() }] : []),
+          ...(steps.some((x) => canStop(store.getState(), x.id)) ? [{ name: "Stop all", part: "calculations" as const, keys: "", run: () => store.getState().stopAll(), note: stopAllNote(steps, store.getState().jobsSeen) }] : []),
         ]
       : []),
   ];
@@ -2808,8 +2821,8 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {exporting && (
-          <ExportCard
+        {exporting && exportingHere && (
+          <exportingHere.ExportCard
             key="export"
             writers={exporting.writers}
             from={exporting.from}
@@ -2843,16 +2856,16 @@ function WorkspaceContent({
               // (an RXN file: the structures apart from the arrow; a column of the page as a picture: what its edge cuts)
               ...(id === "rxn" ? apartFromArrowSaid(exporting.part.part, () => seenDrawing(exportedDrawn(store.getState(), exporting.part.part))) : []),
               ...(id === "svg" || id === "png" || id === "pdf" ? (exporting.cut ?? []) : []),
-              ...(id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : []),
+              ...(id === "pdb" ? exportingHere.pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : []),
             ]}
             measure={(id) => {
               const state = store.getState();
               const style = styleOf(state.docStyle);
               // (a column: its own size, and the typefaces its words are set in)
-              if (exporting.part.part.column && presenting) return presenting.columnMeasured(exporting.part.part.column, pictureDrawn(exporting.part.part, state, style));
+              if (exporting.part.part.column && presenting) return presenting.columnMeasured(exporting.part.part.column, exportingHere.pictureDrawn(exporting.part.part, state, style));
               // (a PDF as far as the pages of PDFs among it reach, which no other picture holds)
-              const itsPdf = (door: Doors["presenting"] | null) => (door ? door.partDrawn : pictureDrawn)(exporting.part.part, state, style, learnPrinting);
-              return id !== "pdf" ? pictureDrawn(exporting.part.part, state, style) : presenting ? itsPdf(presenting) : doorFor("presenting", store).then(itsPdf);
+              const itsPdf = (door: Doors["presenting"] | null) => (door ? door.partDrawn : exportingHere.pictureDrawn)(exporting.part.part, state, style, learnPrinting);
+              return id !== "pdf" ? exportingHere.pictureDrawn(exporting.part.part, state, style) : presenting ? itsPdf(presenting) : doorFor("presenting", store).then(itsPdf);
             }}
             ownWidth={exporting.part.part.column && presenting?.columnSaid(exporting.part.part.column)}
             onCancel={() => setExporting(null)}
@@ -3135,7 +3148,8 @@ function WorkspaceContent({
             return {
               // (its jobs under way or being asked for, Meno's own working in turns, a Repeat going round: Stop)
               ...(canStop(st, s.id) ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(wholeFlow(st), s.id) }),
-              ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
+              ...(jobs && logHad(s) ? { onShowLog: () => void st.showStepLog(s.id) } : {}),
+              ...(jobs ? { onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)
                       .then((said) => said && sayOfWorkspace({ id: `show-files:${s.id}`, title: "Some files were not written out", text: said }, tabId, store))

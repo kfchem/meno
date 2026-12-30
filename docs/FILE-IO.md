@@ -1327,6 +1327,11 @@ How these behave:
     "Large.meno was not saved.", "Large.meno is not saved yet: its save asks
     something first." - for all that its tab holds would go by now. It comes in
     anew and takes no press for a moment, as one that comes after an answer.
+  - A save begun while the question stands - its name was still being asked
+    for as the window was asked to close - may leave nothing to ask about:
+    the question goes then, and Meno closes once that is written, as asked.
+    Where another tab still has changes, the question stays, about that. A
+    tab asked about does the same.
   - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once, or as the window
     could not be closed: `goes_now`, `quitask.rs`), its back end sees to what is still being written, for a page that has stopped
     or a computer shutting down asks nothing: each write is given a moment to
@@ -2356,6 +2361,27 @@ opens: it is converted to the form this build saves as it is read, once.
   (`workflow/drawnTaken`), so that the step is done still once *Clean up*
   has drawn the same compounds another way. One that had changed, or failed,
   is given none.
+
+  A run of a step a plugin did also keeps who did it and with what, in the
+  words its card said (`steps[].ran.doer` and `steps[].runs[].doer`,
+  `workflow/doneBy`; docs/WORKFLOWS.md, *A plugin not here*): the plugin's
+  name (`name`), the options in a line (`how`), and, of a Render step's look
+  and studio, the plugins added that they are of, each with its version
+  (`looks`). They are for a card where that plugin is not, and are never
+  asked where it is. A field a file may hold or not: a file saved before has
+  none, opens and says what it did, and is not changed by being opened.
+  Left out of the line is an option whose value has the form of a path, of a
+  host's name or address, of a person at one, or of a long key
+  (`workflow/doneBy` `saysPlace`). That keeps it off the card, not out of the
+  file: the run beside it holds its options as they were typed
+  (`steps[].ran.options`), as the step does. It goes by form alone, so a
+  folder in a folder and no more (`one/two`), which is written as a method and
+  its basis set are, is said.
+
+  A run a plugin did, however it ended, keeps every option it ran with
+  (`options`), those the step held no value of its own for among them. In a
+  file saved before, one that failed, was stopped or ran at once may hold the
+  step's own alone.
 
   A map between two structures (`structureMaps`) also keeps the catalytic
   cycle it was made on, by the `id` the cycle has in the file (`cycle`,

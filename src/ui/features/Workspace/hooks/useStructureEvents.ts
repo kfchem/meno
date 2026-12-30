@@ -31,8 +31,6 @@ import { drawingOfFile } from "../utils/drawingFiles";
 import { openGiven, openSaved, openStructure, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
-import { useHost } from "../../../../lib/page/host";
-import { typesInto } from "../../../../lib/page/typesInto";
 
 
 /** What failed to come in, as the canvas says it: and, where no plugin added reads it, the plugins a catalogue suggests, and how to read it again once one is added. */
@@ -50,7 +48,6 @@ export function useStructureEvents(
   /** Whether a workspace's file put on it takes the place of all there is, as on a page with no tabs; else it is opened as Open opens it. */
   inPlace = false,
 ) {
-  const host = useHost();
   const store = useEditorStore();
 
   // Refs
@@ -164,18 +161,6 @@ export function useStructureEvents(
         reportImportError("initial payload", e, () => void openPayload(kind && (anyKindById(kind.id) ?? kind)));
       }
   };
-
-  // Effect: Keydown Listener
-  useEffect(() => {
-    const onKeyDown = (ev: KeyboardEvent) => {
-      const st = store.getState();
-      if (st.labelEdit.active) return;
-      if (typesInto(ev.target)) return;
-      // Future key handling logic here
-    };
-    host.addEventListener("keydown", onKeyDown);
-    return () => host.removeEventListener("keydown", onKeyDown);
-  }, [store, host]);
 
   // Event Handlers
 
@@ -520,7 +505,7 @@ export function useStructureEvents(
     if (again) sayNoneTold(texts.map((t) => t.file.name), again, async (name) => {
       const file = texts.find((t) => t.file.name === name)?.file;
       return kindOfFile(name, headOf(name), file && (await startOfFile(file, MARK_REACH)).bytes);
-    }, headOf);
+    }, headOf, store);
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */

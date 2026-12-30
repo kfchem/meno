@@ -454,7 +454,7 @@ export function framesHash(fs: readonly (Side | undefined)[]): number {
  * near it, moved.
  */
 export const wireKey = (p: Pt, q: Pt, ends: WireEnds | undefined, around: number): string =>
-  `${p.x},${p.y},${q.x},${q.y},${framesHash([ends?.from, ends?.to, ...(ends?.words ?? []), ...(ends?.names ?? []), ...(ends?.above ?? [])])},${ends?.lead ?? 0},${around}`;
+  `${p.x},${p.y},${q.x},${q.y},${framesHash([ends?.from, ends?.to, ends?.within, ...(ends?.words ?? []), ...(ends?.names ?? []), ...(ends?.above ?? [])])},${ends?.lead ?? 0},${ends?.lane ? `${ends.lane.k}/${ends.lane.of}/${ends.lane.x0}` : ""},${around}`;
 
 /** A wire going round's path through its corners (`WireRouted` `corners`, moved into lanes or not): each turn rounded a bond wide (`WIRE_ROOM`), as `wireRoute` draws it. */
 export const roundedWay = (corners: readonly Pt[]): Pt[] => rounded(corners, WIRE_ROOM, DENSE);

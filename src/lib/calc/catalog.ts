@@ -11,7 +11,8 @@
  * molecule was read by - keeps the id; its name is looked up only to show
  * it.
  */
-import { lockOf, WORKER, type DownloadDecl, type InstalledDecl, type LookDecl, type Manifest, type MotionDecl, type PackageBytes, type PresetsDecl, type StepDecl, type System, type UsesDecl, type WriteDecl } from "../plugins/manifest";
+import { lockOf, WORKER } from "../plugins/declared";
+import type { DownloadDecl, InstalledDecl, LookDecl, Manifest, MotionDecl, PackageBytes, PresetsDecl, StepDecl, System, UsesDecl, WriteDecl } from "../plugins/manifest";
 import type { Option } from "../options";
 import { listedName, MANIFESTS, onPluginsChanged, PLUGINS_ROOT } from "../plugins/known";
 import { dependencyOrder, dependentsOf, dependsRefused, filesRefused, filesTaken, missingWhy, stoppedWhy, type DependDecl, type InterfaceDecl } from "../plugins/depends";

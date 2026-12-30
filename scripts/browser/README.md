@@ -78,6 +78,9 @@ end and back is no step; and, the browser saying it is a Mac's, a press with Ctr
 right one. What came of each is read from the file saved.
 Then (`comesWhole.ts`; alone: `-- whole`) the clock of a page is stopped as it is
 reached into: it comes all the same, as it waits for no easing.
+Then (`draggedMeanwhile.ts`; alone: `-- dragged`) a step's result is dragged by its tab
+while four parts of the page, held back till then, come one after the other: it goes on
+with the pointer to where it is let go.
 Then the files are served from another site, and a page's policy forbids
 workers: the SMILES is laid out all the same, to the byte.
 Last (`pageFiles.ts`), each worker of the app's page is started from its built file and

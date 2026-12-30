@@ -1,5 +1,6 @@
 import type { EditorState } from "../store/types";
-import { exportedDrawn, seenDrawingSvg, setRecordsAsked, structureFileText } from "../fileActions";
+import { exportedDrawn, setRecordsAsked } from "../fileActions";
+import { seenDrawingSvg, structureFileText } from "../exportMade";
 import { style3dOf } from "../style3dOf";
 import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
 import { styleOf } from "../../../../lib/chem/style";

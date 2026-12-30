@@ -103,7 +103,7 @@ each is merged, this file describes what is built.
     as large as what is drawn in it - labels and molecules as they reach;
     no list of entries in a set - a molecule's frames chip says each
     conformer's energy and population; chips on the page grow and shrink
-    with it, as cards and sets do, their words fading out below 75 %
+    with it, as cards and sets do, their words too, at every zoom
     (*How it looks*). The ports stay where they were: a step's level with
     its first lines, a set's half-way down its edge.
 
@@ -228,9 +228,8 @@ As Meno's own things look (decided: 15), not as the figures here do:
   value - grow and shrink with the
   page, as its cards and sets do (decided: 19), from where they hang, so
   that a chip under a molecule in a set stays within the room the set
-  keeps for it. Below 75 %, where their smallest words would be under
-  about 8 px, they fade out, as a set's name and count do and a card's
-  words; what opens for a moment - a card on pointing, a menu, Quick Add -
+  keeps for it. Their words, a set's name and count and a card's words are
+  scaled with them and never fade out by the zoom; what opens for a moment - a card on pointing, a menu, Quick Add -
   stays the screen's size. The R and S beside atoms are the drawing's, not
   chips. A frames chip opened by a click (2026-10-24) goes down, eased,
   to half a bond below the foot of the set its molecule is in - over none
@@ -332,8 +331,8 @@ pointer does; put back by an undo, they glide back.
   dragged larger is kept** (the maintainer, 2026-11-27; until then, from
   2026-11-11, the frame was its members' room and never sized by hand).
   The room is each member's box as it is drawn - a structure's labels,
-  its record's number below it (Enumerate's #n) and a molecule's frames
-  chip below it included, a molecule in 3D of a step's result set turned
+  its record's number below it (Enumerate's #n), a molecule's frames chip
+  below it and a stack's included, a molecule in 3D of a step's result set turned
   as the set was laid out for it (*Results*) - and half a bond about
   them, with room for the name above and never narrower than a name needs
   (`workflow/fitFrames`). A frame's sides and corners are dragged to size
@@ -1137,7 +1136,9 @@ again, or by Enter - as a molecule's frames chip opens to its slider
 The charge and the unpaired electrons are not on the card: each entry's
 are read as Export reads them (`pluginEntry`), and given with it. *Show
 log* and *Show files* are on the step's menu (right-click), once it has
-run.
+run as jobs. A step worked out without one - by Meno, or in a plugin's
+worker, as a conformer search from a drawing is - has no log and no
+folder, and its menu has neither.
 
 A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, as does a click that selects it, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open, the caret in the field it asks with (workflow/cardOpen). *Close* closes it at one press whatever is typed in it, and that is kept: the field has the keys until the card goes, and gives them up then. Zoomed out, its options stay open and keep their words, scaled with the page. The
 step's options are its own: it starts with the defaults Settings,
@@ -1754,7 +1755,7 @@ Conformers go through a workflow as any set does (decided):
 | | *Show log*, *Show files*, *Options…*, *Delete step* |
 | | *Don't keep raw outputs* - a step a plugin does: its jobs' files kept in the workspace's file are what they were given, what Meno read back and their logs (docs/FILE-IO.md, *A step's jobs*) |
 | The menu on empty space | *Run all* - every step on the page that is not done - not run, changed, failed or stopped - and every step after one, in order; no other |
-| | *Stop all* - while any runs |
+| | *Stop all* - while any runs: each stopped as by its own *Stop*; where jobs of theirs are done, how many, and that they are not brought in but taken up by the next run, is said beside it before it is pressed (`stopAllNote`) |
 
 No key starts a run (decided: menus, at first). Steps run in the order
 their wires give; steps that do not depend on one another may run at
@@ -2003,7 +2004,8 @@ beside its edge - being drawn over all of it.
   again, "none" is still none. (Until 2026-10-24 a conformer set dropped
   them: a Frequencies step on one gave nothing downstream.) The modes'
   displacements stay with a molecule of one geometry's calculation, not
-  each frame's;
+  each frame's: a set of one conformer keeps its calculation whole, so
+  that its menu lists its vibrations as an output's opened does;
 - **As conformers**: the same entries, as a conformer set, all of a
   compound's in one atom order.
 
@@ -3696,7 +3698,12 @@ Decided while building it, for the maintainer to confirm:
   procedure put down*): as Quick Add does, inside its frame, never
   selected; what a step leaves to the person goes down at its default,
   for them to set; one that needs a plugin not added is refused.
-- **A plugin not here is named as Settings, Plugins names it**, never by
+- **A plugin not here**: a step it did says who did it and how it was set as
+  its card said then, kept with each run (`StepRan` `doer`, workflow/doneBy
+  and doerKept; FILE-IO.md) - the line of a run set as the step is now, and
+  each of *Runs* by its own. A step it has not run is named by another it
+  did. A plugin that is here is asked itself, whatever a run keeps.
+- **One no run names is named as Settings, Plugins names it**, never by
   its id: on a step's card, in a procedure's line and what it needs
   ("Screen - needs Tool: add it in Settings, Plugins"), in what a step
   says when run without it ("Tool is not added: add it in Settings,
@@ -3742,8 +3749,8 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
   options its own way (*Choose one*: *Lowest in energy*, *Number 3*).
 - **Chips on the page** (*How it looks*): drawn at the page's scale -
   `--page`, set on the layer the page's HTML is drawn in as the zoom
-  changes - from where each hangs, and faded out below 75 %, with
-  the sets' names and the cards' words (`utils/pageScale`). Each is laid
+  changes - from where each hangs, seen at every zoom, as the sets'
+  names and the cards' words are (`utils/pageScale`). Each is laid
   out at that scale (CSS `zoom`, `pageSized`), its words set at the size
   they are seen at - not drawn at one size and scaled by a transform
   (2026-10-25; so the
@@ -4140,9 +4147,11 @@ input's name is in.
   short as a *Repeat*'s *Out*, or out of an exit with a name under it - it
   goes as it would without the set's line.
 - Dragged nearer than that, and for any other wire that crosses there, the
-  wire passes under the name: a piece of the page as long and as high as its
-  letters lies between them (`nameBacks`), and the wire is whole again past
-  it.
+  wire passes behind the name: it is not drawn in a piece of the page as
+  long and as high as its letters (`nameBacks`, `wireRibbon`), and is whole
+  again past it. Nothing is painted there: a drawing under a name is seen
+  whole, its bonds uncut. In a talk, where the names are gone, no wire is
+  left out.
 - **None is cut.** The first is on the lines it needs, each short of where
   its set's frame, or the next step's card, would stand (`GAP` out from the
   card; `nameLines`): broken at its spaces and after a hyphen, and a word
@@ -4658,7 +4667,25 @@ page could not be read after one run.
     that stands there: no wire is drawn in a piece of the page as long as
     its letters, under each input's name (`inputBacks`, `wireRibbon`). That
     is so of the wires alone: nothing is painted there, and a drawing, a set
-    or words under a name are seen whole.
+    or words under a name are seen whole. A wire that only grazes the 2 px
+    kept clear about the letters is drawn whole.
+  - **Inside a Repeat** a wire from *This pass*, or from one of its steps to
+    another, keeps inside the frame (place `withinRepeat`): where it would
+    turn outside it, it turns between the frame's edge and the names beside
+    its input, half a bond in at most, and less where a card or a set lies
+    there. Where every such way would go through one, it runs as it would
+    without the frame. *Done* is on the card's left side, which is the frame's edge:
+    a wire into it comes in from the left, as into any input.
+  - **The lines to a step's own sets** beside it, one under another, each
+    turn up or down in a lane of their own (place `exitLane`): of those going
+    down, the lower exit's further left, so that none runs on another,
+    crosses it, or passes through the port it ends at. They share one room,
+    from the card to the nearest of the sets, wherever the others stand: the
+    lanes are as far from each other as from its sides, half a bond at most.
+    A set level with its exit has its lane too, though its line does not turn:
+    the others stay where they are as it is dragged past that level, or move
+    once to the next lane, never aside and back. Beside the card of the step's questions, which stands half a bond short
+    of the sets (askedCard `ASKED_W`), they share that room.
   - **A lane of its own** (wireLanes `wireLanes`). Wires out of one port are
     one signal: where they run on one another - the way out of the port
     they share - they are one run, a bus, moved together and never put in

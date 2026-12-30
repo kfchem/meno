@@ -27,10 +27,10 @@ import { pdfPageLabels, pickedStructure, structuresKept } from "./pdfStructures"
 import { statedInCaption, statedOn, withGroupsStated, type StatedAt } from "./statedGroups";
 import { wordsInBox } from "./boxWords";
 
-/** Where a set of PDF `p`'s compounds is made, its top left: to the PDF's right and level with its top, where that is clear of `taken` and of the conversations' frames `rooms` - else the clear room nearest. */
-export function compoundSetPlace(taken: readonly PageBox[], p: PdfItem, rooms: readonly PageBox[] = []): { x: number; y: number } {
+/** Where a set of PDF `p`'s compounds is made, its top left: to the PDF's right and level with its top, where that is clear of `taken` and of the conversations' frames `rooms` - else the clear room nearest. `w`: how wide a room it is to have. */
+export function compoundSetPlace(taken: readonly PageBox[], p: PdfItem, rooms: readonly PageBox[] = [], w: number = COMPOUND_SET_SIZE.w): { x: number; y: number } {
   const room = pdfRoom(p);
-  const { w, h } = COMPOUND_SET_SIZE;
+  const { h } = COMPOUND_SET_SIZE;
   return freeOutside(taken, rooms, { x0: 0, x1: w, y0: -h, y1: 0 }, { x: room.x1 + GAP, y: room.y1 }, NOMINAL_BOND_LENGTH);
 }
 

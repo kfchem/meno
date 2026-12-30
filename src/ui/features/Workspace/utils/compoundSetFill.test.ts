@@ -263,6 +263,88 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
   });
 });
 
+describe("where the set stands as it grows", () => {
+  /** Nine compounds, three to a page, read once `on` is called. */
+  const held = () => {
+    let on = () => {};
+    const letOn = new Promise<void>((go) => (on = go));
+    readPage = (p) => letOn.then(() => [{ figure: FIGURE, labels: [0, 1, 2].map((k) => drawn(p, String(3 * p + k + 1), `0:${k}`)) }]);
+    return () => on();
+  };
+  const boxed = (atoms: readonly { x: number; y: number }[]) => ({ x0: Math.min(...atoms.map((a) => a.x)), x1: Math.max(...atoms.map((a) => a.x)), y0: Math.min(...atoms.map((a) => a.y)), y1: Math.max(...atoms.map((a) => a.y)) });
+  /** A workspace whose set was asked for with nothing by it: where it is put. */
+  const alone = () => {
+    held();
+    const { store, pdf } = workspace();
+    const id = compoundsAsSet(store, pdf)!;
+    const { x0, x1, y0, y1 } = store.getState().sets.find((b) => b.id === id)!;
+    forgetCompoundFills();
+    forgetIndex(SHA);
+    structures.clear();
+    return { x0, x1, y0, y1 };
+  };
+  /** The set asked for with a structure of the chemist's at (x, y), `then` done, filled: it, where it was put, and that structure's atoms. */
+  const filledBy = async (x: number, y: number, then: (w: ReturnType<typeof workspace>, id: number) => void = () => {}) => {
+    const on = held();
+    const w = workspace();
+    w.store.getState().pasteModel({ ...ethanol(), atoms: ethanol().atoms.map((a) => ({ ...a, x: a.x + x, y: a.y + y })) });
+    const theirs = w.store.getState().model.atoms;
+    const id = compoundsAsSet(w.store, w.pdf)!;
+    const set = () => w.store.getState().sets.find((b) => b.id === id)!;
+    const put = set();
+    then(w, id);
+    on();
+    await vi.waitFor(() => expect(w.fill(id).reading).toBe(false));
+    expect(w.rows(id)).toBe(9);
+    const now = w.store.getState().model.atoms;
+    const same = theirs.map((a) => now.find((b) => b.id === a.id)!);
+    expect(same.map((a) => [a.x, a.y])).toEqual(theirs.map((a) => [a.x, a.y]));
+    return { ...w, id, set, put, theirs: boxed(same) };
+  };
+  const over = (a: { x0: number; x1: number; y0: number; y1: number }, b: { x0: number; x1: number; y0: number; y1: number }) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+  it("is put where rows as wide as a set's have room: a structure a little to the right of the PDF is not grown over, nor is the set moved for it", async () => {
+    const free = alone();
+    const { set, put, theirs } = await filledBy(free.x1 + 4, free.y1 - 1);
+    expect(over(set(), theirs)).toBe(false);
+    expect(set().x0).toBeCloseTo(put.x0, 6);
+    expect(set().y1).toBeCloseTo(put.y1, 6);
+  });
+
+  it("goes, with all it holds, to where the whole of it has room once it would grow over a structure under it - the structure stays, and the view goes along", async () => {
+    const free = alone();
+    const { store, id, set, put, theirs } = await filledBy(free.x0 + 3, free.y0 - 4);
+    // (put above it, where it was clear; grown, it is not there any more)
+    expect([put.x0, put.y1]).toEqual([free.x0, free.y1]);
+    expect(over(set(), theirs)).toBe(false);
+    // (what it holds is in it)
+    const doc = documentOf(store)!.getState();
+    const own = new Set(set().members!.flatMap((m) => ("structure" in m ? m.structure : [])));
+    expect(own.size).toBe(27);
+    const all = boxed(doc.model.atoms.filter((a) => own.has(a.id)));
+    expect(all.x0 >= set().x0 && all.x1 <= set().x1 && all.y0 >= set().y0 && all.y1 <= set().y1).toBe(true);
+    const shown = store.getState().showRequest!.box;
+    expect([shown.x0, shown.x1, shown.y1]).toEqual([set().x0, set().x1, set().y1]);
+    // (one step still: undone, the set is gone and the structure alone is left)
+    documentOf(store)!.undo();
+    expect(store.getState().sets.find((b) => b.id === id)).toBeUndefined();
+    expect(store.getState().model.atoms).toHaveLength(3);
+  });
+
+  it("stays where a chemist has moved it to, or once they have named it", async () => {
+    const free = alone();
+    const moved = await filledBy(free.x0 + 3, free.y0 - 4, ({ store }, id) => store.getState().moveSet(id, 0.5, 0));
+    expect(moved.set().x0).toBeCloseTo(moved.put.x0 + 0.5, 6);
+    expect(moved.set().y1).toBeCloseTo(moved.put.y1, 6);
+    forgetCompoundFills();
+    forgetIndex(SHA);
+    structures.clear();
+    const named = await filledBy(free.x0 + 3, free.y0 - 4, ({ store }, id) => store.getState().renameSet(id, "Mine"));
+    expect(named.set().x0).toBeCloseTo(named.put.x0, 6);
+    expect(named.set().y1).toBeCloseTo(named.put.y1, 6);
+  });
+});
+
 describe("what a set's head says of its PDF being read", () => {
   const fill = (read: number, of: number, reading: boolean) => ({ sha256: SHA, pdf: 1, read, of, reading, unread: [], pictures: [] });
   it("says the page being read while its pages are being read, and nothing once none is - one that could not be read included", () => {

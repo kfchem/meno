@@ -37,8 +37,8 @@ const CHAIN: Record<string, string> = {
   ),
 };
 const text = (id: string) => CHAIN[id] ?? manifests[`/src/test/plugins/${id}/manifest.json`];
-vi.mock("../plugins/online", async (importOriginal) => {
-  const online = await importOriginal<typeof import("../plugins/online")>();
+vi.mock("../plugins/listed", async (importOriginal) => {
+  const online = await importOriginal<typeof import("../plugins/listed")>();
   return {
     ...online,
     onlineEntry: (id: string) => offered.find((e) => e.id === id),
@@ -53,7 +53,8 @@ vi.mock("../plugins/online", async (importOriginal) => {
   };
 });
 
-const { setInstalled, setListedNames } = await import("../plugins/known");
+const { setListedNames } = await import("../plugins/known");
+const { setInstalled } = await import("../plugins/inPlace");
 // (the plugins in place now, by id: as each is got, it is put in place beside them)
 let here: string[] = [];
 const ids = () => here;

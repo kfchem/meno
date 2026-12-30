@@ -47,6 +47,7 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a structure looked at": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a drawing edited": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a drawing cleaned up": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE, "editing/cleaning", "editing/layOut"],
+  "a drawing copied or exported": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE, "editing/exporting"],
   "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/menoAlone"],
   "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/pictureReading", "editing/pictureWorker", "editing/structuresWorker"],
 };

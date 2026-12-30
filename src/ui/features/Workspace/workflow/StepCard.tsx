@@ -108,7 +108,7 @@ export function Port({
  * their place among those waiting; where they run, since when, how many of
  * how many have ended, and what the log says last.
  */
-export type RunView = { place?: number; since?: number; ended: number; total: number; /** How many of its jobs wait their turn still. */ waiting?: number; /** Of a Repeat, the pass it is in. */ pass?: PassUnderWay; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
+export type RunView = { /** Saved while it ran, and not to be looked at here: that it was running is all there is to say (runViews). */ left?: true; place?: number; since?: number; ended: number; total: number; /** How many of its jobs wait their turn still. */ waiting?: number; /** Of a Repeat, the pass it is in. */ pass?: PassUnderWay; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
 
 /**
  * How far a run's jobs are, as a share - where a running one says how far
@@ -156,6 +156,10 @@ function RunFor({ since }: { since: number }) {
 }
 
 export type StepCardProps = {
+  /** On a page given to be looked at: its options and runs are read, and nothing that would change them can be pressed. */
+  looked?: boolean;
+  /** Whether nothing can run where it is shown: what running again would drop is not said. */
+  runsNothing?: boolean;
   step: WorkflowStep;
   info: KindInfo;
   /** Who does it - a plugin, or Meno - by name: its title. */
@@ -181,6 +185,8 @@ export type StepCardProps = {
   /** The options it takes, as who does it declares them; and their values. */
   optionList: readonly Option[];
   options: OptionValues;
+  /** None to show, who declares them not being here, though how it was set is known and said in its line (workflow/doerKept): not said to have none. */
+  setAs?: boolean;
   /** The kinds of step who does it fills: another of them can be chosen in it. */
   kinds: readonly { kind: StepKind; name: string }[];
   /** Its runs, newest first - the one shown first: when, what it said, how it was set, whether it is kept; an earlier one can be shown again. */
@@ -333,7 +339,7 @@ export default function StepCard(p: StepCardProps) {
           >
           <div className="px-3 py-2.5" style={{ paddingTop: `calc(10px + ${HAIR})`, boxShadow: `inset 0 ${HAIR} ${hairInk("var(--color-gh-line)")}` }} onPointerDown={(e) => e.stopPropagation()}>
             {/* (another kind its doer fills to switch to - none for a kind not among them, a Repeat's: no empty choice) */}
-            {p.kinds.length > 1 && p.kinds.some((k) => k.kind === p.step.kind) && (
+            {!p.looked && p.kinds.length > 1 && p.kinds.some((k) => k.kind === p.step.kind) && (
               <div className="mb-3">
                 <OptionsForm
                   options={[{ id: "kind", label: "Calculation", type: "choice", choices: p.kinds.map((k) => ({ value: k.kind, label: k.name })), default: p.step.kind }]}
@@ -343,8 +349,10 @@ export default function StepCard(p: StepCardProps) {
               </div>
             )}
             {p.optionList.length ? (
-              <OptionsForm options={p.optionList} values={p.options} onChange={p.onOptions} choosing={p.choosing} onChoose={p.onChoose} asks={p.asks} binds={p.binds} />
-            ) : (
+              <fieldset disabled={p.looked} className="contents">
+                <OptionsForm options={p.optionList} values={p.options} onChange={p.onOptions} choosing={p.choosing} onChoose={p.onChoose} asks={p.asks && !p.looked} binds={p.binds} />
+              </fieldset>
+            ) : p.setAs ? null : (
               <div className="text-xs text-gh-gray">No options</div>
             )}
             {p.runs.some((r) => r.index >= 0) && (
@@ -365,17 +373,17 @@ export default function StepCard(p: StepCardProps) {
                           </div>
                         )}
                       </div>
-                      <button
+                      {!p.looked && <button
                         onClick={() => p.onKeepRun(r.index, !r.keep)}
                         aria-pressed={r.keep}
                         title={r.keep ? "Kept until this is pressed again" : "Keep this run: running again never drops it"}
                         className={clsx("h-6 shrink-0 rounded-md border px-2 text-[11px] transition-colors duration-150 ease-meno", r.keep ? "border-accel-base bg-accel-base/5 text-accel-base" : "border-gh-line bg-white text-gh-black hover:bg-gh-base")}
                       >
                         {r.keep ? "Kept" : "Keep"}
-                      </button>
+                      </button>}
                       {r.index < 0 ? (
                         <span className="shrink-0 text-[11px] leading-6 text-gh-gray">Shown</span>
-                      ) : (
+                      ) : p.looked ? null : (
                         <button
                           onClick={() => p.onShowRun(r.index)}
                           className="h-6 shrink-0 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
@@ -386,7 +394,7 @@ export default function StepCard(p: StepCardProps) {
                     </div>
                   ))}
                 </div>
-                {p.drops && <div className="mt-1.5 text-[11px] leading-4 text-gh-gray">{`Running again drops ${p.drops} from this workspace`}</div>}
+                {p.drops && !p.runsNothing && <div className="mt-1.5 text-[11px] leading-4 text-gh-gray">{`Running again drops ${p.drops} from this workspace`}</div>}
               </div>
             )}
             <div className="mt-3 flex justify-end">

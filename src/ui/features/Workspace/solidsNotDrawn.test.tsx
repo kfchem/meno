@@ -14,10 +14,11 @@ import { addMolecule3d, createWorkspaceDocument } from "./document";
 import { SOLIDS_NOT_EXPORTED, useFileActions, type FileActions } from "./fileActions";
 import { useClipboardActions } from "./clipboardActions";
 import { PICTURE_NOT_COPIED } from "./copyForms";
-import { PICTURE_NOT_MADE } from "./picture";
+import { PICTURE_NOT_MADE } from "./copyForms";
 import { WRITERS } from "../../../lib/io/writers";
 import { readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
 import "../../../testing/slidesThere";
+import "../../../testing/exportingThere";
 
 await (await import("../../../test/appsFiles")).appsFiles();
 
