@@ -1660,7 +1660,9 @@ what it converts, the style's place and its card, and the molecules in
   open and not drawn in them, is offered to it by a question over its
   canvas, *Settings has a new style*, naming what differs: "Drawing: this
   workspace is drawn in ACS 1996; Settings now has RSC", "3D: this
-  workspace shows Ball and stick and Space-filling; Settings now has …".
+  workspace shows Ball and stick and Space-filling; Settings now has …" -
+  and where two 3D styles of one name differ, the setting that does, by its
+  name in Settings ("Ball and stick (Hydrogens on carbon: Hidden)").
   *Apply to this workspace* (highlighted as it opens; Enter gives the
   highlighted answer, and Tab goes to the other, the highlight with it -
   so for every question of this kind) takes them as one step to
