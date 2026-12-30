@@ -21,6 +21,8 @@ export const ETHANE = [1.5, 1.54, 1.58]
 const EDGE = 6;
 const ROUND = 40;
 const SITE = "rgb(200, 220, 255)";
+/** How much of an element's height, from a little below its top, is the molecule's: what is under it is its frames' chip. */
+const ABOVE_CHIP = 0.55;
 
 export async function asItIsLeft(page: Page, held: (what: string, holds: boolean) => void): Promise<void> {
   const rest = (ms: number) => new Promise((go) => setTimeout(go, ms));
@@ -32,7 +34,7 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   /** The molecule's own part of it: over its frames' chip, off the corners. */
   const ofMolecule = async (id: string): Promise<Ink> => {
     const b = await boxOf(id);
-    return inkIn(page, { x: b.x + 30, y: b.y + 20, width: b.width - 60, height: b.height * 0.6 });
+    return inkIn(page, { x: b.x + 30, y: b.y + 20, width: b.width - 60, height: b.height * ABOVE_CHIP });
   };
   const middle = async (id: string, dy = -14) => {
     const b = await boxOf(id);
@@ -108,7 +110,7 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     await rest(ms);
     const b = await boxOf("looked");
     // (as large a part of it, about its middle)
-    seen.push(await inkIn(page, { x: b.x + (b.width - was.box.width) / 2 + 30, y: b.y + (b.height - was.box.height) / 2 + 20, width: was.box.width - 60, height: was.box.height * 0.6 }));
+    seen.push(await inkIn(page, { x: b.x + (b.width - was.box.width) / 2 + 30, y: b.y + (b.height - was.box.height) / 2 + 20, width: was.box.width - 60, height: was.box.height * ABOVE_CHIP }));
   }
   const off = (a: Ink) => Math.max(...(["x0", "y0", "x1", "y1"] as const).map((k) => Math.abs(a[k] - was.ink[k])));
   held(`an element made larger while it shows its last frame shows it as large as it was, about the middle, at once and after (off by ${seen.map((a) => off(a).toFixed(1)).join(", ")} px)`, seen.every((a) => off(a) <= 1));

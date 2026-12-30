@@ -1391,7 +1391,8 @@ Each result says what it belongs to, and Meno puts it there:
 - **A list's row can point at atoms, a frame or a motion.** Pointed at,
   its atoms are marked; chosen, its frame is shown, or the molecule moves
   in it. Vibrations are a list whose rows move the molecule - no arrows
-  and no spectrum. Its columns are those the output holds: the reduced
+  and no spectrum; its chip, the list under it and the mark of its notes
+  stand still meanwhile, placed by its atoms at rest. Its columns are those the output holds: the reduced
   masses, IR intensities and Raman activities where it gives them, and
   no empty column where it does not (2026-10-14). These are what Meno can do with a row, and more come
   as Meno learns them: a surface, for an orbital's row.
