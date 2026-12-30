@@ -301,7 +301,10 @@ export function pyramidal(el: string, charge: number, neighbours: number, bondOr
  * solution such an N gives its H up and takes one back, turning over as
  * its amine does, so it keeps one only where its amine's N would by the
  * rule (`lonePairCentres`) - a bridgehead of a small cage, a held
- * aziridine's. Others are not asked of: `null`.
+ * aziridine's. Others are not asked of: `null` - an N+ bonded to a metal
+ * among them, which is no protonated amine but an amine's N on the metal,
+ * its bond written with charges (`[NH+][Co-]`): the metal holds its lone
+ * pair, and it is the centre it is where written with none.
  */
 export function protonatedAmineHeld(atoms: readonly PyramidAtom[], bonds: readonly PyramidBond[]): (at: number) => boolean | null {
   const around: number[][] = atoms.map(() => []);
@@ -313,7 +316,7 @@ export function protonatedAmineHeld(atoms: readonly PyramidAtom[], bonds: readon
   const order = (x: number, y: number) => bonds.find((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x))?.order ?? 0;
   return (at) => {
     const a = atoms[at];
-    if (!a || a.el !== "N" || a.charge !== 1) return null;
+    if (!a || a.el !== "N" || a.charge !== 1 || around[at].some((n) => metal.has(atoms[n].el ?? "C"))) return null;
     const drawnH = around[at].filter((n) => atoms[n].el === "H");
     const hs = (a.hs ?? 0) + drawnH.length;
     if (hs < 1 || around[at].length + (a.hs ?? 0) !== 4 || around[at].some((n) => order(at, n) !== 1)) return null;
