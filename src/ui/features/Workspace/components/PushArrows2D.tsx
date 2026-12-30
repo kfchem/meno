@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bendThrough, endBase, pointAt, pushMeasures, pushOutlines, type PushShape } from "../../../../lib/chem/pushArrow";
@@ -24,6 +24,7 @@ import PageTip from "./PageTip";
 import { useConversationLit } from "./conversationLit";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { bySize, relationLevels, useRelationsGoing, type RelationLevel } from "./besideDrawing";
+import { relationLook, useMarks } from "./markPresence";
 import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { arrowsGeometry } from "./arrowsInk";
 import { shapesGeometry } from "./pushInk";
@@ -107,6 +108,12 @@ export default function PushArrows2D() {
   const store = useEditorStore();
   const drawnNow = useDrawnLayout();
   const { atoms, layout, opts, growing, held: unlettered, faded } = drawnNow;
+  // (those put down, gone or changed by themselves: utils/markPresence - each still laid on its atoms, wherever they go meanwhile; one whose atoms are gone too, as it was last drawn)
+  const drawing = useEditor((s) => s.pushDraw != null);
+  const drawnOut = useRef(false);
+  const marks = useMarks("relation", useEditor((s) => s.relations), relationLook, { from: () => (drawnOut.current ? 1 : null) });
+  useLayoutEffect(() => void (drawnOut.current = drawing), [drawing]);
+  const wereOf = marks.gone.filter((g) => g.item.kind !== "orbital");
   // (those on a structure coming into view as large and as strong as it, and those of one leaving the page with it: ./besideDrawing)
   const going = useRelationsGoing(bonds);
   const style = useDrawingStyle();
@@ -131,6 +138,7 @@ export default function PushArrows2D() {
   const settleStep = useCallback(() => setSettleTick((t) => t + 1), []);
   const clock = useDrawnClock(settling, settleStep);
   const shownLast = useRef<readonly Laid[]>([]);
+  const wereLast = useRef<readonly Laid[]>([]);
   const wasHeld = useRef(held);
   const layAll = (these: readonly Relation[], on: Parameters<typeof pushShapes>[2]): Laid[] =>
     bySize(these, levelOf).flatMap(({ k, of }): Laid[] => {
@@ -142,6 +150,14 @@ export default function PushArrows2D() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- layAll: by those named
     [going, atoms, laidOn, opts, levelOf],
   );
+  const goneKey = wereOf.map((g) => g.key).join();
+  const wereShapes = useMemo(() => {
+    if (!wereOf.length) return NONE_LAID;
+    const laid = layAll(wereOf.map((g) => g.item), bonds);
+    return wereOf.flatMap(({ item }) => laid.find((x) => x.push === item) ?? shownLast.current.find((x) => x.push === item) ?? wereLast.current.find((x) => x.push === item) ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- goneKey: which they are; layAll: by those named
+  }, [goneKey, atoms, bonds, laidOn, opts, levelOf]);
+  wereLast.current = wereShapes;
   const shapes = useMemo(() => {
     const last = laidAt.current;
     const carried = held && !moving && last && last.shapes.length === pushes.length && last.shapes.every((x, i) => x.push === pushes[i]) ? carriedShapes(last.shapes, last.at, atoms, bonds) : null;
@@ -224,14 +240,17 @@ export default function PushArrows2D() {
   // (and one for each level of the page they lie on: utils/pageOrder)
   const pageLevels = atomLevels(model);
   const levelNow = (r: Relation) => relationLevel(r, pageLevels, model);
-  const lying = [...shown.now, ...shown.going, ...goingShapes].map((x) => levelNow(x.push)).join();
+  const lying = [...shown.now, ...shown.going, ...goingShapes, ...wereShapes].map((x) => levelNow(x.push)).join();
   const drawn = useMemo(() => {
     const colourOf = (r: Relation) => r.color ?? (r.kind === "link" ? linkInk : ink);
+    const strengthOfGone = new Map(wereOf.map((g) => [g.item, g.strength]));
     const meshes = (these: readonly { push: Relation; shape: PushShape }[], opacity: number, kind: string) => {
       // (each by itself where a talk's steps bring and take them, one by one; and those on a structure on its way into view, or out of it, apart: each structure at its own size and strength)
       const alike = new Map<string, { of: (typeof these)[number][]; level: RelationLevel; on: number }>();
       for (const one of these) {
-        const level = levelOf(one.push);
+        const { k, strength } = levelOf(one.push);
+        const own = kind === "were" ? strengthOfGone.get(one.push) : marks.wayIn(one.push.id)?.strength;
+        const level = own == null ? { k, strength } : { k, strength: strength * own };
         const on = levelNow(one.push);
         const key = `${colourOf(one.push)}:${on}${!apart && level.k === 1 && level.strength === 1 ? "" : `:${one.push.id}`}`;
         alike.set(key, { of: [...(alike.get(key)?.of ?? []), one], level, on });
@@ -250,10 +269,11 @@ export default function PushArrows2D() {
       ...meshes(shown.now.filter((x) => shown.coming.has(x.push.id)), shown.u, "coming"),
       ...meshes(shown.going, 1 - shown.u, "going"),
       ...meshes(goingShapes, 1, "left"),
+      ...meshes(wereShapes, 1, "were"),
     ];
     // (`levelNow` by what it gives: the levels, not the model, which every drag makes anew)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sized: by m, lm
-  }, [shown, goingShapes, m, lm, levelOf, ink, linkInk, apart, lying]);
+  }, [shown, goingShapes, wereShapes, marks, m, lm, levelOf, ink, linkInk, apart, lying]);
   useEffect(() => () => drawn.forEach((d) => d.geometry.dispose()), [drawn]);
 
   const toWorld = (cx: number, cy: number): P => {

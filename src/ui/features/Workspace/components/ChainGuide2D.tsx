@@ -10,7 +10,8 @@ import { traceEndedBy } from "../utils/press";
 import { cellOf, cellsWithin, type Honeycomb } from "../utils/honeycomb";
 import { setLinePoints } from "../utils/linePoints";
 import { trailShown } from "../utils/chain";
-import { follow } from "../../../theme/motion";
+import { DURATION, follow } from "../../../theme/motion";
+import { markStrength } from "../utils/markPresence";
 import { pageLength } from "../utils/pageScale";
 import { useHost } from "../../../../lib/page/host";
 
@@ -45,6 +46,8 @@ export default function ChainGuide2D() {
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const mesh = useRef<THREE.Mesh>(null!);
+  // (how much of the trail is left, 1 to 0, once the chain is done)
+  const trailLeft = useRef(1);
   const trailLine = useMemo(() => {
     const line = new THREE.Line(
       new THREE.BufferGeometry(),
@@ -165,7 +168,14 @@ export default function ChainGuide2D() {
     if (trail.length > 1) {
       setLinePoints(trailLine.geometry, trail, -0.03);
       trailLine.visible = true;
-    } else trailLine.visible = false;
+      trailLeft.current = 1;
+    } else if (trailLine.visible) {
+      // (the chain done: it goes as the page's marks do, where it was)
+      trailLeft.current = Math.max(0, trailLeft.current - Math.min(dt, 1 / 60) / DURATION.quick);
+      trailLine.visible = trailLeft.current > 0;
+      invalidate();
+    }
+    (trailLine.material as THREE.Material).opacity = TRAIL_STRENGTH * markStrength(trailLeft.current);
     if (!shown.current) {
       mesh.current.visible = false;
       return;

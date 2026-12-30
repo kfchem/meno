@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { arrowEnds, reshapedArrow } from "../../../../lib/chem/reactionScheme";
@@ -27,6 +27,8 @@ import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import ArrowsLeaving2D from "./ArrowsLeaving2D";
 import ReactionArrow2D from "./ReactionArrow2D";
+import { useMarks } from "./markPresence";
+import { wordOf } from "../utils/markPresence";
 import { useWayWith } from "./wayWith";
 import { useConversationLit } from "./conversationLit";
 import { useArrowsAsLaid, wordsKeptBy } from "./drawnArrows";
@@ -59,6 +61,12 @@ const CHOSEN = 0.38;
 
 type Pointerish = { button?: number; clientX: number; clientY: number; pointerId?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean };
 const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).nativeEvent ?? (e as Pointerish));
+
+/** How an arrow looks as it lies (utils/markPresence): not where, what it is not seen by, nor its one line longer than the other, which is gone over to by itself. */
+const NOT_LOOK = ["id", "x", "y", "level", "color", "atomMap", "nearly", "longer"];
+const lookOf = (a: LaidArrow) => ({ form: wordOf(a, NOT_LOOK), colour: a.color ?? "" });
+/** Whether an arrow goes over to how it is now by itself: a head grown out of its line or drawn back into it, one drawn back off a structure. */
+const goesOver = (was: LaidArrow, now: LaidArrow) => headsOf(was) > 1 || headsOf(now) > 1 || drawnBack(was, now);
 
 /**
  * The arrows: each dragged to move it, the one under the pointer the one a
@@ -133,6 +141,10 @@ export default function Arrows2D() {
   const shownHalves = useRef(new Map<number, ArrowHalves>());
   // how an arrow with several heads was last drawn, and what it goes over to while a head of it comes or goes (its branch still there, drawn in)
   const lastDrawn = useRef(new Map<number, { made: (typeof madeArrows)[number]; drawn: (typeof madeArrows)[number] }>());
+  // (one put down, gone or changed by itself: utils/markPresence. One drawn out from Quick Add is seen already, as `draft`)
+  const drafted = useRef(false);
+  const marks = useMarks("arrow", madeArrows, lookOf, { from: () => (drafted.current ? 1 : null), last: (a) => lastDrawn.current.get(a.id)?.drawn ?? a, same: goesOver });
+  useLayoutEffect(() => void (drafted.current = !!draft), [draft]);
   const goesTo = useRef(new Map<number, Pose>());
   const lastMade = useRef(new Map<number, (typeof madeArrows)[number]>());
   const [, setFrame] = useState(0);
@@ -587,6 +599,14 @@ export default function Arrows2D() {
   }
   return (
     <group>
+      {marks.gone.map(({ key, item: a, strength }) => {
+        const { from, to } = arrowEnds(a);
+        return (
+          <group key={key} position={[0, 0, 0.02]} userData={atLevel(a.level)}>
+            <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} strength={strength} />
+          </group>
+        );
+      })}
       <ArrowsLeaving2D last={(a) => lastDrawn.current.get(a.id)?.drawn ?? a} />
       {draft && <ReactionArrow2D x1={draft.from.x} y1={draft.from.y} x2={draft.to.x} y2={draft.to.y} z={0.02} />}
       {arrows.map((made) => {
@@ -598,7 +618,7 @@ export default function Arrows2D() {
         const { line: pts, branches } = arrowLines(a);
         const lines = [pts, ...branches];
         // (one put down with a structure, coming into view as that does)
-        const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+        const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }) ?? marks.wayIn(a.id);
         const level = handleLevel.current.get(a.id) ?? 0;
         const shown = level > 0;
         const places = handlePlaces(a, several);

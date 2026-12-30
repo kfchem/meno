@@ -69,6 +69,8 @@ import { middleOfAtoms } from "../utils/bracketsOnWay";
 import { NoticeAt } from "./NotesMark3D";
 import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
+import { atStrength, useMarks } from "./markPresence";
+import { wordOf } from "../utils/markPresence";
 import { useWayWith, wayOf, type Way } from "./wayWith";
 import { pairMiddles, ThinStrokes, ThinStrokesContext } from "./drawnInk";
 import { devicePx } from "../pageGl/units";
@@ -197,6 +199,12 @@ function ShapeLook({ s, pointPx, ink, opacity = 1, eases }: { s: ShapeGeometry &
   return <ShapeInk area={area} pieces={pieces} width={lineWidthOf(s, pointPx)} fill={{ color: s.fill, opacity }} line={{ color: s.stroke && s.stroke !== "none" ? s.stroke : ink, opacity }} eases={eases} />;
 }
 
+/** How a shape looks as it lies (utils/markPresence): not where - its box goes over to a new one by itself -, nor what is written at brackets. */
+const NOT_LOOK = ["id", "x0", "y0", "x1", "y1", "level", "stroke", "fill", "word", "around", "nearly"];
+const lookOf = (s: Shape) => ({ form: wordOf(s, NOT_LOOK), colour: `${s.stroke ?? ""} ${s.fill ?? ""}` });
+/** How strong a shape being drawn out is drawn. */
+const DRAFT_INK = 0.75;
+
 export default function Shapes2D() {
   const shapes = useEditor((s) => s.shapes);
   const selShapes = useEditor((s) => s.selShapes);
@@ -248,19 +256,30 @@ export default function Shapes2D() {
   const going = drawn.leaving?.size
     ? leaving.flatMap((l) => (drawn.leaving!.has(l.atoms[0].id) ? (l.brackets ?? []) : []).map((g) => ({ g, way: wayOf(drawn, l.atoms[0].id, g.middle) }))).filter(({ g, way }) => way && !shapes.some((s) => s.id === g.s.id))
     : [];
+  // (one put down, gone or changed by itself: utils/markPresence. One drawn out is seen already as it is put down, as strong as that was)
+  const draftInk = useRef<number | null>(null);
+  const marks = useMarks("shape", shapes, lookOf, { from: () => draftInk.current });
+  useLayoutEffect(() => void (draftInk.current = draft ? (draft.pair ? 1 : DRAFT_INK) : null), [draft]);
+  // (one gone is under what lay over it; how one was, under how it is)
+  const underOf = (id: number) => {
+    const at = shapes.findIndex((s) => s.id >= id);
+    return (at < 0 ? shapes.length : at) - 0.5;
+  };
   const drafted = draft && !draft.pair ? asBonds({ kind: draft.kind, ...drawnShape(draft.kind, draft.from, draft.to, draft.even) }, bondLinePt) : null;
   return (
     <PartFramesProvider value={parts}>
       <ThinStrokesContext.Provider value={thin}>
       <group>
         {shapes.map((s, i) => (
-          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} word={said.words.get(s.id)} wordBox={wordBoxes.get(s.id)} wrong={said.wrong.get(s.id)} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} way={wayIn(s)} />
+          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} word={said.words.get(s.id)} wordBox={wordBoxes.get(s.id)} wrong={said.wrong.get(s.id)} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} way={wayIn(s) ?? marks.wayIn(s.id)} />
         )).concat(going.map(({ g, way }, i) => (
           <ShapeItem key={g.s.id} s={asDrawn(g.s)} z={SHAPES_Z + (shapes.length + i) * SHAPES_STEP} pointPx={pointPx} ink={ink} word={g.word} selected={g.selected} hovered={false} toWorld={toWorld} way={way} gone />
+        )), marks.gone.map(({ key, item, strength }) => (
+          <ShapeItem key={key} s={asDrawn(item)} z={SHAPES_Z + underOf(item.id) * SHAPES_STEP} pointPx={pointPx} ink={ink} word={item.word} selected={false} hovered={false} toWorld={toWorld} way={atStrength(strength)} gone />
         )))}
         {drafted && (
           <group position={[0, 0, SHAPES_Z + shapes.length * SHAPES_STEP]}>
-            <ShapeLook s={drafted} pointPx={pointPx} ink={ink} opacity={0.75} />
+            <ShapeLook s={drafted} pointPx={pointPx} ink={ink} opacity={DRAFT_INK} />
           </group>
         )}
         {draft?.pair && (

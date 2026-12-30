@@ -1,0 +1,126 @@
+/**
+ * The marks on the page come, go and change eased, by themselves (components/markPresence), through the real provider and the real
+ * components, drawn into a scene without WebGL: in every frame, how strong each is drawn.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { easeOut, DURATION } from "../../../theme/motion";
+import type { Shape } from "../store/types";
+import { DrawnLayoutProvider } from "./DrawnLayout";
+import Arrows2D from "./Arrows2D";
+import Lobes2D from "./Lobes2D";
+import Pluses2D from "./Pluses2D";
+import PushArrows2D from "./PushArrows2D";
+import Shapes2D from "./Shapes2D";
+import { mountedOn } from "./pageMounted.fixture";
+
+vi.mock("../../../fonts/typefaces", async (real) => ({ ...(await real<object>()), useLabelFontUrl: () => "a.woff", useCutUrls: () => ({ "": "a.woff" }), useTypefaces: () => 0 }));
+
+const quit: (() => Promise<unknown>)[] = [];
+afterEach(async () => {
+  for (const f of quit.splice(0)) await f();
+  vi.unstubAllGlobals();
+});
+
+async function page() {
+  const p = await mountedOn(() => (
+    <DrawnLayoutProvider>
+      <Shapes2D />
+      <Lobes2D />
+      <PushArrows2D />
+      <Arrows2D />
+      <Pluses2D />
+    </DrawnLayoutProvider>
+  ));
+  quit.push(p.unmount);
+  const st = () => p.store.getState();
+  /** How strong each thing seen is drawn, the strongest first; and where its middle is across the page. */
+  const inks = () => {
+    const out: { ink: number; x: number }[] = [];
+    p.three.scene.updateMatrixWorld(true);
+    p.three.scene.traverseVisible((o) => {
+      const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      if (!m.isMesh || !m.geometry.attributes.position?.count || !(m.material.opacity > 0)) return;
+      m.geometry.computeBoundingBox();
+      out.push({ ink: m.material.opacity, x: m.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld).x });
+    });
+    return out.sort((a, b) => b.ink - a.ink);
+  };
+  /** What each of the frames after `edit` shows, till the marks are at rest. */
+  const after = async (edit: () => unknown, n = 14) => {
+    await p.does(() => void edit());
+    const seen = [];
+    for (let k = 0; k < n; k++) {
+      await p.frame();
+      seen.push(inks());
+    }
+    return seen;
+  };
+  await p.frame();
+  return { ...p, st, after, inks };
+}
+const LAST = Math.ceil((DURATION.base * 60)) - 1;
+const coming = (k: number) => easeOut(Math.min(1, (k + 1) / 60 / DURATION.base));
+const RECT = { kind: "rect", x0: 0, y0: 0, x1: 3, y1: 2 } as unknown as Omit<Shape, "id">;
+const ETHANE = { atoms: [{ id: 0, x: 0, y: 0, r: 0.9, el: "C" }, { id: 1, x: 1.5, y: 0, r: 0.9, el: "C" }], bonds: [{ id: 0, a: 0, b: 1, order: 1 }] };
+
+describe("the page's marks come and go eased", () => {
+  const kinds: [string, (p: Awaited<ReturnType<typeof page>>) => unknown][] = [
+    ["a reaction arrow", (p) => p.st().addArrow(0, 0)],
+    ["a plus sign", (p) => p.st().addPlus(0, 0)],
+    ["a shape", (p) => p.st().addShape(RECT)],
+    ["an electron arrow", (p) => p.st().addPush({ bond: p.st().model.bonds[0].id }, { atom: p.st().model.atoms[1].id }, false)],
+  ];
+  it.each(kinds)("%s: put down, undone, done again", async (_, put) => {
+    const p = await page();
+    if (_ === "an electron arrow") {
+      await p.does(() => p.st().putRead(ETHANE as never));
+      for (let k = 0; k < 30; k++) await p.frame();
+    }
+    const rest = p.inks();
+    const own = (frame: { ink: number }[]) => frame.length - rest.length;
+    const came = await p.after(() => put(p));
+    expect(came.map((f) => f.filter((x) => x.ink < 1 - 1e-9).length > rest.filter((x) => x.ink < 1).length)).toEqual(came.map((_, k) => k < LAST));
+    expect(Math.min(...came[0].map((x) => x.ink))).toBeCloseTo(Math.min(coming(0), ...rest.map((x) => x.ink)), 6);
+    expect(own(came.at(-1)!)).toBeGreaterThan(0);
+    const went = await p.after(() => p.doc.undo());
+    expect(own(went[2])).toBeGreaterThan(0);
+    expect(own(went.at(-1)!)).toBe(0);
+    const back = await p.after(() => p.doc.redo());
+    expect(back.at(-1)).toEqual(came.at(-1));
+  });
+
+  it("an arrow made an equilibrium, and a shape filled, go over in their place", async () => {
+    const p = await page();
+    const id = p.st().addArrow(0, 0);
+    await p.after(() => undefined);
+    const one = p.inks().length;
+    const seen = await p.after(() => p.st().setArrowForm([id], { kind: "equilibrium" }));
+    expect(seen.map((f) => f.length)).toEqual(seen.map((_, k) => (k < LAST ? one + 1 : one)));
+    const xs = seen.flat().map((x) => x.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.5);
+  });
+
+  it("an electron arrow goes with its atoms while it fades", async () => {
+    const p = await page();
+    await p.does(() => p.st().putRead(ETHANE as never));
+    for (let k = 0; k < 30; k++) await p.frame();
+    const rest = p.inks().length;
+    await p.after(() => p.st().addPush({ bond: p.st().model.bonds[0].id }, { atom: p.st().model.atoms[1].id }, false));
+    const faint = (f: { ink: number; x: number }[]) => f.filter((x) => x.ink < 1).map((x) => x.x);
+    const [first] = await p.after(() => p.doc.undo(), 2);
+    expect(first.length).toBeGreaterThan(rest);
+    const [then] = await p.after(() => p.st().moveAtoms(p.st().model.atoms.map((a) => ({ id: a.id, x: a.x + 10, y: a.y })), "g"), 2);
+    expect(faint(then)[0] - faint(first)[0]).toBeGreaterThan(5);
+  });
+
+  it("a file opened: its marks are there at once, and nothing is left of the page before", async () => {
+    const p = await page();
+    await p.after(() => p.st().addPlus(0, 0));
+    const whole = p.inks();
+    const was = p.doc.getState();
+    const [first] = await p.after(() => p.doc.reset({ ...was, pluses: [{ id: 5, x: 9, y: 0 }] }), 1);
+    expect(first.map((x) => x.ink)).toEqual(whole.map((x) => x.ink));
+    expect(first.map((x) => x.x)).toEqual([9]);
+  });
+});

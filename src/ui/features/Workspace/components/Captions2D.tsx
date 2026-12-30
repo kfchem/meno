@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { holdsWith, longPressMs } from "../longPress";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
-import { captionPlace, captionPlaces, captionWords, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
+import { captionPlace, captionPlaces, captionWords, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet, type CaptionSet, type WordsMark } from "../../../../lib/chem/captions";
 import { labelSetOf, type LabelSet, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { useTypefaces } from "../../../fonts/typefaces";
 import type { Arrow } from "../store/types";
@@ -37,6 +37,7 @@ import { captionPointer } from "./captionPointer";
 import { EDGE_HOLD_PX, EDGE_PX, EDGE_STRENGTH, TableEdges2D, type EdgePress } from "./TableEdges2D";
 import { TableRules2D } from "./TableRules2D";
 import { cellsOnWay, MOST_EASED, NEW_TABLE, tableLaid, tableSet, type CellsWay, type TableLaid } from "../../../../lib/chem/tableWords";
+import { useMarks } from "./markPresence";
 import { useWayWith, wayOf } from "./wayWith";
 import { NO_RAYCAST, PartFramesProvider, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
@@ -163,6 +164,19 @@ export default function Captions2D() {
           return way ? [<CaptionWords key={c.id} arrows={arrows} c={c} out={out} aside={aside} set={set} selected={false} hovered={false} writes={false} gone size={way.size} strength={way.strength} />] : [];
         }),
       );
+  // (and those gone by themselves, where they were: utils/markPresence. Those that come fade in as their letters are drawn; those being written anew are not seen here)
+  const unseen = useRef(new Set<number | null>());
+  const marks = useMarks("caption", captions, lookOf, { from: () => 1, elsewhere: (c) => unseen.current.has(c.id) });
+  useLayoutEffect(() => {
+    unseen.current = new Set([hidden, landing]);
+  });
+  const left = marks.gone.flatMap(({ item: was, strength }) => {
+    if (kept.has(was.id)) return [];
+    if (!asDrawn.has(was)) asDrawn.set(was, lastDrawn.current.find((c) => c.id === was.id) ?? was);
+    const c = asDrawn.get(was)!;
+    const [out, aside] = c.arrow != null || c.stands ? [c.y - was.y, c.x - was.x] : [0, 0];
+    return [<CaptionWords key={c.id} arrows={arrows} c={c} out={out} aside={aside} set={set} selected={false} hovered={false} writes={false} gone strength={strength} />];
+  });
   useLayoutEffect(() => {
     lastDrawn.current = shown.map((s) => s.at);
   });
@@ -170,17 +184,23 @@ export default function Captions2D() {
     <PartFramesProvider value={parts}>
       <group>
         {shown.map(({ c, at }) => {
-          const way = wayWith(`caption:${c.id}`, at);
+          const way = wayWith(`caption:${c.id}`, at) ?? marks.wayIn(c.id);
           return (
             <CaptionWords key={c.id} arrows={arrows} c={at} size={way?.size} strength={way?.strength} out={c.arrow != null || c.stands ? c.y - (kept.get(c.id)?.y ?? c.y) : 0} aside={c.arrow != null || c.stands ? c.x - (kept.get(c.id)?.x ?? c.x) : 0} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} writes={alone === c.id} numbersLit={together.letters.get(c.id)} />
           );
-        }).concat(going)}
+        }).concat(going, left)}
         <TableDraft2D set={set} />
         {anyTied && <CompoundsLit2D lit={together} />}
       </group>
     </PartFramesProvider>
   );
 }
+
+const ONE_LOOK = { form: "", colour: "" };
+/** The colours words have, and where, as one word. */
+const coloursOf = (c: { marks?: readonly WordsMark[] }) => (c.marks ?? []).flatMap((m) => (m.color ? [`${m.from}-${m.to} ${m.color}`] : [])).join();
+/** Words changed go over by themselves (CaptionWords): they come and go only. */
+const lookOf = () => ONE_LOOK;
 
 /** A table coming along from Quick Add (./tableFrom): its lines, where it would be put down. */
 function TableDraft2D({ set }: { set: LabelSet }) {
@@ -233,17 +253,22 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
   if (!tied && (hasMentions(shown) || numbersLit)) setTied(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: as `laid`
   const numbers = useMemo(() => (tied ? placesAbout(shown, fs, set, { w: laid.halfW, h: laid.halfH }) : undefined), [tied, shown, fs, set, laid, fonts]);
-  // its typeface changed: the words in the one it had fading out as those in its new one fade in (TAU.quick)
-  const [face, setFace] = useState(c.font);
-  const [going, setGoing] = useState<{ font: string | undefined; items: readonly TextItem[] } | null>(null);
+  // its typeface or its colour changed: the words as they were fading out as those in the new one fade in (TAU.quick)
+  const colours = useMemo(() => coloursOf(c), [c]);
+  const [face, setFace] = useState({ n: 0, font: c.font, text: c.text, colours });
+  const [going, setGoing] = useState<{ n: number; font: string | undefined; items: readonly TextItem[] } | null>(null);
   const last = useRef(cells.there);
   const coming = useRef(1);
   const leaving = useRef(0);
-  if (face !== c.font) {
-    setGoing({ font: face, items: last.current });
-    setFace(c.font);
-    coming.current = 0;
-    leaving.current = 1;
+  if (face.font !== c.font || face.text !== c.text || face.colours !== colours) {
+    // (other words in the same typeface: theirs at once, their colours with them)
+    const over = face.font !== c.font || face.text === c.text;
+    setFace({ n: over ? face.n + 1 : face.n, font: c.font, text: c.text, colours });
+    if (over) {
+      setGoing({ n: face.n, font: face.font, items: last.current });
+      coming.current = 0;
+      leaving.current = 1;
+    }
   }
   useLayoutEffect(() => {
     last.current = cells.there;
@@ -256,18 +281,18 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
   const [eased, setEased] = useState(false);
   if (strength != null && !eased) setEased(true);
   // (each typeface's words drawn by their own, kept as they were while they go: none of them set anew)
-  const faces = [...(going && going.font !== face ? [{ font: going.font, items: going.items, opacity: leaving }] : []), { font: face, items: anew?.items ?? relaid.items, opacity: going ? coming : undefined }];
+  const faces = [...(going && going.n !== face.n ? [{ n: going.n, font: going.font, items: going.items, opacity: leaving }] : []), { n: face.n, font: c.font, items: anew?.items ?? relaid.items, opacity: going ? coming : undefined }];
   return (
     <group ref={there} position={[c.x, c.y, 0]} scale={[size, size, 1]} userData={atLevel(c.level)}>
       <group position={[-cells.by.x, -cells.by.y, 0]}>
         {faces.map((f) => (
           <WholeTexts2D
-            key={f.font ?? ""}
+            key={f.n}
             texts={f.items}
             family={f.font}
             fadeIn={fadeIn}
             opacity={f.opacity ?? (eased ? strong : undefined)}
-            onDrawn={f.font === face && !gone ? (t) => (store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t)) : undefined}
+            onDrawn={f.n === face.n && !gone ? (t) => (store.getState().captionShown(c.id), anew?.drawn(t), cells.drawn(t)) : undefined}
           />
         ))}
         {anew?.layers.map((l) => <WholeTexts2D key={l.key} texts={l.items} family={c.font} opacity={l.opacity} onDrawn={l.drawn} />)}
@@ -281,7 +306,7 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
       {lines !== toLines && <Eased from={lines} to={toLines} onStep={setLines} />}
       {going && (
         <Eased
-          key={face ?? ""}
+          key={face.n}
           from={0}
           to={1}
           onStep={(k) => {
