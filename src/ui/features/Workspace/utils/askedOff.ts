@@ -14,13 +14,8 @@ import { askedRead, type AskedJob } from "./structuresRead";
 const MOST_MS = 60_000;
 const worker = keptWorker<{ asked: AskedJob }, { read: FigureResult | Unread }>(() => new Worker(new URL("./structuresWorker.ts", import.meta.url), { type: "module" }), { most: MOST_MS });
 
-/** A figure as drawn, or a picture as traced, made a structure in a worker: each atom tied to its place, or why it gave none. */
+/** A figure as drawn, or a picture as traced, made a structure in a worker: each atom tied to its place, or why it gave none; refused with why where it could not be read (components/readStructure says it). */
 export function askedReadOff(asked: AskedJob): Promise<FigureResult | Unread> {
   if (typeof Worker === "undefined") return Promise.resolve(asked).then(askedRead);
-  return worker.ask({ asked }).then(
-    (a) => a.read,
-    (e: Error) => {
-      throw new Error(`The figure could not be read: ${e.message}`);
-    },
-  );
+  return worker.ask({ asked }).then((a) => a.read);
 }

@@ -43,7 +43,7 @@ describe("a figure asked for as a structure, made one off the drawing's thread",
     vi.stubGlobal("Worker", FakeWorker);
     const read = askedReadOff({ drawn, sha256: "a", page: 2, known: [] });
     made[0].answer(made[0].posted.length - 1, { ok: false, error: "no room" });
-    await expect(read).rejects.toThrow("The figure could not be read: no room");
+    await expect(read).rejects.toThrow(/^no room$/);
   });
 
   it("is made here where there are no workers, each atom tied to its place on its page", async () => {
