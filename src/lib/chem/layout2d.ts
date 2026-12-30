@@ -470,6 +470,8 @@ export type TextItem = {
    * it: CH2 between two bonds rising either side has its H2 underneath.
    */
   stack?: "below" | "above";
+  /** A row that lies on a bond beside it and stays one, as an atom written with its own H is never set on two lines (CHOH: `carriedPastH`). */
+  overBond?: true;
   /**
    * The whole symbol centred on the atom rather than its first letter: an Si
    * between bonds leaving straight out to either side sits square between
@@ -3271,6 +3273,17 @@ function symbolFirst(el: string): string | null {
   return first !== el && ELEMENT_SYMBOLS.has(first) ? first : null;
 }
 
+/**
+ * A label whose first atom is written with an H of its own and more after it - CHOH, CHPh, CH(OMe), SiHMe: `carried`, the letters of what it
+ * carries. Null for any other: CMe2 and NBoc have no H there, a CH2 nothing after it, and the He of CHex2 is a hexyl's.
+ */
+export function carriedPastH(el: string): string | null {
+  const symbol = symbolFirst(el);
+  if (!symbol) return null;
+  const h = (readUnits(el) ?? labelUnits(el))[1];
+  return /^H\d*$/.test(h ?? "") && el.startsWith(symbol + h) ? el.slice(symbol.length + h.length) || null : null;
+}
+
 /** Whether a line from `p` to `q` comes within `room` of a letter's convex outline `hull`, or runs over it. */
 function lineOnLetter(p: Vec2, q: Vec2, hull: readonly Vec2[], room: number): boolean {
   if (offLetter(p, hull) < room || offLetter(q, hull) < room || hull.some((c) => offLine(c, p, q) < room)) return true;
@@ -3421,7 +3434,8 @@ export function buildTextLabels(
    * An atom written with what it carries - CHPh, CMe2, NBoc, CO2Me - on the line set for it by hand (`labelSidesFree`), over or under
    * its symbol, or as it is set on its way (`Atom.rows`). None set, and between bonds on both sides of it: its row where that lies clear of
    * the bonds beside it, else its symbol on the atom and the rest on a line of its own, as a CH's H is set there (`lineBetween`). A piece
-   * of a chain, OCH2O, has its other end's bond at the end of its row: always the row.
+   * of a chain, OCH2O, has its other end's bond at the end of its row: always the row. So is an atom with an H of its own there, CHOH or
+   * CHPh, which reads wrong wherever it is parted (`carriedPastH`): its row is told to lie on a bond, and one typed is drawn out as a branch.
    */
   const offTheBonds = (row: TextItem, a: Atom, i: number, centred: { centreSymbol?: boolean }): TextItem => {
     const here = ways.get(i) ?? [];
@@ -3452,6 +3466,7 @@ export function buildTextLabels(
     };
     const onRow = met(row);
     if (!onRow) return row;
+    if (carriedPastH(a.el)) return { ...row, overBond: true };
     // (on the side its bonds lean from; on the other where only that one is clear, its letters going on to the right along a bond that rises there)
     const leaning = lineBetween(i);
     const [near, far] = [leaning, leaning === "above" ? "below" as const : "above" as const].map((stack) => onTwoLines(row, symbol, stack, centred));

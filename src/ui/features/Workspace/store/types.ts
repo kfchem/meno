@@ -3361,6 +3361,11 @@ export type EditorState = {
   deleteDrawn: (part: Drawn, molecules3d?: number[], copied?: CopyTaken) => number;
   /** An abbreviation drawn out as the atoms it stands for, as one undo step. */
   expandAbbreviation: (id: number) => void;
+  /**
+   * Of the atoms `ids`, just labelled by typing, each whose label is an atom with an H of its own (CHOH, CHPh) and whose row lies on a bond
+   * beside it, drawn as a branch (document `branchDrawnOut`), all in one undo step. The atom at the end of the first one's new bond; null for none.
+   */
+  drawBranchesOut: (ids: readonly number[]) => number | null;
   /** A group of atoms shown as one atom labelled `label`, holding them, as one undo step. */
   contractToAbbreviation: (ids: ReadonlySet<number>, label: string) => void;
   /**

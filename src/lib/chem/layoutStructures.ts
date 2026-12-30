@@ -290,7 +290,17 @@ const NOTHING_ASIDE: ReadonlySet<string> = new Set();
  * atoms they lead to, all it goes by: a label or two on their way asked for at each frame, the rest of the page not laid out.
  */
 export function labelRows(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, only: readonly number[]): Map<number, LabelRows> {
-  const out = new Map<number, LabelRows>();
+  return new Map([...labelsWhereTheyStand(atoms, bonds, opts, only)].map(([i, label]) => [i, label.stack ?? "row"]));
+}
+
+/** Of the atoms `only`, by index, those whose label is a row that lies on a bond beside it (./layout2d `TextItem.overBond`): a CHOH in the middle of a chain. */
+export function rowsOverBonds(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, only: readonly number[]): number[] {
+  return [...labelsWhereTheyStand(atoms, bonds, opts, only)].flatMap(([i, label]) => (label.overBond ? [i] : []));
+}
+
+/** The labels `labelRows` tells of, each as it is set. */
+function labelsWhereTheyStand(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, only: readonly number[]): Map<number, TextItem> {
+  const out = new Map<number, TextItem>();
   const either = [...groupSides(atoms, bonds, only)].filter(([, sides]) => sides.includes("above")).map(([i]) => i);
   if (!either.length) return out;
   const at = new Map<number, Bond[]>();
@@ -305,7 +315,7 @@ export function labelRows(atoms: readonly Atom[], bonds: readonly Bond[], opts: 
       magnifiedOptions(opts, atoms[i].magnified ?? 1),
       near.map((b) => ({ ...b, a1: here.get(b.a1)!, a2: here.get(b.a2)!, endpoints: undefined })),
     ).find((t) => t.atom === 0);
-    if (label) out.set(i, label.stack ?? "row");
+    if (label) out.set(i, label);
   }
   return out;
 }
