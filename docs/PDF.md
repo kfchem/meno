@@ -737,8 +737,8 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   bonds point was not read (`bareInCage`). A cage drawn in perspective
   tells such a corner by how it lies alone - paeoniflorin's two, one of
   them in its ring of four, on no two rings that are bridged - and
-  where the reading cannot tell how the cage lies (below), the corner is
-  left with no arrangement.
+  where neither reading of how the cage lies (the next two) can tell it, the corner
+  is left with no arrangement.
 - **A cage drawn in perspective** (`lib/figure/cages`,
   `lib/figure/structure` `cageDepth`), from a picture or from lines: where
   one of its bonds is drawn broken and another of them crosses it at the
@@ -750,12 +750,33 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   same. Its atoms then have their depth, as a cage Meno draws has. Each centre so read says "Read from the ring as drawn in
   perspective.": a cage may be drawn so with no configuration meant, a
   camphor's. A bridgehead N is given none: the other end of its bridges
-  says it. With no gap, with a bold or a gap that says otherwise, or drawn
-  another way, no depth is read, none guessed, and each centre says its
-  configuration is not drawn. (Limits: a cage whose drawing depends on its
-  centres - tetrodotoxin's, aconitine's - is none of the ways found from
-  its rings alone and is not read; nor is a bond broken right at a label,
-  only one piece of it drawn: quinuclidin-3-ol's in three styles.)
+  says it. With no gap, or with a bold or a gap that says otherwise, no
+  depth is read, none guessed, and each centre says its configuration is
+  not drawn. A cage drawn another way than Meno draws one from its rings
+  alone is read as the next entry says. (Limit: a bond broken right at a
+  label, only one piece of it drawn, is no gap: quinuclidin-3-ol's in
+  three styles.)
+- **A cage read by which bond passes in front** (2026-12-30,
+  `lib/chem/perception/projection/cageModels`): a cage in space drawn any
+  other way - one whose drawing depends on its centres, or one drawn by
+  hand - where a bond of it is broken behind another. For each centre without a mark it is asked whether a cage can be made, with
+  that centre one way round and the other, that looks like the drawing: its
+  bonds as long and as far open as bonds are, no two atoms on one another,
+  the same bond in front at every gap, the centres with marks as their
+  marks say. The centre is read only where the best such model with it the
+  other way round fits clearly worse, and where the page reads the same of
+  the depth the model gives. Otherwise it stays unread and says so. Nothing
+  is read of a cage drawn flat (two regular rings at one atom of four
+  bonds), of one no model fits, of one of over 40 atoms with the groups on
+  it, or where a line at one of its atoms was not read.
+  By trial on models of cages drawn from sides taken by lot, their bonds
+  brought to about one length and each atom then moved at random, by 0.05
+  to 0.12 of a bond each way in the mean: of 6189 centres 4044 were read,
+  none of them wrong. (Limits: a very rough flat drawing - its atoms a
+  tenth of a bond off in the mean - with no mark at all on it may be taken
+  for a cage in space, and centres read wrong. One drawn further from any
+  model, as aconitine's is, stays unread. A cage takes 0.05 to 1.2 s,
+  off the drawing thread.)
 - **A label shown one way and read another**: read from a picture, NC
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.
@@ -1030,7 +1051,8 @@ Drawing and input come first, always. What a PDF is read for besides being
 shown - its letters, its figures, its structures, its index of compounds'
 numbers - is background work, and it never stalls a frame:
 - **Off the drawing's thread.** A figure's structures are read in a worker
-  (`utils/structuresRead`, `structuresWorker`, `structuresOff`), two of them:
+  (`utils/structuresRead`, `structuresWorker`, `structuresOff`; the one
+  *Read as structure* asks for in a third, `askedOff`), two of them:
   one for the figure the pointer is on, which is never kept waiting behind
   the other, the one that reads a whole PDF's figures ahead, one after
   another. A figure taking seconds - a large scheme drawn with thousands of

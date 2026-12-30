@@ -42,6 +42,9 @@ const said = (m: Model) => m.atoms.flatMap((a) => a.unsure?.said ?? []);
 /** The compound's mirror image, each of its centres the other way round. */
 const mirror = (smiles: string) => smiles.replace(/@@?/g, (m) => (m === "@" ? "@@" : "@"));
 
+/** A figure turned over, left for right: the drawing of the mirror image. */
+const turnedOver = (f: FigureDrawn): FigureDrawn => ({ ...f, letters: f.letters.map((l) => ({ ...l, box: [400 - l.box[2], l.box[1], 400 - l.box[0], l.box[3]], at: null })), paths: f.paths.map((p) => ({ ...p, d: p.d.map((c) => c.map((v, k) => (typeof v === "number" && k % 2 ? 400 - v : v)) as typeof c) })) });
+
 const COCAINE = "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)c1ccccc1)C(=O)OC";
 const TROPINE = "CN1[C@H]2CC[C@@H]1C[C@@H](O)C2";
 const QUININE = "COC1=CC2=C(C=CN=C2C=C1)[C@H]([C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)O";
@@ -78,13 +81,22 @@ describe("a cage Meno draws in perspective, read back from a figure", () => {
     expect(Math.max(...now.map((d, k) => Math.abs(d - was[k])))).toBeLessThan(0.01);
   });
 
-  it("says a corner it gives no configuration, though the others have theirs: paeoniflorin and two bicycles, lines as pictures", { timeout: measured(6000) }, () => {
-    for (const smiles of [PAEONIFLORIN, NONANOL, BICYCLE])
-      for (const got of [asLines(figureOf(smiles, "meno")), ...(smiles === PAEONIFLORIN ? [] : [asPicture(figureOf(smiles, "meno"))])]) {
+  it("says a corner it gives no configuration, though the others have theirs: two bicycles, lines as pictures", { timeout: measured(6000) }, () => {
+    for (const smiles of [NONANOL, BICYCLE])
+      for (const got of [asLines(figureOf(smiles, "meno")), asPicture(figureOf(smiles, "meno"))]) {
         expect(of(got), smiles).not.toBe(typed(smiles));
         expect(said(got), smiles).toContain(CAGE_SAID);
       }
-    // (paeoniflorin's picture is read with atoms too many, and says so: figurePolycyclicPictures.test.ts)
+  });
+
+  it("is read by the models that look like it where it is drawn by its centres too, not from its rings alone: paeoniflorin, its mirror image its own, and each corner so read said", { timeout: measured(6000) }, () => {
+    for (const [smiles, f] of [[PAEONIFLORIN, (x: FigureDrawn) => x], [mirror(PAEONIFLORIN), turnedOver]] as const) {
+      const got = asLines(f(figureOf(PAEONIFLORIN, "meno")));
+      expect(of(got), smiles).toBe(typed(smiles));
+      expect(said(got).filter((t) => t === CAGE_READ).length, smiles).toBe(2);
+      expect(said(got), smiles).not.toContain(CAGE_SAID);
+    }
+    // (its picture is read with atoms too many, and says so: figurePolycyclicPictures.test.ts)
   });
 
   it("is copied as SMILES with every centre, and read back from its lines says each centre it gives no configuration, in every style", { timeout: measured(9000) }, () => {
@@ -92,9 +104,8 @@ describe("a cage Meno draws in perspective, read back from a figure", () => {
       const d = drawingOf(m);
       return readStereo(d.atoms, d.bonds).tetra.size;
     };
-    // (paeoniflorin: one at a bridge, and the CH where its ring of four meets one of five, on no two bridged rings)
-    // (the adamantanes: two of the six have no configuration in the SMILES either, and say so as the others do)
-    const cages: [string, number, number][] = [[PAEONIFLORIN, 2, 0], [NONANOL, 1, 0], [BICYCLE, 2, 0], ["C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3O", 5, 2], ["C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@@H]3O", 5, 2]];
+    // (the adamantanes: two of the six have no configuration in the SMILES, and one way round only in a cage so drawn)
+    const cages: [string, number, number][] = [[PAEONIFLORIN, 0, 0], [NONANOL, 1, 0], [BICYCLE, 2, 0], ["C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3O", 1, 2], ["C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@@H]3O", 0, 2]];
     for (const [smiles, unread, untyped] of cages) {
       const drawn = drawnFromSmiles(smiles) as Model;
       expect(typed(smilesToCopy(drawn).smiles), smiles).toBe(of(drawn));
@@ -151,12 +162,21 @@ describe("a norbornane with a methyl drawn with plain lines", () => {
     expect(of(asLines(lines("nearer")))).toBe(typed(mirror(METHYLNORBORNANE)));
   });
 
-  it("has no configuration, and says none is drawn, where neither is broken or it is no view Meno draws", () => {
-    for (const f of [lines("neither"), lines("farther", 0.6)]) {
+  it("has no configuration, and says none is drawn, where neither is broken", () => {
+    for (const f of [lines("neither"), lines("neither", 0.6)]) {
       const got = asLines(f);
       expect(of(got)).toBe(typed(METHYLNORBORNANE.replace(/@+/g, "")));
       expect(got.atoms.some((a) => a.z != null)).toBe(false);
       expect(said(got)).toContain(NOT_DRAWN);
+    }
+  });
+
+  it("is read as well where it is no view Meno draws, pressed flatter: its bridgeheads by the bond in front, and the methyl's CH, which models have either way round, said not to be drawn", () => {
+    const OPEN = "CC1C[C@@H]2CC[C@H]1C2";
+    for (const [drawn, compound] of [[lines("farther", 0.65), OPEN], [turnedOver(lines("farther", 0.65)), mirror(OPEN)]] as const) {
+      const got = asLines(drawn);
+      expect(of(got), compound).toBe(typed(compound));
+      expect(said(got).sort(), compound).toEqual([NOT_DRAWN, CAGE_READ, CAGE_READ].sort());
     }
   });
 });
