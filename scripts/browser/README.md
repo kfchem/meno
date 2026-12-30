@@ -54,6 +54,11 @@ Then (`asItIsLeft.ts`) a grey molecule is left and come back to: the frame kept 
 colour of a light or a mark, is as large as it was in an element of another size and lies
 within the corners given; a press that comes with the pointer, or a finger's, turns the
 molecule or moves the view, never both; and `turning` begins and ends as it should.
+Alone: `npm run browser-element -- left`. A part named alone can be gone through as on a
+slow machine, and more than once: `-- left slow=8 rounds=5` has the page's own thread
+eight times slower and says of each round whether it held. What a line waits for is the
+thing itself, never a time guessed: a picture that stands still or goes on being drawn
+otherwise (`comesToRest`, `goesOn` in `ink.ts`), or a sign on the page (`until`).
 Then (`filesHere.ts`; alone: `npm run browser-element -- files`) a workspace's file with one of
 each kind of thing, made and read back by the app's own code run in Node (`page/whole.ts`), is
 given by its address, chosen in the browser's chooser and dropped, looked at, saved both ways a
