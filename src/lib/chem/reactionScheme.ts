@@ -1,3 +1,4 @@
+import * as own from "../ownMath";
 import { arrowMeasures, arrowPath, arrowPieces, type ArrowForm, type ArrowKind, type ArrowLook } from "./reactionArrow";
 import { bondFraction, resolveStyle, type DrawingStyle } from "./style";
 import { greatest, least } from "./lists";
@@ -88,8 +89,8 @@ export function betweenStructures(arrow: { kind?: ArrowKind | null }): boolean {
 
 /** An arrow's tail and point. */
 export function arrowEnds(a: SchemeArrow): { from: P; to: P } {
-  const dx = (Math.cos(a.angle) * a.length) / 2;
-  const dy = (Math.sin(a.angle) * a.length) / 2;
+  const dx = (own.cos(a.angle) * a.length) / 2;
+  const dy = (own.sin(a.angle) * a.length) / 2;
   return { from: { x: a.x - dx, y: a.y - dy }, to: { x: a.x + dx, y: a.y + dy } };
 }
 

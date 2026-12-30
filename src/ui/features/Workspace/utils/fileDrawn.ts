@@ -1,4 +1,5 @@
 /** A structure's file read, as the editor draws it: its atoms and bonds with the fields a drawing needs, and where it goes (./io gives these on, and reads the files) - with no file, no plugin and nothing in 3D reached. */
+import * as own from "../../../../lib/ownMath";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bondChem, chemistry } from "../../../../lib/chem/molecule";
 import type { Model } from "../store/types";
@@ -78,8 +79,8 @@ export function schemeRead({ arrow: a, pluses }: Pick<ProcessedFileResult, "arro
           {
             x: (a.x1 + a.x2) / 2 + dx,
             y: (a.y1 + a.y2) / 2 + dy,
-            angle: Math.atan2(a.y2 - a.y1, a.x2 - a.x1),
-            length: Math.hypot(a.x2 - a.x1, a.y2 - a.y1),
+            angle: own.atan2(a.y2 - a.y1, a.x2 - a.x1),
+            length: own.hypot(a.x2 - a.x1, a.y2 - a.y1),
           },
         ]
       : [],

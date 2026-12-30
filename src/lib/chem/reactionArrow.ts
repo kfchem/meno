@@ -1,3 +1,5 @@
+// (Meno's own sine, cosine, angle and length: an arrow is drawn to the same digits in every engine)
+import * as own from "../ownMath";
 import { bondFraction, type DrawingStyle, type Length } from "./style";
 
 /**
@@ -54,7 +56,7 @@ export function arrowMeasures(style: DrawingStyle, bondLength: number): ArrowMea
  * shorter than its head, it is all head, with the line in its notch.
  */
 export function arrowOutline(from: P, to: P, m: ArrowMeasures): P[] {
-  const len = Math.hypot(to.x - from.x, to.y - from.y);
+  const len = own.hypot(to.x - from.x, to.y - from.y);
   if (!(len > 0)) return [];
   const u = { x: (to.x - from.x) / len, y: (to.y - from.y) / len };
   const n = { x: -u.y, y: u.x };
@@ -77,7 +79,7 @@ export function arrowOutline(from: P, to: P, m: ArrowMeasures): P[] {
     // round about the tail, from its left side to its right
     for (let i = 1; i < 16; i++) {
       const a = Math.PI / 2 + (i / 16) * Math.PI;
-      out.push(at(t * Math.cos(a), t * Math.sin(a)));
+      out.push(at(t * own.cos(a), t * own.sin(a)));
     }
   }
   return out;
@@ -147,7 +149,7 @@ export function branchable(form: { kind?: ArrowKind | null; heads?: 0 | 1 | 2 })
 
 /** The points an arrow's line runs through: its tail, its corners, its point. */
 export function arrowPath(from: P, to: P, corners: readonly ArrowCorner[] = []): P[] {
-  const len = Math.hypot(to.x - from.x, to.y - from.y);
+  const len = own.hypot(to.x - from.x, to.y - from.y);
   if (!(len > 0) || !corners.length) return [from, to];
   const u = { x: (to.x - from.x) / len, y: (to.y - from.y) / len };
   const n = { x: -u.y, y: u.x };
@@ -169,7 +171,7 @@ export function branchPaths(from: P, to: P, form: Pick<ArrowForm, "kind" | "head
 
 /** The corner a point of the page makes, for an arrow from `from` to `to`. */
 export function cornerAt(from: P, to: P, p: P): ArrowCorner {
-  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const len = own.hypot(to.x - from.x, to.y - from.y) || 1;
   const u = { x: (to.x - from.x) / len, y: (to.y - from.y) / len };
   const d = { x: p.x - from.x, y: p.y - from.y };
   return { along: (d.x * u.x + d.y * u.y) / len, across: -d.x * u.y + d.y * u.x };
@@ -200,7 +202,7 @@ export function levelCorner(p: P, q: P, pointer: P, near: number): P {
 /** How far short of a line's end its left and right edges stop, going into a head (`arrowPieces`). */
 type Edges = { left: number; right: number };
 
-const dist = (a: P, b: P) => Math.hypot(b.x - a.x, b.y - a.y);
+const dist = (a: P, b: P) => own.hypot(b.x - a.x, b.y - a.y);
 const unitOf = (a: P, b: P): P => {
   const l = dist(a, b) || 1;
   return { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
@@ -257,7 +259,7 @@ function cornerOf(points: readonly P[], i: number) {
   const a = unitOf(points[i - 1], points[i]);
   const b = unitOf(points[i], points[i + 1]);
   const sum = { x: -a.y - b.y, y: a.x + b.x };
-  const l = Math.hypot(sum.x, sum.y);
+  const l = own.hypot(sum.x, sum.y);
   const m = l < 1e-9 ? { x: a.x, y: a.y } : { x: sum.x / l, y: sum.y / l };
   const cos = l / 2;
   const outer: 1 | -1 = a.x * b.y - a.y * b.x > 0 ? -1 : 1;
@@ -305,11 +307,11 @@ function outsideOf(c: P, { a, b, m, far, outer }: ReturnType<typeof cornerOf>, h
   const d = half * outer;
   const ends = [leftOf(c, a, d), leftOf(c, b, d)];
   if (!round) return far <= MITRE_LIMIT ? [{ x: c.x + m.x * d * far, y: c.y + m.y * d * far }] : ends;
-  const turn = Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+  const turn = own.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
   const n = Math.max(1, Math.ceil(Math.abs(turn) / (Math.PI / 8)));
   const from = { x: ends[0].x - c.x, y: ends[0].y - c.y };
   return Array.from({ length: n + 1 }, (_, k) => {
-    const [cos, sin] = [Math.cos((turn * k) / n), Math.sin((turn * k) / n)];
+    const [cos, sin] = [own.cos((turn * k) / n), own.sin((turn * k) / n)];
     return { x: c.x + from.x * cos - from.y * sin, y: c.y + from.x * sin + from.y * cos };
   });
 }
@@ -364,7 +366,7 @@ function partsOf(points: readonly P[], width: number, round: boolean): { parts: 
 
 /** A round end, `r` across, about `c`. */
 function disc(c: P, r: number): P[] {
-  return Array.from({ length: 16 }, (_, i) => ({ x: c.x + r * Math.cos((i / 16) * 2 * Math.PI), y: c.y + r * Math.sin((i / 16) * 2 * Math.PI) }));
+  return Array.from({ length: 16 }, (_, i) => ({ x: c.x + r * own.cos((i / 16) * 2 * Math.PI), y: c.y + r * own.sin((i / 16) * 2 * Math.PI) }));
 }
 
 /** The gap between the dashes of a line `width` wide. */
