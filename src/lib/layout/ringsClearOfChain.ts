@@ -8,6 +8,7 @@
  * (dermorphin's third residue, 0.60 of a bond from the O). It goes over to the next residue's N-H with every angle as it was, where it then
  * stands clear of that H as well (0.93), and stays where a proline or another side chain is in the way there.
  */
+import * as ownMath from "../ownMath";
 import { sideAtoms, type Grown } from "./assemble";
 import { add, dist, dot, scale, sub, type Point } from "./geometry";
 import type { Molecule } from "./perceive";
@@ -36,7 +37,7 @@ function writtenHs(mol: Molecule, atoms: readonly number[], pos: Grown): Point[]
     if (mol.el[n] !== "N" || !mol.hs[n] || mol.neighbours[n].length !== 2) return [];
     const p = pos.get(n)!;
     const out = mol.neighbours[n].map((v) => sub(p, pos.get(v)!)).reduce(add);
-    const l = Math.hypot(out.x, out.y);
+    const l = ownMath.hypot(out.x, out.y);
     return l > 0.1 ? [add(p, scale(out, H_OFF / l))] : [];
   });
 }
