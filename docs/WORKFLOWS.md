@@ -3527,12 +3527,16 @@ one molecule are each turned as their own source was. The set keeps how
 each was turned as it was laid out (`WorkflowSet.turned`, saved with
 it), and its frame is fitted to them so turned at every edit after
 (workflow/fitFrames `memberBoxes`): no molecule lies on the set's name.
-Turned by hand, a molecule moves nothing, then or later. As its step runs
-again, one that what came in says the turn of - passed through, or laid
-over what it was worked out from - is turned as that is now; any other
-the step gives again with its atoms where they were - the same conformers,
-searched for again - stays turned as it is then, by hand or not, and the
-set is laid out for it so (run `asItStood`). A larger look or size lays the
+Turned by hand, a molecule moves nothing, then or later, and stays so
+turned as its step runs again and gives it with its atoms where they were:
+one that what came in says the turn of - passed through, or laid over what
+it was worked out from - until that is turned, and then it is turned as
+that is (run `followed`); any other - the same conformers, searched for
+again - always (run `asItStood`). The set is laid out for it so, and keeps,
+beside a turn made by hand, what its source said then
+(`WorkflowSet.turnSaid`, saved with it), to know a source turned since. A
+run adds no turn of its own to what Undo takes back: undone, what stood
+there before stands as it was turned. A larger look or size lays the
 set out again for each as it is turned then (run `fitResultSets`). A room for
 every turn - the ball about the molecule's middle - would make a set of
 one long molecule two to five times as high (a decane's three), so the

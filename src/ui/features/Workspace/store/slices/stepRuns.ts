@@ -61,7 +61,7 @@ import { lastPass, passEntries, ranOut, startsFrom } from "../../workflow/repeat
 import { kindInfo, optionsOf, takesNothing, type Holds3D, type SetKind, type StepKind, isSetKind } from "../../workflow/kinds";
 import { failuresLine, folded, stoppedSaid, type Failure, type FailureKind } from "../../workflow/failures";
 import { drawnTaken } from "../../workflow/drawnTaken";
-import { setRan as putRan, setRunning } from "../../workflow/model";
+import { holdTurnSaid, setRan as putRan, setRunning } from "../../workflow/model";
 import { nameKept } from "../../workflow/doerKept";
 import { withDoer } from "../../workflow/doneBy";
 import { asideOf, asideSaid, bondsSaidOn, stoppedAt, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, asAnswered, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnMade, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, type Prepared, workedOf, notReadNamed, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, refusalOf, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
@@ -496,7 +496,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (by === "meno" && step.kind === "rebond") return rebondOff(id, at);
     if (by === "meno") {
       const before = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
-      edit("run step", (x) => runMenoStep(x, id, { ...w, byOf, now: at, turnsOf: turnsKept }));
+      edit("run step", (x) => runMenoStep(x, id, { ...w, byOf, now: at, turnsOf: turnsKept, turnSaid }));
       return void turnNew(before);
     }
     const plugin = pluginById(by);
@@ -907,7 +907,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       said = { ...said, aside, said: [said.said, ...counted].join(" \u00b7 ") };
     }
     const before = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
-    edit("run step", (x) => withAsked(x, id, key, (input) => ranAs(x, id, said, input, { ...w, byOf, now: at, turnsOf: turnsKept }), past && said.ok ? left : undefined));
+    edit("run step", (x) => withAsked(x, id, key, (input) => ranAs(x, id, said, input, { ...w, byOf, now: at, turnsOf: turnsKept, turnSaid }), past && said.ok ? left : undefined));
     turnNew(before);
   }
 
@@ -1048,7 +1048,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const entries = bonding ? setEntries(bonding.molecules, bonding.holds as Holds3D) : [];
     if (!rebondKeysKnown(entries) && !(await askedFirst(id, at, entries.length, (known, left) => rebondKeysAsked(entries, known, left)))) return;
     const before = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
-    edit("run step", (x) => runMenoStep(x, id, { ...w, byOf, now: at, turnsOf: turnsKept }));
+    edit("run step", (x) => runMenoStep(x, id, { ...w, byOf, now: at, turnsOf: turnsKept, turnSaid }));
     turnNew(before);
   }
 
@@ -1089,7 +1089,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     // (the structures it draws, their identities known first - off the drawing thread, workflow/entriesMade `whenDrawnKnown` - so
     //  that putting them down works none out)
     whenDrawnKnown(recorded(results), () => {
-      edit("add results", (x) => put(x, (kept) => withResults(kept, step, outcome, w, turns)));
+      edit("add results", (x) => put(x, (kept) => holdTurnSaid(withResults(kept, step, outcome, w, turns), id, turnSaid)));
       atTheirEnds(before);
       turnNew(before);
       listsShown(before);
@@ -1137,7 +1137,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const entries = setEntries(input.molecules, input.holds);
     const turnOf = (e: SetEntry) => (e.from != null ? turns[e.from] : undefined);
     const stood = stoodOf(d, id, all);
-    return LAID_OVER.includes(kind) ? seenAs(all, laidOver(all, entries, turnOf), stood) : viewKeptOrFirst(all, entries, turnOf, stood);
+    return LAID_OVER.includes(kind) ? seenAs(all, laidOver(all, entries, turnOf), stood, turnsSaid) : viewKeptOrFirst(all, entries, turnOf, stood, turnsSaid);
   }
 
   /**
@@ -1151,7 +1151,13 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const stood = stoodOf(d, id, all);
     if (!input || input.holds === "structures") return stood.some(Boolean) ? stood.map((s) => s?.turn) : undefined;
     const turns = get().turns3d;
-    return viewKeptOrFirst(all, setEntries(input.molecules, input.holds), (e) => (e.from != null ? turns[e.from] : undefined), stood);
+    return viewKeptOrFirst(all, setEntries(input.molecules, input.holds), (e) => (e.from != null ? turns[e.from] : undefined), stood, turnsSaid);
+  }
+
+  /** What came in says of each molecule whose turn by hand a run kept, by that turn (workflow/run `followed`). */
+  const turnsSaid = new WeakMap<Turn3D, Turn3D>();
+  function turnSaid(turn: Turn3D) {
+    return turnsSaid.get(turn);
   }
 
   /** Of each of `all` step `id` gives, how it is turned on the page where it stands there already (workflow/run `asItStood`). */
@@ -2879,7 +2885,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const shown = stepOf(doc.getState(), id)?.runs?.[index]?.results;
       whenDrawnKnown(shown ? recorded(shown) : [], () => {
         const was = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
-        edit("show run", (x) => showRun(x, id, index, w, (results, kind) => turnsFor(x, id, kind, results)));
+        edit("show run", (x) => holdTurnSaid(showRun(x, id, index, w, (results, kind) => turnsFor(x, id, kind, results)), id, turnSaid));
         atTheirEnds(was);
         turnNew(was);
       });
