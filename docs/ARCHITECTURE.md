@@ -649,7 +649,8 @@ another time is not there with any.
   picture only once `Workspace` has told `wholeDrawn`: the first frame drawn since it
   came in front with nothing on its way and every letter set
   (`components/wholeFrame.tsx`; what waits for its letters says so in its
-  `userData`). Till then the page is not seen (`components/pageSeen.ts`), and nothing
+  `userData`). Each showing has a `wholeDrawn` of its own, told even where the page was
+  put by and shown again before it was drawn in between. Till then the page is not seen (`components/pageSeen.ts`), and nothing
   on it eases: letters, structures and the lines of tables stand there as they are
   given, and what is taken off is gone, so that no easing is waited for. From then on
   all of it eases as in the app, whose page is seen from the start. Given back, the picture written anew is laid under the page atom on

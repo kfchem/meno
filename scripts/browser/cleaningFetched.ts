@@ -91,8 +91,8 @@ export async function cleaningFetched(page: Page, url: string, name: string, err
   await page.send("Network.setCacheDisabled", { cacheDisabled: false });
   const file = await page.evaluate<string>(`performance.getEntriesByType("resource").map((r) => r.name).find((f) => f.includes("/editing/cleaning-"))`);
   await go();
-  const [still, longest, whole] = await ticking(page, file);
-  console.log(`cleaning, with nothing of it there: fetched and read in within ${whole.toFixed(1)} ms, the page held ${longest.toFixed(1)} ms at the longest (${still.toFixed(1)} ms with nothing coming)`);
-  held(`cleaning, with nothing of it there, holds the page no longer than ${HOLD_MOST} ms as it is read in`, longest <= Math.max(HOLD_MOST, 2 * still));
+  const { still, holds, whole, brought } = await ticking(page, file);
+  console.log(`cleaning, with nothing of it there: fetched and read in within ${whole.toFixed(1)} ms, the page held ${holds.toFixed(1)} ms at the longest (${still.toFixed(1)} ms with nothing coming; with it came ${brought.join(", ") || "nothing"})`);
+  held(`cleaning, with nothing of it there, holds the page no longer than ${HOLD_MOST} ms as it is read in`, holds <= Math.max(HOLD_MOST, 2 * still));
   console.log(`Clean up over 50 Mbit/s: ${waits[0].toFixed(0)} ms the first time, its part fetched; ${waits[1].toFixed(0)} ms the next`);
 }

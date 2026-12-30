@@ -63,9 +63,7 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
       const ends = (k) => at.reduce(([lo, hi], p) => [Math.min(lo, p[k]), Math.max(hi, p[k])], [1e9, -1]).join(" to ");
       return at.length ? "x " + ends(0) + ", y " + ends(1) + ", by " + apart.reduce((most, i) => Math.max(most, Math.abs(a.data[i] - b.data[i])), 0) : "";
     })()`);
-  // (what the site's letters do they do each time; a line of a picture that a slow machine drew late, it draws right in another round: three at most)
-  let apartIn: string[] = [];
-  for (let round = 0; round < 3 && (!round || apartIn.length); round++) {
+  const compared = async () => {
     const pictures: string[][] = [];
     const places: string[] = [];
     for (const size of ["10px", "16px", "24px"]) {
@@ -88,11 +86,24 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
           return { still, box: JSON.stringify(clip), data: (await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } })).data };
         };
         let last = await look();
-        await until(`${part} at rest`, async () => {
+        const atRest = () => until(`${part} at rest`, async () => {
           const [before, now] = [last, await look()];
           last = now;
           return before.still && now.still && before.box === now.box && before.data === now.data;
         });
+        await atRest();
+        // (all of the window drawn anew: a browser that draws without a graphics card draws only what changed, and can leave a line at the
+        //  edge of that as it was a frame before, till something else changes there)
+        await page.evaluate(`(async () => {
+          const frames = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
+          const over = Object.assign(document.createElement("div"), { style: "position: fixed; inset: 0; z-index: 2147483647; background: white; pointer-events: none" });
+          document.body.append(over);
+          await frames();
+          over.remove();
+          await frames();
+        })()`);
+        last = await look();
+        await atRest();
         boxes.push(last.box);
         return last.data;
       };
@@ -105,10 +116,16 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
       places.push(boxes.join(" "));
     }
     await page.evaluate(`void (document.documentElement.style.fontSize = "")`);
-    apartIn = (await Promise.all([0, 2].flatMap((k) => pictures[k].map((one, i) => differ(one, pictures[1][i]))))).filter(Boolean);
+    const apartIn = (await Promise.all([0, 2].flatMap((k) => pictures[k].map((one, i) => differ(one, pictures[1][i]))))).filter(Boolean);
     if (new Set(places).size > 1) apartIn.push(places.join("; "));
-  }
-  held(`the site's own letters 10, 16 or 24 px, the column and a menu are the same to the pixel${apartIn.map((d) => ` (${d})`).join("")}`, !apartIn.length);
+    return { apartIn, at: places[1] };
+  };
+  // (what the site's letters do they do each time; a line the browser left undrawn, seen on GitHub's machines alone, it draws right in another
+  //  round: once more then, and what the first showed is said)
+  const first = await compared();
+  const { apartIn, at: standAt } = first.apartIn.length ? await compared() : first;
+  const once = first.apartIn.length && !apartIn.length ? `; the first time not: ${first.apartIn.join(", ")}` : "";
+  held(`the site's own letters 10, 16 or 24 px, the column and a menu are the same to the pixel, each at ${standAt}${once}${apartIn.map((d) => ` (${d})`).join("")}`, !apartIn.length);
 
   // ---- looked at
   await mouse("mouseMoved", { x: 2, y: 2 });
