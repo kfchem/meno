@@ -2899,7 +2899,7 @@ and says it may be one. ONO2 left of its bond is read outward from it,
 O-O-N=O, and the atom says it may be a nitrate (written on that side, a
 nitrate is O2NO). A file's alias is a name, not its display,
 and is read as written on either side. An atom written with what it
-carries - CHPh, CMe2, NBoc, SO2 - between bonds on both sides of it, whose
+carries - CMe2, NBoc, SO2 - between bonds on both sides of it, whose
 row would lie over a bond of the atoms beside it, or as near to one as a
 charge is kept from it, is drawn in two lines, as a CH2's H are (IUPAC
 GR-2.1.7): the symbol on its atom, the rest under it in a valley and over
@@ -2913,7 +2913,11 @@ so no longer, and from then on as it is set at the end (`utils/rowsOnWay`,
 `Atom.rows`), however the bonds lie between. Its atom and its bonds stay where they are, and a row that
 lies on none stays a row, as CO does in a chain and NBoc at a ring's foot;
 so NMe in a chain is a row in Meno's own style and two lines in the ACS's,
-whose letters are wider. Set by hand over or under its symbol (*Label
+whose letters are wider. One whose atom has an H of its own there - CHOH,
+CHPh, SiHMe (`carriedPastH`) - reads wrong wherever it is parted, and is a
+row at every place, told to lie on a bond where it does (`TextItem.overBond`,
+`lib/chem/layoutStructures` `rowsOverBonds`): one typed there is drawn out as
+a branch (docs/EDITOR-2D.md). Set by hand over or under its symbol (*Label
 side*, docs/EDITOR-2D.md), it is drawn there whatever its row meets, and the
 layout reckons both its lines there (`lib/layout/names` `twoLineBoxes`);
 with none set, the layout reckons the row where it

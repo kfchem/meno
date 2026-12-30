@@ -156,21 +156,23 @@ describe("a CH with what it carries, typed in the middle of a chain", () => {
     expect(p.st().model.atoms.map((a) => a.el)).toEqual(["C", "C", "CHOH", "C", "CHOH", "C", "C"]);
   });
 
-  it("keeps its label's weight, a wedge at it and a double bond beside it; Undo gives them back with the letters", () => {
-    const p = page(zigzag(true), [2, 1, 1, 1]);
-    const at = p.ids[2];
-    const wedge = p.st().model.bonds.find((b) => b.a === at)!;
-    p.st().setBondStereo(wedge.id, "up");
-    p.typed(at, "CHOMe");
-    p.doc.undo();
-    p.st().setLabelWeight([at], "bold");
-    const bonds = p.st().model.bonds;
-    const written = says(p.st().model);
-    p.st().drawBranchesOut([at]);
-    expect(p.st().model.bonds.slice(0, 4)).toEqual(bonds);
-    const [b] = p.branches(at);
-    expect([b.el, p.atom(b.id).weight]).toEqual(["OMe", "bold"]);
-    expect(says(p.st().model).formula).toBe(written.formula);
+  it("keeps its label's weight, a wedge at it and a double bond beside it, and says the configuration the letters said", () => {
+    for (const wedged of [0, 1]) {
+      const p = page([...zigzag(true), [3 * SIN, -0.5]], [2, 1, 1, 1, 1]);
+      const at = p.ids[2];
+      const wedge = p.st().model.bonds.filter((b) => b.a === at || b.b === at)[wedged];
+      p.st().setBondStereo(wedge.id, "up");
+      p.typed(at, "CHOMe");
+      p.doc.undo();
+      p.st().setLabelWeight([at], "bold");
+      const bonds = p.st().model.bonds;
+      const written = says(p.st().model);
+      p.st().drawBranchesOut([at]);
+      expect(p.st().model.bonds.slice(0, 5)).toEqual(bonds);
+      const [b] = p.branches(at);
+      expect([b.el, p.atom(b.id).weight]).toEqual(["OMe", "bold"]);
+      expect(says(p.st().model)).toEqual(written);
+    }
   });
 
   it("written by a step's or a conversation's `writeLabel`, not typed, stays one row", () => {
