@@ -25,6 +25,8 @@ const SITE = "rgb(200, 220, 255)";
 const ABOVE_CHIP = 0.55;
 /** From how much of a molecule's ink seen otherwise it has been turned. */
 const TURNED = 0.1;
+/** Up to how much of it seen otherwise it is the same picture: a light round it that is still going, however pale, is more. */
+const SAME = 0.005;
 /** How long a pointer that has dragged a molecule is held still before it is let go: longer than one that turns on by itself then (coastFrom), so that it stands as the drag turned it on any machine. */
 const HELD_STILL = 250;
 
@@ -74,11 +76,14 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   })()`);
   for (const id of ["looked", "edited", "last"]) await until(`"${id}" to be shown in its turn`, () => has(id, `!!root.querySelector(".page.shown")`));
   await rest(1500);
+  let bare: Ink | undefined;
   for (const id of ["looked", "edited"]) {
     const kept = await ofMolecule(id);
     await reach(id);
     const live = await ofMolecule(id);
-    held(`"${id}": the frame kept is of the page come to rest, as it is once reached into, nothing on it lit or marked (coloured ${kept.coloured} ${kept.first}, then ${live.coloured}; ink ${kept.sum.toFixed(0)}, then ${live.sum.toFixed(0)})`, kept.sum > 1000 && !kept.coloured && !live.coloured && Math.abs(kept.sum - live.sum) < 0.02 * live.sum);
+    const apart = await otherwise(page, live, kept);
+    bare = live;
+    held(`"${id}": the frame kept is of the page come to rest, as it is once reached into, nothing on it lit or marked (coloured ${kept.coloured} ${kept.first}, then ${live.coloured}; ink ${kept.sum.toFixed(0)}, then ${live.sum.toFixed(0)}, ${apart.toFixed(3)} of it otherwise)`, kept.sum > 1000 && !kept.coloured && !live.coloured && apart <= SAME);
   }
 
   // Selected by a press held on it, let go by one on nothing
@@ -105,7 +110,8 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await until(`the page of "last"`, () => has("last", `!!root.querySelector(".page.shown:not([inert])")`));
   await rest(800);
   const left = await ofMolecule("edited");
-  held(`left for another in one move, the light the molecule had under the pointer is gone from the frame kept (coloured ${lit.coloured}, then ${left.coloured})`, lit.coloured > 0 && !left.coloured);
+  const [withLight, without] = [await otherwise(page, bare!, lit), await otherwise(page, bare!, left)];
+  held(`left for another in one move, the light the molecule had under the pointer is gone from the frame kept (coloured ${lit.coloured}, then ${left.coloured}; ${withLight.toFixed(3)}, then ${without.toFixed(3)} of its ink otherwise)`, lit.coloured > 0 && withLight > SAME && !left.coloured && without <= SAME);
 
   // Within the corners
   const corner = await page.evaluate<Box>(`(({ x, y }) => ({ x, y, width: 60, height: 60 }))(document.getElementById("looked").getBoundingClientRect())`);
