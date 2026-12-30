@@ -265,7 +265,7 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
  * is said of a plugin missing, or offline, is said as before).
  */
 export function chemistryStep(chem: ChemState, share: number | undefined, card?: FirstSetUpCard, bytes?: number): string | null {
-  // (the card's phrase: lib/plugins/firstSetUp `firstSetUpStep`)
+  // (the card's phrase: lib/plugins/setUpCard `firstSetUpStep`)
   if (chem.state === "setting-up") return firstSetUpStep(share != null ? "files" : "environment", chem.plugin, share, bytes);
   if (chem.state === "starting") return `Starting ${chem.plugin}`;
   // (the first start's card setting chemistry up: its step, as the card says it)

@@ -1,7 +1,7 @@
 import type { TabKind } from "../../lib/core";
 import { cataloguedKinds, kindOf, kinds, MARK_REACH, MENO_KINDS, textKinds, type Kind } from "../../lib/io/kinds";
 import { doorFor } from "../features/Workspace/parts/asked";
-import { ahead, part, type Doors } from "../features/Workspace/parts/registry";
+import { part, type Doors } from "../features/Workspace/parts/registry";
 import { opensAsText } from "../features/Workspace/utils/io";
 import { keptNamedIn, workspaceProblem } from "../features/Workspace/utils/workspace";
 import { holdOutputsOf } from "../../lib/calc/asks";
@@ -49,9 +49,9 @@ function shownAsItIs(name: string, head: string): boolean {
  * the plugin added - got first, where it is on offer online - and the file
  * read again as what it is (`again`). One shown as what it is
  * (`shownAsItIs`, by its name and its start, `headOf`) is not said. What lists
- * them is fetched as the button is shown, where it is still to come
- * (Workspace/parts/plugins); where it cannot be had, that is said by the mark
- * of the page `on` stands for, and the notice has its button again.
+ * them is fetched by that press where it is still to come
+ * (Workspace/parts/plugins); where it cannot be had, the mark of the page
+ * whose store is `on` says so, and the notice has its button again.
  */
 export function sayNoneTold(names: readonly string[], again: (told: string[]) => void, tell: (name: string) => Promise<Kind | null>, headOf: (name: string) => string = () => "", on: object | null = null): void {
   const said = names.filter((n) => !shownAsItIs(n, headOf(n)));
@@ -111,7 +111,6 @@ export function sayNoneTold(names: readonly string[], again: (told: string[]) =>
       },
     });
   offer();
-  ahead("plugins");
 }
 
 /** The plugin that reads a kind only plugins not added read: the first it names (lib/io/kinds `offeredKinds`) - here, or on offer online. */

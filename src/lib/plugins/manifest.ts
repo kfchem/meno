@@ -1107,7 +1107,7 @@ function read<T>(raw: unknown, one: (v: unknown) => T | null, key: (t: T) => str
  * does not speak, its environment of a kind it does not make, or filling a
  * role or adding a kind of step it does not know - and what, in words; none,
  * where it is not. Such a plugin is not taken (`acceptManifest`): it is said
- * to be for a newer Meno, never added half-read (./known `setInstalled`).
+ * to be for a newer Meno, never added half-read (./inPlace `setInstalled`).
  */
 export function newerOf(raw: unknown): string | null {
   const m = raw as Record<string, unknown> | null;

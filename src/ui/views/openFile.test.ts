@@ -116,22 +116,18 @@ describe("texts nothing told, opened while the plugins online are not listed", (
     giveLater("plugins", () => (fetched++, Promise.reject(new Error("offline"))));
     const [page, marked] = [{}, [] as string[]];
     const over = saidOn(page, (said) => marked.push(said));
-    vi.spyOn(console, "error").mockImplementation(() => {});
     sayNoneTold(["water.out"], () => {}, none, undefined, page);
-    await vi.waitFor(() => expect(fetched).toBe(1));
-    // (asked ahead as the button came, and not to be had: said only once it is pressed)
-    await new Promise((r) => setTimeout(r));
-    expect(marked).toEqual([]);
+    expect([fetched, marked]).toEqual([0, []]);
     useNotices.getState().notices[0].action!.run();
     expect(useNotices.getState().notices[0].text).toBe("Listing the plugins online…");
     await vi.waitFor(() => expect(marked).toEqual([expect.stringMatching(/^Plugins online: a part of Meno could not be loaded/)]));
     await vi.waitFor(() => expect([useNotices.getState().notices[0].text, useNotices.getState().notices[0].action?.label]).toEqual(["No plugin added reads water.out.", "List the plugins online"]));
-    expect(fetched).toBe(2);
+    expect(fetched).toBe(1);
     listing.mockImplementation(async () => void useOnline.setState({ state: "failed", problem: "Listing them needs the network." }));
     giveLater("plugins", async () => (fetched++, { listOnline: listing }));
     useNotices.getState().notices[0].action!.run();
     await vi.waitFor(() => expect(useNotices.getState().notices[0].text).toBe("Listing them needs the network."));
-    expect([fetched, marked.length]).toEqual([3, 1]);
+    expect([fetched, marked.length]).toEqual([2, 1]);
     expect(listing).toHaveBeenCalledWith(true);
     over();
   });

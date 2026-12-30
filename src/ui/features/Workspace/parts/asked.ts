@@ -31,8 +31,8 @@ export function saidOn(on: object, say: (said: string) => void): () => void {
 
 const sayLost = (name: PartName, on: object | null) => on && marks.get(on)?.(notFetched(name));
 
-/** `act` done with a part's door: at once, in the same turn, where it is there. `on`: the store of the page the gesture was made on, or null in the app's own window, which has every part. */
-export const doWith = <N extends PartName>(name: N, on: object | null, act: (door: Doors[N]) => void): void => whenThere(name, act, () => sayLost(name, on));
+/** `act` done with a part's door: at once, in the same turn, where it is there. `on`: the store of the page the gesture was made on. */
+export const doWith = <N extends PartName>(name: N, on: object, act: (door: Doors[N]) => void): void => whenThere(name, act, () => sayLost(name, on));
 
 /** The document each page is drawn from, for what waits on it. */
 const docs = new WeakMap<object, DocumentStore<WorkspaceDocument>>();
@@ -104,7 +104,7 @@ export function onceThere(name: PartName, on: object, act: () => void, same?: st
   );
 }
 
-/** The same for what waits anyway: a part's door once it is there, or null where it could not be fetched, which is said. Where the part may be there already, `part(name) ??` before it spares the wait. */
+/** The same for what waits anyway: a part's door once it is there, or null where it could not be fetched, which is said. Where the part may be there already, `part(name) ??` before it spares the wait. `on` null: asked in no page, as the app's own window does, which has every part. */
 export const doorFor = async <N extends PartName>(name: N, on: object | null): Promise<Doors[N] | null> =>
   part(name) ??
   (await need(name).catch(() => {
