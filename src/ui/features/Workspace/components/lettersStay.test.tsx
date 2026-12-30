@@ -11,7 +11,6 @@ import { useDrawnLayout } from "./drawnLayoutContext";
 import Labels2D from "./Labels2D";
 import { LETTERS_MOST_MS } from "./lettersFirst";
 import { forgetLetters } from "./setLetters";
-import { measured } from "../../../../testing/timeouts";
 
 // A label that changes is never blank: in every frame drawn the letters are those of the drawing the bonds are drawn from. Through the
 // real provider, labels and batch; only the setting of letters - off the page's thread, in a page - is done here, when the test says.
@@ -179,7 +178,7 @@ describe("a label that changes", () => {
       expect(new Set(frames.map((f) => f.bonds)).size).toBe(1);
       expect(last(frames).letters).toContain("N");
     }
-  }, measured(400));
+  });
 
   it("become one of letters never set is as it was, bonds and all, till they are set, and then the new one whole", async () => {
     const { st, after, n } = await page();
@@ -191,7 +190,7 @@ describe("a label that changes", () => {
     for (const f of frames.slice(2)) expect([f.letters, f.laid]).toEqual([last(frames).laid, last(frames).laid]);
     expect(last(frames).letters).toBe([..."HSe"].filter((c) => last(frames).laid.includes(c)).sort().join(""));
     expect(last(frames).bonds).not.toBe(before.bonds);
-  }, measured(400));
+  });
 
   it("whose letters do not come is drawn all the same soon after, what was there standing where it stood till they do", async () => {
     const { st, after, n } = await page();
@@ -201,7 +200,7 @@ describe("a label that changes", () => {
     expect(frames[most].bonds).not.toBe(before.bonds);
     for (const f of frames.slice(0, most + 3)) expect([f.letters, f.at]).toEqual([before.letters, before.at]);
     expect(last(frames).letters).toBe(last(frames).laid);
-  }, measured(400));
+  });
 
   it("waits for nothing while the pointer has hold of anything, nor where an atom went with it", async () => {
     for (const how of ["held", "gone"]) {
@@ -218,7 +217,7 @@ describe("a label that changes", () => {
       pending = [];
       forgetLetters();
     }
-  }, measured(400));
+  });
 
   it("stays while another typeface's file is read and its letters are set", async () => {
     const { st, after, n } = await page();
@@ -229,5 +228,5 @@ describe("a label that changes", () => {
     seen.push(...(await after(() => st().toggleRadical(n), 8, 2)));
     for (const f of seen) expect([f.letters.includes("N"), f.least]).toEqual([true, 1]);
     expect(last(seen).letters).toBe("HN");
-  }, measured(400));
+  });
 });
