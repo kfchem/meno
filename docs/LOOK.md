@@ -216,6 +216,20 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   word at their corner; and the number under one that a step numbered
   is as strong as it. Nothing of a structure, or by it, has a time of
   its own.
+- **A molecule in 3D holds still as it is changed** (`utils/heldStill`): it
+  is drawn and turned about the middle of its atoms, and an atom more or
+  fewer moves that middle. In the frame of the change everything drawn of it
+  is told about the new middle, so that no atom that stays moves by a pixel,
+  in any frame, and its labels, numbers, measured distances, shade and chip
+  go with it - in a superposition, every structure's
+  (`utils/superposedGlide`). An atom that comes grows out of the atom it
+  hangs on over `base`, one that goes shrinks back into it, a group whole;
+  where it hangs on none, or on two as near, it does so where it is. A bond
+  that comes or goes thickens or thins with them, and the sticks of a bond of
+  another order part or close as the other look is gone over to. Undo and
+  Redo do the same, and a change in the middle of one goes on from what is
+  drawn. A molecule fewer than half of whose atoms were there before - a file
+  opened, a page shown - is simply there.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.
