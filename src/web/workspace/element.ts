@@ -227,13 +227,24 @@ function onSight(el: Seen): void {
 
 /** How long one waits for its turn on the page's one renderer, in ms, before it asks again. */
 const TURN_ASKED = 250;
-let turns = Promise.resolve();
+/** What waits for its turn, the longest first; one taken out of the page waits no more. */
+const waiting = new Set<() => Promise<void>>();
+let going = false;
 /** `shows` once those before it have shown, and no visitor is at the element whose page is drawn. */
-function inTurn(shows: () => Promise<void>): void {
-  turns = turns.then(async () => {
-    while (drawing?.matches(":hover, :focus-within")) await new Promise((go) => setTimeout(go, TURN_ASKED));
-    await shows();
-  });
+async function inTurn(shows: () => Promise<void>): Promise<void> {
+  waiting.add(shows);
+  if (going) return;
+  going = true;
+  while (waiting.size) {
+    if (drawing?.matches(":hover, :focus-within")) {
+      await new Promise((go) => setTimeout(go, TURN_ASKED));
+      continue;
+    }
+    const [next] = waiting;
+    waiting.delete(next);
+    await next().catch(console.error);
+  }
+  going = false;
 }
 
 /** The element's class, made where a page's elements can be. */
@@ -332,7 +343,7 @@ function made(): CustomElementConstructor {
     connectedCallback(): void {
       // (set as properties before the script was there, they hide those of this class: the last of them `value`, which goes before the attributes)
       for (const name of [...Object.keys(WRITTEN), "smiles", "edit", "value"] as "value"[]) {
-        if (!Object.hasOwn(this, name)) continue;
+        if (!Object.prototype.hasOwnProperty.call(this, name)) continue;
         const early = this[name];
         delete (this as Partial<WorkspaceElement>)[name];
         this[name] = early;
@@ -356,6 +367,7 @@ function made(): CustomElementConstructor {
       // (what is asked of it while it is out goes on)
       this.#turn = new AbortController();
       outOfSight(this);
+      waiting.delete(this.#shows);
       // (one only moved is back by then; else all it is drawn by is let go, so that nothing outside it holds it: what it holds stays its own)
       queueMicrotask(() => this.isConnected || this.#editor?.away());
       // (put back in the page before it was drawn, it is drawn then)
@@ -534,13 +546,12 @@ function made(): CustomElementConstructor {
     seen(): void {
       // (not to be had: said once a visitor reaches for it)
       if (!this.#file || this.querySelector(":scope > img")) return void fetched().catch(() => {});
-      // (its turn may be long in coming, and does not keep one that was taken out of the page meanwhile)
-      const me = new WeakRef(this);
-      inTurn(async () => {
-        const el = me.deref();
-        if (el?.isConnected && !el.#page.classList.contains("shown")) await el.#reach();
-      });
+      void inTurn(this.#shows);
     }
+
+    #shows = async (): Promise<void> => {
+      if (!this.#page.classList.contains("shown")) await this.#reach();
+    };
 
     #watched(): void {
       if (this.#may() && (this.#use() === "edited" || this.#file || this.#now?.drawn || this.#beside())) onSight(this);
