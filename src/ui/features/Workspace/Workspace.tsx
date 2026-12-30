@@ -206,7 +206,7 @@ import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib
 import { doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
 import { frameOfSelection, putAroundSelection, selectionMadeSet } from "./parts/askedAbout";
 import type { Doors } from "./parts/registry";
-import { part } from "./parts/registry";
+import { ahead, part } from "./parts/registry";
 import { useAhead, usePart } from "./parts/usePart";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
@@ -1611,8 +1611,14 @@ function WorkspaceContent({
   // (what is typed there is laid out)
   useAhead("cleaning", !!quickAdd && edited);
   // (Copy and Export are likely next: a copy goes on the clipboard within a moment of its press, or a browser refuses it)
-  const anySelectedNow = useEditor(anySelected);
-  useAhead("exporting", (!!menu || anySelectedNow) && edited);
+  // (heard of the store itself: the page is not drawn anew for it, under a drag that has just selected what it moves)
+  useAhead("exporting", !!menu && edited);
+  useEffect(() => {
+    if (!edited || part("exporting")) return;
+    const look = (st: EditorState) => void (anySelected(st) && ahead("exporting"));
+    look(store.getState());
+    return store.subscribe(look);
+  }, [edited, store]);
   // the pen's card, while writing with a mouse or a trackpad (docs/PRESENTING.md, *Handwriting*)
   const inkMode = useEditor((s) => s.inkMode);
   const endInk = useCallback(() => store.getState().setInkMode(null), [store]);
@@ -2371,7 +2377,6 @@ function WorkspaceContent({
   useAhead("workflow", useEditor((s) => s.sets.length > 0 || s.steps.length > 0));
   // (slides and print frames, the talk given from them, and what is written for paper: likewise)
   const presenting = usePart("presenting");
-  const exportingHere = usePart("exporting");
   useAhead("presenting", useEditor((s) => s.slides.length > 0));
   // (the texts' sheets, and what the column shows of them: there wherever a page holds one)
   const column = usePart("column");
@@ -2392,6 +2397,8 @@ function WorkspaceContent({
   };
   // Export: the kind and its options asked in a card over the canvas, then the file's name
   const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside; overWords?: boolean; cut?: string[] } | null>(null);
+  // (there as the card is, which opens with it)
+  const exportingHere = exporting && part("exporting");
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
   const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, listed, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
