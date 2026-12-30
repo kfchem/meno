@@ -10,7 +10,7 @@
 import type { State, TabInstance } from "../../lib/core";
 import type { DocumentStore } from "../../lib/doc";
 import { quietlyAmended } from "../../lib/doc/document";
-import { allWritten, namesBeingWritten, saveUnderWay } from "../../lib/doc/beingWritten";
+import { allWritten, namesBeingWritten, saveUnderWay, watchWriting } from "../../lib/doc/beingWritten";
 import { closingOf, closingSaid, TAB_WAIT_SAID, tabGoesSaid, WAIT_SHOWN_AFTER_MS, waitSaid, writingSaid, type Closing, type Goes } from "../../lib/doc/closing";
 import { saverOf } from "../../lib/doc/savers";
 import { turnsOf } from "../../lib/doc/saveTurns";
@@ -137,8 +137,19 @@ export function leavingOf(shell: LeavingShell): Leaving {
     sameUnsent(then, now) && (!!now.onlyUnsent || (!then.onlyUnsent && (Object.is(quietlyAmended(then.state), now.state) || onlyJobs(now.id, then.state, now.state))));
   // (what is asked or waited for now: a tab's wait takes away its own card alone)
   let shown: Leave | null = null;
+  // (while a tab's question stands: saved since, its name still asked for as that came up, there is nothing left to ask, and it closes)
+  let savedSince: (() => void) | undefined;
   const show = (what: Leave | null) => {
     shown = what;
+    savedSince = void savedSince?.();
+    if (what?.kind === "tab")
+      savedSince = watchWriting(() => {
+        if (goesWith(what.id)) return;
+        show(null);
+        if (!shell.tabs().tabsById[what.id]) return;
+        if (saveUnderWay(what.id)) void closeOnceSaved(what.id);
+        else closeSaved(what.id);
+      });
     shell.show(what);
   };
   // (the tabs that close once they are saved, each by the asking: called off, it is there no more)

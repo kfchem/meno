@@ -31,8 +31,6 @@ import { drawingOfFile } from "../utils/drawingFiles";
 import { openGiven, openSaved, openStructure, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
-import { useHost } from "../../../../lib/page/host";
-import { typesInto } from "../../../../lib/page/typesInto";
 
 
 /** What failed to come in, as the canvas says it: and, where no plugin added reads it, the plugins a catalogue suggests, and how to read it again once one is added. */
@@ -50,7 +48,6 @@ export function useStructureEvents(
   /** Whether a workspace's file put on it takes the place of all there is, as on a page with no tabs; else it is opened as Open opens it. */
   inPlace = false,
 ) {
-  const host = useHost();
   const store = useEditorStore();
 
   // Refs
@@ -164,18 +161,6 @@ export function useStructureEvents(
         reportImportError("initial payload", e, () => void openPayload(kind && (anyKindById(kind.id) ?? kind)));
       }
   };
-
-  // Effect: Keydown Listener
-  useEffect(() => {
-    const onKeyDown = (ev: KeyboardEvent) => {
-      const st = store.getState();
-      if (st.labelEdit.active) return;
-      if (typesInto(ev.target)) return;
-      // Future key handling logic here
-    };
-    host.addEventListener("keydown", onKeyDown);
-    return () => host.removeEventListener("keydown", onKeyDown);
-  }, [store, host]);
 
   // Event Handlers
 

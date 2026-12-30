@@ -6,7 +6,7 @@ import type { Box } from "./extent";
 import { pageBoxes, pointedFoot, pointedPlace, roomByItself } from "./freePlace";
 
 /** What a thing put down may be, by the page's lists (a conversation's frame shows itself: store/slices/conversationsSlice). */
-const LISTS = ["molecules3d", "arrows", "pluses", "captions", "pictures", "pdfs", "texts", "slides", "shapes", "cycles", "inks", "sets", "steps"] as const;
+const LISTS = ["molecules3d", "arrows", "pluses", "captions", "pictures", "pdfs", "texts", "slides", "shapes", "cycles", "inks", "relations", "sets", "steps"] as const;
 
 /** The room of all that is on `now`'s page and was not on `was`'s, as one box; none where nothing came. */
 export function arrivedRoom(was: EditorState, now: EditorState): Box | null {

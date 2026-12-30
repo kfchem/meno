@@ -549,6 +549,20 @@ describe("a plugin's manifest", () => {
     expect(acceptManifest({ ...preset, depends: [{ plugin: "tool", versions: ">=1.0.0" }] })).toBeNull();
   });
 
+  it("keeps what one is described with whole, up to two sentences' length, and a longer one ends at a whole word, saying that it goes on", () => {
+    const preset = { id: "tool-looks", name: "Tool looks", version: "1.0.0", depends: [{ plugin: "tool", versions: ">=1.0.0 <2.0.0", interfaces: [{ id: "styling", versions: ">=1.0.0 <2.0.0" }] }] };
+    const said = (description: unknown) => acceptManifest({ ...preset, presets: { interface: "styling", looks: [{ id: "chalk", label: "Chalk", description, parts: { molecules: "matte" }, file: "look_chalk.py" }], files: ["shared.py"] } })?.presets?.looks[0]?.description;
+    const two = `${"A dusty look for a dark board. ".repeat(8)}It has no shine.`;
+    expect(two.length).toBeGreaterThan(200);
+    expect(said(`  ${two} `)).toBe(two);
+    const long = "chalky ".repeat(60).trim();
+    expect(said(long)).toBe(`${"chalky ".repeat(43).trim()}\u2026`);
+    // (its last word just fitting: kept)
+    const fits = `${"a".repeat(295)} dust and more`;
+    expect(said(fits)).toBe(`${"a".repeat(295)} dust\u2026`);
+    expect([said("  "), said(7)]).toEqual([undefined, undefined]);
+  });
+
   it("may say the systems it can be added on - those Meno knows of; none said, every one", () => {
     const steps = { ...good, reads: [], kinds: [], steps: [{ kinds: ["conformers"], programs: ["confsweep"] }] };
     expect(acceptManifest({ ...steps, systems: ["macos", "linux", "beos"] })?.systems).toEqual(["macos", "linux"]);

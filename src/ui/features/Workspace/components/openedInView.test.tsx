@@ -231,6 +231,33 @@ describe("a file brought onto a page that holds something", () => {
     expect([view.zoom, view.y0, view.y1]).toEqual([20, -15, 15]);
   });
 
+  it.each([
+    ["opened", (store, at) => putOpened(store, framed, at)],
+    ["among files pasted with the pointer off the drawing", (store, at) => putSeveral(store.getState, [{ kind: "record", name: "one", drawn: framed }], at, { ...quiet, unpointed: true })],
+  ] as [string, Put][])("a record of Meno's own, %s, the view full: the view goes along to it, no further than shows it with its margin, the zoom kept", async (_, put) => {
+    const { view, atoms } = await brought(true, put);
+    const [a] = atoms;
+    expect(Math.abs(a.y)).toBeGreaterThan(15);
+    expect(a.y > 0 ? view.y1 - a.y : a.y - view.y0).toBeCloseTo(ROUND, 3);
+    expect([view.x0, view.x1, view.zoom]).toEqual([-20, 20, 20]);
+  });
+
+  it.each([
+    ["opened", (store, at) => putOpened(store, drawing, at)],
+    ["among files pasted with the pointer off the drawing", (store, at) => putSeveral(store.getState, [{ kind: "record", name: "one", drawn: drawing }], at, { ...quiet, unpointed: true })],
+  ] as [string, Put][])("a record of Meno's own, %s onto an empty page: its words far to one side seen whole; one seen already leaves the view", async (_, open) => {
+    const { store, seen, rest } = await page();
+    const was = seen();
+    await act(async () => void (await open(store, { x: 0, y: 0 })));
+    await rest();
+    const [words] = store.getState().captions;
+    expect(words.x + HALF).toBeGreaterThan(was.x1);
+    expect(seen().x1).toBeGreaterThan(words.x + HALF);
+    const other = await page();
+    await other.put(() => putOpened(other.store, framed, { x: 0, y: 0 }));
+    expect(other.seen()).toEqual(was);
+  });
+
   it("a record of Meno's own, and a paste, by the view's edge: the view as it was", async () => {
     const { was, view } = await brought(false, (s) => putPointed(s, framed, { x: 19, y: 0 }));
     expect(view).toEqual(was);

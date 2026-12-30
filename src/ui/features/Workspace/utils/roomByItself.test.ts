@@ -4,9 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as B } from "../../../../lib/chem/acs";
 import { shapeExtent } from "../../../../lib/chem/shapeWords";
+import { holdPicture } from "../../../../lib/picture/held";
 import { MENO } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
-import { pastePlace, type PastesAt } from "./copyPaste";
+import { centredAt, pastePlace, type PastesAt } from "./copyPaste";
 import { editorLayoutOptions } from "../layoutOptions";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Drawn, Model, Shape } from "../store/types";
@@ -174,6 +175,44 @@ describe("with no shape in it, a place found is as it is without them", () => {
     p.st().addSlide({ ...MIDDLE, w: 40 * B, h: 22 * B } as never);
     putOpened(p.store, drawn(), MIDDLE);
     expect(middleOf(p)).toEqual(MIDDLE);
+  });
+});
+
+/** The bytes of a picture one pixel each way, as a PNG file has them. */
+const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+const [FAR, HIGH] = [5 * B, 3 * B];
+const duo = (at: { x: number; y: number }) => ({ atoms: [-1, 1].map((k) => ({ el: "C", x: k * B, y: 0, z: 0 })), bonds: [], at });
+/** One thing of each kind a drawing may carry besides its atoms, five bonds to each side of them and three up and down: one not counted in the drawing's room lies over what is there. */
+const CARRIED: Record<string, (sha256: string) => object> = {
+  "a shape": () => ({ shapes: [{ id: 1, kind: "ellipse", x0: -FAR, y0: -HIGH, x1: FAR, y1: HIGH }] }),
+  "writing by hand": () => ({ inks: [{ id: 1, pen: "pen", width: 1, strokes: [{ points: [-FAR, -HIGH, 1, FAR, HIGH, 1] }] }] }),
+  "orbitals": () => ({ relations: [-1, 1].map((k) => ({ id: 20 + k, kind: "orbital", ends: [], shape: { form: "p", way: 90 }, at: { x: k * FAR, y: k * HIGH } })) }),
+  "a picture": (sha256) => ({ pictures: [{ id: 1, name: "b.png", media: "image/png", sha256, ...MIDDLE, w: 2 * FAR, h: 2 * HIGH }] }),
+  "molecules in 3D": () => ({ molecules3d: [-1, 1].map((k) => duo({ x: k * FAR, y: k * HIGH })) }),
+  "a catalytic cycle": () => ({ cycles: [{ id: 1, ...MIDDLE, r: FAR }] }),
+  "a PDF": () => ({ pdfs: [{ id: 1, name: "a.pdf", sha256: "0".repeat(64), pages: [[200, 200]], ...MIDDLE, w: 2 * FAR, h: 2 * FAR, page: 0 }] }),
+  "a text's sheet": () => ({ sheets: [{ id: 1, name: "notes.txt", text: "a note", at: { x: -FAR, y: HIGH } }] }),
+  "a slide": () => ({ slides: [{ id: 1, ...MIDDLE, w: 2 * FAR, h: 2 * HIGH }] }),
+  "a set": () => ({ flow: { sets: [{ id: 1, x0: -FAR, x1: FAR, y0: -HIGH, y1: HIGH }], steps: [], wires: [] } }),
+};
+
+describe("a drawing that comes by itself is one block with all it carries", () => {
+  it.each(Object.entries(CARRIED))("%s far to each side of its atoms: a record opened, dropped with others or pasted with the pointer off the drawing, none of it over the structure there", async (_kind, carried) => {
+    const drawing = { ...drawn(), ...carried((await holdPicture(PNG))!.sha256) } as Drawn;
+    const ways: [string, (p: Page) => unknown][] = [
+      ["opened", (p) => putOpened(p.store, drawing, MIDDLE)],
+      ["among files pasted", (p) => putSeveral(p.st, [{ kind: "record", name: "a", drawn: drawing }], MIDDLE, { ...to, unpointed: true })],
+      ["pasted", (p) => p.st().pasteModel(centredAt(drawing, unpointedPaste(p.st(), MIDDLE, drawing)))],
+    ];
+    for (const [way, put] of ways) {
+      const p = page();
+      p.st().pasteModel(drawn());
+      const was = p.st();
+      await put(p);
+      const came = arrivedRoom(was, p.st())!;
+      expect(came.x1 - came.x0, way).toBeGreaterThan(FAR);
+      for (const b of pageBoxes(was, MENO)) expect(apart(came, b), way).toBeGreaterThanOrEqual(B - 1e-9);
+    }
   });
 });
 
