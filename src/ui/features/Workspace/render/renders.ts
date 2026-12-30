@@ -17,7 +17,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { presetsFor } from "../../../../lib/calc/catalog";
 import { addedNow, pluginClient } from "../../../../lib/calc/workers";
 import { givenValue, askKey, useAsks } from "../../../../lib/calc/asks";
-import { isAsk, readGrid, resultKey, resultsOn } from "../../../../lib/calc/results";
+import { isAsk, readGrid, resultKey } from "../../../../lib/calc/results";
+import { listsAt } from "../utils/motions";
 import { isoOf } from "../../../../lib/calc/grids";
 import { finished, jobFolder, jobOf, readJobLog, removeJob, runningOf, startJob, stopJob, trimJob } from "../../../../lib/jobs";
 import type { OptionValues } from "../../../../lib/options";
@@ -152,7 +153,7 @@ export async function shownOf(store: EditorStore, ids: readonly number[]): Promi
   for (const [i, { id, calc }] of st.molecules3d.filter((x) => ids.includes(x.id)).entries()) {
     const m = carried[i];
     const open = st.lists3d[id];
-    const list = open ? resultsOn(calc?.results, "list").find((r) => resultKey(r) === open.list) : undefined;
+    const list = open ? listsAt(m, st.frames3d[id] ?? 0).find((r) => resultKey(r) === open.list) : undefined;
     const row = list && open?.row != null ? list.rows[open.row] : undefined;
     const given = <T>(v: unknown, read: (x: unknown) => T | undefined): T | undefined => {
       if (!isAsk(v)) return read(v);

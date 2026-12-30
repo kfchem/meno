@@ -7,6 +7,7 @@ import { geometryKey, type At, type Entry, type Property } from "../../../../lib
 import { signedAlike } from "../utils/drawnLink";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { isSkeleton, ordersUnknown } from "../utils/completeness";
+import { motionsProperty } from "../utils/motions";
 import { chainResidues } from "../../../../lib/chem/residueBonds";
 import { aboveText, numberText } from "../../../../lib/calc/results";
 import type { DrawnRecord, Model, Molecule3D, WorkflowSet } from "../store/types";
@@ -238,15 +239,30 @@ export const frameMarks = (m: Pick<Molecule3D, "failed" | "imaginary" | "marksUn
 
 /**
  * What an entry's calculation read, as properties of its own: its
- * thermochemistry (`thermoOf`) and its vibrations' frequencies
- * (`vibrationsOf`, without the modes' displacements, which are large), at
- * its geometry - what a conformer carries, frame by frame, where its
- * molecule cannot keep each conformer's calculation (run `moleculesOf`).
+ * thermochemistry (`thermoOf`) and its vibrations (`vibrationsOf`), their
+ * displacements with three decimals (utils/motions `motionsKept`), at its
+ * geometry - what a conformer carries, frame by frame, where its molecule
+ * cannot keep each conformer's calculation (run `moleculesOf`).
  */
 export function calcProperties(e: SetEntry): Record<string, Property> {
   const at: At = { geometry: geometryKey(e.xyz), ...(e.calc?.solvation ? { solvent: e.calc.solvation } : {}) };
-  const { vibrations } = vibrationsOf(e, at);
-  return { ...thermoOf(e, at.geometry), ...(vibrations ? { vibrations } : {}) };
+  const { vibrations, modes } = vibrationsOf(e, at);
+  return { ...thermoOf(e, at.geometry), ...(vibrations ? { vibrations } : {}), ...(modes ? { modes: motionsProperty(modes) } : {}) };
+}
+
+/**
+ * A frame's own vibrations, as a molecule made of some frames of it keeps
+ * them: those it carries, else its calculation's where that is of this frame.
+ * Nothing where none were worked out for it.
+ */
+export function vibrationsAt(m: Molecule3D, f: number): Record<string, Property> {
+  const n = framesOf(m);
+  const own = m.properties?.length === n ? m.properties[f] : undefined;
+  if (own?.vibrations) return { vibrations: own.vibrations, ...(own.modes ? { modes: own.modes } : {}) };
+  if (!m.calc?.results || f !== calcFrame(m, n)) return {};
+  const xyz = f === 0 ? m.atoms.flatMap((a) => [a.x, a.y, a.z]) : m.frames![f - 1];
+  const { vibrations, modes } = calcProperties({ compound: 0, number: 1, atoms: m.atoms, bonds: m.bonds, xyz, calc: m.calc });
+  return { ...(vibrations ? { vibrations } : {}), ...(modes ? { modes } : {}) };
 }
 
 /** An entry without what it carries of a calculation (`CALC_CARRIED`): of a geometry it is no longer at, or one a new calculation reads again. */
@@ -286,7 +302,7 @@ export function foundOf(m: Molecule3D, f: number, key: () => string): Record<str
   const e = { calc, properties, imaginary: imaginaryAt(m, f, n) };
   const at = (): At => ({ geometry: key(), ...(calc?.solvation ? { solvent: calc.solvation } : {}) });
   return {
-    ...Object.fromEntries(Object.entries(properties ?? {}).filter(([k]) => !MENO_OWN.has(k) || CALC_CARRIED.includes(k))),
+    ...Object.fromEntries(Object.entries(properties ?? {}).filter(([k]) => k !== "modes" && (!MENO_OWN.has(k) || CALC_CARRIED.includes(k)))),
     ...(calc?.results?.some((r) => (THERMO_PROPERTIES as readonly string[]).includes(r.id)) ? thermoOf(e, key()) : {}),
     ...(imaginaryOf(e) === "not computed" ? {} : imaginaryProperties(e, at())),
   };

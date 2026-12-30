@@ -23,6 +23,7 @@ import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
 import { least } from "../../../../lib/chem/lists";
 import { shapedBy } from "./memberLook";
+import { motionsSaid } from "./motions";
 
 /**
  * How far a ribbon reaches about its chain's backbone, at the most - a strand's arrowhead's half width - in ångströms; and
@@ -1734,10 +1735,11 @@ export function saidOf(m: Molecule3D, solid: Solid, look: Look): string[] {
  * What a molecule's mark on the page says while it is pointed at: what
  * `saidOf` says, but for what the chemist chose and sees on the molecule -
  * hydrogens on carbon hidden by its look, hydrogens added to it, or from
- * the CCD (the maintainer, 2026-11-25). The rest is about its data.
+ * the CCD (the maintainer, 2026-11-25). The rest is about its data - and
+ * whose motions it keeps, where not all its conformers' (utils/motions).
  */
 export function notesOf(m: Molecule3D, solid: Solid, look: Look): string[] {
-  return saidOf(m, solid, look).filter((t) => !OWN_CHOICE.has(t));
+  return [...saidOf(m, solid, look).filter((t) => !OWN_CHOICE.has(t)), ...motionsSaid(m)];
 }
 
 /** What a molecule says that the chemist chose, and sees: not said on the page. */

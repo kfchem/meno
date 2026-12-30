@@ -1195,7 +1195,7 @@ export function vibrationsOf(e: SetEntry, at: At): { vibrations?: Property; mode
  * conformer of a conformer set, whose molecule keeps one calculation, not
  * its frames' each (run `moleculesOf`, `calcProperties`).
  */
-export const CALC_CARRIED: readonly string[] = [...THERMO_PROPERTIES, "vibrations"];
+export const CALC_CARRIED: readonly string[] = [...THERMO_PROPERTIES, "vibrations", "modes"];
 
 /**
  * An entry's imaginary frequencies (cm-1): as its calculation judged them,

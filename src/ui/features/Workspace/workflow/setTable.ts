@@ -22,7 +22,7 @@ import { heldList, rowAtSaid } from "./convergedSaid";
 import { formsShown, symmetryToAsk } from "./forms";
 import { copiesOf } from "./copies";
 import { calcFrame, compoundLetter, frameXyz, framesOf, nameOf, numberingOf } from "./entries";
-import { foundOf, frameMarks, marksOf, nameGiven } from "./entriesMade";
+import { foundOf, frameMarks, marksOf, nameGiven, vibrationsAt } from "./entriesMade";
 import { FAILURE_WORDS, UNREAD_STATE } from "./failures";
 import { headOf } from "./tableText";
 
@@ -274,6 +274,8 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
   const energies = each(m.energies);
   const frameNames = each(m.frameNames);
   const given = frames.map((f) => nameGiven(m, f));
+  // (a molecule of one frame keeps its calculation whole: `calcOfFrames`)
+  const moving = n === 1 && m.calc?.results ? undefined : frames.map((f) => vibrationsAt(m, f));
   const numbers = each(m.numbers) ?? (m.conformerSet ? frames.map((f) => f + 1) : undefined);
   const degeneracies = each(m.degeneracies);
   const part = m.partOf || frames.length < n;
@@ -303,7 +305,10 @@ export function framesMolecule(m: Molecule3D, frames: readonly number[]): Omit<M
     ...(m.made ? { made: m.made } : {}),
     ...(nameOf(m) ? { name: nameOf(m) } : {}),
     // (and the name given with its compound, as it carried it: among its properties, of which it keeps no other)
-    ...(given.some(Boolean) ? { properties: given.map((name): Record<string, Property> => (name ? { name: { value: name, unit: "none", status: "computed" } } : {})) } : {}),
+    //  - and each frame's own vibrations, which its calculation left behind does not list for it (utils/motions)
+    ...(given.some(Boolean) || moving?.some((p) => p.vibrations)
+      ? { properties: given.map((name, k): Record<string, Property> => ({ ...(name ? { name: { value: name, unit: "none", status: "computed" } } : {}), ...moving?.[k] })) }
+      : {}),
     ...(m.madeOf?.length ? { madeOf: [...m.madeOf] } : {}),
     ...(m.drawnFrom ? { drawnFrom: m.drawnFrom } : {}),
     ...(m.drawnAs ? { drawnAs: m.drawnAs } : {}),

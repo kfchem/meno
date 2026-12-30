@@ -329,7 +329,8 @@ import { partsOffered } from "./utils/joinedParts";
 import { useAtomMaps } from "./chem/useAtomMaps";
 import { turnOnto } from "./utils/align3d";
 import type { ArrowFormPatch, Caption, Drawn, EditorState, Grown3D, Model, Molecule3D, Paper, PictureFrom, WordsFrom, CaptionOf } from "./store/types";
-import { resultKey, resultsOn } from "../../../lib/calc/results";
+import { resultKey } from "../../../lib/calc/results";
+import { listsAt } from "./utils/motions";
 import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
 import { tableOfText } from "../../../lib/table";
@@ -1717,6 +1718,7 @@ function WorkspaceContent({
   const style3d = useEasedStyle3D(target3d, atoms3d > LARGE_ATOMS, atoms3d > 0);
   const styleNames3d = useStyleNames3D();
   const menuMolecule = menu?.kind === "molecule3d" ? molecules3d.find((m) => m.id === menu.id) : undefined;
+  const menuLists = menuMolecule ? listsAt(menuMolecule, store.getState().frames3d[menuMolecule.id] ?? 0) : [];
   const byShareCannot = menuMolecule && byShareWhy(menuMolecule, !!store.getState().overlay3d[menuMolecule.id]);
   // a molecule's output shown in the column of texts, held in the
   // workspace: held this session or in its workspace, read again where it
@@ -1992,9 +1994,10 @@ function WorkspaceContent({
         ...((!menuMolecule.biopolymer || menuChains) && canBeWholeWithoutH(menuMolecule)
           ? { onWholeWithoutH: () => store.getState().changeMolecule3d("complete without hydrogens", menuMolecule.id, (m) => ({ ...m, wholeWithoutH: true })) }
           : {}),
-        ...(resultsOn(menuMolecule.calc?.results, "list").length
+        // (its calculation's lists, and the conformer in sight's own vibrations: utils/motions)
+        ...(menuLists.length
           ? {
-              lists: resultsOn(menuMolecule.calc?.results, "list").map((l, _, all) => ({
+              lists: menuLists.map((l, _, all) => ({
                 name: titled(l, all),
                 open: () => store.getState().openList3d(menuMolecule.id, resultKey(l)),
               })),
@@ -2389,7 +2392,7 @@ function WorkspaceContent({
     const shownRow = (id: number) => {
       const open = st.lists3d[id];
       const m = st.molecules3d.find((x) => x.id === id);
-      const list = open ? resultsOn(m?.calc?.results, "list").find((r) => resultKey(r) === open.list) : undefined;
+      const list = open && m ? listsAt(m, st.frames3d[id] ?? 0).find((r) => resultKey(r) === open.list) : undefined;
       return list && open?.row != null ? list.rows[open.row] : undefined;
     };
     const motions: Motion[] = ["turn", ...(ms.some((m) => (m.frames?.length ?? 0) > 0) ? (["frames"] as const) : []), ...(ms.some((m) => shownRow(m.id)?.move) ? (["vibration"] as const) : [])];

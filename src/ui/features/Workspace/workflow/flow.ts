@@ -21,6 +21,7 @@ import { levelOf } from "../../../../lib/calc/output";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, takesNothing, type SetHolds, type SetKind, type ValueKind, isSetKind } from "./kinds";
 import { beyondReach, byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
+import { motionsKey } from "../utils/motions";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, ASK, SEVERAL, type RowIn } from "./asked";
 import { CARRIER, UNSAID } from "./checkOptions";
@@ -561,7 +562,8 @@ function keyTexts(m: Molecule3D): readonly string[] {
       m.atoms.map((a) => `${a.el}${a.charge ? `(${a.charge})` : ""}${a.radical ? `[${a.radical}]` : ""}${a.isotope ? `{${a.isotope}}` : ""}${a.x.toFixed(5)},${a.y.toFixed(5)},${a.z.toFixed(5)}`).join(";"),
       `${m.bonds.map((b) => `${b.a1}-${b.a2}:${orderSaid(b)}`).join(";")}|${(m.frames ?? []).map((f) => f.map((v) => v.toFixed(5)).join(",")).join(";")}`,
       `${(m.energies ?? []).join(",")}|${(m.numbers ?? []).join(",")}|${(m.shares ?? []).join(",")}|${(m.degeneracies ?? []).join(",")}${m.partOf ? "|part" : ""}${m.partsAlone ? "|alone" : ""}`,
-      JSON.stringify(m.properties ?? null),
+      // (its vibrations' displacements by a short sum of them: they are large, and this text is kept for each molecule an undo goes back to)
+      JSON.stringify(m.properties ?? null, (k, v: unknown) => (k === "modes" && Array.isArray(v) ? motionsKey(v as number[][]) : v)),
     ];
     keyed.set(m, texts);
   }
