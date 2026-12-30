@@ -2924,8 +2924,8 @@ describe("a plugin's conformer search, and its duplicates", () => {
       const made = st().sets.find((b) => b.made?.step === step && b.made.holds === "conformers")!;
       return [st().steps.find((s) => s.id === step)!.ran?.said, countSaid(made, countOf(st(), made))];
     };
-    expect(await said([0, 2], [1])).toEqual(["0:08 \u00b7 4 conformers of 2 compounds \u00b7 1 of 3 failed (1: refused)", "4 conformers of 2 compounds"]);
-    expect(await said([1], [0, 2])).toEqual(["0:08 \u00b7 2 conformers \u00b7 2 of 3 failed (2: refused)", "2 conformers of 1 compound"]);
+    expect(await said([0, 2], [1])).toEqual(["0:08 \u00b7 4 conformers of 2 compounds \u00b7 1 of 3 failed (1: refused: Bond orders unknown)", "4 conformers of 2 compounds"]);
+    expect(await said([1], [0, 2])).toEqual(["0:08 \u00b7 2 conformers \u00b7 2 of 3 failed (2: refused: Bond orders unknown)", "2 conformers of 1 compound"]);
   });
 
   it("asks a search run as jobs for half its tries free of its own rules for torsions, with each molecule, where its plugin takes them so - and as it was where not", async () => {
