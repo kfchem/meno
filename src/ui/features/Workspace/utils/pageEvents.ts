@@ -1,9 +1,9 @@
-import { events as pointerEvents, type ThreeEvent } from "@react-three/fiber";
-import type { Object3D } from "three";
+import { events as pointerEvents } from "@react-three/fiber";
 
-type DomEvent = PointerEvent | MouseEvent | WheelEvent;
-/** An object of the scene as React Three Fiber keeps its handlers on it. */
-type Instanced = Object3D & { __r3f?: { handlers: { onPointerOut?: (e: ThreeEvent<PointerEvent>) => void } } };
+/** An atom or a bond under the pointer: which, and what puts its light out where it is the one lit. */
+export type HitThing = { name: string; left: () => void };
+/** What a hit area made anew with the drawing says a hit on it is, by the hit's place in it (`userData.hitThing`). */
+export type HitThingOf = (hit?: number) => HitThing | undefined;
 
 /** A box on the screen, in CSS pixels, as getBoundingClientRect gives one. */
 type Box = { left: number; top: number; width: number; height: number };
@@ -28,26 +28,25 @@ export function pointerOver(clientX: number, clientY: number, canvas: Box): [x: 
  * The page canvas's pointer events: React Three Fiber's own, but where the
  * pointer is worked out from the screen (`pointerOver`), the same for an
  * event the system made and one Meno did, and whatever element it came to.
- * And the pointer's leaving is told of hit areas made anew with the drawing
- * too - the atoms', the bonds' (`userData.anew`, which of them), as one comes
- * or goes: React Three Fiber forgets what the pointer was over with the old
- * one, and what was lit there stayed lit wherever the pointer went.
+ * And what the pointer was over of the hit areas made anew with the drawing
+ * - the atoms', the bonds' (`userData.hitThing`) - is let go dark once it is
+ * off it: as an atom or a bond comes or goes, React Three Fiber forgets what
+ * the pointer was over with the old area, and it stayed lit wherever the
+ * pointer went. That thing alone: one a key lit elsewhere stays lit.
  */
 export const pageEvents: typeof pointerEvents = (store) => {
   const own = pointerEvents(store);
-  const anewOf = (o: Object3D): unknown => o.userData.anew;
-  /** What the pointer was over of those as it last moved: which, and what hears it leave. */
-  let over: { of: unknown; id: string; left: () => void }[] = [];
-  const onPointerMove = (event: DomEvent) => {
+  /** What the pointer was over of those as it last moved, by React Three Fiber's name of each. */
+  let over: { id: string; thing: HitThing }[] = [];
+  const onPointerMove = (event: Event) => {
     const { hovered } = store.getState().internal;
     const forgotten = over.filter((o) => !hovered.has(o.id));
-    own.handlers?.onPointerMove(event as PointerEvent);
-    const on = [...hovered].filter(([, hit]) => anewOf(hit.eventObject));
-    for (const { of, left } of forgotten) if (!on.some(([, hit]) => anewOf(hit.eventObject) === of)) left();
-    over = on.map(([id, hit]) => {
-      const out = (hit.eventObject as Instanced).__r3f?.handlers.onPointerOut;
-      return { of: anewOf(hit.eventObject), id, left: () => out?.({ ...hit, intersections: [] } as unknown as ThreeEvent<PointerEvent>) };
+    own.handlers?.onPointerMove(event);
+    over = [...hovered].flatMap(([id, hit]) => {
+      const thing = (hit.eventObject.userData.hitThing as HitThingOf | undefined)?.(hit.instanceId);
+      return thing ? [{ id, thing }] : [];
     });
+    for (const { thing } of forgotten) if (!over.some((o) => o.thing.name === thing.name)) thing.left();
   };
   return {
     ...own,

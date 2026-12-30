@@ -47,7 +47,8 @@ and in particular:
     divided by the screen's pixel ratio, and at 150 % a wheel's zoom lit
     another bond (2026-11-02; `utils/pageEvents`). What the pointer has
     left goes dark by such a move too, and by a move of the hand, where an
-    atom or a bond came or went elsewhere meanwhile, by Undo say.
+    atom or a bond came or went elsewhere meanwhile, by Undo say; an atom a
+    bond key drew on to stays lit.
 - **Drawing is dragging bonds out of atoms**, and the editor is made for
   that way of drawing rather than for keys to learn: no keyboard shortcut
   builds a structure (agreed 2026-09-27); the bond keys only set a bond's

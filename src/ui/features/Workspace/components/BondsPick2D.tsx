@@ -17,6 +17,7 @@ import { dragCopy, pressedSelected, pressWithKeys } from "../utils/dragCopy";
 import { dragBond } from "../utils/dragBond";
 import { newmansIn } from "../projections/newman";
 import { onMoveOrClick } from "../utils/pressKeys";
+import type { HitThingOf } from "../utils/pageEvents";
 import { bondTakesPress, flushesClick, releaseClicksBond, turnTakenBack, type TurnedBond } from "../utils/press";
 import { atomLitAt } from "../utils/labelHits";
 import { bondInFront } from "../utils/inFront";
@@ -282,6 +283,12 @@ export default function BondsPick2D() {
     if (moved) commitInstanceMatrices(m);
   }, [atoms, bonds, tmpM, tmpQ]);
 
+  /** The bond at `i` under the pointer, for its light to go out by itself alone once the pointer has left it (utils/pageEvents). */
+  const hitThing: HitThingOf = (i) => {
+    const id = i == null ? undefined : model.bonds[i]?.id;
+    return id == null ? undefined : { name: `bond ${id}`, left: () => void (store.getState().hovered.bondId === id && clearBondHover()) };
+  };
+
   return (
     <instancedMesh
       ref={inst}
@@ -289,7 +296,7 @@ export default function BondsPick2D() {
       args={[undefined as any, undefined as any, countCap]}
       frustumCulled={false}
       // (the level of the page a bond's structure is on: what is over it there takes the pointer - pageGl/PageLevels)
-      userData={{ anew: "bonds", pageLevelOf: (i?: number) => (i == null ? 0 : (atomLevels(model).get(model.bonds[i]?.a) ?? 0)) }}
+      userData={{ hitThing, pageLevelOf: (i?: number) => (i == null ? 0 : (atomLevels(model).get(model.bonds[i]?.a) ?? 0)) }}
       onDoubleClick={(e) => {
         const idx = (e as any).instanceId as number | undefined;
         if (idx == null || idx < 0) return; // skip if not this mesh

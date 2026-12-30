@@ -1,7 +1,7 @@
 /**
  * What is lit under the pointer goes dark once the pointer is off it, though the drawing got or lost an atom meanwhile (docs/EDITOR-2D.md,
  * *Pointing and pressing*): the atoms' and the bonds' hit areas are made anew then, and what the pointer was over is forgotten with the old
- * ones (utils/pageEvents). Through the real layers, the pointer's events found as the page's canvas finds them.
+ * ones (utils/pageEvents); that atom or bond alone. Through the real layers, the pointer's events found as the page's canvas finds them.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
@@ -115,6 +115,16 @@ describe("what is lit under the pointer, a structure elsewhere undone meanwhile"
     await p.undo();
     p.to(400 - 10 * B + 1, 300);
     expect(p.st().hovered.atomId).toBe(p.st().model.atoms[0].id);
+  });
+
+  it("an atom a key lit meanwhile, away from the pointer: still lit as the view goes on under it", async () => {
+    const p = await page();
+    p.to(400 - 10 * B, 300);
+    await p.undo();
+    const other = p.st().model.atoms[1].id;
+    p.st().setHoveredFromId(other);
+    p.view(0, 8, 400 - 10 * B, 300);
+    expect(p.st().hovered.atomId).toBe(other);
   });
 
   it("a bond: dark as the pointer goes off it at one move", async () => {
