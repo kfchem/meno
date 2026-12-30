@@ -36,9 +36,14 @@ export function endsAside(input: LayoutInput, laid: Layout2D, places: (out: Layo
   const at = (out: Layout2D, a: number): Point => ({ x: out.x[a], y: out.y[a] });
   const faceOn = new Set(input.atoms.flatMap((a) => a.pi ?? []));
   // (an atom at the end of one single bond, on an atom with others on it; neither drawn in depth, nor bound to a metal, whose shape says where)
+  // (nor on one whose four bonds stand as a cross, which is itself what is drawn: BrF4-, SF4)
+  const isCross = (on: number) => {
+    const ways = near[on].map((b) => sub(at(laid, b.to), at(laid, on)));
+    return ways.length === 4 && ways.every((p) => ways.filter((q) => Math.abs(between(p, q) - 90) < 1).length === 2);
+  };
   const isEnd = (a: number) => {
     const on = near[a].length === 1 && near[a][0].order === 1 ? near[a][0].to : null;
-    return on != null && near[on].length > 1 && laid.depth[a] == null && laid.depth[on] == null && !isMetal(input.atoms[on].el) && !faceOn.has(a) && !faceOn.has(on);
+    return on != null && near[on].length > 1 && !isCross(on) && laid.depth[a] == null && laid.depth[on] == null && !isMetal(input.atoms[on].el) && !faceOn.has(a) && !faceOn.has(on);
   };
   const below = (p: number, q: number) => (Math.abs(laid.y[p] - laid.y[q]) > TIE ? laid.y[p] - laid.y[q] : laid.x[p] - laid.x[q]);
   // (by where they lie, a bare one before one with a label: what is turned must not hang on the order the atoms are given in)

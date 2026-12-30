@@ -2743,9 +2743,10 @@ wedge of the methyl beside it. It is turned for twice the room the page
 keeps round a label, for half as much again where there is not that, or
 for that room itself, and by 20 degrees at most (`ASIDE_MOST`); it comes
 no nearer than 35 degrees to another bond at its atom, unless it stood
-nearer. Nothing else is moved: no ring, no chain, no group in depth or
-on a metal, and no other place may come as near for it, no centre read
-otherwise, no fault or crowding be added. Where one such turn does not
+nearer. Nothing else is moved: no ring, no chain, no group in depth, on
+a metal or in a cross of four bonds (tetrafluorobromate, whose charge
+stands close to a fluorine), and no other place may come as near for it,
+no centre read otherwise, no fault or crowding be added. Where one such turn does not
 free the place, or what is met ends in no single atom - polymyxin B1's
 NH beside a phenylalanine's ring - the drawing stays as it is.
 `layout-drawings` writes each drawing's readings and its bonds through
