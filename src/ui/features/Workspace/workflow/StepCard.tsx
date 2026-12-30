@@ -3,6 +3,7 @@ import { ArrowPathIcon, CheckCircleIcon, ClockIcon, ExclamationCircleIcon, StopC
 import type { ComponentProps, CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { DURATION, EASE, LEAVE } from "../../../theme/motion";
+import { Leaving } from "../../../theme/leaving";
 import OptionsForm from "../../../options/OptionsForm";
 import type { Option, OptionValues } from "../../../../lib/options";
 import type { JobSeen, WorkflowStep } from "../store/types";
@@ -199,6 +200,8 @@ export type StepCardProps = {
   /** A run kept, or no longer: the one shown at -1, an earlier one by its place among them. */
   onKeepRun: (index: number, keep: boolean) => void;
   onCardDown: (e: ReactPointerEvent) => void;
+  /** Whether a press on its head now leaves the keys in the field that has them (cardOpen `opensStill`). */
+  keepsKeys?: () => boolean;
   onContextMenu: (e: ReactMouseEvent) => void;
   onHover: (on: boolean) => void;
 };
@@ -243,7 +246,7 @@ export default function StepCard(p: StepCardProps) {
         className={clsx("rounded-xl bg-white shadow-sm transition-shadow duration-150 ease-meno", HAIR_LINE)}
         style={{ padding: HAIR, cursor: "default", ["--tw-inset-ring-color" as string]: hairInk(p.selected ? "var(--color-accel-base)" : "var(--color-gh-line)") }}
       >
-        <div className="grid">
+        <div className="grid" onMouseDown={(e) => p.keepsKeys?.() && e.preventDefault()}>
           {/* (two columns: the icons - what it does, and its state - and the words beside them; its first line level with its ports) */}
           <div className="grid items-start gap-x-2 px-3 pt-2 pb-2.5" style={{ gridArea: "1 / 1", gridTemplateColumns: "16px minmax(0, 1fr)", minHeight: high }}>
             <span className="flex h-5 items-center text-gh-gray">
@@ -317,8 +320,11 @@ export default function StepCard(p: StepCardProps) {
         {/* (its options open and shut as a card does, never at a jump: the card grows and shrinks with them) */}
         <AnimatePresence initial={false}>
         {p.open && (
+          // (shut, it gives up the keys as it goes: what is typed in a field of it is set)
+          <Leaving key="options">
+          {(held) => (
           <motion.div
-            key="options"
+            {...held}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0, transition: LEAVE }}
@@ -384,12 +390,15 @@ export default function StepCard(p: StepCardProps) {
               </div>
             )}
             <div className="mt-3 flex justify-end">
-              <button onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
+              {/* (pressed, a field typed in keeps the keys till the click: set as they left it, its value could make the card taller, and this go from under the press) */}
+              <button onMouseDown={(e) => e.preventDefault()} onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
                 Close
               </button>
             </div>
           </div>
           </motion.div>
+          )}
+          </Leaving>
         )}
         </AnimatePresence>
       </div>
