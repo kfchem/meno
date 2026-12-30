@@ -4,7 +4,7 @@ import { colourHex, COLORS } from "../../../theme/colors";
 import type { ChipFacts } from "../utils/chipSaid";
 import { FRAMES_CHIP_GAP } from "../utils/molecule3d";
 import { CHIP, CHIP_SHUT } from "./chips";
-import { barsLaid, barsName, barTone, chipHeights, chipMeasures, chipPressed, chipRise, frameAtBars, frameAtSlider, liveChip, LIVE, toneColour, type ChipState } from "./liveChip";
+import { barsLaid, barsName, barTone, chipHeights, chipMeasures, chipPressed, chipRise, frameAtBars, frameAtSlider, liveChip, LIVE, thumbMiddle, toneColour, type ChipState } from "./liveChip";
 import type { Box } from "./shapes";
 import { textWidth, wrapRuns, wrapText } from "./texts";
 import { pagePx } from "./units";
@@ -119,11 +119,32 @@ describe("a frames chip opened", () => {
     expect(bars[4].fill).toBe(colourHex(140, 172, 184));
     expect(bars[0].fill).toBe(colourHex(207, 222, 229));
     const thumb = d.shapes.find((s) => s.key.endsWith(":thumb"))!;
-    const track = boxes(d, ":track")[0];
     if (thumb.kind !== "ring") throw new Error("a ring");
-    expect(thumb.x).toBeCloseTo((track.x0 + track.x1) / 2, 9);
+    expect(thumb.x).toBeCloseTo((bars[2].x0 + bars[2].x1) / 2, 9);
     // (the frame pointed at is the one it says)
     expect(words(d)).toContain("5 / 5");
+  });
+
+  it("keeps the slider's thumb under the bar of the frame shown, the first and the last too, and all of it can be pressed", () => {
+    for (const [count, over] of [[2, ":bar:"], [3, ":bar:"], [40, ":bar:"], [60, ":bar:"], [200, ":shownLine"]] as const) {
+      for (const frame of [0, 1, count >> 1, count - 1]) {
+        const d = liveChip(opened({ count, frame, energies: Array.from({ length: count }, (_, i) => kcal(i * 0.1)) }), { x: 3, y: 0 }, VIEW);
+        const thumb = d.shapes.find((s) => s.key.endsWith(":thumb"))!;
+        if (thumb.kind !== "ring") throw new Error("a ring");
+        const shown = boxes(d, over)[over === ":bar:" ? frame : 0];
+        expect(thumb.x, `${frame} of ${count}`).toBeCloseTo((shown.x0 + shown.x1) / 2, 9);
+        const { rect } = d.regions.find((r) => r.part === "slider")!;
+        expect(thumb.x - pagePx(LIVE.thumb / 2)).toBeGreaterThanOrEqual(rect.x0);
+        expect(thumb.x + pagePx(LIVE.thumb / 2)).toBeLessThanOrEqual(rect.x1);
+        const { left, width, bars } = d.slider!;
+        expect(frameAtSlider(count, width, (thumb.x - left) / pagePx(1), bars), `${frame} of ${count}`).toBe(frame);
+      }
+    }
+    // (with no energies there is no bar to lie under: from end to end within its track)
+    const bare = liveChip(opened({ count: 3, frame: 0 }), { x: 0, y: 0 }, VIEW);
+    const [thumb, track] = [bare.shapes.find((s) => s.key.endsWith(":thumb"))!, boxes(bare, ":track")[0]];
+    if (thumb.kind !== "ring") throw new Error("a ring");
+    expect(thumb.x).toBeCloseTo(track.x0 + pagePx(LIVE.thumb / 2), 9);
   });
 
   it("draws a long run of frames as one profile, broken at one that did not finish - never drawn at the foot, as if the lowest", () => {
@@ -204,14 +225,14 @@ describe("a frames chip opened", () => {
     for (let i = 0; i < 5; i++) expect(frameAtBars(b, (b.fromD + i * b.stepD + b.barD / 2) / b.k)).toBe(i);
     expect(frameAtBars(b, -10)).toBe(0);
     expect(frameAtBars(b, 1000)).toBe(4);
-    expect(frameAtSlider(5, LIVE.width, LIVE.thumb / 2)).toBe(0);
-    expect(frameAtSlider(5, LIVE.width, LIVE.width - LIVE.thumb / 2)).toBe(4);
-    expect(frameAtSlider(5, LIVE.width, LIVE.width / 2)).toBe(2);
-    // (from the thumb's middle at either end: the first frame and the last, however many, and the middle between)
+    for (let i = 0; i < 5; i++) expect(frameAtSlider(5, LIVE.width, thumbMiddle(i, 5, LIVE.width, b), b)).toBe(i);
+    expect(frameAtSlider(5, LIVE.width, -10, b)).toBe(0);
+    expect(frameAtSlider(5, LIVE.width, 1000, b)).toBe(4);
+    // (no bars over it: from the thumb's middle at either end the first frame and the last, however many, and the middle between)
     for (const n of [2, 5, 40]) {
-      expect(frameAtSlider(n, LIVE.width, LIVE.thumb / 2), `${n}`).toBe(0);
-      expect(frameAtSlider(n, LIVE.width, LIVE.width - LIVE.thumb / 2), `${n}`).toBe(n - 1);
-      expect(frameAtSlider(n, LIVE.width, LIVE.width / 2), `${n}`).toBe(Math.round((n - 1) / 2));
+      expect(frameAtSlider(n, LIVE.width, LIVE.thumb / 2, null), `${n}`).toBe(0);
+      expect(frameAtSlider(n, LIVE.width, LIVE.width - LIVE.thumb / 2, null), `${n}`).toBe(n - 1);
+      expect(frameAtSlider(n, LIVE.width, LIVE.width / 2, null), `${n}`).toBe(Math.round((n - 1) / 2));
     }
   });
 });

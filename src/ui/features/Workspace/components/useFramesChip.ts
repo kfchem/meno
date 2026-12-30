@@ -220,7 +220,7 @@ export function useFramesChip({
   };
   const sliderFrame = (x: number) => {
     const s = last.current?.slider;
-    return s ? frameAtSlider(facts.count, s.width, (x - s.left) / PAGE_PX) : null;
+    return s ? frameAtSlider(facts.count, s.width, (x - s.left) / PAGE_PX, s.bars) : null;
   };
   /** A drag from `e` along the bars or the slider: each move read on the page, the frame under it shown, till the button comes up. */
   const dragFrom = (e: PagePointer, at: (x: number) => number | null) => {
