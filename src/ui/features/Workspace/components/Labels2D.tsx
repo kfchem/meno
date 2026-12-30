@@ -8,7 +8,7 @@ import { usePresence } from "../../../theme/presence";
 import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { needsFallback, useCutUrls, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { useDrawnLayout, useDrawnZoom, type LettersAhead } from "./drawnLayoutContext";
 import { usePageSeen } from "./pageSeen";
 import OnEachLevel from "./OnEachLevel";
 import { drawnInk } from "./drawnInk";
@@ -17,6 +17,7 @@ import { selectionMoving } from "../utils/dragSelection";
 import { fadeLetters, fadedOpacity, fadingOut } from "./labelFade";
 import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
 import { useInkAway, type InkAway } from "./inkAway";
+import { isAtHand } from "./setLetters";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { noTextSets, setDrawn, textsGiven } from "./textSets";
 import { Coming, type NotWholeYet } from "./wholeFrame";
@@ -224,6 +225,7 @@ function LevelLabels() {
       strength={strength}
       scale={scale}
       waiting={waiting}
+      ahead={letters?.tells}
       away={(t, _, ink) => ink.gone(ink.owners.texts.get(t))}
       onDrawn={waited ? () => store.getState().labelShown() : undefined}
     />
@@ -272,6 +274,8 @@ type TextsProps = {
    * are not drawn as a batch, never told.
    */
   waiting?: (texts: readonly TextItem[]) => void;
+  /** Told what can be told of letters ahead of drawing them (./lettersFirst). Where they are drawn as a batch. */
+  ahead?: (tell: LettersAhead) => void;
   /** Which of them are not there in a talk, given what of the drawing's ink is not (./inkAway): drawn at no strength. Where they are drawn as a batch. */
   away?: (t: TextItem, key: string, ink: InkAway) => boolean;
   /** How opaque all of them are, read at each frame: a label being written as it comes and goes (LabelTyping2D). */
@@ -461,22 +465,30 @@ function EachText2D({
  * while it is the same item, faded in as the font comes, told when drawn -
  * as `EachText2D` draws them one by one.
  */
-function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, scale, waiting, away, family: own }: TextsProps) {
+function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, keyOf, leaving, arriving, opacity, strength, scale, waiting, ahead, away, family: own }: TextsProps) {
   const { opts, growing, held: holding } = useDrawnLayout();
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
-  const font = useLabelFontUrl(family, fallback);
+  // (another file being read - of a typeface chosen, or of the letters this one lacks as the first of them comes: drawn from the one
+  // they are drawn from meanwhile, and those that need the new one as they were)
+  const read = useLabelFontUrl(family, fallback);
+  const readLast = useRef(read);
+  if (read !== null) readLast.current = read;
+  const font = readLast.current;
   const families = useMemo(() => runFamilies(items), [items]);
   const runFonts = useRunFontUrls(families);
   // (and those of the bold and italic of either that some are set in)
   const cuts = useCutUrls(useMemo(() => cutsIn(items, family), [items, family]));
-  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts);
+  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts) && (read !== null || !needsFallback([t.text]));
   const pageSeen = usePageSeen();
   const seen = useRef<{ font: string | null; level: number }>({ font: null, level: 0 });
-  if (seen.current.font !== font) seen.current = { font, level: fade && pageSeen() ? 0 : 1 };
-  // (one batch for a typeface and the order it is drawn in; made again as either changes)
+  // (faded in as the first file is read; as another is, each is drawn as it was till its letters of that one are set)
+  if (seen.current.font === null && font !== null) seen.current = { font, level: fade && pageSeen() ? 0 : 1 };
+  // (one batch for the order it is drawn in, whatever the typeface: `font` its first, each run's own said with it)
   const invalidate = useThree((st) => st.invalidate);
-  const batch = useMemo(() => (font === null ? null : new TextBatch(font, renderOrder, () => invalidate())), [font, renderOrder, invalidate]);
+  const none = font === null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- font: the one it is made with
+  const batch = useMemo(() => (none ? null : new TextBatch(font!, renderOrder, () => invalidate())), [none, renderOrder, invalidate]);
   useEffect(() => () => batch?.dispose(), [batch]);
   // (as `EachText2D`: labels in the drawing's own units are not set again as the view zooms)
   const labelZoom = useDrawnZoom((z) => (opts.units === "px" ? z : null));
@@ -486,17 +498,34 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const out = useRef(new Map<string, number>());
   // (what each label drawn was set by: one set by the same, now elsewhere, is taken along)
   const setBy = useRef(new Map<string, object>());
-  const by = useMemo(() => ({ opts, own, labelZoom, labelColor, batch, runFonts, cuts }), [opts, own, labelZoom, labelColor, batch, runFonts, cuts]);
+  const by = useMemo(() => ({ opts, own, labelZoom, labelColor, batch, font, runFonts, cuts }), [opts, own, labelZoom, labelColor, batch, font, runFonts, cuts]);
+  /** The runs `t` is drawn by, at `k` of its size. */
+  const runsOf = (t: TextItem, k: number): BatchRun[] => {
+    const set = setIn(opts, own);
+    const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
+    return placeLabel(t, fontWorld, set)
+      .filter((run) => !run.mark)
+      .flatMap((run) =>
+        drawnLetters(run, set, cuts, run.family && runFonts[run.family]).map((l) => ({
+          ...l,
+          // (its own file, or the one read since the batch was made: else the batch's)
+          font: l.font ?? (font === batch?.font ? undefined : font!),
+          y: run.y,
+          size: k === 1 ? run.size : atSize(run.size, k),
+          ...(k === 1 ? {} : { scale: k }),
+          color: run.color ?? t.color ?? labelColor,
+        })),
+      );
+  };
   // (the labels not drawn at all yet, for want of a file still being read)
   const late = useRef(new Set<string>());
   useLayoutEffect(() => {
     const b = batch;
     if (!b) return;
-    const set = setIn(opts, own);
     // (what every label is drawn by: all of them set again where it changes - each in its place, drawn as it was till its letters are
     // set: let go of first, every letter of the page was gone for a frame as the first one came that its typeface has not, a degree
     // sign or a Japanese one, and IBM Plex Sans JP was read for it, the drawing's options made anew with it)
-    const now = [opts, labelZoom, labelColor, b];
+    const now = [opts, labelZoom, labelColor, b, font];
     const anew = now.some((v, k) => v !== under.current[k]);
     if (anew) under.current = now;
     const keep = new Set<string>();
@@ -529,25 +558,15 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       const strongNow = back != null ? Math.min(level, fadedOpacity(back)) : level;
       if (k === 1 && setBy.current.get(key) === by && b.carry(key, t)) return b.fadeKey(key, strongNow);
       setBy.current.set(key, by);
-      const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
-      const runs: BatchRun[] = placeLabel(t, fontWorld, set)
-        .filter((run) => !run.mark)
-        .flatMap((run) =>
-          drawnLetters(run, set, cuts, run.family && runFonts[run.family]).map((l) => ({
-            ...l,
-            y: run.y,
-            size: k === 1 ? run.size : atSize(run.size, k),
-            ...(k === 1 ? {} : { scale: k }),
-            color: run.color ?? t.color ?? labelColor,
-          })),
-        );
-      b.set(key, t, runs, strongNow);
+      b.set(key, t, runsOf(t, k), strongNow);
     });
     b.keepOnly(keep);
     for (const key of [...setBy.current.keys()]) if (!keep.has(key)) setBy.current.delete(key);
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf, strength, scale: what each is drawn by, as the texts are and as the structures come and go
-  }, [items, opts, own, labelZoom, labelColor, batch, runFonts, cuts, invalidate, growing, holding]);
+  }, [items, opts, own, labelZoom, labelColor, batch, font, read, runFonts, cuts, invalidate, growing, holding]);
+  // (which letters of a drawing about to be drawn are not set yet - none told of those whose file is not read: ./lettersFirst)
+  useLayoutEffect(() => ahead?.((texts) => (batch ? texts.filter(lettersKnown).flatMap((t) => runsOf(t, 1).flatMap((r) => (isAtHand(r.font ?? font, r.text) ? [] : [{ font: (r.font ?? font)!, text: r.text, size: r.size }]))) : [])));
   // (those asked for and not drawn yet, told in the commit that asks for them and as the batch draws them: the marks of a label wait for its letters)
   const tellWaiting = useRef(() => {});
   tellWaiting.current = () => {
