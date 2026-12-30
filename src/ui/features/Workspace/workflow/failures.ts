@@ -57,6 +57,9 @@ export function failureSaid(f: Failure, most?: number): string {
   return `${FAILURE_WORDS[f.kind]}: ${most && why.length > most ? `${why.slice(0, most - 1).trimEnd()}\u2026` : why}`;
 }
 
+/** The kinds that do not say what happened: their reason is said on the step's line, where every one that failed gave the same (`failuresSaid`). */
+const REASON_ASKED: ReadonlySet<FailureKind> = new Set<FailureKind>(["not-started", "refused", "failed"]);
+
 /** Words on one line: a program's text with its line breaks and runs of spaces each one space. */
 export const folded = (text: string | undefined): string => (text ?? "").split(/\s+/).filter(Boolean).join(" ");
 
@@ -84,12 +87,16 @@ export function stoppedSaid(n: number): string {
  * not converged; 1: the program stopped with an error)". `of` is how many
  * there were in all. Where every failure of a kind gave the same why, it is
  * said with it (`failureSaid`): "1 of 1 failed (1: the program stopped with an
- * error: <why>)"; where they differ, each is in its own record.
+ * error: <why>)"; where they differ, each is in its own record. Where every
+ * one that failed was refused for one reason - or not started, or failed of
+ * something else -, that reason too: "2 of 3 failed (2: refused: <why>)".
  */
 export function failuresSaid(failures: readonly Failure[], of: number): string {
   const by = new Map<FailureKind, Failure[]>();
   for (const f of failures) by.set(f.kind, [...(by.get(f.kind) ?? []), f]);
   const counts = [...by].sort((a, b) => b[1].length - a[1].length || FAILURE_KINDS.indexOf(a[0]) - FAILURE_KINDS.indexOf(b[0]));
-  const said = (k: FailureKind, all: readonly Failure[]) => (new Set(all.map((f) => failureSaid(f))).size === 1 ? failureSaid(all[0]) : FAILURE_WORDS[k]);
+  const whys = new Set(failures.map((f) => folded(f.why)));
+  const reason = by.size === 1 && whys.size === 1 && REASON_ASKED.has(failures[0].kind) ? [...whys][0] : "";
+  const said = (k: FailureKind, all: readonly Failure[]) => (reason ? `${FAILURE_WORDS[k]}: ${reason}` : new Set(all.map((f) => failureSaid(f))).size === 1 ? failureSaid(all[0]) : FAILURE_WORDS[k]);
   return `${failures.length} of ${of} failed ${whyCounted(counts.map(([k, all]) => [said(k, all), all.length] as const))}`;
 }

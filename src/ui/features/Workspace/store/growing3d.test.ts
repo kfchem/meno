@@ -2,8 +2,9 @@ import { menuWords } from "../../../../lib/doc/stepWords";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
-import { sharesOf } from "../utils/molecule3d";
-import { workspaceText } from "../utils/workspace";
+import { moleculeSays, noticeOf, INFO_SIGN, sharesOf, solidOf } from "../utils/molecule3d";
+import { STYLE_3D } from "../../../../lib/chem/style3d";
+import { cutShort, workspaceText } from "../utils/workspace";
 import type { Grown3D, Molecule3D } from "./types";
 import type { Conformers } from "../../../../lib/roles/client";
 import { Growing, type ShownWith } from "../chem/growing";
@@ -134,6 +135,32 @@ describe("a 3D structure whose search goes on", () => {
     // (ended: as it was written, which it ends with)
     state().settleGrown3d(id);
     expect(rounds()).toBe("2 rounds, 20 tried so far: searching on");
+  });
+
+  it("says in its mark, in grey, that its search was cut short, once it is back by an undo - not while it goes on, nor stopped by hand", () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const state = () => store.getState();
+    const says = (at: { inSet?: boolean } = {}) => moleculeSays(state().molecules3d[0], solidOf(state().molecules3d[0], STYLE_3D), "primary", at).info;
+    // (as Workspace puts it on the page: the document's said cut short, the view's searching on)
+    const [id] = state().riseMolecules3d([{ m: { ...first, made: cutShort(first.made) }, turn: [0, 0, 0, 1], from: { x: 0, y: 0 } }], [], "made3d:1");
+    state().startGrowing3d(id, grown([0, 1], 1), "made3d:1");
+    state().grow3d(id, grown([0, 1, 2], 2));
+    expect(says()).toEqual([]);
+    doc.edit("delete", (d) => ({ ...d, molecules3d: [] }));
+    expect(state().growing3d[id]).toBeUndefined();
+    doc.undo();
+    // (back with what it was first made with, its search not taken up again)
+    expect([state().molecules3d[0].frames?.length, state().growing3d[id]]).toEqual([1, undefined]);
+    const cut = "Its search for conformers was cut short: 1 round, 10 tried";
+    expect(says()).toEqual([cut]);
+    expect(noticeOf([], says())).toEqual({ sign: INFO_SIGN, words: cut });
+    // (in a set, whose molecules stand close under its name: left to its chip's rows)
+    expect(says({ inSet: true })).toEqual([]);
+    // (its search ended by Stop, or at its end: nothing to say)
+    doc.edit("stopped", (d) => ({ ...d, molecules3d: d.molecules3d!.map((m) => ({ ...m, made: { how: [{ label: "Rounds", text: "2 rounds, 20 tried: stopped, what came kept" }] } })) }));
+    expect(says()).toEqual([]);
   });
 
   it("ends where its molecule's atoms are edited meanwhile: the edit kept, nothing of the search written over it", () => {

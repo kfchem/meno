@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { arrowLines, headLines } from "../../../../lib/chem/arrowBranches";
+import { acrossBy, arrowLines, headLines } from "../../../../lib/chem/arrowBranches";
 import { ARROW_CLEAR, ARROW_PAST_WORDS, captionLines, captionPlace, captionPlaces, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
@@ -550,4 +550,40 @@ describe("an arrow as long as its words", () => {
     expect(drawn(by(captions, [-9.5 * L, 9 * L]))).toBe(drawn(far));
     expect(drawn(by([], [-9 * L, 9 * L]))).toBe(short);
   });
+});
+
+describe("words of a size of their own over an arrow", () => {
+  /** The page `p` made `k` times as large, its words' size with it. */
+  const larger = (p: ArrowWordsPage, k: number): ArrowWordsPage => ({
+    ...p,
+    model: { ...p.model, atoms: p.model.atoms.map((a) => ({ ...a, x: a.x * k, y: a.y * k })) },
+    arrows: p.arrows.map((a) => ({ ...a, x: a.x * k, y: a.y * k, length: a.length * k, ...acrossBy(a, k) })),
+    captions: p.captions!.map((c) => ({ ...c, x: c.x * k, y: c.y * k, size: (em / opts.pointPx!) * k })),
+  });
+  const bent = { ...arrow, corners: [{ along: 0.5, across: 4 * L }] } as Arrow;
+  const branched = { ...arrow, length: 6 * L, branches: [{ leaves: 0.5, corners: [{ along: 0.5, across: -5 * L }], to: { along: 1, across: -5 * L } }] } as Arrow;
+  for (const [name, a, words] of [
+    ["one line", arrow, [over("Pd(PPh3)4, KF, rt")]],
+    ["lines over it and under it", arrow, [over(LONG)]],
+    ["lines over it, a yield under it", arrow, withYield(over(LONG))],
+    ["an arm of an arrow that turns", bent, [over(LONG, 1, bent)]],
+    ["a head of an arrow with two", branched, headLines(branched).map(({ line }, i) => over(LONG, 1, { ...branched, ...line }, 7 + i))],
+    ["the outer side of a head of an arrow with two", branched, [over(LONG, -1, { ...branched, ...headLines(branched).slice(-1)[0].line })]],
+  ] as const)
+    it(`${name}: have it as long for them, and lie by it, as words of the labels' size do - half as large and twice`, () => {
+      const p = page([...words], [], { arrows: [a] });
+      const at = (q: ArrowWordsPage, k: number) => ({
+        line: [arrowLines(arrowsAsLaid(q, opts)[0])].flatMap((l) => [l.line, ...l.branches]).map((l) => l.map((o) => [o.x / k, o.y / k])),
+        words: wordsAsLaid(q, opts).map((c) => [c.x / k, c.y / k]),
+        breaks: wordsAsLaid(q, opts).map((c) => [c.breaks, c.apart?.over]),
+      });
+      const was = at(p, 1);
+      if (name !== "one line") expect(was.breaks[0][0]).toBeDefined();
+      for (const k of [0.5, 2]) {
+        const now = at(larger(p, k), k);
+        expect(now.breaks).toEqual(was.breaks);
+        now.line.flat(2).forEach((v, i) => expect(v).toBeCloseTo(was.line.flat(2)[i], 6));
+        now.words.flat().forEach((v, i) => expect(v).toBeCloseTo(was.words.flat()[i], 6));
+      }
+    });
 });

@@ -66,7 +66,7 @@ export default function TextBody({ entry, value, onChange, asRead = false, write
       ed.focused = false;
     };
   }, [ed]);
-  // (a text just made to be written in - New text: the keys its own as it shows, the caret at its start)
+  // (a text just made to be written in - New text file: the keys its own as it shows, the caret at its start)
   const wrote = useRef(onWrite);
   wrote.current = onWrite;
   useEffect(() => {

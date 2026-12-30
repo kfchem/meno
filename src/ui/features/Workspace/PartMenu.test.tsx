@@ -323,9 +323,9 @@ describe("the right-click menu", () => {
   });
 
   it("offers on empty space Paste and Select all, and what the workspace does as a whole - nothing Quick Add puts down", () => {
-    const { icons, listed } = menu(target({}), { canvas: [{ name: "New text", part: "texts", keys: "", run: none }, { name: "Fit to content", part: "drawing", keys: "", run: none, divider: true }] });
+    const { icons, listed } = menu(target({}), { canvas: [{ name: "New text file", part: "texts", keys: "", run: none }, { name: "Fit to content", part: "drawing", keys: "", run: none, divider: true }] });
     expect(icons).toEqual(["Paste", "Select all"]);
-    expect(listed).toEqual(["New text", "Fit to content"]);
+    expect(listed).toEqual(["New text file", "Fit to content"]);
   });
 
   it("keeps a PDF's page icons in their places, the way on that is not there shown but not to be pressed", () => {
