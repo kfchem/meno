@@ -61,7 +61,7 @@ const done = async () => undefined;
 
 /** What a call held back gives, where its caller is given something: what it gives when it has done nothing. (One missing fails the type check.) */
 const GIVES: { [K in HeldBack as void extends ReturnType<EditorState[K]> ? never : K]: () => ReturnType<EditorState[K]> } = {
-  setMeasure3d: none, putOrbital: none, putPicture: none, addSlide: none, duplicateSlide: none, addConversation: none, addCycle: none, addShape: none, bracketUnit: none, writeStroke: none, writePdfStroke: none, putCompounds: none, connectAtoms: none, bondOut: none, placeProcedure: none, repeatSteps: none, drawAsChair: none,
+  drawBranchesOut: none, setMeasure3d: none, putOrbital: none, putPicture: none, addSlide: none, duplicateSlide: none, addConversation: none, addCycle: none, addShape: none, bracketUnit: none, writeStroke: none, writePdfStroke: none, putCompounds: none, connectAtoms: none, bondOut: none, placeProcedure: none, repeatSteps: none, drawAsChair: none,
   placeRead: no, addStepsForSelection: no, letGoTable: no, jobsKept: no, proposeRows: no, proposeAnswers: no, connect: no, setBondsKind: no, readFischer: no, bondKey: no, takeBackTurn: no, clickTakeBack: no, clickTakeBackBond: no, deleteNamed: no, rewriteStructure: no, writeLabel: no, keyAfterLabel: no,
   riseMolecules3d: noIds, addOrbitals: noIds, addPictures: noIds,
   addPush: noId, addLink: noId, addCaption: noId, addSet: noId, placeTable: noId, addStep: noId, putDownStep: noId, addAtom: noId, addBond: noId, addAtomBonded: noId, addArrow: noId, addArrowBetween: noId, addPlus: noId, deleteDrawn: noId,

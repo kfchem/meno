@@ -360,7 +360,7 @@ export class TextBatch {
   }
 }
 
-/** All a label is set by but where it stands, how strongly it is drawn, and whose it is. */
+/** All a label is set by but where it stands, on a bond or clear of it, how strongly it is drawn, and whose it is. */
 const SET_BY = Object.keys({
   text: 0,
   fontPx: 0,
@@ -374,7 +374,7 @@ const SET_BY = Object.keys({
   family: 0,
   halo: 0,
   among: 0,
-} satisfies Record<keyof Omit<TextItem, "x" | "y" | "opacity" | "atom" | "markOf" | "by">, 0>) as (keyof TextItem)[];
+} satisfies Record<keyof Omit<TextItem, "x" | "y" | "opacity" | "atom" | "markOf" | "by" | "overBond">, 0>) as (keyof TextItem)[];
 
 /** Whether two items are set the same but for where they stand: every letter of one where the other's is, taken along. */
 export function setTheSame(a: TextItem, b: TextItem): boolean {
