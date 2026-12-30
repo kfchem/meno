@@ -10,7 +10,7 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
 import { PLUGINS } from "../../../../lib/calc/catalog";
 import { useReaders } from "../../../../lib/calc/workers";
 import type { Option } from "../../../../lib/options";
-import { setInstalled } from "../../../../lib/plugins/known";
+import { setInstalled } from "../../../../lib/plugins/inPlace";
 import sketchkit from "../../../../test/plugins/sketchkit/manifest.json?raw";
 import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

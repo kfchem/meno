@@ -3,7 +3,8 @@ import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { partToCopy, readRecord, recordText } from "../utils/copyPaste";
-import { drawnOf, structureFileText } from "../fileActions";
+import { drawnOf } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import { editorModelOf, stackedRead } from "../utils/io";
 import { recordsOf, seenDrawing, STACK_SWAP_MS } from "../utils/stacks";
 

@@ -8,7 +8,8 @@
 import { describe, expect, it } from "vitest";
 import { readStructures } from "../../../lib/io/structures";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "./document";
-import { exportedDrawn, heldNotWritten, propertiesSaid, structureFileText, withHeld } from "./fileActions";
+import { exportedDrawn, heldNotWritten, propertiesSaid, withHeld } from "./fileActions";
+import { structureFileText } from "./exportMade";
 import type { Drawn, DrawnModel, DrawnRecord } from "./store/types";
 import { BEFORE_THE_EDIT, recordNumber, recordOn, setMembers } from "./workflow/entries";
 import { numberedRecord, recordHow, recordWhy } from "./workflow/entriesMade";

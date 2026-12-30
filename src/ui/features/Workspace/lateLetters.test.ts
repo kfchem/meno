@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WordsMark } from "../../../lib/chem/captions";
 import { ACS_1996 } from "../../../lib/chem/style";
+import "../../../testing/exportingThere";
 
 /*
  * A picture whose words need a typeface's file that comes late, or never: every letter is in it all the same - as a shape or, where the
@@ -60,7 +61,7 @@ beforeEach(async () => {
   const [{ setPlatform }, { none }, own, { desktop }] = await Promise.all([import("../../../lib/platform"), import("../../../lib/platform/none"), import("../../../lib/platform/app/typefaces"), import("../../../lib/platform/app/transport")]);
   setPlatform({ ...none, typefaces: own.typefaces(desktop) });
   const [{ pictureItems }, { seenDrawingSvg }, { embeddableFacesReady }, { labelFont }] = await Promise.all([
-    import("./picture"), import("./fileActions"), import("../../fonts/embeddableFaces"), import("../../../lib/chem/labelFonts"),
+    import("./picture"), import("./exportMade"), import("../../fonts/embeddableFaces"), import("../../../lib/chem/labelFonts"),
   ]);
   shapesOf = (family) => labelFont(family).outline(WATER)!.map((o) => o.type).join("");
   copied = async (of) => {

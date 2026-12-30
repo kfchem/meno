@@ -1,7 +1,7 @@
 /** A SMILES read from Quick Add's field (./QuickAdd), plain, to be tested without a page. */
 import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
-import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstSetUp";
+import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/setUpCard";
 import { resolve, sameFormula, type Reading } from "./chem/resolve";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName, orbitalNamed } from "./utils/orbitals";
@@ -265,7 +265,7 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
  * is said of a plugin missing, or offline, is said as before).
  */
 export function chemistryStep(chem: ChemState, share: number | undefined, card?: FirstSetUpCard, bytes?: number): string | null {
-  // (the card's phrase: lib/plugins/firstSetUp `firstSetUpStep`)
+  // (the card's phrase: lib/plugins/setUpCard `firstSetUpStep`)
   if (chem.state === "setting-up") return firstSetUpStep(share != null ? "files" : "environment", chem.plugin, share, bytes);
   if (chem.state === "starting") return `Starting ${chem.plugin}`;
   // (the first start's card setting chemistry up: its step, as the card says it)

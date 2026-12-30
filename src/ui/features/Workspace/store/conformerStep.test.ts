@@ -116,7 +116,7 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
 import { connectStoreToDocument, createEditorStore } from ".";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Atom, Drawn, DrawnRecord, Model } from "./types";
-import { structureFileText } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { withoutStereoOpen } from "../chem/openSaid";
 import { styleOf } from "../../../../lib/chem/style";

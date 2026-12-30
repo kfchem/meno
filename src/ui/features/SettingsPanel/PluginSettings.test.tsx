@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server";
-import { CONTRACTS } from "../../../lib/plugins/manifest";
+import { CONTRACTS } from "../../../lib/plugins/declared";
 import { describe, expect, it, vi } from "vitest";
 import { ALL_PLUGINS } from "../../../lib/calc/catalog";
 import type { Online } from "../../../lib/plugins/online";

@@ -10,7 +10,8 @@ import { addFallbackGlyphs, readGlyphs, registerGlyphs, type ReadFont } from "..
 import { ACS_1996 } from "../../../../lib/chem/style";
 import type { PagesDeps } from "../../../../lib/pdf/drawnPages";
 import { factorFor, mmOfPx, widthSaid } from "../../../../lib/picture/askedWidth";
-import { exportKindOf, exportPxPerWorld, seenDrawingSvg, seenDrawingSvgs } from "../fileActions";
+import { exportKindOf, exportPxPerWorld } from "../fileActions";
+import { seenDrawingSvg, seenDrawingSvgs } from "../exportMade";
 import type { Drawn, PdfItem, PictureItem } from "../store/types";
 import { PART_DPI, partDrawn, partPdf } from "./partPdf";
 import type { PageDeps } from "./printPage";
