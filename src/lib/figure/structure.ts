@@ -15,15 +15,17 @@ import { notMetal, takesLentPair } from "../chem/perception/elements";
 import { hydrogenCounts, type CountedAtom, type CountedBond } from "../chem/perception/hydrogens";
 import { overBonded } from "../chem/perception/overBonded";
 import { bondsFromRight } from "../layout/names";
-import { IN_LINE, lineOpenSaid } from "../chem/perception/stereo/from2d";
+import { IN_LINE, lineOpenSaid, sameConfiguration } from "../chem/perception/stereo/from2d";
 import { drawingOf, type DrawingModel } from "../layout/drawingOf";
 import { linesOpen, readStereo, type DrawnAtom, type DrawnBond, type DrawnStereo } from "../layout/drawn";
 import { placesOpen, type IdentityInput } from "../chem/identity";
 import type { Places } from "../chem/perception/stereo/open";
-import { bondLength, SUPERSCRIPTS, type FigureRead } from "./read";
+import type { Tetrahedral } from "../chem/perception/stereo/types";
+import { bondLength, INK_UNREAD, SUPERSCRIPTS, type FigureRead } from "./read";
 import { otherReadings } from "./labelSplits";
 import { bareInCage, CAGE_READ, CAGE_SAID, drawnBehind } from "./cages";
 import { withRecognisedDepth } from "../chem/perception/projection/depth";
+import { modelledCages } from "../chem/perception/projection/cageModels";
 import { cageViews } from "../layout/recognised";
 
 /** What a stereocentre drawn as a cross of plain bonds on the page's axes says: a Fischer projection's, read so only when the chemist asks. */
@@ -714,15 +716,10 @@ function repeatsExpanded(given: FigureRead): { read: FigureRead; of: number[]; m
 }
 
 /**
- * A structure read from a figure as identity reads it (lib/chem/identity `IdentityInput`), atoms in its order: each atom's element,
- * charge, mass number and unpaired electrons, its hydrogens not drawn as the drawing of it counts them (lib/layout/drawingOf
- * `drawingOf`), an H drawn an atom - identity folds a plain one in, and keeps a D an atom - and the configurations `read` gives
- * (lib/layout/drawn `readStereo`), none where it is not given.
- */
-/**
  * Gives the atoms of each cage of a figure drawn in perspective their depth, where the drawing says which of its bonds are in front by a bond
  * drawn broken where another crosses it (`drawnBehind`), and the page's own reading of such a drawing takes it for one of the ways Meno draws
- * the cage (lib/chem/perception/projection/depth): kept with the atoms, as a cage Meno draws has it, for the gap is the page's to draw, no part
+ * the cage (lib/chem/perception/projection/depth), or models of the cage that look like the drawing say it
+ * (lib/chem/perception/projection/cageModels): kept with the atoms, as a cage Meno draws has it, for the gap is the page's to draw, no part
  * of the structure. `centre`: whether an atom is a place for a configuration.
  */
 function cageDepth(read: FigureRead, atoms: StructureAtom[], bonds: readonly StructureBond[], centre: (i: number) => boolean): void {
@@ -743,8 +740,41 @@ function cageDepth(read: FigureRead, atoms: StructureAtom[], bonds: readonly Str
     if (deep[i].centre && centre(i) && !(atoms[i].el === "N" && !atoms[i].charge)) atoms[i].centre = true;
     for (const b of lines) if (b.a === i || b.b === i) todo.push(b.a === i ? b.b : b.a);
   }
+  // (a cage drawn otherwise than Meno draws one from its rings alone: read by what models of it look like the drawing)
+  const marks = readStereo(drawn, lines).tetra;
+  const had = atoms.map(({ z, centre: c }) => ({ z, c }));
+  const now = drawn.map((a, i) => (atoms[i].z == null ? a : { ...a, z: atoms[i].z }));
+  const cages = modelledCages(now, marked, marks, (i) => centre(i) && !marks.has(i), (i) => !!atoms[i].unsure?.includes(INK_UNREAD));
+  if (!cages.length) return;
+  for (const { z, centres } of cages) {
+    z.forEach((d, i) => (atoms[i].z = d));
+    centres.forEach((_, i) => (atoms[i].centre = true));
+  }
+  // (kept only as far as the page reads the same of it: a centre it reads otherwise than the models is not said to be one, and where a
+  //  centre with a mark would change, nothing of the cage is)
+  const again = drawingOf(drawingModelOf({ atoms, bonds }));
+  const readAgain = readStereo(again.atoms, again.bonds).tetra;
+  const same = (t: Tetrahedral, i: number) => readAgain.has(i) && sameConfiguration(t, readAgain.get(i)!);
+  for (const { z, centres } of cages) {
+    centres.forEach((t, i) => {
+      if (!same(t, i)) delete atoms[i].centre;
+    });
+    if ([...z.keys()].every((i) => !marks.has(i) || same(marks.get(i)!, i))) continue;
+    for (const i of z.keys()) {
+      delete atoms[i].z;
+      delete atoms[i].centre;
+      if (had[i].z != null) atoms[i].z = had[i].z;
+      if (had[i].c) atoms[i].centre = had[i].c;
+    }
+  }
 }
 
+/**
+ * A structure read from a figure as identity reads it (lib/chem/identity `IdentityInput`), atoms in its order: each atom's element,
+ * charge, mass number and unpaired electrons, its hydrogens not drawn as the drawing of it counts them (lib/layout/drawingOf
+ * `drawingOf`), an H drawn an atom - identity folds a plain one in, and keeps a D an atom - and the configurations `read` gives
+ * (lib/layout/drawn `readStereo`), none where it is not given.
+ */
 function identityRead(atoms: readonly StructureAtom[], drawing: { atoms: readonly DrawnAtom[]; bonds: readonly DrawnBond[] }, read?: DrawnStereo): IdentityInput {
   return {
     atoms: atoms.map((a, i) => {

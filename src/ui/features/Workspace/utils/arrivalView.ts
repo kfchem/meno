@@ -41,7 +41,7 @@ export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">
   const st = store.getState();
   const style = styleOf(st.docStyle);
   const foot = pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, unpointed);
-  const to = (unpointed ? roomByItself : pointedPlace)(st, foot, at, style);
+  const to = unpointed ? roomByItself(st, foot, at, style, [], drawn) : pointedPlace(st, foot, at, style);
   const put = () => st.pasteModel(centredAt(drawn, to), step);
   if (to === at && !given && !unpointed) put();
   else putAndShown(store, put);

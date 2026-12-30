@@ -63,7 +63,7 @@ The card comes in the reading column, and on a PDF shown full size on the page o
 
 ## All its compounds in one table {#compound-set}
 
-Right-click a PDF and choose *Compounds as a set*. Every structure Meno reads from its figures is put in a set beside the PDF, and the set opens as a table in the reading column: a row for each compound, with its numbers as the PDF prints them, its structure, its SMILES and the pages that draw it. The rows come as the pages are read.
+Right-click a PDF and choose *Compounds as a set*. Every structure Meno reads from its figures is put in a set beside the PDF, clear of what already stands there, and the set opens as a table in the reading column: a row for each compound, with its numbers as the PDF prints them, its structure, its SMILES and the pages that draw it. The rows come as the pages are read.
 
 - Click a number or a page to see that place in the PDF.
 - A warning sign before a number says the row is to be checked; rest the pointer on it to see why. Compare the structure with the figure. When it is right, right-click one of its atoms or bonds on the page and choose *Checked against the figure*.
