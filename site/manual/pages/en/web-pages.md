@@ -208,7 +208,6 @@ The element is tried in Google Chrome on a computer, with every example on this 
 ## All that can be written {#names}
 
 - **Attributes:** `smiles`, `src`, `label`, `edit`, `ground`, `zoom`, `drawing-style`, `turning`, `parts`, `name`, `form-value`, `disabled`.
-- **In a script, to read:** `value`, `smiles`, `molfile`, `empty`, `edit`, and `ready`, a promise settled once what was given is shown. `value` can be set too.
-- **Attributes in a script:** each is a property of the element as well, to read and to set, with `drawingStyle` and `formValue` for the two written with a hyphen.
+- **In a script, to read and to set:** `value`, and every attribute by its name: `smiles`, `src`, `label`, `edit`, `ground`, `zoom`, `drawingStyle`, `turning`, `parts`, `name`, `formValue` and `disabled`. To read alone: `molfile`, `empty`, and `ready`, a promise settled once what was given is shown.
 - **In a script, to call:** `get`, `copy`, `open`, `save`, `undo`, `redo`, `clear`, `cleanUp`. A browser lets `copy`, `open` and `save` work only from a reader's press, such as a click on a button.
 - **Events:** `ready`; `change`, after each step; `editchange`, when `edit` changes; `error`, with a sentence on what went wrong in `detail.said`.

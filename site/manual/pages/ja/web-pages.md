@@ -208,7 +208,6 @@ default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; img-src 's
 ## 書ける項目の一覧 {#names}
 
 - **属性**：`smiles`、`src`、`label`、`edit`、`ground`、`zoom`、`drawing-style`、`turning`、`parts`、`name`、`form-value`、`disabled`
-- **スクリプトで読み取る値**：`value`、`smiles`、`molfile`、`empty`、`edit`と、内容が表示されると完了するPromiseの`ready`。`value`は設定もできます。
-- **スクリプトから扱う属性**：属性はすべて、要素のプロパティとしても読み取りと設定ができます。ハイフンを含む2つの名前は、`drawingStyle`と`formValue`です。
+- **スクリプトで扱う値**：読み取りと設定ができるのは、`value`と、属性と同じ名前の`smiles`、`src`、`label`、`edit`、`ground`、`zoom`、`drawingStyle`、`turning`、`parts`、`name`、`formValue`、`disabled`です。読み取りだけができるのは、`molfile`、`empty`と、内容が表示されると完了するPromiseの`ready`です。
 - **スクリプトで呼び出す関数**：`get`、`copy`、`open`、`save`、`undo`、`redo`、`clear`、`cleanUp`。`copy`、`open`、`save`は、ボタンのクリックなど、閲覧する人の操作から呼び出したときにだけ動作します。
 - **イベント**：`ready`、編集操作のたびに発生する`change`、`edit`が変わると発生する`editchange`、`detail.said`に問題の内容が入る`error`
