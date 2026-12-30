@@ -29,6 +29,12 @@ const LINE_PX = 1.2;
 const TRAIL_STRENGTH = 0.35;
 const easeOut = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
 
+/** The honeycomb's middle as it folds: `left` of it left, 1 to 0, on its way from the chain's end to where the chain started. */
+export function foldingAt(end: { x: number; y: number }, start: { x: number; y: number }, left: number): { x: number; y: number } {
+  const k = easeOut(left);
+  return { x: start.x + (end.x - start.x) * k, y: start.y + (end.y - start.y) * k };
+}
+
 /**
  * The honeycomb a chain is traced on (utils/chain), while it is: opening
  * out from where the chain starts, lines of the drawing's own lengths and
@@ -46,6 +52,8 @@ export default function ChainGuide2D() {
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const mesh = useRef<THREE.Mesh>(null!);
+  // (how far open it was as the chain was done)
+  const foldsFrom = useRef(1);
   // (how much of the trail is left, 1 to 0, once the chain is done)
   const trailLeft = useRef(1);
   const trailLine = useMemo(() => {
@@ -184,7 +192,9 @@ export default function ChainGuide2D() {
     // (its bonds as long as the honeycomb's: a structure's shown magnified, as large)
     const L = honeycomb.length;
     // it opens out from where the chain started, and folds back into it
-    const centre = chain ? head : honeycomb.origin;
+    //  (its middle going there from the chain's end as it folds, not at once)
+    if (chain) foldsFrom.current = open;
+    const centre = chain ? head : foldingAt(head, honeycomb.origin, open / foldsFrom.current);
     const reach = REACH * L * easeOut(open);
     const { edges } = cellsWithin(honeycomb, centre, reach + L);
     const half = pageLength(LINE_PX) / 2;
