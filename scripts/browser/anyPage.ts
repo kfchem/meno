@@ -169,7 +169,7 @@ export async function inAnyPage(page: Page, url: string, name: string, errors: s
 
   // (as one is that nothing scales, and that is as large by itself)
   await part("an element scaled by what is round it", async () => {
-    type As = { canvas: number[]; typed: string; menu: number[]; letters: string };
+    type As = { canvas: number[]; typed: string | null; menu: number[]; letters: string };
     const worked = async (parent: string, css: string): Promise<As> => {
       await mouse("mouseMoved", { x: 999, y: 799 });
       await make("scaled", { smiles: "CCO", edit: "on" }, parent, css);
@@ -220,7 +220,7 @@ export async function inAnyPage(page: Page, url: string, name: string, errors: s
     const looks: Record<string, Record<string, string>>[] = [];
     for (const parent of ["color: black", css]) {
       await mouse("mouseMoved", { x: 999, y: 799 });
-      await make("styled", { smiles: "C1CC", src: "" }, parent.replaceAll('"', "'"));
+      await make("styled", { smiles: "C1CC", src: "" }, parent.replace(/"/g, "'"));
       // (its mark told of a fault, then a picture)
       await ev(`(async () => { const el = ${el("styled")}; el.setAttribute("smiles", "CCO"); await el.ready; })()`);
       await rest(400);
