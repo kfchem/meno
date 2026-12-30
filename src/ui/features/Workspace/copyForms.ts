@@ -6,6 +6,8 @@ import type { ClipItem, Flavor } from "../../../lib/clipboard";
 import { smilesText } from "./chem/drawnText";
 import type { Drawn } from "./store/types";
 
+/** What a copy says where its molecules in 3D cannot be drawn: no picture of it made, its record and text forms copied. */
+export const PICTURE_NOT_MADE = "No picture was made, as the molecules in 3D could not be drawn: what was copied can still be pasted into Meno.";
 /** What a copy says where the clipboard took no picture of it, or none could be made: its record and text forms copied. */
 export const PICTURE_NOT_COPIED = "No picture of what was copied is on the clipboard: it can be pasted into Meno, but not as a picture into another program.";
 

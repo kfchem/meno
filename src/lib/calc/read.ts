@@ -13,7 +13,7 @@ import type { Kind } from "../io/kinds";
 import { useAppSettings } from "../settings/appSettings";
 import { alsoReadersFor, anyPluginById, READERS, readerFor, readersUndecided, type FileChoices, type ReaderPlugin } from "./catalog";
 import { forThisSystem } from "../plugins/here";
-import { onlineEntry } from "../plugins/online";
+import { onlineEntry } from "../plugins/listed";
 import { nothingReads, NotRead, readerLine, sameAtoms, structuresFound, type DrawingOfFile, type Found, type Unread } from "./found";
 import type { ReaderOutput } from "./output";
 import { checked, combine } from "./together";

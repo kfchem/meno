@@ -778,7 +778,8 @@ page, is no matter of parts: it is whose keys they are, asked of the host.
 
 What a part runs may have a door: one module of its own in `Workspace/parts/` that gives, as one object, the components the page mounts
 of it and the functions the store asks of it. Everything outside the part takes it from the registry (`parts/registry.ts`) and by no
-import: `part(name)`, the door or null and never a promise; `usePart(name)`, the same for what is drawn, drawn anew as the part comes;
+import: `part(name)`, the door or null and never a promise; `usePart(name)`, the same for what is drawn, drawn anew as the part comes,
+which ends no drag on the page: one is heard on the window or by the canvas, and neither is made anew;
 `need(name)`, which fetches it, once however many ask; `whenThere(name, act, lost)`, a gesture done at once where the part is there, else
 kept and done in its order as it comes. Those with a door:
 
@@ -800,6 +801,12 @@ kept and done in its order as it comes. Those with a door:
   draws, what reads what a drawing states, and what is asked before: which structures a Clean-up is of (`chem/piecesAsked`,
   `partSelected`, `mappedSteps`), what of a drawing a 3D structure is made of (`chem/blocks3d`), whether two drawings say the same
   (`chem/sameStereo`), and the engine itself where a label's group is placed by it (`lib/chem/abbreviationPlace`);
+- `exporting`, what is written of the page for other programs: the card *Export* opens, the pictures of a drawing (`exportMade`, `picture`,
+  `render3d`), a PDB file, and the pictures a copy has with it, Office's among them. In a browser it is asked for as something is selected on
+  a page being edited or a menu opens, so that a copy finds it there: a browser lets a page write its clipboard only for a few seconds after
+  the press. A copy made before it has come waits for it; where it cannot be had, the structure is copied without its picture, and that is
+  said. The page keeps a drawing's text as a MOL, SD, RXN or XYZ file (`fileActions` `drawnFileText`), what a copy holds for Meno, the
+  reading of a PNG pasted (`structureInPicture`), and the saving of a workspace, which needs none of it;
 - `column`, the texts and their column: the column at the page's side with all it shows (texts, PDFs, sets' tables, the slides' steps), what
   the canvas draws of it, the texts' sheets on the page, and the grammars both are read by. In a browser a document that holds a text, or a
   PDF read in the column, is shown once it is there; else it is asked for as a menu that offers a text, a table or the slides' steps opens,
@@ -816,6 +823,15 @@ kept and done in its order as it comes. Those with a door:
   The tracing is done in its workers, there as in the app, and no plugin is needed for Meno's own reading. What the page asks of a figure
   already read - where it goes, which atom lies at a place, which structure the pointer is over, how a compound's number is written - is the
   page's own (`utils/figurePlaces`, `structureAt`, `compoundWords`, `boxWords`);
+- `plugins`, the plugins online: the list of them fetched and read, the files of one got and checked, and the manifests of those in place
+  read (`lib/plugins/online`, `catalogue`, `manifest`, `inPlace`). It is no part by name, and no document needs it: it is asked for by what
+  offers a plugin where none here does what was asked. In a browser, where the shell runs no plugin, that is the line under Quick Add's
+  field for a text nothing reads (`RoleOffer`), which asks for it as it appears and says from the press on that the plugins are listed, and
+  the button that lists them for a file nothing reads (`ui/views/openFile` `sayNoneTold`). `lib/`, which imports nothing of the page's,
+  asks no door: who has an entry of the list has it of what read the list, and gets its files by that (`lib/plugins/listed` `getPlugin`).
+  The page keeps the list as it was read (`listed`), what is offered of it on this computer (`offers`), the plugins Meno knows of (`known`),
+  what is asked of a manifest once read (`declared`: its marks looked for in a file, the names it is known by) and how far a first set-up
+  has come (`setUpCard`). In the app the set-ups as Meno starts (`firstSetUp`, `usedBefore`) and Settings take the files as they are;
 - `renders`, the card a render is asked in, the scene written of what is rendered (`render/renderScene`, `lib/scene`) and the renders under
   way with their frames (`render/renders`). What it makes is a picture, which no document needs it for. The page keeps which plugin renders
   and how far a job is said to be (`render/renderer`), and what may be asked of one, a step's options among them (`render/renderOptions`,
@@ -874,7 +890,7 @@ How they are kept:
   holds all of this (`scripts/browser/pictureRead.ts`), and holds the styles' panel back to see it slide open whole once it comes
   (`stylesOpened.ts`), and the texts' part, for a new text and for a file that holds one (`textsFetched.ts`), and the workflow's,
   for a wire pulled out of a selection, twice, and for a file that holds a set (`workflowFetched.ts`), and the slides', for one put down from Quick Add and for a file that holds
-  some (`slidesFetched.ts`).
+  some (`slidesFetched.ts`), and the plugins', for a text nothing reads offered to be looked up as a name (`pluginsFetched.ts`).
 - **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.
@@ -2316,7 +2332,7 @@ Reader plugins (docs/FILE-IO.md, docs/PLUGINS.md) are sidecars too, one
 profile each, named `plugin-<id>` as every plugin's is. Each is a folder
 of its own, `meno-plugins/plugins/<id>/`, and stands alone: it knows of no
 other plugin, and Meno names none of them. Its manifest (`lib/plugins/manifest.ts`;
-the folders found by `lib/plugins/known.ts`, the plugins Meno knows of) is data saying what it is, what makes its environment (its lock and
+the folders read by `lib/plugins/inPlace.ts` into `known.ts`, the plugins Meno knows of) is data saying what it is, what makes its environment (its lock and
 `worker.py` in its folder), every kind of file it knows - each it reads
 told by marks, text, never a pattern - and the kinds it reads by id, its
 own or Meno's; it is checked as data however it came (docs/PLUGINS.md,

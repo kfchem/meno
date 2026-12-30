@@ -37,11 +37,11 @@ import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
 import { PARTS, partsHere, type PageGround, type PagePart, type PageParts, type PageUse } from "../../ui/features/Workspace/pageParts";
 import { pagesSeenThrough, STILL_KEPT } from "../../ui/features/Workspace/utils/pageRenderer";
 import { askSave, hearOpenKey, keysOf as pageKeysOf } from "../../ui/features/Workspace/saveKey";
-import { drawnOf, exportedDrawn, structureFileText } from "../../ui/features/Workspace/fileActions";
+import { drawnFileText, drawnOf, exportedDrawn } from "../../ui/features/Workspace/fileActions";
 import { connectStoreToDocument, storeOf } from "../../ui/features/Workspace/store";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { anySelected } from "../../ui/features/Workspace/store/slices/selectionSlice";
-import { extentIn, style3dOf } from "../../ui/features/Workspace/style3dOf";
+import { extentIn } from "../../ui/features/Workspace/style3dOf";
 import { processFileContent } from "../../ui/features/Workspace/utils/io";
 import { openSaved, openStructure } from "../../ui/features/Workspace/utils/readEach";
 import Workspace from "../../ui/features/Workspace/Workspace";
@@ -376,7 +376,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     if (!state.molecules3d.length) return drawnText(now(), kind);
     if (kind !== "sdf" && !structureCount(now())) throw new Error("A molecule in 3D is given as an SD file here, and as nothing else.");
     // (as Export writes it: each molecule a record)
-    return kind === "sdf" ? structureFileText(exportedDrawn(state), ".sdf", {}, style3dOf(state)) : drawnText(now(), kind);
+    return kind === "sdf" ? drawnFileText(exportedDrawn(state), ".sdf") : drawnText(now(), kind);
   };
   // (told once a gesture under way is over: it is one step)
   let last = doc.getState();

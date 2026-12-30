@@ -78,7 +78,9 @@ const { plugin: picturesShared, partOf } = sharedFirst(
 );
 /** The files that show, by name: those in `parts/`, one before what imports it, which would take it in. The app's page, all that only it asks for, is in `editing/`. */
 const SHOWS = ["element", "picture", "engine", "reader", "layoutShared", "layout", "writer", "layoutWorker", "complexesKept"];
-const fileOf = ({ name, moduleIds }: { name: string; moduleIds: string[] }) => `${SHOWS.includes(name) && moduleIds.length ? "parts" : "editing"}/[name]-[hash].js`;
+const fileOf = ({ name, moduleIds }: { name: string; moduleIds: string[] }) => `${isShown(name, moduleIds) ? "parts" : "editing"}/[name]-[hash].js`;
+/** Whether a file is the part it is named as, and no file of the page's the build named after a module called the same: of those `partOf` tells, by what is in it. */
+const isShown = (name: string, ids: readonly string[]) => SHOWS.includes(name) && (SHOWS.indexOf(name) < 7 && name !== "element" ? ids.some((id) => partOf(id) === name) : ids.length > 0);
 
 /** The line each built script opens with: `!` keeps it where a site's own build makes the script smaller again. */
 const NOTICES_LINE = "/*! Licences: THIRD-PARTY-NOTICES.txt */\n";

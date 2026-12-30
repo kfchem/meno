@@ -1,16 +1,17 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { Online } from "../../../lib/plugins/online";
+import type { Online } from "../../../lib/plugins/listed";
 import RoleOffer from "./RoleOffer";
 import { addOffered, listShown, offeredHere } from "./offerSteps";
+import { give, giveLater } from "./parts/registry";
 import type { Catalogue, CatalogueEntry } from "../../../lib/plugins/catalogue";
 
 // (the list online as the test has it: the server's renderer reads a store as it began, so it is stood in for)
 const shown = vi.hoisted(() => ({ online: { state: "unlisted" } as Online }));
-vi.mock("../../../lib/plugins/online", async (actual) => {
-  const real = await actual<typeof import("../../../lib/plugins/online")>();
+vi.mock("../../../lib/plugins/listed", async (actual) => {
+  const real = await actual<typeof import("../../../lib/plugins/listed")>();
   const hook = Object.assign(<T,>(pick?: (s: Online) => T) => (pick ? pick(shown.online) : shown.online), { setState: () => {}, getState: () => shown.online, subscribe: () => () => {} });
-  return { ...real, useOnline: hook, listOnline: async () => {} };
+  return { ...real, useOnline: hook };
 });
 vi.mock("../../../lib/plugins/here", async (actual) => ({ ...(await actual<typeof import("../../../lib/plugins/here")>()), systemHere: () => "macos" }));
 
@@ -63,7 +64,13 @@ describe("the line's own steps", () => {
 
   it("asks for the list, as it appears, never forcing a fetch: only the person's click does", async () => {
     const asked: (boolean | undefined)[] = [];
-    await listShown(async (again) => void asked.push(again));
+    // (what lists them not to be had, as a page that is not Meno's may find it: nothing is said, and the next line to appear asks anew)
+    giveLater("plugins", () => Promise.reject(new Error("offline")));
+    listShown();
+    await new Promise((r) => setTimeout(r));
+    expect(asked).toEqual([]);
+    give("plugins", { listOnline: async (again) => void asked.push(again) });
+    listShown();
     expect(asked).toEqual([false]);
   });
 

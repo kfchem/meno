@@ -90,7 +90,8 @@ describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () 
     // (as long as its letters, and as high)
     expect(back.x0).toBeLessThan(names[0].x);
     expect((back.x1 - names[0].x) / PX).toBeGreaterThanOrEqual(textWidth("Set aside", EXIT_NAME_PX));
-    expect([back.fill, back.fillAlpha]).toEqual([COLORS.background, 1]);
+    // (a room alone, with nothing to paint: a drawing's bonds under it are seen whole)
+    expect(Object.keys(back).sort()).toEqual(["x0", "x1", "y0", "y1"]);
     // (its own wire, level with its port, and the one level above: neither touched, a wire a page pixel and a half wide)
     const own = s.y - portDown(1);
     expect((back.y0 - own) / PX).toBeGreaterThan(0.75);
@@ -109,7 +110,8 @@ describe("an exit's name beside its port (docs/WORKFLOWS.md, *Exit names*)", () 
       expect(inside(letters).every((q) => inside(back).includes(q))).toBe(true);
     }
     const layer = readFileSync(join(__dirname, "..", "components", "Workflow2D.tsx"), "utf8");
-    expect(layer).toMatch(/shapes: \[\.\.\.nameBacks\(items\)/);
+    expect(layer).not.toMatch(/shapes: \[\.\.\.nameBacks/);
+    expect(layer).toMatch(/const behind = \[\.\.\.inputBacks\(steps, wiresAt\), \.\.\.\(talking \? \[\] : nameBacks\(names\)\)\];/);
   });
 
   it("is drawn by WebGL, as the page's words are, from the sets on the page (Workflow2D)", () => {
@@ -184,7 +186,7 @@ describe("the wires of a card past the names beside its ports (docs/WORKFLOWS.md
   it("is so on the page: each wire out of a step's exit, and each line to its result set, given the names beside that card (Workflow2D)", () => {
     const layer = readFileSync(join(__dirname, "../components/Workflow2D.tsx"), "utf8");
     expect(layer).toMatch(/by \? \{ from: cardFrame\(by\), words: words\.get\(by\.id\) \}/);
-    expect(layer).toMatch(/\{ from: cardFrame\(s\), to: shownOf\(b\), words: words\.get\(s\.id\) \}/);
+    expect(layer).toMatch(/\{ from: cardFrame\(s\), to: shownOf\(b\), words: words\.get\(s\.id\), \.\.\.exitLane\(gaveBeside\.get\(s\.id\) \?\? \[\], s, b, around\) \}/);
     expect(layer).toMatch(/wireRoute\(it\.p, it\.q, it\.ends && \{[^}]*words: it\.ends\.words \}/);
   });
 

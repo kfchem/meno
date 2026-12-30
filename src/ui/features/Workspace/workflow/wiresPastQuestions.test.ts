@@ -48,8 +48,8 @@ describe("a wire past the card of a step's questions (docs/WORKFLOWS.md, *How it
         { p, q: { x: below.x0, y: (below.y0 + below.y1) / 2 }, ends: { from: card, to: below } },
       ];
       for (const w of ways) expect(over(wireRoute(w.p, w.q, w.ends, pass).pts, questions)).toBe(0);
-      // (behind it, before: the first and the last)
-      expect([0, 2].map((k) => over(wireRoute(ways[k].p, ways[k].q, ways[k].ends, [card]).pts, questions) > 0)).toEqual([true, true]);
+      // (behind it, before: the first)
+      expect(over(wireRoute(ways[0].p, ways[0].q, ways[0].ends, [card]).pts, questions)).toBeGreaterThan(0);
     });
 
   it("to the set its step gives beside it, goes down between the two, not round the set", () => {

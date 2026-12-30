@@ -233,7 +233,7 @@ alone.
   puts them there (`src-tauri/src/installed.rs`): the page may not write
   in `plugins/`. It gives the page each plugin in place - its manifest and
   grammars - as Meno starts and again after one changes
-  (`plugins_installed`; `lib/plugins/known.ts`), and checks every path a
+  (`plugins_installed`; read by `lib/plugins/inPlace.ts`, kept in `known.ts`), and checks every path a
   job or a worker names against the version in use: a lock, a worker, a
   job's plugin. No code of Meno's names one.
 - **Meno carries none.** Each is got from the plugins online (*Plugins

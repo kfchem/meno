@@ -11,8 +11,8 @@ import { stopWorker, workerOf } from "../plugins/process";
 import { useAppSettings } from "../settings/appSettings";
 import { forThisSystem, systemHere } from "../plugins/here";
 import { inRange, rangeSaid } from "../plugins/depends";
-import { offersOf } from "../plugins/catalogue";
-import { getPlugin, onlineEntry, useOnline } from "../plugins/online";
+import { offersOf } from "../plugins/offers";
+import { getPlugin, onlineEntry, useOnline } from "../plugins/listed";
 import { onPluginsChanged } from "../plugins/known";
 import { stopJobsAndWait } from "../jobs";
 

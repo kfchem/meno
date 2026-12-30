@@ -5,7 +5,7 @@ import { geometryKey } from "../../../../lib/entry";
 import { resultsOn } from "../../../../lib/calc/results";
 import { factor } from "../../../../lib/units";
 import { addMolecule3d, emptyWorkspaceDocument } from "../document";
-import { structureFileText } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import type { Drawn, Molecule3D } from "../store/types";
 import { readCarried3D } from "../utils/copyPaste";
 import { noting } from "../utils/readNotes";

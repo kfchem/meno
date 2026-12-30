@@ -8,7 +8,7 @@
  * on themselves. Nothing is taken in part.
  */
 import type { Catalogue } from "../../../../lib/plugins/catalogue";
-import { CONTRACTS } from "../../../../lib/plugins/manifest";
+import { CONTRACTS } from "../../../../lib/plugins/declared";
 import { useOnline } from "../../../../lib/plugins/online";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

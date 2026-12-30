@@ -7,7 +7,7 @@
  * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); steps: of a workflow that has been run (./stepsShown.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts); cleaning: of Clean-up, as it comes (./cleaningFetched.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); steps: of a workflow that has been run (./stepsShown.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts); cleaning: of Clean-up, as it comes (./cleaningFetched.ts); dragged: of a drag that parts of the page come under (./draggedMeanwhile.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -28,6 +28,9 @@ import { slidesFetched, slidesPages } from "./slidesFetched";
 import { stylesOpened, stylesPage } from "./stylesOpened";
 import { textsFetched, textsPages } from "./textsFetched";
 import { cleaningFetched, cleaningPages } from "./cleaningFetched";
+import { exportingFetched, exportingPages } from "./exportingFetched";
+import { pluginsFetched, pluginsPages } from "./pluginsFetched";
+import { draggedMeanwhile, draggedPages } from "./draggedMeanwhile";
 import { workflowFetched, workflowPages } from "./workflowFetched";
 import { columnHere } from "./columnHere";
 import { heardHere } from "./heardHere";
@@ -296,9 +299,12 @@ async function lookedOver(page: Page, asked: string[]): Promise<void> {
     await rest(80);
   };
   await page.send("Browser.setPermission", { permission: { name: "clipboard-read" }, setting: "granted" });
+  const copies = () => asked.some((a) => /\/editing\/exporting-/.test(a));
+  const before = copies();
   await key("c", 67, 2);
   const words = await page.evaluate<string>(`(async () => { for (let i = 0; i < 100; i++) { const text = await navigator.clipboard.readText().catch(() => ""); if (text) return text; await new Promise((go) => setTimeout(go, 50)); } return ""; })()`);
   held(`with nothing selected the Copy key copies the whole (${words})`, words === (await page.evaluate<string>(`document.getElementById("one").get("smiles")`)));
+  held("what makes a copy's picture is asked for by that copy, and by nothing looked at before it", !before && copies());
   await page.send("Browser.resetPermissions");
   await key("a", 65, 2);
   const chosen = await inkIn(page, within(one));
@@ -1336,7 +1342,7 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "whole/index.html"), comesWholePage(NAME));
     mkdirSync(join(out, "styles"));
     writeFileSync(join(out, "styles/index.html"), stylesPage(NAME));
-    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME), ...cleaningPages(NAME) })) {
+    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME), ...cleaningPages(NAME), ...exportingPages(NAME), ...pluginsPages(NAME), ...draggedPages(NAME) })) {
       mkdirSync(join(out, folder));
       writeFileSync(join(out, folder, "index.html"), html);
     }
@@ -1351,7 +1357,8 @@ async function main(): Promise<number> {
         await errorsHeard(page, errors);
         const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held), steps: () => stepsShown(page, readFileSync(join(out, "files/steps.meno")), read, held) };
         const heard = () => heardHere(page, at.url, read, held);
-        const one = Object.entries({ ...alone, heard, whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
+        const dragged = () => draggedMeanwhile(page, at.url, NAME, readFileSync(join(out, "files/steps.meno")), read, held);
+        const one = Object.entries({ ...alone, heard, dragged, whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), copied: () => exportingFetched(page, at.url, NAME, errors, held), plugins: () => pluginsFetched(page, at.url, NAME, errors, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {
           await page.send("Page.navigate", { url: at.url });
           await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
@@ -1379,6 +1386,9 @@ async function main(): Promise<number> {
         await workflowFetched(page, at.url, NAME, errors, read, held);
         await slidesFetched(page, at.url, NAME, errors, held);
         await cleaningFetched(page, at.url, NAME, errors, held);
+        await exportingFetched(page, at.url, NAME, errors, held);
+        await pluginsFetched(page, at.url, NAME, errors, held);
+        await dragged();
         await heard();
         await laidOutAnyway(page, out, own, errors, built);
         await pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });

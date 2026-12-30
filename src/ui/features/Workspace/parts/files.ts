@@ -67,6 +67,13 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     page: ["discarded", "ops", "saved", "scope", "selected", "sentence", "trial", "types", "waits"].map((name) => `${W}conversation/${name}.ts`),
     window: ["App.tsx", "ui/features/SettingsPanel/", "ui/views/leaving.ts"],
   },
+  exporting: {
+    // (what makes a picture or a file, talks, prints and conversations ask too: `OFF_THE_PAGE`)
+    own: [`${W}parts/exporting.ts`, `${W}ExportCard.tsx`],
+    // (what a copy holds for Meno, a drawing as a file's text, and the structure in a picture pasted)
+    page: ["clipboardActions", "copiedPng", "copyForms", "fileActions", "structureInPicture"].map((name) => `${W}${name}.ts`),
+    window: [],
+  },
   looks: {
     own: [`${W}parts/looks.ts`, ...["ArrowStylePanel", "DocumentStylePanel", "Styles3DPart", "components/Shown3D"].map((name) => `${W}${name}.tsx`), "ui/features/StyleEditor/"],
     page: [],
@@ -76,6 +83,13 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     own: [`${W}parts/pictureReading.ts`, "lib/figure/", ...["figures", "pageStructures", "pictureOff", "pictureWorker", "readFigure", "structuresRead", "structuresWorker", "tracedPicture"].map((name) => `${W}utils/${name}.ts`)],
     page: ["lib/figure/letters.ts"],
     window: [],
+  },
+  plugins: {
+    // (the setting up of chemistry as Meno first starts, and of what was set up before, is the app's own window's)
+    own: [`${W}parts/plugins.ts`, ...["catalogue", "firstSetUp", "inPlace", "manifest", "online", "usedBefore"].map((name) => `lib/plugins/${name}.ts`)],
+    // (what is asked of a manifest or of the list once it is read, and how far a set-up has come)
+    page: ["declared", "known", "listed", "offers", "setUpCard"].map((name) => `lib/plugins/${name}.ts`),
+    window: ["App.tsx", "main.tsx", "ui/features/SettingsPanel/", "ui/network/"],
   },
   presenting: {
     own: [
@@ -120,6 +134,8 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
  * steps, and what becomes something else in one (`pairs`, `morphs`), which the slides' part and the list of steps in the column both ask.
  */
 export const OFF_THE_PAGE: readonly string[] = [
+  ...["exportMade", "picture", "render3d", "solidsOnLevels"].map((name) => `${W}${name}.ts`),
+  ...["binary/cfb", "chem/emf", "chem/pdbSaid", "chem/pdbWriter", "office/gvml"].map((name) => `lib/${name}.ts`),
   ...["morphs", "pairs", "stepThings", "stepsOnStacks", "talk", "talkMotion"].map((name) => `${W}presenting/${name}.ts`),
   ...["atomsSharedOff", "laidOver3d"].map((name) => `${W}utils/${name}.ts`),
   ...["addStep", "barrierStep", "cardOptions", "checkStructures", "convergedSaid", "doerKept", "ensembleStep", "entriesMade", "enumerate", "joinStep", "kindSaid", "pairs", "setAside", "stepNeeds", "stereoKept", "stereoisomers", "structuresTable", "substituents", "takeFrames", "wireLanes"].map((name) => `${W}workflow/${name}.ts`),

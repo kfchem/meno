@@ -2,7 +2,8 @@
 // none chosen over another (./RoleChoices; lib/plugins/accepts). Made-up plugins, put in place for this test alone.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
-import { MANIFESTS, setInstalled, type InstalledPlugin } from "../../../lib/plugins/known";
+import { MANIFESTS, type InstalledPlugin } from "../../../lib/plugins/known";
+import { setInstalled } from "../../../lib/plugins/inPlace";
 import { pluginsFilling } from "../../../lib/calc/catalog";
 import { takersSaid } from "../../../lib/plugins/accepts";
 import RoleChoices from "./RoleChoices";
