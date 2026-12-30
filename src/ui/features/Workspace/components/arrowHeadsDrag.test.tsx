@@ -106,8 +106,8 @@ async function page(heads = 2) {
     });
     return out;
   };
-  /** The handle at `p` dragged to `to`, in two moves. */
-  const drag = async (p: { x: number; y: number }, to: { x: number; y: number }) => {
+  /** The handle at `p` dragged to `to`, in two moves; `frames` drawn after it, or all until nothing moves. */
+  const drag = async (p: { x: number; y: number }, to: { x: number; y: number }, frames?: number) => {
     const handle = handles().find((h) => Math.hypot(h.x - p.x, h.y - p.y) < 1e-3);
     if (!handle) throw new Error(`no handle at ${p.x}, ${p.y}: ${handles().map((h) => `${h.x.toFixed(2)}, ${h.y.toFixed(2)}`).join("; ")}`);
     const [a, b] = [screen(p), screen(to)];
@@ -115,7 +115,8 @@ async function page(heads = 2) {
     await act(async () => fire("pointermove", (a.x + b.x) / 2, (a.y + b.y) / 2));
     await act(async () => fire("pointermove", b.x, b.y));
     await act(async () => fire("pointerup", b.x, b.y));
-    await settle();
+    if (frames == null) await settle();
+    else for (let i = 0; i < frames; i++) await act(async () => three.advance((clock += 1 / 60)));
   };
   /** The handle at `p` pressed `beside` its point, in pixels, dragged out by 50 px and brought back to where it was pressed. */
   const outAndBack = async (p: { x: number; y: number }, beside: { x: number; y: number }) => {
@@ -197,4 +198,18 @@ describe("a handle dragged out and brought back to where it was pressed", () => 
         // (what the press's step is dropped by: store/pressStep)
         expect(samePage(was, doc.getState())).toBe(true);
       });
+
+  it("so too where it is taken hold of while the arrow is still drawn going over to where it was put", async () => {
+    const { doc, st, drag, outAndBack, handles } = await page(1);
+    await drag({ x: 6, y: 3 }, { x: 8, y: 5 }, 2);
+    const was = doc.getState();
+    const { angle, length, x, y } = st().arrows[0];
+    const put = { x: x + (Math.cos(angle) * length) / 2, y: y + (Math.sin(angle) * length) / 2 };
+    // (the head's handle, as it is drawn: some way off yet)
+    const head = handles().reduce((a, b) => (b.x > a.x ? b : a));
+    expect(Math.hypot(head.x - put.x, head.y - put.y)).toBeGreaterThan(0.02);
+    await outAndBack(head, { x: 0, y: 0 });
+    expect(st().arrows[0].length).toBeCloseTo(length, 6);
+    expect(samePage(was, doc.getState())).toBe(true);
+  });
 });

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { arrowEnds, reshapedArrow } from "../../../../lib/chem/reactionScheme";
-import { armTaken, arrowLines, headBetween, headBy, headGrown, headsOf, headTaken, laid, leaveTaken, lineTaken, tailTaken, wordsHead, type ArrowPlace } from "../../../../lib/chem/arrowBranches";
+import { armTaken, arrowLines, headBetween, headBy, headGrown, headsOf, headTaken, laid, leaveTaken, lineTaken, tailTaken, wordsHead, type ArrowPlace, type LaidArrow } from "../../../../lib/chem/arrowBranches";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { arrowPath, cornerAt, halvesOf, levelCorner, type ArrowCorner, type ArrowHalves } from "../../../../lib/chem/reactionArrow";
 import { COLORS } from "../../../theme/colors";
@@ -601,7 +601,8 @@ export default function Arrows2D() {
         const way = wayWith(`arrow:${a.id}`, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
         const level = handleLevel.current.get(a.id) ?? 0;
         const shown = level > 0;
-        const handle = (key: string, at: { x: number; y: number }, drag: (first: PointerEvent) => void, share = 1) => (
+        const places = handlePlaces(a, several);
+        const handle = (key: string, drag: (first: PointerEvent) => void, share = 1, at = places.get(key)!) => (
           <group
             key={key}
             ref={(g) => {
@@ -613,9 +614,11 @@ export default function Arrows2D() {
             // (its drag alone is the handle's, all else of the press the arrow's: `startMove` - and a stretch's middle's only once it is
             //  seen: until then the drag is the arrow's too)
             onPointerDown={(e) => {
+              // (from where the arrow is, though it is still drawn going over there)
               const { clientX, clientY } = native(e);
               const p = toWorld(clientX, clientY);
-              grip.current = { x: at.x - p.x, y: at.y - p.y };
+              const is = handlePlaces(made, several).get(key) ?? at;
+              grip.current = { x: is.x - p.x, y: is.y - p.y };
               if (!key.startsWith("mid-") || (handleLevel.current.get(a.id) ?? 0) >= SEEN) startMove(a.id, e, drag);
             }}
           >
@@ -661,19 +664,19 @@ export default function Arrows2D() {
               );
             })}
             {shown && several && !goesTo.current.has(a.id) && [
-              handle("tail", from, (m) => startTaking(a.id, m, (at, p, free) => tailTaken(at, p, how(free)))),
+              handle("tail", (m) => startTaking(a.id, m, (at, p, free) => tailTaken(at, p, how(free)))),
               ...lines.flatMap((points, k) => [
-                handle(`head-${k}`, points[points.length - 1], (m) => startTaking(a.id, m, (at, p, free) => headTaken(at, k, p, how(free)))),
-                ...points.slice(1, -1).map((c, i) => handle(`corner-${k}-${i}`, c, (m) => startCornerOf(a.id, k, i, false, m))),
-                ...points.slice(1).map((q, i) => handle(`mid-${k}-${i}`, middleClear(points[i], q, k === 0 ? branches.map((b) => b[0]) : []), (m) => startCornerOf(a.id, k, i, true, m), MID_SHARE)),
-                ...(k > 0 ? [handle(`leaves-${k}`, points[0], (m) => startTaking(a.id, m, (at, p, free) => leaveTaken(at, k, p, how(free))), MID_SHARE)] : []),
+                handle(`head-${k}`, (m) => startTaking(a.id, m, (at, p, free) => headTaken(at, k, p, how(free)))),
+                ...points.slice(1, -1).map((_, i) => handle(`corner-${k}-${i}`, (m) => startCornerOf(a.id, k, i, false, m))),
+                ...points.slice(1).map((_, i) => handle(`mid-${k}-${i}`, (m) => startCornerOf(a.id, k, i, true, m), MID_SHARE)),
+                ...(k > 0 ? [handle(`leaves-${k}`, (m) => startTaking(a.id, m, (at, p, free) => leaveTaken(at, k, p, how(free))), MID_SHARE)] : []),
               ]),
             ]}
             {shown && !several && [
-              handle("tail", from, (m) => startEnd(a.id, "tail", m)),
-              handle("head", to, (m) => startEnd(a.id, "head", m)),
-              ...pts.slice(1, -1).map((c, i) => handle(`corner-${i}`, c, (m) => startCorner(a.id, i, false, m))),
-              ...pts.slice(1).map((q, i) => handle(`mid-${i}`, { x: (pts[i].x + q.x) / 2, y: (pts[i].y + q.y) / 2 }, (m) => startCorner(a.id, i, true, m), MID_SHARE)),
+              handle("tail", (m) => startEnd(a.id, "tail", m)),
+              handle("head", (m) => startEnd(a.id, "head", m)),
+              ...pts.slice(1, -1).map((_, i) => handle(`corner-${i}`, (m) => startCorner(a.id, i, false, m))),
+              ...pts.slice(1).map((_, i) => handle(`mid-${i}`, (m) => startCorner(a.id, i, true, m), MID_SHARE)),
             ]}
           </group>
           </ThingGroup>
@@ -681,6 +684,21 @@ export default function Arrows2D() {
       })}
     </group>
   );
+}
+
+/** Where the handles of an arrow stand, by name: at its tail and its head, or each of its `several` heads, at each corner, in the middle of each stretch and where a branch leaves. */
+function handlePlaces(a: LaidArrow, several: boolean): ReadonlyMap<string, { x: number; y: number }> {
+  const { line, branches } = arrowLines(a);
+  const at = new Map([["tail", line[0]]]);
+  if (!several) at.set("head", line[line.length - 1]);
+  [line, ...branches].forEach((points, k) => {
+    const of = several ? `${k}-` : "";
+    if (several) at.set(`head-${k}`, points[points.length - 1]);
+    points.slice(1, -1).forEach((c, i) => at.set(`corner-${of}${i}`, c));
+    points.slice(1).forEach((q, i) => at.set(`mid-${of}${i}`, middleClear(points[i], q, several && k === 0 ? branches.map((b) => b[0]) : [])));
+    if (k > 0) at.set(`leaves-${k}`, points[0]);
+  });
+  return at;
 }
 
 /** The middle of the stretch from `p` to `q` - of the longest part of it, where branches leave it (`leaves`): clear of the handles there. */
