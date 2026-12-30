@@ -111,14 +111,14 @@ describe("Frequencies on a conformer set", () => {
     const as = (holds: "molecules" | "conformers") => ({ ...resultsOf({ ok: true, holds, kept: [done as Worked], aside: [], said: "" }, "frequencies").molecules[0], id: 2, at: { x: 0, y: 0 } }) as Molecule3D;
     const molecule = as("conformers");
     expect(molecule.conformerSet).toBe(true);
-    expect(lists(molecule).map((l) => [l.label, l.rows.length, l.rows[0].move?.length])).toEqual([["Vibrations", 3, 9]]);
+    expect(lists(molecule).map((l) => [l.label, l.rows.length, (l.rows[0].move as number[]).length])).toEqual([["Vibrations", 3, 9]]);
     expect(molecule.calc).toEqual(as("molecules").calc);
     const opened = readCarried3D(JSON.parse(JSON.stringify(carriedOf({ molecules3d: [molecule], turns3d: {}, frames3d: {} })[0])))!;
     expect(lists(opened)).toEqual(lists(molecule));
     const [entry] = setEntries([molecule], "conformers");
     expect(entryOfSet(entry, "a").properties["thermo.free-energy"]).toMatchObject({ value: -5.05, unit: "Eh" });
     // (optimised, its way there is not kept in the set, nor what its calculation says of each frame of it)
-    const way = { ...tightbindFrequencies(one.xyz, -5.07, -5.05), frames: [one.xyz.map((v) => v * 1.01), one.xyz], energies: [-5.06, -5.07] };
+    const way = { ...tightbindFrequencies(one.xyz, -5.07, -5.05), frames: [one.xyz.map((v) => v * 1.01), [...one.xyz]], energies: [-5.06, -5.07] };
     const optimised = workedOf("optimise", one, way, ["tightbind 1.0.0"]);
     if (isFailure(optimised)) throw new Error(optimised.why);
     expect(lists(resultsOf({ ok: true, holds: "conformers", kept: [optimised as Worked], aside: [], said: "" }, "optimise").molecules[0])).toEqual([]);
