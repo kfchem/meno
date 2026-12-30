@@ -7,7 +7,7 @@
 import "../../ctrlPressFirst";
 import "../../releasesFirst";
 import "../../ui/fonts/textRenderer";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import css from "../../App.css?inline";
 import { DEFAULT_WORKSPACE_3D } from "../../lib/chem/workspaceStyle3d";
 import { styleOf } from "../../lib/chem/style";
@@ -49,7 +49,8 @@ import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
 import { panelOpen } from "../../ui/features/Workspace/usePanelEscape";
 import { PAGE_ITSELF, pageHasKeys } from "../../ui/features/Workspace/utils/spaceTwice";
 import { turnedByItself } from "../../ui/features/Workspace/utils/turnedByItself";
-import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom } from "../../ui/features/Workspace/utils/seenFrom";
+import { fitsScreen, ownBox } from "../../ui/features/Workspace/utils/fitsScreen";
+import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom, type SeenFrom } from "../../ui/features/Workspace/utils/seenFrom";
 import { COLORS } from "../../ui/theme/colors";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { forgetFiles, giveFiles } from "../../ui/views/files";
@@ -117,12 +118,19 @@ export type Editor = {
   /** What the open and the save key do: whether it was done. Asked for a file where it has no part for one, it says so. */
   choose(): Promise<boolean>;
   save(): Promise<boolean>;
-  /** Its page brought in front, put to `use`: as it was left, where it is still seen so; else every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too. */
+  /** Its page brought in front, put to `use`: as it was left, where it is still seen so; else every atom where `picture`, the picture in `frame` it takes the place of, has it (none: at `zoom`): settled once a whole frame of it is drawn, its letters too, or it is put by before that. */
   show(use: PageUse, frame: HTMLElement, picture: Element | null, zoom: number): Promise<void>;
   /** Its page put at rest, its document, undo and selection kept: still seen as it was - for as long as it is not in front, where `stays` -, or till the picture given, null where there is nothing on it, is laid over it. */
   rest(zoom: number, stays: boolean): { picture: ReturnType<typeof pictureOf> | null; over(picture: Element | null): void };
+  /** The element is out of the site's page, or its page's canvas has stopped: what draws it is let go, and nothing outside the element knows of it. What it holds stays, its undo and where it is seen from too, for the next `show`. */
+  away(): void;
   gone(): void;
 };
+
+/** What is said where a page cannot be drawn: of one to be edited, of what no picture shows, and where its canvas fails later on. */
+const NO_CANVAS = "Editing needs WebGL, which this browser does not give here. The structure can still be looked at and copied.";
+const NOT_SHOWN = "What is given here is drawn with WebGL, which this browser does not give here, so it is not shown.";
+const STOPPED = "The canvas stopped working. What is on it is kept.";
 
 /** (one for every element's root: Meno's look, and its pointers) */
 let sheets: CSSStyleSheet[] | null = null;
@@ -131,9 +139,9 @@ let begun: Promise<unknown> | null = null;
 let inFront: Element | null = null;
 /**
  * What Meno's page is in the app, on a page of its own, it is in an element: nothing a site writes on what is round it - its colour, its letters'
- * size and spacing - comes down to it. And the fingers on it are the site's, to scroll by, until it has the keys.
+ * size and spacing, the way they run - comes down to it. And the fingers on it are the site's, to scroll by, until it has the keys.
  */
-const OWN = ".page { all: initial; font: 400 16px/1.5 var(--font-sans); } .page:not(:focus-within) * { touch-action: auto !important; }";
+const OWN = ".page { all: initial; direction: ltr; font: 400 16px/1.5 var(--font-sans); } .page:not(:focus-within) * { touch-action: auto !important; }";
 /** An element full screen, for a talk: the talk goes to the screen's edges, whatever edge and corners its author gives it. */
 const FULL = ":host(:fullscreen) { border: 0 !important; border-radius: 0 !important; outline: 0 !important; } :host(:fullscreen) .page > * { border-radius: 0 !important; }";
 /** How many pages there have been: each known by a name of its own, as the app's tabs are. */
@@ -169,8 +177,8 @@ function looks(): CSSStyleSheet[] {
   return sheets;
 }
 
-/** `inner`, all that the page draws, kept within the corners its author gives `el`: as round as they are inside its edge. What stands out of the page - a menu, a tip - lies in the layer beside it, and is not cut off. */
-function keepWithin(el: HTMLElement, inner: HTMLElement): void {
+/** `inner`, all that the page draws, kept within the corners its author gives `el`: as round as they are inside its edge, `scale` pixels of the page's to one of its own. What stands out of the page - a menu, a tip - lies in the layer beside it, and is not cut off. */
+function keepWithin(el: HTMLElement, inner: HTMLElement, scale: number): void {
   const css = getComputedStyle(el);
   const side = (name: "Top" | "Right" | "Bottom" | "Left") => css[`border${name}Width`];
   const corner = (y: "Top" | "Bottom", x: "Left" | "Right") => {
@@ -178,17 +186,17 @@ function keepWithin(el: HTMLElement, inner: HTMLElement): void {
     return [`calc(${across} - ${side(x)})`, `calc(${down} - ${side(y)})`];
   };
   const all = [corner("Top", "Left"), corner("Top", "Right"), corner("Bottom", "Right"), corner("Bottom", "Left")];
-  inner.style.borderRadius = [0, 1].map((way) => all.map((of) => of[way]).join(" ")).join(" / ");
+  inner.style.borderRadius = [0, 1].map((way) => all.map((of) => of[way]).join(" ")).join(" / ").replace(/([\d.]+)px/g, (_, px: string) => `${Number(px) * scale}px`);
 }
 
 /** `frame`, the picture's room in `el`, kept as large as it is where nothing but the picture gives `el` its size: a site's page does not move because a structure was changed. */
-function keepSize(el: HTMLElement, frame: HTMLElement): void {
+function keepSize(el: HTMLElement, frame: HTMLElement, scale: number): void {
   const { width, height } = el.getBoundingClientRect();
   frame.style.display = "none";
   const bare = el.getBoundingClientRect();
   frame.style.display = "";
-  if (bare.width < width) frame.style.width = `${width}px`;
-  if (bare.height < height) frame.style.height = `${height}px`;
+  if (bare.width < width) frame.style.width = `${width / scale}px`;
+  if (bare.height < height) frame.style.height = `${height / scale}px`;
 }
 
 /**
@@ -279,8 +287,8 @@ function keysOf(place: HTMLElement, host: Host, store: ReturnType<typeof storeOf
   return () => off.forEach((done) => done());
 }
 
-/** `given` opened in `place`, an element in a root of its own, in the style named, with the parts `written` by its author; `changed` is told of each step made, taken back or done again, with how many structures there are. */
-export async function editorIn(place: HTMLElement, given: Given, preset: string, written: string | null, ground: PageGround, changed: (structures: number) => void): Promise<Editor> {
+/** `given` opened in `place`, an element in a root of its own, in the style named, with the parts `written` by its author; `changed` is told of each step made, taken back or done again, with how many structures there are, and `stopped`, with what is to be said, of its canvas failing. */
+export async function editorIn(place: HTMLElement, given: Given, preset: string, written: string | null, ground: PageGround, changed: (structures: number) => void, stopped: (said: string) => void): Promise<Editor> {
   await ready();
   const parts = partsNamed(written);
   const tabId = `structure-${++pages}`;
@@ -357,17 +365,16 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
     const made = lastCopy();
     return made !== before && (await made) === true && clip.outside();
   };
-  const unkeyed = keysOf(place, host, store, (e) => stepByKey(e, doc), () => {
+  const copyWhole = () => {
     if (!kept() || anySelected(store.getState())) return false;
     void copy();
     return true;
-  });
+  };
 
   // (a talk in the element's own box, which no full screen was given: over with the keys gone from it to elsewhere on the site's page)
   const keysGone = () => {
     if (document.hasFocus() && !root.host.matches(":fullscreen")) store.getState().endPresenting();
   };
-  host.addEventListener("blur", keysGone);
 
   const now = () => drawnOf(store.getState());
   const more = () => MORE.some((kind) => !!doc.getState()[kind]?.length);
@@ -395,24 +402,73 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   };
   const unheard = doc.subscribe(later);
 
-  const react = createRoot(inner);
   const style2d = () => styleOf(doc.getState().style);
   const picture = (zoom: number) => {
     const made = pictureOf(now(), style2d(), zoom, ground);
     return partPictured(made.svg) && made;
   };
-  const turned = turnedByItself(root.host as HTMLElement, "turning", store);
+  /** What draws the page, and what it hears: there from when it is shown till the element is out of the site's page. */
+  let there: { react: Root; turned: ReturnType<typeof turnedByItself>; off(): void } | null = null;
+  const touch = { touched: false };
+  /** Where it was seen from as what draws it was let go, and at which scale. */
+  let left: (SeenFrom & { scale: number }) | null = null;
+  const onScreen = fitsScreen(place, layer, store, (scale) => keepWithin(root.host as HTMLElement, inner, scale));
+  const mounted = () => {
+    if (there) return there;
+    const unkeyed = keysOf(place, host, store, (e) => stepByKey(e, doc), copyWhole);
+    host.addEventListener("blur", keysGone);
+    const fits = () => void onScreen.fit();
+    // (a site scales its page to the window's size once it has heard of it)
+    const later = () => requestAnimationFrame(fits);
+    const heard = ["pointermove", "pointerdown"] as const;
+    for (const type of heard) place.addEventListener(type, fits, true);
+    window.addEventListener("resize", later);
+    const turned = turnedByItself(root.host as HTMLElement, "turning", store, touch);
+    const react = createRoot(inner);
+    return (there = {
+      react,
+      turned,
+      off() {
+        turned.gone();
+        openKeyOff();
+        for (const type of heard) place.removeEventListener(type, fits, true);
+        window.removeEventListener("resize", later);
+        host.removeEventListener("blur", keysGone);
+        unkeyed();
+        react.unmount();
+      },
+    });
+  };
+  const away = () => {
+    if (inFront === root.host) inFront = null;
+    if (!there) return;
+    const from = seenFrom(store);
+    if (from) left = { ...from, scale: onScreen.scale() };
+    drawnNow = null;
+    waited();
+    const { off } = there;
+    there = null;
+    off();
+  };
+  /** (told as React is drawing) */
+  const canvasStopped = (error: unknown) => {
+    const none = /webgl/i.test(String(error));
+    setTimeout(() => there && stopped(!none ? STOPPED : more() ? NOT_SHOWN : NO_CANVAS));
+  };
   let whole = () => {};
   /** One waiting for its page to be whole, told: it is, or is put by before it came. */
   let waited = () => {};
-  const wholeDrawn = () => whole();
+  /** How often it was shown or put by. */
+  let turns = 0;
+  /** One of its own to each time it is shown: put by and shown again before it was drawn in between, the page still tells it (WholeFrame). */
+  let wholeDrawn = () => whole();
   let drawnNow: [on: boolean, seenBeside: boolean] | null = null;
   const draw = (on: boolean, seenBeside = false) => {
     drawnNow = [on, seenBeside];
-    react.render(
+    there?.react.render(
       <PageContext.Provider value={page}>
         <HostGiven value={host}>
-          <Workspace tabId={tabId} document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} seenBeside={seenBeside} ground={paper ? "white" : "transparent"} inPlace />
+          <Workspace tabId={tabId} document={doc} active={on} parts={parts} use={use} wholeDrawn={wholeDrawn} canvasStopped={canvasStopped} seenBeside={seenBeside} ground={paper ? "white" : "transparent"} inPlace />
         </HostGiven>
       </PageContext.Provider>,
     );
@@ -449,32 +505,43 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       const save = saverOf(tabId);
       return !!save && askSave(pageKeysOf(host), { save, saveAs: save }, "save");
     },
-    show(to, frame, shown, zoom) {
+    async show(to, frame, shown, zoom) {
+      const turn = ++turns;
       use = to;
       inFront = root.host;
       openKeyOff();
       if (takesFiles && to === "edited") openKeyOff = hearOpenKey(pageKeysOf(host), () => void choose());
-      keepSize(root.host as HTMLElement, frame);
-      keepWithin(root.host as HTMLElement, inner);
+      const { turned } = mounted();
+      const fitted = onScreen.fit();
+      const scale = onScreen.scale();
+      keepSize(root.host as HTMLElement, frame, scale);
+      keepWithin(root.host as HTMLElement, inner, scale);
+      if (fitted) await fitted;
+      // (put by meanwhile)
+      if (turn !== turns) return;
       const made = picture(1);
       const part = made && partPictured(made.svg);
       // (as it was left, where it is still seen so; what came as a file is seen whole)
       if (!place.hasAttribute(STILL_KEPT) && !more())
-        seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom });
+        seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom * scale });
+      else if (left) seeFrom(store, { ...left, zoom: (left.zoom * scale) / left.scale });
+      left = null;
       return new Promise((go) => {
         waited = go;
         whole = () => {
           turned.drawn(true);
           go();
         };
+        wholeDrawn = () => whole();
         draw(true);
       });
     },
     rest(zoom, stays) {
+      turns++;
       whole = () => {};
       waited();
       store.getState().endPresenting();
-      turned.drawn(stays);
+      there?.turned.drawn(stays);
       place.toggleAttribute(STILL_KEPT, stays);
       const made = picture(zoom);
       const from = seenFrom(store);
@@ -484,8 +551,9 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
         over(shown) {
           const part = made && partPictured(made.svg);
           if (!shown || !part || !from) return;
+          // (in the element's own pixels, which its picture is moved by)
           const box = shown.getBoundingClientRect();
-          const way = laidOver(part, box, liesAt(part, from, place.getBoundingClientRect()));
+          const way = laidOver(part, ownBox(box, onScreen.scale()), ownBox(liesAt(part, from, place.getBoundingClientRect()), onScreen.scale()));
           if (!way || !box.width) return;
           // (over the page till that has faded, then to its own place)
           const there = { transform: way, transformOrigin: "0 0", easing: `cubic-bezier(${EASE.join()})` };
@@ -493,16 +561,11 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
         },
       };
     },
+    away,
     gone() {
-      waited();
-      turned.gone();
+      away();
       unheard();
-      openKeyOff();
-      host.removeEventListener("blur", keysGone);
-      if (inFront === root.host) inFront = null;
       forgetFiles(tabId);
-      unkeyed();
-      react.unmount();
       for (const own of [inner, layer]) own.remove();
     },
   };

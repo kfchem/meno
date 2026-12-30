@@ -389,7 +389,10 @@ browser starts one only from the page's own site, and a page's policy may forbid
 it, so before its first layout the element looks for a way that is let be
 (`lib/work/workerWays.ts`): the worker from its address; a worker made in the page
 that imports that address (`worker-src blob:`); and, where neither starts, the
-page's own thread. The drawing is the same in all three. The app does not look:
+page's own thread. The drawing is the same in all three. A policy that asks for trusted
+types (`require-trusted-types-for 'script'`) lets neither a picture be read into the page
+nor a worker be made: no structure is shown under one, and the mark says what the browser
+said. The app does not look:
 it starts its workers as it always did.
 
 The app's build bundles each worker whole, by itself. Here the worker is one more
@@ -595,8 +598,11 @@ as large as the whole of the element lets it (`utils/viewRoom.ts` `LEAST_OPENED`
   with its name, what is kept of it is saved as it was given, and the console says so, once for
   all of them. Its own bytes are not in a file saved there, and the app says so as it saves.
 - **None of the site's look comes in.** What a site writes on what is round an element - a
-  colour, letters' size and spacing - would come down to what the app draws in HTML, as to
-  anything in a page; the element's page begins anew from the browser's first values (`OWN`).
+  colour, letters' size, weight and spacing, the way they run - would come down to what the app
+  draws in HTML, as to anything in a page; the element's page begins anew from the browser's
+  first values (`OWN`), and so do the picture and the mark (`element.ts` `LOOK`). `all` leaves the
+  direction as it is, so that is said by itself. Two things come in: whether the site hides what
+  the element is in, and the pointer it shows there.
   Nor does the size of the site's own letters, which a rem follows (*The two style sheets*).
 
 ### A talk in any page
@@ -726,6 +732,38 @@ another time is not there with any.
   SMILES and a text of coordinates, which the app shows first, are words there.
 - **Nothing is kept** in the browser's storage: the platform it runs on is a browser
   page's without it.
+
+### An element in any author's page
+
+What an author's page does with an element, beyond a line written in it. `scripts/browser/anyPage.ts`
+holds each (`npm run browser-element -- any`).
+
+- **Attributes are properties too.** A library that puts a page together by script sets a property
+  where an element has one of the name, and an attribute elsewhere; one that can only be read stops
+  it. So each attribute is a property that writes it, those of two words as script writes them
+  (`drawingStyle`, `formValue`); nothing, or `false`, takes it away. `smiles` read is still the
+  structure as it is being edited. `molfile`, `empty` and `ready` are no attributes, and are only read.
+- **Given at any time.** A property set before the element's script has come hides the class's own:
+  it is taken off and set again as the element comes into the page. What is given while the element
+  is out of the page is drawn there; what was on its way as it was moved is begun again.
+- **Scaled by what is round it.** Under a `transform` or `zoom` a pixel of the element's is not one
+  of the screen's, and the app reads both. The page is laid out as large as it is seen and scaled
+  back into its box (`utils/fitsScreen.ts`), so that in it the two are one: the pointer, the canvas and
+  the menus agree as in the app's window, a drawing is as sharp as it is large, and a menu's letters
+  are as large as anywhere. What is fixed to the window is fixed to a corner of the site's there, so
+  the layer of menus is moved to the window's. The scale is read as the page is shown, at each move
+  of the pointer and as the window has another size, and what is seen of the page stays. An element
+  turned round is not reckoned with.
+- **Out of the page nothing holds it.** What draws an element's page listens on the window, watches
+  the element and has a view on the shared renderer. Once the element is out of the site's page, and
+  not only moved, all of that is let go (`away`); its document, with its undo, its selection and where
+  it was seen from are the element's own, and are freed with it, or drawn from again where it is put
+  back. No timer throws a drawing away.
+- **A canvas that cannot draw.** `Workspace` tells of it (`canvasStopped`), and the element says why
+  by its mark and an `error`, code `part`: no WebGL, or the app's own words. Its picture stays, where
+  it has one, and one only looked at says nothing. A press tries again.
+- **Printed,** a page of the element's is its canvas as it was last drawn; a molecule in 3D that has
+  not been in sight yet has none, and its place is blank.
 
 ### The parts of the page
 

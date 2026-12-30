@@ -84,6 +84,7 @@ it("tells its form an empty value where nothing is given, and nothing where what
   let made: (new () => Element & { value: string; ready: Promise<void>; connectedCallback(): void; formResetCallback(): void; formStateRestoreCallback(state: unknown): void }) | undefined;
   vi.stubGlobal("HTMLElement", Element);
   vi.stubGlobal("CSSStyleSheet", class { replaceSync() {} });
+  vi.stubGlobal("getComputedStyle", () => ({ width: "0px", height: "0px" }));
   vi.stubGlobal("document", { readyState: "complete", createElement: () => new Node(), createElementNS: () => new Node() });
   vi.stubGlobal("customElements", { get: () => undefined, define: (_: string, c: typeof made) => void (made = c) });
   const { defineWorkspaceElement } = await import("./element");
