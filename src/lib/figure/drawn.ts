@@ -4,6 +4,7 @@
  * the page as drawn - in points from the page's top left, y down - and the
  * shapes they make, which `read` reads as a structure.
  */
+import { withWaves } from "./waves";
 
 /** A box on a page, in points from its top left: left, top, right, bottom. */
 export type Box = [number, number, number, number];
@@ -424,6 +425,9 @@ export function shapesOf(drawn: FigureDrawn): Shapes {
     }
   }
   close();
+  // (a curve drawn piece by piece - a wavy bond - one curve, before its pieces are taken for a longer line's, or for the edges of the fills
+  // that round its joints)
+  Object.assign(out, withWaves(out));
   // (a line drawn again over a longer one - a joint drawn as short pieces along the bonds that meet there, as some drawings
   // have one - is that line's, not a line of its own)
   out.strokes = withoutDrawnOver(withoutGrounds({ ...out, strokes: withoutHighlights(out) }, cornersOf));
