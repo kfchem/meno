@@ -29,7 +29,7 @@ import { moleculeHandlers, type MoleculeHandlers } from "../utils/moleculeHandle
 import ValueChips3D from "./ValueChips3D";
 import { valuesBoardOf, type ValueDrawn } from "./valuesBoard";
 import { linkOf } from "../utils/drawnLink";
-import { useProtonationMark } from "../chem/protonate";
+import { useMarkedHere } from "../chem/protonate";
 import { offeredWords, useOffered } from "../chem/ordersOffered";
 import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
 import { coastFrom, type Coast } from "../utils/coast";
@@ -712,7 +712,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   // atoms setting it moves, lit; and a drag across it slides sideways)
   const settingOn = scrubbing ?? hoveredMeasure;
   // (a site of a molecule being protonated, its row on the card pointed at: its atoms lit - chem/protonate)
-  const protonationMark = useProtonationMark((x) => x.marked);
+  const protonationMark = useMarkedHere(store);
   const settingMoves = useMemo(() => {
     if (!settingOn) return null;
     const m = molecules.find((x) => x.id === settingOn.id);

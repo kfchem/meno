@@ -4697,7 +4697,9 @@ whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`). Such a file
+with its words and arrows, however far to one side (`keepFit`). A record of
+Meno's own opened is seen too, the view eased to it no further than shows
+it, on an empty page as on any other. A drawing's file from a reader
 opened or dropped onto a page that holds something is shown as a structure's
 file is, its words, arrows and shapes in the box the view eases to; dropped
 where all of it is seen, it leaves the view.
@@ -4709,7 +4711,10 @@ already (the maintainer, 2026-10-18).
 there where it touches nothing on the page; else to the nearest place a
 bond's length clear of all there is - structures, molecules in 3D, arrows,
 words, pictures, PDFs, sheets, sets, steps' cards and shapes, the inside of
-a box or a circle too - and outside every conversation's frame. So go a
+a box or a circle too - and outside every conversation's frame. What comes
+is one block with all it carries, so that no part of it lies over what is
+there: its molecules in 3D with their chips and notes, its shapes, pictures,
+PDFs, sheets, slides, cycles, sets and steps' cards (`pointedFoot`). So go a
 drawing's file opened; whatever is pasted with the pointer off the drawing,
 a structure, words, a table, a picture, a PDF or another file; and what is
 typed in Space's field and goes to the middle of the view

@@ -1049,6 +1049,8 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     //  calculation, nor energies of different calculations in one list. Meno's As conformers refuses such a set
     //  first, saying why)
     const calc = alike ? (first as Worked).calc : undefined;
+    // (a set of one: its calculation is its own, kept whole as a molecule's of one geometry is - its vibrations to be asked for - but with a way there, whose frames its results count)
+    const own = g.length === 1 && !(first as Worked).path?.length;
     // (what they were made from, where all were made from the same: a compound's conformers, of one structure drawn)
     const madeOf = first.madeOf?.length && g.every((e) => JSON.stringify(e.madeOf ?? []) === JSON.stringify(first.madeOf)) ? first.madeOf : undefined;
     const named = g.some((e) => e.name !== first.name);
@@ -1071,7 +1073,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
       // (what the calculation found of the first alone - its results, its imaginary frequencies - not the compound's; but a
       //  search's results, which programs conformersWorked keeps with the first, are of its run, the compound's: how it
       //  took conformers as one, as its program said - kept)
-      ...(calc ? { calc: { ...calc, results: search ? calc.results : undefined, source: undefined, imaginary: undefined } } : speciesKept(first)),
+      ...(calc ? { calc: own ? calc : { ...calc, results: search ? calc.results : undefined, source: undefined, imaginary: undefined } } : speciesKept(first)),
       conformerSet: true,
       // (a part of a search's conformers where any of them was - As conformers grouping one with others too: its shares not shown unless a Populations step worked them out)
       ...(g.some((e) => e.partOf) ? { partOf: true as const } : {}),
