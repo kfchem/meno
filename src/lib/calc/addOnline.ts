@@ -1,5 +1,5 @@
 import type { CatalogueEntry } from "../plugins/catalogue";
-import { getPlugin } from "../plugins/online";
+import { getPlugin } from "../plugins/listed";
 import { anyPluginById, type Plugin } from "./catalog";
 import { addPlugin } from "./workers";
 import { newerHere } from "../plugins/known";

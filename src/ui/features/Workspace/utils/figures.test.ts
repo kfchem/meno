@@ -5,7 +5,7 @@ import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "../../../.
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Model } from "../store/types";
 import { readDrawn } from "./copyPaste";
-import { structureFileText } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import esterification from "../../../../lib/figure/fixtures/esterification-rdkitrxn.json";
 import { WRITTEN_AS_WORDS } from "../../../../lib/figure/scheme";
 import { labelText, wordsOf } from "../../../../lib/figure/read";

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import "../store";
 import { processFileContent, editorModelOf } from "../utils/io";
-import { drawnOf, structureFileText } from "../fileActions";
+import { drawnOf } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import { undrawnHydrogens } from "./drawing";
 import { setValenceOrder } from "../../../../lib/chem/molecule";
 

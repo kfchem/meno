@@ -26,9 +26,11 @@ import { askToConnect, formatBytes, useNetwork, type ConsentRequest } from "../n
 import { useAppSettings } from "../settings/appSettings";
 import { anyPluginById } from "../calc/catalog";
 import { addPlugin } from "../calc/workers";
-import { CATALOGUE_HOSTS, CATALOGUE_PURPOSE, offersOf, type CatalogueEntry, type Offer, type Retired } from "./catalogue";
+import { CATALOGUE_HOSTS, CATALOGUE_PURPOSE, type CatalogueEntry, type Retired } from "./catalogue";
+import { offersOf, type Offer } from "./offers";
 import { systemHere } from "./here";
-import { placeOf, refreshPlugins } from "./known";
+import { refreshPlugins } from "./inPlace";
+import { placeOf } from "./known";
 import { ofPlugins } from "./ofPlugins";
 import { CATALOGUE_REQUEST, getPlugin, listOnline, useOnline } from "./online";
 

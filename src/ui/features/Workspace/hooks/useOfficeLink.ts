@@ -3,7 +3,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { labelPtOf } from "../restyle";
 import { sendToOffice } from "../../../../lib/ole";
 import { drawnOf } from "../fileActions";
-import { structurePicture } from "../picture";
+import { askedOf } from "../parts/asked";
 import { useEditorStore, type EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { recordText } from "../utils/copyPaste";
@@ -72,7 +72,7 @@ export function linkToOffice(
     }
     shown = key;
     const style = styleOf(s.docStyle);
-    structurePicture(contentOf(s), s, style)
+    askedOf("exporting", (made) => made.structurePicture(contentOf(s), s, style))
       .then(({ record, emf }) => give(record, emf))
       .catch((e: unknown) => console.warn("the document did not take the structure", e));
   };

@@ -4,7 +4,7 @@ import { readMenoFile } from "../../src/lib/doc/menoFile";
 import { platform, setPlatform } from "../../src/lib/platform";
 import { page } from "../../src/lib/platform/page";
 import { useReaders } from "../../src/lib/calc/workers";
-import { setInstalled } from "../../src/lib/plugins/known";
+import { setInstalled } from "../../src/lib/plugins/inPlace";
 import { createWorkspaceDocument } from "../../src/ui/features/Workspace/document";
 import { connectStoreToDocument, storeOf } from "../../src/ui/features/Workspace/store";
 import { openSaved } from "../../src/ui/features/Workspace/utils/readEach";

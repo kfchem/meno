@@ -4,7 +4,8 @@
  */
 import type { Atom, Bond, Model } from "../../store/types";
 import { emptyWorkspaceDocument, expandAbbreviation } from "../../document";
-import { drawnOf, structureFileText } from "../../fileActions";
+import { drawnOf } from "../../fileActions";
+import { structureFileText } from "../../exportMade";
 import { drawnFromSmiles } from "../../utils/smilesDrawn";
 import { drawnBlocksOf } from "../make3d";
 import { identityOfDrawn, labelsDrawnOut } from "../identityOf";

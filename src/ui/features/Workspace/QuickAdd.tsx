@@ -11,7 +11,7 @@ import { useMenuAt, type MenuAnchor } from "./useMenuAt";
 import { listWidth } from "./quickAddLabel";
 import QuickAddCalculations from "./QuickAddCalculations";
 import { useChem } from "../../../lib/roles/worker";
-import { useFirstSetUp } from "../../../lib/plugins/firstSetUp";
+import { useFirstSetUp } from "../../../lib/plugins/setUpCard";
 import type { StepKind } from "./workflow/kinds";
 import type { QuickGroup } from "./workflow/offered";
 import { SHAPE_KINDS, SHAPE_NAMES, type ShapeKind } from "../../../lib/chem/shapes";
