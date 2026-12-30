@@ -9,7 +9,7 @@ import type { WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, RanAnew, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { compoundHash } from "./compoundOf";
 import { recordsWithRoles } from "./schemeRoles";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { readAnew } from "../chem/readSince";
 import { LANDING, THIS_PASS } from "./repeat";
 import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsMolecules, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
@@ -22,7 +22,7 @@ import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severa
 import { byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, ASK, SEVERAL, type RowIn } from "./asked";
-import { CARRIER, UNSAID } from "./checkStructures";
+import { CARRIER, UNSAID } from "./checkOptions";
 import { entryDrawn, entryRow, type EntryIn } from "./entryRows";
 
 export type Flow = Pick<WorkspaceDocument, "model" | "molecules3d" | "sets" | "steps" | "wires" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>;

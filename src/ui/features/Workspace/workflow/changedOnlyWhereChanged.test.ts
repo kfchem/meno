@@ -15,6 +15,7 @@ import { drawnHash } from "./entries";
 import { identityWaited, inputKey, stateOf } from "./flow";
 import { exitsOf, type StepKind } from "./kinds";
 import { addSet, addStep, connect, setRan } from "./model";
+import "../../../../testing/runsThere";
 
 /** A page of one drawing, all of it in a set, and a step of `kind` that takes the set. */
 function pageOf(model: Model, kind: StepKind = "stereoisomers", more: Partial<WorkspaceDocument> = {}): WorkspaceDocument {

@@ -5,16 +5,19 @@ import { identityInputOf, identityOfDrawn } from "../chem/identityOf";
 import { identityText } from "../../../../lib/chem/identity";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { template } from "./testdata/enumerationCases";
-import { enumerated, listsReadAs, MOST_COMBINATIONS, readLists, readOption, templateRs, type Enumerated } from "./enumerate";
+import { enumerated, MOST_COMBINATIONS, readLists, templateRs, type Enumerated } from "./enumerate";
+import { listsReadAs, readOption } from "./enumerateRead";
 import { measured } from "../../../../testing/timeouts";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
-import { countOf, numberedOn, numberedRecord, recordHow, recordNumber, recordWhy, setMembers } from "./entries";
+import { countOf, recordNumber, setMembers } from "./entries";
+import { numberedOn, numberedRecord, recordHow, recordWhy } from "./entriesMade";
 import { canWire, resultOf } from "./flow";
 import { addSet, addStep, connect } from "./model";
 import { runStep, showRun, type RunWith } from "./run";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PX } from "./look";
 import { readWorkflow } from "./saved";
+import "../../../../testing/runsThere";
 
 
 /** A structure's molecular formula, Hill order, its hydrogens drawn and not. */

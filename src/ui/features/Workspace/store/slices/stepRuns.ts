@@ -1,4 +1,4 @@
-import type { JobState } from "../../../../../lib/jobs";
+import { type JobState, computerCores, computerResources, finished, jobDigest, jobFiles, jobFolder, jobOf, limitsOf, listJobs, overLimits, processesOf, programStamp, readJobFile, readJobLog, removeJob, runningOf, startJob, stopJob, stopJobAlone, STOPPED_ALONE, threadsOf, type Job } from "../../../../../lib/jobs";
 import { NOT_STATED_WHY } from "../../../../../lib/chem/ligandsNotStated";
 import { REPEATS_WHY } from "../../../../../lib/chem/repeatCount";
 import type { StoreApi } from "zustand";
@@ -9,7 +9,6 @@ import type { CalcSource, ReaderOutput } from "../../../../../lib/calc/output";
 import { readOutput } from "../../../../../lib/calc/read";
 import { heldOutput, rememberOutput } from "../../../../../lib/calc/asks";
 import { addedNow, pluginClient } from "../../../../../lib/calc/workers";
-import { computerCores, computerResources, finished, jobDigest, jobFiles, jobFolder, jobOf, limitsOf, listJobs, overLimits, processesOf, programStamp, readJobFile, readJobLog, removeJob, runningOf, startJob, stopJob, stopJobAlone, STOPPED_ALONE, threadsOf, type Job } from "../../../../../lib/jobs";
 import { jobFileBack, keptLogOf, recordOf, showFilesSaid } from "../../workflow/keptJobs";
 import { valuesOf, type OptionValues } from "../../../../../lib/options";
 import { lookFor, programKey, tooOld, useInstalled } from "../../../../../lib/plugins/installed";
@@ -17,13 +16,15 @@ import { jobKey, reusable } from "../../../../../lib/jobKeys";
 import { stopWorker } from "../../../../../lib/plugins/process";
 import { searchFree } from "../../../../../lib/plugins/searchFree";
 import { chemAtHand, chemWorker, pluginWorker, rolePlugin } from "../../../../../lib/roles/worker";
-import type { By, Property } from "../../../../../lib/entry";
-import { madeDrawn, smilesMadeDrawn, withoutStereoOpen, stereoOpenOf, stereoOpenSaid, type StereoOpen } from "../../chem/fromSmiles";
+import type { By, Property, Restraint } from "../../../../../lib/entry";
+import { madeDrawn, smilesMadeDrawn, stereoOpenOf } from "../../chem/fromSmiles";
+import { withoutStereoOpen, stereoOpenSaid, type StereoOpen } from "../../chem/openSaid";
 import { styleOf } from "../../../../../lib/chem/style";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import { arrangementRows, bareAtomsOf, bareNames, blocksOf, leftWhy, notStatedWhy, blockOf, CONFORMERS_MS, drawnBlocksOf, moleculeOf, searchedFor, stereoRows } from "../../chem/make3d";
+import { arrangementRows, CONFORMERS_MS, drawnBlocksOf, moleculeOf, searchedFor, stereoRows } from "../../chem/make3d";
+import { bareAtomsOf, bareNames, blocksOf, leftWhy, notStatedWhy, blockOf } from "../../chem/blocks3d";
 import { FaceNotMade, facesMade } from "../../chem/facesMade";
 import { stereoAsked } from "../../chem/asked3d";
 import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../../chem/openStereo";
@@ -38,13 +39,15 @@ import { EXAMINE_MS } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
 import { COORDINATION_BOND } from "../../../../../lib/chem/molecule";
 import { boundGroups } from "../../../../../lib/boundOptions";
-import { absentSaid, byOf, doerName, installedFor, olderSaid, optionsFor, programsFor, renderPresets, roundsNeed, stepValues, takesNothingBy } from "../../workflow/doers";
+import { absentSaid, byOf, doerName, installedFor, olderSaid, optionsFor, programsFor, renderPresets, stepValues, takesNothingBy } from "../../workflow/doers";
+import { roundsNeed } from "../../workflow/stepNeeds";
 import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
-import type { Restraint } from "../../../../../lib/entry";
-import { partOf } from "../../chem/cleanUp";
-import { drawnHashesAsked, entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, notDescribedWhy, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, spinUnsaidWhy, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
-import { convergedOf, heldWhy } from "../../workflow/converged";
+import { partOf } from "../../chem/structuresIn";
+import { drawnHashesAsked, entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, recordNumber, setEntries, type DrawnEntry, type SetEntry, setMolecules } from "../../workflow/entries";
+import { madeFrom, notDescribedWhy, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, spinUnsaidWhy, whenDrawnKnown } from "../../workflow/entriesMade";
+import { convergedOf } from "../../workflow/converged";
+import { heldWhy } from "../../workflow/convergedSaid";
 import { runTook } from "../../workflow/runTime";
 import { entryMark } from "../../workflow/sameEntry";
 import { skeletonWhy } from "../../../../../lib/chem/skeleton";
@@ -55,27 +58,32 @@ import { roundsJudge } from "../../chem/roundsJudge";
 import { allToRun, allWiresInto, findSet, heldByRepeats, inputKey, inputOf, redrawnUnknown, repeatCrossing, repeatHolding, resultOf, stepOf, stepsAfter, stepsBefore, type Flow } from "../../workflow/flow";
 import { REPEAT_IN, REPEAT_OUT, repeatRead, THIS_PASS } from "../../workflow/repeat";
 import { lastPass, passEntries, ranOut, startsFrom } from "../../workflow/repeatRun";
-import { setMolecules } from "../../workflow/entries";
 import { kindInfo, optionsOf, takesNothing, type Holds3D, type SetKind, type StepKind, isSetKind } from "../../workflow/kinds";
 import { failuresLine, folded, stoppedSaid, type Failure, type FailureKind } from "../../workflow/failures";
 import { drawnTaken } from "../../workflow/drawnTaken";
 import { setRan, setRunning } from "../../workflow/model";
-import { asideOf, asideSaid, bondsSaidOn, stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, asAnswered, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnMade, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, refusalOf, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
+import { asideOf, asideSaid, bondsSaidOn, stoppedAt, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, asAnswered, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnMade, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, type Prepared, workedOf, notReadNamed, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, refusalOf, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
+import { readPrepared } from "../../workflow/programPrepared";
+import { clock, readRefused, NAMED_KEPT } from "../../workflow/programsKept";
 import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
 import { comingIntoView } from "../../utils/appear";
 import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
-import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, asItStood, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
+import { asksNotInRepeat, elseThanAsk, withAsked, emptyIn, energiesBy, energyLevels, fillExit, keepRun, keptOf, keptRun, laidOver, LAID_OVER, asItStood, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
+import { inputEntries } from "../../workflow/setsLaid";
 import { beside3dSaid } from "../../workflow/beside3d";
 import { toMeasure } from "../../workflow/copies";
 import { formsGiven } from "../../workflow/forms";
 import { copiesMeasuredFirst } from "../../workflow/copiesWatch";
-import { compoundKeysAsked, DRAWN_AND_3D, isomerUnknown, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
+import { DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
+import { compoundKeysAsked, isomerUnknown } from "../../workflow/compoundKeys";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
-import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
-import { CARRIER, CHECKS, UNSAID, untoldSaid, type Checked, electronsAnswered, electronsOpen } from "../../workflow/checkStructures";
-import { runsInOrder, type RunGoing } from "../../workflow/runOrder";
+import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
+import { SET_ASIDE } from "../../workflow/setAside";
+import { CHECKS, untoldSaid, type Checked, electronsAnswered, electronsOpen } from "../../workflow/checkStructures";
+import { CARRIER, UNSAID } from "../../workflow/checkOptions";
+import { runsInOrder } from "../../workflow/runOrder";
 import { CARRIER_ASIDE, CARRIER_KIND, CARRIER_TOO_MANY, carrierOpen, carrierPlaced, type CarrierOpen } from "../../workflow/carriersAsked";
 import { chosenBy, PAIR } from "../../workflow/answers";
 import { checkedOff } from "../../workflow/checkOff";
@@ -89,6 +97,7 @@ import { handOff, stepRefused, withPresets } from "../../render/presets";
 import { progressOf, SCENE } from "../../render/renderer";
 import { notFetched } from "../../parts/asked";
 import { need, part } from "../../parts/registry";
+import { noRuns } from "./runs";
 import { style3dOf } from "../../style3dOf";
 import { holdPicture } from "../../../../../lib/picture/held";
 import { entryCarried, picturesSaid, placePictures, renderEntries, type Rendered } from "../../workflow/renderStep";
@@ -1057,7 +1066,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const outcome = { ok: true as const, holds, kept: worked, aside, said: ran.said, ...(asideDrawn.length ? { asideDrawn } : {}) };
     const results = resultsOf(outcome, ran.kind ?? step.kind);
     const turns = turnsFor(d, id, ran.kind ?? step.kind, results);
-    // (the structures it draws, their identities known first - off the drawing thread, workflow/entries `whenDrawnKnown` - so
+    // (the structures it draws, their identities known first - off the drawing thread, workflow/entriesMade `whenDrawnKnown` - so
     //  that putting them down works none out)
     whenDrawnKnown(recorded(results), () => {
       edit("add results", (x) => put(x, (kept) => withResults(kept, step, outcome, w, turns)));
@@ -1739,7 +1748,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!entries.length) return void fail(id, "Nothing came in", at, key);
     const options: OptionValues = stepValues(step, plugin.id);
     // (those that are not known whole - their bond orders, their hydrogens: set aside by name before anything is sent, never
-    //  counted as the molecules they are not (entries `notDescribedWhy`) - and any that cannot be made ready for its plugin, by
+    //  counted as the molecules they are not (entriesMade `notDescribedWhy`) - and any that cannot be made ready for its plugin, by
     //  what went wrong with it: each alone, the rest sent. `counted`, what the step's line counts it by)
     const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
     const whyOf = new Map(input.molecules.map((m) => [m.id, { why: notDescribedWhy(m), bare: isSkeleton(m) }]));
@@ -2801,11 +2810,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   }
 
   return {
-    jobsSeen: {} as Record<string, JobSeen>,
-    menoWorking: {} as Record<number, { since: number; done: number; total: number }>,
-    stepsReadying: {} as Record<number, { since: number; total: number; jobs: readonly string[] }>,
-    runsGoing: [] as readonly RunGoing[],
-    repeatPasses: {} as Record<number, { pass: number; of?: number; stopping?: true; left?: readonly number[] }>,
+    ...noRuns(),
     runStep: (id: number) => onceKnown(() => runSteps([id])),
     runFrom: (id: number) => onceKnown(() => runSteps(heldByRepeats(doc.getState(), [id, ...stepsAfter(doc.getState(), id)]))),
     runAll: () => onceKnown(() => runSteps(allToRun(doc.getState()))),
@@ -2847,7 +2852,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       for (const s of doc.getState().steps ?? []) for (const j of s.running?.jobs ?? []) void stopJob(j.id).catch(() => {});
       void lookAtJobs();
     },
-    keepRunOf: (id: number, index: number, keep: boolean) => doc.edit(keep ? "keep run" : "stop keeping run", (x) => keptRun(x, id, index, keep)),
+    keepRunOf: (id: number, index: number, keep: boolean) => {
+      doc.edit(keep ? "keep run" : "stop keeping run", (x) => keptRun(x, id, index, keep));
+    },
     showRun: (id: number, index: number) => {
       const shown = stepOf(doc.getState(), id)?.runs?.[index]?.results;
       whenDrawnKnown(shown ? recorded(shown) : [], () => {

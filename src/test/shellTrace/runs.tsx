@@ -13,6 +13,11 @@ import type { Answers, StandIn } from "./shell";
 export type Run = { answers?: Answers; go: (shell: StandIn) => Promise<void> };
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** What writes the slides' PDF and Export's, there from the start in the app (Workspace/parts/all): of its part, what a run asks (the rest is drawn, and wants a window). */
+const paperThere = async () => {
+  const [{ partPdf }, { pdfDeps, writeSlides }, { give }] = await Promise.all([import("../../ui/features/Workspace/presenting/partPdf"), import("../../ui/features/Workspace/presenting/writeSlides"), import("../../ui/features/Workspace/parts/registry")]);
+  give("presenting", { partPdf, pdfDeps, writeSlides } as Doors["presenting"]);
+};
 /** Longer than Settings wait before they are written (appSettings `SAVE_DELAY_MS`). */
 const SAVED = 600;
 const SHA = "a".repeat(64);
@@ -568,6 +573,7 @@ export const RUNS: Record<string, Run> = {
       // (a PDF packed by Meno's own code: packed by the machine's, its bytes would differ from one machine to another)
       vi.stubGlobal("CompressionStream", undefined);
       const page = await workspace();
+      await paperThere();
       page.store.setState({ openedName: "/work/ethane.mol" });
       for (const kind of ["mol", "sdf", "rxn", "svg", "pdf"] as const) {
         step(`Export as ${WRITERS[kind].name}, of what was opened from a file, under a name with no ending`);
@@ -607,7 +613,8 @@ export const RUNS: Record<string, Run> = {
       const slides = await partOfPage(async () => {
         const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
         const { storeOf } = await import("../../ui/features/Workspace/store");
-        const { useSlidesPdf } = await import("../../ui/features/Workspace/presenting/useSlidesPdf");
+        await paperThere();
+        const { useSlidesPdf } = await import("../../ui/features/Workspace/presenting/usePrints");
         const store = storeOf(createWorkspaceDocument());
         store.getState().addBondedPair({ x: -1, y: 0 }, { x: 1, y: 0 });
         store.setState({ openedName: "talk.pdf" });
@@ -676,6 +683,9 @@ export const RUNS: Record<string, Run> = {
       await settings.press("Open log folder");
       await settings.gone();
       step("a step's");
+      // (there from the start in the app: Workspace/parts/all)
+      const { calculations } = await import("../../ui/features/Workspace/parts/calculations");
+      (await import("../../ui/features/Workspace/parts/registry")).give("calculations", calculations);
       const { createWorkspaceDocument } = await import("../../ui/features/Workspace/document");
       const { storeOf } = await import("../../ui/features/Workspace/store");
       const doc = createWorkspaceDocument();
@@ -819,6 +829,8 @@ export const RUNS: Record<string, Run> = {
       const { startRender } = await import("../../ui/features/Workspace/render/renders");
       const { renderScene } = await import("../../ui/features/Workspace/render/renderScene");
       (await import("../../ui/features/Workspace/parts/registry")).give("renders", { startRender, renderScene } as Doors["renders"]);
+      const { calculations } = await import("../../ui/features/Workspace/parts/calculations");
+      (await import("../../ui/features/Workspace/parts/registry")).give("calculations", calculations);
       const doc = createWorkspaceDocument();
       doc.edit("make 3D structure", (d) => addMolecule3d(d, { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0, y: 0.76, z: 0.59 }], bonds: [{ a1: 0, a2: 1, order: 1 }], at: { x: 0, y: 0 } }));
       const store = storeOf(doc);

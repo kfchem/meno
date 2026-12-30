@@ -1,9 +1,9 @@
 import type { Cycle } from "../../../../lib/chem/cycle";
 import { rowsFor, type CleanUpRow } from "../../../../lib/chem/cleanUpOptions";
 import type { Arrow, Model, Plus } from "../store/types";
-import { mappedSteps } from "./alikeAcross";
-import { piecesAsked } from "./cleanUp";
-import { stereoOf } from "./engineLayout";
+import { mappedSteps } from "./mappedSteps";
+import { piecesAsked } from "./piecesAsked";
+import { stereoOf } from "./stereoOf";
 import { bridgedRingAtoms, ringFactsOf } from "./perspectiveAsked";
 import { groupsOnSkeleton } from "./skeletonKept";
 import { inPerspective } from "./wayRound";

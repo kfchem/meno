@@ -9,10 +9,11 @@ import { createWorkspaceDocument } from "../document";
 import { enterDoes, fieldReadings, fieldRows } from "../quickAddSmiles";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { smilesToCopy } from "./drawnSmiles";
 import { structureOnClipboard } from "./fromClipboard";
 import { keptAsWords } from "./keptAsWords";
+import "../../../../testing/cleaningThere";
 
 // (no plugin at hand: they are Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", async (original) => ({

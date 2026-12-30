@@ -18,7 +18,8 @@ import { removeMolecules3d, withoutAtoms, type WorkspaceDocument } from "../docu
 import type { DrawnModel, Molecule3D, WorkflowSet } from "../store/types";
 import { drawnEntries, setMembers, setMolecules, LARGE_SET } from "./entries";
 import { heldSets } from "./onPage";
-import { laidOutAgain, type RunWith } from "./run";
+import type { RunWith } from "./run";
+import { laidOutAgain } from "./setsLaid";
 import { drawnModel } from "./runGave";
 
 /**

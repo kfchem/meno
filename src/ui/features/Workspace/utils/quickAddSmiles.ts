@@ -1,8 +1,7 @@
 import type { Drawn, EditorState, Model } from "../store/types";
 import { centredAt } from "./copyPaste";
-import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
+import { styleOf } from "../../../../lib/chem/style";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
-import { aloneInput, labelRead } from "../../../../lib/chem/abbreviationPlace";
 import type { Layout2D } from "../../../../lib/layout/engine";
 import { cycleThings, snapToCycles } from "./cycles";
 import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../document";
@@ -13,9 +12,8 @@ import { stepDropped } from "./stepPutIn";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, inRingAlready, putGrown, RING_STEP } from "./grow";
-import { asKeptLaid, asKeyLays, complexPlaced, drawnAfresh, drawnModel, inStyle, PLACED } from "../chem/cleanUp";
-import { compoundKept, lettersTakeMore } from "../chem/complexesKept";
-import { layOut } from "../chem/layOut";
+import { askedOf, onceThere } from "../parts/asked";
+import { PLACED } from "../chem/cleanUpSaid";
 import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
 import { readLabel } from "./labelTyping";
 import { orbitalEnds } from "./orbitals";
@@ -199,14 +197,17 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
     atoms: corners.map((p, i) => ({ id: i + 1, x: p.x, y: p.y, r: 0.9, el: "C" })),
     bonds: corners.map((_, i) => ({ id: n + i + 1, a: i + 1, b: ((i + 1) % n) + 1, order: 1, stereo: "none" })),
   };
-  const laying = drawnAfresh(plain, { kind: "new" }, PLACED, styleOf(docStyle))
-    .then((laid) => {
-      const model = drawnModel(laid);
-      laidRings.set(key, model);
-      return model;
-    })
-    .catch(() => plain)
-    .finally(() => layingRings.delete(key));
+  const laying = askedOf("cleaning", (door) =>
+    door
+      .drawnAfresh(plain, { kind: "new" }, PLACED, styleOf(docStyle))
+      .then((laid) => {
+        const model = door.drawnModel(laid);
+        laidRings.set(key, model);
+        return model;
+      })
+      // (a layout that failed; that the part doing it could not be had is another thing, and refuses this)
+      .catch(() => plain),
+  ).finally(() => layingRings.delete(key));
   layingRings.set(key, laying);
   return laying;
 }
@@ -272,7 +273,7 @@ export function putDownGroup(store: { getState(): EditorState }, asked: EditorSt
       // (laid out as Clean-up lays it out: put down as soon as it is, where it was not yet - Quick Add closed all the same)
       const laid = ringLaid(r.size, st.docStyle);
       if (laid) put(laid);
-      else void layRing(r.size, st.docStyle).then(put);
+      else onceThere("cleaning", store, () => void layRing(r.size, st.docStyle).then(put), `ring ${r.size} ${aim.at.x} ${aim.at.y}`);
     }
     return true;
   }
@@ -346,7 +347,7 @@ export function templateTyped(store: { getState(): EditorState }, asked: NonNull
  * both. Given its `group`, that structure drawn out so: a group typed put
  * down on its own, whole (`putDownGroup`). No plugin is asked: the
  * dictionary has its structure. `laid`: its layout, where that was made
- * already (`namedArriving`).
+ * already (chem/namedArriving).
  */
 export function namedDrawn(label: string, group?: GroupStructure, laid?: Layout2D): Model {
   // (an element with its charge - Fe3+, O2- - is that atom, as it is typed on the page)
@@ -354,26 +355,4 @@ export function namedDrawn(label: string, group?: GroupStructure, laid?: Layout2
   if (ion?.kind === "element" && ion.charge) return { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: ion.el, charge: ion.charge }], bonds: [] };
   const doc = { ...emptyWorkspaceDocument(), model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: label }], bonds: [] }, nextId: 2 };
   return expandAbbreviation(doc, 1, group, undefined, laid).model;
-}
-
-/**
- * What the dictionary has by the name `label`, as it is put down by Quick
- * Add, in `style`: a complex's finished drawing, where that is kept
- * (chem/complexesKept); else as `namedDrawn` draws it, laid out off the
- * thread the page is drawn on, and a complex whose groups lie on something
- * so as one typed as a SMILES is (chem/cleanUp `complexPlaced`). One
- * compound of several metals whose formula does not say which ligands hold
- * them together - Fe3(CO)12 - is put down as its words, with its formula
- * known, never as so many compounds. Let go of with `signal`.
- */
-export async function namedArriving(label: string, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
-  const s = labelRead(label, []);
-  // (one compound of several metals whose formula does not say what holds them is its words: lib/chem/ligands `untold`)
-  if (!s || s.untold) return namedDrawn(label);
-  // (as it was made, in every style whose letters have the room there; else laid out once more, its names as they are)
-  const kept = await compoundKept(s);
-  if (kept) return lettersTakeMore(style) ? inStyle(kept, style, signal) : kept;
-  const laid = await asKeyLays(await complexPlaced(namedDrawn(label, undefined, await layOut(aloneInput(s), signal)), style, signal), style, signal);
-  // (another name, whose atoms are told in another order, may be one kept all the same)
-  return asKeptLaid(laid, style, signal);
 }

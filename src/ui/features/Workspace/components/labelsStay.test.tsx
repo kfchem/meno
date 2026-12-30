@@ -21,6 +21,7 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { useTypefaces } from "../../../fonts/typefaces";
 import Labels2D, { WholeTexts2D } from "./Labels2D";
 import { TextBatch } from "./textBatch";
+import { PageSeenContext, usePageShown } from "./pageSeen";
 import { WholeFrame } from "./wholeFrame";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -110,12 +111,15 @@ function Page({ words, front, whole }: { words: string; front: boolean; whole?: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: made anew as a typeface's letters come in
   }, [fonts, letters]);
   const items = useMemo(() => wordsSet({ text: words, x: 0, y: 3 }, drawn.opts, labelSetOf(drawn.opts), { x: 0, y: 0 }).items, [words, drawn]);
+  const shown = usePageShown(whole, front);
   return (
-    <DrawnLayoutContext.Provider value={drawn}>
-      <Labels2D />
-      <WholeTexts2D texts={items} />
-      {whole && <WholeFrame active={front} drawn={whole} />}
-    </DrawnLayoutContext.Provider>
+    <PageSeenContext.Provider value={shown.seen}>
+      <DrawnLayoutContext.Provider value={drawn}>
+        <Labels2D />
+        <WholeTexts2D texts={items} fadeIn />
+        {shown.drawn && <WholeFrame active={front} drawn={shown.drawn} />}
+      </DrawnLayoutContext.Provider>
+    </PageSeenContext.Provider>
   );
 }
 
@@ -207,5 +211,26 @@ describe("the first whole frame of a page", () => {
     await type("CH2Cl2, 0 ");
     await frame();
     expect(told).toHaveLength(2);
+  }, 60_000);
+
+  it("waits for no letter's easing in, which nobody would see: it is whole at the frame after the last is set", async () => {
+    let told = 0;
+    const { type, frame } = await mount(() => told++);
+    await type("CH2Cl2, 0 ");
+    await vi.waitFor(async () => {
+      await frame();
+      expect(setting.length).toBeGreaterThan(0);
+    }, { timeout: 20_000 });
+    let frames = 0;
+    await vi.waitFor(async () => {
+      await lettersSet();
+      expect(setting).toHaveLength(0);
+      expect(seen()).toHaveLength(2);
+    }, { timeout: 8000 });
+    while (!told && frames < 60) {
+      await frame();
+      frames++;
+    }
+    expect(frames).toBe(1);
   }, 60_000);
 });

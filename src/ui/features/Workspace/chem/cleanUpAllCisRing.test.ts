@@ -6,7 +6,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { cleanUp } from "./cleanUp";
 import { drawingOf } from "./drawing";
-import { sameStereo } from "./engineLayout";
+import { sameStereo } from "./sameStereo";
 import { drawingOf as drawnFromPlugin } from "./fromSmiles";
 import { molblockOf } from "./testdata/givenPictures";
 import { measured } from "../../../../testing/timeouts";

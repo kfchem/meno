@@ -61,7 +61,7 @@ import { usePlaced } from "../pageGl/PagePlaced";
 import type { OnItsWay } from "../presenting/moleculesBetween";
 import { FADE_MS } from "../pageGl/presence";
 import type { ChipFacts } from "../utils/chipSaid";
-import { refinedFrame } from "../workflow/takeFrames";
+import { refinedFrame } from "../workflow/entries";
 import MagnifiedMark from "./MagnifiedMark";
 import { magnifiedMarkShift, SIGN_ROOM_PX } from "../utils/cornerMarks";
 import { valueAt } from "../pageGl/valueChip";

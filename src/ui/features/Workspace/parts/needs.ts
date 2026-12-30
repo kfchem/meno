@@ -9,6 +9,10 @@ import { need, toCome, type PartName } from "./registry";
 
 /** Whether a document holds what a part draws. */
 const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } = {
+  // (a run under way, looked at till it ends; what a run gave is the document's, and drawn without it)
+  calculations: (doc) => !!doc.steps?.some((s) => s.running),
+  // (asked for by a gesture alone: what is laid out, and what is made in 3D, is drawn by the page)
+  cleaning: () => false,
   // (a text's sheet, and the column where it opens on one, or on a PDF: a set's table, or the slides' steps, by a gesture alone)
   column: (doc) => !!doc.texts?.length || !!doc.textsLost?.length || !!doc.pdfs?.some((p) => p.reading),
   conversations: (doc) => !!doc.conversations?.length,
@@ -16,8 +20,12 @@ const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } =
   looks: () => false,
   // (asked for by a gesture alone: what was read is a structure like any other)
   pictureReading: () => false,
+  // (a slide's frame or a print frame's, wherever it lies: a talk is given from slides alone)
+  presenting: (doc) => !!doc.slides?.length,
   // (what a render made is a picture; one under way is the page's, and in no document)
   renders: () => false,
+  // (a set's frame, a step's card and the wires, wherever they lie)
+  workflow: (doc) => !!doc.sets?.length || !!doc.steps?.length,
 };
 
 /** The parts a document needs of those `given`, the page's own (../pageParts). What it holds of any other is kept, and not drawn. */

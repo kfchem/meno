@@ -14,7 +14,8 @@ import type { Molecule3D } from "../store/types";
 import type { EntryStereo } from "../../../../lib/entry";
 import { setMembers, countOf, setEntries, holdsOf, MARKS_UNREAD } from "./entries";
 import { canWire, givesOf, inputKey, inputOf, resultOf, stateOf, stepsBefore } from "./flow";
-import { DRAWN_AND_3D, keptApart, notAllMinima, pushTo, runMeno, runMenoInTurns, STATE_FINISHED } from "./meno";
+import { DRAWN_AND_3D, keptApart, notAllMinima, runMeno, runMenoInTurns, STATE_FINISHED } from "./meno";
+import { pushTo } from "./compoundKeys";
 import { boltzmann } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
 
@@ -24,7 +25,8 @@ import { addSet, addStep, connect, moveSet, removeSet, removeStep, removeWire, u
 import { frameAround, framesFitted, framesSettled, structureBox } from "./fitFrames";
 import { energiesBy, laidOver, placeResults, resultsOf, runStep, type RunWith } from "./run";
 import { offeredFirst, offeredSteps } from "./offered";
-import { inputsOf, needsOf } from "./kinds";
+import { inputsOf } from "./kinds";
+import { needsOf } from "./kindSaid";
 import { doerOf } from "./doers";
 import { pluginById } from "../../../../lib/calc/catalog";
 import { populations } from "../utils/molecule3d";
@@ -32,6 +34,7 @@ import { chipWide, selectionFrame } from "./selectionSet";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
 import { readWorkflow } from "./saved";
 import { measured } from "../../../../testing/timeouts";
+import "../../../../testing/runsThere";
 
 /** Three atoms, bent, at `at` on the page: frame k opened out by k * `step` ångströms, with energies `e` (hartrees). */
 function bent(at: { x: number; y: number }, n = 1, e?: number[], step = 0.4, el = "O"): Omit<Molecule3D, "id"> {

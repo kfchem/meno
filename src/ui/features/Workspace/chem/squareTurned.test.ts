@@ -13,7 +13,8 @@ import type { Model } from "../store/types";
 import { cleanUp } from "./cleanUp";
 import { drawnSmiles } from "./drawnSmiles";
 import { fourForms } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 
 vi.mock("../../../../lib/roles/worker", () => ({ chemAtHand: async () => false, chemWorker: async () => { throw new Error("no worker"); } }));

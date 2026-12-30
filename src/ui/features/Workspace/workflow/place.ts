@@ -12,7 +12,7 @@ import { ASKED_GAP, ASKED_W, askedHigh, checkCardAt, CHECK_HIGH, FOOT, proposedH
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { conversationRooms, cycleRooms } from "../utils/conversationRooms";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";
@@ -284,7 +284,7 @@ export function placeAgain(doc: WorkspaceDocument, step: { id: number; x: number
   return clearOf(doc, there, self) ? there : placeFor(doc, step, made?.exit ?? ONE_EXIT, width, height, self);
 }
 
-/** A step's exit's frame not run yet: made for the step, holding nothing yet ("Not run yet", workflow/entries `countSaid`). */
+/** A step's exit's frame not run yet: made for the step, holding nothing yet ("Not run yet", workflow/entriesMade `countSaid`). */
 const notRunYet = (b: WorkflowSet): boolean => !!b.made && !b.made.holds && !b.notKept;
 
 /** `doc` with set `id`'s frame now `f`: a frame alone, what it holds left where it is - for a frame not run yet, which holds nothing. */

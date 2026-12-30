@@ -1,5 +1,6 @@
 import { pageIndex } from "./drawnLink";
-import { OPEN_NOT_TOLD, openCentresAmong, opensAt, type Opens, type OpenTold, type SmilesDrawn } from "../chem/fromSmiles";
+import { opensAt } from "../chem/cleaningAsked";
+import { OPEN_NOT_TOLD, openCentresAmong, type Opens, type OpenTold, type SmilesDrawn } from "../chem/openSaid";
 import type { EditorState, Model } from "../store/types";
 
 /** How `atoms` are drawn, but for where they lie: the elements, charges, bonds and wedges, compared as they stand - no question of what they say. */

@@ -1,8 +1,8 @@
 /** What of the page is there while a talk goes over from one step to the next (docs/PRESENTING.md, *Steps*; ./talkMotion): the shares of the pictures it is a mix of. */
 import { describe, expect, it } from "vitest";
 import type { SlideStep, Thing } from "../store/types";
-import { thingKeys } from "./slideSteps";
-import { atRest, comesOver, comesTo, fadingIn, fadingOver, goingOn, goOver, isDone, isStepping, mixAt, sameAway, seenAt, standsAt, stepping, turnedAt, turnsTo, type Away, type Held, type Kept, type Motion, type Way } from "./talkMotion";
+import { sameAway, thingKeys } from "./slideSteps";
+import { atRest, comesOver, comesTo, fadingIn, fadingOver, goingOn, goOver, isDone, isStepping, mixAt, seenAt, standsAt, stepping, turnedAt, turnsTo, type Away, type Held, type Kept, type Motion, type Way } from "./talkMotion";
 import { easeInOut } from "./zoomPath";
 
 const the = (id: number): Thing => ({ thing: "plus", id });

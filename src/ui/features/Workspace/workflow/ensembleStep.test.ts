@@ -4,10 +4,12 @@ import { addMolecule3d, emptyWorkspaceDocument, type WorkspaceDocument } from ".
 import type { Molecule3D } from "../store/types";
 import { setMolecules } from "./entries";
 import { resultOf } from "./flow";
-import { howOf, kindInfo, needsOf } from "./kinds";
+import { kindInfo } from "./kinds";
+import { howOf, needsOf, kindSaid } from "./kindSaid";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 const frameOf = (k: number) => [0, 0, 0, 0.96 + k / 100, 0, 0, -0.24, 0.93, 0];
@@ -69,7 +71,7 @@ describe("an Ensemble energy step", () => {
 
   it("says on its card what it takes, and what it still needs", () => {
     const info = kindInfo("ensemble");
-    expect(howOf(info.options!, { property: "G", as: "G-ens" }, info.how)).toBe("G-ens = ensemble of G in each group");
+    expect(howOf(info.options!, { property: "G", as: "G-ens" }, kindSaid(info.kind).how)).toBe("G-ens = ensemble of G in each group");
     expect(needsOf({ kind: "ensemble", options: {} })).toBe("Name the value to take the ensemble of");
     expect(needsOf({ kind: "ensemble", options: { property: "G" } })).toBe("Name what the ensemble's value is written as");
   });

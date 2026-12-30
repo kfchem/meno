@@ -1,8 +1,8 @@
 /**
  * An element that shows a structure in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure shown in any page*): the drawing the
  * app makes, like a picture - the page scrolls over it, no key is taken and nothing of the page's is changed. By itself it reads its
- * attributes and keeps a picture written into it beforehand; what draws one (./picture), what reads a file (./reader) and what lays
- * one out (./layout) are fetched when something given needs them. Nothing here touches a page as the module loads, so that it may be imported where there is none.
+ * attributes and keeps a picture written into it beforehand; what draws one (./picture), what reads a file (./reader), what lays one
+ * out (./layout) and what writes one as text (./writer) are fetched when something given or asked needs them. Nothing here touches a page as the module loads, so that it may be imported where there is none.
  */
 import { clipboardIntent } from "../../lib/doc/shortcuts";
 import { COLORS } from "../../ui/theme/colors";
@@ -240,6 +240,8 @@ function made(): CustomElementConstructor {
     #page = document.createElement("div");
     #editor: Edits.Editor | null = null;
     #coming: Promise<void> | null = null;
+    /** Its page was changed while it is seen, so that a picture of it on its way is of what it held before. */
+    #behind = false;
     /** Whether the page is to have the keys as soon as it is there: pressed, or Enter, on the picture. */
     #keys = false;
     /** Whether what it holds was changed since it was given. */
@@ -574,8 +576,9 @@ function made(): CustomElementConstructor {
         const { editorIn } = await fetched();
         const given = this.#file ? { file: this.#file } : this.#now && { drawn: this.#now.drawn ?? (await this.#drawnBeside()) };
         const editor = await editorIn(this.#page, given, this.getAttribute("drawing-style") ?? "meno", this.getAttribute("parts"), this.#ground(), (structures) => {
-          // (changed by the site while its picture is shown: the picture anew)
-          if (drawing !== this && !this.#page.classList.contains("shown")) void this.#put(...this.#written(this.#editor!.picture(this.#zoom())), this.#turn.signal);
+          // (changed by the site while its picture is shown: the picture anew; while that is yet to come, once it has)
+          this.#behind = this.#page.classList.contains("shown");
+          if (drawing !== this && !this.#behind) this.#anew();
           this.#edited();
           this.dispatchEvent(new CustomEvent("change", { detail: { empty: structures === 0, structures }, bubbles: true, composed: true }));
         });
@@ -609,6 +612,7 @@ function made(): CustomElementConstructor {
         this.#inside.role = "img";
       }
       const { picture, over } = this.#editor.rest(this.#zoom(), stays);
+      this.#behind = false;
       if (stays) return;
       if (this.#file) return this.#page.classList.remove("shown");
       const written = this.#written(picture);
@@ -618,6 +622,15 @@ function made(): CustomElementConstructor {
       over(written[1]);
       this.#page.classList.remove("shown");
       this.#named();
+      if (this.#behind) this.#anew();
+    }
+
+    /** The picture of what its page holds now, in place of the one shown. */
+    #anew(): void {
+      const picture = this.#editor!.picture(this.#zoom());
+      // (a change is told a frame after it was made: its picture may be there already, and does not fade into itself)
+      if (picture && picture.svg === this.#now?.svg && !this.#frame.querySelector(":scope > .waiting")) return;
+      void this.#put(...this.#written(picture), this.#turn.signal);
     }
 
     #written(shown: Shown | null): [Shown | null, Element | null] {
@@ -646,7 +659,7 @@ function made(): CustomElementConstructor {
       if (edits) return kind === "svg" ? (edits.picture(1)?.svg ?? null) : edits.text(kind);
       if (!this.#now || kind === "svg") return this.#now && this.#now.svg;
       const drawn = this.#now.drawn ?? (await this.#drawnBeside());
-      return (await part(import("./layout"))).drawnText(drawn, kind);
+      return (await part(import("./writer"))).drawnText(drawn, kind);
     }
 
     /** The drawing of what the attributes give beside a picture made beforehand, which is kept as it is. */

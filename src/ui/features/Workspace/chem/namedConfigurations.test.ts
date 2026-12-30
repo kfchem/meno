@@ -17,7 +17,8 @@ import type { Axial } from "../../../../lib/layout/stereo";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { measured } from "../../../../testing/timeouts";
 import type { Model } from "../store/types";
-import { namedArriving, namedDrawn } from "../utils/quickAddSmiles";
+import { namedDrawn } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
 import { resolve } from "./resolve";
 

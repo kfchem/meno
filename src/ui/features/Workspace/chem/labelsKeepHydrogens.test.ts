@@ -17,9 +17,12 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
 import { atomsHeld } from "./atomsHeld";
-import { cleanUp, DRAWN_FLAT, laidOut } from "./cleanUp";
-import { nextFree, stereoOf } from "./engineLayout";
-import { drawingOf, structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { cleanUp, laidOut } from "./cleanUp";
+import { DRAWN_FLAT } from "./cleanUpSaid";
+import { stereoOf } from "./stereoOf";
+import { nextFree } from "./pieces";
+import { drawingOf, structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)

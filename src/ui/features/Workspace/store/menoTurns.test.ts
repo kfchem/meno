@@ -39,6 +39,7 @@ import { checked, readOf } from "../workflow/checkStructures";
 import { enumerateWorkerMade, type CheckAsked, type WorkerAsked } from "../workflow/enumerateOff";
 import { stateOf } from "../workflow/flow";
 import { measured } from "../../../../testing/timeouts";
+import "../../../../testing/runsThere";
 
 /** A conformer set of three frames of water - the first two alike. */
 const waters = (): Omit<Molecule3D, "id"> => {

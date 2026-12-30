@@ -5,7 +5,7 @@ import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layout
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
 import { drawnBox } from "../../../../utils/importers";
-import { blocksOf } from "../chem/make3d";
+import { blocksOf } from "../chem/blocks3d";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { MAKE3D_ICON_PATHS } from "../make3dIcon";
 import { MENU_ICONS } from "../menuIcons";

@@ -32,7 +32,7 @@ import { showPushes } from "../utils/pushesShown";
 import { partUnder } from "../utils/labelHits";
 import { rightDragPush } from "../utils/rightDrag";
 import { RelationGroup } from "../presenting/AwayGroup";
-import { talkMoves } from "../presenting/talk";
+import { talkMoves } from "../presenting/printFrames";
 import { SHADE } from "./selectionShade";
 import { atLevel, litOverAll, UNDER_INK } from "../pageGl/levels";
 import { atomLevels, relationLevel } from "../utils/pageOrder";

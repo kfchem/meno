@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MotionGlobalConfig } from "motion/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CleanUpRefused } from "../chem/cleanUp";
+import { CleanUpRefused } from "../chem/cleanUpSaid";
 import { AlertWords } from "./AlertWords";
 
 // What Clean-up left as drawn of many structures is one line over the canvas, and each of them, with why, once it is opened.

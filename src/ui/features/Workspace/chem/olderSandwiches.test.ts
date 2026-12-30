@@ -12,8 +12,9 @@ import { readWorkspace } from "../utils/workspace";
 import { cleanUp } from "./cleanUp";
 import { forFlatReaders } from "./drawing";
 import { smilesToCopy } from "./drawnSmiles";
-import { nextFree } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { sandwichPage } from "./testdata/olderSandwiches";
 import { CASES, hands } from "./testdata/planarChiral";
 

@@ -165,6 +165,9 @@ export function thingKeys(drawing: Drawing): (t: Thing) => string {
   return (t) => ("structure" in t ? `structure:${of.get(t.structure) ?? t.structure}` : refText(t));
 }
 
+/** Whether two lists of things not there, by their keys, in order, are one. */
+export const sameAway = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((k, i) => k === b[i]);
+
 /** `things`, each once, however named, in their order. */
 export function eachOnce(things: readonly Thing[], drawing: Drawing): Thing[] {
   const keyOf = thingKeys(drawing);

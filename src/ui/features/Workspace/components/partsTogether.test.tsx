@@ -116,7 +116,7 @@ async function page(talked = false) {
   const frames: Shown[] = [];
   const drawn: { now: ReturnType<typeof useDrawnLayout> | null } = { now: null };
   const port: { now: ReturnType<typeof useRidingPort<{ x: number; y: number }>> } = { now: null };
-  /** The selection's port, as the page has it (Workflow2D). */
+  /** The selection's port, as the page has it (SelectionPort2D). */
   function Port() {
     const any = useEditor((s) => s.sel.atoms.size > 0);
     const now = useRidingPort(any ? PORT : null, true);

@@ -8,7 +8,7 @@ import { readWorkflow } from "../workflow/saved";
 import { noting } from "./readNotes";
 import { regionText, type CompoundRow } from "./compoundSet";
 import { chosenAsSet, compoundsAnew, compoundSetAdded, compoundSetOf, compoundsFilled, compoundsThere, holdsCompounds } from "./compoundSetPage";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { drawnOut, keyOf } from "../chem/testdata/labelPlaces";
 import { drawnBox, layoutOf } from "../../../../utils/importers";

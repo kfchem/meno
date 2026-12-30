@@ -15,10 +15,12 @@ import { createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation } f
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { workspaceText } from "../utils/workspace";
-import { cleanUp, DRAWN_FLAT, PLACED } from "./cleanUp";
+import { cleanUp } from "./cleanUp";
+import { DRAWN_FLAT, PLACED } from "./cleanUpSaid";
 import { cleanUpRowsAt } from "./cleanUpRows";
-import { nextFree } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
 import { apart, same } from "./testdata/oneDrawing";
 

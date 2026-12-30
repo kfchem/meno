@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Conformers } from "../../../../lib/roles/client";
 import type { Model } from "../store/types";
-import { blocksOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 import { chargeWritten, configurationIn, lone, partsAlone, SUMMED, takesNoSearch, wholeOf, type PartAlone } from "./partsAlone";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 

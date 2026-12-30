@@ -54,6 +54,7 @@ import type { ChemClient } from "../../../../lib/roles/client";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { perceiveOrders } from "../chem/bondOrders";
 import { withComponents } from "../utils/completeness";
+import "../../../../testing/runsThere";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 

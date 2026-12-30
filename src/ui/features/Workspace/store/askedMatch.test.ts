@@ -11,6 +11,7 @@ import { inputKey, resultOf, stateOf } from "../workflow/flow";
 import { programEntries } from "../workflow/programs";
 import { matchesAsked } from "../workflow/matchAsked";
 import { MATCH_CHOSEN, torsionsSet } from "../workflow/structureSteps";
+import "../../../../testing/runsThere";
 
 /** Ozone's three atoms, numbered alike in every entry: bonded as `orders` says, its last atom moved by `off`, its `species` as given. */
 const ozone = (id: number, y: number, species: string, orders: [1 | 2, 1 | 2], off = 0): Molecule3D => ({

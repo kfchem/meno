@@ -7,7 +7,7 @@ import { hydrogenWritten } from "../../../../lib/layout/metrics";
 import { bondsFromRight, hydrogenSpot, isName, nameBox, rowSideFree, type Box } from "../../../../lib/layout/names";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { measured } from "../../../../testing/timeouts";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import { identityOfDrawn } from "../chem/identityOf";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";

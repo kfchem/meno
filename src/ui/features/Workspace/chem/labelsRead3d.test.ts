@@ -8,7 +8,7 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { drawnFromSmiles } from "./testdata/identityCases";
 import { identityOfDrawn } from "./identityOf";
-import { blocksOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 import { blocksRead, countOf } from "./menoIsomers";
 import { isomersToMake, openStereo } from "./openStereo";
 

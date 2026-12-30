@@ -11,7 +11,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { measured } from "../../../../testing/timeouts";
 import { enterDoes, fieldReadings, fieldRows, readingSaid } from "../quickAddSmiles";
 import { labelReading } from "../utils/labelTyping";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { cipMarksOf } from "./cipMarks";
 import { formulaOfDrawn, formulaWritten } from "./nameLookup";
 import { resolve } from "./resolve";

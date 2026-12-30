@@ -69,6 +69,7 @@ import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
 import { setMembers, drawnHash } from "../workflow/entries";
 import { resultOf } from "../workflow/flow";
+import "../../../../testing/runsThere";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 

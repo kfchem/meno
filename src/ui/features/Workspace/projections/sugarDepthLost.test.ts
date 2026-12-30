@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanUp } from "../chem/cleanUp";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

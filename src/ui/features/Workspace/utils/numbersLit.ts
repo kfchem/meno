@@ -3,7 +3,7 @@ import { mentionsIn, type Mention } from "../../../../lib/chem/compoundMentions"
 import type { LabelSet } from "../../../../lib/chem/layout2d";
 import { tablePlaces } from "../../../../lib/chem/tableWords";
 import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { structureInputOf } from "../chem/identityOf";
 import { identityKnown } from "../chem/identityOff";
 import type { Bond, Caption, Model } from "../store/types";

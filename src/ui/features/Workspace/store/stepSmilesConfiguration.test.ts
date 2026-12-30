@@ -35,6 +35,7 @@ import { useReaders } from "../../../../lib/calc/workers";
 import { setMembers } from "../workflow/entries";
 import { resultOf } from "../workflow/flow";
 import { identityOfDrawn } from "../chem/identityOf";
+import "../../../../testing/runsThere";
 
 function page() {
   const doc = createWorkspaceDocument();

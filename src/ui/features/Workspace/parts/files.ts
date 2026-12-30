@@ -16,6 +16,25 @@ type Files = {
 const W = "ui/features/Workspace/";
 
 export const PART_FILES: { readonly [N in PartName]: Files } = {
+  calculations: {
+    own: [
+      `${W}parts/calculations.ts`,
+      `${W}store/slices/stepRuns.ts`,
+      `${W}chem/mapProducts.ts`,
+      ...["beside3d", "checkOff", "enumerateChecks", "enumerateOff", "heldRows", "hydrogensAsked", "matchAsked", "meno", "mirrorImage", "ontoStructures", "programs", "repeatRun", "run", "runTime", "structureSteps", "valueSteps"].map((name) => `${W}workflow/${name}.ts`),
+    ],
+    // (the acts of a run, there whether or not it is; and what the page asks of the files a run is made of, each kept apart from it)
+    page: [`${W}store/slices/runs.ts`, ...["checkOptions", "compoundKeys", "programsKept", "setsLaid"].map((name) => `${W}workflow/${name}.ts`)],
+    // (the worker products are enumerated in, made by the app as it begins)
+    window: ["main.tsx"],
+  },
+  cleaning: {
+    // (what lays out and makes, and all it is made of, conversations and steps ask too: `OFF_THE_PAGE`)
+    own: [`${W}parts/cleaning.ts`, `${W}chem/namedArriving.ts`, `${W}projections/flatBeside.ts`],
+    // (what is asked of a drawing before, or said after, and what asks the door)
+    page: ["blocks3d", "cleaningAsked", "cleanUpSaid", "formulaSaid", "hydrogensFolded", "mappedSteps", "meanwhile", "openSaid", "partSelected", "piecesAsked", "sameStereo", "unreadWedges"].map((name) => `${W}chem/${name}.ts`),
+    window: [],
+  },
   column: {
     own: [
       `${W}parts/column.ts`,
@@ -58,12 +77,61 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     page: ["lib/figure/letters.ts"],
     window: [],
   },
+  presenting: {
+    own: [
+      `${W}parts/presenting.ts`,
+      ...["Letters2D", "RelationsOnWay", "Slides2D", "StepMarks2D", "StepPairs2D", "joinLine", "slideNumber"].map((name) => `${W}components/${name}.tsx`),
+      ...["HeldNotes", "InBetween", "PresentLayer", "Presenter", "TalkMorphs", "TalkPage"].map((name) => `${W}presenting/${name}.tsx`),
+      ...["columnAgain", "columnPicture", "drawnBetween", "moleculesBetween", "pageMix", "partPdf", "placing", "presenterPictures", "printFrame", "printPage", "slidesPdf", "stepMarks", "talkAhead", "talkFades", "talkPictures", "talkPresenter", "talkTurns", "talkWays", "wordsBetween", "writeSlides"].map((name) => `${W}presenting/${name}.ts`),
+      ...["drawnFonts", "drawnPages", "write"].map((name) => `lib/pdf/${name}.ts`),
+      "lib/picture/jpegParts.ts",
+      "ui/presenter/",
+    ],
+    // (what keeps, moves, selects and saves slides and their steps, and what a talk leaves off the page's own things)
+    page: ["AwayGroup.tsx", "columnFrame.ts", "guideFade.ts", "guides.ts", "notDrawn.ts", "notInSaid.ts", "printFrames.ts", "slideSteps.ts", "slides.ts", "stage.ts", "talkAway.ts", "usePrints.ts", "zoomPath.ts"].map((name) => `${W}presenting/${name}`),
+    // (the presenter's view, a window of its own)
+    window: ["presenter.tsx"],
+  },
   renders: {
     own: [`${W}parts/renders.ts`, `${W}render/`, "lib/scene/"],
     page: ["filmSteps", "frameWords", "presets", "renderer", "renderOptions", "savePicture"].map((name) => `${W}render/${name}.ts`),
     window: ["App.tsx"],
   },
+  workflow: {
+    own: [
+      `${W}parts/workflow.ts`,
+      ...["CardDrawing2D", "CardFigure2D", "QuestionCard2D", "Workflow2D"].map((name) => `${W}components/${name}.tsx`),
+      ...["askedLit", "fittedModel", "useSetSigns"].map((name) => `${W}components/${name}.ts`),
+      ...["FramePointer", "RunningClocks"].map((name) => `${W}pageGl/${name}.tsx`),
+      ...["cardFace", "framePointed", "questionCard", "wireLook", "workflowMarks"].map((name) => `${W}pageGl/${name}.ts`),
+      ...["SetFrame", "StepCard", "ValueBody"].map((name) => `${W}workflow/${name}.tsx`),
+      ...["answerOn", "cardOpen", "filterAsks", "lookEvery", "runRows", "runViews", "saltsSaid", "setSigns", "wireRibbon", "wireTaken"].map((name) => `${W}workflow/${name}.ts`),
+    ],
+    // (the port that makes a selection an input, there with no workflow: what it is drawn and pressed by)
+    page: [`${W}components/SelectionPort2D.tsx`, `${W}components/wireDrawn.ts`, `${W}pageGl/ports.ts`],
+    window: [],
+  },
 };
+
+/**
+ * Files of more than one part and of no page: what a step says of itself (`kindSaid`), what a run makes of a set's entries, the work of
+ * the steps whose card says it in their own words, with the lib's behind them. What a page keeps, copies and saves a step by stands apart
+ * from each, in files the page has (`kinds`, `entries`, `positions`, `lib/steps/numbering` ...). And what a talk makes of its slides'
+ * steps, and what becomes something else in one (`pairs`, `morphs`), which the slides' part and the list of steps in the column both ask.
+ */
+export const OFF_THE_PAGE: readonly string[] = [
+  ...["morphs", "pairs", "stepThings", "stepsOnStacks", "talk", "talkMotion"].map((name) => `${W}presenting/${name}.ts`),
+  ...["atomsSharedOff", "laidOver3d"].map((name) => `${W}utils/${name}.ts`),
+  ...["addStep", "barrierStep", "checkStructures", "convergedSaid", "ensembleStep", "entriesMade", "enumerate", "joinStep", "kindSaid", "pairs", "setAside", "stepNeeds", "stereoKept", "stereoisomers", "structuresTable", "substituents", "takeFrames", "wireLanes"].map((name) => `${W}workflow/${name}.ts`),
+  ...["add", "base", "ensemble", "filter", "group", "join", "match", "tag"].map((name) => `lib/nodes/${name}.ts`),
+  ...["compareBonding", "restraints", "species"].map((name) => `lib/steps/${name}.ts`),
+  ...["calc/expansionDrawn", "calc/wfx", "energyDiagram"].map((name) => `lib/${name}.ts`),
+  // (Clean-up, the laying out of what is read from text, and the making of 3D: ./cleaning, conversations and steps)
+  ...["alikeAcross", "besides", "chelatePairs", "chelatesRoom", "cleanUp", "complexesApart", "complexesKept", "conformerRounds", "engineLayout", "facesMade", "formulaRead", "formulaReadOff", "fromSmiles", "givenKept", "growing", "guestsKept", "heldPieces", "hydrogensAsked", "insideRings", "ionsBeside", "keptClear", "keptMatched", "labelsAtMetals", "layOut", "make3d", "namedWhereCrossed", "pageConformers", "partsAlone", "partsApart", "projectionKept", "roundsJudge", "settle", "shapesLaid", "shownConformers", "smilesLaidOut", "tiedTo", "toShape"].map((name) => `${W}chem/${name}.ts`),
+  `${W}utils/smilesDrawn.ts`,
+  "lib/chem/metalHolds.ts",
+  ...["around", "arylAmine", "foldToward", "heldRest", "many", "smilesInput"].map((name) => `lib/layout/${name}.ts`),
+];
 
 /** Whether `module` is of the part `name` alone. */
 export const isOf = (name: PartName, module: string): boolean => {

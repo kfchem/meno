@@ -11,6 +11,7 @@ import { placedRecord, setMembers, structureMember, structuresOf } from "./entri
 import { resultOf } from "./flow";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
+import "../../../../testing/runsThere";
 
 /** Each with a configuration of another kind, and what it would be with that turned over or not given: SMILES read by the rules anyone reads them by. */
 const KNOWN: { name: string; smiles: string; not: string[] }[] = [

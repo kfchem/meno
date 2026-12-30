@@ -16,7 +16,7 @@ import { laidOut } from "./cleanUp";
 import { undrawnHydrogens } from "./drawing";
 import { alkenesKept, alkeneTyped } from "./eta";
 import { drawnSmiles } from "./drawnSmiles";
-import { blockOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 
 type Atom = Model["atoms"][number];
 type Bond = Model["bonds"][number];

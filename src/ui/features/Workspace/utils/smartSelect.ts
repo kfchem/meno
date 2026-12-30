@@ -1,6 +1,6 @@
 import type { EditorState } from "../store/types";
 import type { SelectableKind } from "../store/slices/selectionSlice";
-import { fragmentOf } from "../chem/cleanUp";
+import { fragmentOf } from "../chem/pieces";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { setMembers } from "../workflow/entries";

@@ -10,6 +10,7 @@ import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { renderScene } from "../render/renderScene";
 import { connectStoreToDocument, storeOf } from "../store";
 import { giveLater, type Doors } from "./registry";
+import "../../../../testing/runsThere";
 
 // (a job begun is told by its scene, and goes no further)
 const begun = vi.hoisted(() => [] as string[]);

@@ -17,12 +17,12 @@ import { cardParts, cardView, cardWidth, SCROLL_ICONS } from "../pageGl/conversa
 import { cardForKey, earlierOf, glideAt, gliding, newBelow, offsetByKey, offsetByThumb, pagedByPress, TRACK, type Glide } from "../pageGl/conversationScroll";
 import { PAGE_PX } from "../utils/pageScale";
 import type { PageIcon } from "../pageGl/icons";
-import { useEasedValues } from "../pageGl/faded";
+import { lookShaped, useEasedValues } from "../pageGl/faded";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
 import { runsAgainOf, waitingSaid } from "./waiting";
 import { addPageIcon } from "../pageGl/icons";
 import { askFieldShown, outsidePlugin, tabOf, useOutside, type Outside } from "./outside";
-import { FRAME_CURSOR, LEVEL, lookShaped, tabSaidAt, tabSaidOf, type FrameTab, type TabSaid } from "../pageGl/frameParts";
+import { FRAME_CURSOR, LEVEL, tabSaidAt, tabSaidOf, type FrameTab, type TabSaid } from "../pageGl/frameParts";
 import { FADE_MS, fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
 import type { PagePointer } from "../pageGl/PageHits";
 import type { Rect, Region, Side } from "../pageGl/hits";

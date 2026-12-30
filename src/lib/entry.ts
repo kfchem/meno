@@ -333,7 +333,7 @@ const BY_FIELDS = ["step", "run", "plugin", "version", "program", "method", "bas
 /**
  * A table of numbers as a file gives one, read back: its columns, each a
  * name and a unit; its rows, each a finite number for each column - as a
- * conformer carries its vibrations (workflow/entries `calcProperties`).
+ * conformer carries its vibrations (workflow/entriesMade `calcProperties`).
  * None where any of that does not read.
  */
 function numberTableIn(v: unknown): PropertyValue | undefined {

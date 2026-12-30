@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { layout2D } from "../../../../lib/layout/engine";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
-import { cleanUp, DRAWN_FLAT } from "../chem/cleanUp";
-import { sameStereo } from "../chem/engineLayout";
+import { cleanUp } from "../chem/cleanUp";
+import { DRAWN_FLAT } from "../chem/cleanUpSaid";
+import { sameStereo } from "../chem/sameStereo";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";

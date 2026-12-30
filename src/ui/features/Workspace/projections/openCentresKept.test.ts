@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
-import { cleanUp, DRAWN_FLAT } from "../chem/cleanUp";
+import { cleanUp } from "../chem/cleanUp";
+import { DRAWN_FLAT } from "../chem/cleanUpSaid";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { drawingOf, unsureOf } from "../chem/drawing";
 import { identityOfDrawn } from "../chem/identityOf";

@@ -4,7 +4,7 @@ import { useEditor, useEditorStore } from "../store";
 import type { WorkflowSet } from "../store/types";
 import { setName } from "./doers";
 import { SMILES_DRAWING_COLUMN, SMILES_RECORD_COLUMN } from "./structuresTable";
-import { setStructuresSeen } from "./run";
+import { setStructuresSeen } from "./structuresSeen";
 import TableInFull from "./TableInFull";
 import { constitutionKnown, useIdentitiesAnswered } from "../chem/identityOff";
 

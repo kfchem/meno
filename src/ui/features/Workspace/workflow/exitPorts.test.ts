@@ -2,15 +2,14 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { appendModel, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
-import type { Model } from "../store/types";
-import { boxOf } from "../chem/make3d";
+import type { Model, Molecule3D } from "../store/types";
+import { boxOf } from "../chem/blocks3d";
 import type { Frame } from "./entries";
 import { resultOf } from "./flow";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, KINDS } from "./kinds";
 import { BETWEEN, CARD_H, CARD_PORTS, CARD_TALL, CARD_W, nearWire, PORT_STEP, portDown, PX, setTakes, stepGives, stepTakes, wirePath } from "./look";
 import { addStep } from "./model";
 import { placeResults, type RunResults, type RunWith } from "./run";
-import type { Molecule3D } from "../store/types";
 import { clearOf, exitStart, frameAt, lineFrom, placeAgain, placeFor } from "./place";
 
 describe("a step's exits' ports (docs/WORKFLOWS.md, *Exit ports*)", () => {

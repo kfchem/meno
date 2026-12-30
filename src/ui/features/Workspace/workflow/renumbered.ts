@@ -8,7 +8,7 @@ import { geometryKey, type Property } from "../../../../lib/entry";
 import { orderedAs, orderedInTurns, type Known, type Ordered, type Placed } from "../../../../lib/chem/atomOrder";
 import type { ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import { renumberedEntry } from "../../../../lib/steps/reaction";
-import { keyNow, NUMBERING, oneNumbering, OWN_NUMBERING } from "../../../../lib/steps/restraints";
+import { keyNow, NUMBERING, oneNumbering, OWN_NUMBERING } from "../../../../lib/steps/numbering";
 import { convergedOf } from "./converged";
 import { CALC_CARRIED, calcRenumbered, compoundLetter, entryOfSet, keptRenumbered, numberingKey, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
 

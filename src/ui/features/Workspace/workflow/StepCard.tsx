@@ -10,7 +10,8 @@ import { finished } from "../../../../lib/jobs";
 import type { StepState } from "./flow";
 import { StepGlyph } from "./icons";
 import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
-import { CARD_W, COUNT_PX, countRoom, INPUT_NAME_OUT, PORT_STEP, portDown, portSize, PX } from "./look";
+import { CARD_W, countRoom, INPUT_NAME_OUT, PORT_STEP, portDown, PX, COUNT_PX } from "./look";
+import { portSize } from "./wireLanes";
 import { cardState, runningFor, type CardState, type PassUnderWay } from "./cardState";
 import { useSeconds } from "../../../controls/seconds";
 import { renderWords } from "../render/renderer";
@@ -170,7 +171,7 @@ export type StepCardProps = {
   inputs: readonly { id: string; name: string; look: PortLook; wires?: number }[];
   /** How its jobs are getting on, where it runs any. */
   run?: RunView;
-  /** Why it cannot run as it is, said where *Ready* would be (doers `notReadyFor`): a program installed separately it runs, found nowhere or too old ("ORCA not found") - its *Run* opens Settings, Plugins, to locate it - or what it still needs of its options ("Give a charge, a multiplicity, or both"). */
+  /** Why it cannot run as it is, said where *Ready* would be (stepNeeds `notReadyFor`): a program installed separately it runs, found nowhere or too old ("ORCA not found") - its *Run* opens Settings, Plugins, to locate it - or what it still needs of its options ("Give a charge, a multiplicity, or both"). */
   missing?: string;
   /** Whose results stand under it, where its last run brought nothing in (workflow/earlierRuns `resultsFrom`): said after *Stopped*, or *Failed*. */
   from?: string;
@@ -191,7 +192,7 @@ export type StepCardProps = {
   /** Its atoms option being chosen on the drawing, by id; and choosing begun or ended (OptionsForm `onChoose`). */
   choosing?: string | null;
   onChoose?: (id: string | null) => void;
-  /** It still needs a value of its options (doers `optionsNeed`): opened, its first number that holds none is focused, to be given at once. */
+  /** It still needs a value of its options (stepNeeds `optionsNeed`): opened, its first number that holds none is focused, to be given at once. */
   asks?: boolean;
   onKind: (kind: StepKind) => void;
   onShowRun: (index: number) => void;

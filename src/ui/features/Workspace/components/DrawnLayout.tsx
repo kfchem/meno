@@ -19,6 +19,7 @@ import { useDrawingStyle } from "../useDrawingStyle";
 import { needsFallback, useTypefaces } from "../../../fonts/typefaces";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
+import { usePageSeen } from "./pageSeen";
 import { atomLevels } from "../utils/pageOrder";
 import { NEW_ATOM, startAlone, type StrokeNode } from "../utils/stroke";
 import { ChainGrow } from "../utils/chainGrow";
@@ -357,6 +358,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const fromFaint = useRef<ReadonlyMap<number, number>>(NO_LEVELS);
   // (when this drawing was made: what was put down, or left, long enough before it is not seen coming or going again)
   const [made] = useState(() => performance.now());
+  // (and on a page not seen yet nothing comes, goes or moves: it is there, or gone - ./pageSeen)
+  const pageSeen = usePageSeen();
   // (what moves goes by one clock too, the drawing and what goes with it: drawnLayoutContext `DrawnClock`)
   const [moveClock] = useState(() => new DrawnClock());
   const appearSeen = useRef(new Map<number, number>());
@@ -404,7 +407,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       // (a selection turned by its handle, however far the turn takes the ends of a long structure in one frame: it eases its own steps - Selection2D's turn.
       //  And a copy dragged while what it is of goes back, each moving its own way - to the end of that way, the button let go: both eased by the drag itself - utils/dragSelection)
       const carried = (pressHeld() && shift != null) || selectionMoving.active || selectionMoving.apart;
-      const atOnce = carried || (!glide.current && (far <= ARRIVED || (pressHeld() && far <= FOLLOWED)));
+      const atOnce = !pageSeen() || carried || (!glide.current && (far <= ARRIVED || (pressHeld() && far <= FOLLOWED)));
       if (atOnce) {
         glide.current = null;
       } else {
@@ -459,6 +462,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const wall = performance.now();
     // (each put-down with letters asked for and not drawn yet: held till they are - only a text library not answering lets one go)
     const waiting = letters.get();
+    const since = pageSeen() ? made : Infinity;
     const heldAt = new Set<number>();
     for (const id of waiting) {
       const t = appeared[id];
@@ -476,7 +480,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const born =
       allIn.current === appeared
         ? NONE_COMING
-        : appearedOnClock(appeared, appearSeen.current, clock, made, heldAt, holding.current, (id) => (faint.has(id) ? FAINT_SIZE : wasLeaving.has(id) ? shownAt.get(id) : undefined));
+        : appearedOnClock(appeared, appearSeen.current, clock, since, heldAt, holding.current, (id) => (faint.has(id) ? FAINT_SIZE : wasLeaving.has(id) ? shownAt.get(id) : undefined));
     const coming = stillAppearing(born.appeared, clock);
     if (!coming && !holding.current.size) allIn.current = appeared;
     const heldNow = new Set<number>();
@@ -497,7 +501,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // (its time counted on where the pointer has hold of it: let go within it, it does not set out again)
     appearing.current = coming;
     // (and each structure just taken off it, as it was, at its share of its size - after the rest: nothing of it is in the model)
-    const going = leaving.length ? leftOnClock(leaving, leftSeen.current, clock, made, (id) => shownAt.get(id)) : { left: leaving, fresh: [] };
+    const going = leaving.length ? leftOnClock(leaving, leftSeen.current, clock, since, (id) => shownAt.get(id)) : { left: leaving, fresh: [] };
     const largeLeft = new Map<number, number>();
     if (stillLeaving(going.left, clock)) for (const l of fadedLeft(leaving)) for (const a of l.atoms) largeLeft.set(a.id, -l.at);
     const taken = takenAtoms.current;
