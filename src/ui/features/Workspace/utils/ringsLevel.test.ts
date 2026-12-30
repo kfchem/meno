@@ -73,7 +73,7 @@ describe("compounds typed at one height", () => {
     const { store, came } = page();
     const found = came({ x: 0, y: 1 }, (asked) => putDownFound(store, asked, drawnFromSmiles(METHYL_SALICYLATE), "add compound", () => false));
     expect(middleOf(ringAtoms(found)).y).toBeCloseTo(1, 9);
-    const group = came({ x: 30 * B, y: 1 }, (asked) => putDownGroup(store, asked, groupRead("Bn", "point")!));
+    const group = came({ x: 30 * B, y: 1 }, (asked) => putDownGroup(store, asked, groupRead("Bn", "point", false, () => false) as never));
     expect(ringsOf(group)).toHaveLength(1);
     expect(middleOf(ringAtoms(group)).y).toBeCloseTo(1, 9);
   });
@@ -85,7 +85,7 @@ describe("compounds typed at one height", () => {
     m.atoms.forEach((a, i) => {
       expect(a.x - drawn.atoms[i].x).toBeCloseTo(dx, 9);
       expect(a.y - drawn.atoms[i].y).toBeCloseTo(dy, 9);
-      expect([a.el, a.charge, a.hs]).toEqual([drawn.atoms[i].el, drawn.atoms[i].charge, drawn.atoms[i].hs]);
+      expect([a.el, a.charge, a.valence]).toEqual([drawn.atoms[i].el, drawn.atoms[i].charge, drawn.atoms[i].valence]);
     });
     expect(m.bonds.map((b) => [b.order, b.stereo])).toEqual(drawn.bonds.map((b) => [b.order, b.stereo]));
   });
