@@ -18,7 +18,7 @@ import { readRecord } from "./copyPaste";
 import { drawingOfFile } from "./drawingFiles";
 import { putAndShown } from "./arrivalView";
 import { putPdfs, putPictures } from "./putRows";
-import { drawnFoot, footOf, freeRoomFor, importedScheme, placeOpened, pointedPlace, roomByItself } from "./freePlace";
+import { footOf, freeRoomFor, importedScheme, placeOpened, pointedFoot, pointedPlace, roomByItself } from "./freePlace";
 import { style3dOf } from "../style3dOf";
 import { asFrames } from "./asConformers";
 import { bondedOtherwise, framesGroups, moleculeOf, type FramesAnswer, type ReadFile } from "./framesOfFiles";
@@ -114,7 +114,7 @@ export function putOpened(store: { getState: () => EditorState }, drawn: Drawn, 
   const st = store.getState();
   const whole = given && isBlankDocument(st.writing());
   const style = styleOf(st.docStyle);
-  const put = () => st.pasteModel(centredAt(drawn, roomByItself(st, drawnFoot(drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, true), at, style)), "add structure");
+  const put = () => st.pasteModel(centredAt(drawn, roomByItself(st, pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, true), at, style)), "add structure");
   if (given && !whole) return putAndShown(store, put);
   put();
   if (!whole) return;
@@ -231,7 +231,7 @@ export async function putSeveral(
     for (const r of records) {
       const st = get();
       const style = styleOf(st.docStyle);
-      const foot = drawnFoot(drawnInStyle(centredAt(r.drawn, at), st.docStyle), at, style, to.unpointed);
+      const foot = pointedFoot(st, drawnInStyle(centredAt(r.drawn, at), st.docStyle), at, style, to.unpointed);
       const place = to.unpointed ? roomByItself(st, foot, at, style) : freeRoomFor(st, foot, at, style, [at]);
       const put = () => st.pasteModel(centredAt(r.drawn, place), "add structure");
       // (one a reader gave of its file: shown where it was dropped too, as a structure's file is)

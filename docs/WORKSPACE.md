@@ -4708,7 +4708,10 @@ already (the maintainer, 2026-10-18).
 there where it touches nothing on the page; else to the nearest place a
 bond's length clear of all there is - structures, molecules in 3D, arrows,
 words, pictures, PDFs, sheets, sets, steps' cards and shapes, the inside of
-a box or a circle too - and outside every conversation's frame. So go a
+a box or a circle too - and outside every conversation's frame. What comes
+is one block with all it carries, so that no part of it lies over what is
+there: its molecules in 3D with their chips and notes, its shapes, pictures,
+PDFs, sheets, slides, cycles, sets and steps' cards (`pointedFoot`). So go a
 drawing's file opened; whatever is pasted with the pointer off the drawing,
 a structure, words, a table, a picture, a PDF or another file; and what is
 typed in Space's field and goes to the middle of the view

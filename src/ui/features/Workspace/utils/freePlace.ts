@@ -27,6 +27,10 @@ import { cornersOf } from "./corners";
 import { chipsRoom, seenFrame as seenBox, type ChipsAround } from "../workflow/selectionSet";
 import { drawnIn } from "./chipsPlace";
 import { PX } from "../workflow/look";
+import { partsBounds } from "../workflow/parts";
+import { boxOf as slideBox } from "../presenting/slides";
+import { pdfRoom } from "../../../../lib/pdf/layout";
+import { sheetRoom } from "./textSheets";
 import type { Molecule3D } from "../store/types";
 import { schemeRead } from "./fileDrawn";
 import type { ProcessedFileResult } from "./io";
@@ -211,7 +215,7 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
-/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs, words, shapes, writing by hand and orbitals free of it, where it has any: all of it one block, as `centredAt` puts it down. `whole`: its shapes with all they draw, the word at brackets too, as what comes by itself is measured (`roomByItself`). */
+/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs, words, shapes, writing by hand, orbitals free of it and all else it carries but molecules in 3D (`pointedFoot`), where it has any: all of it one block, as `centredAt` puts it down. `whole`: its shapes with all they draw, the word at brackets too, and its slides, as what comes by itself is measured (`roomByItself`). */
 export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = false): Box {
   const pad = NOMINAL_BOND_LENGTH / 2;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -234,6 +238,10 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = fal
     const b = strokesBounds(k.strokes, inkWidth(k, opts.pointPx ?? 0, bondLinePtOf(opts)) / 2);
     if (b) take(b);
   }
+  // (and what else a copy or a record carries: its cycles, PDFs, texts' sheets, sets and steps' cards)
+  for (const b of [...cycleRooms(model), ...(model.pdfs ?? []).map(pdfRoom), ...(model.sheets ?? []).map(sheetRoom), model.flow ? partsBounds(model.flow) : null]) if (b) take(b);
+  // (its slides where it comes by itself: one put down by hand may reach over a conversation's frame beside it, ./arrivalPlace `sheetPlace`)
+  if (whole) for (const s of model.slides ?? []) take(slideBox(s));
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
@@ -325,9 +333,13 @@ export function pointedPlace(st: EditorState, foot: Box, at: Pt, style: DrawingS
   return freeRoomFor(st, bare, at, style, [by]);
 }
 
-/** The room `drawn` takes about `at` (`drawnFoot`, `whole` too), its molecules in 3D with it, each as it will first be seen. */
+/** The room `drawn` takes about `at` (`drawnFoot`, `whole` too), its molecules in 3D with it, each as it will first be seen - `whole`, with its frames chip and its notes. */
 export function pointedFoot(st: EditorState, drawn: Drawn, at: Pt, style: DrawingStyle, whole = false): Box {
-  const solids = (drawn.molecules3d ?? []).map((m) => seenBox(m as Molecule3D, style3dOf(st), m.turn ?? firstTurn(m), m.frame));
+  const style3d = style3dOf(st);
+  const solids = (drawn.molecules3d ?? []).flatMap((m) => {
+    const seen = seenBox(m as Molecule3D, style3d, m.turn ?? firstTurn(m), m.frame);
+    return whole ? [seen, ...shownBeside(m as Molecule3D, seen, style3d)] : [seen];
+  });
   const flat = drawnFoot(drawn, at, style, whole);
   return solids.reduce((u, b) => ({ x0: Math.min(u.x0, b.x0 - at.x), y0: Math.min(u.y0, b.y0 - at.y), x1: Math.max(u.x1, b.x1 - at.x), y1: Math.max(u.y1, b.y1 - at.y) }), flat);
 }
