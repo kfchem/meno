@@ -4,7 +4,8 @@ import { appendModel, emptyWorkspaceDocument, type WorkspaceDocument } from "../
 import type { Arrow, Atom, Member, Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { checked, readOf } from "./checkStructures";
-import { countOf, countSaid, drawnEntries, setMembers } from "./entries";
+import { countOf, drawnEntries, setMembers } from "./entries";
+import { countSaid } from "./entriesMade";
 import { inputOf } from "./flow";
 import { addSet, addStep, connect, membersSettled } from "./model";
 import { partsOf } from "./parts";

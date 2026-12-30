@@ -76,13 +76,16 @@ down, typed and pressed among; a bond is made double by its key, the pointer on 
 electron-pushing arrow is drawn by two presses, and a pen writes; an arrow drawn out by its
 end and back is no step; and, the browser saying it is a Mac's, a press with Ctrl is the
 right one. What came of each is read from the file saved.
+Then (`comesWhole.ts`; alone: `-- whole`) the clock of a page is stopped as it is
+reached into: it comes all the same, as it waits for no easing.
 Then the files are served from another site, and a page's policy forbids
 workers: the SMILES is laid out all the same, to the byte.
 Last (`pageFiles.ts`), each worker of the app's page is started from its built file and
 asked one question (`workers.ts`), those too that nothing in an element comes to by
 itself: its answer is Node's, or a structure known beforehand. And a structure and a
 molecule looked at and a drawing edited fetch the files their sizes are reckoned from
-(`npm run web-sizes`), each once.
+(`npm run web-sizes`), each once. What a structure read out of a picture brings is held to its
+own list where one is read.
 
 `npm run browser-ground` lays an element on a transparent ground over white, a
 dark, a middling and a patterned ground (docs/ARCHITECTURE.md, *A structure shown in

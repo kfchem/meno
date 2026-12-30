@@ -8,7 +8,7 @@ import { useNotices } from "../../../notices";
 import { grow } from "../utils/grow";
 import { labelReading } from "../utils/labelTyping";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { readOption } from "../workflow/enumerate";
+import { readOption } from "../workflow/enumerateRead";
 import { resolve } from "./resolve";
 
 const rows = (typed: string, where: "group" | "molecule") => resolve(typed, where).readings.map((r) => `${r.as === "element" ? r.el : r.label} ${r.formula}`);

@@ -17,6 +17,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { thingsNamed } from "../presenting/slideSteps";
 import { smallPicture, thingName } from "../presenting/stepPicture";
 import type { Atom, Bond, Drawn, Molecule3D, Slide, SlideStep, Thing, ThingKind } from "./types";
+import "../../../../testing/slidesThere";
 
 const C = (id: number, x: number, y = 0): Atom => ({ id, el: "C", x, y, r: 0.3 });
 /** A chain of carbons from (x, y), numbered from `first`, its bonds after them. */

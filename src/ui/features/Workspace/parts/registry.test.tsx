@@ -144,7 +144,9 @@ it("the app's list gives every door as it is loaded, with nothing awaited; the o
   const { PART_FILES } = await import("./files");
   const names = Object.keys(PART_FILES) as Registry.PartName[];
   expect(names.map((name) => r.part(name))).toEqual(names.map(() => null));
-  const fetched = await Promise.all(names.map((name) => r.need(name)));
+  // (one after another: Node reads a package both as modules and through `require`, and two doors at once may meet it half read)
+  const fetched: object[] = [];
+  for (const name of names) fetched.push(await r.need(name));
   vi.resetModules();
   const app = await import("./registry");
   await import("./all");

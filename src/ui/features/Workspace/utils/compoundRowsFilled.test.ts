@@ -37,7 +37,7 @@ const { createWorkspaceDocument } = await import("../document");
 const { exportedDrawn, structureFileText } = await import("../fileActions");
 const { connectStoreToDocument, storeOf } = await import("../store");
 const { chosenDrawn } = await import("./compoundsExported");
-const { partOf } = await import("../chem/cleanUp");
+const { partOf } = await import("../chem/structuresIn");
 const { readStructures } = await import("../../../../lib/io/structures");
 
 /** Each page's figures read: their structures kept, their numbers in the index. */

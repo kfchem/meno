@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Model, WorkflowSet } from "../store/types";
-import { BEFORE_THE_EDIT, countOf, countSaid, drawnEntries, heldOwn, drawnHash, holdsOf, numberedRecord, readDrawnRecord, recordNumber, setMembers } from "./entries";
+import { BEFORE_THE_EDIT, countOf, drawnEntries, heldOwn, drawnHash, holdsOf, readDrawnRecord, recordNumber, setMembers } from "./entries";
+import { countSaid, numberedRecord } from "./entriesMade";
 import { canWire, givesOf, inputKey, inputOf, resultOf, stateOf } from "./flow";
 import { runMenoDrawn } from "./meno";
 import { addSet, addStep, connect, membersSettled, removeStep, removeWire } from "./model";
-import { inputEntries, keepRun, placeResults, resultsNow, runStep, showRun, type RunResults, type RunWith } from "./run";
+import { keepRun, placeResults, runStep, showRun, type RunResults, type RunWith } from "./run";
+import { inputEntries, resultsNow } from "./setsLaid";
 import { DRAWN_ON_PAGE, PX } from "./look";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readWorkflow } from "./saved";
 import { noting } from "../utils/readNotes";
 import { appendParts, carriedRenumbered, partsOf } from "./parts";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 

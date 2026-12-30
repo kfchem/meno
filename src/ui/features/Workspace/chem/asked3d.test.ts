@@ -51,7 +51,8 @@ const { setConnectionMaker } = await import("../conversation/connections");
 const { setPrograms } = await import("../conversation/programs");
 const { scriptedModel } = await import("../conversation/scripted");
 const { asked3d, stereoAsked } = await import("./asked3d");
-const { asksFirst, blocksOf, conformersOnPage, openIn } = await import("./make3d");
+const { asksFirst, blocksOf, openIn } = await import("./blocks3d");
+const { conformersOnPage } = await import("./make3d");
 const { isomersToMake } = await import("./openStereo");
 type Model = import("../store/types").Model;
 

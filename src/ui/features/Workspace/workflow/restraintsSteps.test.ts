@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { numberingKey, type SetEntry } from "./entries";
 import { kindInfo, ONE_EXIT } from "./kinds";
-import { NUMBERING, restraintRowsIn } from "../../../../lib/steps/restraints";
+import { kindSaid } from "./kindSaid";
+import { restraintRowsIn } from "../../../../lib/steps/restraints";
+import { NUMBERING } from "../../../../lib/steps/numbering";
 import { runMeno, runMenoPair } from "./meno";
 import { torsionsSet, TORSIONS_UNLIKE, TORSIONS_UNLIKE_COUNT } from "./structureSteps";
 import { menoFileBytes, readMenoFile } from "../../../../lib/doc/menoFile";
@@ -82,7 +84,7 @@ describe("Restraints, as a step", () => {
   });
 
   it("has no factor of its own, and a strength measured to hold: it says what it needs, and runs on nothing until it has them", () => {
-    const needs = kindInfo("restraints").needs!;
+    const needs = kindSaid("restraints").needs!;
     expect(needs({})).toBe("Name the property each row is for (an ID a Tag wrote)");
     expect(needs({ on: "start" })).toBe("Set the factor");
     // (the strength 500 kcal/mol/Å² unless set - DISTANCE_STRENGTH's basis - and asked for where it is cleared)
@@ -94,9 +96,9 @@ describe("Restraints, as a step", () => {
     expect(needs({ on: "start", coordination: false, fixed: "1-2" })).toBeUndefined();
     expect(needs({ on: "start", coordination: false, distances: "1-2-3", strength: "5" })).toBe('"1-2-3" is not a pair of atoms');
     expect(runMeno("restraints", [borane], "molecules", { on: "start" })).toEqual({ ok: false, said: "Set the factor" });
-    expect(kindInfo("restraints").how?.({ on: "start", factor: "0.9", strength: "1000", fixed: "1" })).toBe("Coordination bonds at 0.9 × van der Waals (Alvarez 2013); 1 atom fixed; 1000 kcal/mol/Å²; for each start");
+    expect(kindSaid("restraints").how?.({ on: "start", factor: "0.9", strength: "1000", fixed: "1" })).toBe("Coordination bonds at 0.9 × van der Waals (Alvarez 2013); 1 atom fixed; 1000 kcal/mol/Å²; for each start");
     // (the default strength unsaid)
-    expect(kindInfo("restraints").how?.({ on: "start", factor: "0.9", strength: "500" })).toBe("Coordination bonds at 0.9 × van der Waals (Alvarez 2013); for each start");
+    expect(kindSaid("restraints").how?.({ on: "start", factor: "0.9", strength: "500" })).toBe("Coordination bonds at 0.9 × van der Waals (Alvarez 2013); for each start");
   });
 
   it("sets aside, saying why, an entry that has not the atom typed, no ID, or an ID another has too", () => {
@@ -183,12 +185,12 @@ describe("Torsion restraints, as a step", () => {
   });
 
   it("refuses an angle that is not written as a number in degrees: 0x10 is none", () => {
-    expect(kindInfo("torsion-restraints").needs!({ on: "start", atoms: "1-2-3-4", target: "0x10" })).toBe("The angle must be a number, in degrees");
-    expect(kindInfo("torsion-restraints").needs!({ on: "start", atoms: "1-2-3-4", target: "-1.5e2" })).toBeUndefined();
+    expect(kindSaid("torsion-restraints").needs!({ on: "start", atoms: "1-2-3-4", target: "0x10" })).toBe("The angle must be a number, in degrees");
+    expect(kindSaid("torsion-restraints").needs!({ on: "start", atoms: "1-2-3-4", target: "-1.5e2" })).toBeUndefined();
   });
 
   it("says what it needs - no angle of its own - and its line, the strength unless held exactly: 50 kcal/mol/rad² unless set, measured", () => {
-    const needs = kindInfo("torsion-restraints").needs!;
+    const needs = kindSaid("torsion-restraints").needs!;
     expect(needs({})).toBe("Name the property each row is for (an ID a Tag wrote)");
     expect(needs({ on: "start" })).toBe("Type the torsions, four atoms to a line");
     expect(needs({ on: "start", atoms: "1-2-3" })).toBe('"1-2-3" is not four different atoms from 1');
@@ -198,7 +200,7 @@ describe("Torsion restraints, as a step", () => {
     expect(needs({ on: "start", atoms: "1-2-3-4", target: "180", strength: "" })).toBe("Set the strength");
     expect(needs({ on: "start", atoms: "1-2-3-4", target: "180" })).toBeUndefined();
     expect(needs({ on: "start", torsions: "reference", reference: "property" })).toBe("Name the property to pair them on");
-    const how = kindInfo("torsion-restraints").how!;
+    const how = kindSaid("torsion-restraints").how!;
     expect(how({ on: "start", atoms: "1-2-3-4", target: "-180" })).toBe("1 torsion at 180\u00b0, 50 kcal/mol/rad\u00b2; for each start");
     expect(how({ on: "start", torsions: "reference", hold: "exact" })).toBe("unlike the reference: trans there and cis here, at 180\u00b0, exactly; for each start");
     expect(how({ on: "start", torsions: "reference", at: "own", reference: "property", property: "product" })).toBe("unlike the reference: at its own angle, matched on product, 50 kcal/mol/rad\u00b2; for each start");
@@ -217,7 +219,7 @@ describe("Compare torsions, as a step", () => {
     expect(o.kept.map((e) => e.properties?.[TORSIONS_UNLIKE_COUNT]?.value)).toEqual([2, 0]);
     expect(o.kept.map((e) => e.properties?.[TORSIONS_UNLIKE]?.value)).toEqual(["Cl3-C1=C2-Cl4: 0.0\u00b0 (reference 180.0\u00b0); H5-C1=C2-H6: 0.0\u00b0 (reference 180.0\u00b0)", "none"]);
     expect(o.said).toBe("2 entries compared \u00b7 1 with torsions unlike the reference's");
-    expect(kindInfo("compare-torsions").how?.({})).toBe("trans in the reference, cis here \u00b7 trans: more than 90\u00b0 either way (Klyne\u2013Prelog)");
+    expect(kindSaid("compare-torsions").how?.({})).toBe("trans in the reference, cis here \u00b7 trans: more than 90\u00b0 either way (Klyne\u2013Prelog)");
     expect(kindInfo("compare-torsions").others?.map((x) => x.id)).toEqual(["failed"]);
   });
 

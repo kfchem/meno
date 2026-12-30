@@ -10,6 +10,7 @@ import type { Black } from "./stage";
 import { stageOf } from "./stage";
 import Presenter from "./Presenter";
 import TalkPage from "./TalkPage";
+import "../../../../testing/slidesThere";
 
 type Frame = (state: unknown, dt: number) => void;
 const at = vi.hoisted(() => ({ store: null as unknown, state: null as unknown, effects: [] as (() => void)[], frames: [] as { f: Frame; order: number }[], drawn: null as Black | null }));

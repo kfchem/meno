@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import type { Box, Turned } from "./make3d";
+import type { Turned } from "./make3d";
+import type { Box } from "./blocks3d";
 import { GAP, linesOf, packed, placeBeside, sideTaken, triedSides, type FromDrawing, type Tried } from "./besideDrawings";
 
 /** A molecule in 3D as wide and as high as given, its middle at its origin. */

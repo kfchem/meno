@@ -11,7 +11,8 @@ import { heldSets, isHeld, setsOnPage } from "./onPage";
 import { addSet, addStep, connect, moveSet, removeStep, removeWire } from "./model";
 import { flowIn } from "./parts";
 import { clearOf, wireStart } from "./place";
-import { placeResults, resultsNow, type RunResults, type RunWith } from "./run";
+import { placeResults, type RunResults, type RunWith } from "./run";
+import { resultsNow } from "./setsLaid";
 import { exitPlace } from "./kinds";
 import { BETWEEN, setGives, stepGives } from "./look";
 

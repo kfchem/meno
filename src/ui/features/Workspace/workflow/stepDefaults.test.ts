@@ -5,7 +5,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { notReadyFor, stepOptions, stepRole, stepValues } from "./doers";
+import { stepOptions, stepRole, stepValues } from "./doers";
+import { notReadyFor } from "./stepNeeds";
 
 describe("Meno's own step with no options of its own", () => {
   afterEach(() => useAppSettings.setState((s) => ({ ...s, options: {} })));

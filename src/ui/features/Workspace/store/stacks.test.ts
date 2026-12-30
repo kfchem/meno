@@ -7,6 +7,7 @@ import { copiedMolecules } from "../clipboardActions";
 import { hiddenInStacks } from "../utils/stacks";
 import { partTaken } from "../utils/partTaken";
 import { setMembers } from "../workflow/entries";
+import "../../../../testing/runsThere";
 
 const water = (x = 0) => ({
   atoms: [

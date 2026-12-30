@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import type { PluginWorker } from "../../../../lib/plugins/process";
 import { KeptAnswers, lookUpName, lookUpNames, MENO_WORK_OUT, notAddedSaid, offlineSaid, readyToLookUp, type LookupSteps } from "./nameLookupRun";
+import "../../../../testing/cleaningThere";
 
 // (a hand-written record in the answer's shape: no answer fetched from any service)
 const HOST = "names.example.org";

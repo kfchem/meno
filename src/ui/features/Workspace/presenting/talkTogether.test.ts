@@ -15,6 +15,7 @@ import { pairLines } from "./stepMarks";
 import { boxOf } from "./slides";
 import { talkFadesOf } from "./talkFades";
 import type { Turning } from "./talkMotion";
+import "../../../../testing/slidesThere";
 
 vi.mock("../components/pictureTextures", () => ({ playFilm: () => {}, restartFilm: () => {}, filmPlaying: () => null }));
 

@@ -2649,9 +2649,10 @@ export type EditorState = {
    * Every frame its members' room, and what no set holds eased out of the
    * frames it lies over (workflow/fitFrames `framesSettled`), as the pointer
    * is let go: `down`, the document as it was when it was pressed. One edit that
-   * joins the gesture's step to undo, never a step of its own after one.
+   * joins the gesture's step to undo, never a step of its own after one;
+   * with `inLast` it joins the last step, whatever made that.
    */
-  settleFrames: (down: WorkspaceDocument) => void;
+  settleFrames: (down: WorkspaceDocument, inLast?: boolean) => void;
   /** Settles frames (`settleFrames`) as each pointer is let go; the call that stops it. */
   watchFrames: () => () => void;
   /**
@@ -2682,7 +2683,7 @@ export type EditorState = {
    * it is wired from, where the set is a step's exit's.
    */
   addStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd, outside?: boolean) => number;
-  /** A step put down from Quick Add (`addStep`) - its card in the conversation's frame it was opened in, where that has room, its exits' sets outside every one: and, where it cannot run until a value of its options is given (doers `optionsNeed`), its card opened at once to ask for it. */
+  /** A step put down from Quick Add (`addStep`) - its card in the conversation's frame it was opened in, where that has room, its exits' sets outside every one: and, where it cannot run until a value of its options is given (stepNeeds `optionsNeed`), its card opened at once to ask for it. */
   putDownStep: (kind: StepKind, by: string, x: number, y: number, from?: WireEnd) => number;
   moveStep: (id: number, x: number, y: number, gesture?: string) => void;
   /** A step's options changed - its own, the defaults left as they are - or its kind, to another who does it fills. */

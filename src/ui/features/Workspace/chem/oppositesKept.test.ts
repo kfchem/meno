@@ -1,7 +1,8 @@
 import { liesOnItself } from "./namedWhereCrossed";
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
-import { CleanUpRefused, cleanUp, laidOut } from "./cleanUp";
+import { cleanUp, laidOut } from "./cleanUp";
+import { CleanUpRefused } from "./cleanUpSaid";
 import { MENO } from "../../../../lib/chem/style";
 import { forgetLaidOut, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { labelsDrawn, oppositesKept, segmentInBox, segmentsCross } from "./engineLayout";

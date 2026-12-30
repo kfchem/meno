@@ -3,8 +3,10 @@ import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { Molecule3D, StepRunKept } from "../store/types";
 import { droppedBy, gaveOf, namesOf, runAllNote, runNote, when } from "./earlierRuns";
 import { addStep, connect, setRan, withStepRuns } from "./model";
-import { dropsOnRun, keepRun, keptRun, runStep, showRun } from "./run";
+import { keepRun, keptRun, runStep, showRun } from "./run";
+import { dropsOnRun } from "./setsLaid";
 import { readWorkflow } from "./saved";
+import "../../../../testing/runsThere";
 
 /** A day's times, as this computer gives them: 14:02 on 22 October, and the day before. */
 const at = (h: number, m: number, day = 22) => new Date(2026, 9, day, h, m).getTime();

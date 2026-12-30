@@ -18,7 +18,10 @@ import { vdwRadius } from "../../../../lib/chem/elements";
 import { growingJudge } from "./growing";
 import { blocksRead } from "./menoIsomers";
 import { biarylWedged } from "./testdata/axesDrawn";
-import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blockOf, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, formulaSaid, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, onlyAdded, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
+import { axesBeside, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, moleculeOf, placeRow, rowFrom, turnedOver, withinWindow, type Turned } from "./make3d";
+import { linkOf, signatureOf } from "../utils/drawnLink";
+import { formulaSaid, onlyAdded } from "./formulaSaid";
+import { askWords, asksFirst, bareAtomsOf, bareWords, blockOf, blocksOf, blocksStill, standsForMolecule, likeOf, takenOnPage, type Box } from "./blocks3d";
 
 /** Ethanol drawn: C1-C2-O3, a bond's length apart. */
 const ethanol: Model = {

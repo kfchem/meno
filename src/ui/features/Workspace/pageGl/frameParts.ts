@@ -1,7 +1,6 @@
 import type { Frame } from "../workflow/entries";
 import { NAME_DOWN, TAB_INSET } from "../workflow/look";
 import { COLORS, colourMix } from "../../../theme/colors";
-import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import type { CursorName } from "../../../theme/cursors";
 import type { PageIcon } from "./icons";
 import { fitted, textWidth, type PageText } from "./texts";
@@ -65,11 +64,6 @@ export const LOOP_LINE = { rest: 1, hover: 1.25, chosen: 1.5, dashed: { onPx: 10
 
 /** A tone's level: 0 at rest, 1 pointed at, 2 chosen - what `FrameTab.level` eases between, so a line's colour and weight are mixed, not switched. */
 export const LEVEL = { rest: 0, hover: 1, chosen: 2 } as const;
-
-/** A look's value (0..1, moving linearly toward `to`) as it is drawn: coming with `EASE`, going with `EASE_LEAVE` as a highlight does (docs/LOOK.md), so it arrives softly either way. */
-export function lookShaped(x: number, to: 0 | 1): number {
-  return to === 1 ? eased(EASE, x) : 1 - eased(EASE_LEAVE, 1 - x);
-}
 
 /** A frame's line as its tone has it, or as far as its level has come: a set's hairline, darker pointed at, Meno's colour chosen (each eased between); a Repeat's dashes; an outward one's dashes. */
 export function frameLine(it: Pick<FrameTab, "tone" | "outward" | "level" | "loop" | "look">): { widthPx: number; color: string; dashed?: { onPx: number; offPx: number } } {

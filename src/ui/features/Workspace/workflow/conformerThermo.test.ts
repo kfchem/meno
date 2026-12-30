@@ -10,12 +10,14 @@ import type { Drawn, Molecule3D } from "../store/types";
 import { readCarried3D } from "../utils/copyPaste";
 import { noting } from "../utils/readNotes";
 import { carriedOf } from "../utils/workspace";
-import { entryOfSet, imaginaryOf, setEntries, withoutCarried, type SetEntry } from "./entries";
+import { entryOfSet, imaginaryOf, setEntries, type SetEntry } from "./entries";
+import { withoutCarried } from "./entriesMade";
 import { resultOf } from "./flow";
 import { runMeno } from "./meno";
 import { addSet, addStep, connect } from "./model";
 import { isFailure, workedOf } from "./programs";
 import { resultsOf, runStep, type RunWith, type Worked } from "./run";
+import "../../../../testing/runsThere";
 
 const KCAL = factor("Eh", "kcal/mol");
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };

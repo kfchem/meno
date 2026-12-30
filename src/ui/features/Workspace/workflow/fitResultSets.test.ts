@@ -9,7 +9,8 @@ import { setMembers, type Frame } from "./entries";
 import { BETWEEN, CHIP, CHIP_CHAR, SET_PAD, SET_TOP } from "./look";
 import { addSet, addStep } from "./model";
 import { resultOf } from "./flow";
-import { chipWide, fitResultSets, placeResults, type RunWith } from "./run";
+import { chipWide, placeResults, type RunWith } from "./run";
+import { fitResultSets } from "./setsLaid";
 import { PATH_FRAME, REFINED_SAID } from "./entries";
 import { style3dIn } from "../../../../lib/chem/workspaceStyle3d";
 

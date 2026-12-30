@@ -1,6 +1,6 @@
 /**
  * What the pictures of a talk's slides are made with in the app, for whoever gives it (./talkPictures): as a print frame's page is
- * (./usePrintFrame `pageDeps`), but at the size they are seen at - each image no wider than a screen's part, and made so once.
+ * (./printFrame `pageDeps`), but at the size they are seen at - each image no wider than a screen's part, and made so once.
  */
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { toBase64 } from "../../../../lib/clipboard";
@@ -11,7 +11,7 @@ import type { EditorState, PictureItem, Slide } from "../store/types";
 import type { PageDeps } from "./printPage";
 import { picturesHeldOpen } from "../utils/pictureRenderer";
 import { slideDrawing } from "./slidesPdf";
-import { pageDeps } from "./usePrintFrame";
+import { pageDeps } from "./printFrame";
 
 /** How many pixels across the largest of these pictures is, and its images. */
 export const SEEN_PX = 1400;

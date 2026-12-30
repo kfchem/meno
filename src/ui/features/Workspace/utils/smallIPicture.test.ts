@@ -12,7 +12,7 @@ import { LETTERS } from "../../../../lib/figure/letters";
 import { BOLD_BAR } from "../../../../lib/figure/structure";
 import { painted } from "../../../../testing/paintedFigure";
 import { measured } from "../../../../testing/timeouts";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { figureFrom, pictureResult } from "./figures";
 import { pictureRead } from "./tracedPicture";
 

@@ -6,7 +6,8 @@ import { measured } from "../../../../testing/timeouts";
 import { createWorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 import { drawnWritten } from "./drawnSmiles";
-import { smilesDrawing, withoutStereoOpen } from "./fromSmiles";
+import { smilesDrawing } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 
 /**
  * A structure drawn is written as SMILES with every configuration its drawing states, whichever order it was drawn in: its atoms and

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { MENO } from "../../../../lib/chem/style";
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
-import { asCameSaid, drawingOf } from "./fromSmiles";
+import { drawingOf } from "./fromSmiles";
+import { asCameSaid } from "./openSaid";
 import { centreFrom, configurationOf, molblockOf, plainPicture } from "./testdata/givenPictures";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 

@@ -1,4 +1,4 @@
-/** What *Print…* on a print frame's menu says it was made without: the pictures whose image cannot be had, with the PDFs that may not be printed (./usePrintFrame). */
+/** What *Print…* on a print frame's menu says it was made without: the pictures whose image cannot be had, with the PDFs that may not be printed (./printFrame). */
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { connectStoreToDocument, storeOf } from "../store";
@@ -7,7 +7,9 @@ import { holdPicture } from "../../../../lib/picture/held";
 import { useNotices } from "../../../notices";
 import { ONE } from "./testdata/oneOfEach";
 import { sayNotIn } from "./notInSaid";
-import { leftOutOfPrint, usePrintFrame } from "./usePrintFrame";
+import { leftOutOfPrint } from "./printFrame";
+import { usePrintFrame } from "./usePrints";
+import "../parts/all";
 import type { PictureItem } from "../store/types";
 
 const printed = vi.hoisted(() => ({ svgs: [] as string[] }));

@@ -10,7 +10,7 @@ import type { WorkflowStep } from "../store/types";
 import { byOf } from "./doers";
 import { allWiresInto, chainTo, findSet, landing, repeatHolding, stateOf, stepOf, stepsAfter, type Flow, type StepState } from "./flow";
 import { withStepRuns } from "./model";
-import { answeredSince } from "./run";
+import { answeredSince } from "./setsLaid";
 
 /** The steps before a step: each that gives what comes into one of its inputs, once - a step of two inputs may have two; a Repeat's, those before its In (what lands on Again and Done is read by it as a pass ends: workflow/flow `landing`). */
 const before = (d: WorkspaceDocument, id: number) => {

@@ -11,6 +11,7 @@ import type { Drawn, EditorState, SlideStep, Thing } from "../store/types";
 import { talkWithPage, type PageOf } from "./talkPictures.fixture";
 import type { PageDeps } from "./printPage";
 import { drawnAlike, nextOf, pageWithout, sceneAt, scenePicture, stepsDone } from "./talkPictures";
+import "../../../../testing/slidesThere";
 
 beforeAll(() => {
   const font = (name: string) => readGlyphs(parse(new Uint8Array(readFileSync(new URL(`../../../../assets/fonts/${name}`, import.meta.url))).buffer, { lowMemory: true }) as unknown as ReadFont);

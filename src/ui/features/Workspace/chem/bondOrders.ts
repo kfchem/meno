@@ -36,7 +36,7 @@ import { componentsNamed } from "../../../../lib/net/components";
 import { isWater } from "../../../../lib/chem/biopolymer";
 import { standardName } from "../../../../lib/chem/chainResidues";
 import { atomCalled, bondedOut, calledIn } from "./bondedOut";
-import { chargeWords } from "./make3d";
+import { chargeWords } from "./formulaSaid";
 import { offerOrders, type Offer } from "./ordersOffered";
 import { frameBondsOf } from "../utils/molecule3d";
 import { guessedSaid, ordersSaid } from "./ordersSaid";

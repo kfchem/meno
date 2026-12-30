@@ -62,9 +62,6 @@ export function hasCome(p: Presenting, slides: readonly Slide[]): Presenting {
 /** Whether any slide of the talk has a step. */
 export const talkSteps = (slides: readonly Slide[]): boolean => talkOf(slides).some((s) => !!s.steps?.length);
 
-/** Whether anything of the talk is more than its slides, each whole, and the view's moves between them: a step, or a slide that comes by a fade. */
-export const talkMoves = (slides: readonly Slide[]): boolean => talkOf(slides).some((s, i) => !!s.steps?.length || (i > 0 && !!s.change));
-
 /**
  * How the talk goes from one of its slides to another, by their places in it: to the next, as that one comes (`change`); to the one
  * before (`back`), as the one left had come. None, where it says nothing or the two are not side by side - gone to by a number -: the

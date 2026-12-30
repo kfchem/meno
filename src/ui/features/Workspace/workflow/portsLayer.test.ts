@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { PORTS_Z, underCard } from "./look";
+import { PORTS_Z } from "./look";
+import { underCard } from "./wireLanes";
 
 /** Every `zIndexRange={[a, b]}` laid over the page under `dir`, but the ports' own: its file and its greatest. */
 function ranges(dir: string): { file: string; most: number }[] {
@@ -30,11 +31,12 @@ describe("the workflow's ports", () => {
     expect(card).not.toContain("data-take");
     const layer = readFileSync(join(__dirname, "../components/Workflow2D.tsx"), "utf8");
     expect(layer).toMatch(/<PageLayer shapes=\{portRings\}[^>]*order=\{PORTS_ORDER\}/);
-    expect(layer).toMatch(/const PORTS_ORDER = PAGE_GL_ORDER \+ 4;/);
+    expect(readFileSync(join(__dirname, "../components/SelectionPort2D.tsx"), "utf8")).toMatch(/const PORTS_ORDER = PAGE_GL_ORDER \+ 4;/);
     // (a wire let go on one finds it by its shape, as the page's WebGL takes the pointer: no element under the pointer asked)
-    expect(layer).toMatch(/hitAt\(\{ x: ev\.clientX, y: ev\.clientY \}, \(key\) => key\.startsWith\("port:"\)\)/);
+    const press = readFileSync(join(__dirname, "../components/wireDrawn.ts"), "utf8");
+    expect(press).toMatch(/hitAt\(\{ x: ev\.clientX, y: ev\.clientY \}, \(key\) => key\.startsWith\("port:"\)\)/);
     // (and, where none is under it, on an opened card's own ports in its HTML - pageGl/ports `dropOn`)
-    expect(layer).toMatch(/dropOn\(port\?\.key \?\? null, \{ take: el\?\.closest\("\[data-take\]"\)\?\.getAttribute\("data-take"\), give: el\?\.closest\("\[data-give-set\]"\)\?\.getAttribute\("data-give-set"\) \}/);
+    expect(press).toMatch(/dropOn\(port\?\.key \?\? null, \{ take: el\?\.closest\("\[data-take\]"\)\?\.getAttribute\("data-take"\), give: el\?\.closest\("\[data-give-set\]"\)\?\.getAttribute\("data-give-set"\) \}/);
   });
 
   it("are not drawn under a step's card opened over the rest - inside it, or half over its border - and are elsewhere", () => {

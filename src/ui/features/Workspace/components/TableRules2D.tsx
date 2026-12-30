@@ -12,6 +12,7 @@ import { devicePx } from "../pageGl/units";
 import { pairMiddles, ThinStrokes } from "./drawnInk";
 import { rulesEasing } from "./rulesEasing";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { usePageSeen } from "./pageSeen";
 import { pressHeld } from "./pressHeld";
 import { NO_RAYCAST, usePartFrames } from "./partFrames";
 
@@ -73,7 +74,8 @@ export function RulesInk({ rules }: { rules: readonly RuleSeen[] }) {
 export function TableRules2D({ rules, fadeIn = false, at }: { rules: readonly Rule[]; fadeIn?: boolean; at?: { x: number; y: number } }) {
   const invalidate = useThree((st) => st.invalidate);
   const easing = useRef<ReturnType<typeof rulesEasing> | null>(null);
-  easing.current ??= rulesEasing(rules, fadeIn);
+  const pageSeen = usePageSeen();
+  easing.current ??= rulesEasing(rules, fadeIn && pageSeen());
   const e = easing.current;
   const [seen, setSeen] = useState(e.seen);
   const [x, y] = [at?.x ?? 0, at?.y ?? 0];

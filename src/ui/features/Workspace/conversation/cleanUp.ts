@@ -19,8 +19,12 @@
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { mappedSteps, stepsHolding } from "../chem/alikeAcross";
-import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpPage } from "../chem/cleanUp";
+import { stepsHolding } from "../chem/alikeAcross";
+import { mappedSteps } from "../chem/mappedSteps";
+import { cleanUp, type CleanUpPage } from "../chem/cleanUp";
+import { fragmentsHolding } from "../chem/pieces";
+import { CleanUpRefused, failureSaid, NotAllAsAsked } from "../chem/cleanUpSaid";
+import { partSelected } from "../chem/partSelected";
 import { cleanUpRowsAt } from "../chem/cleanUpRows";
 import { listSaid } from "../chem/nameLookup";
 import type { LaidAnew, WorkspaceDocument } from "../document";

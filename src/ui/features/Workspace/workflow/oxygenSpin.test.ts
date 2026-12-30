@@ -1,6 +1,7 @@
-/** O2 in a step whose program is told a multiplicity (workflow/entries `spinUnsaidWhy`). Known answers: its ground state is a triplet, singlet oxygen lies above it, and water, peroxide and superoxide with its charge given are none of this. */
+/** O2 in a step whose program is told a multiplicity (workflow/entriesMade `spinUnsaidWhy`). Known answers: its ground state is a triplet, singlet oxygen lies above it, and water, peroxide and superoxide with its charge given are none of this. */
 import { describe, expect, it } from "vitest";
-import { type SetEntry, spinUnsaidWhy } from "./entries";
+import type { SetEntry } from "./entries";
+import { spinUnsaidWhy } from "./entriesMade";
 
 const entry = (els: string[], bonds: [number, number, number][], more: Partial<SetEntry> = {}) => ({ atoms: els.map((el) => ({ el })), bonds: bonds.map(([a1, a2, order]) => ({ a1, a2, order })), ...more }) as SetEntry;
 const oxygen = entry(["O", "O"], [[0, 1, 2]]);

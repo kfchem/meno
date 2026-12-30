@@ -14,7 +14,7 @@
 import type { Style3D } from "../../../../lib/chem/style3d";
 import { magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
 import { drawnBox } from "../../../../utils/importers";
-import { structuresMade } from "../chem/make3d";
+import { structuresMade } from "../chem/blocks3d";
 import type { Model, Molecule3D, PictureItem, Turn3D } from "../store/types";
 import type { Frame } from "../workflow/entries";
 import { selectionFrame } from "../workflow/selectionSet";

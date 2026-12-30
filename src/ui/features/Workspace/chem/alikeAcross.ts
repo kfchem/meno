@@ -15,11 +15,9 @@
  * Which atoms are which: the atom map kept on the step's arrow (*Atom map*, chem/atomMap `mapStanding`), where it stands for the drawing
  * as it is - a partial map by the atoms it pairs. Where none is kept, there is no step to draw alike.
  */
-import type { Cycle } from "../../../../lib/chem/cycle";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { factsOf } from "../../../../lib/chem/perception/facts";
-import { arrowEnds, inReadingOrder } from "../../../../lib/chem/reactionScheme";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { AT_STANDARD_LENGTH } from "../../../../lib/layout/around";
 import { hydrogensWhereUnread } from "../../../../lib/layout/wedgesForFlat";
@@ -32,16 +30,16 @@ import * as ownMath from "../../../../lib/ownMath";
 import type { KeptCentre } from "../configuration/kept";
 import { emptyWorkspaceDocument } from "../emptyDocument";
 import { relayout, type Relayout } from "./relayout";
-import type { Arrow, Model, Plus } from "../store/types";
-import { mapShows, mapStanding, reactionOf } from "./atomMap";
+import type { Model } from "../store/types";
 import { reachesMore, type Beside } from "./besides";
 import { readAs, wedgesExchanged } from "./drawing";
-import { layoutJob, nextFree, relayoutFrom, stereoAgainst, stereoOf, type LayoutJob } from "./engineLayout";
+import { layoutJob, relayoutFrom, stereoAgainst, type LayoutJob } from "./engineLayout";
+import { stereoOf } from "./stereoOf";
+import { nextFree } from "./pieces";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { layOutAround } from "./layOut";
 import { atomsInDepth, heldInDepth, middleOf, nearestWay, placesAfter, relayoutTurned, whereItLay } from "./wayRound";
-
-type Pt = { x: number; y: number };
+import { type MappedStep, type Pt } from "./mappedSteps";
 
 /** Said where a structure after the arrow and the one before it share too few mapped atoms to say a way round. */
 export const SHARE_TOO_LITTLE = "These structures share too little to be drawn alike.";
@@ -51,35 +49,6 @@ export const ALIKE_NOT_TURNED = "A structure that holds a ring system drawn in p
 
 /** Points within this of one line, in bonds (their spread across the line that fits them best), are in one line: they say no way round. */
 const IN_LINE = 0.05;
-
-/**
- * A step of a drawn reaction whose atom map stands for the drawing: its arrow (by id), its structures before the arrow and after it -
- * each by its atoms' ids, in the order drawn along the arrow (chem/atomMap `reactionOf`) - and each heavy atom after the arrow its map
- * pairs with one of its own element before it, by id (after to before).
- */
-export type MappedStep = { arrow: number; before: number[][]; after: number[][]; pairs: ReadonlyMap<number, number> };
-
-/** The steps on the page whose arrows keep an atom map standing for the drawing as it is (`MappedStep`), in reading order. */
-export function mappedSteps(model: Model, arrows: readonly Arrow[], pluses: readonly Plus[], cycles?: readonly Cycle[]): MappedStep[] {
-  const steps = arrows.flatMap((arrow): (MappedStep & { at: Pt })[] => {
-    const map = arrow.atomMap;
-    if (!map || !mapShows(mapStanding(arrow, model))) return [];
-    const { reactants, products } = reactionOf(model, arrow, pluses, arrows, cycles);
-    if (!reactants.length || !products.length) return [];
-    const [before, after] = [new Set(reactants.flat()), new Set(products.flat())];
-    const mapping = map.maps[map.chosen] ?? map.maps[0] ?? [];
-    const pairs = new Map<number, number>();
-    mapping.forEach((r, j) => {
-      const [p, q] = [map.product.atoms[j], map.reactant.atoms[r]];
-      if (r < 0 || !p || !q || p.el !== q.el || p.el === "H") return;
-      const [to, from] = [map.product.drawnFrom[j], map.reactant.drawnFrom[r]];
-      if (to != null && from != null && after.has(to) && before.has(from)) pairs.set(to, from);
-    });
-    const { from, to } = arrowEnds(arrow);
-    return [{ arrow: arrow.id, before: reactants, after: products, pairs, at: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 } }];
-  });
-  return inReadingOrder(steps, (s) => s.at, NOMINAL_BOND_LENGTH / 2).map(({ at: _at, ...s }) => s);
-}
 
 /** A step's structures, both sides. */
 const structuresOf = (s: MappedStep) => [...s.before, ...s.after];

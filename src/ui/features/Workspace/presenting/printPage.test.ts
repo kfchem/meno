@@ -5,8 +5,9 @@ import { drawingSvg } from "../fileActions";
 import { pointOfStyle } from "../restyle";
 import { styleOf } from "../../../../lib/chem/style";
 import type { EditorState, PdfItem, PictureItem } from "../store/types";
+import { draws } from "./notDrawn";
 import { frameOfPaper } from "./printFrames";
-import { draws, frameContents, inPlace, pagesShown, paperSvg, printPage, slideExport, PAPER_DPI, type PageDeps } from "./printPage";
+import { frameContents, inPlace, pagesShown, paperSvg, printPage, slideExport, PAPER_DPI, type PageDeps } from "./printPage";
 import { partTaken } from "../utils/partTaken";
 import { set, TABLE } from "./testdata/oneOfEach";
 

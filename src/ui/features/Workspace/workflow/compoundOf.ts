@@ -11,7 +11,7 @@
 import { aromaticForm, AROMATIC, huckelBonds } from "../../../../lib/chem/perception/aromatic";
 import { smallestRings } from "../../../../lib/chem/perception/rings";
 import type { IdentityInput } from "../../../../lib/chem/identity";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import type { Model } from "../store/types";
 import { drawingKey, drawnHash, hash, structureInputOf } from "./entries";
 

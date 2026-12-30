@@ -23,7 +23,8 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { cleanUp } from "./cleanUp";
 import { forFlatReaders } from "./drawing";
 import { smilesToCopy } from "./drawnSmiles";
-import { marksKept, molblockArriving, structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { marksKept, molblockArriving, structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
 
 const PPH3 = "c1ccccc1P(c1ccccc1)(c1ccccc1)";

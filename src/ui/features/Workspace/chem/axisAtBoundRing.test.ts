@@ -8,9 +8,10 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { drawnSmiles } from "./drawnSmiles";
-import { stereoOf } from "./engineLayout";
+import { stereoOf } from "./stereoOf";
 import { ringsBound } from "./facesDrawn";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
 
 vi.mock("../../../../lib/roles/worker", () => ({

@@ -5,7 +5,7 @@
  * Pure: no DOM, no store.
  */
 import { degrees, narrowEnd } from "../chem/drawing";
-import { fragmentsHolding } from "../chem/cleanUp";
+import { fragmentsHolding } from "../chem/pieces";
 import type { Model } from "../store/types";
 import { readingOf } from "./changes";
 

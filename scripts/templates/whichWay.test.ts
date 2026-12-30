@@ -10,6 +10,7 @@ import { runStep, type RunWith } from "../../src/ui/features/Workspace/workflow/
 import { measured } from "../../src/testing/timeouts";
 import { buildPage } from "./build";
 import { xtbRecipe } from "./recipe";
+import "../../src/testing/runsThere";
 
 // The xTB template past *Pass the side with fewer*, its own steps and wires, run on made conformers that stand in for what the steps before
 // give (no plugin is run). The direction not taken ends at once, step by step, to its end - each saying that nothing came in, a plugin's step

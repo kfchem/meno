@@ -5,7 +5,7 @@ import { appendModel, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { degrees, drawingOf, narrowEnd, wedgesHeld } from "./drawing";
-import { sameStereo } from "./engineLayout";
+import { sameStereo } from "./sameStereo";
 
 /**
  * A wedge's narrow end is kept by atom (`Bond.narrow`): a bond added or

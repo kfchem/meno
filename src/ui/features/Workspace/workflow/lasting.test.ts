@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { DrawnModel, Model } from "../store/types";
-import { hash, readDrawnRecord, setMembers, structureIdAt, structureLineage } from "./entries";
+import { hash, readDrawnRecord, setMembers, structureIdAt } from "./entries";
+import { structureLineage } from "./entriesMade";
 import { resultOf } from "./flow";
 import { addSet, addStep, membersSettled } from "./model";
 import { appendParts, carriedRenumbered, partsOf } from "./parts";

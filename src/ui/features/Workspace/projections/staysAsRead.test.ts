@@ -7,7 +7,7 @@ import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { measured } from "../../../../testing/timeouts";
 import { drawingOf } from "../chem/drawing";
-import { stereoOf } from "../chem/engineLayout";
+import { stereoOf } from "../chem/stereoOf";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { chairsIn } from "./chair";

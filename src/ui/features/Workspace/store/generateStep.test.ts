@@ -73,8 +73,8 @@ vi.mock("../chem/fromSmiles", async (actual) => {
   };
 });
 // (such a drawing's block carries its label, the SMILES: what is read of it to leave open, above, looks there)
-vi.mock("../chem/make3d", async (actual) => {
-  const real = await actual<typeof import("../chem/make3d")>();
+vi.mock("../chem/blocks3d", async (actual) => {
+  const real = await actual<typeof import("../chem/blocks3d")>();
   return {
     ...real,
     blockOf: (part: Model) => {
@@ -89,8 +89,10 @@ import { createWorkspaceDocument } from "../document";
 import { useReaders } from "../../../../lib/calc/workers";
 import { setMembers } from "../workflow/entries";
 import { inputKey, resultOf, stateOf } from "../workflow/flow";
-import { NAMED_KEPT, NOT_READ_NAMED, notReadNamed, notReadSaid, readGenerated, seedsSaid, unreadWhy } from "../workflow/programs";
+import { NOT_READ_NAMED, notReadNamed, notReadSaid, readGenerated, seedsSaid, unreadWhy } from "../workflow/programs";
+import { NAMED_KEPT } from "../workflow/programsKept";
 import { pluginById } from "../../../../lib/calc/catalog";
+import "../../../../testing/runsThere";
 
 /** What Molgen's plugin gives: three SMILES as sampled - one leaving a centre open ("?" here), one Meno cannot read - each with its NLL and SMILES_state; and what made them. */
 const generated = {

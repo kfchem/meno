@@ -10,9 +10,11 @@ import { STYLE_PRESETS } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
-import { namedArriving } from "../utils/quickAddSmiles";
-import { cleanUp, partFormula } from "./cleanUp";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { namedArriving } from "./namedArriving";
+import { cleanUp } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { labelsDrawnOut } from "./identityOf";
 
 vi.mock("../../../../lib/roles/worker", () => ({

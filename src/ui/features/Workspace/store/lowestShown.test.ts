@@ -10,6 +10,7 @@ import { carriedOf, readWorkspace, workspaceText } from "../utils/workspace";
 import { setMolecules } from "../workflow/entries";
 import type { StepKind } from "../workflow/kinds";
 import type { Molecule3D } from "./types";
+import "../../../../testing/runsThere";
 
 const KCAL = 1 / 627.5094740631;
 /** Butane's four carbons turned about the middle bond by `w` degrees: 180 anti, 65 gauche. */

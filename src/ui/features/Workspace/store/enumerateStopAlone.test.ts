@@ -15,6 +15,7 @@ import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
 import { template } from "../workflow/testdata/enumerationCases";
 import { enumerateWorkerMade } from "../workflow/enumerateOff";
+import "../../../../testing/runsThere";
 
 /** A worker that never answers: what it was sent, by message, and how many were made and ended. */
 const seen = { made: 0, ended: 0, sent: [] as number[] };

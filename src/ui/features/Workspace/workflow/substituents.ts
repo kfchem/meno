@@ -18,7 +18,6 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { identity } from "../../../../lib/chem/identity";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import { isMetal } from "../../../../lib/layout/perceive";
-import type { LineRead } from "../../../../lib/options";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { identityInputOf, statedInput, withGroups } from "../chem/identityOf";
 import { readAs, readIn, undrawnHydrogens, wedgesHeld } from "../chem/drawing";
@@ -26,21 +25,15 @@ import type { Model, SeriesCore, WorkflowStep } from "../store/types";
 import { calculateNewBondPosition, straightOn } from "../utils/geometry";
 import { changedOf, changesFrom, plainWhereAlike, rewedged, unitName } from "./stereoKept";
 import type { ConfigurationUnit } from "../../../../lib/chem/perception/stereo/compare";
-import { joined, MOST_COMBINATIONS, readOption, type Enumerated, type Made, type OptionProblem, type OptionRead } from "./enumerate";
+import { joined, MOST_COMBINATIONS, type Enumerated, type Made, type OptionProblem, type OptionRead } from "./enumerate";
+import { readOption } from "./enumerateRead";
+import { positionIds, said } from "./positions";
 
 /** How the positions are combined: one position given a group in each product, or every position in each. */
 export type Combine = "one" | "together";
 
 /** A position chosen on the template: its atom, its place in the template's atoms, how it is named (C4: its element and number), and whether it is a drawn H. */
 export type Position = { id: number; place: number; name: string; drawnH: boolean };
-
-/** The ids a step's positions option holds: written as numbers apart ("12 15"), in any order. */
-export function positionIds(text: string): number[] {
-  return [...new Set(text.split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isInteger))];
-}
-
-/** An option as it is said in a product's choices: its label, its SMILES, or its element. */
-const said = (o: OptionRead) => (o.as === "element" ? o.formula : o.label);
 
 /** Whether an option is a plain hydrogen: "H" - which leaves a position as it is drawn. */
 const isPlainH = (o: OptionRead) => o.as === "element" && o.el === "H" && !o.charge && !o.isotope;
@@ -61,17 +54,6 @@ export function readGroups(text: string): { groups: (OptionRead | OptionProblem)
   }
   if (!groups.length) problems.push("No groups yet: type one to a line");
   return { groups, problems };
-}
-
-/** What each line of the groups was read as, line for line, as the step shows beside them: the group's formula ("OTBS · C6H15OSi" where it reads as other than typed), or why not. */
-export function groupsReadAs(text: string): LineRead[] {
-  return text.split(/\r?\n/).map((raw): LineRead => {
-    const line = raw.normalize("NFKC").trim();
-    if (!line) return { said: "" };
-    const read = readOption(line);
-    if ("problem" in read) return { said: read.problem, problem: true };
-    return { said: read.as === "label" && read.label !== line ? `${read.label} · ${read.formula}` : read.formula };
-  });
 }
 
 /**

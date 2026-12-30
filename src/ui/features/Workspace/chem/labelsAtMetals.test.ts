@@ -12,11 +12,13 @@ import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
 import { namedDrawn } from "../utils/quickAddSmiles";
-import { cleanUp, complexPlaced, partFormula } from "./cleanUp";
+import { cleanUp, complexPlaced } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
 import { readAs } from "./drawing";
 import { smilesToCopy } from "./drawnSmiles";
-import { nextFree } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { labelsDrawnOut } from "./identityOf";
 import { forgetCleared, JOINED_WITHIN, labelsClearAtMetals, labelsClearing } from "./labelsAtMetals";
 import { measured } from "../../../../testing/timeouts";

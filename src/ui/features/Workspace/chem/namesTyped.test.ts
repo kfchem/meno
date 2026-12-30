@@ -16,6 +16,7 @@ import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { structureOnClipboard } from "./fromClipboard";
 import { smilesArriving } from "./fromSmiles";
 import { resolve } from "./resolve";
+import "../../../../testing/cleaningThere";
 
 // (no plugin at hand: a name is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", async (original) => ({

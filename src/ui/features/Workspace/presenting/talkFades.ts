@@ -4,11 +4,11 @@
  * (./TalkPage) asks for the page at each moment; the talk's keys and clicks ask whether a step is under way, to end it (./Presenter). A
  * workspace's own, found by its store.
  */
-import { changeBetween, doneOn, talkMoves, thingsAway } from "./talk";
-import { allThere, atRest, comesOver, comesTo, END_MS, fadingIn, fadingOver, goingOn, goOver, GO_OVER_MS, HURRY_MS, isDone, isStepping, mixAt, roundAt, sameAway, seenAt, stepping, togetherKey, turnedAt, turnsTo, type Away, type Held, type Kept, type Mix, type Motion, type Round, type Turned, type Turning, type Way } from "./talkMotion";
-import { talkOf } from "./printFrames";
+import { changeBetween, doneOn, thingsAway } from "./talk";
+import { allThere, atRest, comesOver, comesTo, END_MS, fadingIn, fadingOver, goingOn, goOver, GO_OVER_MS, HURRY_MS, isDone, isStepping, mixAt, roundAt, seenAt, stepping, togetherKey, turnedAt, turnsTo, type Away, type Held, type Kept, type Mix, type Motion, type Round, type Turned, type Turning, type Way } from "./talkMotion";
+import { talkMoves, talkOf } from "./printFrames";
 import { playFilm, restartFilm } from "../components/pictureTextures";
-import { clicksOf, thingKeys } from "./slideSteps";
+import { clicksOf, sameAway, thingKeys } from "./slideSteps";
 import { stepsOnStacks } from "./stepsOnStacks";
 import { turnsAt } from "./morphs";
 import type { EditorState } from "../store/types";

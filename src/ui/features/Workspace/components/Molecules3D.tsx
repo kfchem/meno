@@ -28,7 +28,7 @@ import { Remake3D } from "./remake3d";
 import { moleculeHandlers, type MoleculeHandlers } from "../utils/moleculeHandlers";
 import ValueChips3D from "./ValueChips3D";
 import { valuesBoardOf, type ValueDrawn } from "./valuesBoard";
-import { linkOf } from "../chem/make3d";
+import { linkOf } from "../utils/drawnLink";
 import { useMarkedHere } from "../chem/protonate";
 import { offeredWords, useOffered } from "../chem/ordersOffered";
 import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";

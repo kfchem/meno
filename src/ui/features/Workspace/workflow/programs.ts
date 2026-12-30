@@ -6,7 +6,7 @@
  * runs themselves are the store's (store/slices/workflowSlice).
  */
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
-import { isId, type SolvationDecl } from "../../../../lib/plugins/manifest";
+import type { SolvationDecl } from "../../../../lib/plugins/manifest";
 import { valueText } from "../../../../lib/calc/results";
 import { speciesOf, type WrittenMolecule } from "../../../../lib/io/writers";
 import { ENTRY_SCHEMA, geometryKey, type By, type Property, type Restraint } from "../../../../lib/entry";
@@ -23,8 +23,10 @@ import { LINE_WITHIN, restraintSaid } from "../../../../lib/steps/restraints";
 import type { JobFile } from "../../../../lib/jobs";
 import { BONDS_CHANGED, bondsChanged, changedText } from "../../../../lib/chem/bondsChanged";
 import { NEW_GEOMETRY } from "./copies";
-import { CALC_CARRIED, calcProperties, setEntries, withoutCarried, type SetEntry } from "./entries";
-import { convergedAt, convergedOf, heldSaid } from "./converged";
+import { CALC_CARRIED, setEntries, type SetEntry } from "./entries";
+import { calcProperties, withoutCarried } from "./entriesMade";
+import { convergedOf } from "./converged";
+import { convergedAt, heldSaid } from "./convergedSaid";
 import { ASIDE, asks, asksHydrogens, EVERY, SEVERAL, type Open } from "./asked";
 import { inputOf, repeatHolding, type Flow } from "./flow";
 import { levelKey, levelSaid, MATCH_CHOSEN, matchChosen, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
@@ -39,6 +41,8 @@ import { inputsOf, kindInfo, type Holds3D, type StepKind } from "./kinds";
 import { keptFrames, keptMade, type MadeChecks } from "../../../../lib/chem/metalHolds";
 import { partsOf, partsSideBySide } from "../chem/partsApart";
 import { whyCounted } from "../../../../lib/whyCounted";
+import { MADE_OF_ONE, NAMED_KEPT, clock } from "./programsKept";
+import { inside } from "./programPrepared";
 
 /**
  * An entry as a plugin is given it: Meno's plain data - its atoms, each its
@@ -60,10 +64,8 @@ export type PluginEntry = Omit<WrittenMolecule, "atoms"> & {
   restraints?: Restraint[];
   start?: number[];
 };
-
 /** A file an entry is given besides its geometry (a step's `files`): its kind, by id, its name and its text - the output its molecule was read from. */
 export type EntryFile = { kind: string; name: string; text: string };
-
 /**
  * The file an entry's molecule was read from, or the wavefunction kept with
  * it - the first of them of one of `kinds` (a step's `files`) - where the
@@ -84,7 +86,6 @@ export async function entryFiles(
   }
   return [];
 }
-
 /**
  * An entry as a plugin is given it - with `wired`, the restraints its step
  * holds for it (workflow/heldRows), and where they were first held.
@@ -133,7 +134,6 @@ export function pluginEntry(e: SetEntry, wired?: readonly Restraint[]): PluginEn
     ...(restraints?.start ? { start: [...restraints.start] } : {}),
   };
 }
-
 /**
  * A job as a plugin prepares it: the entries it is for, by their place; its
  * program, by name; its arguments; its input files, and the one of them its
@@ -157,20 +157,9 @@ export type Prepared = {
   /** The cores it takes, where its plugin says fewer than it was given (a program that runs as processes, with no MPI to run them with: one): never more. */
   cores?: number;
 };
-
-/** The most memory a job may say it takes, in MiB: 64 TiB. */
-const MEMORY_MOST = 64 * 1024 * 1024;
-
 /** A program installed beside a job's own, run after it: by its name there, with its arguments. */
 export type Then = { program: string; args: string[] };
-
-const PROGRAM = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/;
-
-/** A file's name in a job's folder: inside it, never above it. */
-const inside = (name: string) => !!name && name.length <= 200 && !name.startsWith("/") && !/^[A-Za-z]:/.test(name) && name.split(/[\\/]/).every((p) => p && p !== "." && p !== "..");
 const KIND_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
-const texts = (v: unknown, most: number) => (Array.isArray(v) && v.length <= most && v.every((t) => typeof t === "string") ? (v as string[]) : null);
-
 /** An entry a plugin would not prepare a job for, by its place among those sent - and why, its kind one of core's (`refused` where it names none). */
 export type Refusal = { entry: number; kind: FailureKind; why: string; aside?: true };
 /** One refused before anything is sent - or, `aside`, set aside by the chemist's answer, which is no failure - as its run keeps it. */
@@ -179,25 +168,6 @@ export const refusalOf = (u: { entry: number; why: string; aside?: true }): Refu
 export const asideSaid = (n: number): string[] => (n ? [`${n} set aside`] : []);
 /** What a run keeps of it, of `all` out of its *Failed* exit: all of them, or some - which that exit is named by (doers `setName`). */
 export const asideOf = (n: number, all: number): { aside?: "all" | "some" } => (n ? { aside: n < all ? "some" : "all" } : {});
-
-/**
- * The entries a plugin refused as it prepared the others' jobs (`refused`
- * beside `jobs`: `{"entry": 2, "why": "..."}`), each among the `count`
- * sent and named once; none where it named none, or named one wrongly.
- */
-export function readRefused(raw: unknown, count: number): Refusal[] {
-  const list = (raw as { refused?: unknown } | null)?.refused;
-  if (!Array.isArray(list) || list.length > count) return [];
-  const out: Refusal[] = [];
-  for (const r of list) {
-    const g = r as { entry?: unknown; why?: unknown; kind?: unknown } | null;
-    const entry = g?.entry;
-    if (!Number.isInteger(entry) || (entry as number) < 0 || (entry as number) >= count || out.some((o) => o.entry === entry) || typeof g?.why !== "string") return [];
-    out.push({ entry: entry as number, kind: g.kind === undefined ? "refused" : failureKindOf(g.kind), why: g.why.trim().slice(0, WORDS_MOST) || "It did not say why" });
-  }
-  return out;
-}
-
 /**
  * What a plugin says of how it prepared a step's jobs, in a line of plain
  * words beside them (`"note": "frequencies computed numerically"`) - said
@@ -210,68 +180,6 @@ export function readNote(raw: unknown): string | undefined {
   const line = note.replace(/\s+/g, " ").trim().slice(0, WORDS_MOST);
   return line || undefined;
 }
-
-/**
- * The jobs a plugin prepared for `count` entries, checked: each its entries
- * among those, every entry in one - or refused (`readRefused`), and then in
- * none; its program a name; its files inside its folder. Why not, where
- * they are not.
- */
-export function readPrepared(raw: unknown, count: number): Prepared[] | string {
-  const jobs = (raw as { jobs?: unknown } | null)?.jobs;
-  if (!Array.isArray(jobs) || !jobs.length) return "It prepared no job";
-  const out: Prepared[] = [];
-  const refused = new Set(readRefused(raw, count).map((r) => r.entry));
-  const covered = new Set<number>(refused);
-  for (const j of jobs) {
-    const r = j as Record<string, unknown> | null;
-    const entries = Array.isArray(r?.entries) && r.entries.every((i) => Number.isInteger(i) && i >= 0 && i < count) ? (r.entries as number[]) : null;
-    const program = typeof r?.program === "string" && PROGRAM.test(r.program) ? r.program : null;
-    const args = texts(r?.args, 200);
-    const reads = texts(r?.reads ?? [], 50);
-    const then =
-      r?.then === undefined
-        ? []
-        : Array.isArray(r.then) && r.then.length <= 4
-          ? r.then.map((t: unknown) => {
-              const g = t as { program?: unknown; args?: unknown } | null;
-              const a = texts(g?.args ?? [], 50);
-              return typeof g?.program === "string" && PROGRAM.test(g.program) && a ? { program: g.program, args: [...a] } : null;
-            })
-          : [null];
-    const files = Array.isArray(r?.files)
-      ? r.files.flatMap((f: unknown) => {
-          const g = f as { name?: unknown; text?: unknown } | null;
-          return typeof g?.name === "string" && inside(g.name) && typeof g.text === "string" ? [{ name: g.name, text: g.text }] : [];
-        })
-      : [];
-    const stdin = r?.stdin;
-    const given = stdin === undefined || (typeof stdin === "string" && files.some((f) => f.name === stdin));
-    // (other plugins' programs it needs, by their ids: a few, each once)
-    const needs = r?.needs === undefined ? [] : Array.isArray(r.needs) && r.needs.length <= 4 && r.needs.every(isId) && new Set(r.needs).size === r.needs.length ? (r.needs as string[]) : null;
-    if (!entries?.length || !program || !args || !reads || reads.some((n) => !inside(n)) || files.length !== (r?.files as unknown[]).length || !given || then.some((t) => !t) || !needs)
-      return "It prepared a job Meno cannot run";
-    if (entries.some((i) => refused.has(i))) return "It prepared a job for what it refused";
-    entries.forEach((i) => covered.add(i));
-    out.push({
-      entries: [...entries],
-      program,
-      args: [...args],
-      files,
-      ...(typeof stdin === "string" ? { stdin } : {}),
-      ...(then.length ? { then: then as Then[] } : {}),
-      reads: [...reads],
-      // (a whole number of MiB, within reason; any other, none said)
-      ...(Number.isInteger(r?.memory) && (r!.memory as number) > 0 && (r!.memory as number) <= MEMORY_MOST ? { memory: r!.memory as number } : {}),
-      // (fewer cores than it was given, where its plugin says so: a whole number, at least one - never more, the step sees to that)
-      ...(Number.isInteger(r?.cores) && (r!.cores as number) >= 1 ? { cores: r!.cores as number } : {}),
-      ...(needs.length ? { needs: [...needs] } : {}),
-    });
-  }
-  if (covered.size !== count) return "It prepared no job for some of what came in";
-  return out;
-}
-
 /**
  * An output a job wrote that Meno is to read with its readers, as it reads
  * one opened (lib/calc/read): its kind, by id; and where it is - a file the
@@ -281,7 +189,6 @@ export function readPrepared(raw: unknown, count: number): Prepared[] | string {
  * and the name it goes by: lib/calc/output `CalcInfo.wavefunction`).
  */
 export type ToRead = { kind: string; name: string; wavefunction?: { kind: string; file: string; name: string } } & ({ file: string } | { log: true });
-
 /**
  * Surfaces a job wrote for an entry, as grids in cube files Meno reads
  * itself (lib/calc/cube): a list of them, by what it is called, each row
@@ -294,7 +201,6 @@ export type ToSurfaces = {
   name: string;
   rows: { label: string; file: string; iso?: number; colour?: { file: string; from: number; to: number; label?: string } }[];
 };
-
 function surfacesOf(v: unknown): ToSurfaces | null {
   const s = v as { name?: unknown; rows?: unknown } | null;
   const name = typeof s?.name === "string" && s.name.trim() ? s.name.trim().slice(0, 80) : null;
@@ -316,7 +222,6 @@ function surfacesOf(v: unknown): ToSurfaces | null {
   }
   return { name, rows };
 }
-
 /** What a plugin said to read, one for each entry, each its kind and where (a file, or the job's log); or why that cannot be read. */
 function readsOf(list: unknown, count: number): { read: ToRead[] } | { why: string } {
   if (!Array.isArray(list) || list.length !== count) return { why: "It read back nothing for it" };
@@ -337,7 +242,6 @@ function readsOf(list: unknown, count: number): { read: ToRead[] } | { why: stri
   }
   return { read };
 }
-
 /**
  * What a plugin read back of a job: an output for each of its entries, in
  * Meno's own form - or, for each, an output for Meno's readers to read
@@ -382,7 +286,6 @@ export function readCollected(raw: unknown, count: number): (ReaderOutput | Fail
   }
   return outs;
 }
-
 /**
  * An entry as a program works it out anew: what went in, without the
  * calculation it came with or what its molecule kept - how it was made,
@@ -395,24 +298,19 @@ export function readCollected(raw: unknown, count: number): (ReaderOutput | Fail
  * the new one reads again, or is no longer so.
  */
 const anew = ({ zero: _zero, calc: _calc, keep: _keep, failed: _failed, imaginary: _imaginary, marksUnread: _unread, end: _end, sides: _sides, paired: _paired, converged: _converged, ...entry }: SetEntry): SetEntry => withoutCarried(entry);
-
 /** The property a path search writes on each path: how its start and end were paired ("in order, by place: start a #2 with end b #2"). */
 export const PAIRED = "path.paired";
-
 /** An entry worked out anew by a calculation whose energy is its own - an optimisation's, frequencies', a conformer search's: without the energy it came with, which is another calculation's, where the new one read none. */
 const anewWithoutEnergy = (entry: SetEntry): SetEntry => {
   const { energy: _energy, ...rest } = anew(entry);
   return rest;
 };
-
 /** A failed run's entry as a step starts from it (docs/WORKFLOWS.md, *Runs again*): its geometry alone - worked out anew, and without the energy it came with, as no result. */
 const startOnly = anewWithoutEnergy;
-
 /** The kinds of step that give back the compound that went in, its atoms moved: one bonded otherwise says so. */
 const SAME_BONDING: ReadonlySet<StepKind> = new Set<StepKind>(["conformers", "optimise", "minimise"]);
 /** Those whose geometry is between two bondings, or goes from one to the other, as it was asked to: nothing said of it. */
 const BETWEEN_BONDINGS: ReadonlySet<StepKind> = new Set<StepKind>(["saddle-point", "path-search", "reaction-path"]);
-
 /**
  * What a step's program made of an entry, saying on itself what of its
  * bonding changed (lib/chem/bondsChanged; docs/WORKFLOWS.md, *Bonds that
@@ -440,10 +338,8 @@ export function bondsSaidOn(kind: StepKind, entry: SetEntry, made: Worked, rows:
   const { properties: _all, ...rest } = made;
   return Object.keys(properties).length ? { ...rest, properties } : rest;
 }
-
 /** What an entry worked out anew says where its bonds are no longer those it came with: no longer the structure drawn it was made from. */
 export const UNLINKED_WHY = "its bonds or charge changed in the calculation: no longer the structure drawn it was made from";
-
 /**
  * Whether a geometry a program gave an entry is still of the compound it
  * came as: its atoms are the entry's, in order (`workedOf` checks them);
@@ -460,7 +356,6 @@ export function sameCompound(entry: Pick<SetEntry, "atoms" | "xyz" | "charge" | 
   const atoms = entry.atoms.map((a, i) => ({ ...a, x: entry.xyz[3 * i], y: entry.xyz[3 * i + 1], z: entry.xyz[3 * i + 2] }));
   return speciesOf({ atoms, bonds: [], ...(entry.skeleton ? { skeleton: true } : {}) }, entry)?.charge === charge;
 }
-
 /**
  * What an entry a program worked out anew keeps of what it came with: the
  * structure drawn it was made from (`drawnFrom`, `drawnAs`) and its bonds
@@ -480,7 +375,6 @@ function keptAnew(entry: SetEntry, xyz: readonly number[], charge?: number | nul
   if (!sameCompound(entry, xyz, charge)) return { ...copies, keep: { made: { how: [{ label: "Drawing", text: UNLINKED_WHY }] } } };
   return { ...copies, keep: { drawnFrom: k.drawnFrom, drawnAs: k.drawnAs, ...(k.centres?.length ? { centres: k.centres } : {}) } };
 }
-
 /**
  * An entry as a job worked it out (lib/calc/output): its last geometry and
  * energy - an optimisation's path before it, kept where the step is
@@ -560,7 +454,6 @@ export function workedOf(kind: StepKind, entry: SetEntry, out: ReaderOutput, rea
     ...(converged ? { converged } : {}),
   };
 }
-
 /**
  * Where a run that stopped got to (docs/WORKFLOWS.md, *Runs again*): what
  * it wrote, read, as its entry - its way there as frames, beginning with
@@ -579,7 +472,6 @@ export function stoppedAt(kind: StepKind, entry: SetEntry, out: ReaderOutput, re
   const calc = at.calc?.results ? { ...at.calc, results: at.calc.results.map((r) => (r.on === "frames" ? { ...r, values: [null, ...r.values] } : r)) } : at.calc;
   return { ...at, ...(calc ? { calc } : {}), path: [[...entry.xyz], ...(w.path ?? [])] };
 }
-
 /**
  * Where an entry's restraints - those wired in for it (`restrained`) -
  * were first held, once a minimisation has held them (`start`): where it
@@ -599,13 +491,10 @@ function firstHeld(entry: SetEntry, restrained: boolean | CarriedRows): Pick<Set
   const start = was?.start ? [...was.start] : [...entry.xyz];
   return { properties: { ...anew(entry).properties, restraints: { value: { restraints: carry ? carry.rows.map((r) => ({ ...r, atoms: [...r.atoms] })) : [], start, ...(carry ? { numbering: carry.numbering } : {}) }, unit: "none", status: "computed" } } };
 }
-
 /** The rows a minimisation inside a Repeat held for an entry, and the numbering they were made in: carried on with it (`firstHeld`). */
 export type CarriedRows = { rows: readonly Restraint[]; numbering: string };
-
 /** How far, in Å, a distance between two atoms may differ in what a single point printed back - its program's rounding - before an atom is taken to have moved. */
 const SAME_PLACE = 1e-3;
-
 /**
  * Whether two geometries of the same atoms are one shape - each distance
  * between two atoms within `SAME_PLACE` - however turned or moved as a
@@ -629,7 +518,6 @@ function sameShape(a: readonly number[], b: readonly number[]): boolean {
   const spread = Array.from({ length: n }, (_, k) => [0, 1, 2].reduce((s, c) => s + (a[3 * k + c] - ca[c]) ** 2, 0)).reduce((s, v) => s + v, 0);
   return det >= -1e-6 * spread ** 3;
 }
-
 /**
  * A single point's entry (an *Energy* step's): its energy at the entry's
  * own geometry, kept as it came - its key with it - though its program
@@ -657,7 +545,6 @@ function singlePointWorked(entry: SetEntry, last: number[], energies: readonly n
     ...(convergedOf(entry) ? { converged: entry.converged } : {}),
   };
 }
-
 /**
  * A reaction path, as its program followed it from the point given (docs/
  * WORKFLOWS.md, *Follow the reaction path*): one molecule, its frames the
@@ -674,7 +561,6 @@ function singlePointWorked(entry: SetEntry, last: number[], energies: readonly n
  */
 /** What a reaction path one of whose sides stopped says of it, where its program said nothing. */
 export const STOPPED_SAID = "A side stopped before its end";
-
 function reactionPathWorked(entry: SetEntry, out: ReaderOutput, frames: number[][], energies: readonly number[] | undefined, calc: CalcInfo): Worked | Failure {
   const k = out.converged?.length === frames.length ? out.converged.indexOf(true) : -1;
   if (k < 0 || out.converged!.lastIndexOf(true) !== k) return { kind: "no-geometry", why: "It read back no one point the path started from" };
@@ -698,10 +584,8 @@ function reactionPathWorked(entry: SetEntry, out: ReaderOutput, frames: number[]
     ...(stopped ? { stopped } : {}),
   };
 }
-
 /** Kilocalories per mole in a hartree (Meno's units table). */
 const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
-
 /**
  * A path search's pair, as its program worked it out (docs/WORKFLOWS.md,
  * *Path search*): one molecule, its frames the path in the order the
@@ -748,15 +632,12 @@ function pathWorked(entry: SetEntry, out: ReaderOutput, frames: number[][], ener
     },
   };
 }
-
 /** What a lone atom is through a kind of step it passes through as it came (lib/plugins/steps `LONE_ATOM_PASSES`), in words. */
 const LONE_ATOM_IS: Partial<Record<StepKind, string>> = { conformers: "one atom: its only conformer", optimise: "one atom: nothing to optimise, no energy" };
-
 /** Whether an entry is a lone atom that passes a step of `kind` as it came, its plugin's program taking none (`StepDecl.noLoneAtom`). */
 export function passesAsLone(kind: StepKind, noLoneAtom: boolean | undefined, entry: SetEntry): boolean {
   return !!noLoneAtom && LONE_ATOM_IS[kind] != null && entry.atoms.length === 1;
 }
-
 /**
  * A lone atom - the ion of a salt drawn as ions - through a step of `kind`
  * its plugin's program takes none of (`passesAsLone`): where it was, as a
@@ -774,30 +655,24 @@ export function passedAsLone(kind: StepKind, entry: SetEntry): Worked {
     keep: { ...kept, made: { how: [{ label: kindInfo(kind).name, text: LONE_ATOM_IS[kind] ?? "one atom" }] } },
   };
 }
-
 /** The lone atoms a step passed through as they came, said on its line: "one atom: its only conformer", "2 lone atoms: each its only conformer" - none, nothing. */
 export function passedSaid(kind: StepKind, count: number): string | null {
   const is = LONE_ATOM_IS[kind];
   if (!is || count < 1) return null;
   return count === 1 ? is : is.replace("one atom: its", "one atom: each its").replace("one atom:", `${count} lone atoms:`);
 }
-
 /**
  * How far, in Å, an atom held where it stood may end from where it was before it is taken for one that moved (`workedOf`):
  * 1e-4 Å - far above what the programs' printed coordinates round to (six decimals or more), far below any step an
  * optimisation takes (found in review, 2026-11-06).
  */
 const HELD_MOVED_MOST = 1e-4;
-
 /** The atoms `rows` fix where they stand, from 0, each once and in order: none where they fix none. */
 export const fixedAtoms = (rows: readonly Restraint[]): number[] => [...new Set(rows.flatMap((r) => (r.kind === "fixed" ? r.atoms : [])))].sort((a, b) => a - b);
-
 /** The rows of `rows` held exactly - a distance or a dihedral at its value (lib/entry `Restraint`, `exact`) - in their order: none where they hold none. */
 export const exactRows = (rows: readonly Restraint[]): Restraint[] => rows.filter((r) => r.kind !== "fixed" && r.exact === true);
-
 /** A point of `xyz`, atom `i` from 0. */
 const pointOf = (xyz: readonly number[], i: number): [number, number, number] => [xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]];
-
 /**
  * Whether a row held exactly ended at its value at the places `xyz`: none
  * where it did; where it did not, why, saying where it ended and its value
@@ -833,7 +708,6 @@ export function exactMissed(r: Restraint, xyz: readonly number[]): string | null
   const off = Math.abs(((((phi - value) % 360) + 540) % 360) - 180);
   return off <= (HELD_MOVED_MOST / lever) * (180 / Math.PI) ? null : `${Said} ended at ${phi.toFixed(3)}\u00b0, held at ${value}\u00b0`;
 }
-
 /**
  * The solvation a step's options ask for, in the words its program says
  * one it ran in (`SolvationDecl`): "none" where they ask for none, the
@@ -849,10 +723,8 @@ export function solvationAsked(decl: SolvationDecl | undefined, options: OptionV
   if (named.some((id) => options[id] == null)) return undefined;
   return decl.says.replace(/\{([^{}]*)\}/g, (_, id: string) => String(options[id]));
 }
-
 /** A solvation in words: "none", the gas phase. */
 const solvationSaid = (s: string) => (s === "none" ? "the gas phase" : s);
-
 /**
  * Why what a job gave is not of the solvation asked (docs/WORKFLOWS.md,
  * *Solvation as asked*), whatever program ran it - or none. Its output says
@@ -871,7 +743,6 @@ export function notAsAsked(asked: string | undefined, said: string | null | unde
   if (s === a || (a !== "none" && s.startsWith(`${a},`))) return null;
   return { kind: "refused", why: `It ran in ${solvationSaid(said.trim())}, not in ${solvationSaid(asked)} as asked` };
 }
-
 /**
  * A compound's conformers split by failures - some of them done by a step,
  * the rest out of its *Failed* exit - each side only a part of the
@@ -888,7 +759,6 @@ export function splitByFailures<E extends SetEntry>(kind: StepKind, gives: Holds
   const part = (e: E): E => (split.has(e.compound) && !e.partOf ? { ...e, partOf: true as const } : e);
   return { worked: worked.map(part), failed: failed.map(part) };
 }
-
 /**
  * An entry's conformers, as a conformer search worked them out: each
  * geometry it gave a conformer of the entry's compound, numbered in order,
@@ -946,10 +816,8 @@ export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: re
     };
   });
 }
-
 /** What a program step takes: its entries, those refused before anything is sent, how two inputs were paired where that is said, and what hydrogens were added (hydrogensAsked `hydrogensGiven`); and, of one that asks, how many wait and what was asked. */
 type ProgramEntries = { entries: SetEntry[]; holds: Holds3D; refused: { entry: number; why: string; aside?: true }[]; paired?: string; added?: string; waits?: number; left?: LeftAsked };
-
 /**
  * What a program step takes as its entries now, from the flow `d`: what
  * came into its one input (`jobEntries`) - or, for a kind of two inputs
@@ -994,7 +862,6 @@ export function programEntries(d: Flow, step: number, kind: StepKind, options: O
   const asking = hydrogens && asksHydrogens(kind) && repeatHolding(d, step) == null;
   return { ...(asking ? hydrogensAsked(entries, input.molecules, { answers }) : { entries, refused: [] }), holds: input.holds, ...(added ? { added } : {}) };
 }
-
 /**
  * The guesses an *Optimise to a saddle point* step takes: each that came
  * in - or, where its sides are wired, both of them, each guess paired with
@@ -1049,20 +916,17 @@ function guessesWithSides(d: Flow, step: number, options: OptionValues, matching
   const left = r.left && p.left ? { asked: [...r.left.asked, ...p.left.asked].filter((q) => waiting.has(q.key)), answered: [...r.left.answered, ...p.left.answered], met: new Set([...r.left.met, ...p.left.met]) } : undefined;
   return { entries, holds: "molecules", refused, ...(left ? { waits, left } : {}) };
 }
-
 /** A guess with which of its sides were chosen for it written on it, both in one text where both were. */
 function sidesChosen(guess: SetEntry, ...sides: [side: SetEntry, chosen: string | undefined][]): SetEntry {
   const said = sides.flatMap(([side, chosen]) => (chosen ? [matchChosen(guess, side, chosen).properties![MATCH_CHOSEN].value] : []));
   return said.length ? { ...guess, properties: { ...guess.properties, [MATCH_CHOSEN]: { value: said.join("; "), unit: "none", status: "computed" } } } : guess;
 }
-
 /** The entries a step's jobs are prepared for: each that came in - but a conformer search on a conformer set searches each compound once, from its first conformer. */
 export function jobEntries(kind: StepKind, entries: readonly SetEntry[], holds: string): SetEntry[] {
   if (kind !== "conformers" || holds !== "conformers") return [...entries];
   const seen = new Set<number>();
   return entries.filter((e) => !seen.has(e.compound) && !!seen.add(e.compound));
 }
-
 /**
  * What a plugin's step on structures drawn said of one of them (`run`,
  * docs/PLUGINS.md, *Steps on structures drawn*): kept as drawn; made anew,
@@ -1078,7 +942,6 @@ export type DrawnAnswer =
 export type DrawnMade = { made: string[]; smiles?: string[]; configurations?: (IsomerConfiguration | undefined)[]; properties?: Record<string, DrawnValue>; chosen?: { at: number; of: number; by?: "conversation" } };
 /** What one of Meno's own steps that asks says of one: what is open in it, and all that could be made of it, for the answer to choose from (workflow/asked). A plugin never answers so. */
 export type DrawnAsked = { ask: Open; made: DrawnMade };
-
 /** An asking step's row as it was answered - by the person, or by a conversation (`by`), kept by them: all that could be made of it, the one chosen, or itself set aside; none, where the answer is not one of its own. */
 export function asAnswered(a: DrawnAsked, choice: string, by?: "conversation"): DrawnAnswer | null {
   const { made } = a;
@@ -1090,16 +953,11 @@ export function asAnswered(a: DrawnAsked, choice: string, by?: "conversation"): 
 }
 /** A value a step worked out of a structure drawn, or of an entry in 3D, as its plugin says it: a number, a text or true/false, its unit from Meno's units table or "none", and how it was worked out. */
 export type DrawnValue = { value: number | string | boolean; unit: Unit | "none"; method?: string };
-
 /** A value a step's plugin worked out, as a property of the entry or the record it is of: `computed` by that plugin, its version, the program it runs and how it was worked out. */
 export function workedOut(p: DrawnValue, by: { id: string; version: string; uses?: readonly { name: string; version: string }[] }): Property {
   const program = by.uses?.[0] ? `${by.uses[0].name} ${by.uses[0].version}` : undefined;
   return { value: p.value, unit: p.unit, status: "computed", by: { plugin: by.id, version: by.version, ...(program ? { program } : {}), ...(p.method ? { method: p.method } : {}) } };
 }
-
-/** The most structures a step on structures drawn makes of one. */
-export const MADE_OF_ONE = 64;
-
 /**
  * The values a step's plugin says it worked out of one entry or structure,
  * each its value, a unit Meno knows and how it was worked out; none, where
@@ -1119,7 +977,6 @@ function valuesIn(given: unknown): Record<string, DrawnValue> | undefined | null
   }
   return properties;
 }
-
 /**
  * What a plugin's step that works values out of each entry in 3D said of
  * each of `count`, in their order (`KindInfo.givesValues`, docs/PLUGINS.md,
@@ -1144,16 +1001,13 @@ export function readValues(raw: unknown, count: number, older: string | null = n
   }
   return out;
 }
-
 /** What a plugin's step that works values out of each entry said of one: the values, or that it was set aside, why and a kind to count it by. */
 export type ValuesAnswer = { properties: Record<string, DrawnValue> } | { aside: string; kind: string };
-
 /** What a step says where its plugin answered something Meno cannot take, nothing taken in part. */
 const NOTHING_TAKEN = "It said nothing Meno can take";
 /** The most characters of why a plugin's step set an entry or a structure aside, and of the kind it counts those by. */
 const ASIDE_MOST = 200;
 const KIND_MOST = 40;
-
 /** What a plugin's step on structures drawn said of each of `count`, in their order; why not, where it said nothing Meno can take - nothing taken in part. */
 export function readDrawnAnswers(raw: unknown, count: number): DrawnAnswer[] | string {
   const list = (raw as { structures?: unknown } | null)?.structures;
@@ -1178,7 +1032,6 @@ export function readDrawnAnswers(raw: unknown, count: number): DrawnAnswer[] | s
   }
   return out;
 }
-
 /**
  * What a step that works values out of each entry says it did: how many it
  * was given values for of how many came in, and how many were set aside, by
@@ -1191,7 +1044,6 @@ export function valuesSaid(kinds: Iterable<readonly [why: string, count: number]
   const aside = counted.reduce((n, [, k]) => n + k, 0);
   return `${kept} of ${all} with values${aside ? ` \u00b7 ${aside} set aside ${whyCounted(counted)}` : ""}`;
 }
-
 /**
  * What a step on structures drawn says it did: how many it kept of how
  * many, or - where it made any anew - how many came in and went out, and
@@ -1212,20 +1064,14 @@ export function drawnSaid(answers: readonly DrawnAnswer[], waiting = 0): string 
   const head = waiting ? `${kept} kept \u00b7 ${waiting} to answer` : made.length ? `${n} in \u00b7 ${kept} out \u00b7 ${madeCount} made from ${made.length}` : `${kept} of ${n} kept`;
   return aside ? `${head} \u00b7 ${aside} set aside ${whyCounted([...kinds].sort((a, b) => b[1] - a[1]))}` : head;
 }
-
 /** What a plugin did at once (`run`): the entries it kept, by their place among those it was given; why not, where it said nothing it can be taken at. */
 export function readKept(raw: unknown, count: number): number[] | string {
   const kept = (raw as { kept?: unknown } | null)?.kept;
   if (!Array.isArray(kept) || !kept.every((i) => Number.isInteger(i) && i >= 0 && i < count)) return "It said nothing Meno can take";
   return [...new Set(kept as number[])].sort((a, b) => a - b);
 }
-
 /** How many SMILES not read a step names where its line is pointed at, the rest counted there. */
 export const NOT_READ_NAMED = 30;
-
-/** The most characters of what a step names where its line is pointed at (`StepRan.named`) a saved page keeps (workflow/saved). */
-export const NAMED_KEPT = 4000;
-
 /**
  * Why a SMILES a step made was not drawn, from what reading it said (chem/fromSmiles `smilesMadeDrawn`): Meno's reader's words after
  * "could not be read"; that it could not be laid out, where it read; else none known.
@@ -1234,7 +1080,6 @@ export function unreadWhy(said: string): string {
   const m = /could not be read: (.+?)\.?$/.exec(said.trim());
   return m ? m[1] : /^It could not be laid out\.?$/.test(said.trim()) ? "it could not be laid out" : "not read";
 }
-
 /**
  * The SMILES a step could not read, as its line says them: how many - *3
  * not read* - never dropped unsaid; each one, as it was given, and why, is
@@ -1245,7 +1090,6 @@ export function unreadWhy(said: string): string {
 export function notReadSaid(notRead: readonly { smiles: string; why: string }[]): string {
   return `${notRead.length} not read`;
 }
-
 /**
  * Each SMILES a step could not read, as it was given, and why - one to a
  * line, the first `NOT_READ_NAMED`, the rest counted - for where its line
@@ -1268,10 +1112,8 @@ export function notReadNamed(notRead: readonly { smiles: string; why: string }[]
   const more = notRead.length - named.length;
   return named.length ? named.join("\n") + tail(more) : `${more} not read`;
 }
-
 /** The most a step that makes them (Generate) brings in from one run. */
 export const GENERATED_MOST = 1000;
-
 /**
  * One structure a generative model made, as its plugin hands it on
  * (docs/PLUGINS.md, *Generate*): the SMILES it gave, exactly; its own
@@ -1280,7 +1122,6 @@ export const GENERATED_MOST = 1000;
  * structures that came in, that one's place among them (`seed`).
  */
 export type Generated = { smiles: string; properties: Record<string, { value: number | string | boolean; unit: Unit | "none" }>; seed?: number };
-
 /**
  * What a plugin's Generate gave (`run`): each structure as `Generated`; what
  * made them all (`by`: the program, its version, the model, how); and what
@@ -1315,10 +1156,8 @@ export function readGenerated(raw: unknown, seeds = 0): { made: Generated[]; by:
   if (typeof tally === "string") return tally;
   return { made, by, said: typeof r.said === "string" && r.said.trim() ? r.said.trim().slice(0, 300) : `${made.length} made`, ...(tally ? { seeds: tally } : {}) };
 }
-
 /** What a generator made of each seed, by its place: how many, or why it could not read it. */
 export type SeedTally = { place: number; made: number } | { place: number; why: string };
-
 /** A generator's tally of its seeds (`seeds`), one for each that came in, in their order: none where it gave none; why not, where it is not that. */
 function seedTally(v: unknown, seeds: number): SeedTally[] | undefined | string {
   if (v == null) return undefined;
@@ -1332,10 +1171,8 @@ function seedTally(v: unknown, seeds: number): SeedTally[] | undefined | string 
   }
   return out;
 }
-
 /** The seeds Meno names on a step's line - those it made none of, and those not read, each with why - at most this many of each. */
 export const SEEDS_NAMED = 5;
-
 /**
  * The seeds a generator made nothing of, named on its step's line by their
  * numbers, from its tally - never from what it said, which is cut short:
@@ -1358,29 +1195,16 @@ export function seedsSaid(tally: readonly SeedTally[], most = SEEDS_NAMED): stri
     ...whys.map((why) => `${list(unread.filter((s) => s.why === why).map((s) => s.place))} not read: ${why}`),
   ].join("; ");
 }
-
 /** What a step says of a program installed separately that is found nowhere: where to say where it is. */
 export const notFound = (label: string) => `${label} is not found: locate it in Settings, Plugins`;
-
-/** How long, as a clock says it: 0:42, 12:03, 1:02:03. */
-export function clock(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = String(s % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
-
 /** An energy in hartrees as a card says it, as everywhere Meno writes one: −42.108710 Eh. */
 export const hartrees = (e: number) => valueText(e, { quantity: "energy" });
-
-/** What a step that ran jobs says it did: how long, and the number it is for - its entry's energy, said to be its electronic energy (E), or how many came out of how many - and, where any converged holding atoms or restraints, so (converged `heldSaid`). */
+/** What a step that ran jobs says it did: how long, and the number it is for - its entry's energy, said to be its electronic energy (E), or how many came out of how many - and, where any converged holding atoms or restraints, so (convergedSaid `heldSaid`). */
 export function doneSaid(worked: readonly Worked[], total: number, took: number): string {
   const held = heldSaid(worked);
   const said = total === 1 && worked.length === 1 && worked[0].energy != null ? `${clock(took)} · E ${hartrees(worked[0].energy)}` : `${clock(took)} · ${worked.length} of ${total}`;
   return held ? `${said} · ${held}` : said;
 }
-
 /** Whether what a job gave for an entry is why it failed, not what it made. */
 export const isFailure = (x: unknown): x is Failure =>
   typeof (x as Failure)?.why === "string" && typeof (x as Failure)?.kind === "string" && !("xyz" in (x as object)) && !("atoms" in (x as object));

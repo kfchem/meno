@@ -32,11 +32,12 @@ import { movedBy } from "../utils/renumbered";
 import { cornersOf } from "../utils/selection";
 import { cardRect } from "../pageGl/conversationFrame";
 import { drawnIn, inside, recordNumber, structuresOf, setMembers, type Frame } from "./entries";
-import { BETWEEN, CARD_H, CARD_W, SET_PAD, SET_TOP } from "./look";
+import { BETWEEN, CARD_H, CARD_W, LEAST_W, SET_PAD, SET_TOP } from "./look";
 import { exitsOf } from "./kinds";
 import { fitSet, moveSet, resizeSet } from "./model";
 import { unseenSets } from "./onPage";
-import { keepExitsUnder, LEAST_W, NUMBER_ROOM, roomOf, type RunWith } from "./run";
+import type { RunWith } from "./run";
+import { keepExitsUnder, NUMBER_ROOM, roomOf } from "./setsLaid";
 
 type Reach = RunWith["extentOf"];
 

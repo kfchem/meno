@@ -1,0 +1,100 @@
+/**
+ * How the workers of the app's page are built where that page is not Meno's (vite.web.config.ts): the large ones as entries of the page's
+ * own build, each importing the files the page has, so that a visitor fetches nothing twice; the rest whole, by themselves, as in the app
+ * (docs/ARCHITECTURE.md, *A structure edited in any page*). Each is a thread of its own either way. The app reads its files off the disk,
+ * where a second copy costs nothing and a worker sooner there is all there is to gain: its build has no part in this.
+ */
+import type { Plugin } from "vite";
+
+/** How a module writes the address of a worker: the one way there is. A build takes that, left as it is, for a worker to be bundled whole, by itself. */
+const WORKER_WRITTEN = /new URL\("(\.[\w./-]*?(\w+)Worker\.ts)", import\.meta\.url\)/g;
+
+/**
+ * The workers that import the page's files. A file two of them share holds all that either calls of it, so each takes in more than it did
+ * whole and answers its first question later: by 4 to 22 ms, for 385 to 505 kB gzipped that are not fetched for it.
+ */
+export const SHARING: readonly string[] = ["builtin", "layout", "rewrite", "structures"];
+
+/**
+ * The workers built whole, for one of four reasons. `little`: what it holds is under 31 kB gzipped, 5 ms of a line of 50 Mbit/s, and a
+ * worker is not made later for that. `page`: every page would fetch two to five files more, cut where this worker too imports them, for 39
+ * to 93 kB spared to the few that come to need it. `column`: what it shares is the column's, which most pages never fetch. `late`: it
+ * imports modules that call for much it never runs, and would answer later by as long as its own file takes to come over that line, or longer.
+ */
+export const WHOLE: Readonly<Record<string, "little" | "page" | "column" | "late">> = {
+  atomMap: "little",
+  atomsShared: "late",
+  cageTip: "page",
+  cip: "late",
+  copies: "little",
+  deciding: "page",
+  decode: "little",
+  formulaRead: "page",
+  grammar: "column",
+  growing: "late",
+  hydrogens: "little",
+  identity: "page",
+  menoFile: "little",
+  occlusion: "little",
+  pageConformers: "little",
+  picture: "late",
+  productsMap: "little",
+  rounds: "little",
+  superpose: "page",
+  surface: "little",
+};
+
+/**
+ * The file a worker built whole is put in, under `folder`. One of SHARING comes out whole too where a worker built whole names it (`cip` and
+ * `picture` hold the code that starts the layout's, and never run it): told by its name from the one the page starts, and fetched by nobody.
+ */
+export const wholeFile =
+  (folder: string) =>
+  ({ name }: { name: string }) =>
+    `${folder}/[name]${SHARING.some((worker) => name === `${worker}Worker`) ? "Whole" : ""}-[hash].js`;
+
+/**
+ * The workers of SHARING built as entries of these modules. The build ends where a worker is in neither list, so that a new one is decided
+ * on; where one's address is written another way, which this does not see; and where one imports the page itself, which runs in no worker.
+ * `apart`: the folders of what is built apart and put beside these files, held to this there.
+ */
+export const workersOfThesePages = (apart: readonly string[] = []): Plugin => ({
+  name: "meno:workers-of-these-pages",
+  apply: "build",
+  enforce: "pre",
+  transform: {
+    filter: { id: { include: /\.tsx?(\?first)?$/, exclude: /\/node_modules\// }, code: /Worker\.ts/ },
+    handler(code, importer) {
+      const written = code.replace(WORKER_WRITTEN, (whole, id: string, name: string) => {
+        if (SHARING.includes(name)) return `new URL(import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: "chunk", id, importer, name: `${name}Worker`, preserveSignature: false })})`;
+        if (!(name in WHOLE)) this.error(`${name}Worker is not named in vite.workers.ts: put it in SHARING, to import the page's files, or in WHOLE, to be built by itself`);
+        return whole;
+      });
+      return written === code ? null : { code: written, map: null };
+    },
+  },
+  generateBundle(_options, bundle) {
+    const files = Object.values(bundle);
+    const begun = files.flatMap((file) => (file.type === "chunk" && file.isEntry && file.facadeModuleId ? [file.facadeModuleId] : []));
+    for (const file of files) {
+      if (file.type === "asset") {
+        if (!/\.[cm]?[jt]sx?$/.test(file.fileName) || apart.some((folder) => file.fileName.startsWith(`${folder}/`))) continue;
+        const worker = /(\w+?)Worker(?:Whole)?-[\w-]{8}\.js$/.exec(file.fileName)?.[1] ?? "";
+        const named = () => files.some((by) => by.type === "chunk" && by.code.includes(file.fileName.split("/").pop()!));
+        if (!(worker in WHOLE) && !(SHARING.includes(worker) && !named()))
+          this.error(`${file.fileName} was built whole, beside the page's files: a worker's address is written new URL("./someWorker.ts", import.meta.url)`);
+      } else if (/Worker\.ts$/.test(file.facadeModuleId ?? "")) {
+        const taken = new Set([file.fileName]);
+        // (a set gone through gives what is added to it meanwhile)
+        for (const name of taken) {
+          const next = bundle[name];
+          if (next?.type !== "chunk") continue;
+          // (not so of the element's own first file, which holds what all its parts take and which its workers read in; `?first`: vite.shared.ts)
+          const other = begun.find((id) => id !== file.facadeModuleId && !/\/meno-workspace\.ts$/.test(id) && next.moduleIds.some((held) => held.replace(/\?first$/, "") === id));
+          if (other) this.error(`${file.name} imports ${other}, which a page or another worker begins at`);
+          for (const imported of next.imports) taken.add(imported);
+        }
+      }
+    }
+  },
+});

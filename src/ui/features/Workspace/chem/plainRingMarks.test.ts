@@ -7,10 +7,11 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { readWorkspace } from "../utils/workspace";
 import { smilesToCopy } from "./drawnSmiles";
-import { nextFree } from "./engineLayout";
+import { nextFree } from "./pieces";
 import { linesToMiddles } from "./etaLines";
 import { facesDrawn } from "./facesDrawn";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { sandwichPage } from "./testdata/olderSandwiches";
 import { CASES, CP } from "./testdata/planarChiral";
 

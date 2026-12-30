@@ -1,6 +1,6 @@
 // Complexes with a ring bound face-on whose two faces are unlike, by name and SMILES, and the hands their drawings show.
 import type { Model } from "../../store/types";
-import { stereoOf } from "../engineLayout";
+import { stereoOf } from "../stereoOf";
 import { facesDrawn } from "../facesDrawn";
 
 /** The drawing put mirrored left to right, every bond drawn as it was: another compound where a ring has a hand. */

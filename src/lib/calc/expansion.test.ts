@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { blockStraying, drawnOrbital, expansionOf, primitiveCoefficients, STRAYING_MOST, type Expansion } from "./expansion";
+import { expansionOf, type Expansion } from "./expansion";
+import { blockStraying, drawnOrbital, primitiveCoefficients, STRAYING_MOST } from "./expansionDrawn";
 import { floatsOf } from "./results";
 
 /** An s and a px primitive on one centre, and an s on another 1.4 bohr away: a function each, normalised, and an orbital each. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Restraint } from "../../../../lib/entry";
-import { OWN_NUMBERING, NUMBERING, restraintRowsIn, restraintsTable, type RestraintRow } from "../../../../lib/steps/restraints";
+import { restraintRowsIn, restraintsTable, type RestraintRow } from "../../../../lib/steps/restraints";
+import { OWN_NUMBERING, NUMBERING } from "../../../../lib/steps/numbering";
 import { dielsAlder } from "../../../../lib/chem/reactionMap.fixtures";
 import type { Wire, WorkflowSet, WorkflowStep } from "../store/types";
 import { numberingKey, type SetEntry } from "./entries";

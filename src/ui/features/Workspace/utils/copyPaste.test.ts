@@ -5,7 +5,7 @@ import { centredAt, clipItems, drawsPicture, PASTE_STEP, pastePlace, partToCopy,
 import { looksLikeSmiles } from "./looksLikeSmiles";
 import { middleOf } from "./selection";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
-import { nextFree } from "../chem/engineLayout";
+import { nextFree } from "../chem/pieces";
 import { kindOf } from "../../../../lib/io/kinds";
 import { deleteParts, emptyWorkspaceDocument } from "../document";
 import { measured } from "../../../../testing/timeouts";

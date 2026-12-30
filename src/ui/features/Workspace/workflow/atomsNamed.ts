@@ -12,7 +12,7 @@ import { signatureOf, signedAs } from "../utils/drawnLink";
 import { structuresOf } from "./entries";
 import { kindInfo } from "./kinds";
 import type { FlowParts } from "./parts";
-import { positionIds } from "./substituents";
+import { positionIds } from "./positions";
 
 /** The options of a step that name atoms, by id, each with the atoms it names - those that name any. */
 const named = (s: Pick<WorkflowStep, "kind" | "options">): [string, number[]][] =>

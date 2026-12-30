@@ -18,6 +18,7 @@ import { captionBox } from "./utils/extent";
 import { tooManyCells, tooManyLetters } from "./utils/textOnPage";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import type { SmilesList } from "./utils/smilesList";
+import "../../../testing/cleaningThere";
 
 // What text pasted on empty paper is (docs/EDITOR-2D.md, *Copy, cut and paste*): the hook mounted in a renderer that draws nothing, so
 // that it runs as the page runs it, with Meno's own readers.

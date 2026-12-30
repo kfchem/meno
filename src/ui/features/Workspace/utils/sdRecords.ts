@@ -4,8 +4,7 @@
  * with text of its own; and the rest of the drawing, one. Read here alone: for the file as it is written (../fileActions
  * `structureFileText`), and for how many records the card says it will have.
  */
-import { fragmentOf } from "../chem/cleanUp";
-import { structuresOf } from "../chem/pieces";
+import { fragmentOf, structuresOf } from "../chem/pieces";
 import { structuresTogether } from "../chem/saltsDrawn";
 import type { Drawn, DrawnRecord, EditorState, Model } from "../store/types";
 import { membersKept, recordNow, type Page } from "../workflow/entries";

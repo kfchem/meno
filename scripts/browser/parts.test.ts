@@ -24,8 +24,11 @@ it("weighs a part of the app's page with a door by itself, and the page by what 
     { fileName: "editing/chem-aaaaaaaa.js", imports: [] },
     { fileName: "editing/conversations-0DwI8WB4.js", imports: ["editing/chem-aaaaaaaa.js"] },
     { fileName: "editing/layoutWorker-aaaaaaaa.js", imports: [] },
+    // (a module of a part's own that a worker imports as well; a worker built whole beside one of the same name)
+    { fileName: "editing/structuresRead-aaaaaaaa.js", imports: ["editing/chem-aaaaaaaa.js"] },
+    { fileName: "editing/layoutWorkerWhole-aaaaaaaa.js", imports: [] },
   ];
-  expect(built.map((b) => partOf(b.fileName))).toEqual(["editor", "editor", "conversations", "editorWorkers"]);
+  expect(built.map((b) => partOf(b.fileName))).toEqual(["editor", "editor", "conversations", "editorWorkers", "pictureReading", "editorWorkers"]);
   expect(fetchedFor(PAGES["the app's page by itself, no part fetched"], built)).toEqual(["editing/chem-aaaaaaaa.js", "editing/editor-C2ia4cD_.js"]);
 });
 

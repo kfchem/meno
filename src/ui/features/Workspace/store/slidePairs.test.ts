@@ -16,6 +16,7 @@ import { partTaken } from "../utils/partTaken";
 import { atomsShared } from "../utils/atomsShared";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import type { Atom, Bond, Slide, SlideChange, SlideStep, Thing } from "./types";
+import "../../../../testing/slidesThere";
 
 type Part = { atoms: Atom[]; bonds: Bond[] };
 /** A chain of atoms from (x, y), numbered from `first`, its bonds after them. */

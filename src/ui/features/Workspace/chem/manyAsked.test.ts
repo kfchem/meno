@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
 import { watchStructures, type CleanUpPage } from "./meanwhile";
-import { partOf, piecesAsked } from "./cleanUp";
+import { partOf } from "./structuresIn";
+import { piecesAsked } from "./piecesAsked";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { cleanedInView } from "../components/cleanedInView";
 

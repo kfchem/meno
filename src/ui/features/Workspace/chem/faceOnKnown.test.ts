@@ -14,7 +14,7 @@ import { overBondedDrawn, writeMolfile } from "../../../../lib/chem/molWriter";
 import { implicitHydrogens, type Radical } from "../../../../lib/chem/perception/hydrogens";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
-import { blockOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 import { joinRefused } from "../utils/ringBySize";
 import { lonePairsOn } from "../utils/pushes";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";

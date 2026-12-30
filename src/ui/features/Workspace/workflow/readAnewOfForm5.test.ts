@@ -14,7 +14,7 @@ import { byOf } from "./doers";
 import { inputKey, stateOf } from "./flow";
 import { setRan } from "./model";
 import { notFinishedRows } from "./structuresTable";
-import { setStructuresTable } from "./run";
+import { setStructuresTable } from "./structuresSeen";
 
 type Json = { version: number; atoms: { id: number; el: string }[]; bonds: { a: number; b: number }[]; steps: WorkflowStep[]; sets: WorkflowSet[] };
 const file: Json = JSON.parse(saved);

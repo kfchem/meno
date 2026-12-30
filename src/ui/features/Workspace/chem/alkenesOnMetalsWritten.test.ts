@@ -8,7 +8,8 @@ import { smilesUnplaced } from "../utils/smilesDrawn";
 import { complexesKept, unpacked } from "./complexesKept";
 import { drawnWritten } from "./drawnSmiles";
 import { givenByMiddles } from "./faceOnDrawn";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfStructure, structureInputOf } from "./identityOf";
 
 vi.mock("../../../../lib/roles/worker", () => ({

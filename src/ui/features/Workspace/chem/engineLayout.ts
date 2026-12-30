@@ -21,10 +21,8 @@ import { rNumbersIn } from "../../../../lib/chem/rNumbers";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { straightEnds, unreadWhy, type DrawnStereo } from "../../../../lib/layout/drawn";
 import { readStereoOnce } from "../../../../lib/layout/drawnOnce";
-import { againstLowest, compared, saidOf, type Alike, type Difference, type Question, type Said, type SaidCentre } from "../../../../lib/chem/perception/stereo/compare";
-import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
+import { againstLowest, compared, type Alike, type Said, type SaidCentre } from "../../../../lib/chem/perception/stereo/compare";
 import { arrangedCentre, pairingDrawn, pairsDrawnAcross } from "../../../../lib/chem/arrangement";
-import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import { labelsClear, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { etaBondedAtomByAtom, isMetal, perceive, squarePlanarMetal, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
 import { byStructure } from "../../../../lib/layout/ranks";
@@ -52,15 +50,14 @@ import type { Bond, Model } from "../store/types";
 import { degrees, drawingOf, linesStating, narrowEnd, readAs, readIn } from "./drawing";
 import { allylEndsLaid, allylsBound } from "../../../../lib/chem/perception/allylEnds";
 import { allylEndsDrawn, allylEndsKept, allylEndsStated, statedAt } from "./allylEnds";
-import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
+import { heldSaysOther } from "./heldGroup";
 import { labelsDrawnOut } from "./identityOf";
 import { labelsClearing } from "./labelsAtMetals";
-import { plainHydrogensOf, stereoOf } from "./stereoOf";
+import { stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { IN_LINE } from "../../../../lib/chem/perception/stereo/from2d";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
-import { greatest } from "../../../../lib/chem/lists";
 import { projectionsKept } from "./projectionKept";
 import { hydrogensKept } from "./hydrogensAsked";
 import { ringsAskedFlat } from "./perspectiveAsked";
@@ -68,6 +65,10 @@ import { BETWEEN_AXIAL_AND_EQUATORIAL, recognisedSaid, withRecognisedDepth } fro
 import { cageViews } from "../../../../lib/layout/recognised";
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perception/projection/recognise";
 import * as ownMath from "../../../../lib/ownMath";
+import { stereoChange } from "./sameStereo";
+import { configurationDrawn, hydrogensFolded } from "./hydrogensFolded";
+import { bondsAt, unreadWedges, piSystems } from "./unreadWedges";
+import { nextFree } from "./pieces";
 
 export type LayoutJob = {
   input: LayoutInput;
@@ -131,21 +132,6 @@ export type LayoutJob = {
   unwedged?: ReadonlyMap<number, string>;
 };
 
-/**
- * What the engine is given for `part`: its atoms (but for the H of its
- * stereocentres), their H, bonds and charges - none, as the editor has
- * none yet - and the stereochemistry the drawing shows.
- */
-/** Each atom's bonds, by their places in `bonds`. */
-function bondsAt(bonds: readonly { a: number; b: number }[]): Map<number, number[]> {
-  const bondsOf = new Map<number, number[]>();
-  bonds.forEach((b, k) => {
-    bondsOf.set(b.a, [...(bondsOf.get(b.a) ?? []), k]);
-    bondsOf.set(b.b, [...(bondsOf.get(b.b) ?? []), k]);
-  });
-  return bondsOf;
-}
-
 /** Whether two of the donors of atom `m` are joined other than through it. */
 function chelated(bonds: readonly { a: number; b: number }[], m: number): boolean {
   const near = bondsAt(bonds);
@@ -207,44 +193,6 @@ export function wedgeOctahedron(drawing: ReturnType<typeof drawingOf>, at: numbe
   return { at, donors: spokes.map(({ d, angle, stereo }) => ({ d, angle: straight(angle), ...(stereo ? { stereo } : {}) })) };
 }
 
-/**
- * The atoms, by their places in the drawing, with a wedge that could make
- * them a stereocentre but says nothing that can be read: wedge and hashes
- * drawn opposite each other, or an atom of three bonds at which a wedge
- * states no configuration - an amine's N, a plain N-alkyl aziridine's, a B:
- * none whose lone pair
- * keeps one (lib/chem/lonePairCentres; a sulfoxide's S, a phosphine's P,
- * an aziridine's N are read, lib/layout/drawn); or an allene's end whose
- * wedge states no axis, its CH's as its CMe2's (lib/layout/drawn
- * `unreadWhy` says why).
- */
-export function unreadWedges(drawing: ReturnType<typeof drawingOf>, stereo: DrawnStereo): number[] {
-  // (the structure's bonds only, as the reader takes them: a hydrogen bond takes no place round an atom)
-  const structure = drawing.bonds.filter(ofTheStructure);
-  const bondsOf = bondsAt(structure);
-  const out = new Set<number>();
-  // (a centre by its lone pair drawn with two bonds, its H carried - a secondary phosphine's P: a centre its wedge cannot state)
-  const keepsPyramid = lonePairCentres(drawing.atoms, structure);
-  // (an allene's end: a double bond from it to an atom of two double bonds, the run's middle)
-  const doubles = (x: number) => (bondsOf.get(x) ?? []).filter((k) => structure[k].order === 2);
-  const otherEnd = (k: number, x: number) => (structure[k].a === x ? structure[k].b : structure[k].a);
-  const endsARun = (x: number) => doubles(x).some((k) => doubles(otherEnd(k, x)).length === 2);
-  for (const b of drawing.bonds) {
-    const c = b.wedge?.narrow;
-    // (an axis of chirality's end, either: its wedge says how the axis turns)
-    if (c == null || stereo.tetra.has(c) || stereo.axes.some((ax) => ax.atoms.includes(c))) continue;
-    // (an allene's end whose wedge states no axis - its other end of fewer than two different groups, an end of two alike
-    //  groups, wedges at its two ends that disagree: unread whatever its count of bonds, its CH's as its CMe2's - nothing silent)
-    if (endsARun(c)) {
-      out.add(c);
-      continue;
-    }
-    const n = bondsOf.get(c)?.length ?? 0;
-    if ((n >= 3 && drawing.atoms[c].hs <= 1) || (n === 2 && drawing.atoms[c].hs === 1 && keepsPyramid(c))) out.add(c);
-  }
-  return [...out];
-}
-
 /** A label's words that begin with an atom that can be a stereocentre, and more after it: CF, COH, SiPh - not an element's symbol, Cs or Cl. */
 const WORDS_CENTRE = /^(C|Si|Ge|Sn|P|S)(?![a-z])./;
 
@@ -271,22 +219,6 @@ function wedgesOfWords(model: Model, id: number, now: (id: number) => { x: numbe
   const degree = degrees(model.bonds);
   const own = on.flatMap((b) => ((b.stereo === "up" || b.stereo === "down") && narrowEnd(b, degree) === id ? [[b.id, way > 0 ? b.stereo : b.stereo === "up" ? "down" : "up"] as const] : []));
   return own.length ? new Map(own) : null;
-}
-
-/**
- * Each star at a haptic bond's end, by its place in `part`: the pi system
- * it stands for, its atoms by their places - which the engine draws round
- * it (a ring face-on to its metal), as it does a written-out label's.
- */
-export function piSystems(part: Model, drawing: ReturnType<typeof drawingOf>): Map<number, number[]> {
-  const pi = new Map<number, number[]>();
-  for (const b of part.bonds) {
-    if (!b.endpoints?.length || b.attach === "any") continue;
-    const star = [b.a, b.b].map((id) => drawing.index.get(id)!).find((i) => i != null && part.atoms[i].el === "*");
-    const atoms = b.endpoints.map((id) => drawing.index.get(id)).filter((i): i is number => i != null);
-    if (star != null && atoms.length === b.endpoints.length) pi.set(star, atoms);
-  }
-  return pi;
 }
 
 /** Within how many degrees, all four bonds together, a metal lies as near to the X as to the upright cross: read as the X (`fourForms`), and so laid out. */
@@ -352,10 +284,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   const stereo: DrawnStereo = unplaced ? { tetra: new Map(), cisTrans: new Map(), axes: [], cumulated: [] } : readStereoOnce(drawing.atoms, drawing.bonds);
   // (the configuration laid out: what the drawing keeps, where it keeps any - part 15, phase 3: its looks drawn again from it - else what
   //  its marks say: configuration/kept)
-  const { tetra, cisTrans, axes, cumulated } =
-    !unplaced && keepsAny(part)
-      ? keptAsDrawn(part, drawing, keptReading(part, saidOf(drawing.atoms, drawing.bonds, part.atoms.map((a) => a.id), () => false, stereo)).said)
-      : stereo;
+  const { tetra, cisTrans, axes, cumulated } = unplaced ? stereo : configurationDrawn(part, drawing, stereo);
   // (a double bond drawn straight at an end, its configuration not given: that end kept straight - IUPAC 2006 ST-4.4 - so that
   //  what is laid out leaves it unsaid too, rather than saying one or the other)
   const straight = unplaced ? new Set<number>() : straightEnds(drawing.atoms, drawing.bonds);
@@ -387,18 +316,8 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
         `(${unreadWhy(drawing.atoms, drawing.bonds, unread[0])}), so nothing was moved`,
     );
   }
-  // an H on a stereocentre, bonded to nothing else: the centre's own - but an H that is more than an H (a 2H, a 3H), which folded
-  // into its centre's count would be lost, and would leave the centre two H's alike where its groups differ only by isotope
-  const foldedInto = new Map<number, number>();
-  // (each bond of the drawing counted, a hydrogen bond too: an H drawn with one stays an atom here. Never into a metal of the d or f
-  //  block: its H is an atom of its own, as identity keeps it - the core's test says so)
-  const plain = plainHydrogensOf(part, drawing.bonds);
-  part.atoms.forEach((_, h) => {
-    if (!plain[h]) return;
-    const b = drawing.bonds[bondsOf.get(h)![0]];
-    const c = b.a === h ? b.b : b.a;
-    if (tetra.has(c)) foldedInto.set(h, c);
-  });
+  // (an H on a stereocentre, bonded to nothing else: the centre's own)
+  const foldedInto = hydrogensFolded(part, drawing, tetra, bondsOf);
   const kept = part.atoms.map((_, i) => i).filter((i) => !foldedInto.has(i));
   const at = new Map(kept.map((i, k) => [i, k]));
   // (the octahedra drawn with wedges, by input index)
@@ -1439,53 +1358,6 @@ function boundRingDoubles(part: Model, job: Pick<LayoutJob, "bound">): string[] 
   });
 }
 
-/**
- * Whether a drawing `after` shows the stereochemistry `was` shows - its
- * centres, double bonds and axes, by atom id - and none `was` does not
- * state (`stereoChange`): the drawing's question, every group still on the
- * face it was drawn on, a wedge that states nothing too (as Draw as chair,
- * a chair's flip and a Newman projection's turn must keep it) - what the
- * groups its labels hold say with it (chem/heldGroup).
- */
-export function sameStereo(was: Model, after: Model): boolean {
-  return stereoChange("faces kept", was, after) === null && !heldSaysOther(was, after);
-}
-
-/**
- * How a drawing `after` differs in stereochemistry from `was`, by atom id
- * (lib/chem/perception/stereo/compare `compared`): "changed" where a
- * configuration `was` shows is lost, turned or no longer a unit, "gained"
- * where `after` shows one `was` does not state - a centre, a double bond
- * or an axis drawn so that it says none (readStereo), and not in `asked` -
- * which would be the layout's choice, not the structure's; null where it
- * shows the same. Only where `was` is drawn: atoms not yet placed - all on
- * one point, a SMILES's before it is laid out - state nothing to keep.
- * `question`: lib/chem/perception/stereo/compare `Question` - Clean-up's
- * check asks whether a configuration changed.
- */
-function stereoChange(question: Question, was: Model, after: Model, asked?: { centres: Set<number>; doubles: Set<string>; axes: Set<string> }, given?: { doubles: Set<string>; axes: Set<string> }): "changed" | "gained" | null {
-  const place = new Map(was.atoms.map((a) => [a.id, a]));
-  const drawnApart = (...ids: number[]) => ids.some((id) => ids.some((other) => ownMath.hypot(place.get(id)!.x - place.get(other)!.x, place.get(id)!.y - place.get(other)!.y) > 1e-6));
-  const now = stereoOf(after);
-  const before = stereoOf(was);
-  // (as the one comparison is meant: a unit at an atom two of whose groups are alike, either side, is none there)
-  const differences = compared(before, now, new Map(), { was: alikeIn(was), now: alikeIn(after) }, question);
-  const key = (d: Difference) => (d.kind === "centre" ? "" : `${Math.min(...d.at)},${Math.max(...d.at)}`);
-  // (an odd cumulene's cis or trans, an axis, the structure's own text gives: what its drawing said of it is not kept)
-  const givenHere = (d: Difference) => (d.kind === "double" ? given?.doubles.has(key(d)) : d.kind === "axis" ? given?.axes.has(key(d)) : false);
-  // (nor of a label read as an atom where its bonds leave its group by several: heldSaysOther asks of that group itself, and heldSaysMore)
-  const atSuch = atLabelOfSeveral(was);
-  if (differences.some((d) => d.how !== "closed" && !givenHere(d) && !atSuch(d))) return "changed";
-  const gained = differences.some((d) => {
-    if (d.how !== "closed" || atSuch(d)) return false;
-    if (d.kind === "centre") return !asked?.centres.has(d.at) && place.has(d.at) && drawnApart(d.at, ...now.centres.get(d.at)!.neighbours.filter((n) => place.has(n)));
-    const ends = d.at.filter((id) => place.has(id));
-    return !(d.kind === "double" ? asked?.doubles : asked?.axes)?.has(key(d)) && drawnApart(...ends);
-  });
-  return gained || (differences.some((d) => d.how === "closed" && atSuch(d)) && heldSaysMore(was, after)) ? "gained" : null;
-}
-
-export { stereoOf } from "./stereoOf";
 
 export type StereoShown = Said;
 
@@ -1527,11 +1399,6 @@ export function statedOf(job: LayoutJob, part: Model): StereoShown {
 export function stereoAgainst(stated: StereoShown, now: StereoShown, alike?: { was: Alike; now: Alike }): "changed" | "gained" | null {
   const differences = compared(stated, now, new Map(), alike, "configuration changed");
   return differences.some((d) => d.how !== "closed") ? "changed" : differences.length ? "gained" : null;
-}
-
-/** The first id no atom or bond of `model` has. */
-export function nextFree(model: Model): number {
-  return Math.max(0, greatest(model.atoms.map((a) => a.id)), greatest(model.bonds.map((b) => b.id))) + 1;
 }
 
 /**

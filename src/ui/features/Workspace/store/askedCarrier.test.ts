@@ -12,11 +12,12 @@ import { drawnOf, processFileContent } from "../utils/io";
 import { askedAs, waitingAt, wordsForAll, wordsOf } from "../workflow/asked";
 import { answersOn } from "../workflow/answerOn";
 import { carrierOpen } from "../workflow/carriersAsked";
-import { CARRIER, CHECK_OPTIONS } from "../workflow/checkStructures";
+import { CARRIER, CHECK_OPTIONS } from "../workflow/checkOptions";
 import { setMembers } from "../workflow/entries";
 import { inputKey, resultOf } from "../workflow/flow";
 import { connectStoreToDocument, createEditorStore } from ".";
 import type { Model, WorkflowStep } from "./types";
+import "../../../../testing/runsThere";
 
 /** A MOL block by hand: its atoms by element, on a circle, and its bonds from 1: "1-2" single, "1=2" double, "1:2" aromatic, as a file gives a ring without saying which N has the H, "1^2" a wedge. */
 const block = (els: string, bonds: string): string => {

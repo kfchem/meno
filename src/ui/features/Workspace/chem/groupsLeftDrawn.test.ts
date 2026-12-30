@@ -24,8 +24,9 @@ import { ringThere } from "../utils/rings";
 import { drawnStructureBox } from "../utils/tiedCaptions";
 import { tiedTo } from "../utils/tiedSaying";
 import { mapStanding } from "./atomMap";
-import { cleanUp, DRAWN_FLAT, fragmentsHolding, type NotAllAsAsked } from "./cleanUp";
-import { nextFree } from "./engineLayout";
+import { cleanUp } from "./cleanUp";
+import { fragmentsHolding, nextFree } from "./pieces";
+import { DRAWN_FLAT, type NotAllAsAsked } from "./cleanUpSaid";
 import { drawnAt, heldMap, schemeOf } from "./testdata/reactionStep";
 import { staySaid, type Stayed } from "./tiedTo";
 

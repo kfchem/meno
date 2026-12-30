@@ -14,6 +14,7 @@ import { partsOf } from "./parts";
 import { placeResults, runStep, whyNot, type RunWith } from "./run";
 import StepCard from "./StepCard";
 import { leftByCut } from "../clipboardActions";
+import "../../../../testing/runsThere";
 
 /** A water, its oxygen moved along by `k` hundredths of an ångström: each one told apart. */
 const water = (k = 0, extra: Partial<Molecule3D> = {}): Omit<Molecule3D, "id" | "at"> => ({

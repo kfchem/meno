@@ -4,7 +4,8 @@ import type { ReactElement, ReactNode } from "react";
 import type { WorkflowStep } from "../store/types";
 import StepCard, { Port, stateLine } from "./StepCard";
 import { kindInfo } from "./kinds";
-import { PORT_SHARE, portSize } from "./look";
+import { PORT_SHARE } from "./look";
+import { portSize } from "./wireLanes";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer draws the port.
 

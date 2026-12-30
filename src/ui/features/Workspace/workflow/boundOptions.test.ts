@@ -1,7 +1,8 @@
 /** Options from a property on a step Meno runs (docs/WORKFLOWS.md, *Options from a property*): Torsion restraints' strength `= k`, entry by entry. */
 import { describe, expect, it } from "vitest";
 import type { Property } from "../../../../lib/entry";
-import { ONE_EXIT, torsionsHow, torsionsNeeds } from "./kinds";
+import { ONE_EXIT } from "./kinds";
+import { torsionsHow, torsionsNeeds } from "./kindSaid";
 import { torsionsSet } from "./structureSteps";
 import { readWorkflow } from "./saved";
 import type { SetEntry } from "./entries";

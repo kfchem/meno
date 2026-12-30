@@ -4,7 +4,8 @@ import { NO_ANSWER_CAME, NOT_YET } from "../../../../lib/table";
 import { AGAIN_MS, jobsWaiting } from "../../../../lib/work/keptWorker";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import type { Bond } from "../store/types";
-import { drawnHash, placedRecord, recordNow, whenDrawnKnown } from "../workflow/entries";
+import { drawnHash, placedRecord, recordNow } from "../workflow/entries";
+import { whenDrawnKnown } from "../workflow/entriesMade";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
 import { ANSWER_MOST_MS, constitutionKnown, forgetIdentities, identitiesAsked, identityKnown, IN_PLACE_MOST, SHOWN_MS, useIdentitiesAnswered } from "./identityOff";
 

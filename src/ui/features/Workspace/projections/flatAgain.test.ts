@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { menuWords } from "../../../../lib/doc/stepWords";
-import { cleanUp, DRAWN_FLAT } from "../chem/cleanUp";
+import { cleanUp } from "../chem/cleanUp";
+import { DRAWN_FLAT } from "../chem/cleanUpSaid";
 import { identityOfDrawn } from "../chem/identityOf";
 import { laidOnFreeIds } from "../chem/meanwhile";
 import { createWorkspaceDocument } from "../document";

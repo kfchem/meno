@@ -3,7 +3,7 @@ import { identityInputOf, identityOfDrawn } from "../chem/identityOf";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { chairDrawing, chairOf, chairsIn, placeHeld } from "./chair";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import { CHAIR_CHANGED, chairFromFlat, flatRingOf, type FromFlat, groupKind, NOT_DRAWN } from "./fromFlat";
 import { measured } from "../../../../testing/timeouts";
 import { cipMarksOf } from "../chem/cipMarks";
@@ -393,7 +393,8 @@ describe("Draw as chair on a page", () => {
     expect(axialOf(doc.getState().model)).toMatchObject({ axial: 2, equatorial: 0 });
     expect(identityOfDrawn(doc.getState().model).text).toBe(was);
     // (Draw flat: no depth, the compound the same)
-    const { cleanUp, DRAWN_FLAT } = await import("../chem/cleanUp");
+    const { cleanUp } = await import("../chem/cleanUp");
+    const { DRAWN_FLAT } = await import("../chem/cleanUpSaid");
     await cleanUp(store, null, DRAWN_FLAT);
     expect(doc.getState().model.atoms.every((a) => a.z == null)).toBe(true);
     expect(identityOfDrawn(doc.getState().model).text).toBe(was);
@@ -652,7 +653,8 @@ describe("Draw as chair as the page draws it: offered only where the page then d
     expect(chairsIn(chair, new Set(chair.atoms.map((a) => a.id)))).toHaveLength(1);
     expect(identityOfDrawn(chair).text).toBe(identityOfDrawn(flat).text);
     expect(sameStereo(flat, chair), "each ring atom's groups on the faces the flat drawing says").toBe(true);
-    const { cleanUp, DRAWN_FLAT } = await import("../chem/cleanUp");
+    const { cleanUp } = await import("../chem/cleanUp");
+    const { DRAWN_FLAT } = await import("../chem/cleanUpSaid");
     await cleanUp(store, null, DRAWN_FLAT);
     const back = doc.getState().model;
     expect(back.atoms.every((a) => a.z == null), "laid flat").toBe(true);
@@ -688,7 +690,8 @@ describe("Draw as chair as the page draws it: offered only where the page then d
     expect(identityOfDrawn(flipped).text).toBe(identityOfDrawn(flat).text);
     // (each ring atom's groups from axial to equatorial and back: as many axial now as were equatorial)
     expect(axialOf(flipped)).toEqual({ axial: first.equatorial, equatorial: first.axial });
-    const { cleanUp, DRAWN_FLAT } = await import("../chem/cleanUp");
+    const { cleanUp } = await import("../chem/cleanUp");
+    const { DRAWN_FLAT } = await import("../chem/cleanUpSaid");
     await cleanUp(store, null, DRAWN_FLAT);
     const back = doc.getState().model;
     expect(back.atoms.every((a) => a.z == null), "laid flat").toBe(true);

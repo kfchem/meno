@@ -10,7 +10,8 @@ import { takenBy } from "./kinds";
 import { addTableSet, membersSettled, TABLE_SET, tableSetSize } from "./model";
 import { partsOf } from "./parts";
 import { NumberBody, TableBody } from "./ValueBody";
-import { NAME_DOWN, PX, SET_PAD, TABLE_COLUMN_GAP_PX, TABLE_FOOT_PX, TABLE_GAP_PX, TABLE_HEAD_PX, TABLE_ROW_PX, tableBodyPx } from "./look";
+import { NAME_DOWN, PX, SET_PAD, TABLE_FOOT_PX, TABLE_GAP_PX, TABLE_HEAD_PX, TABLE_ROW_PX, tableBodyPx } from "./look";
+import { TABLE_COLUMN_GAP_PX } from "./wireLanes";
 
 const TABLE = readTable("name,energy (kcal/mol),ok\na,1.5,yes\nb,n/a,no\nc,2.25,yes\n");
 

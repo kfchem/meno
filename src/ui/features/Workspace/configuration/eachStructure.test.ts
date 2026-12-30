@@ -18,7 +18,7 @@ import { forFlatReaders } from "../chem/drawing";
 import { smilesToCopy } from "../chem/drawnSmiles";
 import { drawingOf } from "../chem/fromSmiles";
 import { identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
-import { blocksOf } from "../chem/make3d";
+import { blocksOf } from "../chem/blocks3d";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";

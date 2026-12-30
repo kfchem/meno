@@ -9,7 +9,8 @@ import { setMembers } from "../workflow/entries";
 import { addSet } from "../workflow/model";
 import { framesFitted } from "../workflow/fitFrames";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
-import { cleanUp, CleanUpStopped, failureSaid } from "./cleanUp";
+import { cleanUp, CleanUpStopped } from "./cleanUp";
+import { failureSaid } from "./cleanUpSaid";
 import { askedAtMenu, askedByKey, keyCleansSet, structuresOfSet } from "./cleanUpAsked";
 
 const k = NOMINAL_BOND_LENGTH;

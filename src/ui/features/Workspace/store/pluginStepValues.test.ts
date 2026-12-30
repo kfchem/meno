@@ -34,6 +34,7 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { stepRole } from "../workflow/doers";
 import type { StepKind } from "../workflow/kinds";
 import type { Option } from "../../../../lib/options";
+import "../../../../testing/runsThere";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 

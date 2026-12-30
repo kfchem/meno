@@ -11,10 +11,11 @@ import type { Bond, Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
 import { forFlatReaders } from "./drawing";
 import { smilesToCopy } from "./drawnSmiles";
-import { nextFree } from "./engineLayout";
+import { nextFree } from "./pieces";
 import { linesToMiddles } from "./etaLines";
 import { facesDrawn } from "./facesDrawn";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
 import { CASES, CP, hands, pair } from "./testdata/planarChiral";
 
