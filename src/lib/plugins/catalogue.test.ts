@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { acceptCatalogue, offeredFor, offersOf, type Catalogue } from "./catalogue";
+import { acceptCatalogue, type Catalogue } from "./catalogue";
+import { offeredFor, offersOf } from "./offers";
 
 const HEX = "a".repeat(64);
 

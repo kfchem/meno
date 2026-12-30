@@ -21,8 +21,7 @@ import { smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/openSaid";
 import type { useLayingOut } from "./layingOut";
 import { aboutPutDown, opensSaid } from "./utils/opensSaid";
 import { leftOutSaid } from "./utils/readNotes";
-import { copyForms, copyWritten, PICTURE_NOT_COPIED } from "./copyForms";
-import { PICTURE_NOT_MADE, pictureItems } from "./picture";
+import { copyForms, copyWritten, PICTURE_NOT_COPIED, PICTURE_NOT_MADE } from "./copyForms";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import { begunIn, type Begun } from "../../../lib/doc/begun";
 import { documentOf, type EditorStore } from "./store";
@@ -43,7 +42,7 @@ import { EVERY_PART, type PartsGiven } from "./pageParts";
 import { compoundBeforeSmiles } from "./chem/resolve";
 import { tableAsText } from "./utils/tableOnClipboard";
 import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
-import { doorFor } from "./parts/asked";
+import { askedOf, doorFor } from "./parts/asked";
 import { toCome } from "./parts/registry";
 import { smilesListDrawn } from "./utils/smilesListDrawn";
 import { pastePut, smilesListPasted, type TextPut } from "./utils/textOnPage";
@@ -211,14 +210,17 @@ export function useClipboardActions(
         ? await picturePng(alone).then((png) => (png ? [{ flavor: "png" as const, bytes: png }] : [])).catch(() => [])
         : !drawsPicture(p)
         ? []
-        : await pictureItems(
-            p,
-            state,
-            styleOf(state.docStyle),
-            undefined,
-            undefined,
-            // (a copy begun since: this one's pictures are not made on)
-            () => mine !== begun.current,
+        : // (what makes them fetched where it is still to come: where it cannot be, the structure is copied all the same, and that is said)
+          await askedOf("exporting", (made) =>
+            made.pictureItems(
+              p,
+              state,
+              styleOf(state.docStyle),
+              undefined,
+              undefined,
+              // (a copy begun since: this one's pictures are not made on)
+              () => mine !== begun.current,
+            ),
           ).catch((e: unknown) => {
             // (its molecules in 3D not drawn: no picture, and said; the structure copied all the same)
             if (e instanceof SolidsNotDrawn) onError(PICTURE_NOT_MADE);

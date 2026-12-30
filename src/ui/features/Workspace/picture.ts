@@ -24,31 +24,29 @@
 import { seenDrawing, seenOnly } from "./utils/stacks";
 import { clipboardTakes, type ClipItem, type Flavor } from "../../../lib/clipboard";
 import { cfbStreams } from "../../../lib/binary/cfb";
-import { textOf, withDpi } from "../../../lib/binary/png";
+import { withDpi } from "../../../lib/binary/png";
 import { emfComments, layoutEmf, MOST_EMF_BYTES } from "../../../lib/chem/emf";
 import { createSVG, SolidsNotDrawn, solidsHeld, type Layout, type LayoutOptions } from "../../../lib/chem/layout2d";
 import { levelParts, pictureSvg, type PictureLayout } from "../../../lib/chem/levelledPicture";
 import { style3dOf } from "./style3dOf";
 import type { DrawingStyle } from "../../../lib/chem/style";
 import { gvmlImages, gvmlPicture } from "../../../lib/office/gvml";
-import { drawingLayout, seenAsDrawn, type PictureState } from "./fileActions";
+import { drawingLayout, type PictureState } from "./drawingLayout";
+import { seenAsDrawn } from "./exportMade";
+import { fromPng } from "./structureInPicture";
 import type { PictureLaid } from "./utils/pictureShown";
 import type { Drawn } from "./store/types";
 import { readRecord } from "./utils/copyPaste";
-import { copiedPng, PNG_KEY, rasterFrame, rasterized, recorded, recordOf } from "./copiedPng";
+import { copiedPng, rasterFrame, rasterized, recorded, recordOf } from "./copiedPng";
 import { solidsImageOn, solidsPicture, type SolidsDrawn } from "./render3d";
 import { solidsOnLevels } from "./solidsOnLevels";
 import { plexReady } from "./pageGl/valueChips";
 import { breath } from "./utils/breath";
 import { withLetters } from "./utils/withLetters";
 import { useAppSettings } from "../../../lib/settings/appSettings";
-import { pictureInHtml } from "../../../lib/pictureHtml";
 import { pictureCopiedAt } from "../../../lib/settings/copiedPicture";
 
 export { pictureDpiFor, rasterFrame, rasterized } from "./copiedPng";
-
-/** What a copy says where its molecules in 3D cannot be drawn: no picture of it made, its record and text forms copied. */
-export const PICTURE_NOT_MADE = "No picture was made, as the molecules in 3D could not be drawn: what was copied can still be pasted into Meno.";
 
 /** What marks Meno's record in an EMF's comment. */
 const EMF_MARK = "MENO";
@@ -272,14 +270,9 @@ export async function drawnPng(part: Drawn, aromatic: PictureState, style: Drawi
   return withDpi(made.png, dpi);
 }
 
-/** The structure a picture on the clipboard carries, if it carries one. */
-export async function structureInPicture(item: ClipItem): Promise<Drawn | null> {
-  if (item.flavor === "html") {
-    const png = pictureInHtml(item.text ?? "");
-    return png && fromPng(png);
-  }
+/** The structure a picture of Office's carries, if it carries one: what its own clip format holds, or an object Meno served. A picture's own is read by the page (./structureInPicture). */
+export function structureInOffices(item: ClipItem): Drawn | null {
   if (!item.bytes) return null;
-  if (item.flavor === "png") return fromPng(item.bytes);
   if (item.flavor === "object") return fromObject(item.bytes);
   if (item.flavor !== "gvml") return null;
   for (const { name, data } of gvmlImages(item.bytes)) {
@@ -311,9 +304,4 @@ function fromObject(storage: Uint8Array): Drawn | null {
   if (record) return record;
   const picture = streams?.get("/MenoPicture");
   return picture ? fromEmf(picture) : null;
-}
-
-function fromPng(png: Uint8Array): Drawn | null {
-  const text = textOf(png, PNG_KEY);
-  return text ? readRecord(text) : null;
 }

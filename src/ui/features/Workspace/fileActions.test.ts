@@ -1,21 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  drawingLayout,
-  drawingSvg,
-  seenDrawingSvg,
-  exportKindOf,
-  exportKinds,
-  xyzFileText,
-  exportPxPerWorld,
-  fileNameOf,
-  holdsOfDrawn,
-  structureFileText,
-  suggestedExportPath,
-  suggestedSavePath,
-  writtenWhere,
-  type PictureState,
-  keepsOld,
-} from "./fileActions";
+import { drawingLayout, drawingSvg, exportKindOf, exportKinds, xyzFileText, exportPxPerWorld, fileNameOf, holdsOfDrawn, suggestedExportPath, suggestedSavePath, writtenWhere, type PictureState, keepsOld } from "./fileActions";
+import { seenDrawingSvg, structureFileText } from "./exportMade";
 import { optionsFor, WRITERS } from "../../../lib/io/writers";
 import { heldElsewhere, setSavedPathOf, writingTo } from "../../../lib/doc/savers";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";

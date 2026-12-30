@@ -5,7 +5,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { ACS_1996 } from "../../../../lib/chem/style";
 import { cutName, useLabelFonts, type TypefaceState } from "../../../fonts/typefaces";
-import { seenDrawingSvgs } from "../fileActions";
+import { seenDrawingSvgs } from "../exportMade";
 import type { Drawn } from "../store/types";
 import { fontOf } from "./writeSlides";
 

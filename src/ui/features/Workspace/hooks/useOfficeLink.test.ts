@@ -3,6 +3,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { readRecord } from "../utils/copyPaste";
 import { HOLDS_MORE_SAID, linkToOffice } from "./useOfficeLink";
+import "../../../../testing/exportingThere";
 
 // (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: a stand-in canvas where they are, or, `drawn` false, none)
 const drawing = vi.hoisted(() => ({ drawn: true }));

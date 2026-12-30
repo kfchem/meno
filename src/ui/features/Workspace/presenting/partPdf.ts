@@ -10,7 +10,8 @@
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { pdfOfPages, type PagesDeps } from "../../../../lib/pdf/drawnPages";
 import { factorFor, mmOfPx, type PictureDrawn } from "../../../../lib/picture/askedWidth";
-import { pictureDrawn, type PictureState } from "../fileActions";
+import { type PictureState } from "../fileActions";
+import { pictureDrawn } from "../exportMade";
 import type { Drawn } from "../store/types";
 import type { Box } from "../utils/extent";
 import { draws, EVERYWHERE, leftOutOf } from "./notDrawn";

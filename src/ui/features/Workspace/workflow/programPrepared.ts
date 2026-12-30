@@ -1,5 +1,5 @@
 /** What a plugin prepared to be run, read: the command, its files and what it may take of the computer (docs/PLUGINS.md); asked by a step's run and by a render. */
-import { isId } from "../../../../lib/plugins/manifest";
+import { isId } from "../../../../lib/plugins/declared";
 import { readRefused } from "./programsKept";
 import type { Prepared, Then } from "./programs";
 

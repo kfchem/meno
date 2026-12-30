@@ -1,4 +1,4 @@
-import { carriedDrawing, recordDrawings, seenDrawing, seenOnly } from "./utils/stacks";
+import { carriedDrawing, recordDrawings, seenDrawing } from "./utils/stacks";
 import { askWhere, isThere } from "../../../lib/io/chosen";
 import { withLinkGroups } from "../../../lib/chem/linkSgroups";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
@@ -15,16 +15,13 @@ import { exportOf, mappedPairSdf } from "./chem/atomMap";
 import { pageSchemes, pairedSdf, schemeOfMap } from "./chem/structureMaps";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
-import { SolidsNotDrawn, svgSize, textSize, type SvgLetters } from "../../../lib/chem/layout2d";
-import { breath } from "./utils/breath";
-import { typefacesNamed, withLetters } from "./utils/withLetters";
-import { levelParts, pictureSvg, svgOfLevels } from "../../../lib/chem/levelledPicture";
+import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import { withRingStars, writeMolfile, writeMolfile3d, type Atom3D } from "../../../lib/chem/molWriter";
 import { forFlatReaders } from "./chem/drawing";
 import { molfileText, rxnText, sdfText } from "./chem/drawnText";
 import { notInReaction, reactionArrows } from "./chem/reactionFile";
-import { inPoints, styleOf, type DrawingStyle } from "../../../lib/chem/style";
-import { factorFor, mmOfPx, sizedSvg, svgInPoints, widthAsked, type PictureDrawn } from "../../../lib/picture/askedWidth";
+import { styleOf } from "../../../lib/chem/style";
+import { svgInPoints, widthAsked } from "../../../lib/picture/askedWidth";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
 import { circlesOf } from "./utils/rings";
 import { useEditorStore } from "./store";
@@ -44,34 +41,24 @@ import { quadrupleSaid } from "./chem/quadrupleWritten";
 import { FAILURE_WORDS, UNREAD_SAID } from "./workflow/failures";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
 import { style3dOf } from "./style3dOf";
-import { solidsImageOn } from "./render3d";
-import { solidsOnLevels } from "./solidsOnLevels";
-import { plexReady } from "./pageGl/valueChips";
 import type { OptionValues } from "../../../lib/options";
 import { extensionOf, SD_CAPTION, SD_CHARGE, SD_ENERGY, SD_IMAGINARY, SD_MULTIPLICITY, speciesOf, type Writer, type WriterId } from "../../../lib/io/writers";
 import { pluginById } from "../../../lib/calc/catalog";
 import { readerClient } from "../../../lib/calc/workers";
-import { writtenAtoms, writtenOf } from "./utils/written";
-import { writtenTogether } from "./utils/superposition3d";
-import { recordsIn, withEach } from "../../../lib/chem/entryRecords";
-import { pdbSaid } from "../../../lib/chem/pdbSaid";
-import { writePdb } from "../../../lib/chem/pdbWriter";
+import { writtenOf } from "./utils/written";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
 import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
-import { greatest, least } from "../../../lib/chem/lists";
-import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { tieRenumbered } from "./utils/tiedCaptions";
-import type { Box } from "./utils/extent";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
-import { notInSvg, picturesInSvg, type PictureLaid } from "./utils/pictureShown";
+import { notInSvg, picturesInSvg } from "./utils/pictureShown";
 import { officeSendOf } from "./officeSend";
 import { doorFor } from "./parts/asked";
+import { part as partThere } from "./parts/registry";
 import { EVERYWHERE, leftOutOf, notDrawnOn } from "./presenting/notDrawn";
 import { sayNotIn } from "./presenting/notInSaid";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
 import { framesWritten, looseApart, recordTitles, setRecordsOf, setsWhole, wordedAtoms } from "./utils/sdRecords";
-import { seenLayout, type PictureState } from "./drawingLayout";
 
 /** A drawing laid out and written as a picture, for those that take it from here. */
 export { drawingLayout, drawingSvg, exportPxPerWorld, type PictureState } from "./drawingLayout";
@@ -82,7 +69,7 @@ export function fileNameOf(path: string): string {
 }
 
 /** A file's name without its folder or its extension. */
-function stem(path: string): string {
+export function stem(path: string): string {
   const name = path.split(/[\\/]/).pop() ?? "";
   return name.replace(/\.[^.]*$/, "");
 }
@@ -228,22 +215,22 @@ export function suggestedExportPath(
 
 /**
  * The drawing as the file at `path` is to hold it: an RXN file for `.rxn` -
- * the reaction its arrow shows, throwing where it shows none - a PDB file
- * for `.pdb`, its molecules in 3D only (`pdbFileText`), an SD file for
+ * the reaction its arrow shows, throwing where it shows none - an SD file for
  * `.sdf`, a MOL file for anything else, titled with the file's own
  * name, as the writer's options say (lib/io/writers): in V3000, or in V2000
  * where V2000 holds it; an SD file's molecules in 3D in the frame each
  * shows, or in every frame. A cage drawn in perspective is given the wedges
  * that say its stereochemistry, which the file has no other way to hold.
+ * A PDB file is another's to write, with all that is exported: ./exportMade
+ * `structureFileText`.
  */
-export function structureFileText(given: Drawn, path: string, options: OptionValues = {}, style3d: Style3D = STYLE_3D): string {
+export function drawnFileText(given: Drawn, path: string, options: OptionValues = {}): string {
   const title = stem(path);
   // (its arrows between atoms written as data on their two atoms, in a MOL or SD file: lib/chem/linkSgroups)
-  const drawn = /\.(rxn|pdb|xyz)$/i.test(path) ? given : withLinkGroups(given, given.relations);
+  const drawn = /\.(rxn|xyz)$/i.test(path) ? given : withLinkGroups(given, given.relations);
   const version = options.version === "V3000" ? "V3000" : "auto";
   // (of a stack of drawings, the record it shows - but in an SD file, every record: utils/stacks)
   if (/\.rxn$/i.test(path)) return rxnText(drawn, { title, version });
-  if (/\.pdb$/i.test(path)) return pdbFileText(drawn.molecules3d ?? [], options, style3d);
   if (/\.xyz$/i.test(path)) return xyzFileText(drawn.molecules3d ?? [], title, options);
   if (!/\.sdf$/i.test(path)) return molfileText(drawn, { title, version });
   // an SD file: the drawing, each record of a stack of drawings a record of
@@ -597,38 +584,6 @@ export function xyzFileText(molecules: readonly Carried3D[], title: string, opti
   return writeXyz(frames);
 }
 
-/**
- * Molecules in 3D as a PDB file holds them (lib/chem/pdbWriter): what a PDB
- * file gave, in its own residues and chains; any other, a residue of its
- * own - each in the frame it shows, or, every frame, a model for each frame
- * there is, each molecule in its frame of that number, or in the frame it
- * shows where it has none of that number - with the bonds that frame has,
- * and what the file says of its atoms in it.
- * One where its file had it; several, one system, as they stand on the
- * page, each turned and placed as it is seen, as a writer is given them
- * (utils/written `writtenAtoms`). The file's CONECT records serve every
- * model: the first model's bonds. Throws where there are none.
- */
-export function pdbFileText(molecules: readonly Carried3D[], options: OptionValues = {}, style3d: Style3D = STYLE_3D): string {
-  if (!molecules.length) throw new Error("There are no molecules in 3D to write: a PDB file holds no drawing.");
-  const framesOf = (m: Carried3D) => 1 + (m.frames ?? []).filter((f) => f.length === 3 * m.atoms.length).length;
-  const count = options.frames === "all" ? greatest(molecules.map(framesOf)) : 1;
-  const placed = molecules.length > 1;
-  const models = Array.from({ length: count }, (_, i) => {
-    const frames = molecules.map((m) => (options.frames === "all" && i < framesOf(m) ? i : m.frame));
-    // (superposed structures on each other in each model, as the page has them in each frame)
-    return writtenTogether(molecules, frames).map((m, k) => {
-      const bp = m.biopolymer ?? m.fileResidues;
-      return { atoms: writtenAtoms(m, frames[k], placed, style3d), bonds: bondsAt(m, frames[k]), ...(bp ? { biopolymer: withEach(bp, [recordsIn(bp, frames[k] ?? 0)]) } : {}) };
-    });
-  });
-  return writePdb(models, { inPlace: !placed });
-}
-
-/** What a PDB file of these molecules does not say as they are, a sentence for each thing (lib/chem/pdbSaid): said on the card before it is written. */
-export const pdbNotes = (molecules: readonly Carried3D[]): string[] =>
-  pdbSaid(molecules.map((m) => ({ atoms: m.atoms, bonds: m.bonds, biopolymer: m.biopolymer ?? m.fileResidues, name: m.title || (m.name ? stem(m.name) : undefined), hydrogensAdded: m.hydrogensAdded })));
-
 /** A molecule in 3D's atoms in one of its frames, where its file had them, in ångströms. */
 function frameAtoms(m: Carried3D, frame = 0): Atom3D[] {
   const n = m.atoms.length;
@@ -644,63 +599,6 @@ function frameAtoms(m: Carried3D, frame = 0): Atom3D[] {
     ...(a.radical ? { radical: a.radical } : {}),
     ...(a.isotope ? { isotope: a.isotope } : {}),
   }));
-}
-
-/**
- * `drawingSvg`, its molecules in 3D an image drawn as the canvas draws them
- * - their measurements' values among them (./render3d) - at the resolution
- * copied pictures are made at (or `dpi`: a print frame's, the printer's), a
- * step at a time, the page drawn between steps. Where they cannot be drawn,
- * refused (`SolidsNotDrawn`). The `pictures` handed in lie under the drawing
- * of their level (utils/pictureShown). Asked for as `wide` as so many
- * millimetres, it is made as much smaller where it is wider (lib/picture/askedWidth),
- * its molecules in 3D drawn for that size.
- */
-export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi, pictures: readonly PictureLaid[] = [], wide: number | null = null): Promise<string> {
-  const { layout, opts, factor } = await seenAsDrawn(model, aromatic, style, letters, dpi, pictures, wide);
-  return sizedSvg(pictureSvg(layout, opts, letters), factor);
-}
-
-/** How a part of the page is drawn as a picture of itself, before any is made (lib/picture/askedWidth `PictureDrawn`): how large, the style's sizes for what it holds, and its smallest letters; and the box of the page it shows. */
-export async function pictureDrawn(part: Drawn, aromatic: PictureState, style: DrawingStyle): Promise<PictureDrawn & { box: Box }> {
-  // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
-  await plexReady();
-  const { laid } = await picturesInSvg(part.pictures ?? [], false);
-  // (the card that asks for it drawn first, a large page laid out after)
-  await breath();
-  const { layout, opts } = seenLayout(part, aromatic, style, laid);
-  const letters = [...layout.texts, ...(layout.solidsTexts ?? [])].map((t) => (textSize(t, opts, layout.zoom) * layout.zoom * 72) / 96);
-  return {
-    ...svgSize(layout, opts),
-    bond: part.bonds.length ? style.bondLengthPt : null,
-    letters: letters.length ? inPoints(style.fontSize, style) : null,
-    smallest: letters.length ? least(letters) : null,
-    line: part.bonds.length || part.arrows?.length ? inPoints(style.lineThickness, style) : null,
-    named: typefacesNamed(layout, opts),
-  };
-}
-
-/**
- * `seenDrawingSvg`, one for each level of the page the drawing's things lie
- * on, from the back, each as large as the whole: for what lays other things
- * between them (presenting/printPage).
- */
-export async function seenDrawingSvgs(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<{ level: number; svg: string }[]> {
-  // (its words placed by their typefaces' own bold and italic, though one has not been on the page yet)
-  const { layout, opts } = await seenAsDrawn(model, aromatic, style, letters, dpi, [], null, "all");
-  return svgOfLevels(layout, opts, letters);
-}
-
-/** The drawing laid out - once its typefaces' files are read, asked to be `placed` by them: the "own" ones its words name, or "all", the one that has the letters those have not among them - and how many times its size it is written, asked for `wide` as so many millimetres; its molecules in 3D drawn, at `dpi` of that size. */
-export async function seenAsDrawn(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters, dpi: number, pictures: readonly PictureLaid[] = [], wide: number | null = null, placed: false | "own" | "all" = letters === "drawn" ? "all" : letters && "own") {
-  // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
-  await plexReady();
-  const lay = () => seenLayout(model, aromatic, style, pictures);
-  const { layout, opts, reach } = placed ? await withLetters(lay, placed === "own") : lay();
-  const factor = factorFor(wide, mmOfPx(svgSize(layout, opts).width));
-  const drawn = await solidsOnLevels(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi * factor, reach);
-  for (const [i, part] of levelParts(layout).entries()) if (drawn[i]) await solidsImageOn(drawn[i], part.layout);
-  return { layout, opts, drawn, factor };
 }
 
 /**
@@ -966,6 +864,10 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           await writeDocument(path, text);
           return;
         }
+        // (what makes the file, with the page in the app: parts/exporting)
+        const made = partThere("exporting") ?? (await doorFor("exporting", store));
+        if (!made) return;
+        const { drawnPng, PNG_TOO_LARGE, rasterized, seenDrawingSvg, seenDrawingSvgs, structureFileText } = made;
         const kind = writer.id as WriterId;
         // (the part, or everything on the canvas - the molecules in 3D as they are seen)
         if (kind === "svg" || kind === "png" || kind === "pdf") {
@@ -973,7 +875,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           const style = styleOf(state.docStyle);
           // (a column of the page: its own page, at its own width - presenting/columnPicture)
           if (part?.column) {
-            const [door, { rasterized, PNG_TOO_LARGE }] = await Promise.all([doorFor("presenting", store), import("./picture")]);
+            const door = await doorFor("presenting", store);
             if (!door) return;
             const { columnFile, pdfDeps } = door;
             if (kind === "svg") await embeddableFacesReady();
@@ -1001,16 +903,16 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             return;
           }
           // (the picture made before anything is written: where its molecules in 3D cannot be drawn, no file)
-          let made: string | Uint8Array;
+          let file: string | Uint8Array;
           // (the faces an SVG carries the letters of, ready to be cut)
           if (kind === "svg") await embeddableFacesReady();
           const { laid, missing } = await picturesInSvg(part ? part.pictures ?? [] : state.pictures);
           try {
-            made = kind === "svg" ? svgInPoints(await seenDrawingSvg(drawn, state, style, true, undefined, laid, wide)) : await (await import("./picture")).drawnPng(drawn, state, style, Number(options.dpi), laid, wide);
+            file = kind === "svg" ? svgInPoints(await seenDrawingSvg(drawn, state, style, true, undefined, laid, wide)) : await drawnPng(drawn, state, style, Number(options.dpi), laid, wide);
           } catch (e) {
             throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
           }
-          await writeDocument(path, made);
+          await writeDocument(path, file);
           // (what lies there and is not in it: said)
           const left = notInSvg({ left: leftOutOf(part ?? { ...drawn, pdfs: state.pdfs }, kind), missing });
           sayNotIn(`Not in the ${kind.toUpperCase()}`, left, { of: tabId, on: store });

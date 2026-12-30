@@ -3,7 +3,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { labelPtOf } from "../restyle";
 import { sendToOffice } from "../../../../lib/ole";
 import { drawnOf } from "../fileActions";
-import { structurePicture } from "../picture";
+import { askedOf } from "../parts/asked";
 import { setOfficeSend, type SendNow } from "../officeSend";
 import { documentOf, useEditorStore, type EditorStore } from "../store";
 import type { EditorState } from "../store/types";
@@ -98,7 +98,7 @@ export function linkToOffice<D>(
     shown ??= key;
     if (!sending && key === shown) return has();
     const style = styleOf(s.docStyle);
-    const picture = structurePicture(contentOf(s), s, style);
+    const picture = askedOf("exporting", (made) => made.structurePicture(contentOf(s), s, style));
     const mine: NonNullable<typeof sending> = {
       key,
       taken: Promise.allSettled([picture, sending?.taken])

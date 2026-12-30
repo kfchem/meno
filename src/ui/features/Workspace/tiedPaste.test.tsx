@@ -8,6 +8,7 @@ import { useClipboardActions } from "./clipboardActions";
 import { readRecord } from "./utils/copyPaste";
 import { dragSelection } from "./utils/dragSelection";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
+import "../../../testing/exportingThere";
 
 // Words that belong to a structure through the page's own copy and paste (the hook as the page runs it, the clipboard
 // Meno holds outside the app), then everything that reads their tie: a drag of the pasted copy, deletes, undo and redo.

@@ -1,7 +1,7 @@
 import type { Writer } from "../../../../lib/io/writers";
 import type { OptionValues } from "../../../../lib/options";
 import { tooLargeSaid, widthAsked, type PictureDrawn } from "../../../../lib/picture/askedWidth";
-import { pictureDpiFor } from "../picture";
+import { pictureDpiFor } from "../copiedPng";
 
 /** A picture's choices of one of its options, by its id: none, where it is no choice or it has none of that id. */
 export const choicesOf = (writer: Writer, id: string) => {
