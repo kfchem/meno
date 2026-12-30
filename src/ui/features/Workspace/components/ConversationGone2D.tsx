@@ -15,22 +15,21 @@ import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import type { Gone } from "../conversation/changesSaid";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { useEditor } from "../store";
+import type { Bond } from "../store/types";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { linkShapes } from "../utils/links";
 import { orbitalShapes } from "../utils/orbitals";
 import { pushShapes } from "../utils/pushes";
 import { refPageOf } from "../utils/relations";
+import { endAtomsOf } from "../utils/appear";
 import { Bonds2D } from "./Bonds2D";
 import { DrawnLayoutContext, useDrawnLayout } from "./drawnLayoutContext";
-import { goneShown, type GoneShown } from "./conversationLit";
+import { FAINT, goneShown, type GoneShown } from "./conversationLit";
 import JoinCaps2D from "./JoinCaps2D";
 import { fadeLetters } from "./labelFade";
 import { Texts2D, WholeTexts2D } from "./Labels2D";
 import { LobesStill } from "./Lobes2D";
 import Wedges2D from "./Wedges2D";
-
-/** How strongly what a conversation deleted is drawn while it waits: faint against what stands, never mistaken for it. */
-export const FAINT = 0.28;
 
 /** Under the drawing, over the light of what a conversation changed (ConversationLit2D). */
 const FAINT_DEPTH = -0.02;
@@ -38,8 +37,9 @@ const FAINT_DEPTH = -0.02;
 /**
  * What a conversation deleted, drawn faint where it stood - its atoms, bonds and labels, its arrows, "+" signs, words, arrows between
  * atoms and orbitals - till its changes are kept or discarded (docs/CONVERSATIONS.md, *Keep and Discard*): eased from as it stood to faint as it goes,
- * and out of view once kept. Discarded, it is back on the page, and this goes with it. What the person put back since - an undo - is not
- * drawn twice. Nothing of it is taken hold of: a picture only.
+ * and out of view once kept. Discarded, it is back on the page, which draws it from as faint as this to whole (components/DrawnLayout), and
+ * this goes with it - but not before the page draws it: held there for its letters, it is this drawing's still. What the person put back
+ * since - an undo - is not drawn twice. Nothing of it is taken hold of: a picture only.
  */
 export default function ConversationGone2D() {
   const talking = useEditor((s) => s.talking);
@@ -48,16 +48,28 @@ export default function ConversationGone2D() {
   const arrows = useEditor((s) => s.arrows);
   const pluses = useEditor((s) => s.pluses);
   const captions = useEditor((s) => s.captions);
+  const brought = useEditor((s) => s.brought);
+  const { held } = useDrawnLayout();
   const shown = useRef(new Map<string, GoneShown>());
   const now = performance.now();
   // (each conversation's: come as it deletes, kept a while as it goes once kept or discarded)
   const list = shown.current;
-  goneShown(list, talking, now);
-  // (what of it is still gone from the page: what came back - an undo, Discard - is the page's to draw)
+  goneShown(list, talking, now, held);
+  // (what of it is still gone from the page: what came back - an undo, Discard - is the page's to draw, but what is held there, and what came with that)
   const still = useMemo(() => {
-    const has = <T extends { id: number }>(xs: readonly T[] | undefined) => new Set((xs ?? []).map((x) => x.id));
-    return { atoms: has(model.atoms), bonds: has(model.bonds), relations: has(relations), arrows: has(arrows), pluses: has(pluses), captions: has(captions) };
-  }, [model, relations, arrows, pluses, captions]);
+    const waits = (atom: number | undefined) => atom != null && !!held?.has(atom);
+    const has = <T extends { id: number }>(xs: readonly T[] | undefined, waiting?: (x: T) => boolean) => new Set((xs ?? []).filter((x) => !held?.size || !waiting?.(x)).map((x) => x.id));
+    const ends = held?.size ? new Map(model.bonds.map((b) => [b.id, b])) : new Map<number, Bond>();
+    const cameWith = (kind: string) => (x: { id: number }) => waits(brought.get(`${kind}:${x.id}`));
+    return {
+      atoms: has(model.atoms, (a) => waits(a.id)),
+      bonds: has(model.bonds, (b) => waits(b.a) || waits(b.b)),
+      relations: has(relations, (r) => endAtomsOf(r, ends).some(waits)),
+      arrows: has(arrows, cameWith("arrow")),
+      pluses: has(pluses, cameWith("plus")),
+      captions: has(captions, cameWith("caption")),
+    };
+  }, [model, relations, arrows, pluses, captions, brought, held]);
   return (
     <>
       {[...list.values()].map((s) => (
@@ -135,6 +147,8 @@ function GonePart({ shown, still }: { shown: GoneShown; still: Still }) {
   // (as it went: from as it stood to faint; once kept, out of view from as faint as it was - eased, as all that comes and goes)
   const leaving = useRef<{ at: number; from: number } | null>(null);
   useFrame(() => {
+    // (gone within this very frame: the drawing's own step, before it, draws the page again)
+    if (!group.current) return;
     const now = performance.now();
     if (shown.out != null && leaving.current?.at !== shown.out) leaving.current = { at: shown.out, from: level.current };
     const going = leaving.current;

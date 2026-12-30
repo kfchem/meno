@@ -89,7 +89,7 @@ export default function LabelTyping2D() {
   // a letter typed begins a label with it: on the atom under the pointer when it is not among those selected, and on a whole
   // structure's atom alone; on several atoms picked together, the pointer on one of them or on the page - the caret on the one
   // nearest the pointer; on nobody with whole structures selected and the pointer on no atom (docs/EDITOR-2D.md, *Labels typed in
-  // place*: utils/labelTyping `labelBegunOnSelection`) - and, with a reaction arrow chosen alone, a letter, a digit or a sign words over it
+  // place*: utils/labelTyping `labelBegunOnSelection`) - and, with a reaction arrow chosen alone, a letter, a digit or a sign words over it; "(" is as a letter
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (edit.active) return;

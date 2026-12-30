@@ -2892,6 +2892,8 @@ export type EditorState = {
      * by MovePreview2D so other layers - the label, for one - can follow it.
      */
     preview?: { x: number; y: number } | null;
+    /** Where that preview is on its way to - the place it snaps to, or the pointer -, published with it: what the labels beside it are set for (utils/rowsOnWay). */
+    to?: { x: number; y: number } | null;
     /**
      * A bond dragged by itself (docs/EDITOR-2D.md, *A bond dragged*): `atomId`
      * is one of its atoms, previewed at `preview`, and `with` the other, laid
@@ -3220,7 +3222,7 @@ export type EditorState = {
     pointer?: { x: number; y: number } | null,
   ) => void;
   updateMovePointer: (x: number, y: number) => void;
-  setMoveDragPreview: (x: number, y: number) => void;
+  setMoveDragPreview: (x: number, y: number, to?: { x: number; y: number }) => void;
   /** A bond dragged by itself begins (`moveDrag.bond`): the pointer took it at `from`, on the page. Nothing is moved until it is let go. */
   beginBondDrag: (bondId: number, from: { x: number; y: number }) => void;
   /** Shift, and the key that holds the guides off, as held now during a bond's drag. */

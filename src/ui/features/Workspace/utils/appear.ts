@@ -647,7 +647,8 @@ export function returnedNow(was: Appeared, before: Graph<{ id: number }, unknown
  * first size, the whole structure from there on its one clock. One whose way in is done is not held again - its letters set anew
  * as the view zooms or the typeface changes are drawn as they come, the structure kept in view. Those held now are told by `held`.
  *
- * One that was still leaving as it came back - a deletion undone at once - goes on from the size it was last drawn at (`shownAt`).
+ * One that was still leaving as it came back - a deletion undone at once - goes on from the size it was last drawn at (`shownAt`), as
+ * does one drawn faint till it came back, held or not (components/DrawnLayout `fromFaint`).
  *
  * `made` Infinity: the page is not seen yet (components/pageSeen). All of them have come, one on its way or held too.
  */
@@ -673,8 +674,8 @@ export function appearedOnClock(
       if (c == null || !done) seen.set(t, (c = clock - APPEAR_MS));
       holding?.delete(t);
     } else if (!done && (held?.has(t) || holding?.has(t))) {
-      // (not started while held; started now as it is let go)
-      c = clock;
+      // (not started while held; started now as it is let go, from the size it was seen at)
+      c = clock - appearTime(shownAt?.(Number(id)) ?? APPEAR_FROM);
       seen.set(t, c);
       if (held?.has(t)) {
         holding?.add(t);
