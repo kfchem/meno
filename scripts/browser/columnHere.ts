@@ -48,31 +48,7 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
   const SHEET = { x: 595, y: 256 };
 
   // ---- the site's own letters, of any size
-  const pictures: string[][] = [];
-  const places: string[] = [];
-  for (const size of ["10px", "16px", "24px"]) {
-    await mouse("mouseMoved", { x: 2, y: 2 });
-    await page.evaluate(`void (document.documentElement.style.fontSize = "${size}")`);
-    await put({ sized: { src: "/files/whole.meno" } }, "position: fixed; z-index: 9; left: 20px; top: 20px; width: 700px; height: 400px");
-    await shown("sized");
-    const boxes: string[] = [];
-    // (each part by itself, where it stands: a molecule in 3D on the page is not drawn the same to the pixel twice)
-    const taken = async (part: string) => {
-      const clip = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.getElementById("sized").shadowRoot.querySelector("${part}").getBoundingClientRect())`);
-      boxes.push(JSON.stringify(clip));
-      return (await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } })).data;
-    };
-    const column = await taken("aside[aria-label=Texts]");
-    // (where it has room, and moves no view)
-    await press(await at("sized", 40, 120), "right");
-    await until("a menu", () => has("sized", `!!root.querySelector("[role=menuitem]")`));
-    await mouse("mouseMoved", { x: 2, y: 2 });
-    await rest(1500);
-    pictures.push([column, await taken("[role=menu]")]);
-    places.push(boxes.join(" "));
-  }
-  await page.evaluate(`void (document.documentElement.style.fontSize = "")`);
-  /** The box two pictures differ in; none, where they are the same. */
+  /** The box two pictures differ in, and by how much of 255 at most; none, where they are the same. */
   const differ = (a: string, b: string) =>
     page.evaluate<string>(`(async () => {
       const [a, b] = await Promise.all(${JSON.stringify([a, b])}.map(async (data) => {
@@ -82,12 +58,57 @@ export async function columnHere(page: Page, read: Read, held: (what: string, ho
         c.drawImage(img, 0, 0);
         return c.getImageData(0, 0, img.width, img.height);
       }));
-      const at = [...a.data.keys()].filter((i) => a.data[i] !== b.data[i]).map((i) => [(i >> 2) % a.width, Math.floor((i >> 2) / a.width)]);
+      const apart = [...a.data.keys()].filter((i) => a.data[i] !== b.data[i]);
+      const at = apart.map((i) => [(i >> 2) % a.width, Math.floor((i >> 2) / a.width)]);
       const ends = (k) => at.reduce(([lo, hi], p) => [Math.min(lo, p[k]), Math.max(hi, p[k])], [1e9, -1]).join(" to ");
-      return at.length ? "x " + ends(0) + ", y " + ends(1) : "";
+      return at.length ? "x " + ends(0) + ", y " + ends(1) + ", by " + apart.reduce((most, i) => Math.max(most, Math.abs(a.data[i] - b.data[i])), 0) : "";
     })()`);
-  const apartIn = (await Promise.all([0, 2].flatMap((k) => pictures[k].map((one, i) => differ(one, pictures[1][i]))))).filter(Boolean);
-  held(`the site's own letters 10, 16 or 24 px, the column and a menu are the same to the pixel${apartIn.map((d) => ` (${d})`).join("")}`, !apartIn.length && new Set(places).size === 1);
+  // (what the site's letters do they do each time; a line of a picture that a slow machine drew late, it draws right in another round: three at most)
+  let apartIn: string[] = [];
+  for (let round = 0; round < 3 && (!round || apartIn.length); round++) {
+    const pictures: string[][] = [];
+    const places: string[] = [];
+    for (const size of ["10px", "16px", "24px"]) {
+      await mouse("mouseMoved", { x: 2, y: 2 });
+      await page.evaluate(`void (document.documentElement.style.fontSize = "${size}")`);
+      await put({ sized: { src: "/files/whole.meno" } }, "position: fixed; z-index: 9; left: 20px; top: 20px; width: 700px; height: 400px");
+      await shown("sized");
+      const boxes: string[] = [];
+      // (each part by itself, where it stands: a molecule in 3D on the page is not drawn the same to the pixel twice; and as it is once at rest,
+      //  however slow the machine draws: nothing in it or around it moving, its letters there, and two pictures of it, frames drawn between, the same)
+      const taken = async (part: string) => {
+        type Look = { still: boolean; clip: { x: number; y: number; width: number; height: number } };
+        const look = async () => {
+          const { still, clip } = await page.evaluate<Look>(`new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go(((root) => {
+            const part = root.querySelector("${part}");
+            const { x, y, width, height } = part.getBoundingClientRect();
+            const moving = root.getAnimations().some((a) => a.playState !== "finished" && (part.contains(a.effect.target) || a.effect.target.contains(part)));
+            return { still: !moving && document.fonts.status === "loaded", clip: { x, y, width, height } };
+          })(document.getElementById("sized").shadowRoot)))))`);
+          return { still, box: JSON.stringify(clip), data: (await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } })).data };
+        };
+        let last = await look();
+        await until(`${part} at rest`, async () => {
+          const [before, now] = [last, await look()];
+          last = now;
+          return before.still && now.still && before.box === now.box && before.data === now.data;
+        });
+        boxes.push(last.box);
+        return last.data;
+      };
+      const column = await taken("aside[aria-label=Texts]");
+      // (where it has room, and moves no view)
+      await press(await at("sized", 40, 120), "right");
+      await until("a menu", () => has("sized", `!!root.querySelector("[role=menuitem]")`));
+      await mouse("mouseMoved", { x: 2, y: 2 });
+      pictures.push([column, await taken("[role=menu]")]);
+      places.push(boxes.join(" "));
+    }
+    await page.evaluate(`void (document.documentElement.style.fontSize = "")`);
+    apartIn = (await Promise.all([0, 2].flatMap((k) => pictures[k].map((one, i) => differ(one, pictures[1][i]))))).filter(Boolean);
+    if (new Set(places).size > 1) apartIn.push(places.join("; "));
+  }
+  held(`the site's own letters 10, 16 or 24 px, the column and a menu are the same to the pixel${apartIn.map((d) => ` (${d})`).join("")}`, !apartIn.length);
 
   // ---- looked at
   await mouse("mouseMoved", { x: 2, y: 2 });

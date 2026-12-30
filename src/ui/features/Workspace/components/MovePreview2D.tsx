@@ -122,6 +122,8 @@ export default function MovePreview2D() {
       !lastActiveRef.current || lastAtomIdRef.current !== moving.id;
     let pxSnap = ptr.x,
       pySnap = ptr.y;
+    // (where it is on its way to, published with where it is: the pointer, or the place it snaps to)
+    let to = { x: ptr.x, y: ptr.y };
     // (free, but never on an atom: there it keeps to the snap, as the drop does)
     // (a projection's group too, held still: eased from its position to the pointer, as the drop goes there - utils/dropOutcome)
     const isFree = (moveDrag.mode === "free" || !!moveDrag.keyFree) && !onAnotherAtom(others as any, moving.id, ptr, bondL);
@@ -146,6 +148,7 @@ export default function MovePreview2D() {
         angVelRef.current = sprung.velocity;
         pxSnap = nb.x + R * Math.cos(curAngRef.current);
         pySnap = nb.y + R * Math.sin(curAngRef.current);
+        if (!isFree) to = { x: nb.x + R * Math.cos(snapAng), y: nb.y + R * Math.sin(snapAng) };
         centerRef.current = { x: nb.x, y: nb.y };
         radiusRef.current = R;
         targetRRef.current = R;
@@ -214,6 +217,7 @@ export default function MovePreview2D() {
           centerRef.current.x + radiusRef.current * Math.cos(curAngRef.current);
         pySnap =
           centerRef.current.y + radiusRef.current * Math.sin(curAngRef.current);
+        if (!isFree) to = { x: centerRef.current.x + rGoal * Math.cos(targetAngRef.current), y: centerRef.current.y + rGoal * Math.sin(targetAngRef.current) };
       }
     }
 
@@ -252,7 +256,7 @@ export default function MovePreview2D() {
     // puts there: utils/dropOutcome)
     const target = carried || (place && !isFree) ? null : mergeTarget(model, moving.id, ptr);
     const targetAtom = target != null ? model.atoms.find((a) => a.id === target) : undefined;
-    if (targetAtom) mergeOnto.current = { x: targetAtom.x, y: targetAtom.y };
+    if (targetAtom) to = mergeOnto.current = { x: targetAtom.x, y: targetAtom.y };
     {
       const to = targetAtom ? 1 : 0;
       const n = follow(mergeSeenRef.current, to, Math.min(dtRaw, 1 / 20), TAU.quick);
@@ -266,7 +270,7 @@ export default function MovePreview2D() {
 
     // Where the drawing puts the atom: every layer lays it out there.
     if (Number.isFinite(pxPrev) && Number.isFinite(pyPrev)) {
-      setMoveDragPreview(pxPrev, pyPrev);
+      setMoveDragPreview(pxPrev, pyPrev, to);
     }
 
     // the thin lines: from each neighbour to the pointer
@@ -309,7 +313,7 @@ export default function MovePreview2D() {
       bondVel.current = sprung.velocity;
     }
     const s = bondShift.current;
-    if (Number.isFinite(s.x) && Number.isFinite(s.y)) setMoveDragPreview(first.x + s.x, first.y + s.y);
+    if (Number.isFinite(s.x) && Number.isFinite(s.y)) setMoveDragPreview(first.x + s.x, first.y + s.y, { x: first.x + goal.shift.x, y: first.y + goal.shift.y });
     // the thin lines: from each atom's other neighbours to where the pointer holds it, and between the two
     const held = onOneAxis(way, drag.shift);
     const ends = [

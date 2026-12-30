@@ -343,6 +343,12 @@ describe("with a reaction arrow chosen, as before", () => {
       return w;
     };
     expect(await does(await on({ atom: 1 }), "N")).toMatchObject({ words: false, label: true });
+    // (a "(" too, typed on and kept as the group it is)
+    const group = await on({ atom: 1 });
+    expect(await does(group, "(")).toMatchObject({ words: false, label: true });
+    await group.keys("MeO)2CH");
+    await group.key("Enter");
+    expect(group.st().model.atoms.map((a) => a.el)).toEqual(["CH(OMe)2", "C"]);
     for (const k of ["1", "2", "3", "+", "-"]) expect(await does(await on({ atom: 1 }), k)).toMatchObject({ words: false, label: false });
     const w = await on({ bond: 3 });
     expect(await does(w, "2")).toMatchObject({ words: false, label: false });
