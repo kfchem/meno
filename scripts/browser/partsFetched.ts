@@ -6,7 +6,7 @@ import type { Page } from "../figure/still/browser";
 export const HOLD_MOST = 100;
 
 /** The parts the page's own menu, a selection's port or its menu asks for ahead, by what it offers, and a file with a text, a set or a slide in it: not had where a structure or a molecule is only looked at, and held by a check of its own where they are needed (stylesOpened.ts, textsFetched.ts, workflowFetched.ts). */
-export const OFFERED_BY_THE_PAGE: readonly string[] = ["calculations", "cleaning", "column", "looks", "presenting", "workflow"];
+export const OFFERED_BY_THE_PAGE: readonly string[] = ["calculations", "cleaning", "column", "exporting", "looks", "presenting", "workflow"];
 
 /** The part a copy asks for, of a page only looked at too: which copy first asked for it is held where that is made (./element.ts `lookedOver`, ./exportingFetched.ts). */
 const ASKED_BY_A_COPY = "exporting";
