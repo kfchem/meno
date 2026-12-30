@@ -1959,7 +1959,7 @@ export async function laidOut(
     });
     return laidApart(model, parts, ({ part, said }) => laidOut(part, style, said.given, said.open, asNew, arranged, unplaced, signal, shows, byEngine), style, { arranged, unplaced });
   }
-  const laid = await fewestNamed((named) => laidOutOnce(model, { ...from, named }, style), shows, (e) => !!signal?.aborted || e instanceof LetGo || e instanceof NotInTime);
+  const laid = await fewestNamed((named) => laidOutOnce(model, { ...from, named }, style), shows, (e) => !!signal?.aborted || e instanceof LetGo || e instanceof NotInTime, (drawn, groups) => groupsWritten(drawn, groups, []).model);
   return asNew && !byEngine ? asKeptLaid(laid, style, signal) : laid;
 }
 

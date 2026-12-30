@@ -4056,8 +4056,16 @@ writes them where a placement has the groups (`namesStanding`).
   middle bond, a label's letters on a bond as wide as
   it is drawn, a label inside a ring it is no part of, be it clear of every
   line of it - `chem/insideRings`, a ring of eight atoms or fewer, flat, not
-  bound by its face) and shows
-  what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. Else it is laid out
+  bound by its face - and a ligand squeezed between the rings of others,
+  below) and shows
+  what is given: Pd(PPh3)4, RhCl(PPh3)3, trans-PdCl2(PPh3)2. A ligand of two
+  atoms or more is squeezed where a bond of it has a ring of another ligand
+  on either side, both nearer than one bond to both its atoms, though it
+  touches neither: the CO of Vaska's complex, 0.54 of a bond from a phenyl
+  on each side. There the groups with those rings are written by name where
+  they stand, PPh3 twice, and no other atom moves. A chloride, which ends
+  where the rings begin, does not count. Of 185 complexes drawn, that one
+  alone has a ligand so; the next nearest have 1.5. Else it is laid out
   with those of its groups by name that lie on something there - where
   none does but the rest has no room beside them (an isopropyl of
   BrettPhos on its own ring), or it could not be laid out drawn out at

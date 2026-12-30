@@ -7,6 +7,7 @@
  * Pure but for the layout, which the door gives.
  */
 import { buildAllPrimitives } from "../../../../lib/chem/layout2d";
+import { factsOf } from "../../../../lib/chem/perception/facts";
 import { MENO } from "../../../../lib/chem/style";
 import { labelsLandingIn } from "../../../../lib/layout/labelsRead";
 import { isMetal } from "../../../../lib/layout/perceive";
@@ -17,7 +18,7 @@ import { middleBond, ON_EACH_OTHER, onEachOther } from "../utils/onEachOther";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { readAs } from "./drawing";
 import { segmentsCross } from "./engineLayout";
-import { closedRings, insideRings } from "./insideRings";
+import { closedRings, insideRings, LARGEST } from "./insideRings";
 
 /** What a layout is asked of the groups that have a name: those of `groups`, of `model`, to write by it, every other drawn out; null, the layout's own way with each drawn out. */
 export type NamedOf = (model: Model, groups: readonly WrittenAsLabel[]) => readonly WrittenAsLabel[] | null;
@@ -33,10 +34,19 @@ const MOST_TRIED = 8;
 const TOO_NEAR = 0.5;
 
 /**
+ * How near, as a share of that bond, a ring on either side of a ligand's bond stands to both its atoms where the ligand is squeezed between
+ * the two (`squeezed`): the CO of Vaska's complex between two phenyls, 0.54, and 0.84 with those turned edge on. The next of the complexes measured,
+ * W(CO)4(dppb), has 1.5.
+ */
+const SQUEEZED = 1;
+/** From how far round the atom, in degrees, two rings are on either side of it. */
+const EITHER_SIDE = 120;
+
+/**
  * Where the drawing of `model` lies on itself, each place as the atoms it is of: two bonds that cross, an atom on another or on a bond
  * (utils/onEachOther), a bond's bare end on a line of a double or a triple one (`endsOnLines`), two atoms not bound to each other nearer
- * than half a bond (`TOO_NEAR`), a label's letters on a bond, and a label inside a ring it is no part of (./insideRings), be it clear of
- * every line of it. A haptic bond and its star lie over their pi system by design: left out - and so is a place of metals and the atoms
+ * than half a bond (`TOO_NEAR`), a label's letters on a bond, a label inside a ring it is no part of (./insideRings), be it clear of
+ * every line of it, and a ligand squeezed between the rings of others (`squeezed`), though it touches neither. A haptic bond and its star lie over their pi system by design: left out - and so is a place of metals and the atoms
  * bound to them alone: a cluster's own bonds, a diene's two double bonds seen in depth, a donor's H on the bond beside it, which no
  * group's name would change.
  */
@@ -74,11 +84,61 @@ export function liesOnItself(model: Model): number[][] {
   }
   const labelled = model.atoms.flatMap((a, i) => (a.el !== "C" && a.el !== "*" && a.z == null ? [i] : []));
   for (const { atom, ring } of insideRings(model.atoms, labelled, closedRings(model))) out.push([atom, ...ring].map((i) => model.atoms[i].id));
+  const metals = metalsOf(model);
+  out.push(...squeezed(model, metals));
   if (!out.length) return out;
-  const metals = new Set(model.atoms.flatMap((a) => (isMetal(readAs(a)) ? [a.id] : [])));
   const bound = new Set(metals);
   for (const b of model.bonds) if (metals.has(b.a) || metals.has(b.b)) for (const id of [b.a, b.b, ...(b.endpoints ?? [])]) bound.add(id);
   return out.filter((ids) => !ids.every((id) => bound.has(id)));
+}
+
+const metalsOf = (model: Model): Set<number> => new Set(model.atoms.flatMap((a) => (isMetal(readAs(a)) ? [a.id] : [])));
+
+/**
+ * Where a ligand of a complex stands squeezed between the rings of its other ligands, by its bond and the two rings: a bond with a ring near
+ * both its atoms on either side of each (`SQUEEZED`, `EITHER_SIDE`). A ligand of one atom - a chloride - ends where the rings begin and has
+ * the page before it: it is read however near they are.
+ */
+function squeezed(model: Model, metals: ReadonlySet<number>): number[][] {
+  if (!metals.size) return [];
+  const at = new Map(model.atoms.flatMap((a) => (a.el === "*" ? [] : [[a.id, { x: a.x, y: a.y }] as const])));
+  const pairs = model.bonds.flatMap((b) => (!b.endpoints?.length && at.has(b.a) && at.has(b.b) ? [[b.a, b.b] as const] : []));
+  const bond = middleBond(at, pairs);
+  const near = new Map<number, number[]>();
+  for (const [a, b] of pairs) if (!metals.has(a) && !metals.has(b)) for (const [p, q] of [[a, b], [b, a]]) near.set(p, [...(near.get(p) ?? []), q]);
+  const ligandOf = new Map<number, number>();
+  for (const id of near.keys()) {
+    if (ligandOf.has(id)) continue;
+    const all = new Set([id]);
+    for (const a of all) for (const b of near.get(a)!) all.add(b);
+    for (const a of all) ligandOf.set(a, id);
+  }
+  // (a phenyl turned edge on as well: `closedRings` has the flat ones)
+  const place = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const rings = factsOf({ atoms: model.atoms.map((a) => ({ el: readAs(a) })), bonds: pairs.map(([a, b]) => ({ a: place.get(a)!, b: place.get(b)!, order: 1 })) })
+    .rings.map((ring) => ring.map((i) => model.atoms[i].id))
+    .filter((ring) => ring.length <= LARGEST && !ring.some((id) => metals.has(id)));
+  const nearest = (p: { x: number; y: number }, ring: readonly number[]) =>
+    ring
+      .map((a, i) => {
+        const [q, r] = [at.get(a)!, at.get(ring[(i + 1) % ring.length])!];
+        const [dx, dy] = [r.x - q.x, r.y - q.y];
+        const t = Math.max(0, Math.min(1, ((p.x - q.x) * dx + (p.y - q.y) * dy) / (dx * dx + dy * dy || 1)));
+        const [x, y] = [q.x + t * dx - p.x, q.y + t * dy - p.y];
+        return { x, y, d: ownMath.hypot(x, y) };
+      })
+      .reduce((m, v) => (v.d < m.d ? v : m));
+  const cos = ownMath.cos((EITHER_SIDE * Math.PI) / 180);
+  return pairs.flatMap(([a, b]) => {
+    if (!ligandOf.has(a) || ligandOf.get(a) !== ligandOf.get(b)) return [];
+    const ends = [at.get(a)!, at.get(b)!];
+    const beside = rings.flatMap((ring) => {
+      if (!ring.every((id) => at.has(id)) || ligandOf.get(ring[0]) === ligandOf.get(a)) return [];
+      const to = ends.map((p) => nearest(p, ring));
+      return to.every((v) => v.d > 0 && v.d < SQUEEZED * bond) ? [{ ring, to }] : [];
+    });
+    return beside.flatMap((r, i) => beside.slice(i + 1).flatMap((q) => (r.to.every((v, k) => v.x * q.to[k].x + v.y * q.to[k].y <= cos * v.d * q.to[k].d) ? [[a, b, ...r.ring, ...q.ring]] : [])));
+  });
 }
 
 /** What is drawn is worked out at: no length of it changes with it, the least width of a line in pixels being none. */
@@ -158,8 +218,17 @@ function ofComplexes(model: Model, groups: readonly WrittenAsLabel[]): WrittenAs
  * what is given -, alike ones together, the fewest names first, each such drawing judged as the first: the first that shows well. Where
  * none does, the one that lies on itself at the fewest places, and of those the one with the fewest names. What `lay` throws of the
  * structure drawn out, where no drawing of it can be made.
+ *
+ * Where nothing lies on anything and a ligand is only squeezed between the rings of others (`squeezed`), the groups with those rings are
+ * written by name where they stand (`write`), no other atom moved: the drawing is right as it is, its donors across from each other as they
+ * were - two triphenylphosphines on an iridium, laid out anew as names, came side by side.
  */
-export async function fewestNamed(lay: (named: NamedOf) => Promise<Model>, shows: (drawn: Model) => boolean, over: (e: unknown) => boolean): Promise<Model> {
+export async function fewestNamed(
+  lay: (named: NamedOf) => Promise<Model>,
+  shows: (drawn: Model) => boolean,
+  over: (e: unknown) => boolean,
+  write?: (drawn: Model, groups: readonly WrittenAsLabel[]) => Model,
+): Promise<Model> {
   let sets = new Map<string, WrittenAsLabel[]>();
   const tried = new Set<string>();
   const waiting: { keys: readonly string[]; names: number }[] = [{ keys: [], names: 0 }];
@@ -182,6 +251,10 @@ export async function fewestNamed(lay: (named: NamedOf) => Promise<Model>, shows
     const touched = [...sets].filter(([, gs]) => gs.some((g) => lying.some((ids) => inGroup(g, ids))));
     if (drawn) {
       if (shown && !lying.length) return drawn;
+      if (shown && write && !keys.length && lying.length === squeezed(drawn, metalsOf(drawn)).length) {
+        const written = write(drawn, touched.flatMap(([, gs]) => gs));
+        if (shows(written) && !liesOnItself(written).length) return written;
+      }
       const faults = lying.length + (shown ? 0 : NOT_SHOWN);
       if (!best || faults < best.faults) best = { drawn, faults };
     }
