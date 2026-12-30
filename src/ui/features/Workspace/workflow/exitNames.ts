@@ -10,6 +10,7 @@ import { textWidth, type PageText } from "../pageGl/texts";
 import { pagePx } from "../pageGl/units";
 import { exitsOf, inputsOf, rightInputs } from "./kinds";
 import { CARD_W, GAP, portDown, PX, WORD_TURN, type WireEnds } from "./look";
+import { NOTES_MARK_PX } from "../utils/molecule3d";
 
 type Room = NonNullable<WireEnds["words"]>[number];
 
@@ -124,6 +125,15 @@ export function exitWords(names: readonly PageText[]): Map<number, NonNullable<W
     of.set(step, [...(of.get(step) ?? []), back]);
   });
   return of;
+}
+
+/**
+ * Where the top of the mark beside a step's card stands (components/NotesMark3D): level with the card's top - or, where its first exit's
+ * name takes lines enough to reach there, just over the name. Said just now or not (`named`): the mark stays where it is as a name comes
+ * or goes.
+ */
+export function markTop(step: Pick<WorkflowStep, "id" | "x" | "y" | "kind">, named: (step: number, exit: string) => string | null): number {
+  return Math.max(step.y, ...exitNames([step], named).map((t) => t.y + (EXIT_NAME_LINE / 2 + NOTES_MARK_PX) * PX));
 }
 
 /** How far to the right of a step's card what its exit `exit` gives is put: `GAP` - and more, where the names of the exits under it are longer than leaves its wire room to turn down past them (`WORD_TURN`) - and, where inputs stand under them, theirs too, with a lane as wide for each port's wires (place `besideCard`). */
