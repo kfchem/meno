@@ -1494,7 +1494,8 @@ atom labelled 8 is no ring.
   is not on the page, it goes where the field puts what it draws.
 - Before Enter, the field names the ring under it as it names a molecule the
   dictionary has - its name and its formula, on the same chip, in the same
-  row (QuickAdd `DrawAs`): *cyclooctane · C8H16* with nothing selected or a
+  row (QuickAdd `DrawAs`), an ion's formula with its charge, *chloride · Cl-*:
+  *cyclooctane · C8H16* with nothing selected or a
   bond, *cyclooctyl · C8H15* with an atom, the ring then a group joined by a
   bond of its own - IUPAC's names, cyclopropane to cycloicosane (undec- for
   eleven, icos- for twenty). Fused on a bond, it still says the ring's own
