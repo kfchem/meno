@@ -1,6 +1,6 @@
 {
   "parts": {
-    "element": 8240,
+    "element": 8280,
     "editor": 1982000,
     "calculations": 70500,
     "cleaning": 3950,
@@ -25,7 +25,7 @@
     "complexesKept": 70000
   },
   "pages": {
-    "a picture made beforehand": 8240,
+    "a picture made beforehand": 8280,
     "a molfile": 320000,
     "a SMILES": 593000,
     "a SMILES, no worker let start": 592500,

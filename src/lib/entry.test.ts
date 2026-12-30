@@ -245,9 +245,16 @@ describe("a property's structure, as a file holds it", () => {
     expect(table({ columns: [{ name: "", unit: "cm-1" }], rows: [[1]] })).toBeUndefined();
     expect(table({ columns: [], rows: [] })).toBeUndefined();
     expect(table({ columns: [FREQUENCY] })).toBeUndefined();
-    // (other values not one: a list, modes)
+    // (a list is not one)
     expect(propertyIn({ ...p, value: { list: [1, 2], per: "atom" } })).toBeUndefined();
-    expect(propertyIn({ ...p, value: { modes: [[0, 0, 0]] } })).toBeUndefined();
+  });
+
+  it("reads back vibrations' modes, as a conformer carries them - and none of any other shape", () => {
+    const p = { unit: "none", at: { geometry: "g1" }, status: "computed" };
+    const modes = [[0, 0.5, -1], [1, 0, 0.125]];
+    expect(propertyIn({ ...p, value: { modes } })).toEqual({ ...p, value: { modes } });
+    // (of two lengths, of no whole atoms, holding what is no number, none, or not rows)
+    for (const wrong of [[[0, 0, 0], [0, 0, 0, 0, 0, 0]], [[0, 0]], [[0, "1", 0]], [[0, null, 0]], [], [[]], [0, 0, 0], "0 0 0"]) expect(propertyIn({ ...p, value: { modes: wrong } })).toBeUndefined();
   });
 });
 

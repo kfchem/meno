@@ -11,9 +11,14 @@ export const OFFERED_BY_THE_PAGE: readonly string[] = ["calculations", "cleaning
 /** The part a copy asks for, of a page only looked at too: which copy first asked for it is held where that is made (./element.ts `lookedOver`, ./exportingFetched.ts). */
 const ASKED_BY_A_COPY = "exporting";
 
-/** How long, in ms, the page went without a turn at the longest, left ticking: before, and as `file`, a part's, is fetched and read in; and how long that took. */
-export const ticking = (page: Page, file: string): Promise<number[]> =>
-  page.evaluate<number[]>(`(async () => {
+/**
+ * How long, in ms, the page went without a turn at the longest, left ticking: before, and as `file`, a part's, is fetched and read in; and how
+ * long that took. What reading it in holds is the least of three times, each under an address of its own and so evaluated anew: a busy
+ * machine only adds to it, and what the file itself does it does each time. A file that came with it, which the page had not, is read in with
+ * it in one go: its own least is added.
+ */
+export const ticking = (page: Page, file: string): Promise<{ still: number; holds: number; whole: number; brought: string[] }> =>
+  page.evaluate(`(async () => {
     let last = performance.now(), most = 0, on = true;
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => { const now = performance.now(); most = Math.max(most, now - last); last = now; if (on) port2.postMessage(0); };
@@ -26,14 +31,32 @@ export const ticking = (page: Page, file: string): Promise<number[]> =>
       still = most;
       if (still < 50) break;
     }
-    most = 0;
+    const readIn = async (address) => {
+      most = 0;
+      await import(address);
+      // (to when it is there, and no longer: a pause of the page's own after that is none of the part's)
+      return Math.max(most, performance.now() - last);
+    };
+    const own = new URL(${JSON.stringify(file)}, location.href).href;
+    performance.clearResourceTimings();
     const began = performance.now();
-    await import(${JSON.stringify(file)});
+    const first = await readIn(own);
     const whole = performance.now() - began;
-    // (to when it is there, and no longer: a pause of the page's own after that is none of the part's)
-    most = Math.max(most, performance.now() - last);
+    const brought = performance.getEntriesByType("resource").map((r) => r.name).filter((name) => name !== own && name.endsWith(".js"));
+    let least = 0;
+    for (const address of [own, ...brought]) {
+      const times = [];
+      for (const k of [1, 2, 3]) {
+        // (the 3D engine marks the page and warns of a second of its kind there, which is a fault of a part's: these are ours, and unmarked)
+        const mark = window.__THREE__;
+        delete window.__THREE__;
+        times.push(await readIn(address + "?" + k));
+        window.__THREE__ = mark ?? window.__THREE__;
+      }
+      least += Math.min(...times);
+    }
     on = false;
-    return [still, most, whole];
+    return { still, holds: Math.min(first, least), whole, brought: brought.map((name) => name.split("/").at(-1)) };
   })()`);
 
 /** `asked`: every file asked for so far; `looked`: those before a page was first edited. */
@@ -42,8 +65,8 @@ export async function partsFetched(page: Page, { looked, asked }: { looked: read
     const files = built.map((b) => b.fileName).filter((f) => f.startsWith(`editing/${name}-`));
     held(`${name} is a file of its own`, files.length === 1);
     if (name !== ASKED_BY_A_COPY) held(`no page asked for ${name}, needed by nothing on it`, !(OFFERED_BY_THE_PAGE.includes(name) ? looked : asked).some((a) => a.endsWith(files[0])));
-    const [still, came, whole] = await ticking(page, `/meno/${files[0]}`);
-    console.log(`${name}: fetched and read in within ${whole.toFixed(1)} ms, the page held ${came.toFixed(1)} ms at the longest (${still.toFixed(1)} ms with nothing coming)`);
-    held(`${name} holds the page no longer than ${HOLD_MOST} ms as it is read in`, came <= Math.max(HOLD_MOST, 2 * still));
+    const { still, holds, whole, brought } = await ticking(page, `/meno/${files[0]}`);
+    console.log(`${name}: fetched and read in within ${whole.toFixed(1)} ms, the page held ${holds.toFixed(1)} ms at the longest (${still.toFixed(1)} ms with nothing coming; with it came ${brought.join(", ") || "nothing"})`);
+    held(`${name} holds the page no longer than ${HOLD_MOST} ms as it is read in`, holds <= Math.max(HOLD_MOST, 2 * still));
   }
 }

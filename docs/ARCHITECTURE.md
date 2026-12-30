@@ -649,7 +649,8 @@ another time is not there with any.
   picture only once `Workspace` has told `wholeDrawn`: the first frame drawn since it
   came in front with nothing on its way and every letter set
   (`components/wholeFrame.tsx`; what waits for its letters says so in its
-  `userData`). Till then the page is not seen (`components/pageSeen.ts`), and nothing
+  `userData`). Each showing has a `wholeDrawn` of its own, told even where the page was
+  put by and shown again before it was drawn in between. Till then the page is not seen (`components/pageSeen.ts`), and nothing
   on it eases: letters, structures and the lines of tables stand there as they are
   given, and what is taken off is gone, so that no easing is waited for. From then on
   all of it eases as in the app, whose page is seen from the start. Given back, the picture written anew is laid under the page atom on
@@ -2486,7 +2487,12 @@ the kinds the plugins here or on offer online (their catalogue entries'
   labels follow as for any motion; its swing eases in and out, and another
   chosen waits for the one moving to come to rest. The atom that moves most
   goes 0.3 Å, once every 1.2 s, whatever the frequency. No arrows and no
-  spectrum (the maintainer).
+  spectrum (the maintainer). What the menu, the page and a film read is
+  `utils/motions` `listsAt`: the calculation's lists, and the frame in
+  sight's own vibrations, made a list once for what the frame holds, so that
+  a redraw begins no motion anew. A step's key takes the displacements by a
+  short sum (`motionsKey`), and an edit of the molecule passes them on
+  uncopied: undo's states hold them once.
 - A program's output is read by that program's own plugin, where it is
   added (PLUGINS.md, *Several plugins, one role*): ORCA's by the ORCA
   plugin, Gaussian's by the Gaussian plugin and xtb's by the xTB plugin
