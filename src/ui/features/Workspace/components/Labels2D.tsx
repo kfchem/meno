@@ -489,6 +489,8 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const none = font === null;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- font: the one it is made with
   const batch = useMemo(() => (none ? null : new TextBatch(font!, renderOrder, () => invalidate())), [none, renderOrder, invalidate]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the same
+  const madeWith = useMemo(() => font, [batch]);
   useEffect(() => () => batch?.dispose(), [batch]);
   // (as `EachText2D`: labels in the drawing's own units are not set again as the view zooms)
   const labelZoom = useDrawnZoom((z) => (opts.units === "px" ? z : null));
@@ -509,7 +511,7 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
         drawnLetters(run, set, cuts, run.family && runFonts[run.family]).map((l) => ({
           ...l,
           // (its own file, or the one read since the batch was made: else the batch's)
-          font: l.font ?? (font === batch?.font ? undefined : font!),
+          font: l.font ?? (font === madeWith ? undefined : font!),
           y: run.y,
           size: k === 1 ? run.size : atSize(run.size, k),
           ...(k === 1 ? {} : { scale: k }),

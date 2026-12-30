@@ -13,7 +13,7 @@ const setAll = () => pending.splice(0).forEach((f) => f());
 beforeEach(() => {
   pending = [];
   vi.spyOn(Text.prototype, "sync").mockImplementation(function (this: Text, callback?: () => void) {
-    const t = this;
+    const t = this as Text;
     if (!t._needsSync) return;
     t._needsSync = false;
     t._isSyncing = true;
