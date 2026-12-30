@@ -2906,10 +2906,17 @@ GR-2.1.7): the symbol on its atom, the rest under it in a valley and over
 it at a peak - on the other side where only that one is clear, as over a
 bond that rises steeply to the right the rest would run along it
 (`lib/chem/layout2d` `offTheBonds`) -, measured by the letters of the style
-it is drawn in. While its structure is on its way to another shape, or an
+it is drawn in. The H of that atom's own stay beside it, so that CHOH is CH
+and OH, never C and HOH, which reads as water; CHPh is CH and Ph, SiH2Me
+SiH2 and Me: after the symbol where its bonds leave that side clear, more
+than 25 degrees off level and no other line there, else before it - HC and
+OH -, else, neither side clear, with the rest as before
+(`lib/layout/names` `hydrogensNext`, `hydrogenBeside`, the one rule of it for
+the drawing and the layout). An atom with hydrogens and nothing more, NH or
+CH2, has them under or over it, as GR-2.1.7 has it. While its structure is on its way to another shape, or an
 atom beside it is dragged and eases to where it snaps, it changes from the
 one to the other once: it is set as it was till the bonds beside it have it
-so no longer, and from then on as it is set at the end (`utils/rowsOnWay`,
+so no longer, and from then on as it is set at the end, its H on the side they are there (`utils/rowsOnWay`,
 `Atom.rows`), however the bonds lie between. Its atom and its bonds stay where they are, and a row that
 lies on none stays a row, as CO does in a chain and NBoc at a ring's foot;
 so NMe in a chain is a row in Meno's own style and two lines in the ACS's,

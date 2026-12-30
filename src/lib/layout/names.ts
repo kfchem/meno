@@ -42,16 +42,49 @@ const UPRIGHT = ownMath.sin((35 * Math.PI) / 180);
 const LINE_APART = 0.6;
 
 /**
- * Where the letters of a name on two lines lie from its atom, in bond lengths: its atom's symbol on the atom - the N of NMOM - and the
- * rest on the line `above` or `below` it, its first letter over or under the symbol's.
+ * The H a name writes next after its atom's `symbol`, with their count, where more follows them: the H of CHOH and CHPh, the H2 of SiH2Me. On
+ * two lines they stay beside that atom, and what follows them stands on the other line: CH and OH, never C and HOH. None where the name is an
+ * atom and its H alone (CH2: under or over it, IUPAC GR-2.1.7), nor where another symbol begins with that letter (SHgMe's mercury; the s of
+ * CHsBu is sec-butyl's). The one reading of it, for the drawing (lib/chem/layout2d) and the layout.
  */
-export function twoLineBoxes(el: string, line: "above" | "below"): { symbol: Box; rest: Box } {
+export function hydrogensNext(el: string, symbol: string): { letter: string; count: string } | null {
+  const m = /^([HD])(\d*)(?:([a-z]+)(.)|(?=[A-Z(]))/.exec(el.slice(symbol.length));
+  if (!m || (m[3] && !m[2] && m[4] !== "-" && m[3] !== "s" && ELEMENT_SYMBOLS.has(m[1] + m[3]))) return null;
+  return { letter: m[1], count: m[2] };
+}
+
+/**
+ * How near level a bond may leave an atom, in radians, and leave the H beside its symbol clear on that side: nearer, it runs along the H. From
+ * here on the letters of every style lie clear of it, a symbol of one letter's (measured: from 21 to 25 degrees), and a seven-membered ring's
+ * bond, 25.7 degrees off, and a chain's, 30, leave that side clear.
+ */
+const H_BESIDE_CLEAR = (25 * Math.PI) / 180;
+
+/**
+ * Which side of its symbol the H of a name on two lines goes (`hydrogensNext`): after it where that side is clear of its bonds (`ways`, unit
+ * vectors), else before it, else neither - on the other line with the rest, as an H alone does. `lies`: whether it would lie on a line there,
+ * where that is known. The one rule of it, for the drawing and the layout.
+ */
+export function hydrogenBeside(ways: readonly { x: number; y: number }[], lies: (side: "after" | "before") => boolean = () => false): "after" | "before" | null {
+  const clear = (side: "after" | "before") => clearOf(ways, side === "after" ? 1 : -1, 0) >= H_BESIDE_CLEAR && !lies(side);
+  return clear("after") ? "after" : clear("before") ? "before" : null;
+}
+
+/**
+ * Where the letters of a name on two lines lie from its atom, in bond lengths: its atom's symbol on the atom - the N of NMOM, with the H of
+ * CHPh beside it as its bonds, `ways`, leave room (`hydrogenBeside`) - and the rest on the line `above` or `below` it, its first letter over
+ * or under the symbol's.
+ */
+export function twoLineBoxes(el: string, line: "above" | "below", ways: readonly { x: number; y: number }[]): { symbol: Box; rest: Box } {
   const symbol = ELEMENT_SYMBOLS.has(el.slice(0, 2)) ? 2 : 1;
   const y = line === "above" ? LINE_APART : -LINE_APART;
+  const next = hydrogensNext(el, el.slice(0, symbol));
+  const side = next && hydrogenBeside(ways);
+  const h = next && side ? 0.42 + 0.28 * next.count.length : 0;
   return {
-    symbol: { x0: -0.25, x1: 0.25 + 0.42 * (symbol - 1), y0: -0.3, y1: 0.3 },
+    symbol: { x0: -0.25 - (side === "before" ? h : 0), x1: 0.25 + 0.42 * (symbol - 1) + (side === "after" ? h : 0), y0: -0.3, y1: 0.3 },
     // (its letters after the first two of the row's, or the first of them: half a letter of it before the atom)
-    rest: { x0: -0.25, x1: Math.max(0.25, lettersAfter(el) - 0.42 * (symbol - 1) - 0.17), y0: y - 0.3, y1: y + 0.3 },
+    rest: { x0: -0.25, x1: Math.max(0.25, lettersAfter(el) - 0.42 * (symbol - 1) - h - 0.17), y0: y - 0.3, y1: y + 0.3 },
   };
 }
 
@@ -59,12 +92,12 @@ export function twoLineBoxes(el: string, line: "above" | "below"): { symbol: Box
  * Where a name's letters lie from its atom, in bond lengths, running
  * `left` or right: its first unit on the atom, the rest after it; a letter
  * about 0.42 of a bond across, a count's digit 0.28, its line 0.6 high.
- * With a `line` set by hand, the box round both its lines (`twoLineBoxes`).
+ * With a `line` set by hand, the box round both its lines, its bonds leaving it `ways` (`twoLineBoxes`).
  */
-export function nameBox(el: string, left: boolean, line?: "above" | "below"): Box {
+export function nameBox(el: string, left: boolean, line?: "above" | "below", ways: readonly { x: number; y: number }[] = []): Box {
   if (line) {
-    const { symbol, rest: over } = twoLineBoxes(el, line);
-    return { x0: symbol.x0, x1: Math.max(symbol.x1, over.x1), y0: Math.min(symbol.y0, over.y0), y1: Math.max(symbol.y1, over.y1) };
+    const { symbol, rest: over } = twoLineBoxes(el, line, ways);
+    return { x0: Math.min(symbol.x0, over.x0), x1: Math.max(symbol.x1, over.x1), y0: Math.min(symbol.y0, over.y0), y1: Math.max(symbol.y1, over.y1) };
   }
   const rest = lettersAfter(el);
   return left ? { x0: -0.25 - rest, x1: 0.25, y0: -0.3, y1: 0.3 } : { x0: -0.25, x1: 0.25 + rest, y0: -0.3, y1: 0.3 };
@@ -265,8 +298,8 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
     next[b].push(a);
   }
   const labelled = (a: number) => g.elements[a] !== "C" && g.elements[a] !== "*";
-  const place = (a: number, left: boolean, line?: "above" | "below") => {
-    const b = nameBox(g.elements[a], left, line);
+  const place = (a: number, left: boolean, line?: "above" | "below", ways?: readonly { x: number; y: number }[]) => {
+    const b = nameBox(g.elements[a], left, line, ways);
     return { left, box: { x0: g.x[a] + b.x0 * L, x1: g.x[a] + b.x1 * L, y0: g.y[a] + b.y0 * L, y1: g.y[a] + b.y1 * L } };
   };
   const either: number[] = [];
@@ -285,7 +318,7 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
     // (the side the chemist set, whatever the bonds: left or right, or the group of an atom on a line above or below it)
     const side = g.sides?.[a];
     if (side) {
-      out.set(a, place(a, side === "left", side === "above" || side === "below" ? side : undefined));
+      out.set(a, place(a, side === "left", side === "above" || side === "below" ? side : undefined, ways));
       continue;
     }
     const fromRight = bondsFromRight(ways);

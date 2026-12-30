@@ -4,9 +4,10 @@
  * at a peak, as a CH2's H do (IUPAC GR-2.1.7). Known answer: no letter lies on a line drawn, in any of the styles.
  */
 import { describe, expect, it } from "vitest";
-import { buildTextLabels, labelHulls, labelSetOf, layoutMolecule, placeLabel, type Atom, type Bond, type LayoutOptions } from "./layout2d";
+import { buildTextLabels, labelHulls, labelSetOf, layoutMolecule, placeLabel, rowsOf, type Atom, type Bond, type LayoutOptions } from "./layout2d";
 import { NOMINAL_BOND_LENGTH as L } from "./acs";
 import { insidePolygon } from "../layout/geometry";
+import { twoLineBoxes } from "../layout/names";
 import { labelRows } from "./layoutStructures";
 import { layoutOptionsFor, STYLE_PRESETS } from "./style";
 
@@ -77,44 +78,96 @@ describe("a label in the middle of a chain", () => {
           const turned = { ...d, atoms: d.atoms.map((a) => ({ ...a, x: a.x * cos - a.y * sin, y: a.x * sin + a.y * cos })) };
           const i = d.atoms.findIndex((a) => a.el === el);
           const rows = labelRows(turned.atoms, turned.bonds, o, [i]).get(i)!;
-          expect(rows, `${el} ${deg}`).toBe(labelOf(turned, el, o).stack ?? "row");
+          expect(rows, `${el} ${deg}`).toBe(rowsOf(labelOf(turned, el, o)));
           told.add(rows);
+          // (told so, it is set so, its H on the side they were)
+          if (el !== "PPh3Br") expect(rowsOf(labelOf({ ...turned, atoms: turned.atoms.map((a, j) => (j === i ? { ...a, rows } : a)) }, el, o)), `${el} ${deg} told ${rows}`).toBe(rows);
           // (and it is drawn so where it is told to be: Atom.rows - but a salt, whose cation is no symbol and a rest)
           if (el === "PPh3Br") continue;
           const other = rows === "row" ? "above" : "row";
           expect(labelOf({ ...turned, atoms: turned.atoms.map((a, j) => (j === i ? { ...a, rows: other } : a)) }, el, o).stack ?? "row", `${el} ${deg} told ${other}`).toBe(other);
         }
-    expect([...told].sort()).toEqual(["above", "below", "row"]);
+    expect([...told].sort()).toEqual(expect.arrayContaining(["above", "above, H after", "below", "below, H after", "row"]));
     // (an element's label, and a group of one name, are set one way: not told)
     expect(labelRows(chain("N", true).atoms, chain("N", true).bonds, o, [2]).size).toBe(0);
   });
 
   it("stands in two lines, read from the symbol on: under it in a valley, over it at a peak", () => {
     const o = STYLES[0][1];
-    for (const [el, symbol, rest] of [["CHPh", "C", "HPh"], ["CO2Me", "C", "O2Me"], ["CMe2", "C", "Me2"], ["SiMe2", "Si", "Me2"], ["NBoc", "N", "Boc"], ["CHiPr", "C", "HiPr"], ["SO2", "S", "O2"]]) {
+    for (const [el, symbol, rest] of [["CHPh", "CH", "Ph"], ["CO2Me", "C", "O2Me"], ["CMe2", "C", "Me2"], ["SiMe2", "Si", "Me2"], ["NBoc", "N", "Boc"], ["CHiPr", "CH", "iPr"], ["SO2", "S", "O2"]]) {
       expect(lines(chain(el, false), el, o)).toEqual([symbol, rest]);
       expect(lines(chain(el, true), el, o)).toEqual([rest, symbol]);
     }
   });
 
   it.each(STYLES)("stands in two lines in %s where its row's letters or count would touch the chain's bonds", (_, o) => {
-    for (const [el, symbol, rest] of [["CHPh", "C", "HPh"], ["SO2", "S", "O2"], ["CF2", "C", "F2"]]) {
+    for (const [el, symbol, rest] of [["CHPh", "CH", "Ph"], ["SO2", "S", "O2"], ["CF2", "C", "F2"]]) {
       expect(lines(chain(el, false), el, o)).toEqual([symbol, rest]);
       expect(lines(chain(el, true), el, o)).toEqual([rest, symbol]);
     }
   });
 
+  it.each(STYLES)("keeps each H beside its own atom in %s, in a valley and at a peak: CHOH is CH and OH, never C and HOH", (_, o) => {
+    for (const [el, first, rest] of [["CHOH", "CH", "OH"], ["CHMe", "CH", "Me"], ["CHNH2", "CH", "NH2"], ["CHCO2H", "CH", "CO2H"], ["CHOMe", "CH", "OMe"], ["CHNHBoc", "CH", "NHBoc"], ["CH(OH)", "CH", "(OH)"], ["CHSiMe3", "CH", "SiMe3"], ["CHtBu", "CH", "tBu"], ["CHs-Bu", "CH", "s-Bu"], ["CDPh", "CD", "Ph"], ["SiHPh", "SiH", "Ph"]])
+      for (const peak of [false, true]) {
+        const d = chain(el, peak);
+        // (a row where that lies on no bond, as ever)
+        // (a wide symbol's, whose H would reach along the bond at its right, before it: HSi)
+        const shown = labelOf(d, el, o);
+        const own = shown.ownHydrogens?.side === "before" && first === "SiH" ? "HSi" : first;
+        if (shown.stack) expect(lines(d, el, o), `${el} ${peak}`).toEqual(peak ? [rest, own] : [own, rest]);
+        // (whatever is written is the label, letter for letter)
+        expect(lines(d, el, o).join("").length, el).toBe(el.length);
+        expect(labelOf(d, el, o).text, el).toBe(el);
+        expect(lettersMet(d, el, o), `${el} ${peak}`).toBe(0);
+      }
+    expect(lines(chain("CHOH", false), "CHOH", o)).toEqual(["CH", "OH"]);
+    expect(lines(chain("CHOH", true), "CHOH", o)).toEqual(["OH", "CH"]);
+  });
+
+  it("sets the H before its atom where only that side is clear of the bonds, and with the rest of the label where neither is", () => {
+    const o = STYLES[0][1];
+    /** A label between bonds that leave it at these angles, in degrees. */
+    const between = (el: string, ...degs: number[]): Drawn => ({
+      atoms: [{ id: 1, x: 0, y: 0, el }, ...degs.map((deg, k) => ({ id: k + 2, x: L * Math.cos((deg * Math.PI) / 180), y: L * Math.sin((deg * Math.PI) / 180), el: "C" }))],
+      bonds: degs.map((_, k) => ({ a1: 0, a2: k + 1, order: 1 })),
+    });
+    const told = (el: string, ...degs: number[]) => {
+      const d = between(el, ...degs);
+      return lines({ ...d, atoms: d.atoms.map((a, i) => (i ? a : { ...a, labelSide: "below" as const })) }, el, o);
+    };
+    expect(told("CHOH", 30, 150)).toEqual(["CH", "OH"]);
+    expect(told("CHOH", 5, 120)).toEqual(["HC", "OH"]);
+    expect(told("CHOH", 60, 175)).toEqual(["CH", "OH"]);
+    expect(told("CHOH", 0, 180)).toEqual(["C", "HOH"]);
+    // (its count goes with the H, on either side)
+    expect(told("SiH2Me", 30, 150)).toEqual(["SiH2", "Me"]);
+    expect(told("SiH2Me", 5, 120)).toEqual(["H2Si", "Me"]);
+  });
+
+  it("leaves an atom with hydrogens and nothing more as it is: NH and CH2 in a chain have their H under or over", () => {
+    const o = STYLES[0][1];
+    for (const [el, symbol, h] of [["CH2", "C", "H2"], ["SiH2", "Si", "H2"]]) {
+      expect(lines(chain(el, false), el, o), el).toEqual([symbol, h]);
+      expect(lines(chain(el, true), el, o), el).toEqual([h, symbol]);
+    }
+    expect(lines(chain("N", false), "N", o)).toEqual(["N", "H"]);
+    // (nor is an element whose symbol starts with H one of its H: a thiolate's mercury)
+    expect(lines(chain("SHgPh", false), "SHgPh", o).join("/")).not.toContain("SH/");
+  });
+
   it.each(STYLES)("lies on no bond in %s while the atom beside it is dragged round it, and takes no form a second time but its row", (_, o) => {
     // (the atom at its right, a bond's length off, from under it to over it; the atom after that one where it was)
     const at = (deg: number) => ({ x: L * Math.cos((deg * Math.PI) / 180), y: L * Math.sin((deg * Math.PI) / 180) });
-    for (const el of ["CHPh", "NBoc"]) {
+    for (const el of ["CHPh", "CHOH", "NBoc"]) {
       const forms: string[] = [];
       for (let deg = -60; deg <= 60; deg += 4) {
         const d = chain(el, false);
         d.atoms[3] = { ...d.atoms[3], ...at(deg) };
         d.atoms[1] = { ...d.atoms[1], ...at(210) };
         expect(lettersMet(d, el, o), `${el} ${deg}`).toBe(0);
-        const form = lines(d, el, o).join("/");
+        // (its H changes sides as the bond comes through where it stands, and again once that is past)
+        const form = lines(d, el, o).join("/").replace("HC", "CH");
         if (forms[forms.length - 1] !== form) forms.push(form);
       }
       expect(forms.filter((f, k) => forms.indexOf(f) < k && f !== el), `${el}: ${forms.join(" ")}`).toEqual([]);
@@ -134,5 +187,23 @@ describe("a label in the middle of a chain", () => {
   it("is one row where it is a piece of the chain, whose last atom has the bond at the row's end, and where it is a name of its own", () => {
     const o = STYLES[0][1];
     for (const el of ["OCH2O", "CONH", "C(O)O", "CH2CH2", "Boc", "Ph"]) expect(lines(chain(el, false), el, o)).toEqual([el]);
+  });
+
+  it("has its H on the side the layout reckons it on, put over or under by hand (lib/layout/names `twoLineBoxes`)", () => {
+    const sides = new Set<string | undefined>();
+    for (const [, o] of STYLES)
+      for (let deg = -90; deg <= 90; deg += 3)
+        for (const other of [90, 150, 180, 210]) {
+          const ways = [deg, other].map((d) => ({ x: Math.cos((d * Math.PI) / 180), y: Math.sin((d * Math.PI) / 180) }));
+          const d: Drawn = { atoms: [{ id: 1, x: 0, y: 0, el: "CHOH", labelSide: "below" }, ...ways.map((w, k) => ({ id: k + 2, x: w.x * L, y: w.y * L, el: "C" }))], bonds: [0, 1].map((k) => ({ a1: 0, a2: k + 1, order: 1 })) };
+          const t = labelOf(d, "CHOH", o);
+          if (!t.stack) continue;
+          const { symbol, rest } = twoLineBoxes("CHOH", "below", ways);
+          const reckoned = symbol.x1 > 0.5 ? "after" : symbol.x0 < -0.5 ? "before" : undefined;
+          expect(t.ownHydrogens?.side, `${deg} ${other}`).toBe(reckoned);
+          expect(rest.x1).toBeCloseTo(reckoned ? 0.67 : 1.09, 6);
+          sides.add(reckoned);
+        }
+    expect(sides).toEqual(new Set(["after", "before", undefined]));
   });
 });
