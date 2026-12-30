@@ -6,6 +6,7 @@ import { gestureStep } from "../../../../../lib/doc/document";
 import { marksAll } from "../../../../../lib/chem/captions";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
+import { notePut } from "../putSeen";
 import { EditorState, type Atom, type Model } from "../types";
 import type { LeftOut } from "../../utils/readNotes";
 import { StoreApi } from "zustand";
@@ -414,8 +415,12 @@ export function createUiSlice(
     },
 
     requestFit: () =>
-      set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1 })),
+      set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1, fitKept: prev.fitNonce + 1 })),
     keepFit: () => set((prev: EditorState) => ({ ...prev, fitKept: prev.fitNonce })),
+    viewWithStep: () => {
+      const before = doc.peek("undo");
+      if (before) notePut(doc, before, get());
+    },
 
     requestShow: (box: ShowBox, larger?: true) =>
       set((prev: EditorState) => ({ ...prev, showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1, ...(larger ? { larger } : {}) } })),
