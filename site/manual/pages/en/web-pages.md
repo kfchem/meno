@@ -97,6 +97,7 @@ The ground is white. With `ground="transparent"` the structure lies on your page
 - A structure is as large as in a journal, so that all on a page have bonds of one length. `zoom="1.5"` shows it at one and a half times that, and `zoom="fit"` as large as its box.
 - The box is as large as the drawing. Give it another size with `style`, as anything else in a page. An element that is edited is never smaller than 240 x 180 pixels.
 - `drawing-style` draws a SMILES or a file in another of Meno's styles: `acs1996`, `rsc`, `wiley` or `nature`.
+- When the page is printed, a structure prints as sharp as the page's own text. A molecule in 3D, and a drawing that is being edited, print as they were last seen on the screen. A molecule in 3D that has not been scrolled to yet leaves its place blank, so scroll through the page before you print it.
 
 ## A molecule in 3D {#molecules}
 
@@ -187,6 +188,7 @@ default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; img-src 's
 - `'unsafe-inline'` is there for the sizes written in `style` in the examples of this page. Leave it out if you give the elements their sizes in a style sheet of your site.
 - Keep the files on your own site if you can. From another site, they have to come with the header `Access-Control-Allow-Origin`, and the policy has to name that site under `script-src`, `font-src` and `connect-src`.
 - Meno lays out large structures in a worker, beside the page. Where the policy forbids workers, it does so in the page itself: the drawing is the same.
+- A page whose policy has `require-trusted-types-for 'script'` shows no structure. The element shows its small mark, and the mark's tip gives the browser's reason.
 - Keep the package's folder whole, with its files' names as they are: each finds the others from where it is.
 
 ## What is not there {#not-there}
@@ -206,6 +208,7 @@ The element is tried in Google Chrome on a computer, with every example on this 
 ## All that can be written {#names}
 
 - **Attributes:** `smiles`, `src`, `label`, `edit`, `ground`, `zoom`, `drawing-style`, `turning`, `parts`, `name`, `form-value`, `disabled`.
-- **In a script, to read:** `value`, `smiles`, `molfile`, `empty`, `edit`, and `ready`, a promise settled once what was given is shown. `value` and `edit` can be set too.
+- **In a script, to read:** `value`, `smiles`, `molfile`, `empty`, `edit`, and `ready`, a promise settled once what was given is shown. `value` can be set too.
+- **Attributes in a script:** each is a property of the element as well, to read and to set, with `drawingStyle` and `formValue` for the two written with a hyphen.
 - **In a script, to call:** `get`, `copy`, `open`, `save`, `undo`, `redo`, `clear`, `cleanUp`. A browser lets `copy`, `open` and `save` work only from a reader's press, such as a click on a button.
 - **Events:** `ready`; `change`, after each step; `editchange`, when `edit` changes; `error`, with a sentence on what went wrong in `detail.said`.

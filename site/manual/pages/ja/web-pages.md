@@ -97,6 +97,7 @@ M  END
 - 構造式は学術誌と同じ大きさで表示され、ページ内のすべての構造式で結合の長さがそろいます。`zoom="1.5"`と書くと1.5倍、`zoom="fit"`と書くと枠に合わせた大きさになります。
 - 枠の大きさは、構造式と同じです。変更するときは、ページのほかの部分と同じように`style`で指定します。編集できる要素は、240×180ピクセルより小さくなりません。
 - `drawing-style`に`acs1996`、`rsc`、`wiley`、`nature`のいずれかを書くと、SMILESやファイルの構造式が、Menoのそのスタイルで表示されます。
+- ページを印刷すると、構造式は本文と同じ細かさで印刷されます。3D構造と編集中の構造式は、画面に最後に表示された状態で印刷されます。まだスクロールして表示していない3D構造は空白になるため、印刷の前にページを最後までスクロールしてください。
 
 ## 3D構造 {#molecules}
 
@@ -187,6 +188,7 @@ default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; img-src 's
 - `'unsafe-inline'`は、このページの例のように、要素の大きさを`style`で指定する場合に必要です。サイトのスタイルシートで大きさを指定する場合は、省略できます。
 - Menoのファイルは、できるだけ自分のサイトに置いてください。ほかのサイトに置く場合は、ファイルを`Access-Control-Allow-Origin`ヘッダー付きで送信し、ポリシーの`script-src`、`font-src`、`connect-src`にそのサイトを加えます。
 - 大きな構造式の配置は、ページとは別に動くワーカーで計算されます。ポリシーでワーカーが禁止されている場合はページ内で計算され、同じ構造式が表示されます。
+- ポリシーに`require-trusted-types-for 'script'`を含むページでは、構造は表示されません。要素の右上に小さな印が表示され、ポインターを合わせると、ブラウザーが示す理由を確認できます。
 - パッケージのフォルダーは、ファイル名を変えずにそのまま置いてください。各ファイルは、自分の場所を基準にほかのファイルを読み込みます。
 
 ## ブラウザーでは使えない機能 {#not-there}
@@ -206,6 +208,7 @@ default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; img-src 's
 ## 書ける項目の一覧 {#names}
 
 - **属性**：`smiles`、`src`、`label`、`edit`、`ground`、`zoom`、`drawing-style`、`turning`、`parts`、`name`、`form-value`、`disabled`
-- **スクリプトで読み取る値**：`value`、`smiles`、`molfile`、`empty`、`edit`と、内容が表示されると完了するPromiseの`ready`。`value`と`edit`は設定もできます。
+- **スクリプトで読み取る値**：`value`、`smiles`、`molfile`、`empty`、`edit`と、内容が表示されると完了するPromiseの`ready`。`value`は設定もできます。
+- **スクリプトから扱う属性**：属性はすべて、要素のプロパティとしても読み取りと設定ができます。ハイフンを含む2つの名前は、`drawingStyle`と`formValue`です。
 - **スクリプトで呼び出す関数**：`get`、`copy`、`open`、`save`、`undo`、`redo`、`clear`、`cleanUp`。`copy`、`open`、`save`は、ボタンのクリックなど、閲覧する人の操作から呼び出したときにだけ動作します。
 - **イベント**：`ready`、編集操作のたびに発生する`change`、`edit`が変わると発生する`editchange`、`detail.said`に問題の内容が入る`error`
