@@ -8,6 +8,7 @@ import { ROOM_MM } from "../presenting/columnFrame";
 import { columnAt, mmPt } from "../presenting/printFrames";
 import { pointOfStyle } from "../restyle";
 import type { ColumnFrame } from "../store/types";
+import "../../../../testing/slidesThere";
 import { besideExported } from "./besideExported";
 import { noneSelected } from "./guiding";
 
@@ -80,8 +81,8 @@ describe("Export's card over the page", () => {
     const f = st.slides.find((s) => s.id === id) as ColumnFrame;
     const seen = { project: ({ x, y }: { x: number; y: number }) => ({ x: 500 + px * x, y: 50 - px * y }), room: () => ({ width: 1000, height: 700, cover: 0 }) };
     expect(cutSaid(st, f, style)).toEqual(["Cut at the column's edge: a structure."]);
-    expect(besideExported(st, style, seen, undefined, cutBox)).toBeUndefined();
-    const at = besideExported(st, style, seen, f, cutBox)!;
+    expect(besideExported(st, style, seen)).toBeUndefined();
+    const at = besideExported(st, style, seen, f)!;
     const cut = cutBox(st, f, style)!;
     const [left, right, top, bottom] = [500 + px * cut.x0, 500 + px * cut.x1, 50 - px * cut.y1, 50 - px * cut.y0];
     expect(at.left < right && at.left + EXPORT_CARD.width > left && at.top < bottom && at.top + Math.min(EXPORT_CARD.height, at.maxHeight) > top).toBe(false);

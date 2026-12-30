@@ -24,7 +24,8 @@ export const ticking = (page: Page, file: string): Promise<number[]> =>
     const began = performance.now();
     await import(${JSON.stringify(file)});
     const whole = performance.now() - began;
-    await new Promise((r) => setTimeout(r, 300));
+    // (to when it is there, and no longer: a pause of the page's own after that is none of the part's)
+    most = Math.max(most, performance.now() - last);
     on = false;
     return [still, most, whole];
   })()`);

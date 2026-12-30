@@ -3957,7 +3957,7 @@ function WorkspaceContent({
           onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) && (menu.kind !== "set" || setDraws(clip.part())) ? () => {
             const taken = menu.kind === "slide" ? exportOnSlide(menu.id) : clip.part();
             const st = store.getState();
-            if (taken) startExport(taken, undefined, { beside: besideExported(st, styleOf(st.docStyle), menuAnchor, taken.part.column, presenting?.cutBox) });
+            if (taken) startExport(taken, undefined, { beside: besideExported(st, styleOf(st.docStyle), menuAnchor, taken.part.column) });
           } : undefined}
           // (an electron-pushing arrow, or a fishhook, from the atom or the bond right-clicked - utils/menuTarget#pushFromMenu)
           onPush={(() => {

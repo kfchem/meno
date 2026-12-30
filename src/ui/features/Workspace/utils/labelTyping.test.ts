@@ -15,7 +15,15 @@ describe("labelKey", () => {
     expect(labelKey({ key: "あ", code: "KeyA", keyCode: 229, isComposing: true })).toBe("a");
   });
 
+  it("starts a label with a (, by what the key gives, wherever a keyboard has it", () => {
+    for (const code of ["Digit9", "Digit8", "Digit5"]) expect(labelKey({ key: "(", code, keyCode: 57 })).toBe("(");
+    for (const key of ["(", "\uff08"]) expect(labelKey({ key, code: "Digit8", keyCode: 229 })).toBe("(");
+    // (a command's is none: what is held is told by `mayWrite`)
+    expect([mayWrite({ key: "(", ctrlKey: true }), mayWrite({ key: "(", metaKey: true })]).toEqual([false, false]);
+  });
+
   it("starts nothing for other keys", () => {
+    for (const key of [")", "[", "{", "9", "+", "-", " "]) expect(labelKey({ key, code: "Digit9", keyCode: 57 })).toBeNull();
     expect(labelKey({ key: "1", code: "Digit1", keyCode: 49 })).toBeNull();
     expect(labelKey({ key: "Enter", code: "Enter", keyCode: 13 })).toBeNull();
     expect(labelKey({ key: "Process", code: "Digit1", keyCode: 229 })).toBeNull();
