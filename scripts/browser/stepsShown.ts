@@ -16,8 +16,34 @@ type Read = (bytes: Uint8Array) => Record<string, unknown>;
 const FOUND_OUT = ["mayHoldCopies", "symmetryNumbers"];
 const told = (what: Record<string, unknown>) => JSON.stringify(what, (k, v: unknown) => (FOUND_OUT.includes(k) ? undefined : v));
 const only = (what: Record<string, unknown>) => JSON.parse(told(what)) as Record<string, unknown>;
-type Framed = { id: number; x0: number; x1: number; y1: number; table?: unknown; made?: { holds?: string } };
+export type Framed = { id: number; x0: number; x1: number; y1: number; table?: unknown; made?: { holds?: string } };
 type Placed = { id: number; x: number; y: number; kind: string; ran?: { ok: boolean; stopped?: true; said: string }; runs?: unknown[] };
+
+/**
+ * Where a place of the page is on the screen: reckoned from the table, which stands on the page in HTML, at its frame's top left. Once the
+ * view is at rest, the same for five frames: it eases back as a menu shuts, which a machine with much to do still draws after the menu has
+ * gone, and what is pressed where it was then is the page beside it.
+ */
+export const placeOn = (page: Page, table: Framed) => async (id: string, X: number, Y: number, right = 0, down = 0): Promise<At> => {
+  const [x, y, scale] = await page.evaluate<number[]>(`(async (root) => {
+    const now = () => {
+      let at = [...root.querySelectorAll("*")].find((e) => !e.childElementCount && e.textContent === "Yield");
+      while (at.offsetWidth < ${(0.9 * (table.x1 - table.x0)) / PAGE_PX}) at = at.parentElement;
+      const b = at.getBoundingClientRect();
+      return [b.x, b.y, b.width / at.offsetWidth];
+    };
+    let last = now();
+    for (let same = 0, frames = 0; same < 5 && frames < 600; frames++) {
+      await new Promise((go) => requestAnimationFrame(go));
+      const next = now();
+      same = next.join() === last.join() ? same + 1 : 0;
+      last = next;
+    }
+    return last;
+  })(document.getElementById("${id}").shadowRoot)`);
+  const px = scale / PAGE_PX;
+  return { x: x + (X - table.x0) * px + right * scale, y: y + (table.y1 - Y) * px + down * scale };
+};
 
 export async function stepsShown(page: Page, bytes: Uint8Array, read: Read, held: Held): Promise<void> {
   const { has, mouse, press, pressOn, key, enter, put, catchFiles, saved } = handsOn(page);
@@ -33,17 +59,7 @@ export async function stepsShown(page: Page, bytes: Uint8Array, read: Read, held
   await page.send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 1000, deviceScaleFactor: 1, mobile: false });
   await catchFiles();
   const SRC = { src: "/files/steps.meno" };
-  /** Where a place of the page is on the screen: reckoned from the table, which stands on the page in HTML, at its frame's top left. */
-  const place = async (id: string, X: number, Y: number, right = 0, down = 0) => {
-    const [x, y, scale] = await page.evaluate<number[]>(`((root) => {
-      let at = [...root.querySelectorAll("*")].find((e) => !e.childElementCount && e.textContent === "Yield");
-      while (at.offsetWidth < ${(0.9 * (table.x1 - table.x0)) / PAGE_PX}) at = at.parentElement;
-      const b = at.getBoundingClientRect();
-      return [b.x, b.y, b.width / at.offsetWidth];
-    })(document.getElementById("${id}").shadowRoot)`);
-    const px = scale / PAGE_PX;
-    return { x: x + (X - table.x0) * px + right * scale, y: y + (table.y1 - Y) * px + down * scale };
-  };
+  const place = placeOn(page, table);
   /** Where a step's card is pressed. */
   const onCard = (id: string, s: Placed) => place(id, s.x, s.y, 60, 14);
   const MENU = `[...root.querySelectorAll("[role=menuitem], [role=menuitemcheckbox]")].map((e) => e.getAttribute("aria-label") || e.textContent.trim())`;
