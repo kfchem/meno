@@ -97,6 +97,7 @@ import { labelTextOf } from "./utils/labelTyping";
 import { findOutput, outputOf } from "../../../lib/calc/asks";
 import { isMarkdown } from "../../../lib/text/isMarkdown";
 import type { CalcSource } from "../../../lib/calc/output";
+import { NO_OPENING, openingOn } from "./utils/opening";
 import { setTextTaker } from "../../views/texts";
 import { setPdfTaker } from "../../views/pdfs";
 import { setPictureTaker } from "../../views/pictures";
@@ -481,6 +482,7 @@ function WorkspaceContent({
     draggedOver,
     opened,
     openFilesAt,
+    openingHere,
     framesAsked,
     importError,
     dismissImportError,
@@ -489,7 +491,7 @@ function WorkspaceContent({
     pasteTarget,
     pointed,
     viewMiddle,
-  } = useStructureEvents(initialPayload, initialFilename, officeId == null, initialKind, initialPath, inPlace);
+  } = useStructureEvents(initialPayload, initialFilename, officeId == null, initialKind, initialPath, inPlace, officeId != null);
   pdfTarget.current = pasteTarget;
   // (the middle of the view, as it is when it is asked for)
   const viewMiddleNow = useRef(viewMiddle);
@@ -511,8 +513,9 @@ function WorkspaceContent({
     // (opened onto a page with nothing on it: Save suggests the first file's name beside it, as for a file opened on a canvas of its own)
     askedNext();
     const blank = isBlankDocument(store.getState().writing());
+    const opening = openingHere();
     for (const [i, f] of opened.entries()) {
-      const put = () => openFilesAt([new File([f.bytes as BlobPart], f.name)], viewMiddle(), () => void put(), { path: f.path, free: true });
+      const put = () => openFilesAt([new File([f.bytes as BlobPart], f.name)], viewMiddle(), () => void put(), { path: f.path, free: true, opening });
       if ((await put()) && blank && i === 0) store.getState().markOpenedOver(f.path ?? f.name);
     }
   };
@@ -542,17 +545,17 @@ function WorkspaceContent({
   const onItsWayHere = useWaitedFor(tabId);
   // (each frame its members' room, and what was let go over one eased out of it: as each pointer is let go - workflow/fitFrames)
   useEffect(() => store.getState().watchFrames(), [store]);
-  // (a tab's own, unless it is a document's, holds texts opened while it is in front: ui/views/texts)
+  // (a tab's own, unless it is a document's, holds texts opened while it is in front: ui/views/texts; a new one, with no name yet, is no file opened)
   useEffect(
     () =>
       takesTexts && officeId == null
-        ? setTextTaker(tabId, (texts) => store.getState().addTexts(texts, textsPlace(store.getState(), texts, viewMiddleNow.current(), true)))
+        ? setTextTaker(tabId, (texts) => void (texts.every((t) => t.name) ? openingOn(store) : NO_OPENING).put(() => store.getState().addTexts(texts, textsPlace(store.getState(), texts, viewMiddleNow.current(), true))))
         : undefined,
     [takesTexts, officeId, tabId, store],
   );
   // (and PDFs and pictures opened, on its page where it is looked at: docs/PDF.md)
   useEffect(
-    () => (takesPdfs && officeId == null ? setPdfTaker(tabId, (pdfs) => putAndShown(store, () => store.getState().addPdfs(pdfs, freeNear.current(pdfsInRow(pdfs, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map(pdfRoom))))) : undefined),
+    () => (takesPdfs && officeId == null ? setPdfTaker(tabId, (pdfs) => openingOn(store).put(() => putAndShown(store, () => store.getState().addPdfs(pdfs, freeNear.current(pdfsInRow(pdfs, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map(pdfRoom)))))) : undefined),
     [takesPdfs, officeId, tabId, store],
   );
   useEffect(
@@ -560,7 +563,7 @@ function WorkspaceContent({
       takesPictures && officeId == null
         ? setPictureTaker(tabId, (pictures) => {
             const rooms = picturesInRow(pictures, { x: 0, y: 0 }, pointOfStyle(store.getState().docStyle)).map((p) => ({ x0: p.x - p.w / 2, y0: p.y - p.h / 2, x1: p.x + p.w / 2, y1: p.y + p.h / 2 }));
-            void putAndShown(store, () => store.getState().addPictures(pictures, freeNear.current(rooms)));
+            void openingOn(store).put(() => putAndShown(store, () => store.getState().addPictures(pictures, freeNear.current(rooms))));
           })
         : undefined,
     [takesPictures, officeId, tabId, store],
@@ -1390,7 +1393,7 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), given.has("files") ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed }) : undefined, !given.has("molecules") ? undefined : (structures, at, unpointed) =>
+  const clip = useClipboardActions(store, (words, about, lit) => sayAbout(words, about ?? [], { lit }), given.has("files") ? (files, at, unpointed) => openFilesAt(files, at, undefined, { unpointed, pasted: true }) : undefined, !given.has("molecules") ? undefined : (structures, at, unpointed) =>
     setCoords({
       structures,
       at,

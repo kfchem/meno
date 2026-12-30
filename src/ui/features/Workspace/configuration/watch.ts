@@ -165,7 +165,7 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
     keeping = true;
     try {
       // (joined to the step that made the change, a click's as much as a drag's: one undo takes back the change and what it keeps)
-      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: now }), { joinTop: true, onto: step.state });
+      doc.edit(step.label ?? "keep configuration", (d) => ({ ...d, model: now }), { joinTop: true, onto: step.state, states: true });
     } finally {
       keeping = false;
     }

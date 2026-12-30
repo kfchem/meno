@@ -952,7 +952,8 @@ such a file is a drawing wherever Meno takes a file in.
   of its own that starts with the file (`openPayload`) shows it whole, and has it as it
   has a structure's file: where the document starts, nothing to undo and
   nothing unsaved. Opened or dropped onto a page already there, an empty
-  one too, either file is one step to undo.
+  one too, either file is one step to undo - on an empty one, nothing
+  unsaved either (*Closing a tab with unsaved changes*, below).
 - **Its size.** The drawing says how long its usual bond is printed
   (`bondPt`), and how large its labels are (`labelPt`). What it holds is
   scaled by them as a copy from a workspace of another style is, so words
@@ -1157,6 +1158,19 @@ How these behave:
   without saving* and Save. One opened from an Office document is sent what
   is still to go and closed, and asked about only where the document did
   not take it.
+  - **A file only opened is no change.** What Open puts on an empty page, and
+    what is dropped on one - a structure's file, a drawing's, a text, a PDF, a
+    picture, one or several dropped together - leaves the tab without its mark,
+    and it closes without being asked about, till something is changed. It is
+    one step to undo as before, and neither undoing it nor doing it again is a
+    change; nor is what Meno learns of the file afterwards
+    (`Workspace/utils/opening`, `markOpened` in `lib/doc/document.ts`). Save
+    writes the workspace all the same, and from then on what counts is what
+    its file holds. It is a change, as anything put down is, on a page with
+    anything on it, one drawn on and emptied, a workspace that has a file of
+    its own, and a structure's canvas from an Office document; and so is
+    anything pasted, a file among it, and what is dragged out of another
+    program and dropped.
 - **Export…** (on the selection's menu since 2026-10-10: what is
   selected, Select all first for the whole page) offers every kind a
   writer added writes, each written by the one assigned:

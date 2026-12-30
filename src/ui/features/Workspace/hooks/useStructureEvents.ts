@@ -28,6 +28,7 @@ import { anyKindById } from "../../../../lib/calc/catalog";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
 import { drawingOfFile } from "../utils/drawingFiles";
+import { NO_OPENING, openingOn, type Opening } from "../utils/opening";
 import { openGiven, openSaved, openStructure, putOpened, putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
 import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
@@ -47,6 +48,8 @@ export function useStructureEvents(
   initialPath?: string,
   /** Whether a workspace's file put on it takes the place of all there is, as on a page with no tabs; else it is opened as Open opens it. */
   inPlace = false,
+  /** Whether the canvas is a structure's of an Office document, which is saved to the document as it changes: nothing is only opened on it. */
+  ofDocument = false,
 ) {
   const store = useEditorStore();
 
@@ -413,13 +416,18 @@ export function useStructureEvents(
    * or the frames of one molecule (utils/framesOfFiles), at `asked`, where
    * they were dropped, or where the pointer is. Pasted with the pointer off
    * the drawing (`unpointed`), `at` is the middle of the view, and none lies
-   * over anything there (utils/freePlace `roomByItself`).
+   * over anything there (utils/freePlace `roomByItself`). On an empty page
+   * what is opened or dropped is nothing unsaved (utils/opening) - `opening`,
+   * that of several opened one after another; what is `pasted` is a change.
    */
-  const openFilesAt = async (files: File[], at: { x: number; y: number }, again?: () => void, opened?: { path?: string; free?: boolean; unpointed?: boolean; asked?: { x: number; y: number } }): Promise<boolean> => {
+  const openFilesAt = async (files: File[], at: { x: number; y: number }, again?: () => void, opened?: { path?: string; free?: boolean; unpointed?: boolean; asked?: { x: number; y: number }; pasted?: boolean; opening?: Opening }): Promise<boolean> => {
     if (!files.length) return false;
-    if (files.length === 1) return openOneAt(await readOne(files[0], opened?.path, store), at, again, opened?.free, opened?.unpointed);
-    return openSeveralAt(await Promise.all(files.map((f) => readOne(f, opened?.path, store))), at, again, opened?.asked ?? pointerRef.current, opened?.unpointed);
+    const opening = opened?.pasted ? NO_OPENING : (opened?.opening ?? openingHere());
+    if (files.length === 1) return openOneAt(await readOne(files[0], opened?.path, store), at, again, opened?.free, opened?.unpointed, opening);
+    return openSeveralAt(await Promise.all(files.map((f) => readOne(f, opened?.path, store))), at, again, opened?.asked ?? pointerRef.current, opened?.unpointed, opening);
   };
+  /** An opening begun here (utils/opening) - none on a document's page, which is saved to the document as it changes. */
+  const openingHere = (): Opening => (ofDocument ? NO_OPENING : openingOn(store));
 
   /** Workspaces' files opened as Open opens them; on a page with no tabs (`inPlace`) the first in place of all there is, one step to undo. */
   const openWorkspaces = async (files: File[]): Promise<void> => {
@@ -437,12 +445,12 @@ export function useStructureEvents(
   };
 
   /** One file, as Open puts it: alone, it is said why it could not be read - and where a plugin added would read it, with those that would. */
-  const openOneAt = async (read: FileRead, at: { x: number; y: number }, again?: () => void, free?: boolean, unpointed = false): Promise<boolean> => {
+  const openOneAt = async (read: FileRead, at: { x: number; y: number }, again?: () => void, free?: boolean, unpointed = false, opening = NO_OPENING): Promise<boolean> => {
     // PDFs: held, and put on the page where they were dropped (docs/PDF.md)
     if (read.kind === "pdf") {
       // (held where it can be: refused, named with why)
       const { held, refused } = await heldEach([read.file], async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) }));
-      if (held.length) putPdfs(store, held, at, unpointed);
+      if (held.length) opening.put(() => putPdfs(store, held, at, unpointed));
       if (refused) reportImportError("append", new Error(refused));
       else setImportError(null);
       return held.length > 0;
@@ -452,7 +460,7 @@ export function useStructureEvents(
       try {
         const held = await pictureToAdd(read.file.name, new Uint8Array(await read.file.arrayBuffer()));
         if (!held) throw new Error(`${read.file.name} is not a PNG or JPEG picture Meno can show.`);
-        putPictures(store, [held], at, unpointed);
+        opening.put(() => putPictures(store, [held], at, unpointed));
         setImportError(null);
       } catch (e) {
         reportImportError("append", e);
@@ -468,14 +476,13 @@ export function useStructureEvents(
     }
     // a text: held in the workspace, its sheet on the page where it was dropped - or clear of what lies there -, shown in its column
     if (read.kind === "text") {
-      putTexts([read], at, again, free, unpointed);
+      opening.put(() => putTexts([read], at, again, free, unpointed));
       return true;
     }
     // a record dropped: what it holds, beside what is drawn, selected
     if (read.kind === "record") {
       // (opened rather than dropped: in free space near the middle of the view, never in a conversation's frame)
-      if (free) putOpened(store, read.drawn, at, read.given);
-      else putPointed(store, read.drawn, at, "add structure", read.given, unpointed);
+      opening.put(() => (free ? putOpened(store, read.drawn, at, read.given) : putPointed(store, read.drawn, at, "add structure", read.given, unpointed)));
       setImportError(null);
       return true;
     }
@@ -485,7 +492,7 @@ export function useStructureEvents(
     }
     try {
       // (opened rather than dropped: in free space near the middle of the view)
-      putStructure(store.getState(), read.result, at, free ? "opened" : false, unpointed);
+      opening.put(() => putStructure(store.getState(), read.result, at, free ? "opened" : false, unpointed));
       setImportError(null);
       return true;
     } catch (err) {
@@ -509,7 +516,7 @@ export function useStructureEvents(
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */
-  const openSeveralAt = (reads: FileRead[], at: { x: number; y: number }, again: (() => void) | undefined, askedAt: { x: number; y: number } | null, unpointed = false): Promise<boolean> =>
+  const openSeveralAt = (reads: FileRead[], at: { x: number; y: number }, again: (() => void) | undefined, askedAt: { x: number; y: number } | null, unpointed = false, opening = NO_OPENING): Promise<boolean> =>
     putSeveral(store.getState, reads, at, {
       // (read again, where a plugin added tells what they are: those texts alone, not the whole drop)
       texts: (texts) => putTexts(texts, at, again && (() => void openFilesAt(texts.map((t) => t.file), at, undefined, { unpointed })), false, unpointed),
@@ -517,6 +524,7 @@ export function useStructureEvents(
       ask: (groups, otherwise) => askFrames(groups, otherwise, askedAt),
       workspaces: openWorkspaces,
       unpointed,
+      opening,
     });
 
   const dismissImportError = () => setImportError(null);
@@ -569,6 +577,7 @@ export function useStructureEvents(
     draggedOver,
     opened,
     openFilesAt,
+    openingHere,
     framesAsked,
     importError,
     dismissImportError,
