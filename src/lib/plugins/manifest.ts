@@ -658,6 +658,18 @@ const LOOK_STICKS = ["shown", "stopped"];
 const oneOf = (v: unknown, among: readonly string[]) => (typeof v === "string" && among.includes(v) ? v : undefined);
 const inRange = (v: unknown, least: number, most: number) => (typeof v === "number" && Number.isFinite(v) && v >= least && v <= most ? v : undefined);
 
+/** The most a look, a motion or a studio is described with, in characters: two short sentences, read whole on Render's card. */
+const DESCRIBED_MOST = 300;
+
+/** What a manifest says of a look, a motion or a studio: its words, one longer than a card holds ending at a whole word, and saying that it goes on. */
+function describedBy(v: unknown): string | undefined {
+  const said = typeof v === "string" ? v.trim() : "";
+  if (said.length <= DESCRIBED_MOST) return said || undefined;
+  const cut = said.slice(0, DESCRIBED_MOST);
+  const whole = /\s/.test(said[DESCRIBED_MOST]) ? cut : cut.replace(/\s\S*$/, "");
+  return `${whole.replace(/[\s,;:.]+$/, "")}\u2026`;
+}
+
 /** The looks a render role declares, each checked: an id, a label, and parts from the vocabulary Meno's render knows - what is not understood is left out. */
 function acceptLooks(v: unknown): LookDecl[] {
   const seen = new Set<string>();
@@ -668,7 +680,7 @@ function acceptLooks(v: unknown): LookDecl[] {
     const label = typeof r.label === "string" ? r.label.trim().slice(0, 80) : "";
     if (!label) continue;
     seen.add(r.id);
-    const description = typeof r.description === "string" && r.description.trim() ? r.description.trim().slice(0, 200) : undefined;
+    const description = describedBy(r.description);
     const p = (r.parts ?? {}) as Record<string, unknown>;
     const parts: LookParts = {};
     const put = <K extends keyof LookParts>(k: K, x: LookParts[K] | undefined) => {
@@ -768,7 +780,7 @@ function acceptMotions(v: unknown): MotionDecl[] {
     const label = typeof r.label === "string" ? r.label.trim().slice(0, 80) : "";
     if (!label) continue;
     seen.add(r.id);
-    const description = typeof r.description === "string" && r.description.trim() ? r.description.trim().slice(0, 200) : undefined;
+    const description = describedBy(r.description);
     const shortest = shortestOf(r.shortest);
     const fixed = fixedOf(r.fixed);
     out.push({ id: r.id, label, ...(description ? { description } : {}), ...(shortest ? { shortest } : {}), ...(fixed.length ? { fixed } : {}), ...startEndOf(r.starts, r.ends) });
@@ -954,7 +966,7 @@ function presetsOf(v: unknown, depends: readonly DependDecl[]): PresetsDecl | nu
       const x = raw as Record<string, unknown> | null;
       const label = typeof x?.label === "string" ? x.label.trim().slice(0, 80) : "";
       if (typeof x?.id !== "string" || !LOOK_ID.test(x.id) || x.id === PLAIN_STUDIO || !label) return [];
-      const description = typeof x.description === "string" && x.description.trim() ? x.description.trim().slice(0, 200) : undefined;
+      const description = describedBy(x.description);
       const fixed = fixedOf(x.fixed);
       return [{ id: x.id, label, ...(description ? { description } : {}), ...(fixed.length ? { fixed } : {}) }];
     }),

@@ -331,8 +331,8 @@ pointer does; put back by an undo, they glide back.
   dragged larger is kept** (the maintainer, 2026-11-27; until then, from
   2026-11-11, the frame was its members' room and never sized by hand).
   The room is each member's box as it is drawn - a structure's labels,
-  its record's number below it (Enumerate's #n) and a molecule's frames
-  chip below it included, a molecule in 3D of a step's result set turned
+  its record's number below it (Enumerate's #n), a molecule's frames chip
+  below it and a stack's included, a molecule in 3D of a step's result set turned
   as the set was laid out for it (*Results*) - and half a bond about
   them, with room for the name above and never narrower than a name needs
   (`workflow/fitFrames`). A frame's sides and corners are dragged to size
@@ -1136,7 +1136,9 @@ again, or by Enter - as a molecule's frames chip opens to its slider
 The charge and the unpaired electrons are not on the card: each entry's
 are read as Export reads them (`pluginEntry`), and given with it. *Show
 log* and *Show files* are on the step's menu (right-click), once it has
-run.
+run as jobs. A step worked out without one - by Meno, or in a plugin's
+worker, as a conformer search from a drawing is - has no log and no
+folder, and its menu has neither.
 
 A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, as does a click that selects it, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open, the caret in the field it asks with (workflow/cardOpen). *Close* closes it at one press whatever is typed in it, and that is kept: the field has the keys until the card goes, and gives them up then. Zoomed out, its options stay open and keep their words, scaled with the page. The
 step's options are its own: it starts with the defaults Settings,
