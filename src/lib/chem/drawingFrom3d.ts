@@ -29,7 +29,7 @@ import { kekuleOrders } from "./perception/kekule";
 import { inSmallRing } from "./perception/stereo/candidates";
 import { clearlyConfiguredFrom, type Place } from "./perception/stereo/from3d";
 import { movingCN } from "./perception/stereo/movingCN";
-import { tiesOf } from "./perception/stereo/ties";
+import { heldOnMetals, tiesOf, withoutStanding } from "./perception/stereo/ties";
 import { readsQuadruple } from "./quadrupleSgroup";
 import { symmetryOrbits } from "../layout/canonical";
 import { lacksHydrogens } from "./skeleton";
@@ -550,18 +550,22 @@ function alikeDropped<I extends DrawingFrom3d["input"]>(input: I): I {
  */
 function tiedDropped<I extends IdentityInput>(input: I): I {
   const set = (i: number) => !!input.atoms[i].tetra;
-  const ties = tiesOf(input).filter((t) => set(t.a) && set(t.b));
+  const all = tiesOf(input);
+  const ties = all.filter((t) => set(t.a) && set(t.b));
   if (!ties.length) return input;
+  const onMetal = heldOnMetals(input, all);
   const group = new Map<number, Set<number>>();
   for (const { a, b } of ties) {
     const both = new Set([...(group.get(a) ?? [a]), ...(group.get(b) ?? [b])]);
     for (const x of both) group.set(x, both);
   }
   const turned = (of: ReadonlySet<number>) => ({ ...input, atoms: input.atoms.map((a, i) => (of.has(i) && a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
-  const own = identity(input).text;
   const gone = new Set<number>();
   for (const g of new Set(group.values())) {
-    if (identity(turned(g)).text === own) g.forEach((x) => gone.add(x));
+    // (the donors of a small ring on a metal: their hands say nothing the metal's own does not, perception/stereo/open)
+    const by = new Set([...g].flatMap((x) => (onMetal.has(x) ? [onMetal.get(x)!] : [])));
+    const text = (of: I) => identity(by.size ? withoutStanding(of, by) : of).text;
+    if (text(turned(g)) === text(input)) g.forEach((x) => gone.add(x));
     else if ([...g].some((x) => input.atoms[x].el !== "N")) g.forEach((x) => input.atoms[x].el === "N" && !input.atoms[x].charge && gone.add(x));
   }
   return gone.size ? { ...input, atoms: input.atoms.map((a, i) => { const { tetra, ...rest } = a; return gone.has(i) || !tetra ? rest : a; }) } : input;

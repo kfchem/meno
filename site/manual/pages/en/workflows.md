@@ -80,7 +80,7 @@ Its card stands at the frame's top left.
 
 - *In*, on its card, takes what comes from outside.
 - *This pass*, inside the frame, gives each pass's entries to the first steps inside.
-- Wire what should go round once more to *Again*, and what is finished to *Done*. Each entry goes round: of a set of conformers, every conformer.
+- Wire what should go round once more to *Again*, and what is finished to *Done*, the two lower ports on the card's right side. Each entry goes round: of a set of conformers, every conformer.
 - *Out* holds all that reached *Done*, over every pass. In a Repeat put down empty, it lies inside the frame, under *This pass*; with *Repeat these steps*, it is put just outside the frame, to its right.
 
 A step is in a Repeat when the middle of its card is inside the frame: drag a card in or out to add it or take it away. Wires cross the frame only through these ports; a wire that would cross it otherwise is not made, and the card says why.

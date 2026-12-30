@@ -8,6 +8,7 @@
  * its place unseen.
  */
 import { colourHex, colourMix, COLORS, rgbOf } from "../../../theme/colors";
+import { EXIT_NAME_RISE } from "../workflow/exitNames";
 import { CARD_H, CARD_W, INPUT_NAME_OUT, PORT_STEP, portDown, PX } from "../workflow/look";
 import type { Region } from "./hits";
 import type { PageIcon } from "./icons";
@@ -80,8 +81,10 @@ export type CardFaceOf = {
   /** What its run said by name, in the tip as its state is pointed at. */
   named?: string;
   selected: boolean;
-  /** Its inputs' names, beside their ports on its left, where it takes more than one. */
+  /** Its inputs' names, beside their ports, where it takes more than one. */
   inputs: readonly string[];
+  /** Where each of those ports stands (workflow/kinds `inputPlace`): down its left, one under another, where not given. */
+  inputPlaces?: readonly { k: number; right: boolean }[];
   /** How much further out each of those names ends, in page px, past the count of the wires into it (workflow/look `countRoom`), as it eases: none where not given. */
   inputRooms?: readonly number[];
   /** How tall it is at least, in page px: as its kind's ports make it (workflow/kinds `cardHighOf`) - `CARD.h` where none is given. */
@@ -252,11 +255,14 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
     shapes.push({ kind: "box", key: `${c.key}:bar`, ...bar, x1: bar.x0 + P(col), radiusPx: CARD.bar / 2, fill: COLORS.hairline, opacity: o, z: z + 1 });
     if (c.progress > 0) shapes.push({ kind: "box", key: `${c.key}:done`, ...bar, x1: bar.x0 + P(col * Math.min(1, c.progress)), radiusPx: CARD.bar / 2, fill: COLORS.base, opacity: o, z: z + 2 });
   }
-  // its inputs' names, outside it: right of them 8 px off its left edge and the room of a count, half a port's step above each port
+  // its inputs' names, outside it: right of them 8 px off its left edge and the room of a count, half a port's step above each port - of
+  //  one on its right side, left of it as far off that edge, as an exit's name stands (workflow/inputNames `inputNameAt`)
   if (c.inputs.length > 1)
-    c.inputs.forEach((name, k) =>
-      texts.push({ key: `${c.key}:input:${k}`, x: c.x - P(INPUT_NAME_OUT + (c.inputRooms?.[k] ?? 0)), y: c.y - (portDown(k) - PORT_STEP / 2), anchor: "end", baseline: "middle", text: name, sizePx: 10, color: COLORS.quiet, opacity: o, z: z + 1 }),
-    );
+    c.inputs.forEach((name, i) => {
+      const { k, right } = c.inputPlaces?.[i] ?? { k: i, right: false };
+      const out = P(INPUT_NAME_OUT + (c.inputRooms?.[i] ?? 0));
+      texts.push({ key: `${c.key}:input:${i}`, ...(right ? { x: c.x + CARD_W + out, y: c.y - portDown(k) + P(EXIT_NAME_RISE) } : { x: c.x - out, y: c.y - (portDown(k) - PORT_STEP / 2) }), anchor: right ? "start" : "end", baseline: "middle", text: name, sizePx: 10, color: COLORS.quiet, opacity: o, z: z + 1 });
+    });
   const stateRect = { x0: c.x + P(textLeft), x1: c.x + P(textLeft + col), y0: c.y - P(stateTop + laid.state.length * CARD.line), y1: c.y - P(stateTop) };
   const regions: Region[] = [{ key: c.key, part: "card", rect: box, z }];
   // (in the tip as they are pointed at: the state's words where the card has no room for all of them - or, going on by the second, none that stand still - and what its run named)

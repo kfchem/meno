@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { readRecord } from "../utils/copyPaste";
-import { linkToOffice } from "./useOfficeLink";
+import { HOLDS_MORE_SAID, linkToOffice } from "./useOfficeLink";
 import "../../../../testing/exportingThere";
 
 // (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: a stand-in canvas where they are, or, `drawn` false, none)
@@ -45,10 +45,18 @@ function opened(withDrawing: boolean) {
   connectStoreToDocument(store, doc);
   if (withDrawing) store.getState().addAtom(10, 0, "C");
   const sent: string[] = [];
-  const stop = linkToOffice(store, async (record) => {
-    sent.push(record);
-  });
-  return { doc, state: () => store.getState(), sent, stop };
+  // (`refuses`: the document takes nothing, as one closed meanwhile)
+  const document = { refuses: false };
+  const { stop, sendNow } = linkToOffice(
+    store,
+    async (record) => {
+      if (document.refuses) throw new Error("made up: the document is closed");
+      sent.push(record);
+    },
+    () => doc.getState(),
+    (state) => doc.markSaved(state),
+  );
+  return { doc, state: () => store.getState(), sent, stop, sendNow, document, changed: () => doc.history().dirty };
 }
 
 /** Long enough for the drawing to settle and its picture to be made. */
@@ -142,5 +150,61 @@ describe("the link back to an Office document, as the canvas changes", () => {
       expect(sent.length).toBe(before + 1);
       stop();
     }
+  });
+});
+
+describe("Save in a canvas opened from an Office document", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const settle = () => vi.advanceTimersByTimeAsync(1000);
+  /** What `sending` comes to, no time gone by for the drawing to settle in. */
+  const atOnce = async <T>(sending: Promise<T>) => {
+    let ended: { value: T } | { error: Error } | undefined;
+    sending.then((value) => (ended = { value }), (error: Error) => (ended = { error }));
+    await vi.advanceTimersByTimeAsync(100);
+    return ended;
+  };
+
+  it("sends what is not sent yet at once, and once; the tab is marked as changed only till the document has it", async () => {
+    const { state, sent, stop, sendNow, changed } = opened(true);
+    await settle();
+    expect(changed()).toBe(false);
+    state().addAtom(12, 0, "N");
+    expect(changed()).toBe(true);
+    expect(await atOnce(sendNow())).toEqual({ value: true });
+    expect([sent.length, readRecord(sent[0])!.atoms.length, changed()]).toEqual([1, 2, false]);
+    await settle();
+    expect(await atOnce(sendNow())).toEqual({ value: true });
+    expect(sent).toHaveLength(1);
+    // (a change sent by itself likewise)
+    state().addAtom(14, 0, "O");
+    await settle();
+    expect([sent.length, changed()]).toEqual([2, false]);
+    stop();
+  });
+
+  it("says why where the document does not take it, the tab still marked, and sends it again when asked again", async () => {
+    const { state, sent, stop, sendNow, document, changed } = opened(true);
+    await settle();
+    document.refuses = true;
+    state().addAtom(12, 0, "N");
+    await settle();
+    expect([sent.length, changed()]).toEqual([0, true]);
+    expect(await atOnce(sendNow())).toEqual({ error: new Error("made up: the document is closed") });
+    expect(changed()).toBe(true);
+    document.refuses = false;
+    expect(await atOnce(sendNow())).toEqual({ value: true });
+    expect([sent.length, changed()]).toEqual([1, false]);
+    stop();
+  });
+
+  it("sends the drawing, and says that the rest is not in it, where there is a text on the canvas", async () => {
+    const { state, sent, stop, sendNow, changed } = opened(true);
+    await settle();
+    state().newText({ x: 40, y: 0 });
+    state().addAtom(12, 0, "N");
+    expect(await atOnce(sendNow())).toEqual({ error: new Error(HOLDS_MORE_SAID) });
+    expect([sent.length, changed()]).toEqual([1, true]);
+    stop();
   });
 });

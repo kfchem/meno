@@ -257,6 +257,19 @@ describe("a repeat unit's brackets", () => {
     expect(new Set(ids).size).toBe(2);
   });
 
+  it("left by one bond, once the chain past them is deleted, are written with two brackets still, and read back the same", () => {
+    const e = unit();
+    select(e, e.ids.slice(4));
+    e.state().deleteSelection();
+    const { model } = e.state();
+    expect(model.atoms.map((a) => a.sgroups?.length ?? 0)).toEqual([0, 0, 1, 1]);
+    const text = writeMolfile(model, { version: "V2000" });
+    expect(text).toMatch(/M {2}SBL {3}1 {2}1 /);
+    expect(text.match(/M {2}SDI/g)).toHaveLength(2);
+    const again = moleculesToEditorModel(readMoleculesFromText(text, "mol")).model;
+    expect(again.atoms.map((a) => a.sgroups?.map((g) => [g.type, g.label]))).toEqual(model.atoms.map((a) => a.sgroups?.map((g) => [g.type, g.label])));
+  });
+
   it("are written to MOL as the format's repeat-unit group with the count and both brackets' places, and read back the same", () => {
     const e = unit();
     e.state().updateUnit(e.id, { count: "12", round: true });

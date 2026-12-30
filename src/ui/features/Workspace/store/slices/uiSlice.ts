@@ -417,8 +417,8 @@ export function createUiSlice(
       set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1 })),
     keepFit: () => set((prev: EditorState) => ({ ...prev, fitKept: prev.fitNonce })),
 
-    requestShow: (box: ShowBox) =>
-      set((prev: EditorState) => ({ ...prev, showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } })),
+    requestShow: (box: ShowBox, larger?: true) =>
+      set((prev: EditorState) => ({ ...prev, showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1, ...(larger ? { larger } : {}) } })),
     requestPan: (dx: number, dy: number) => set((prev: EditorState) => ({ ...prev, panRequest: { dx, dy, n: (prev.panRequest?.n ?? 0) + 1 } })),
     requestPanBack: () => set((prev: EditorState) => ({ ...prev, panRequest: { dx: 0, dy: 0, back: true, n: (prev.panRequest?.n ?? 0) + 1 } })),
 

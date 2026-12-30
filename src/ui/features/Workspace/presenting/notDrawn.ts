@@ -11,8 +11,8 @@ import type { Drawn, EditorState, Slide, WorkflowSet } from "../store/types";
 import type { Box } from "../utils/extent";
 import { sheetRoom } from "../utils/textSheets";
 import { setMembers } from "../workflow/entries";
-import { inputsOf } from "../workflow/kinds";
-import { stepTakes, wirePath } from "../workflow/look";
+import { inputAt, inputPlace } from "../workflow/kinds";
+import { wirePath } from "../workflow/look";
 import { setsOnPage } from "../workflow/onPage";
 import { cardFrameOf, wireStart } from "../workflow/place";
 import { boxOfFrame, meet, named, type Name } from "./printFrames";
@@ -97,8 +97,7 @@ function passes(st: Page, w: Page["wires"][number], slide: Box): boolean {
   const from = st.sets.find((b) => b.id === w.from.set);
   const to = st.steps.find((s) => s.id === w.to.step);
   if (!from || !to) return false;
-  const k = Math.max(0, inputsOf(to.kind).findIndex((p) => p.id === w.to.port));
-  const way = wirePath(wireStart(st.steps, from, w.from.exit), stepTakes(to, k), { ...(from.made ? {} : { from }), to: cardFrameOf(to) });
+  const way = wirePath(wireStart(st.steps, from, w.from.exit), inputAt(to, w.to.port), { ...(from.made ? {} : { from }), to: cardFrameOf(to), ...(inputPlace(to.kind, w.to.port).right ? { right: {} } : {}) });
   return way.some((p, i) => {
     const q = way[Math.max(0, i - 1)];
     // (a piece of it at a time, in pieces short beside a slide)

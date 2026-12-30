@@ -49,7 +49,7 @@ export function heldOff(doc: WorkspaceDocument, id: number): WorkspaceDocument {
   const atoms = own.structures.flat().filter((a) => !otherAtoms.has(a));
   if (atoms.length) out = withoutAtoms(out, atoms);
   // (nor how its molecules were turned: laid out again, they are turned as they come - docs/WORKFLOWS.md, *Held results*)
-  const { put: _put, heldIds: _ids, turned: _turned, ...rest } = set;
+  const { put: _put, heldIds: _ids, turned: _turned, turnSaid: _said, ...rest } = set;
   const held: WorkflowSet = {
     ...rest,
     members: [],

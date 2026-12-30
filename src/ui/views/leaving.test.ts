@@ -24,7 +24,7 @@ vi.mock("../../lib/doc/unsavedWork", async (real) => ({ ...(await real<object>()
 const undo: (() => void)[] = [];
 
 /** A window with workspaces by name, each with the jobs it runs, saved as they are. */
-function windowOf(tabs: Record<string, string[]>) {
+function windowOf(tabs: Record<string, string[]>, office?: { of: string; id: number }) {
   let state: State = { ...createInitialState(), tabOrder: [], mountOrder: [], tabsById: {}, activeId: null };
   const dispatch = (action: Action) => void (state = reducer(state, action));
   const documents = new Map<string, { kind: string; doc: DocumentStore<any> }>();
@@ -35,7 +35,7 @@ function windowOf(tabs: Record<string, string[]>) {
     const running = { at: 1, input: "k", options: {}, jobs: jobs.map((j) => ({ id: j, entries: [] })) };
     const doc = createDocument<WorkspaceDocument>({ ...emptyWorkspaceDocument(), steps: [{ id: 1, kind: "optimise", ...(jobs.length ? { running } : {}) }] } as never);
     documents.set(id, { kind: "workspace", doc });
-    dispatch({ type: "ADD_TAB", tab: { meta: { id, label: `${id}.meno` }, content: { kind: "workspace", data: {} } } as TabInstance });
+    dispatch({ type: "ADD_TAB", tab: { meta: { id, label: `${id}.meno` }, content: { kind: "workspace", data: office?.of === id ? { officeId: office.id } : {} } } as TabInstance });
     doc.subscribe(() => dispatch({ type: "SET_DIRTY", id, dirty: doc.history().dirty }));
     saves[id] = [];
     const store = storeOf(doc);
@@ -812,5 +812,54 @@ describe("a message typed and not sent", () => {
       await settle();
       expect(app.told, how).toEqual(["left: unsaved"]);
     }
+  });
+});
+
+describe("a tab opened from an Office document", () => {
+  /** Its save sends the document what it has not yet, which it `takes` or does not. */
+  const linked = (takes: { now: boolean }) => {
+    const w = windowOf({ Office: [] }, { of: "Office", id: 3 });
+    const sent: unknown[] = [];
+    undo.push(
+      setSaver("Office", async () => {
+        await Promise.resolve();
+        if (takes.now) {
+          sent.push(1);
+          w.docOf("Office").markSaved();
+        }
+        return takes.now;
+      }),
+    );
+    return { w, sent };
+  };
+
+  it("closed before its last change went to the document, sends it first and asks nothing", async () => {
+    const { w, sent } = linked({ now: true });
+    w.draws("Office");
+    w.leaving.closeTab("Office");
+    await settle();
+    expect([sent.length, w.asked(), w.seen.closed]).toEqual([1, undefined, ["Office"]]);
+    // (with nothing to send, closed at once)
+    const again = linked({ now: true });
+    again.w.leaving.closeTab("Office");
+    expect([again.sent.length, again.w.seen.closed]).toEqual([0, ["Office"]]);
+  });
+
+  it("is asked about where the document does not take the change, and as the window closes with it", async () => {
+    const takes = { now: false };
+    const { w } = linked(takes);
+    w.draws("Office");
+    w.leaving.closeTab("Office");
+    await settle();
+    expect(w.seen.closed).toEqual([]);
+    expect(w.asked()!.message).toMatch(/^It was not saved\./);
+    w.asked()!.onCancel();
+    w.leaving.closing.asked();
+    expect(w.asked()).toBeDefined();
+    w.asked()!.onCancel();
+    takes.now = true;
+    w.leaving.closeTab("Office");
+    await settle();
+    expect(w.seen.closed).toEqual(["Office"]);
   });
 });

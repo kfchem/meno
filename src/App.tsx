@@ -611,7 +611,13 @@ export default function App() {
     tabs: () => stateRef.current,
     documentOf: (id) => documentsRef.current.get(id),
     select: (id) => dispatch({ type: "SELECT_TAB", id }),
-    close: closeTab,
+    close: (id) => {
+      const officeId = officeIdOf(stateRef.current.tabsById[id]);
+      closeTab(id);
+      if (officeId == null) return;
+      void letOfficeGo(officeId);
+      leaveIfOnlyForOffice(id);
+    },
     show: setPendingClose,
     say: setNotice,
   };
@@ -697,13 +703,13 @@ export default function App() {
 
   // Closing the window - its own button, Alt+F4, a restart into an update -
   // asks first when a tab holds unsaved changes (a structure from a document
-  // has none: its document has them already), and waits for a file still
+  // has none once that has taken its last change), and waits for a file still
   // being written (ui/views/leaving); with neither, it ends at once, as every
   // closing of it ends (lib/update `windowLeft`). The listener is registered
   // once, and still sees the latest tabs.
   // The app is told whether any tab has unsaved work, or a message not sent, or a file is being written, as it changes (macOS: a quit from the system asks only then; lib/doc/unsavedWork)
   const anyUnsent = useAnyUnsent(leaving.anyUnsent);
-  const anyUnsaved = writing.length > 0 || anyUnsent || anyUnsavedTab(Object.values(state.tabsById).map((t) => ({ dirty: t.meta.dirty, office: officeIdOf(t) != null })));
+  const anyUnsaved = writing.length > 0 || anyUnsent || anyUnsavedTab(Object.values(state.tabsById).map((t) => t.meta));
   useEffect(() => {
     if (isTauri() && IS_MAC) tellUnsavedWork(anyUnsaved);
   }, [anyUnsaved]);
@@ -815,13 +821,7 @@ export default function App() {
     close: (id) => {
       // the last tab, Meno going with it: as the window closes, where a file is still being written
       if (leaving.lastAsWritten(id)) return;
-      // a structure from a document: its changes are in the document already
-      const officeId = officeIdOf(state.tabsById[id]);
-      if (officeId != null) {
-        void letOfficeGo(officeId);
-        closeTab(id);
-        leaveIfOnlyForOffice(id);
-      } else leaving.closeTab(id);
+      leaving.closeTab(id);
     },
     // "+": a canvas, the page everything else is opened from
     add: () => {
