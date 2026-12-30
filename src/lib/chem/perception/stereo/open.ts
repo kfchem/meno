@@ -11,11 +11,15 @@
  *    So the middle carbon of a pentane-2,3,4-triol is open while either of its neighbours is: each held, its arms are not one group.
  * 2. Until nothing changes: every unread candidate open at first, those found idle taken out, the rest asked again - an idle place holds
  *    nothing. So 1,1,4-trimethylcyclohexane's C4 is idle once its CMe2 is found to be.
- * 3. The centres a ring system ties to each other (./ties: a cage's bridgeheads, a small fused bicycle's junctions) are one place: any
+ * 3. The centres a ring system ties to each other (./ties: a cage's bridgeheads, a small fused bicycle's junctions, the donors of a
+ *    small ring on a metal) are one place: any
  *    of them read, all are stated by it; none read, it is asked once, its own centres not held (norbornane's, adamantane's and cubane's
  *    are idle, camphor's open). It is idle too where its two ways - every one of its centres turned over with the others - are one
  *    compound, though none of its centres has two groups alike (`turnedAlike`): tropane's bridgeheads, and those of
- *    9-azabicyclo[3.3.1]nonan-3-one, whose two carbons are mirror images of each other and can only stand out,out.
+ *    9-azabicyclo[3.3.1]nonan-3-one, whose two carbons are mirror images of each other and can only stand out,out. So are the donors
+ *    of a small ring on one side of its metal: a 1,4,7-triazacyclononane's three N, DOTA's four, are no places, turned over together
+ *    the same complex seen the ring's other way round; three N of three unlike groups are one place. Such a ring with a few centres
+ *    open on its arms (`RING_ARMS_TRIED` at most) is idle where its two ways are one compound whichever way those are set.
  * 4. A centre with three or four arms of one constitution, each hanging from it alone and each holding at most one open place, that
  *    place a centre, is idle where, whichever way those places are set, two of the arms come out alike: three arms of two ways each
  *    (tris(sec-butyl)methane's middle carbon). Arms whose open places stand at different atoms can all come out different, and leave
@@ -77,6 +81,9 @@ type Unit = {
 
 /** The most places asked of a structure of `n` atoms, all rounds together; past it, those not settled are said open. */
 const asksMost = (n: number) => 200 + 2 * n;
+
+/** The most open centres beside a ring tied on its metal that are tried every way (rule 3): sixteen ways. */
+const RING_ARMS_TRIED = 4;
 
 /** The structure with no configuration at all: its constitution. */
 const unconfigured = (g: SymmetryInput): SymmetryInput => ({
@@ -229,12 +236,24 @@ export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
           grown = true;
         }
     }
-    const held = heldWith(open, u);
-    const [one, other] = ([1, -1] as const).map((turn) => canonicalWritten({ ...held, atoms: held.atoms.map((a, i) => (way.has(i) ? { ...a, tetra: { ...way.get(i)!, volume: (turn * way.get(i)!.volume) as 1 | -1 } } : a)) }));
-    if (one.text === other.text) return true;
-    told &&= one.complete && other.complete;
-    return false;
+    const alike = (held: SymmetryInput): boolean => {
+      const [one, other] = ([1, -1] as const).map((turn) => canonicalWritten({ ...held, atoms: held.atoms.map((a, i) => (way.has(i) ? { ...a, tetra: { ...way.get(i)!, volume: (turn * way.get(i)!.volume) as 1 | -1 } } : a)) }));
+      if (one.text === other.text) return true;
+      told &&= one.complete && other.complete;
+      return false;
+    };
+    if (alike(heldWith(open, u))) return true;
+    // (a ring on its metal with a centre open on each of its arms, or on some of them: idle where it is so whichever way they are set)
+    const free = open.filter((x) => x !== u);
+    if (!free.length || free.length > RING_ARMS_TRIED || !u.ties!.some((t) => t.metal != null) || free.some((x) => x.kind !== "centre")) return false;
+    return waysOf(free.map((x) => x.atoms[0])).every(alike);
   };
+  // (the structure with the centres `free` set each way they can be together, the configurations read kept)
+  const waysOf = (free: readonly number[]): SymmetryInput[] =>
+    Array.from({ length: 1 << free.length }, (_, way) => {
+      const sense = new Map(free.map((x, k) => [x, (way & (1 << k) ? 1 : -1) as 1 | -1]));
+      return { ...asked, atoms: asked.atoms.map((a, i) => (sense.has(i) ? { ...a, tetra: { neighbours: [...near[i], ...((a.hs ?? 0) ? [-1] : [])], volume: sense.get(i)! } } : a)) };
+    });
 
   // (rule 4: three or four arms of `at` of one constitution, each hanging from it alone and holding at most one open place, a centre:
   //  each arm can come out but two ways, so whichever ways they come out - each tried, the configurations read kept - two are alike.
@@ -269,17 +288,11 @@ export function openIn(g: SymmetryInput, form: SymmetryInput = g): Places {
       if (arms.length < 3) continue;
       const rooted = new Set(arms.map((a) => a.root));
       const free = arms.flatMap((a) => (a.free ? [a.free.atoms[0]] : []));
-      let always = true;
-      for (let way = 0; way < 1 << free.length && always; way++) {
-        const sense = new Map(free.map((x, k) => [x, (way & (1 << k) ? 1 : -1) as 1 | -1]));
-        const given: SymmetryInput = {
-          ...asked,
-          atoms: asked.atoms.map((a, i) => (sense.has(i) ? { ...a, tetra: { neighbours: [...near[i], ...((a.hs ?? 0) ? [-1] : [])], volume: sense.get(i)! } } : a)),
-        };
-        always = test(given)
+      const always = waysOf(free).every((given) =>
+        test(given)
           .pairs(at)
-          .some(([x, y]) => rooted.has(x) && rooted.has(y));
-      }
+          .some(([x, y]) => rooted.has(x) && rooted.has(y)),
+      );
       if (always) return true;
     }
     return false;

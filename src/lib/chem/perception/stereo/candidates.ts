@@ -9,6 +9,8 @@
  *   protonated amine's N - gives its H up and takes one back, turning over as its amine does, so it is one only where its amine's N
  *   keeps its configuration by the rule on lone pairs (./lonePairs `protonatedAmineHeld`: a small cage's bridgehead, an N-chloro
  *   aziridine's N), and keeps it too - Meno's rule, no text's (P+ and As+ with an H are candidates: their free forms keep theirs).
+ *   An N+ with an H that is bonded to a metal is no protonated amine: it is an amine's N on the metal, its bond written with charges,
+ *   and a candidate as it is where the same bond is written with none.
  * - A centre of three groups and a lone pair it keeps (./lonePairs, Meno's rule; P-93.3.3.2 takes them with a phantom atom): with an H
  *   among the three, a P, As, Sb or Bi as without one (a secondary phosphine's P, the maintainer's ruling of 2026-11-06).
  * - A double bond with a group besides the other end on each end, each end a trigonal-planar centre (./lonePairs `trigonalEnd`: not
@@ -21,6 +23,7 @@
  * - An axis of hindered rotation only where the drawing states one (Brecher 2006 ST-1.7: hindrance is a matter of degree).
  * Not candidates in this build: planar and helical chirality, and a metal's own geometry.
  */
+import { metal } from "../elements";
 import { factsOf, OPEN_RING } from "../facts";
 import type { ChemGraph } from "../graph";
 import { SMALL_RING } from "../rings";
@@ -135,8 +138,9 @@ function centreWhyNot(g: SymmetryInput, r: Read, i: number): string | null {
   return null;
 }
 
-/** Whether atom `i` is an N+ with an H among its four groups: a protonated amine's N. */
-const protonatedAmine = (g: SymmetryInput, r: Read, i: number): boolean => r.element(i) === "N" && (g.atoms[i].charge ?? 0) > 0 && r.hs(i) > 0;
+/** Whether atom `i` is an N+ with an H among its four groups, none of them a metal: a protonated amine's N. */
+const protonatedAmine = (g: SymmetryInput, r: Read, i: number): boolean =>
+  r.element(i) === "N" && (g.atoms[i].charge ?? 0) > 0 && r.hs(i) > 0 && !r.around[i].some((j) => metal.has(r.element(j)));
 
 /** Why double bond `k` is none of a candidate double bond, or null where it is one (a run's bonds are the run's: `NOT_CANDIDATE.run`). */
 function bondWhyNot(g: SymmetryInput, r: Read, k: number): string | null {

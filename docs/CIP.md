@@ -303,6 +303,9 @@ group of each, and whether the two are on one side (`Cumulated`).
   on the drawing, its R or S given in 3D (lib/chem/perception/stereo/candidates,
   which asks lib/chem/perception/stereo/lonePairs `protonatedAmineHeld`). One
   that turns over says so where a label would be.
+  An N+ with an H that is bonded to a metal is no protonated amine: it is
+  an amine's N on the metal, its bond written with charges, and a centre
+  as it is where the same bond is written with none, or as an arrow.
 - **The plugin's labels are never read.**
 
 ## Open places
@@ -342,6 +345,27 @@ docs/EDITOR-2D.md).
   which a mirror plane takes onto each other. The two of decalin and
   hydrindane, joined cis or trans, are open, and so are those of a cage
   with a bridge of four atoms or more, where in,out forms begin.
+- **The donors of a small ring on one side of its metal are tied too**
+  (lib/chem/perception/stereo/ties `ringsOnMetals`): a ring that holds one
+  metal by three or four of its atoms, each joined to the next round the
+  ring by one or two atoms. A donor on a metal is a place only where
+  exchanging two of its groups gives another compound, the metal and its
+  other ligands taken with it.
+  - By three (1,4,7-triazacyclononane, its N-alkyl and N-carboxymethyl
+    forms, 1,4,7-trithiacyclononane): every donor's fourth group stands on
+    the far side of the ring from its two ring atoms, one way only. All
+    turned over is the same ring seen the other way round, so none of the
+    six N of its bis complex of cobalt is a place. Three unlike donors are
+    one place, two mirror images.
+  - By four (cyclen): an N-H can stand to either side, so the four are
+    open. Where three or four of them carry an arm that binds the same
+    metal in a chelate ring of six atoms or fewer, those arms are all on
+    the metal's side, and those donors are tied: DOTA's four N are no
+    place on their metal. Two arms alone may stand one on each side.
+  - A longer link ties nothing: cyclam's four N are open, and the three of
+    1,5,9-triazacyclododecane.
+  - A centre open on such a ring's arms, four at most, is set every way:
+    DOTA with a methyl on each arm has four open centres, not eight.
 - **Three or four alike arms** on a centre, each of which can come out only
   two ways, leave it saying nothing: two of the arms always come out alike
   (tris(sec-butyl)methane's middle carbon). Arms alike in their atoms but

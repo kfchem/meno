@@ -16,6 +16,7 @@ import { identity, placesOpen, type IdentityInput } from "./identity";
 import { LONE_PAIR, tiesOf, volumeOfThree, type Tie } from "./perception/stereo/ties";
 import { ringSystemsOf, sharesThreeAtoms, SMALL_RING, smallestRings } from "./perception/rings";
 import { cageAtoms } from "./perception/cages";
+import { metal } from "./perception/elements";
 
 /**
  * The most ways of giving the open places their configurations `isomersOf` writes: two to the tenth, ten open places. MEASURED,
@@ -70,9 +71,15 @@ function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: Ident
   if (!ties.length && !held.length) return { open, base: g };
   // (a tie whose ends are both centres, given or open)
   const usable = [...ties.filter((t) => neighboursOf(t.a) && neighboursOf(t.b)), ...held];
-  // (a cage's centre left open with no tie to follow: none counted, said - as before)
+  // (a cage's centre left open with no tie to follow: none counted, said - as before; but one held in a cage only by its metal, and no
+  //  place by the core's answer, is turned with nothing lost: the N of tren's or EDTA's complex, the B of a tris(pyrazolyl)borate's)
   const caged = cageAtoms(g);
-  if ([...openAt.keys()].some((at) => caged.has(at) && !usable.some((t) => t.a === at || t.b === at))) return { notCounted: NOT_COUNTED_CAGE };
+  const untied = [...openAt.keys()].filter((at) => caged.has(at) && !usable.some((t) => t.a === at || t.b === at));
+  if (untied.length) {
+    const ownCage = cageAtoms(offMetals(g));
+    const places = untied.some((at) => !ownCage.has(at)) ? placesOpen(g) : null;
+    if (untied.some((at) => ownCage.has(at) || !places || places.centre(at) === "open")) return { notCounted: NOT_COUNTED_CAGE };
+  }
   // (the sets tied together)
   const by = new Map<number, Tie[]>();
   for (const t of usable) for (const x of [t.a, t.b]) by.set(x, [...(by.get(x) ?? []), t]);
@@ -139,6 +146,12 @@ function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: Ident
     left.push({ at: x, set: (h, isUp) => setVolumes(h, isUp ? up : down), of: { atoms: [...all] } });
   }
   return { open: left, base };
+}
+
+/** `g` with no bond of a metal's: its ligands, each by itself, every atom in its place. */
+function offMetals(g: IdentityInput): Pick<IdentityInput, "atoms" | "bonds"> {
+  const isMetal = (i: number) => metal.has(g.atoms[i].el.replace(/[\^.].*$/, ""));
+  return { atoms: g.atoms, bonds: g.bonds.filter((b) => !isMetal(b.a) && !isMetal(b.b)) };
 }
 
 /**
