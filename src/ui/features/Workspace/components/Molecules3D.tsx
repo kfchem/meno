@@ -35,7 +35,8 @@ import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
 import { coastFrom, type Coast } from "../utils/coast";
 import { useCoasting } from "./useCoasting";
 import CalcList3D from "./CalcList3D";
-import { isAsk, readGrid, resultKey, resultsOn, type Ask, type ListResult } from "../../../../lib/calc/results";
+import { isAsk, readGrid, resultKey, type Ask, type ListResult } from "../../../../lib/calc/results";
+import { listsAt } from "../utils/motions";
 import { askFor, askKey, findOutput, givenValue, useAsks, type AskError } from "../../../../lib/calc/asks";
 import { titled } from "../../../../lib/calc/sources";
 import { gridAbout, isoOf, type GridPlace } from "../../../../lib/calc/grids";
@@ -833,7 +834,9 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         const arrived = arriving.current.get(m.id);
         // (one of its lists open under it: the row chosen moves it, the row pointed at - or chosen - marks its atoms)
         const open = lists[m.id];
-        const list = open ? resultsOn(m.calc?.results, "list").find((r) => resultKey(r) === open.list) : undefined;
+        // (of the frame in sight: a conformer's own vibrations - utils/motions)
+        const openable = open ? listsAt(m, frames[m.id] ?? 0) : [];
+        const list = open ? openable.find((r) => resultKey(r) === open.list) : undefined;
         const row = list && open.row != null ? list.rows[open.row] : undefined;
         const pointed = list && open.pointed != null ? list.rows[open.pointed] : undefined;
         // (the row's motion and surface: given, or asked for)
@@ -909,7 +912,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
               list ? (
                 <CalcList3D
                   list={list}
-                  title={titled(list, resultsOn(m.calc?.results, "list"))}
+                  title={titled(list, openable)}
                   chosen={open.row}
                   onChoose={(i) => {
                     const st = store.getState();

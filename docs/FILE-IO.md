@@ -1525,7 +1525,7 @@ As this part of step 5 was built (#155, from main beside step 3):
     drawn's record, and the export says so: read back, a second `Charge`
     would be taken for the species. A property whose value is a table - a
     conformer's vibrations, one row for each - is not written, here or in
-    a record: on one line it passes the 200 characters an SD data line
+    a record, nor are the displacements that go with it: on one line it passes the 200 characters an SD data line
     may hold at about 20 atoms. The export counts and names them ("3
     properties not written, "vibrations": an SD file does not hold a
     table"); the imaginary frequencies item above still says what they

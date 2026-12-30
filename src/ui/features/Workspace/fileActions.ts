@@ -484,6 +484,8 @@ function propertyLabel(name: string, p: Property, compound = false): string {
 
 /** A property whose value is a table - a conformer's vibrations: one an SD file's data item does not hold, a line of it being 200 characters at most (`propertyItems`). */
 const isTable = (p: Property) => typeof p.value === "object" && "table" in p.value;
+/** Its vibrations' displacements: part of what their table says (`isTable`), left out with it. */
+const isMotions = (p: Property) => typeof p.value === "object" && "modes" in p.value;
 
 /**
  * Properties as an SD file's data items, each under its own name: a number
@@ -497,7 +499,7 @@ const isTable = (p: Property) => typeof p.value === "object" && "table" in p.val
  */
 function propertyItems(properties: Record<string, Property>, compound = false): string {
   return Object.entries(properties)
-    .filter(([, p]) => !isTable(p))
+    .filter(([, p]) => !isTable(p) && !isMotions(p))
     .map(([name, p]) => {
       const st = p.status;
       return dataItem(propertyLabel(name, p, compound), st === "computed" ? valueData(p.value) : "failed" in st ? `not worked out: ${st.failed}` : `not applicable: ${st.notApplicable}`);
@@ -519,6 +521,7 @@ export function propertiesSaid(drawn: Drawn): string[] {
   const tables = { count: 0, names: new Set<string>() };
   const clashes = (properties: Record<string, Property> | undefined, compound = false) => {
     for (const [name, p] of Object.entries(properties ?? {})) {
+      if (isMotions(p)) continue;
       if (isTable(p)) {
         tables.count += 1;
         tables.names.add(name);

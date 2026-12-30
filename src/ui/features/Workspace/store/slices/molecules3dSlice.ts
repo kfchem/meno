@@ -23,7 +23,7 @@ import { firstTurn, frameUntold } from "../../utils/firstTurn";
 import { lowestFrame } from "../../utils/barsAbove";
 import { inDocument } from "../../utils/shownAs";
 import { signatureOf } from "../../utils/drawnLink";
-import { resultKey } from "../../../../../lib/calc/results";
+import { rowsOfList } from "../../utils/motions";
 import { gridPlaces, middleOf, shownOf, stackMembers, stacksKeptWhole } from "../../utils/stacks";
 import { fitResultSets } from "../../workflow/setsLaid";
 import { heldAt, heldViewId, shownIn } from "../../workflow/heldView";
@@ -825,8 +825,8 @@ export function heldOf(prev: EditorState, molecules: Molecule3D[], sets: EditorS
   const editStays = !em || (by.get(em.id)?.measures ?? []).some((x) => x.id === em.measure);
   // (a list open for a molecule that has it still, the rows chosen and pointed at among its rows)
   const open = Object.entries(prev.lists3d).filter(([id, l]) => {
-    const list = by.get(Number(id))?.calc?.results?.find((r) => r.on === "list" && resultKey(r) === l.list);
-    const rows = list?.on === "list" ? list.rows.length : 0;
+    const m = by.get(Number(id));
+    const rows = m ? rowsOfList(m, l.list) : 0;
     return rows > 0 && (l.row == null || l.row < rows) && (l.pointed == null || l.pointed < rows);
   });
   const lists3d = open.length === Object.keys(prev.lists3d).length ? prev.lists3d : Object.fromEntries(open);

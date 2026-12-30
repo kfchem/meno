@@ -101,8 +101,8 @@ describe("Frequencies on a conformer set", () => {
       // (each one's vibrations were worked out and it has no imaginary one: "none", not "not computed")
       expect(imaginaryOf(e)).toEqual([]);
     });
-    // (not the modes' displacements, which are large: those stay with a molecule's own calculation)
-    expect(molecule.properties!.every((p) => !("modes" in p))).toBe(true);
+    // (and its vibrations' displacements, each atom's: conformerMotions.test)
+    expect(molecule.properties!.map((p) => (p.modes?.value as { modes: number[][] }).modes.length)).toEqual([3, 3, 3]);
   });
 
   it("a set of one conformer keeps its calculation whole, as its output opened has it: its vibrations listed in its menu, and moving it - through a save too", () => {
