@@ -9,6 +9,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { inTurns } from "../utils/inTurns";
 import { checked, checkedInTurns, overOf, partFormula, readOf, untoldSaid, type Check, electronsAnswered, electronsOpen } from "./checkStructures";
+import { measured } from "../../../../testing/timeouts";
 
 const none = new Set<Check>();
 /** What the step says of a drawing, its options at their defaults but for those kept. */
@@ -246,7 +247,7 @@ describe("Check structures, Meno's", () => {
     }
     // (a label that writes one molecule: one)
     for (const label of ["Et3N", "HOAc", "Pd(PPh3)4", "OsO4"]) expect(readOf(typed([label])).parts, label).toBe(1);
-  });
+  }, measured(2_550));
 
   it("counts a formula of several metals as one compound, main-group metals too, and its electrons together", () => {
     // (by hand: Al 13, C 6, H 1, Cl 17, Ga 31, In 49, Mg 12, Be 4, Li 3, Zn 30, Rh 45, O 8, Ti 22; Al2Cl4's two AlCl2 and Zn2Cp2's two ZnCp have an odd number each)

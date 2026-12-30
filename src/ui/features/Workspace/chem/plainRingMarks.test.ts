@@ -14,6 +14,7 @@ import { structureFromSmiles } from "./fromSmiles";
 import { withoutStereoOpen } from "./openSaid";
 import { sandwichPage } from "./testdata/olderSandwiches";
 import { CASES, CP } from "./testdata/planarChiral";
+import { measured } from "../../../../testing/timeouts";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -133,7 +134,7 @@ describe("a SMILES's marks at the atoms of a ring bound to a metal", () => {
         // (nor anything said to be left out of it: a wedge in the ring is its depth)
         for (const [way, x] of ways(byHand)) expect(smilesToCopy(x).left, `${k}, ${third}, ${way}`).toEqual([]);
       }
-  });
+  }, measured(1_050));
 
   it("wedges out of the ring that do not read together are still said to be left out", async () => {
     // (one of its carbons, joined to the metal by a line: its methyl and the metal both on wedges, and which of its two neighbours in the ring

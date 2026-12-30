@@ -12,6 +12,7 @@ import { EditorProvider, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useFileActions, type FileActions } from "./fileActions";
 import { SAVING_SAID_AFTER_MS, savingSaid } from "../../../lib/doc/saving";
+import { measured } from "../../../testing/timeouts";
 
 await (await import("../../../test/appsFiles")).appsFiles();
 
@@ -104,7 +105,7 @@ describe("a tab whose workspace is being written", () => {
     await aWhile();
     expect(said()).toEqual([false, false]);
     expect(b.unsaved()).toBe(false);
-  });
+  }, measured(1_500));
 
   it("no longer says so once the save has failed, or the tab was closed and its file written", async () => {
     const a = await tabOf("a", "/made/up/a.meno");
@@ -125,7 +126,7 @@ describe("a tab whose workspace is being written", () => {
     expect(await saved!).toBe(true);
     await aWhile();
     expect(said()).toEqual([false, false]);
-  });
+  }, measured(1_400));
 
   it("says nothing while the chemist is asked where to save it, and nothing where that is cancelled", async () => {
     const a = await tabOf("a", "/made/up/a.meno");

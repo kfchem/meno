@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { crossed, plainOnly } from "../../test/plainOnly";
 import { standInShell, takenAway } from "../../test/shellTrace/shell";
 import type { Platform } from "./types";
+import { measured } from "../../testing/timeouts";
 
 beforeEach(() => vi.resetModules());
 afterEach(takenAway);
@@ -72,7 +73,7 @@ describe("the tools a program outside Meno is given", () => {
     const tools = outsideTools();
     expect(tools.tools.length).toBeGreaterThan(3);
     expect(crossed(tools, "tools")).toEqual(tools);
-  });
+  }, measured(1_550));
 });
 
 describe("where no program outside Meno reaches it - a page, or no shell -", () => {

@@ -48,6 +48,7 @@ import { resultOf, stateOf } from "../workflow/flow";
 import { readWorkflow } from "../workflow/saved";
 import { answersKept, questionOf, waitingAt, type Open } from "../workflow/asked";
 import "../../../../testing/runsThere";
+import { measured } from "../../../../testing/timeouts";
 
 beforeAll(() => useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} }));
 
@@ -121,7 +122,7 @@ describe("Stereoisomers set to ask", () => {
     // (undo of the run: the questions of the run before it)
     p.doc.undo();
     expect(p.at().ran!.asked).toHaveLength(3);
-  });
+  }, measured(1_100));
 
   it("keeps an answer while its row is drawn the same, whatever is done elsewhere; a row drawn as another asks nothing till the next run, then anew", async () => {
     const p = await page(SEVEN);

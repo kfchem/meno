@@ -84,7 +84,7 @@ describe("a label read", () => {
     ["Co(acac)3", false],
   ])("%s can be arranged one way only: no mark", (el, onCarbon) => {
     expect(marks(expandAbbreviation(page(label(el, onCarbon)), 1).model)).toBe(0);
-  });
+  }, measured(1_050));
 
   it("two labels on one structure each leave their own unsaid: SF4Cl its arrangement, NBoc on a C=N its E or Z, read and drawn out alike", () => {
     // (4-SF4Cl-C6H4-CH=NBoc: the ring a benzene as drawn, the two labels across it)

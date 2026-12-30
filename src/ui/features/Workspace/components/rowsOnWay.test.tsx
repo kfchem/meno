@@ -10,6 +10,7 @@ import MovePreview2D from "./MovePreview2D";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { STYLE_PRESETS } from "../../../../lib/chem/style";
 import type { Drawn } from "../store/types";
+import { measured } from "../../../../testing/timeouts";
 
 // A label in a chain - CMe2 - is one row or two, by where the bonds beside it lie (lib/chem/layout2d `offTheBonds`). While an atom beside it
 // eases to its place each frame is laid out as it is, and between the two ways there may be places where a third is the clear one: the label
@@ -148,7 +149,7 @@ describe("a label in a chain as the atom beside it eases to its place", () => {
         }
     }
     expect(changed).toBeGreaterThan(8);
-  });
+  }, measured(3_200));
 
   it("stays as it is while the bonds beside it have it so, and is never drawn a third way: CMe2 from under to a row, with no line over it between", async () => {
     const w = await page("CMe2", "meno");
@@ -185,7 +186,7 @@ describe("a label in a chain as the atom beside it eases to its place", () => {
         expect(ways(seen.map((s) => s.form)).slice(0, 2), id).toEqual(["below", "above"]);
       }
     expect(changed).toBeGreaterThanOrEqual(10);
-  });
+  }, measured(1_750));
 
   it("stays one row all the way where its atom has an H of its own: CHPh, whatever the bonds beside it", async () => {
     for (const { id } of STYLE_PRESETS) {

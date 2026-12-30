@@ -3,6 +3,7 @@ import { plainOnly } from "../../test/plainOnly";
 import { standInShell, takenAway } from "../../test/shellTrace/shell";
 import { RUNS } from "../../test/shellTrace/runs";
 import type { Platform } from "./types";
+import { measured } from "../../testing/timeouts";
 
 beforeEach(() => vi.resetModules());
 afterEach(takenAway);
@@ -31,7 +32,7 @@ describe("PDFs, the platform held to plain data,", () => {
     const plain = await asked(plainOnly);
     expect(plain.length).toBeGreaterThan(0);
     expect(plain).toEqual(await asked((p) => p));
-  });
+  }, measured(1_250));
 
   it("come back as they were given: what is held, its bytes, its links, what may be printed", async () => {
     standInShell({ pdf_hold_bytes: HELD, pdf_bytes: new Uint8Array([1, 2, 3, 4]).buffer, pdf_links: [LINK], pdf_printing: "low" });

@@ -19,6 +19,7 @@ import { structureFromSmiles } from "./fromSmiles";
 import { withoutStereoOpen } from "./openSaid";
 import { identityOfStructure } from "./identityOf";
 import { blocksOf } from "./blocks3d";
+import { measured } from "../../../../testing/timeouts";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -85,7 +86,7 @@ describe("a pair typed as an arrow to a metal", () => {
     // (made in 3D, each lent pair is marked so: what a drawing of it reads back)
     const [block] = blocksOf(first, first.atoms.map((a) => a.id));
     expect(block.coordination).toHaveLength(lent.split(" ").length);
-  });
+  }, measured(3_450));
 
   it("is drawn as a plain line, its donor kept, with no valence said for the donor", async () => {
     const m = await placed(COMPLEXES[0][1]);

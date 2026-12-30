@@ -11,6 +11,7 @@ import { HAWORTH_DOWN_LEAST, HAWORTH_UP_BEFORE, haworthLabelsStepped, meetsInk }
 import { layoutAtomOf, layoutBond, layoutBonds } from "../layoutOptions";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { drawingLayout } from "../fileActions";
+import { measured } from "../../../../testing/timeouts";
 
 // Labels inside a Haworth ring (docs/EDITOR-2D.md, the Haworth ring): every pair of labels up from the two front atoms, read against the
 // ring's bonds as drawn and each other, never worse than at main's 0.40; a back atom's down label over a front atom's up label giving
@@ -143,7 +144,7 @@ describe("labels inside a Haworth ring", () => {
         }
       }
     }
-  });
+  }, measured(1_100));
 
   it("puts the maintainer's case clear on its full stem: a CH2OH alone up from the right-hand front atom, read HOH2C", () => {
     const { d, model } = ringWith(6, "CH2OH", null);

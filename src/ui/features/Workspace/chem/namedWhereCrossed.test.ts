@@ -75,7 +75,7 @@ describe("a complex put down from a SMILES", () => {
     // (and the compound typed by its name is the trans one still, its names drawn out)
     const said = (x: Model) => identityOfDrawn(labelsDrawnOut(x)).text;
     expect(said(await complexPlaced(namedDrawn("Vaska's complex")))).toBe(said(await typed(`Cl[Ir@SP2](<-[C-]#[O+])(<-${PPh3})<-${PPh3}`)));
-  });
+  }, measured(1_150));
 
   it("a given cis and trans are both shown, and are two compounds", async () => {
     const [cis, trans] = [await typed(out[1][1]), await typed(out[0][1])];
@@ -197,7 +197,7 @@ describe("a complex put down and then cleaned up", () => {
     const m = await cleaned(salt);
     expect(m.atoms.filter((a) => a.el === "CO2Na" || a.el === "PPh3").map((a) => a.el).sort()).toEqual(["CO2Na", "PPh3"]);
     expect(m.atoms.some((a) => a.el === "Na")).toBe(false);
-  });
+  }, measured(1_050));
 });
 
 /** A made-up complex: a palladium at the middle, `at` its other atoms by element and place, `bonds` between them. */

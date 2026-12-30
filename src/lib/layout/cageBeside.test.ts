@@ -9,6 +9,7 @@ import { layout2D } from "./engine";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "./drawn";
 import { drawnOf } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
+import { measured } from "../../testing/timeouts";
 
 type Drawing = { atoms: DrawnAtom[]; bonds: DrawnBond[] };
 
@@ -49,7 +50,7 @@ describe("a cage in perspective beside other structures", () => {
       }
       expect(readAll.size).toBe(2 * read.size);
     }
-  });
+  }, measured(1_150));
 
   it("reads an adamantane beside fifty structures without holding what waits for it", () => {
     const cage = drawing(ADAMANTANE);

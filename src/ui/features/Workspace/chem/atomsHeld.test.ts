@@ -12,6 +12,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
 import { atomsHeld, sameAtomsHeld } from "./atomsHeld";
 import { cleanUp, laidOut, NOT_ITS_ATOMS } from "./cleanUp";
+import { measured } from "../../../../testing/timeouts";
 
 // (the groups a Clean-up writes, put wrong here to see the drawing refused: none, unless a test sets it)
 const wrong = vi.hoisted(() => ({ labels: null as Contraction[] | null, lost: false }));
@@ -72,7 +73,7 @@ describe("what a drawing holds", () => {
         expect(out.atoms.length, label).toBeGreaterThan(m.atoms.length - 1);
         expect(said(m), `${label} on ${on}`).toEqual(said(out));
       }
-  });
+  }, measured(1_850));
 
   it("counts Pr, Ac, Fm, Ts and At as the element where the atom holds no group, and as the group where it does", () => {
     // (on a methyl's carbon: butane, acetone, methyl tolyl sulfone; Fm and At as Expand abbreviation draws them)
@@ -113,7 +114,7 @@ describe("what a drawing holds", () => {
     const held: Model = { ...typed, atoms: typed.atoms.map((a) => (a.id === 7 ? { ...a, abbrev: groupHeldAt({ ...emptyWorkspaceDocument(), model: typed }, 7, "Pr") } : a)) };
     expect(said(held)).toEqual({ C: 9, H: 12 });
     expect(said(await laidOut(held))).toEqual({ C: 9, H: 12 });
-  });
+  }, measured(1_550));
 
   it("is the same of a ring bound to a metal atom by atom and by one bond to its centre: ferrocene drawn with ten bonds, cleaned up", async () => {
     // (cyclopentadiene's six H each, as the rings are drawn, neutral)

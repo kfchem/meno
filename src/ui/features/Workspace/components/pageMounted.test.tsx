@@ -91,7 +91,7 @@ describe("the canvas's drawing", () => {
     const page = await pageMounted();
     open.push(page);
     for (const smiles of STOPPED) expect(await through(page, await typed(smiles)), smiles).toEqual([]);
-  });
+  }, measured(1_350));
 
   it("and with an allyl whose chain is drawn straight, or ends where it begins", async () => {
     const page = await pageMounted();

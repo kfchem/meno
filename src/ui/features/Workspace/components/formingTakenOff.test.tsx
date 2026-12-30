@@ -12,6 +12,7 @@ import type { Molecule3D } from "../store/types";
 import { DEFAULT_STYLE_3D_CHOICE, style3dOf } from "../../../../lib/chem/style3d";
 import { WORLD_PER_ANGSTROM } from "../utils/molecule3d";
 import Molecules3D from "./Molecules3D";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 vi.mock("./WarmShaders3D", () => ({ default: () => null }));
@@ -126,5 +127,5 @@ describe("a forming bond taken off", () => {
     await act(async () => new Promise((done) => setTimeout(done, 1500)));
     await frames(1);
     atTheirAtoms();
-  });
+  }, measured(1_750));
 });

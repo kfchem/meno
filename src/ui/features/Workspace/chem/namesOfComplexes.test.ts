@@ -16,6 +16,7 @@ import { labelsReadOtherwise } from "./labelsSince";
 import { resolve } from "./resolve";
 import { allExpanded, atom, docOf, read, tie } from "./testdata/labelPlaces";
 import { smilesDrawing } from "./fromSmiles";
+import { measured } from "../../../../testing/timeouts";
 
 const put = async (name: string): Promise<Model> => (await complexPlaced(namedDrawn(name)!, MENO)) as Model;
 /** The donors across from each other round the metal as it is drawn, each pair by its elements: "Cl-N". */
@@ -41,7 +42,7 @@ describe("a complex by its own name", () => {
   ] as const)("%s has the donors its name says across the metal", async (name, metal, formula, pairs) => {
     const m = await put(name);
     expect([resolve(name, "molecule").readings[0].as, templateFormula(m), across(m, metal)]).toEqual(["label", formula, pairs]);
-  });
+  }, measured(1_450));
 
   it("cisplatin and transplatin are two compounds, and neither is the formula alone, whose arrangement nobody said", async () => {
     const [cis, trans, bare] = (await Promise.all(["cisplatin", "transplatin"].map(put))).map((m) => identityOfStructure(m).text).concat(JSON.stringify(labelRead("PtCl2(NH3)2", [])!.arrangements ?? null));

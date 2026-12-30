@@ -7,6 +7,7 @@ import { perceive } from "./perceive";
 import { misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
+import { measured } from "../../testing/timeouts";
 
 // A long side chain of a peptide - a lipidated lysine's - run level beside the main chain: away from it as a slanted zigzag until it is
 // clear of what stands beside it, then a plain level zigzag to its last atom, what hangs from it on the zigzag's own corners. Made-up
@@ -244,7 +245,7 @@ describe("a peptide's long side chain", () => {
     // (how many bonds straight away each has, below nought for one that runs toward the N end)
     expect(parted("RRkRkRkRR", [2, 4, 6])).toEqual([-5, 6, 4]);
     expect(parted("AkAkAkAkAkAkA", [1, 3, 5, 7, 9, 11])).toEqual([-2, -4, 8, 6, 4, 2]);
-  });
+  }, measured(1_100));
 
   it("lays the one nearest the N end first where they run toward it, the others passing further from the main chain", () => {
     // (a palmitoyl lysine before two with their palmitoyls on gamma-glutamyls)
