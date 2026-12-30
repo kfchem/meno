@@ -1564,8 +1564,15 @@ they hang from.
   two methyls carries it on alike (`chainCarries`): didodecyldimethylammonium,
   dimethyldioctylsilane. So does a carbon with one end and one small group,
   of three atoms at most and in no ring - a CH2OH, a cyano, a carboxyl -
-  the two of them on the wider side; three long chains on one carbon are
-  left as they were. A part laid out
+  the two of them on the wider side. **Three long chains and one atom more**
+  on a carbon - trioctylmethanol, 7-hexyl-7-methyltridecane - are drawn as
+  trihexylmethane is, the atom added (`threeChains.ts`): the two longest
+  level in one line through the carbon, the third straight up from it and
+  then level, the OH beside the third, every bond on the lattice. The
+  chains are plain ones, of four atoms or more, the line of nine or more,
+  and nothing else is in the structure; triethylmethanol, a chain with a
+  double bond in it, a group of more than one atom (a carboxyl) and a
+  nitrogen with three chains are drawn as before. A part laid out
   alone, whose chain goes on past it, is told by the whole structure
   whether it is such a carbon (`LayoutAtom.longChain`), so that a part
   cleaned up with the rest held is drawn as the whole is. A chain of

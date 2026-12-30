@@ -79,6 +79,7 @@ import { lactonesCounterclockwise, lactonesIn, lactonesLaid, lactonesLow, type L
 import { crowdingProlines } from "./prolineRoom";
 import { endsAside } from "./endsAside";
 import { ringsClearOfChain } from "./ringsClearOfChain";
+import { threeChainsLaid } from "./threeChains";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
@@ -2706,6 +2707,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const copied = symmetryCopied(mol, piece, best.pos, best.m.scoreH, flaws, own);
       if (copied !== best.pos) for (const [a, p] of copied) best.pos.set(a, p);
     }
+    // (three long chains and one group more on a carbon, the piece nothing else: `threeChainsLaid`)
+    const three = lift || fixed(piece) ? null : threeChainsLaid(mol, piece);
+    if (three) for (const [a, p] of three) best.pos.set(a, p);
     // (a sugar's chairs: each link between two bent, each group turned clear of the labels it meets - chairTurns - and what is left said)
     const onPiece = chairs ? mol.sugars.units.filter((u) => chairs.has(mol.systemOf[u.c1]) && here.has(u.c1)).map((u) => u.atoms) : [];
     if (onPiece.length) {
