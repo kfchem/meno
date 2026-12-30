@@ -440,3 +440,9 @@ export function sameFormula(a: string, b: string): boolean {
   const x = counts(a), y = counts(b);
   return x != null && y != null && x.size === y.size && [...x].every(([el, n]) => y.get(el) === n);
 }
+
+/** A reading's formula with the charge of what it reads, as a formula in a line of text has it: the chloride's Cl-, CH2NMe3+'s C4H11N+. (An element's says its own.) */
+export function formulaCharged(r: Reading | PeptideReading): string {
+  const charge = "group" in r ? r.group.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0) : 0;
+  return `${r.formula}${charge ? `${charge > 0 ? "+" : "-"}${Math.abs(charge) > 1 ? Math.abs(charge) : ""}` : ""}`;
+}

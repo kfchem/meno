@@ -2,7 +2,7 @@
 import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/setUpCard";
-import { resolve, sameFormula, type Reading } from "./chem/resolve";
+import { formulaCharged, resolve, sameFormula, type Reading } from "./chem/resolve";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName, orbitalNamed } from "./utils/orbitals";
 import { groupRead, groupsBeside, spiroBeside } from "./utils/grow";
@@ -300,7 +300,7 @@ export function readingParts(r: FieldReading): { head: string; headIsFormula: bo
   const charge = "group" in r ? r.group.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0) : 0;
   const written = r.as === "label" && !r.name ? (charge ? chargeWritten(r.label) : { body: r.label, charge }) : null;
   const once = (written != null && written.charge === charge && sameFormula(written.body, r.formula)) || (r.as === "ring" && r.spiro);
-  return { head, headIsFormula: named === null, formula: once ? null : `${r.formula}${charge ? `${charge > 0 ? "+" : "-"}${Math.abs(charge) > 1 ? Math.abs(charge) : ""}` : ""}` };
+  return { head, headIsFormula: named === null, formula: once ? null : formulaCharged(r) };
 }
 
 /** What a reading under the SMILES field shows, as words: its name for assistive technology (`readingParts`). */

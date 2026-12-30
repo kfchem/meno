@@ -46,6 +46,7 @@ describe("a substituent swap's groups and positions, read", () => {
       ["", false],
       ['"Qqx" is not a group, an element or a SMILES with "*"', true],
     ]);
+    expect(groupsReadAs("*[N+](C)(C)C\n*C(=O)[O-]").map((r) => r.said)).toEqual(["C3H9N+", "CO2-"]);
     expect(readGroups("Me\n\nCl").groups).toHaveLength(2);
     expect(readGroups("").problems).toEqual(["No groups yet: type one to a line"]);
   });
