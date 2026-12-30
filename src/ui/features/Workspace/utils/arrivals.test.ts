@@ -516,6 +516,18 @@ describe("what was put where nobody asked for it is seen", () => {
     for (const a of p.st().model.atoms) expect(a.x >= box.x0 && a.x <= box.x1 && a.y >= box.y0 && a.y <= box.y1).toBe(true);
     expect(box.y1 - box.y0).toBeLessThan(6 * B);
   });
+  it("an orbital that stood on the page before is not in the view asked for; one that came is", () => {
+    const orbital = (x: number) => ({ atoms: [], bonds: [], relations: [{ id: 1, kind: "orbital", ends: [], shape: { form: "p", way: 90 }, at: { x, y: 0 } }] }) as never;
+    const p = page();
+    p.st().pasteModel(orbital(80 * B));
+    putAndShown(p.store, () => p.st().pasteModel(drawn({ x: 0, y: -30 * B })));
+    const box = p.st().showRequest!.box;
+    expect([box.x0, box.x1].every((x) => Math.abs(x) < 3 * B)).toBe(true);
+    putAndShown(p.store, () => p.st().pasteModel(orbital(-80 * B)));
+    const next = p.st().showRequest!.box;
+    expect([next.x0 < -80 * B, next.x1 > -80 * B, next.x1 < -70 * B]).toEqual([true, true, true]);
+    expect(p.st().relations).toHaveLength(2);
+  });
   it("nothing put down: the view is not asked for anything", () => {
     const p = page();
     const n = p.st().showRequest?.n;
