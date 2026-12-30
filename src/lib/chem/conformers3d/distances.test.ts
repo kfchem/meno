@@ -37,6 +37,11 @@ describe("the random numbers", () => {
     expect(philox(counter, key)).toEqual(words);
   });
 
+  it("are the C++ standard's philox4x32: its 10 000th number, from the seed the standard gives it", () => {
+    // (the working draft's [rand.predef]: the last word of the 2500th counter, the key the seed 20111115 and 0)
+    expect(philox([2499, 0, 0, 0], [20111115, 0])[3]).toBe(1955073260);
+  });
+
   it("are one stream for each seed, draw and index, spread evenly from 0 to 1", () => {
     const taken = (seed: number, draw: number, index: number) => { const r = streamOf(seed, draw, index); return Array.from({ length: 5 }, r); };
     expect(taken(1, 2, 3)).toEqual(taken(1, 2, 3));

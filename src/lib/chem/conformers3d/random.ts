@@ -1,6 +1,6 @@
 /**
  * Random numbers that anyone can make again: the counter-based generator Philox4x32-10 (J. K. Salmon, M. A. Moraes, R. O. Dror,
- * D. E. Shaw, "Parallel Random Numbers: As Easy as 1, 2, 3", Proceedings of SC '11, 2011, article 16). It has no state to carry from
+ * D. E. Shaw, "Parallel Random Numbers: As Easy as 1, 2, 3", Proceedings of SC '11, 2011, 1-12). It has no state to carry from
  * one number to the next: four 32-bit words out are a function of a counter of four words and a key of two. So each try has a stream
  * of its own - the key its seed and its draw, the counter its index and how far it has gone - and the tries come out the same however
  * they are dealt out to workers, and in whatever order.
