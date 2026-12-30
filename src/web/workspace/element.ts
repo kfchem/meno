@@ -108,7 +108,7 @@ const easing = `cubic-bezier(${EASE.join()})`;
 /** The least room to draw in, in CSS px. */
 const ROOM = { width: 240, height: 180 };
 
-/** The element's own look: Meno's colours held on it, and nothing on the page. */
+/** The element's own look: Meno's colours held on it, and nothing on the page. A picture and the mark begin anew from the browser's first values: nothing the site writes on what is round the element comes down to them but whether it is seen and what the pointer does there. */
 const LOOK = `
 :host { --meno-attention: ${COLORS.attention}; --meno-highlight: ${COLORS.highlight}; --meno-paper: ${COLORS.background}; --meno-ink: ${COLORS.ink};
   display: inline-block; position: relative; box-sizing: border-box; max-width: 100%; vertical-align: middle; line-height: normal;
@@ -117,12 +117,13 @@ const LOOK = `
 :host([hidden]) { display: none; }
 .both { width: 100%; height: 100%; min-width: inherit; min-height: inherit; border-radius: inherit; }
 .frame, .given { position: relative; width: 100%; height: 100%; display: grid; grid: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+.frame > svg, ::slotted(svg) { all: initial; direction: ltr; visibility: inherit; cursor: inherit; pointer-events: inherit; width: revert-layer; height: revert-layer; fill: revert-layer; overflow: revert-layer; }
 .frame > svg, ::slotted(svg), ::slotted(img) { display: block; max-width: 100%; max-height: 100%; }
 :host([edit="on"]) { min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
 :host([edit="on"]) .frame { min-width: inherit; min-height: inherit; }
 .room { border-radius: inherit; min-width: ${ROOM.width}px; min-height: ${ROOM.height}px; background: var(--meno-paper); }
 .page { position: absolute; inset: 0; outline: none; opacity: 0; visibility: hidden; transition: opacity ${DURATION.move}s ${easing}, visibility ${DURATION.move}s; }
-.page.shown { opacity: 1; visibility: visible; transition: opacity ${DURATION.move}s ${easing}; }
+.page.shown { opacity: 1; visibility: inherit; transition: opacity ${DURATION.move}s ${easing}; }
 :host([ground="transparent"][edit="on"]), :host([ground="transparent"]) .room { background: none; }
 :host([ground="transparent"]) .both { isolation: isolate; }
 :host([ground="transparent"]) .frame { transition: opacity ${DURATION.move}s ${easing}; }
@@ -131,7 +132,7 @@ const LOOK = `
 .frame > svg:not([width]) { width: 100%; height: 100%; }
 .frame > .waiting, .frame > .leaving { position: absolute; inset: 0; margin: auto; }
 .frame > .waiting { visibility: hidden; }
-.mark { position: absolute; top: 0; right: 0; width: 16px; height: 16px; border-radius: 8px; background: var(--meno-attention); color: var(--meno-paper);
+.mark { all: initial; direction: ltr; visibility: inherit; position: absolute; top: 0; right: 0; width: 16px; height: 16px; border-radius: 8px; background: var(--meno-attention); color: var(--meno-paper);
   font: 600 12px/16px "IBM Plex Sans", "IBM Plex Sans JP", sans-serif; text-align: center; cursor: default; z-index: 1; }
 .mark:focus-visible { outline: 1px solid var(--meno-highlight); outline-offset: 1px; }
 .mark[hidden] { display: none; }

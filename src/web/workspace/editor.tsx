@@ -131,9 +131,9 @@ let begun: Promise<unknown> | null = null;
 let inFront: Element | null = null;
 /**
  * What Meno's page is in the app, on a page of its own, it is in an element: nothing a site writes on what is round it - its colour, its letters'
- * size and spacing - comes down to it. And the fingers on it are the site's, to scroll by, until it has the keys.
+ * size and spacing, the way they run - comes down to it. And the fingers on it are the site's, to scroll by, until it has the keys.
  */
-const OWN = ".page { all: initial; font: 400 16px/1.5 var(--font-sans); } .page:not(:focus-within) * { touch-action: auto !important; }";
+const OWN = ".page { all: initial; direction: ltr; font: 400 16px/1.5 var(--font-sans); } .page:not(:focus-within) * { touch-action: auto !important; }";
 /** An element full screen, for a talk: the talk goes to the screen's edges, whatever edge and corners its author gives it. */
 const FULL = ":host(:fullscreen) { border: 0 !important; border-radius: 0 !important; outline: 0 !important; } :host(:fullscreen) .page > * { border-radius: 0 !important; }";
 /** How many pages there have been: each known by a name of its own, as the app's tabs are. */
