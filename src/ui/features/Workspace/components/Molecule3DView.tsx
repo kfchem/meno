@@ -1872,11 +1872,13 @@ function Molecule3DView(props: Molecule3DViewProps) {
     if (markAnchor.current || magAnchor.current || pill.current || superposition) {
       const at = shown.current;
       const v = new THREE.Vector3();
+      // (moving in a vibration, as it rests: what stands by it stays where it is while its atoms go to and fro)
+      const swung = vib.current.offset;
       for (let i = 0; i < n; i++) {
         // (an atom its look leaves out is not in its outline)
         const r = reachOf(i);
         if (r <= 0) continue;
-        v.set(p[3 * i], p[3 * i + 1], p[3 * i + 2]).applyQuaternion(shownTurn.current!).multiplyScalar(mag);
+        v.set(p[3 * i] - (swung?.[3 * i] ?? 0), p[3 * i + 1] - (swung?.[3 * i + 1] ?? 0), p[3 * i + 2] - (swung?.[3 * i + 2] ?? 0)).applyQuaternion(shownTurn.current!).multiplyScalar(mag);
         const seen = seenAt(at.x + v.x, at.y + v.y, at.z + v.z, eye);
         const round = r * mag * seen.k;
         reach.low = Math.min(reach.low, seen.y - round);

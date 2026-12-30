@@ -198,11 +198,13 @@ They are page items, as an arrow or a molecule in 3D is: they lie on the
 page, at the page's scale, zoom and pan with it, and are saved with it.
 Fit (Ctrl/Cmd+1) takes them in: each set's frame and each step's card,
 closed; each wire as far as it bends out past them - one going back to a
-step on the left loops out either side; and what is drawn over the page
-in HTML - each molecule's frames chip, which may be wider than its set,
-and its notes over it (2026-10-24; components/FitToContent2D, utils/
-fitExtent). A chip and the notes are as large as the page draws them at
-any zoom, so where they lie now is where they lie after.
+step on the left loops out either side; and what hangs by a molecule -
+its frames chip, which says its name and may be wider than its set, a
+stack's, and its notes over it (2026-10-24; components/FitToContent2D,
+utils/fitExtent, pageGl/PagePlaced `usePlacedBoxes`). A chip and the notes
+are as large as the page draws them at any zoom, so where they lie now is
+where they lie after; a molecule just put down, its chip not drawn yet,
+has the room of one kept under it (workflow/selectionSet `chipsUnder`).
 
 ### How it looks
 
@@ -1136,7 +1138,7 @@ are read as Export reads them (`pluginEntry`), and given with it. *Show
 log* and *Show files* are on the step's menu (right-click), once it has
 run.
 
-A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, as does a click that selects it, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open (workflow/cardOpen). Zoomed out, its options stay open and keep their words, scaled with the page. The
+A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, as does a click that selects it, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open, the caret in the field it asks with (workflow/cardOpen). *Close* closes it at one press whatever is typed in it, and that is kept: the field has the keys until the card goes, and gives them up then. Zoomed out, its options stay open and keep their words, scaled with the page. The
 step's options are its own: it starts with the defaults Settings,
 *Calculations*, has for its kind done by its plugin, and what is changed
 in it changes it alone - the defaults are set in Settings and nowhere

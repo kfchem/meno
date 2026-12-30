@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import * as THREE from "three";
 import { DURATION } from "../../../theme/motion";
 import { useEditor } from "../store";
-import type { Region } from "./hits";
+import type { Rect, Region } from "./hits";
 import { usePageHits, type HitHandlers } from "./PageHits";
 import PageTip from "../components/PageTip";
 import type { TipAt } from "../components/markTip";
@@ -23,10 +23,11 @@ export type PageTipAt = TipAt;
 /**
  * What a placed thing draws where it stands (`at`, the page's units): its
  * boxes, its words, its icons and filled shapes, the places that take the
- * pointer; and what the page's tip says for it, while a part of it is
- * pointed at that says something.
+ * pointer; what the page's tip says for it, while a part of it is pointed
+ * at that says something; and the room it takes (`box`), where a fit is to
+ * take it in (`usePlacedBoxes`).
  */
-export type Drawn = { shapes: readonly Shape[]; texts: readonly PageText[]; icons?: readonly PageIcon[]; polys?: readonly PagePoly[]; regions?: readonly Region[]; tip?: PageTipAt };
+export type Drawn = { shapes: readonly Shape[]; texts: readonly PageText[]; icons?: readonly PageIcon[]; polys?: readonly PagePoly[]; regions?: readonly Region[]; tip?: PageTipAt; box?: Rect };
 
 /**
  * How the page is seen as a thing is drawn: its zoom, and the screen's device pixels to its own - what lays a chip's bars on whole device
@@ -66,7 +67,7 @@ export type Placed = {
   on?: HitHandlers;
 };
 
-type Registry = { set: (key: string, p: Placed | null) => void };
+type Registry = { set: (key: string, p: Placed | null) => void; boxes: () => readonly Rect[] };
 const Placements = createContext<Registry | null>(null);
 
 /** `placed` drawn on the page with the rest (`PagePlaced`) while it is given; none, gone. */
@@ -79,6 +80,12 @@ export function usePlaced(placed: Placed | null): void {
   // (gone with what it is of, as it gives nothing, and as its key becomes another - a stack's chip, as its stack goes over to its next)
   useEffect(() => (all && key != null ? () => all.set(key, null) : undefined), [all, key]);
 }
+
+/** The room the things placed on the page take, as they were last drawn there (`Drawn` `box`), in the page's units: asked as a fit is made, each as large on the page at any zoom. */
+export function usePlacedBoxes(): () => readonly Rect[] {
+  return useContext(Placements)?.boxes ?? none;
+}
+const none = (): readonly Rect[] => [];
 
 const at = new THREE.Vector3();
 
@@ -95,6 +102,7 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
   const where = useRef(new Map<string, { x: number; y: number }>());
   const [version, setVersion] = useState(0);
   const dirty = useRef(true);
+  const boxes = useRef<readonly Rect[]>([]);
   const registry = useMemo<Registry>(
     () => ({
       set: (key, p) => {
@@ -106,6 +114,7 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
         dirty.current = true;
         invalidate();
       },
+      boxes: () => boxes.current,
     }),
     [invalidate],
   );
@@ -149,6 +158,7 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
     const layers = [0, 1].map(() => ({ shapes: [] as Shape[], polys: [] as PagePoly[], texts: [] as PageText[], icons: [] as PageIcon[] }));
     const regions: Region[] = [];
     const handlers = new Map<string, HitHandlers>();
+    const taken: Rect[] = [];
     let tip: PageTipAt | null = null;
     const now: PageView = { ...view.current, seen: seenBox(camera as THREE.OrthographicCamera, size.width, size.height, 0) };
     for (const [key, p] of placed.current) {
@@ -166,11 +176,15 @@ export default function PagePlaced({ children }: { children?: ReactNode }) {
       // (none taking the pointer while it is faded out)
       if (fade === 1) for (const r of d.regions ?? []) regions.push(r);
       if (fade === 1 && d.tip) tip = d.tip;
+      if (d.box) taken.push(d.box);
       if (p.on) handlers.set(key, p.on);
     }
-    return { layers, regions, handlers, tip };
+    return { layers, regions, handlers, tip, taken };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version: drawn again as anchors move, things come and go
   }, [version]);
+  useEffect(() => {
+    boxes.current = drawn.taken;
+  }, [drawn]);
   usePageHits(drawn.regions, {
     down: (key, part, e) => drawn.handlers.get(key)?.down?.(key, part, e),
     hover: (key, part, on) => drawn.handlers.get(key)?.hover?.(key, part, on),

@@ -13,6 +13,15 @@ export const DOUBLE_CLICK_MS = 500;
 export type CardClick = { step: number; at: number; wasOpen: boolean };
 
 /**
+ * Whether a press on the open card of `step` is the second of the
+ * double-click whose first opened it: it leaves the keys in the field the
+ * card asks with, which a press beside a field takes from it.
+ */
+export function opensStill(step: number, last: CardClick | null, now: number): boolean {
+  return last?.step === step && !last.wasOpen && now - last.at < DOUBLE_CLICK_MS;
+}
+
+/**
  * Which step is open once a step's card is clicked: it, opened - or, open
  * already, still open - unless the click is a double-click's second on a
  * card that was open before its first, which shuts it. A double-click on a
