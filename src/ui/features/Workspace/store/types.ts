@@ -1131,7 +1131,7 @@ export type WordsFlight = {
  * or a step's log, has no sheet: that molecule, or its step, is its body
  * (`of`) - what it rises out of into the column, and goes back into.
  */
-export type WorkspaceText = Levelled & { id: number; name: string; text: string; path?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
+export type WorkspaceText = Levelled & { id: number; name: string; text: string; path?: string; markdown?: true; /** Its file's lines end "\r\n" (lib/text/editing `endsAsWindows`): exported so. */ crlf?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
 /**
  * A text its workspace's file was to hold whose words could not be read -
  * damaged there, or not there (docs/FILE-IO.md, *The workspace file*): kept

@@ -414,9 +414,9 @@ function readRecordNoting(text: string): Drawn | null {
   const pdfs = pdfsAt.map(({ pdf }, i) => ({ ...pdf, id: i + 1 }));
   const sheetsAt: number[] = [];
   const sheets = readEach(r.sheets, (v) => {
-    const t = v as { name?: unknown; text?: unknown; at?: { x?: unknown; y?: unknown }; point?: unknown; icon?: unknown; markdown?: unknown } | null;
+    const t = v as { name?: unknown; text?: unknown; at?: { x?: unknown; y?: unknown }; point?: unknown; icon?: unknown; markdown?: unknown; crlf?: unknown } | null;
     return typeof t?.name === "string" && typeof t.text === "string" && isNum(t.at?.x) && isNum(t.at?.y)
-      ? { name: t.name.slice(0, 260), text: t.text, ...(t.markdown === true ? { markdown: true as const } : {}), at: { x: t.at.x, y: t.at.y }, ...(isNum(t.point) && t.point > 0 ? { point: t.point } : {}), ...(t.icon === true ? { icon: true as const } : {}), ...levelRead(t) }
+      ? { name: t.name.slice(0, 260), text: t.text, ...(t.markdown === true ? { markdown: true as const } : {}), ...(t.crlf === true ? { crlf: true as const } : {}), at: { x: t.at.x, y: t.at.y }, ...(isNum(t.point) && t.point > 0 ? { point: t.point } : {}), ...(t.icon === true ? { icon: true as const } : {}), ...levelRead(t) }
       : null;
   }, "text", sheetsAt).map((t, i) => ({ id: i + 1, ...t }));
   // (what a slide's steps name of them, by the places of those that read)
