@@ -1,7 +1,7 @@
 import "./fonts";
 import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
-import { bracketLine, groupBrackets, lastBracket, UNIT_HALF, UNIT_HALF_MOST } from "./brackets";
+import { bracketLine, END_CLEAR, groupBrackets, lastBracket, UNIT_HALF, UNIT_HALF_MOST } from "./brackets";
 import { segmentsCross } from "../layout/geometry";
 import { labelFont, letterPlaces, THICKENED, type Cut as LetterCut, type LabelFont } from "./labelFonts";
 import { doubleBondSides } from "./doubleSides";
@@ -6410,8 +6410,9 @@ function bondLengthOf(atoms: readonly Atom[], bonds: readonly Bond[], font: numb
  */
 export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, zoom: number, groups = groupsOf(atoms), labels?: readonly TextItem[]): BracketedGroup[] {
   if (!groups.size) return [];
-  const boxes = lazily(() => inkBoxes(labels ?? buildTextLabels([...atoms], opts, [...bonds]), toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts)));
+  const labelled = lazily(() => labels ?? buildTextLabels([...atoms], opts, [...bonds]));
   const font = toWorld(opts.fontPx, zoom, opts.units);
+  const boxes = lazily(() => inkBoxes(labelled(), font, labelSetOf(opts)));
   // (as large as every note beside an atom or a bond is)
   const small = opts.fontPx * ANNOTATION_SIZE * labelSetOf(opts).subscriptSize;
   const L = bondLengthOf(atoms, bonds, font);
@@ -6424,8 +6425,13 @@ export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], 
       if (b.endpoints?.length || within === members.has(b.a2)) return [];
       return [{ inside: atoms[within ? b.a1 : b.a2], outside: atoms[within ? b.a2 : b.a1] }];
     });
+    // (left by one bond: what its own labels take, which the bracket past its far end stands clear of)
+    const taken =
+      out.length === 1
+        ? inkBoxes(labelled().filter((t) => members.has(t.atom ?? t.markOf ?? -1)), font, labelSetOf(opts)).flatMap((b) => [b.minX, b.maxX].flatMap((x) => [b.minY, b.maxY].map((y) => ({ x, y }))))
+        : [];
     const reaching = (half?: number) => {
-      const brackets = groupBrackets(out, at, L, L * 0.4 + font * 0.5, round, half);
+      const brackets = groupBrackets(out, at, L, L * END_CLEAR + font * 0.5, round, half, taken);
       const last = lastBracket(brackets);
       const words = (text: string, end: "lower" | "upper") => (last && text ? bracketWords(text, last[end], { x: -last.inward.x, y: -last.inward.y }, small, opts, zoom) : null);
       return {
@@ -6462,8 +6468,9 @@ export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], 
  * The brackets of a file's polymer and other bracketed Sgroups (CTfile
  * Formats' SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN),
  * worked out from where their atoms are: one across each bond out of the
- * group, at its middle, its ends turned in towards the group - or, for a
- * group with no bond out, one either side of it - in square brackets or
+ * group, at its middle, its ends turned in towards the group - a second past
+ * its far end where that is one bond alone, or, for a group with no bond out,
+ * one either side of it - in square brackets or
  * parentheses as the file has them, with what the group is set small at the
  * lower outside end of its last bracket (an SRU's n), and its connectivity
  * (hh, ht) at the upper. A data Sgroup's data is set small beneath its atoms.
