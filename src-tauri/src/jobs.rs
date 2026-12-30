@@ -1423,7 +1423,9 @@ pub fn plugin_program(data: &Path, plugin_dir: &Path, id: &str, name: &str, args
         let folders = vec![uv.join("bin"), uv.join("Scripts")];
         (uv, None, folders)
     } else {
-        return Err(format!("{id} is not set up"));
+        // (by the plugin's name, as plugfiles says it: a person reads it where a step could not start)
+        let plugin = manifest.get("name").and_then(|v| v.as_str()).unwrap_or(id);
+        return Err(format!("{plugin} is not set up"));
     };
     let root = env_dir.canonicalize().map_err(|e| format!("{id}'s environment: {e}"))?;
     let files: Vec<String> = if cfg!(windows) { vec![format!("{name}.exe"), name.to_string()] } else { vec![name.to_string()] };
@@ -5238,6 +5240,17 @@ mod tests {
         let found = plugin_program(&data, &dir, "demo", "blender", &[]).unwrap();
         assert_eq!(found.program, program);
         assert!(found.activation.is_none() && found.env.is_empty());
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn says_a_plugin_not_set_up_by_its_name() {
+        let base = temp();
+        let dir = base.join("plugins").join("demo");
+        fs::create_dir_all(&dir).unwrap();
+        let manifest = serde_json::json!({"id": "demo", "name": "Demo", "roles": [{"role": "optimize", "programs": ["xtb"]}]});
+        fs::write(dir.join("manifest.json"), manifest.to_string()).unwrap();
+        assert_eq!(plugin_program(&base.join("data"), &dir, "demo", "xtb", &[]).unwrap_err(), "Demo is not set up");
         let _ = fs::remove_dir_all(base);
     }
 

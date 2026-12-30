@@ -1116,8 +1116,12 @@ How these behave:
   Text Meno puts on the clipboard on Windows has them ended "\r\n", as
   Windows programs take it - copied through the menu or with the keys
   (2026-10-14). Export writes a text beside its original as
-  UTF-8, its lines ended "\n" and with no byte order mark, whatever its
-  file was written in: Meno holds the text, not the bytes it was read from.
+  UTF-8 with no byte order mark, whatever its file was written in: Meno
+  holds the text, not the bytes it was read from. Its lines end as its
+  file's did, "\n" or "\r\n", what was typed since with them; a file with
+  both kinds is written with the one most of its lines had. The kind is
+  kept with the text in the workspace's file and in a copy of its sheet
+  (`crlf`).
 - **Office's record is handed to the canvas as the record**, not under a
   made-up name.
 

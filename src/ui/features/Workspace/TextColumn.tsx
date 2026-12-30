@@ -30,6 +30,7 @@ import { fillOf, isFilling, useCompoundFills } from "./utils/compoundFills";
 import { holdsCompounds } from "./utils/compoundSetPage";
 import { holdsMolecules, readAsTable } from "./workflow/entries";
 import { setName } from "./workflow/doers";
+import { asFileHasIt } from "../../../lib/text/editing";
 import { COLUMN_NARROWEST, COLUMN_WIDEST, columnWidthFor, jobStateSaid, lostSaid, textExportPath } from "./utils/texts";
 import { takenBeside } from "../../../lib/io/beside";
 import { shortcutLabel } from "../../../lib/doc/shortcuts";
@@ -321,7 +322,7 @@ function Column({
     try {
       setError(null);
       const picked = await askWhere({ title: "Export", name: textExportPath(t, t.path ? await takenBeside(t.path, isThere) : undefined) });
-      if (picked) await writeDocument(picked, t.text);
+      if (picked) await writeDocument(picked, asFileHasIt(t));
     } catch (e) {
       setError(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
     }

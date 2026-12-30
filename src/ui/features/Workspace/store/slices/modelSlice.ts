@@ -86,6 +86,7 @@ import { extentIn } from "../../style3dOf";
 import { hapticStars } from "../../chem/eta";
 import { workspace3dOf } from "../../../../../lib/chem/workspaceStyle3d";
 import { firstTurn } from "../../utils/firstTurn";
+import { lastPut, notePut } from "../putSeen";
 import { noteTurns } from "../turnJournal";
 import { fischerCentres, fischerWedges } from "../../utils/fischer";
 import { sayWords } from "../../utils/noticeWhile";
@@ -1433,6 +1434,7 @@ export const createModelSlice = (
         return empty || !box ? { fitNonce: prev.fitNonce + 1 } : { showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } };
       })(),
     }));
+    if (edited) notePut(doc, before3d, get());
   },
 
   asOneStep: (label: string, put: () => void) => {
@@ -1465,6 +1467,8 @@ export const createModelSlice = (
     doc.edit(label, () => after);
     set((prev: EditorState) => ({ ...prev, ...view, model: shownModel(prev.fullModel, view.recordsShown) }));
     journalTurns(doc, before, turnsWere, get().turns3d);
+    // (the view asked for with the last of them: with the one step now)
+    if (lastPut(doc)?.after === after) notePut(doc, before, get());
   },
 
   addArrow: (

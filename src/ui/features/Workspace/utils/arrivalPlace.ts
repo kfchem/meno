@@ -73,13 +73,13 @@ export function sheetPlace<S extends { x: number; y: number; w: number; h: numbe
  * Where a paste goes that nobody pointed a place for - the pointer off the drawing, `middle` the view's: there, or just outside a
  * conversation's frame it would lie in. `drawn`: the drawing pasted, once it is known: over nothing that stands there, nor on a shape
  * or in one, but in the nearest free room (./freePlace `roomByItself`) - and one pasted `again`, a step on from the last (./copyPaste
- * `pastePlace`), stays that step from it, unless a shape is there.
+ * `pastePlace`), stays that step from it, unless a shape is there or it brings a slide, which lies on no other slide.
  */
 export function unpointedPaste(st: EditorState, middle: Pt, drawn?: Drawn, again = false): Pt {
   const rooms = conversationRooms(st);
   if (!drawn) return outOfRooms(rooms, about(1), middle);
   const style = styleOf(st.docStyle);
   const foot = pointedFoot(st, drawnInStyle(centredAt(drawn, middle), st.docStyle), middle, style, true);
-  const step = again ? outOfRooms(rooms, foot, middle) : null;
+  const step = again && !drawn.slides?.length ? outOfRooms(rooms, foot, middle) : null;
   return step && !touching(shapeRooms(st, style), foot, step) ? step : roomByItself(st, foot, middle, style, [], drawn);
 }

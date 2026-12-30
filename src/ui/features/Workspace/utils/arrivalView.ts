@@ -32,7 +32,10 @@ export function putAndShown<R>(store: Pick<EditorStore, "getState">, put: () => 
   const was = store.getState();
   const made = put();
   const room = arrivedRoom(was, store.getState());
-  if (room) store.getState().requestShow(room);
+  if (room) {
+    store.getState().requestShow(room);
+    store.getState().viewWithStep();
+  }
   return made;
 }
 

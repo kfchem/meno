@@ -1131,7 +1131,7 @@ export type WordsFlight = {
  * or a step's log, has no sheet: that molecule, or its step, is its body
  * (`of`) - what it rises out of into the column, and goes back into.
  */
-export type WorkspaceText = Levelled & { id: number; name: string; text: string; path?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
+export type WorkspaceText = Levelled & { id: number; name: string; text: string; path?: string; markdown?: true; /** Its file's lines end "\r\n" (lib/text/editing `endsAsWindows`): exported so. */ crlf?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
 /**
  * A text its workspace's file was to hold whose words could not be read -
  * damaged there, or not there (docs/FILE-IO.md, *The workspace file*): kept
@@ -3368,9 +3368,12 @@ export type EditorState = {
    * takes a run of changes to one setting - a slider dragged - as one step.
    */
   setArrowLook: (id: number, look: ArrowLook, coalesceKey?: string) => void;
+  /** All on the page fitted in the view, in its middle. */
   requestFit: () => void;
-  /** The fit asked for last is kept whole, its middle too, where it is the canvas's first: for a drawing's file, whose words may reach far to one side (components/FitToContent2D). */
+  /** The fit asked for last by something put on the page is one asked for by `requestFit`: for a drawing's file a canvas starts with, whose words may reach far to one side. (Another, the canvas's first, keeps the view's middle where all is seen there: components/FitToContent2D.) */
   keepFit: () => void;
+  /** The show or the fit asked for last is of what the step on top put on the page: that undone, the view goes back with it (components/viewBack). */
+  viewWithStep: () => void;
   beginAutoFitSuspend: () => void;
   endAutoFitSuspend: () => void;
   findAtomNear: (
