@@ -9,6 +9,7 @@ import { laidOut } from "./cleanUp";
 import { smilesDrawing } from "./fromSmiles";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { liesOnItself } from "./namedWhereCrossed";
+import { measured } from "../../../../testing/timeouts";
 
 // The chelates of a metal on three lines, given their room (./chelatesRoom): the rings regular, no ligand on the next, with a hand and without.
 
@@ -54,7 +55,7 @@ describe("a chelate at a metal drawn as three lines", () => {
       expect(nearest).toBeGreaterThan(0.95);
       expect(Math.max(...corners.map((t) => Math.abs(t - 120)))).toBeLessThan(bent);
     }
-  });
+  }, measured(1_950));
 
   // (R at 5 and 5' of a bipyridine, or at 5 alone, points at the next ligand)
   const at5 = (R: string, other = R) => (n: number, m: number) => `[n]${n}7cc(${R})ccc7c7ccc(${other})c[n]7${m}`;
@@ -107,7 +108,7 @@ describe("a chelate at a metal drawn as three lines", () => {
     const chiral = (n: number, m: number) => `[n]${n}7ccc([C@H](F)Cl)cc7c7cccc[n]7${m}`;
     for (const s of [three("@OH1", "Co", "+3", pn), three("@OH2", "Co", "+3", pn), three("@OH1", "Ru", "+2", chiral)])
       expect(identityOfDrawn(await smilesDrawing(s, MENO)).text, s).toBe(identityText(smilesUnplaced(s).input));
-  });
+  }, measured(1_350));
 });
 
 describe("an octahedron's hand the drawing does not show", () => {

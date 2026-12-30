@@ -21,6 +21,7 @@ import written from "./testdata/mapsPastedPages.v0.1.37.json";
 import stated from "./testdata/mapsPastedStated.v0.1.37.json";
 import { copied, editing, mapsAfresh, mapsShown, mappedPage, numbersOn, put, select } from "./testdata/mappedPage";
 import { schemeOf } from "./testdata/reactionStep";
+import { measured } from "../../../../testing/timeouts";
 
 type Saved = { atoms: { id: number; el: string; x: number; y: number; map?: number }[]; arrows: (Arrow & { atomMap?: { shown: boolean } })[] } & Record<string, unknown>;
 
@@ -587,7 +588,7 @@ describe("a page and a copy saved in this form, each arrow's map its own", () =>
           const page = opened(file);
           expect([page.maps, page.left, mapsOf(page.d)], `the first's: ${version}, ${steps}, ${by}`).toEqual([Array(2 * steps).fill("ready"), 0, mapsOf(e.now())]);
         }
-  });
+  }, measured(1_400));
 
   it("a copy's record the same: as it is in this form, gone through in one before", () => {
     for (const by of BY) {

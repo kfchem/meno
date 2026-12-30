@@ -16,6 +16,7 @@ import { partFormula } from "./formulasWritten";
 import { structureFromSmiles } from "./fromSmiles";
 import { withoutStereoOpen } from "./openSaid";
 import { labelsDrawnOut } from "./identityOf";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -112,7 +113,7 @@ describe("two metals held by two carboxylates", () => {
       for (const a of metals) expect(near(m, a.id).filter((x) => !inside.has(x)).map((x) => atom.get(x)!.el).sort().join(" ")).toBe(c.own);
       expect(m.atoms.filter((a) => METALS.has(a.el) || inside.has(a.id)).every((a) => !a.charge)).toBe(true);
     }
-  });
+  }, measured(1_550));
 
   it.each(compounds)("$of: the metals left and right, a carboxylate above and one below, nothing on anything else", async (c) => {
     const m = await drawn(c);

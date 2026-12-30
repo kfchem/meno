@@ -12,6 +12,7 @@ import { drawnFlatOn } from "../projections/flatBeside";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { ringsOf } from "../utils/rings";
 import { cleanUp, CleanUpStopped, CleanUpSuperseded } from "./cleanUp";
+import { measured } from "../../../../testing/timeouts";
 
 // A Clean-up goes on beside what the chemist does meanwhile (docs/EDITOR-2D.md): each structure as it was asked of is laid out and put on
 // the page as it is by then, one edited stays as the chemist made it, and each is a step of its own.
@@ -128,7 +129,7 @@ describe("a Clean-up with something else edited meanwhile", () => {
     p.store.setState({ moveDrag: { ...p.st().moveDrag, active: false } });
     await asked;
     expect(atomsOf(p.st().model, 2)).toEqual(atomsOf(await alone(), 2));
-  });
+  }, measured(1_550));
 
   it("ends quietly where every structure it was asked of was edited; and stopped, moves nothing, whatever was edited", async () => {
     const p = page();
@@ -169,7 +170,7 @@ describe("a Clean-up with something else edited meanwhile", () => {
       const moves = ids[1].slice(0, 11).map((id, j) => ({ x: now.get(id)!.x - now.get(ids[0][j])!.x, y: now.get(id)!.y - now.get(ids[0][j])!.y }));
       for (const d of moves) expect(Math.hypot(d.x - moves[0].x, d.y - moves[0].y) / k, String(late)).toBeLessThan(0.05);
     }
-  });
+  }, measured(1_600));
 
   it("so *Draw flat* on several chairs: one edited meanwhile stays as it is made, the others are laid flat", async () => {
     const doc = createWorkspaceDocument();
@@ -195,7 +196,7 @@ describe("a Clean-up with something else edited meanwhile", () => {
     const on = (m: Model, ids: readonly number[]) => ids.map((id) => m.atoms.find((a) => a.id === id));
     expect(on(now, [...rings[1], end])).toEqual(on(made, [...rings[1], end]));
     expect(on(now, rings[0])).not.toEqual(on(made, rings[0]));
-  });
+  }, measured(1_100));
 });
 
 describe("what a Clean-up of many structures puts on the page", () => {

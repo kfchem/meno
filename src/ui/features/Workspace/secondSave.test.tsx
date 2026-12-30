@@ -661,7 +661,7 @@ describe("a workspace saved again and again in one session", () => {
       ROLE = "read";
       useAppSettings.setState({ calculations: was });
     }
-  });
+  }, measured(2_050));
 
   it("sends nothing and leaves nothing set down where the page's own packing fails", async () => {
     const { files } = await savedThen(() => null);

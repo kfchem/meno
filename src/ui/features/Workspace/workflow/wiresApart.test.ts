@@ -9,6 +9,7 @@ import { addStep } from "./model";
 import { cardFrameOf, exitLane, exitStart, frameAt, wiresPass, withinRepeat } from "./place";
 import { goneRound, roundedWay, wireLanes } from "./wireLanes";
 import { behindNames } from "./wireRibbon";
+import { measured } from "../../../../testing/timeouts";
 
 type Pt = { x: number; y: number };
 /** How far apart two lines are at the nearest, in page px. */
@@ -86,7 +87,7 @@ describe("the lines from a step's exits to the sets it gives beside it (docs/WOR
           for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) if (pts[b] && (crossings(pts[a], pts[b]) || apart(pts[a], pts[b]) < 5.9)) wrong.push(`${highs} aside ${aside}: ${a} and ${b}`);
         }
     expect(wrong).toEqual([]);
-  });
+  }, measured(6_250));
 
   it("stay where they are while another set is dragged past the level of its exit, or move once to another lane and stay there", () => {
     for (const held of [0, 1])
@@ -101,7 +102,7 @@ describe("the lines from a step's exits to the sets it gives beside it (docs/WOR
         }
         expect(turns.length, `${held} held, ${down}: ${turns}`).toBeLessThanOrEqual(2);
       }
-  });
+  }, measured(1_250));
 
   it("one alone turns midway, as it did", () => {
     const s = { id: 1, kind: "check-structures" as const, x: 0, y: 0 };

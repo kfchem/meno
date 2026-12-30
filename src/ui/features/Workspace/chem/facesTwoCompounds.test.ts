@@ -23,6 +23,7 @@ import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
 import { CASES, hands, inEachRing, josiphos, mirrored, pair, turned } from "./testdata/planarChiral";
 import "../../../../testing/runsThere";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -86,7 +87,7 @@ describe("the two hands of a ring on a metal are two compounds", () => {
       // (Josiphos and the amine mirrored on the page: the centre's wedge turned over with it, and so the whole)
       expect([name, textOf(mirrored(m)) === own]).toEqual([name, meso]);
     }
-  });
+  }, measured(4_100));
 
   it("Remove duplicates: a racemic pair 2 of 2, one drawn twice 1 of 2, a meso form and its mirror image 1 of 2, Josiphos's four 4 of 4", async () => {
     const one = await placed(pair("Fe", "@", "@@"));
@@ -97,7 +98,7 @@ describe("the two hands of a ring on a metal are two compounds", () => {
     const both = await placed(inEachRing("@", "@"));
     expect(kept([both, mirrored(both), meso, mirrored(meso)])).toMatch(/^3 of 4 /);
     expect(kept(await Promise.all([["@", "@"], ["@", "@@"], ["@@", "@"], ["@@", "@@"]].map(([c, p]) => placed(josiphos(c, p)))))).toMatch(/^4 of 4 /);
-  });
+  }, measured(3_150));
 
   it("a hand not given is another than a given one, as an open centre is", async () => {
     const one = await placed(pair("Fe", "@", "@@"));

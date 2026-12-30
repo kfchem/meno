@@ -9,6 +9,7 @@ import type { Drawn } from "../store/types";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import Labels2D from "./Labels2D";
+import { measured } from "../../../../testing/timeouts";
 
 // The letters of a structure, those at its brackets among them, as strong in every frame drawn as the structure is (utils/appear
 // `strengthOf`): put down, deleted, undone, done again, and two deleted one soon after the other. Through the real provider and the real
@@ -230,7 +231,7 @@ describe("the letters of a structure, those at its brackets with them", () => {
         for (const { ids, text } of [a, b]) off.push(...offFrom(frames, ids[0], [text], whole).map((w) => `${between} between, ${w}`));
       }
     expect(off).toEqual([]);
-  });
+  }, measured(3_950));
 
   it("are as strong as it in every frame of a delete undone and done again before each is over", async () => {
     const { doc, st, put, after, atomsOf } = await page();
@@ -249,7 +250,7 @@ describe("the letters of a structure, those at its brackets with them", () => {
         await after(() => void doc.undo(), 40);
       }
     expect(off).toEqual([]);
-  });
+  }, measured(5_050));
 
   it("are all that is set as one of forty structures goes and comes back: none of the others' letters", async () => {
     const { doc, st, put, after, atomsOf } = await page();

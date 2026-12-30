@@ -12,6 +12,7 @@ import { drawnSmiles } from "./drawnSmiles";
 import { structureFromSmiles } from "./fromSmiles";
 import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({ chemAtHand: async () => false, chemWorker: async () => { throw new Error("no worker"); } }));
 
@@ -50,7 +51,7 @@ describe("two square metals with two bridges", () => {
       expect(text.match(/@SP/g)).toHaveLength(2);
       expect(identity(await drawn(text))).toBe(identity(m));
     }
-  });
+  }, measured(1_400));
 
   it("with no mark in the text says that the arrangement is not given", async () => {
     const m = await drawn("Cl[Pt]1(P(C)(C)C)Cl[Pt](Cl)(P(C)(C)C)Cl1");

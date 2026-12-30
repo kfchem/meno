@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { plainOnly } from "../../test/plainOnly";
 import { standInShell, takenAway } from "../../test/shellTrace/shell";
 import type { Files, Platform } from "./types";
+import { measured } from "../../testing/timeouts";
 
 beforeEach(() => vi.resetModules());
 afterEach(takenAway);
@@ -29,7 +30,7 @@ describe("files, the platform held to plain data,", () => {
     const plain = await asked(plainOnly);
     expect(plain.length).toBeGreaterThan(0);
     expect(plain).toEqual(await asked((p) => p));
-  });
+  }, measured(3_150));
 
   it("have the app told of them, and what it says of a page that stopped heard, as it is", async () => {
     const later = [{ words: "Saved.", files: [], opened: null }];

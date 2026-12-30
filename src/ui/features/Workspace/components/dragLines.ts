@@ -17,7 +17,7 @@ export type DragPen = { width: number; ink: number };
  * drawn out of - and a small dot at each of their ends. The one look of all
  * of them, whatever is moved or drawn out (an atom or a bond moved,
  * MovePreview2D; a bond drawn out, ExtendPreview2D; one a click would draw,
- * ClickBondPreview2D; a chain's trail, ChainGuide2D): one blue
+ * ClickBondPreview2D): one blue
  * (components/blueMark), as strong with one line as with six, the lines as
  * wide as the drawing's own from the first frame to the last. Lines and dots
  * are of one material, so none is ever another shade than the rest; they
@@ -42,14 +42,13 @@ export class DragLines {
 
   /**
    * A frame `dt` seconds on: the lines the drag has now, none (null) once it
-   * is over - or has none to show. `dotted`: the points that have a dot, where
-   * they are not every line's ends. Whether another frame is wanted for it:
+   * is over - or has none to show. Whether another frame is wanted for it:
    * they are on their way in or out.
    */
-  frame(now: readonly DragLine[] | null, pen: DragPen, dt: number, dotted?: readonly DotPoint[]): boolean {
+  frame(now: readonly DragLine[] | null, pen: DragPen, dt: number): boolean {
     const inward = !!now?.length;
     if (inward) {
-      this.last = { lines: now, ends: dragDotPoints(dotted ?? now.flat()) };
+      this.last = { lines: now, ends: dragDotPoints(now.flat()) };
       this.pen = pen;
     }
     if (!inward && this.u === 0) return false;

@@ -11,6 +11,7 @@ import { givenByMiddles } from "./faceOnDrawn";
 import { structureFromSmiles } from "./fromSmiles";
 import { withoutStereoOpen } from "./openSaid";
 import { identityOfStructure, structureInputOf } from "./identityOf";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -72,7 +73,7 @@ describe("a complex kept, copied as SMILES", () => {
     const back = await putDown(smiles);
     expect(is(back)).toBe(is(m));
     expect(nearest(back)).toBeGreaterThan(0.3);
-  });
+  }, measured(1_300));
 
   it("the hand of a biaryl's axis has no mark in SMILES: (R)- and (S)-Krische's catalyst have one text, and each says that its bond is left out", async () => {
     const [r, s] = [await keptOf("(R)-Krische's catalyst"), await keptOf("(S)-Krische's catalyst")];

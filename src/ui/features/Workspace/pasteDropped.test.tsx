@@ -416,7 +416,7 @@ describe("a paste still being laid out", () => {
     await act(async () => void (await letLayouts(), await r.end));
     expect(shown()).toEqual([]);
     expect(atoms()).toBe(6);
-  });
+  }, measured(1_600));
 
   // (toluene, benzene and anisole are first read as a SMILES, which they are not, and then by their names: laid out once, one line)
   it.each([["toluene", 7], ["benzene", 6], ["anisole", 8]])("a name whose letters could be a SMILES's, %s: said once, and no longer once it stands, or is stopped", async (name, count) => {
@@ -437,7 +437,7 @@ describe("a paste still being laid out", () => {
     await q.end;
     expect(shown()).toEqual([]);
     expect(doc.getState()).toBe(was);
-  });
+  }, measured(1_300));
 
   it("is put down between two of the chemist's steps: held while a bond is drawn, and while words are typed", async () => {
     const page = await mounted();

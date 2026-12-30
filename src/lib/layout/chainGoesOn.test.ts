@@ -180,7 +180,7 @@ describe("a long chain goes on in its zigzag through a carbon with two ends on i
       const d = drawn(smiles);
       expect(Math.min(d.angle(ends[0], at, ends[1]), 90), smiles).toBeCloseTo(90, 1);
     }
-  });
+  }, measured(1_350));
   readsBackAsGiven("tertiary alcohols on a chain", [{ name: "9-methyloctadecan-9-ol", smiles: "CCCCCCCCC[C@](C)(O)CCCCCCCC" }, { name: "cicutoxin", smiles: "CCC[C@@H](O)/C=C/C=C/C=C/C#CC#CCCCO" }], 700);
 });
 

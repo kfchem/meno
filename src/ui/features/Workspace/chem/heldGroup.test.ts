@@ -30,6 +30,7 @@ import { drawnSmiles } from "./drawnSmiles";
 import { heldSaying, heldSaysOther } from "./heldGroup";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { bondedByNumbers, blockOf, numbersOf, saidByNumbers, type FileGroup } from "./testdata/contractedBlock";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -752,7 +753,7 @@ describe("a group bonded out by several of its atoms", () => {
     await cleanUp(p.store, undefined, { ...CLEAN_UP_DEFAULTS, labels: "kept" });
     await seen(p.model(), "cleaned up");
     expect(saidOf(p.model())).toEqual(asKnown(known, drawn));
-  });
+  }, measured(2_400));
 
   it("an atom is not put where the group would say what it said in no way it is tried: nothing moves", async () => {
     // (the methyl of CH3-CH=N-O onto the label that holds N=O's two atoms and stands at the O: no line from the carbon goes between the two)
@@ -817,7 +818,7 @@ describe("a group bonded out by several of its atoms", () => {
       expect(saidByNumbers(writeMolfile(p.model()))).toBe("E");
     }
     expect(stayed).toBe(24);
-  });
+  }, measured(1_450));
 
   it.each([
     { what: "beside the double bond", smiles: "CCOC(=O)/C=C/c1ccccc1", known: "E", inside: [2, 3, 4], points: [2, 3], about: 5, line: 6 },
@@ -1254,7 +1255,7 @@ describe("labels bonded to each other, as a file has them contracted", () => {
         }
       }
     }
-  });
+  }, measured(1_450));
 
   // (the second label stands where its group is bonded to the atom beyond: the first one's bond goes on to an atom that lies elsewhere)
   it.each([
@@ -1523,7 +1524,7 @@ describe("a part of a structure not turned over for a group under a label", () =
       }
     }
     expect(not).toBeLessThanOrEqual(most);
-  });
+  }, measured(1_550));
 
   it("names the labels, and a conversation's turn says nothing on the page", async () => {
     const { model: held } = leftInLineOf(await opens("CC/C(C)=C(/C)CC", [[2, 3], [4, 5]]), 4);

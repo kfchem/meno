@@ -17,6 +17,7 @@ import { identityOfStructure } from "./identityOf";
 import { labelsReadOtherwise } from "./labelsSince";
 import { CP, FaceOnHand as Hand, metallocene, typed } from "./testdata/faceOnHand";
 import { docOf, filesOf } from "./testdata/labelPlaces";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -82,7 +83,7 @@ describe("a ligand named on a transition metal", () => {
         expect([same(out), onMetal(out, metal), out.atoms.some((a) => a.radical)], `${labels} on ${metal}, expanded`).toEqual([was, atoms * labels.length, false]);
         expect(inSmiles(out, metal)).toBe(inSmiles(m, metal));
       }
-  });
+  }, measured(1_200));
 
   it.each(ASKED)("asked %j: the compound it was", async (options) => {
     for (const [metal, labels] of [["Fe", ["Cp", "Cp"]], ["Zr", ["Cp", "Cp", "Cl", "Cl"]], ["Pd", ["allyl", "Cl"]], ["Rh", ["cod", "Cp"]], ["Fe", ["Cp*", "CO", "CO", "I"]], ["Ti", ["Cp", "Cl", "Cl", "Cl"]], ["Mg", ["Cp", "Cp"]]] as [string, string[]][]) {

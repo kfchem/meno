@@ -6,6 +6,7 @@ import type { DrawnRecord, Model } from "../store/types";
 import type { DrawnEntry } from "./entries";
 import { kindInfo, optionsTaking } from "./kinds";
 import { runDuplicatesDrawnInTurns, runMenoDrawn } from "./meno";
+import { measured } from "../../../../testing/timeouts";
 
 // Every answer here is stated by hand from the chemistry, never read back from Meno.
 
@@ -192,7 +193,7 @@ describe("Duplicates on structures drawn", () => {
     const out = run(came([{ drawn: cage }, { drawn: cage }]));
     expect(out.aside).toEqual([]);
     expect(out.said).toBe("2 of 2 entries kept · 2 not compared (2: its identity not worked out in full)");
-  });
+  }, measured(4_950));
 
   it("sets aside one of arms alike within arms alike, in however many drawings", () => {
     const out = run(came([LIKE_ARMS, LIKE_ARMS]));

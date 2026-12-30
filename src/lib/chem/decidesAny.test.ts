@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { smilesInput } from "../layout/smilesInput";
 import type { IdentityInput } from "./identity";
+import { measured } from "../../testing/timeouts";
 
 let written = 0;
 vi.mock("./identity", async (original) => {
@@ -59,7 +60,7 @@ describe("whether any open place decides the compound", () => {
     written = 0;
     isomersOf(input(chain));
     expect(written).toBe(1024);
-  });
+  }, measured(1_050));
 
   // (every drawing above, and the ten centres: the places found by witnesses are those the whole count finds, always)
   it.each(["CC1CCCCC1", "CC1CCCCCCCCCCC1", "CC1(C)CCCCC1", "CCC(C)(O)CC", "C[C@H](O)CC", ...asking, "CC(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C(O)C"])(

@@ -19,6 +19,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { pageAsLaid } from "../utils/arrowWords";
 import type { Arrow, EditorState } from "./types";
+import { measured } from "../../../../testing/timeouts";
 
 /** A step put in at every arrow of whole schemes (utils/stepPutIn; docs/EDITOR-2D.md, *A step put in*): each arrow has on its sides after it what it had before. */
 
@@ -169,7 +170,7 @@ describe("a step put in at every arrow of a scheme", () => {
       expect(ran).toEqual(NUMBERS[name]);
       // (only at the arrows of a way round - at a head whose line turns, none is put in: whichever of them the step is put in at, the way along the others is as long as it was)
       expect(said).toEqual(name.startsWith("two arrows that part") ? ["1", "2", "3", "4"] : name.endsWith("whose compounds meet again") ? ["0", "1", "2"] : []);
-    });
+    }, measured(2_300));
 });
 
 describe("a structure let go over an arrow of a scheme", () => {

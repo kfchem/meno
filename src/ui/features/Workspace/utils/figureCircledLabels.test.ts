@@ -94,7 +94,7 @@ describe("what a small ring in a picture holds", () => {
       }
     // (a plus whose one bar touches: never a minus)
     for (const up of [0.4, 0.5, 0.6]) for (const by of PLACES) for (const m of marksOf([[-0.95, 0, 0.95, 0], [0, -up, 0, up]], by)) expect(m, `${up} ${by}`).toBe(1);
-  });
+  }, measured(1_650));
 
   it("is no sign where it is a letter, a bar upright, or nothing", () => {
     const LETTERS: Record<string, [number, number, number, number][]> = {
@@ -106,5 +106,5 @@ describe("what a small ring in a picture holds", () => {
       L: [[-0.4, -0.7, -0.4, 0.6], [-0.4, 0.6, 0.5, 0.6]],
     };
     for (const [name, lines] of Object.entries(LETTERS)) for (const by of PLACES) expect(marksOf(lines, by), `${name} ${by}`).toEqual([]);
-  });
+  }, measured(1_050));
 });
