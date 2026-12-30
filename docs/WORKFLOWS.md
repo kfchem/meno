@@ -103,7 +103,7 @@ each is merged, this file describes what is built.
     as large as what is drawn in it - labels and molecules as they reach;
     no list of entries in a set - a molecule's frames chip says each
     conformer's energy and population; chips on the page grow and shrink
-    with it, as cards and sets do, their words fading out below 75 %
+    with it, as cards and sets do, their words too, at every zoom
     (*How it looks*). The ports stay where they were: a step's level with
     its first lines, a set's half-way down its edge.
 
@@ -228,9 +228,8 @@ As Meno's own things look (decided: 15), not as the figures here do:
   value - grow and shrink with the
   page, as its cards and sets do (decided: 19), from where they hang, so
   that a chip under a molecule in a set stays within the room the set
-  keeps for it. Below 75 %, where their smallest words would be under
-  about 8 px, they fade out, as a set's name and count do and a card's
-  words; what opens for a moment - a card on pointing, a menu, Quick Add -
+  keeps for it. Their words, a set's name and count and a card's words are
+  scaled with them and never fade out by the zoom; what opens for a moment - a card on pointing, a menu, Quick Add -
   stays the screen's size. The R and S beside atoms are the drawing's, not
   chips. A frames chip opened by a click (2026-10-24) goes down, eased,
   to half a bond below the foot of the set its molecule is in - over none
@@ -332,8 +331,8 @@ pointer does; put back by an undo, they glide back.
   dragged larger is kept** (the maintainer, 2026-11-27; until then, from
   2026-11-11, the frame was its members' room and never sized by hand).
   The room is each member's box as it is drawn - a structure's labels,
-  its record's number below it (Enumerate's #n) and a molecule's frames
-  chip below it included, a molecule in 3D of a step's result set turned
+  its record's number below it (Enumerate's #n), a molecule's frames chip
+  below it and a stack's included, a molecule in 3D of a step's result set turned
   as the set was laid out for it (*Results*) - and half a bond about
   them, with room for the name above and never narrower than a name needs
   (`workflow/fitFrames`). A frame's sides and corners are dragged to size
@@ -1137,7 +1136,9 @@ again, or by Enter - as a molecule's frames chip opens to its slider
 The charge and the unpaired electrons are not on the card: each entry's
 are read as Export reads them (`pluginEntry`), and given with it. *Show
 log* and *Show files* are on the step's menu (right-click), once it has
-run.
+run as jobs. A step worked out without one - by Meno, or in a plugin's
+worker, as a conformer search from a drawing is - has no log and no
+folder, and its menu has neither.
 
 A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, as does a click that selects it, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open, the caret in the field it asks with (workflow/cardOpen). *Close* closes it at one press whatever is typed in it, and that is kept: the field has the keys until the card goes, and gives them up then. Zoomed out, its options stay open and keep their words, scaled with the page. The
 step's options are its own: it starts with the defaults Settings,
@@ -2003,7 +2004,8 @@ beside its edge - being drawn over all of it.
   again, "none" is still none. (Until 2026-10-24 a conformer set dropped
   them: a Frequencies step on one gave nothing downstream.) The modes'
   displacements stay with a molecule of one geometry's calculation, not
-  each frame's;
+  each frame's: a set of one conformer keeps its calculation whole, so
+  that its menu lists its vibrations as an output's opened does;
 - **As conformers**: the same entries, as a conformer set, all of a
   compound's in one atom order.
 
@@ -3747,8 +3749,8 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
   options its own way (*Choose one*: *Lowest in energy*, *Number 3*).
 - **Chips on the page** (*How it looks*): drawn at the page's scale -
   `--page`, set on the layer the page's HTML is drawn in as the zoom
-  changes - from where each hangs, and faded out below 75 %, with
-  the sets' names and the cards' words (`utils/pageScale`). Each is laid
+  changes - from where each hangs, seen at every zoom, as the sets'
+  names and the cards' words are (`utils/pageScale`). Each is laid
   out at that scale (CSS `zoom`, `pageSized`), its words set at the size
   they are seen at - not drawn at one size and scaled by a transform
   (2026-10-25; so the

@@ -155,10 +155,11 @@ export function watchUnwritten(tell: () => void): { now: () => Unwritten[]; stop
   return { now: () => [...found().values()], stop: () => void (seen.delete(lost), told.delete(look)) };
 }
 
-const watch = (tell: () => void) => {
+/** `tell` called as a file begins or ends being written, or comes to ask something, till what it gives is called. */
+export const watchWriting = (tell: () => void): (() => void) => {
   told.add(tell);
   return () => void told.delete(tell);
 };
 
 /** `namesBeingWritten`, as it changes. */
-export const useNamesBeingWritten = (): readonly string[] => useSyncExternalStore(watch, namesBeingWritten, namesBeingWritten);
+export const useNamesBeingWritten = (): readonly string[] => useSyncExternalStore(watchWriting, namesBeingWritten, namesBeingWritten);

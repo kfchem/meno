@@ -1,7 +1,8 @@
 import type { TabId, TabInstance } from "../../lib/core";
 import type { DocumentStore } from "../../lib/doc";
 import type { ViewEntry } from "../views/registry";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { giveUpKeys } from "../theme/leaving";
 import { DURATION } from "../theme/motion";
 import { ErrorBoundary, StoppedCard } from "../layouts/ErrorBoundary";
 import { InFront } from "../layouts/inFront";
@@ -33,16 +34,33 @@ export default function Deck({
   // hidden for the frame between, the page blank under the tab coming in
   const [shown, setShown] = useState<Shown>({ active: activeId, beneath: null });
   const now = chosen(shown, activeId);
-  if (now !== shown) setShown(now);
+  // (closed, the tab left is no more among the tabs: Settings, whose view has no document, is kept beneath all the same till the one coming
+  // in is there - gone at once, the page was blank under it. A view of a document goes with its document)
+  const [was, setWas] = useState(tabs);
+  const [gone, setGone] = useState<TabInstance | null>(null);
+  if (now !== shown) {
+    setShown(now);
+    const left = now.beneath != null && !tabs[now.beneath] ? was[now.beneath] : undefined;
+    setGone(left && !(resolveView(left.content.kind) as ViewEntry | undefined)?.createDocument ? left : null);
+  }
+  if (was !== tabs) setWas(tabs);
+  const going = gone && gone.meta.id === now.beneath && !tabs[gone.meta.id] ? gone : null;
+  // (the keys not kept by a field in it)
+  useLayoutEffect(() => {
+    if (going) giveUpKeys(document);
+  }, [going]);
   useEffect(() => {
     if (now.beneath == null) return;
-    const t = window.setTimeout(() => setShown((s) => ({ ...s, beneath: null })), DURATION.quick * 1000 + 40);
+    const t = window.setTimeout(() => {
+      setShown((s) => ({ ...s, beneath: null }));
+      setGone(null);
+    }, DURATION.quick * 1000 + 40);
     return () => window.clearTimeout(t);
   }, [now.active, now.beneath]);
   return (
     <div className="flex-1 w-full h-full relative">
-      {order.map((id) => {
-        const t = tabs[id];
+      {(going ? [...order, going.meta.id] : order).map((id) => {
+        const t = tabs[id] ?? going!;
         const active = activeId === id;
         const layer = layerOf(id, now);
         const entry = resolveView(t.content.kind) as ViewEntry;
@@ -52,6 +70,7 @@ export default function Deck({
           // structure among the settings, and that tab then went at once)
           <div
             key={id}
+            data-leaving={t === going || undefined}
             className={
               layer === "active"
                 ? "absolute inset-0 flex z-10 bg-white meno-fade-in"
