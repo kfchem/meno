@@ -27,7 +27,7 @@ import { setWithin, stepWithin } from "../conversation/scope";
 import { ASKED_GAP } from "../workflow/askedCard";
 import StepCard, { Port, type PortLook } from "../workflow/StepCard";
 import { runRows } from "../workflow/runRows";
-import { clickedOpen, type CardClick } from "../workflow/cardOpen";
+import { clickedOpen, opensStill, type CardClick } from "../workflow/cardOpen";
 import { flowAlone, selectedAlone, type FlowPart } from "../workflow/clickAgain";
 import { positionMarks } from "../workflow/substituents";
 import { saltsSaid } from "../workflow/saltsSaid";
@@ -1408,6 +1408,7 @@ export default function Workflow2D() {
             onShowRun={(index) => store.getState().showRun(s.id, index)}
             onKeepRun={(index, keep) => store.getState().keepRunOf(s.id, index, keep)}
             onCardDown={(e) => dragStep(e, s)}
+            keepsKeys={() => opensStill(s.id, clicked.current, performance.now())}
             onContextMenu={menuOf("step", s.id)}
             onHover={(on) => (on ? hover({ hoveredStep: s.id }) : unhover("hoveredStep", s.id))}
           />
