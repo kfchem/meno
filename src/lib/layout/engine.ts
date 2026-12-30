@@ -77,6 +77,7 @@ import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./stero
 import { skeletonsIn, skeletonsLaid } from "./skeletonFrame";
 import { lactonesCounterclockwise, lactonesIn, lactonesLaid, lactonesLow, type LaidLactone } from "./lactoneFrame";
 import { crowdingProlines } from "./prolineRoom";
+import { endsAside } from "./endsAside";
 import { ringsClearOfChain } from "./ringsClearOfChain";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
@@ -611,8 +612,8 @@ function axesOnSingle(input: LayoutInput, laid: Layout2D): Layout2D {
 /**
  * `placed`, a whole drawing as it finally stands - `layout2D`'s, or that one folded (foldToward.ts) - with each label on an upright bond
  * read the way it runs into less, and then each label a bond still runs through read the way it runs through fewer; and last a C(=O)NH2
- * or a C(=O)OH that still touches something with its two ends exchanged, and a chain's bare end that stops at a label turned aside, where
- * that clears it.
+ * or a C(=O)OH that still touches something with its two ends exchanged, a chain's bare end that stops at a label turned aside, and an OH
+ * or a methyl turned a little off the label or the bond it still meets (./endsAside), where that clears it.
  */
 export function withLabelsRead(input: LayoutInput, placed: Layout2D): Layout2D {
   const mol = perceive(input);
@@ -620,7 +621,16 @@ export function withLabelsRead(input: LayoutInput, placed: Layout2D): Layout2D {
     const reads = readingsOf(input, mol, at);
     return readClear(input, mol, reads ? { ...at, reads } : at);
   };
-  return endsTurned(input, mol, endsExchanged(input, mol, placed, read));
+  const laid = endsTurned(input, mol, endsExchanged(input, mol, placed, read));
+  const faults = (at: Layout2D) => {
+    const m = measureDrawing(input, mol, at);
+    return [misreadCentres(input, at).length, m.overlaps, m.crossings, m.wrongDoubles, m.clashes, m.crowdedLabels];
+  };
+  const noWorse = (at: Layout2D, than: Layout2D) => {
+    const was = faults(than);
+    return faults(at).every((f, i) => f <= was[i] + 1e-9);
+  };
+  return endsAside(input, laid, (at, by) => labelsNear(input, mol, at, by * LABEL_CLEARANCE, at.reads), noWorse);
 }
 
 /** Whether a bridged ring system may be drawn ring by ring in its forms (cageForms): off while a molecule is laid out again without. */

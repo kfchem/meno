@@ -15,7 +15,7 @@ import type { PageTipAt } from "./PagePlaced";
 import type { Shape } from "./shapes";
 import { baselineIn, fitted, textWidth, wrapText, type PageText } from "./texts";
 import { pagePx } from "./units";
-import { countsOnly, LEFT_WITH } from "../../../../lib/whyCounted";
+import { countsOnly, LEFT_WITH, reasonCut } from "../../../../lib/whyCounted";
 
 /** Its lengths, in page px, as its HTML has them: its width and least height; its room inside (px-3 pt-2 pb-2.5), its icon column and the gap after it; its lines; the bar; the big icons, shut small. */
 export const CARD = {
@@ -103,13 +103,15 @@ export function clamped(text: string, sizePx: number, maxPx: number, most: numbe
 export const STATE_LINES = 2;
 
 /**
- * A step's state on its card: the whole line where two lines hold it; else the same line with its whys in parentheses left out, its
- * counts only (lib/whyCounted `countsOnly`), on as many lines as it needs, `most` at most - so that a count, or a molecule named, is
- * read on the card. Its tip says it whole.
+ * A step's state on its card: the whole line where two lines hold it; else, where all that failed failed for one reason, that reason
+ * cut with an ellipsis to what two lines hold (lib/whyCounted `reasonCut`); else the same line with its whys in parentheses left out,
+ * its counts only (`countsOnly`), on as many lines as it needs, `most` at most - so that a count, or a molecule named, is read on the
+ * card. Its tip says it whole.
  */
 export function stateLines(text: string, maxPx: number, most: number = STATE_LINES): string[] {
-  const whole = partLines(text, 11, maxPx);
-  return clamped(whole.length <= STATE_LINES ? text : countsOnly(text), 11, maxPx, most, partLines);
+  const fits = (said: string) => partLines(said, 11, maxPx).length <= STATE_LINES;
+  const cut = reasonCut(text, fits);
+  return clamped(fits(cut) ? cut : countsOnly(cut), 11, maxPx, most, partLines);
 }
 
 /** Words in lines no wider than `maxPx`, broken after any space (texts `wrapText`). */

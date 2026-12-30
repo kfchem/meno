@@ -105,9 +105,9 @@ describe("a head taken away", () => {
 describe("an arrow with several heads drawn out for its words", () => {
   const words = (y: number) => [{ x: -4, y, halfW: 3, halfH: 0.5 }];
   it("has its branch leave past words by the shaft on the branch's side, and is no longer past words on its other side than they need", () => {
-    linesAre(drawnOutFor(FORKED, words(-1), 0.5, () => true), [[-7.5, 0], [7.5, 0]], [[-0.5, 0], [-0.5, -7.2], [7.5, -7.2]]);
-    linesAre(drawnOutFor(FORKED, words(1), 0.5, () => true), [[-7.5, 0], [6, 0]], [[-2, 0], [-2, -7.2], [6, -7.2]]);
-    expect(drawnOutFor(FORKED, [], 0.5, () => true)).toBe(FORKED);
+    linesAre(drawnOutFor(FORKED, words(-1), () => 0.5, () => true), [[-7.5, 0], [7.5, 0]], [[-0.5, 0], [-0.5, -7.2], [7.5, -7.2]]);
+    linesAre(drawnOutFor(FORKED, words(1), () => 0.5, () => true), [[-7.5, 0], [6, 0]], [[-2, 0], [-2, -7.2], [6, -7.2]]);
+    expect(drawnOutFor(FORKED, [], () => 0.5, () => true)).toBe(FORKED);
   });
 });
 

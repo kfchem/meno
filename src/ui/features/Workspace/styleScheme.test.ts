@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../lib/chem/acs";
 import { labelSetOf } from "../../../lib/chem/layout2d";
-import { wordsSet } from "../../../lib/chem/captions";
+import { captionPlace, wordsSet } from "../../../lib/chem/captions";
 import { STYLE_PRESETS, styleOf, type StyleChoice } from "../../../lib/chem/style";
 import { inkBox } from "./conversation/change";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "./document";
 import { bondPtOf, labelPtOf, pointOfStyle, restyledDocument } from "./restyle";
 import { frameOfPaper } from "./presenting/printFrames";
 import type { Atom, Bond, Caption } from "./store/types";
-import { wordsAsLaid } from "./utils/arrowWords";
+import { arrowsAsLaid, wordsAsLaid } from "./utils/arrowWords";
 import { captionBox } from "./utils/extent";
 import { editorLayoutOptions } from "./layoutOptions";
 
@@ -152,4 +152,65 @@ describe("a scheme of four rows, its page's style changed", () => {
     expect(b.x).toBe(a.x);
     expect(b.y + b.h / 2).toBeCloseTo(a.y + a.h / 2, 9);
   });
+});
+
+/** Conditions of three steps: one longer than an arrow is drawn out for, on two lines, and two it is drawn out to. */
+const STEPS = ["4-MeOC6H4CHO, KOH, EtOH, rt, 12 h", "H2O2, NaOH, 3 h", "Pd(OAc)2, PPh3, K2CO3, toluene, 110 °C"];
+/** The gap on either side of each arrow, in bonds. */
+const EVEN = 1.5;
+
+/** A row of four rings in `style`, an arrow of three bonds between each two, drawn out for the conditions over it, and the same gap on either side of each as it is drawn. */
+function row(style: StyleChoice): WorkspaceDocument {
+  const drawing = styleOf(style);
+  const opts = editorLayoutOptions(drawing);
+  const doc = { ...emptyWorkspaceDocument(), style };
+  let id = 0;
+  const put = (x: number, text: string) => {
+    const s = wordsSet({ x: 0, y: 0, text }, opts, labelSetOf(opts));
+    const arrow = { id: ++id, x, y: 0, angle: 0, length: 3 * L };
+    return { arrow, words: { id: ++id, text, ...captionPlace({ x, y: 0.1 }, { w: s.halfW, h: s.halfH }, [arrow], opts.fontPx) } as Caption };
+  };
+  const atoms: Atom[] = [];
+  const bonds: Bond[] = [];
+  const steps: ReturnType<typeof put>[] = [];
+  let x = 0;
+  for (const text of [...STEPS, null]) {
+    const mine = [0, 1, 2, 3, 4, 5].map((i) => ({ id: ++id, el: "C", x: L * Math.cos((i * Math.PI) / 3 + Math.PI / 6), y: L * Math.sin((i * Math.PI) / 3 + Math.PI / 6) }) as Atom);
+    const own = mine.map((a, i) => ({ id: ++id, a: a.id, b: mine[(i + 1) % 6].id, order: i % 2 ? 2 : 1 }) as Bond);
+    const box = inkBox({ atoms: mine, bonds: own }, drawing);
+    atoms.push(...mine.map((a) => ({ ...a, x: a.x + x - box.x0 })));
+    bonds.push(...own);
+    x += box.x1 - box.x0 + EVEN * L;
+    if (text == null) break;
+    // (as long as it is drawn with nothing beside it: the gap is more than the least one)
+    const alone = put(0, text);
+    const [{ length }] = arrowsAsLaid({ ...doc, arrows: [alone.arrow], captions: [alone.words] }, opts);
+    steps.push(put(x + length / 2, text));
+    x += length + EVEN * L;
+  }
+  return { ...doc, model: { atoms, bonds }, arrows: steps.map((s) => s.arrow), captions: steps.map((s) => s.words) };
+}
+
+/** A row's gaps from left to right, as it is drawn, in bonds; and its words' lines. */
+function drawnRow(d: WorkspaceDocument): { gaps: number[]; breaks: (readonly number[] | undefined)[] } {
+  const opts = editorLayoutOptions(styleOf(d.style));
+  const ends = arrowsAsLaid(d, opts).map((a) => [a.x - a.length / 2, a.x + a.length / 2]);
+  const rings = [0, 1, 2, 3].map((k) => inkBox({ atoms: d.model.atoms.slice(6 * k, 6 * k + 6), bonds: d.model.bonds.slice(6 * k, 6 * k + 6) }, styleOf(d.style)));
+  return { gaps: ends.flatMap(([from, to], k) => [(from - rings[k].x1) / L, (rings[k + 1].x0 - to) / L]), breaks: wordsAsLaid(d, opts).map((c) => c.breaks) };
+}
+
+describe("a row with even gaps, its page's style changed", () => {
+  for (const from of STYLES)
+    for (const to of STYLES)
+      if (from !== to)
+        it(`from ${from.preset} to ${to.preset}: the gaps are the same number of bonds, the words in the lines they were in`, () => {
+          const was = drawnRow(row(from));
+          const now = drawnRow(restyledDocument(row(from), to));
+          expect(was.breaks.map((b) => b?.length ?? 0)).toEqual([1, 0, 1]);
+          was.gaps.forEach((g) => expect(g).toBeCloseTo(EVEN, 6));
+          expect(now.breaks).toEqual(was.breaks);
+          // (Meno's own typeface is a little narrower than the others: words set in one that is wider or narrower have their arrow as long as they are; and the bonds' width is the style's)
+          const near = [from.preset, to.preset].includes("meno") ? 0.15 : 0.02;
+          now.gaps.forEach((g) => expect(Math.abs(g - EVEN)).toBeLessThan(near));
+        });
 });

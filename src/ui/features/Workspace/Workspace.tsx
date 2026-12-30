@@ -1201,7 +1201,7 @@ function WorkspaceContent({
   useAhead("cleaning", !!menu && (menu.kind == null || menu.kind === "molecule3d") && edited);
   // (an arrow's menu, and the page's own, offer the styles' panel)
   useAhead("looks", (menu?.kind === "arrow" || (!!menu && menu.kind == null && menu.selection !== "here")) && edited);
-  // (the page's own offers New text; a slide's its steps, and a set's its table, in the column)
+  // (the page's own offers New text file; a slide's its steps, and a set's its table, in the column)
   useAhead("column", ((!!menu && menu.kind == null && menu.selection !== "here") || menu?.kind === "slide" || menu?.kind === "set") && edited);
   // (a selection's offers it as a workflow's input)
   useAhead("workflow", menu?.selection === "here" && edited);
@@ -2458,7 +2458,7 @@ function WorkspaceContent({
     ...(ownTab
       ? [
           // (a text of its own, in the column of texts - Open… and Save As… are the save icon's, at the top right: layouts/SaveButton)
-          ...(officeId == null ? [{ name: "New text", part: "texts" as const, keys: "", run: () => store.getState().newText(at) }] : []),
+          ...(officeId == null ? [{ name: "New text file", part: "texts" as const, keys: "", run: () => store.getState().newText(at) }] : []),
         ]
       : []),
     // (a talk given from the slides on the page: docs/PRESENTING.md)

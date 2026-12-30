@@ -1267,12 +1267,12 @@ export function captionPlace(
 /** How far an arrow drawn out for its words reaches past those over it or under it, at either end, in ems. */
 export const ARROW_PAST_WORDS = 0.75;
 
-/** Words over or under an arrow (`arrow`), where their middle is and how far they reach either way of it. */
-export type ArrowWords = { arrow?: number; x: number; y: number; halfW: number; halfH: number };
+/** Words over or under an arrow (`arrow`), where their middle is and how far they reach either way of it; `em`, the size they are set at, where it is not the labels'. */
+export type ArrowWords = { arrow?: number; x: number; y: number; halfW: number; halfH: number; em?: number };
 
 /**
  * How long each arrow's words need it to be, by its id: long enough, its
- * middle where it is, to reach `ARROW_PAST_WORDS` ems past the words over it
+ * middle where it is, to reach `ARROW_PAST_WORDS` of their ems past the words over it
  * and under it at either end - each word's reach along it - counting only
  * words that stand on its middle part (`onArrowMiddle`, measured on the
  * arrows as they were made, `arrows`, so that part does not grow with the
@@ -1292,7 +1292,7 @@ export function wordsNeed(
     for (const w of words) {
       if (w.arrow !== a.id || !onArrowMiddle(w, a)) continue;
       const along = Math.abs((w.x - a.x) * ux + (w.y - a.y) * uy) + Math.abs(ux) * w.halfW + Math.abs(uy) * w.halfH;
-      need.set(a.id, Math.max(need.get(a.id) ?? 0, 2 * (along + ARROW_PAST_WORDS * fontSize)));
+      need.set(a.id, Math.max(need.get(a.id) ?? 0, 2 * (along + ARROW_PAST_WORDS * (w.em ?? fontSize))));
     }
   }
   return need;
@@ -1321,7 +1321,7 @@ export function withWordsNeed<A extends LaidArrow & { id: number }>(arrows: read
  */
 export function drawnOutForWords<A extends LaidArrow & { id: number }>(arrows: readonly A[], words: readonly ArrowWords[], fontSize: number): A[] {
   const need = wordsNeed(arrows.filter((a) => headsOf(a) === 1), words, fontSize);
-  return withWordsNeed(arrows, need).map((a) => (headsOf(a) > 1 ? drawnOutFor(a, words.filter((w) => w.arrow === a.id), ARROW_PAST_WORDS * fontSize, onArrowMiddle) : a));
+  return withWordsNeed(arrows, need).map((a) => (headsOf(a) > 1 ? drawnOutFor(a, words.filter((w) => w.arrow === a.id), (w) => ARROW_PAST_WORDS * (w.em ?? fontSize), onArrowMiddle) : a));
 }
 
 /**
