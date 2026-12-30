@@ -133,9 +133,10 @@ describe("a frames chip opened", () => {
         if (thumb.kind !== "ring") throw new Error("a ring");
         const shown = boxes(d, over)[over === ":bar:" ? frame : 0];
         expect(thumb.x, `${frame} of ${count}`).toBeCloseTo((shown.x0 + shown.x1) / 2, 9);
-        const { rect } = d.regions.find((r) => r.part === "slider")!;
-        expect(thumb.x - pagePx(LIVE.thumb / 2)).toBeGreaterThanOrEqual(rect.x0);
-        expect(thumb.x + pagePx(LIVE.thumb / 2)).toBeLessThanOrEqual(rect.x1);
+        const pressed = d.regions!.find((r) => r.part === "slider")!;
+        if (!("rect" in pressed)) throw new Error("a box");
+        expect(thumb.x - pagePx(LIVE.thumb / 2)).toBeGreaterThanOrEqual(pressed.rect.x0);
+        expect(thumb.x + pagePx(LIVE.thumb / 2)).toBeLessThanOrEqual(pressed.rect.x1);
         const { left, width, bars } = d.slider!;
         expect(frameAtSlider(count, width, (thumb.x - left) / pagePx(1), bars), `${frame} of ${count}`).toBe(frame);
       }
