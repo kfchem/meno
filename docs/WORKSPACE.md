@@ -4696,7 +4696,9 @@ whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`). Such a file
+with its words and arrows, however far to one side (`keepFit`). A record of
+Meno's own opened is seen too, the view eased to it no further than shows
+it, on an empty page as on any other. A drawing's file from a reader
 opened or dropped onto a page that holds something is shown as a structure's
 file is, its words, arrows and shapes in the box the view eases to; dropped
 where all of it is seen, it leaves the view.
