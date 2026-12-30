@@ -434,7 +434,9 @@ Taken while stage 1 was built, on 2026-10-03:
   - The old viewer's ladder of energies became bars above the slider:
     each frame as high as it is above the lowest, and the chip says by
     how much in kcal/mol. One control serves both a trajectory and a
-    conformer set.
+    conformer set. The slider's thumb lies under the middle of the bar of
+    the frame shown, and a drag shows the frame whose bar is over the
+    pointer; with no energies, so no bars, it goes from end to end.
   - Its atoms go over to another frame rather than jump.
 - **What is the view's.** How a molecule is turned and which frame it
   shows are not undone, save a turn by the selection's handle - and a
