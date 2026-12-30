@@ -4423,7 +4423,7 @@ function WorkspaceContent({
  * with it, are as they were (ui/layouts/ErrorBoundary), and can be saved
  * meanwhile (TabFiles): a save that fails says so under the card.
  */
-function CanvasBoundary({ files, children }: { files: Pick<FileActions, "error" | "dismissError">; children: (reloaded: boolean) => ReactNode }) {
+function CanvasBoundary({ files, onStopped, children }: { files: Pick<FileActions, "error" | "dismissError">; onStopped?: (error: unknown) => void; children: (reloaded: boolean) => ReactNode }) {
   const store = useEditorStore();
   // (made again with its tab, or with the window, likewise: the store is as
   // whatever failed left it)
@@ -4433,6 +4433,7 @@ function CanvasBoundary({ files, children }: { files: Pick<FileActions, "error" 
   return (
     <ErrorBoundary
       part="canvas"
+      onStopped={onStopped}
       onReload={() => store.getState().letGo()}
       fallback={({ error, reload }) => (
         // (in the canvas's place, as wide, and as white)
@@ -4563,6 +4564,7 @@ export default function Workspace({
   use = "edited",
   ground = "white",
   wholeDrawn,
+  canvasStopped,
   seenBeside,
   inPlace,
 }: {
@@ -4587,6 +4589,8 @@ export default function Workspace({
   use?: PageUse;
   /** Told once each time it comes in front (`active`), after the first frame drawn whole, its letters too: what stood in its place may go. Always the same function. */
   wholeDrawn?: () => void;
+  /** Told as its canvas fails, and why: there is no WebGL, say. */
+  canvasStopped?: (error: unknown) => void;
   /** Whether it is seen while it is not in front, beside the one that is: a site's page shows several (web/workspace/editor). */
   seenBeside?: boolean;
   /** Whether a workspace's file opened on it takes the place of all there is, one step to undo: a page with no tabs (web/workspace/editor). */
@@ -4624,7 +4628,7 @@ export default function Workspace({
         {/* (each its own part: should one fail, the other goes on - docs/ARCHITECTURE.md, *When a part fails*) */}
         <TabFiles tabId={tabId} ownTab={ownTab} active={active} nameTab={officeId == null ? nameTab : undefined}>
           {(files) => (
-            <CanvasBoundary files={files}>
+            <CanvasBoundary files={files} onStopped={canvasStopped}>
               {(reloaded) => (
                 <WorkspaceContent
                   active={active}

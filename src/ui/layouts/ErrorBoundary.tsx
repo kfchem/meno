@@ -15,6 +15,8 @@ type Props = {
   part: string;
   /** What is shown in the part's place once it has failed. */
   fallback: (stopped: Stopped) => ReactNode;
+  /** Told as it fails, and why. */
+  onStopped?: (error: unknown) => void;
   /** Done just before the part is made again: whatever it was in the middle of let go. */
   onReload?: () => void;
   /** The part - or, given whether it is made again after failing, the part as it is then. */
@@ -40,6 +42,7 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown, info: ErrorInfo) {
     // (to be found in the console: which part, what, and where in the tree)
     console.error(`Meno: the ${this.props.part} stopped working.`, error, info.componentStack ?? "");
+    this.props.onStopped?.(error);
   }
 
   reload = () => {

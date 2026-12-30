@@ -137,6 +137,13 @@ export async function inAnyPage(page: Page, url: string, name: string, errors: s
     await go("any");
     await make("out", { smiles: "CCO" });
     held("a structure given while it is out of the page is shown once it is back", (await ev<string>(`(async () => { const el = ${el("out")}, at = el.parentNode; el.remove(); el.value = "CCCl"; await new Promise((go) => setTimeout(go, 50)); at.append(el); await el.ready; return el.get("smiles"); })()`)) === "CCCl");
+    held("one taken out of the page gives what it holds, a molecule in 3D too", await ev<boolean>(`(async () => {
+      const el = Object.assign(document.createElement("${name}"), { src: "/files/methane.xyz", edit: "on" });
+      document.getElementById("more").append(el);
+      await el.ready;
+      el.remove();
+      return Promise.race([el.get("sdf").then((sdf) => /M {2}END/.test(sdf)), new Promise((go) => setTimeout(() => go(false), 20000))]);
+    })()`));
     const moved: string[] = [];
     for (const [wait, given] of [[-1, "CCCCN"], [0, "CCCCO"], [1, "CCCCF"], [5, "CCCCS"], [20, "CCCCCl"]] as const) {
       const gave = await ev<string>(`(async () => { const el = ${el("out")}, at = el.parentNode; el.value = null; el.setAttribute("smiles", "${given}"); if (${wait} >= 0) await new Promise((go) => setTimeout(go, ${wait})); at.append(el); await el.ready; return el.get("smiles"); })()`);

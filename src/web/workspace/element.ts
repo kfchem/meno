@@ -206,6 +206,8 @@ const NEAR = "200px";
 /** How long an idle moment of the browser's is waited for, in ms. */
 const IDLE_WITHIN = 1000;
 let sight: IntersectionObserver | null = null;
+/** `el` is out of the page: nothing here waits for it to be seen. */
+const outOfSight = (el: Element) => sight?.unobserve(el);
 
 type Seen = HTMLElement & { seen(): void };
 
@@ -268,6 +270,8 @@ function made(): CustomElementConstructor {
     /** Whether what it holds was changed since it was given. */
     #changed = false;
     #disabled = false;
+    /** Its page's canvas has stopped, and is tried again only as a visitor presses: what the mark said before that. */
+    #stopped: string | null = null;
     /** Whether what is given is still to be shown: it was taken out of the page before that. */
     #owed = false;
     /** What its form had of it as the attributes give it, and how often the form was told. */
@@ -334,10 +338,8 @@ function made(): CustomElementConstructor {
         this[name] = early;
       }
       if (this.#beganWith) {
-        if (!this.#turn.signal.aborted) return this.#watched();
         // (back in the page: what was on its way as it was taken out is begun again)
         if (this.#owed) return this.#ask();
-        this.#turn = new AbortController();
         if (this.#edits()) this.#anew();
         return this.#watched();
       }
@@ -351,6 +353,11 @@ function made(): CustomElementConstructor {
     disconnectedCallback(): void {
       void this.rest(false);
       this.#turn.abort();
+      // (what is asked of it while it is out goes on)
+      this.#turn = new AbortController();
+      outOfSight(this);
+      // (one only moved is back by then; else all it is drawn by is let go, so that nothing outside it holds it: what it holds stays its own)
+      queueMicrotask(() => this.isConnected || this.#editor?.away());
       // (put back in the page before it was drawn, it is drawn then)
       if (!this.#saidReady) this.#beganWith = false;
     }
@@ -527,8 +534,11 @@ function made(): CustomElementConstructor {
     seen(): void {
       // (not to be had: said once a visitor reaches for it)
       if (!this.#file || this.querySelector(":scope > img")) return void fetched().catch(() => {});
+      // (its turn may be long in coming, and does not keep one that was taken out of the page meanwhile)
+      const me = new WeakRef(this);
       inTurn(async () => {
-        if (this.isConnected && !this.#page.classList.contains("shown")) await this.#reach();
+        const el = me.deref();
+        if (el?.isConnected && !el.#page.classList.contains("shown")) await el.#reach();
       });
     }
 
@@ -580,7 +590,9 @@ function made(): CustomElementConstructor {
       if (!this.#may()) return;
       if (keys) this.#keys = true;
       if (drawing === this) return this.#keyed();
-      const { width, height } = this.getBoundingClientRect();
+      if (this.#stopped !== null && !keys) return;
+      // (its own size, whatever its site scales it by)
+      const { offsetWidth: width, offsetHeight: height } = this;
       const least = this.#use() === "edited" ? ROOM : { width: 1, height: 1 };
       if (width < least.width || height < least.height) return;
       await (this.#coming ??= this.#opened().finally(() => (this.#coming = null)));
@@ -591,7 +603,9 @@ function made(): CustomElementConstructor {
       goesTo(this);
       await this.#editor.show(this.#use(), this.#frame, this.#frame.querySelector(":scope > svg:not(.leaving)") ?? this.querySelector(":scope > svg"), this.#zoom());
       // (left as its page came: shown in its turn again)
-      if (drawing !== this) return this.isConnected && this.#file ? this.seen() : undefined;
+      if (drawing !== this) return this.isConnected && this.#file && this.#stopped === null ? this.seen() : undefined;
+      if (this.#stopped !== null) this.#say(this.#stopped, false);
+      this.#stopped = null;
       // (not before: a press on one still fading is the picture's under it)
       this.#page.inert = false;
       this.#page.classList.add("shown");
@@ -623,6 +637,14 @@ function made(): CustomElementConstructor {
           if (drawing !== this && !this.#behind) this.#anew();
           this.#edited();
           this.dispatchEvent(new CustomEvent("change", { detail: { empty: structures === 0, structures }, bubbles: true, composed: true }));
+        }, (said) => {
+          this.#stopped ??= this.#tip.textContent;
+          void this.rest(false);
+          this.#editor?.away();
+          // (one looked at stays the picture it is)
+          if (this.#use() === "looked at" && !this.#onPageAlone()) return console.warn(PAGE_NOT_HAD);
+          this.#say(said, false);
+          this.#told({ code: "part", said });
         });
         // (something else was given meanwhile: a page of that)
         if (signal.aborted) {
@@ -636,7 +658,7 @@ function made(): CustomElementConstructor {
         if (this.#file && editing) return await this.#fault(faultOf(e as Error), signal);
         if (looked) return console.warn(PAGE_NOT_HAD, e);
         this.#say(EDITING_NOT_HAD, false);
-        this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: { code: "part", said: EDITING_NOT_HAD }, bubbles: true, composed: true }));
+        this.#told({ code: "part", said: EDITING_NOT_HAD });
       }
     }
 
@@ -748,7 +770,7 @@ function made(): CustomElementConstructor {
       const first = !this.#beganWith;
       this.#beganWith = true;
       this.#changed = false;
-      this.#file = null;
+      this.#stopped = this.#file = null;
       // (something else is given: what was edited goes with its page)
       await this.#dropped();
       if (signal.aborted) return;
@@ -851,7 +873,9 @@ function made(): CustomElementConstructor {
         await facesInPlace(picture);
         if (signal.aborted) return picture.remove();
       }
-      const from = frame.getBoundingClientRect();
+      // (in its own pixels, whatever its site scales it by)
+      const size = () => (({ width, height }) => ({ width, height }))(getComputedStyle(frame));
+      const from = size();
       const timing = { duration: DURATION.move * 1000, easing };
       this.#now = shown;
       for (const old of [...frame.children]) {
@@ -869,9 +893,8 @@ function made(): CustomElementConstructor {
       picture?.removeAttribute("class");
       if (atOnce) return;
       picture?.animate([{ opacity: 0 }, { opacity: 1 }], timing);
-      const to = frame.getBoundingClientRect();
-      if (from.width && from.height && (from.width !== to.width || from.height !== to.height))
-        frame.animate([from, to].map(({ width, height }) => ({ width: `${width}px`, height: `${height}px` })), timing);
+      const to = size();
+      if (parseFloat(from.width) && parseFloat(from.height) && (from.width !== to.width || from.height !== to.height)) frame.animate([from, to], timing);
     }
 
     /** Told that what was given is shown, with what is to be said of it: its form first. */
@@ -889,6 +912,10 @@ function made(): CustomElementConstructor {
       await this.#put(null, null, signal);
       this.#say(fault.said, true);
       void this.#field();
+      this.#told(fault);
+    }
+
+    #told(fault: WorkspaceFault): void {
       this.dispatchEvent(new CustomEvent<WorkspaceFault>("error", { detail: fault, bubbles: true, composed: true }));
     }
 
