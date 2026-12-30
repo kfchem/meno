@@ -1037,7 +1037,7 @@ src/
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
-                          *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). It imports nothing outside the core.
+                          *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). cageModels.ts reads the centres of a cage drawn any way from which bond passes in front (docs/PDF.md). It imports nothing outside the core.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,
@@ -1761,7 +1761,7 @@ kept for one kind of job goes by one rule, written once
 | `utils/atomsSharedWorker.ts` | which atoms two structures share, as the one becomes the other in a talk | 10 s | the talk over; the row of the list closed | the two fade; the row says nothing of what they share |
 | `utils/occlusionWorker.ts` | the shade in a molecule in 3D | 30 s | the molecule gone, its look changed | drawn without it |
 | `utils/surfaceWorker.ts` | a grid's surface | 60 s | the molecule gone | no surface is drawn |
-| `utils/pictureWorker.ts`, `utils/structuresWorker.ts` | a figure read from a picture; the structures in a PDF's figure | 60 s | - (a PDF's kept for the next look at it) | the column says it was not read; the pointer shows none |
+| `utils/pictureWorker.ts`, `utils/structuresWorker.ts` | a figure read from a picture; the structures in a PDF's figure, and the one *Read as structure* asks for (`utils/askedOff.ts`) | 60 s | - (a PDF's kept for the next look at it) | the column says it was not read; the pointer shows none |
 | `lib/pdf/decodeWorker.ts` | a tile of a PDF's page | 10 s | - | that one tile is decoded on the drawing thread: a page is never left without its pictures |
 | `lib/doc/menoFileWorker.ts` | the workspace file written | 5 min | - | the save fails, saying why; the file on disk as it was |
 | `lib/calc/builtinWorker.ts` | a calculation's output read | 10 min | - | the reading fails, saying why |
