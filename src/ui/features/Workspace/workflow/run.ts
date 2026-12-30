@@ -12,6 +12,7 @@ import { levelOf } from "../../../../lib/calc/output";
 import { turnAfter, turnOver } from "../utils/align3d";
 import { firstTurn } from "../utils/firstTurn";
 import { energiesFrom, lowestKept } from "../utils/lowest";
+import { motionsFitting } from "../utils/motions";
 import { copiesOf } from "./copies";
 import { countsAlike } from "./forms";
 import { compoundLetter, entryOfSet, holdsOf, setMembers, setMolecules, setEntries, frameXyz, framesOf, keptOf, imaginaryOf, unlikeMade, drawingKey, LARGE_SET, plainAmong, type Frame, type SetEntry } from "./entries";
@@ -1049,7 +1050,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
   }
   const groups = new Map<number, SetEntry[]>();
   for (const e of outcome.kept) pushTo(groups, e.compound, e);
-  return [...groups.values()].map((g) => {
+  const made = [...groups.values()].map((g) => {
     const first = g[0];
     const alike = unlikeMade(g) == null;
     const energies = alike && g.every((e) => e.energy != null) ? g.map((e) => e.energy!) : undefined;
@@ -1061,7 +1062,12 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     const symmetry = g.every((e) => e.symmetryNumber != null) ? g.map((e) => e.symmetryNumber!) : undefined;
     // (each conformer's properties, as it came, and what its own calculation read - its free energy, its vibrations - which
     //  the molecule's one calculation below cannot keep for each (entriesMade `calcProperties`): an empty map where it had none)
-    const carried = g.map((e) => ({ ...e.properties, ...calcProperties(e) }));
+    //  - but the displacements of a set of one, which keeps its calculation whole (`own` below)
+    const alone = g.length === 1 && !(first as Worked).path?.length;
+    const carried = g.map((e) => {
+      const { modes, ...found } = calcProperties(e);
+      return { ...e.properties, ...found, ...(modes && !alone ? { modes } : {}) };
+    });
     const properties = carried.some((p) => Object.keys(p).length) ? carried : undefined;
     // (what the calculation was, where a program worked them out - each conformer's results its own, not the
     //  compound's - only where all were made alike, and of what they keep, what all keep alike: else no
@@ -1069,7 +1075,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     //  first, saying why)
     const calc = alike ? (first as Worked).calc : undefined;
     // (a set of one: its calculation is its own, kept whole as a molecule's of one geometry is - its vibrations to be asked for - but with a way there, whose frames its results count)
-    const own = g.length === 1 && !(first as Worked).path?.length;
+    const own = alone;
     // (what they were made from, where all were made from the same: a compound's conformers, of one structure drawn)
     const madeOf = first.madeOf?.length && g.every((e) => JSON.stringify(e.madeOf ?? []) === JSON.stringify(first.madeOf)) ? first.madeOf : undefined;
     const named = g.some((e) => e.name !== first.name);
@@ -1110,4 +1116,6 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
       ...alikeKept,
     };
   });
+  // (their motions, as many as a file takes: utils/motions)
+  return motionsFitting(made);
 }
