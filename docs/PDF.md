@@ -766,17 +766,25 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   marks say. The centre is read only where the best such model with it the
   other way round fits clearly worse, and where the page reads the same of
   the depth the model gives. Otherwise it stays unread and says so. Nothing
-  is read of a cage drawn flat (two regular rings at one atom of four
-  bonds), of one no model fits, of one of over 40 atoms with the groups on
-  it, or where a line at one of its atoms was not read.
+  is read of a cage drawn flat, of one no model fits, of one of over 40
+  atoms with the groups on it, or where a line at one of its atoms was not
+  read. A cage is drawn flat where two regular rings meet at one atom of
+  four bonds, or where a bridge passes over a bond of a single regular ring
+  two in three of whose atoms are such: a benzomorphan drawn as its rings lie on
+  the page has no centre but by its marks. How far from regular still
+  counts goes by how uneven the drawing's bonds are, so that a rough flat
+  drawing is taken for one too; a ring of five must be all but regular, for
+  some cages in space show one nearly so, paeoniflorin's.
   By trial on models of cages drawn from sides taken by lot, their bonds
   brought to about one length and each atom then moved at random, by 0.05
-  to 0.12 of a bond each way in the mean: of 6189 centres 4044 were read,
-  none of them wrong. (Limits: a very rough flat drawing - its atoms a
-  tenth of a bond off in the mean - with no mark at all on it may be taken
-  for a cage in space, and centres read wrong. One drawn further from any
-  model, as aconitine's is, stays unread. A cage takes 0.05 to 1.2 s,
-  off the drawing thread.)
+  to 0.12 of a bond each way in the mean: of 6189 centres 3031 were read,
+  none of them wrong. (Limits: of rough flat drawings with no mark at all,
+  their atoms a tenth of a bond off in the mean, 6 of 732 centres were
+  still read, 2 of them wrong; a single flat ring of five with a bridge
+  across it, its atoms moved, is often taken for a cage in space; and a
+  cage drawn in space roughly, a ring of it near regular, is left unread.
+  One drawn further from any model, as aconitine's is, stays unread. A cage
+  takes 0.05 to 1.2 s, off the drawing thread.)
 - **A label shown one way and read another**: read from a picture, NC
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.

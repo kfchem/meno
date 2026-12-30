@@ -83,6 +83,7 @@ export function modelledCages(atoms: readonly DrawnAtom[], drawn: readonly Drawn
     neighbours[a].push(b);
     neighbours[b].push(a);
   }
+  const tetrahedral = (i: number) => neighbours[i].length + atoms[i].hs === 4;
   const el = atoms.map((a) => a.el ?? "C");
   const rings = smallestRings(atoms.length, bonds.map((b) => [b.a, b.b] as const));
   return ringSystemsOf(atoms.length, rings).flatMap((sys) => {
@@ -93,7 +94,12 @@ export function modelledCages(atoms: readonly DrawnAtom[], drawn: readonly Drawn
     //  mark says anything there - as at an atom on such a ring alone, and at those the core has a cage's drawing mark, ./cageMarks)
     const level = own.filter((r) => offRegular(r.map((i) => atoms[i])) < REGULAR);
     const flatAt = (i: number) => level.filter((r) => r.includes(i)).length;
-    if (sys.atoms.some((i) => neighbours[i].length + atoms[i].hs === 4 && flatAt(i) > 1)) return [];
+    if (sys.atoms.some((i) => tetrahedral(i) && flatAt(i) > 1)) return [];
+    // (and so is one such ring alone, two in three of its atoms tetrahedral, with a bridge drawn across a bond of it - not one that is flat
+    //  for the arene or the indole in it, as ibogaine's ring of seven)
+    const uneven = unevenness(bonds.flatMap(({ a, b }) => (sys.atoms.includes(a) && sys.atoms.includes(b) ? [ownMath.hypot(atoms[a].x - atoms[b].x, atoms[a].y - atoms[b].y)] : [])));
+    const least = (r: readonly number[]) => (r.length < 6 ? REGULAR_FIVE : Math.min(ROUGH, Math.max(REGULAR, UNEVEN * uneven)));
+    if (own.some((r) => r.length > 4 && 3 * r.filter(tetrahedral).length >= 2 * r.length && offRegular(r.map((i) => atoms[i])) < least(r) && crossed(r, bonds))) return [];
     const byMark = markedInCages({ atoms: atoms.map((a, i) => ({ el: el[i], hs: a.hs })), bonds: bonds.map(({ a, b, order }) => ({ a, b, order })) }, (i) => atoms[i], (i) => sys.atoms.includes(i));
     const said = (i: number) => asked(i) && !byMark.has(i) && !(flatAt(i) && own.every((r) => !r.includes(i) || level.includes(r)));
     return modelledCage(atoms, bonds, neighbours, rings, sys.atoms, held, said) ?? [];
@@ -103,9 +109,31 @@ export function modelledCages(atoms: readonly DrawnAtom[], drawn: readonly Drawn
 /**
  * How far a ring may be from a regular one to be drawn lying flat, `offRegular`. By trial, a flat drawing's rings are 0.00 to 0.02 off, its
  * rings of five up to 0.12; a cage's drawn in space mostly 0.14 and more, though one of them may lie flat by chance: it is two at one atom
- * that tell.
+ * that tell, or one with a bridge across it (below).
  */
 const REGULAR = 0.12;
+
+/**
+ * The same for one ring alone with a bridge across it. A larger ring's limit rises with how uneven the cage's bonds are drawn (`unevenness`),
+ * up to a most: a flat drawing's ring is off by its roughness alone, which its bonds show as well - by trial, by at most 1.6 times as much, its
+ * atoms moved by up to 0.1 of a bond - and a ring seen from the side by far more: 3.8 and 16 times in cages whose bonds are drawn even. A ring
+ * of five is held to less: some cages drawn in space show one all but regular (0.07 off).
+ */
+const REGULAR_FIVE = 0.05;
+const UNEVEN = 2.5;
+const ROUGH = 0.2;
+
+/** How uneven lengths are: their standard deviation against their mean. */
+function unevenness(lengths: readonly number[]): number {
+  const mean = lengths.reduce((s, l) => s + l, 0) / lengths.length;
+  return Math.sqrt(lengths.reduce((s, l) => s + ownMath.sq(l - mean), 0) / lengths.length) / mean;
+}
+
+/** Whether a bond of a ring and one not of it cross where one of the two is drawn broken. */
+function crossed(ring: readonly number[], bonds: readonly DrawnBond[]): boolean {
+  const of = (a: number, b: number) => ((k) => k >= 0 && (ring[(k + 1) % ring.length] === b || ring[(k + ring.length - 1) % ring.length] === b))(ring.indexOf(a));
+  return bonds.some((b) => b.behind?.some(([p, q]) => of(b.a, b.b) !== of(p, q)));
+}
 
 /** How far a drawn ring's corners are from the regular ring that fits them best, against its size: 0 for a regular one. */
 function offRegular(ring: readonly { x: number; y: number }[]): number {

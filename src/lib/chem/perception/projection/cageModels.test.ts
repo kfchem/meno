@@ -103,4 +103,39 @@ describe("a cage's centres read by which of its bonds pass in front", () => {
       expect(modelledCages(at.map(([x, y], i) => ({ x, y, el: "C", hs: hs[i] })), bonds, new Map(), (i) => [0, 1, 2, 9].includes(i))).toEqual([]);
     }
   });
+
+  /** Bridged rings drawn flat, with no mark: atoms by name, where they are, nearer larger, and the element of one that is no carbon; the bonds, `=` a double one. */
+  const FLAT: Record<string, readonly [atoms: string, bonds: string]> = {
+    "one regular ring, two of its atoms bridged over a bond of it": ["A 0 1 0;B .866 .5 0;C .866 -.5 0;D 0 -1 0;E -.866 -.5 0;F -.866 .5 0;p .35 .1 1;q 1.25 .1 1;m -1.73 -1 0", "A-B B-C C-D D-E E-F F-A A-p p-q q-C E-m"],
+    "the same with an N in its bridge": ["A 0 1 0;B .866 .5 0;C .866 -.5 0;D 0 -1 0;E -.866 -.5 0;F -.866 .5 0;p .3 .15 1;q 1.3 .2 1 N;m -1.73 -1 0", "A-B B-C C-D D-E E-F F-A A-p p-q q-C E-m"],
+    "a benzomorphan": ["a 0 1 0;b -.866 .5 0;c -.866 -.5 0;d 0 -1 0;e .866 -.5 0;f .866 .5 0;g 0 -2 0;h .866 -2.5 0;i 1.732 -2 0;j 1.732 -1 0;k 2.598 -.5 0;p 1.25 -1.55 1;q 1.4 -2.55 1;n .95 -3.35 1 N;m .1 -3.9 1", "a=b b-c c=d d-e e=f f-a d-g g-h h-i i-j j-e j-k j-p p-q q-n n-h n-m"],
+    "a morphinan": ["a 0 1 0;b -.866 .5 0;c -.866 -.5 0;d 0 -1 0;e .866 -.5 0;f .866 .5 0;g 0 -2 0;h .866 -2.5 0;i 1.732 -2 0;j 1.732 -1 0;k 2.598 -.5 0;r 3.464 -1 0;s 3.464 -2 0;t 2.598 -2.5 0;p 1.25 -1.55 1;q 1.4 -2.55 1;n .95 -3.35 1 N;m .1 -3.9 1", "a=b b-c c=d d-e e=f f-a d-g g-h h-i i-j j-e j-k k-r r-s s-t t-i j-p p-q q-n n-h n-m"],
+  };
+
+  it.each(Object.entries(FLAT))("are not read of a flat drawing of bridged rings, exact or its atoms moved about by 0.03, 0.06 or 0.1 of a bond: %s", { timeout: 60_000 }, (_, [placed, joined]) => {
+    // (moved by lot, the same each time: Park and Miller's generator, and a normal deviate of two of its numbers)
+    let seed = 7;
+    const lot = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const normal = () => Math.sqrt(-2 * Math.log(1 - lot())) * Math.cos(2 * Math.PI * lot());
+    const given = placed.split(";").map((t) => t.split(" "));
+    const lines = joined.split(" ").map((t) => [given.findIndex(([n]) => n === t[0]), given.findIndex(([n]) => n === t[2]), t[1] === "=" ? 2 : 1]);
+    const used = given.map((_a, i) => lines.reduce((v, [a, b, o]) => v + (a === i || b === i ? o : 0), 0));
+    const tetrahedral = (i: number) => !given[i][4] && lines.every(([a, b, o]) => (a !== i && b !== i) || o === 1);
+    const centres = given.flatMap((_a, i) => (tetrahedral(i) && used[i] > 2 ? [i] : []));
+    let broken = 0;
+    for (const moved of [0, 0.03, 0.06, 0.1])
+      for (let k = 0; k < (moved ? 12 : 1); k++) {
+        const s: Solid = {
+          at: given.map(([, x, y, z]) => [Number(x) + moved * normal(), Number(y) + moved * normal(), Number(z)]),
+          hs: given.map(([, , , , el], i) => (el ? 3 : 4) - used[i]),
+          bonds: lines.map(([a, b]) => [a, b]),
+          centres,
+        };
+        const { atoms, bonds, crossings } = drawn(s);
+        broken += crossings;
+        const as = { atoms: atoms.map((a, i) => ({ ...a, el: given[i][4] ?? "C" })), bonds: bonds.map((b, j) => ({ ...b, order: lines[j][2] })) as DrawnBond[] };
+        expect(read(as, s).flatMap((c) => [...c.centres.keys()]), `moved by ${moved}, ${k}`).toEqual([]);
+      }
+    expect(broken).toBeGreaterThan(36);
+  });
 });
