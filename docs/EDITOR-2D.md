@@ -1953,11 +1953,11 @@ field, and what it reads a text as, are the same.
   where it says nothing, nothing. A sign typed with Option on a Mac, or
   with AltGr, begins them as any other: by what the key gives, an input
   method on or not. A label takes its first key by the same rule
-  (`mayWrite`), a letter alone.
+  (`mayWrite`), a letter or a "(" alone.
   Keys with a meaning of their own keep it: Space, twice for the field;
   Delete, Enter, Escape and the arrow keys; every key with Ctrl, ⌘ or, but
   on a Mac, Alt;
-  with the pointer on an atom, a letter, which is that atom's label, and
+  with the pointer on an atom, a letter or a "(", which is that atom's label, and
   + and -, its charge; with it on an atom or a bond, 1, 2 and 3 (*Bond
   keys*). A key held down begins words once. Nothing is begun with
   more than the arrow chosen, nor over a dipole arrow, which is drawn by a
@@ -3959,7 +3959,8 @@ All hover-based, as above.
     each, so that the letters stay where they are. Kept, it is kept
     without those at its ends: nothing drawn moves.
   - Begun by a letter typed over an atom - O, then the pointer moved on,
-    is O - or from the atom's menu, *Edit label*, holding what it says,
+    is O -, or by the "(" of a group in parentheses, (MeO)2CH, by what the
+    key gives, wherever a keyboard has it (`labelKey`); or from the atom's menu, *Edit label*, holding what it says,
     the caret at its end; a carbon drawn as a corner opens with a C,
     selected, to be typed over. Or by a click again on the atom selected
     alone, once the double-click time has passed (the maintainer,

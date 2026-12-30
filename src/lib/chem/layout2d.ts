@@ -88,6 +88,11 @@ export type Atom = AtomChem & {
    * bonds and over `reads`. Unset, they decide.
    */
   labelSide?: LabelSide;
+  /**
+   * How the label of an atom written with what it carries is set meanwhile, in place of what the bonds beside it say: on its way from one
+   * drawing to another, over which it changes once (components/DrawnLayout). A side set by hand stands over it. Unset, they decide.
+   */
+  rows?: LabelRows;
   /** The colour its label is drawn in - its charge with it - where it is given one (as CSS: "#d55e00"). */
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is: drawn in it exactly. */
@@ -105,6 +110,8 @@ export type Atom = AtomChem & {
    */
   writing?: Writing;
 };
+/** How the label of an atom written with what it carries - CHPh, NBoc - is set: on a row, or the rest of it on a line over or under its symbol. */
+export type LabelRows = "row" | "above" | "below";
 /**
  * What an atom's bonds stop short of while a label is written over it:
  * `items`, the letters as they are written there, about the atom - or,
@@ -3412,14 +3419,14 @@ export function buildTextLabels(
   let bondsAt: Map<number, Bond[]> | null = null;
   /**
    * An atom written with what it carries - CHPh, CMe2, NBoc, CO2Me - on the line set for it by hand (`labelSidesFree`), over or under
-   * its symbol. None set, and between bonds on both sides of it: its row where that lies clear of
+   * its symbol, or as it is set on its way (`Atom.rows`). None set, and between bonds on both sides of it: its row where that lies clear of
    * the bonds beside it, else its symbol on the atom and the rest on a line of its own, as a CH's H is set there (`lineBetween`). A piece
    * of a chain, OCH2O, has its other end's bond at the end of its row: always the row.
    */
   const offTheBonds = (row: TextItem, a: Atom, i: number, centred: { centreSymbol?: boolean }): TextItem => {
     const here = ways.get(i) ?? [];
-    const side = sideOf(a, i);
-    if (side === "left" || side === "right") return row;
+    const side = sideOf(a, i) ?? a.rows;
+    if (side === "left" || side === "right" || side === "row") return row;
     if (!side && (opts.units !== "world" || !leftward.has(i) || !rightward.has(i) || rowClearer(here.map((w) => w.dir)))) return row;
     const symbol = overOrUnder(a, here.map((w) => ({ order: w.order, to: atoms[w.to] })));
     if (!symbol || !row.runs![row.anchorRun!].text.startsWith(symbol)) return row;

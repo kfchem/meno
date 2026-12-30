@@ -218,16 +218,16 @@ export function createInteractionSlice(set: SetState, get: GetState) {
     /**
      * Preview position of the dragged atom, written by MovePreview2D once per
      * frame. Ignore sub-pixel jitter so the layers reading it do not re-render
-     * for movement nobody can see.
+     * for movement nobody can see. `to`, where it is on its way to.
      */
-    setMoveDragPreview: (x: number, y: number) =>
+    setMoveDragPreview: (x: number, y: number, to?: { x: number; y: number }) =>
       set((prev: EditorState) => {
         if (!prev.moveDrag.active) return prev;
         const cur = prev.moveDrag.preview;
         if (cur && Math.abs(cur.x - x) < 1e-4 && Math.abs(cur.y - y) < 1e-4) {
           return prev;
         }
-        return { ...prev, moveDrag: { ...prev.moveDrag, preview: { x, y } } };
+        return { ...prev, moveDrag: { ...prev.moveDrag, preview: { x, y }, to: to ?? null } };
       }),
 
     updateMovePointer: (x: number, y: number) =>
