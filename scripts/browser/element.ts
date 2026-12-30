@@ -960,6 +960,15 @@ async function keysAndFingers(page: Page): Promise<void> {
   await key("c", CTRL);
   held("nor is its Copy taken", await has(`!window.stopped.some(([, , kept]) => kept) && !getSelection().isCollapsed`));
   await page.evaluate("getSelection().removeAllRanges()");
+
+  // A press on a picture that goes before the button comes up, as one given anew does while it fades: the browser tells of no click then
+  await page.evaluate(`document.getElementById("left").shadowRoot.addEventListener("pointerdown", (e) => (window.pressedOn = e.target), { capture: true, once: true })`);
+  const on = await middle("left");
+  await Promise.all([page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...on, button: "none" }), page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...on, button: "left", clickCount: 1 })]);
+  const gone = await page.evaluate<boolean>(`!!pressedOn.closest(".frame > *") && (pressedOn.closest(".frame > *").remove(), true)`);
+  await shown("left");
+  await mouse("mouseReleased", on, { button: "left", clickCount: 1 });
+  held("a press on a picture that is gone before the button comes up gives it the keys all the same", gone && (await came(() => has(keyed("left")), 2000)));
 }
 
 /** The clipboard by the keys: what is copied in one element pasted into another as it was drawn, what other programs have of it, and what is brought from elsewhere. */
@@ -1363,7 +1372,7 @@ async function main(): Promise<number> {
         const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held), steps: () => stepsShown(page, readFileSync(join(out, "files/steps.meno")), read, held) };
         const heard = () => heardHere(page, at.url, read, held);
         const dragged = () => draggedMeanwhile(page, at.url, NAME, readFileSync(join(out, "files/steps.meno")), read, held);
-        const one = Object.entries({ ...alone, heard, dragged, left: () => asItIsLeft(page, held), any: () => inAnyPage(page, at.url, NAME, errors, held), parts: () => partsFetched(page, { looked: [], asked: [] }, built, held), whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), copied: () => exportingFetched(page, at.url, NAME, errors, held), plugins: () => pluginsFetched(page, at.url, NAME, errors, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
+        const one = Object.entries({ ...alone, heard, dragged, left: () => asItIsLeft(page, held), any: () => inAnyPage(page, at.url, NAME, errors, held), parts: () => partsFetched(page, { looked: [], asked: [] }, built, held), keys: () => keysAndFingers(page), pasted: () => copiedAndPasted(page), whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), copied: () => exportingFetched(page, at.url, NAME, errors, held), plugins: () => pluginsFetched(page, at.url, NAME, errors, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {
           for (let round = 1, fallen = 0; round <= given("rounds"); round++) {
             const before = failed.length + errors.length;

@@ -59,7 +59,7 @@ slow machine, and more than once: `-- left slow=8 rounds=5` has the page's own t
 eight times slower and says of each round whether it held. What a line waits for is the
 thing itself, never a time guessed: a picture that stands still or goes on being drawn
 otherwise (`comesToRest`, `goesOn` in `ink.ts`), or a sign on the page (`until`).
-`-- parts` reads each part of the page in on a page that has nothing of Meno's yet, so that
+`-- keys` and `-- pasted` are the elements' keys and clipboard alone; `-- parts` reads each part of the page in on a page that has nothing of Meno's yet, so that
 all it needs comes with it: what the longest hold of a page is reckoned from.
 Then (`filesHere.ts`; alone: `npm run browser-element -- files`) a workspace's file with one of
 each kind of thing, made and read back by the app's own code run in Node (`page/whole.ts`), is

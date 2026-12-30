@@ -313,6 +313,8 @@ function made(): CustomElementConstructor {
       this.addEventListener("pointerenter", (e) => void (e.pointerType === "touch" || this.#reach()));
       this.addEventListener("focusin", () => void this.#reach());
       this.addEventListener("focusout", () => (this.#keys = false));
+      // (a mouse's press as it goes down, as the page itself takes it: where the picture pressed on is gone before it comes up, one given anew, no click is told)
+      this.addEventListener("pointerdown", (e) => void (e.pointerType === "touch" || e.button || this.#reach(true)));
       this.addEventListener("click", () => void this.#reach(true));
       // (files dragged over it bring the page, as the pointer does; dropped before it is there to take them, they are opened once it is)
       this.addEventListener("dragover", (e) => {
