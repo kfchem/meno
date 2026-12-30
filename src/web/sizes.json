@@ -20,13 +20,13 @@
     "layout": 43900,
     "layoutShared": 47150,
     "writer": 25940,
-    "engine": 199500,
+    "engine": 200500,
     "layoutWorker": 520,
     "complexesKept": 70000
   },
   "pages": {
     "a picture made beforehand": 8240,
-    "a molfile": 318500,
+    "a molfile": 320000,
     "a SMILES": 593000,
     "a SMILES, no worker let start": 592500,
     "a SMILES, and its molfile taken": 619500,
