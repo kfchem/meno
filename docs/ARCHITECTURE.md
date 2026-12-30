@@ -2448,7 +2448,12 @@ the kinds the plugins here or on offer online (their catalogue entries'
   labels follow as for any motion; its swing eases in and out, and another
   chosen waits for the one moving to come to rest. The atom that moves most
   goes 0.3 Å, once every 1.2 s, whatever the frequency. No arrows and no
-  spectrum (the maintainer).
+  spectrum (the maintainer). What the menu, the page and a film read is
+  `utils/motions` `listsAt`: the calculation's lists, and the frame in
+  sight's own vibrations, made a list once for what the frame holds, so that
+  a redraw begins no motion anew. A step's key takes the displacements by a
+  short sum (`motionsKey`), and an edit of the molecule passes them on
+  uncopied: undo's states hold them once.
 - A program's output is read by that program's own plugin, where it is
   added (PLUGINS.md, *Several plugins, one role*): ORCA's by the ORCA
   plugin, Gaussian's by the Gaussian plugin and xtb's by the xTB plugin

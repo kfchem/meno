@@ -2006,10 +2006,25 @@ beside its edge - being drawn over all of it.
   thermochemistry was dropped"): never carried onto another geometry or
   species. A workspace saved keeps them all, the vibrations too: opened
   again, "none" is still none. (Until 2026-10-24 a conformer set dropped
-  them: a Frequencies step on one gave nothing downstream.) The modes'
-  displacements stay with a molecule of one geometry's calculation, not
-  each frame's: a set of one conformer keeps its calculation whole, so
-  that its menu lists its vibrations as an output's opened does;
+  them: a Frequencies step on one gave nothing downstream.) A set of one
+  conformer keeps its calculation whole, so that its menu lists its
+  vibrations as an output's opened does;
+- **And its own motions** (`utils/motions`): each conformer keeps its
+  vibrations' displacements with their frequencies (the property `modes`
+  beside `vibrations`), and *Vibrations* in the set's menu lists and moves
+  those of the conformer in sight. They stay with it through *Rank*,
+  *Filter*, *Energy window* and the rest, in rows taken out of a table, in a
+  copy, and where outputs are joined as conformers, each atom's with the
+  atom where its file lists them in another order. Each vibration is kept
+  with three decimals of its largest number: programs write theirs at
+  lengths of their own, and only how far atoms go beside one another is
+  read. No atom is then more than 0.0006 Å from where every decimal would
+  have it, at the 0.3 Å a vibration is shown at. They add 2.7 MB to the file
+  of a set of 20 conformers of 50 atoms, growing with the square of the
+  atoms; a set whose motions would add more than 20 MB keeps its lowest
+  conformer's, every one's frequencies still, and its mark says whose
+  ("Motions kept for conformer 3 only"). A set saved before they were kept
+  opens as it was: its frequencies listed, nothing moving;
 - **As conformers**: the same entries, as a conformer set, all of a
   compound's in one atom order.
 

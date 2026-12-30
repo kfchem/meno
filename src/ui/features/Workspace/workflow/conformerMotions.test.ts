@@ -114,6 +114,22 @@ describe("each conformer's own motions", () => {
     expect(moves(asSet([entry]), 0)).toEqual(keptOf(3));
   });
 
+  it("are never carried onto another geometry or species: gone with the rest of their calculation", () => {
+    const entries = setEntries([set()], "conformers");
+    expect(entries[0].properties!.modes).toBeDefined();
+    const other = runMeno("species", entries, "conformers", { charge: "1", multiplicity: "2" });
+    if (!other.ok) throw new Error(other.said);
+    for (const e of other.kept) expect([e.properties?.vibrations, e.properties?.modes]).toEqual([undefined, undefined]);
+    const moved = entries[0].xyz.map((v, i) => (i === 3 ? v + 0.05 : v));
+    const again = workedOf("optimise", entries[0], { ...read(entries[0], 1, true), frames: [moved] }, ["tightbind 1.0.0"]);
+    if (isFailure(again)) throw new Error(again.why);
+    expect([(again as Worked).properties?.vibrations, (again as Worked).properties?.modes]).toEqual([undefined, undefined]);
+    // (worked out at their own geometry again, for an energy: theirs still)
+    const energy = workedOf("energy", entries[1], read(entries[1], 2, true), ["tightbind 1.0.0"]);
+    if (isFailure(energy)) throw new Error(energy.why);
+    expect(moves(asSet([energy as Worked]), 0)).toEqual(keptOf(2));
+  });
+
   it("a set of one keeps its calculation's own numbers, once", () => {
     const one = asSet([workedFor(1)]);
     expect(one.properties![0].modes).toBeUndefined();
@@ -193,7 +209,8 @@ describe("how much of them a file takes", () => {
     expect(MOTIONS_MOST).toBe(20_000_000);
   });
 
-  it("three decimals move no atom from where all of them would by more than 0.0003 angstrom, however small a program writes its numbers", () => {
+  // (each number at most half a thousandth of the largest off, so an atom 0.00026 A, and as much again where the atom that moves most, which sets the scale, is itself off)
+  it("three decimals move no atom from where all of them would by more than 0.0006 angstrom, however small a program writes its numbers", () => {
     let seed = 7;
     const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
     let most = 0;
@@ -208,7 +225,7 @@ describe("how much of them a file takes", () => {
     }
     expect(VIBRATION_PEAK).toBe(0.3);
     expect(most).toBeGreaterThan(0);
-    expect(most).toBeLessThan(0.0003);
+    expect(most).toBeLessThan(0.0006);
   });
 
   it("a step's key tells other motions apart by a few characters, not by all of them", () => {
