@@ -49,11 +49,11 @@ it("what is put round what is selected takes a table's room, and a step's: alone
 });
 
 it("a slide, a print frame and a box round what is selected are all put round that room", () => {
-  const text = readFileSync(new URL("../Workspace.tsx", import.meta.url), "utf8");
-  for (const row of ["onSlideAround", "onPrintFrameAround", "onBoxAround"]) {
-    const from = text.indexOf(`          ${row}={`);
-    expect([row, /\b(roomSelected|selectedBox)\(/.exec(text.slice(from))?.[1]]).toEqual([row, "roomSelected"]);
-  }
+  const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const roomBy = (text: string, from: string) => /\b(roomSelected|selectedBox|putAroundSelection)\(/.exec(text.slice(text.indexOf(from) + from.length))?.[1];
+  // (a slide and a print frame by one function, which may wait for the part that draws them)
+  for (const [row, by] of [["onSlideAround", "putAroundSelection"], ["onPrintFrameAround", "putAroundSelection"], ["onBoxAround", "roomSelected"]]) expect([row, roomBy(read("../Workspace.tsx"), `          ${row}={`)]).toEqual([row, by]);
+  expect(roomBy(read("../parts/askedAbout.ts"), "export function putAroundSelection(")).toBe("roomSelected");
 });
 
 it("holds the orbitals on what is selected: a p orbital's lobes over and under a bond are in the slide round it, as in an export's picture", () => {

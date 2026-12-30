@@ -2,15 +2,14 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { appendModel, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
-import type { Model } from "../store/types";
-import { boxOf } from "../chem/make3d";
+import type { Model, Molecule3D } from "../store/types";
+import { boxOf } from "../chem/blocks3d";
 import type { Frame } from "./entries";
 import { resultOf } from "./flow";
-import { cardHighOf, exitPlace, exitsOf, inputsOf, KINDS } from "./kinds";
+import { cardHighOf, exitPlace, exitsOf, inputAt, inputsOf, KINDS } from "./kinds";
 import { BETWEEN, CARD_H, CARD_PORTS, CARD_TALL, CARD_W, nearWire, PORT_STEP, portDown, PX, setTakes, stepGives, stepTakes, wirePath } from "./look";
 import { addStep } from "./model";
 import { placeResults, type RunResults, type RunWith } from "./run";
-import type { Molecule3D } from "../store/types";
 import { clearOf, exitStart, frameAt, lineFrom, placeAgain, placeFor } from "./place";
 
 describe("a step's exits' ports (docs/WORKFLOWS.md, *Exit ports*)", () => {
@@ -26,14 +25,17 @@ describe("a step's exits' ports (docs/WORKFLOWS.md, *Exit ports*)", () => {
       });
       // (its inputs too: each on its card shut)
       const inputs = inputsOf(kind);
-      inputs.forEach((_, k) => expect(stepTakes(s, k).y).toBeGreaterThan(s.y - cardHighOf(kind)));
-      const most = Math.max(exits.length, inputs.length, 1);
+      inputs.forEach((i) => expect(inputAt({ ...s, kind }, i.id).y).toBeGreaterThan(s.y - cardHighOf(kind)));
+      // (a Repeat's Again and Done stand on the right, under its exits: each side has its own number of ports)
+      const right = inputs.filter((i) => i.right).length;
+      const most = Math.max(exits.length + right, inputs.length - right, 1);
       // (as tall as a card shut is, of three ports or fewer; one port's step taller for each past three - never taller than its words can draw a card)
       expect(cardHighOf(kind)).toBeCloseTo(CARD_H + Math.max(0, most - CARD_PORTS) * PORT_STEP, 9);
       expect(cardHighOf(kind)).toBeLessThanOrEqual(CARD_TALL);
     }
-    // (three at most on a card of the usual height; Optimise to a saddle point's four - its Restraints the fourth - on one a port's step taller)
-    expect(KINDS.filter(({ kind }) => cardHighOf(kind) > CARD_H).map(({ kind }) => [kind, inputsOf(kind).length])).toEqual([["saddle-point", 4]]);
+    // (three at most on a card of the usual height; Optimise to a saddle point's four on the left - its Restraints the fourth - and a Repeat's four on the right, on one a port's step taller)
+    const tall = KINDS.filter(({ kind }) => cardHighOf(kind) > CARD_H).map(({ kind }) => [kind, inputsOf(kind).filter((i) => !i.right).length, exitsOf(kind).length + inputsOf(kind).filter((i) => i.right).length]);
+    expect(tall.sort()).toEqual([["repeat", 1, 4], ["saddle-point", 4, 2]]);
     // (its fourth input as far above its foot as a third is on a card of three)
     expect(cardHighOf("saddle-point") - portDown(3)).toBeCloseTo(CARD_H - portDown(2), 9);
   });

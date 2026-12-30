@@ -21,7 +21,7 @@ import { boundAt, faceOnSystems } from "../../../../lib/chem/perception/faceOn";
 import { readAs, undrawnHydrogens } from "./drawing";
 import { linesToMiddles } from "./etaLines";
 import { holdsMetal } from "./facesDrawn";
-import { fragmentsHolding } from "./cleanUp";
+import { fragmentsHolding } from "./pieces";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
 import { unitsWritten } from "./repeatUnits";
 import { runsOf } from "../../../../lib/chem/perception/stereo/runs";

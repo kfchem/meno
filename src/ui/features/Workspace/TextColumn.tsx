@@ -17,6 +17,7 @@ import { DURATION, EASE_SLIDE, FADE } from "../../theme/motion";
 import { documentOf, useEditor, useEditorStore } from "./store";
 import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
+import { usePage } from "../../page";
 import { usePageUse } from "./pageParts";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
 import SetTableBody from "./workflow/SetTableBody";
@@ -158,7 +159,9 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
   const [stepsWidth, setStepsWidth] = useState<number | null>(null);
   const pdfWidth = useEditor((s) => s.pdfColumnWidth);
   const setPdfWidth = useEditor((s) => s.setPdfColumnWidth);
-  const canvas = room || window.innerWidth;
+  // (till it is measured, what the page is shown in: an element is narrower than the window, and the column is there at its own width from its first frame)
+  const thisPage = usePage();
+  const canvas = room || thisPage.width;
   const widest = Math.max(COLUMN_NARROWEST, canvas * COLUMN_WIDEST);
   // (filling the workspace: as wide as the canvas, over all of it, the tabs and its own header kept)
   const filled = useEditor((s) => s.columnFilled);

@@ -34,10 +34,11 @@ const { emptyWorkspaceDocument, setAtomChemistry, setFigureChecked } = await imp
 const { setMembers, structureInputOf } = await import("../workflow/entries");
 const { findSet } = await import("../workflow/flow");
 const { createWorkspaceDocument } = await import("../document");
-const { exportedDrawn, structureFileText } = await import("../fileActions");
+const { exportedDrawn } = await import("../fileActions");
+const { structureFileText } = await import("../exportMade");
 const { connectStoreToDocument, storeOf } = await import("../store");
 const { chosenDrawn } = await import("./compoundsExported");
-const { partOf } = await import("../chem/cleanUp");
+const { partOf } = await import("../chem/structuresIn");
 const { readStructures } = await import("../../../../lib/io/structures");
 
 /** Each page's figures read: their structures kept, their numbers in the index. */

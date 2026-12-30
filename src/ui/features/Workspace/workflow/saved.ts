@@ -6,7 +6,7 @@
  */
 import type { JobState } from "../../../../lib/jobs";
 import { readAnewIn } from "../../../../lib/entry";
-import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RanAnew, RanOn, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Turn3D, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DoerKept, DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RanAnew, RanOn, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Turn3D, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
 import { readCarried3D, readDrawn, readPicture } from "../utils/copyPaste";
 import { numberIn, tableIn } from "../../../../lib/table";
 import { chartIn } from "../../../../lib/chart";
@@ -18,7 +18,7 @@ import { KINDS, type SetHolds, type SetKind, type StepKind } from "./kinds";
 import { readAnswered, readAnswers, readAsked, readProposed } from "./asked";
 import { SET_KINDS } from "../../../../lib/plugins/steps";
 import { readDrawnRecord, structureMember } from "./entries";
-import { NAMED_KEPT, readRefused } from "./programsKept";
+import { HOW_KEPT, NAMED_KEPT, readRefused } from "./programsKept";
 import { leftOut, readEach } from "../utils/readNotes";
 import { isJobKey } from "../../../../lib/jobKeys";
 
@@ -45,6 +45,13 @@ function coreIn(v: unknown): SeriesCore | undefined {
   const bonds = c.bonds.filter((b): b is [number, number] => Array.isArray(b) && b.length === 2 && place(b[0]) && place(b[1]));
   const attach = Object.fromEntries(Object.entries(c.attach as Record<string, unknown>).filter(([k, v]) => /^R\d+$/.test(k) && Array.isArray(v) && v.length > 0 && v.every(place))) as Record<string, number[]>;
   return bonds.length === c.bonds.length && Object.keys(attach).length ? { atoms: c.atoms as number[], bonds, attach } : undefined;
+}
+
+/** Turns of a set's molecules in 3D by their places, under `key`: those that read; nothing, where none does. */
+function turnsIn(key: "turned" | "turnSaid", v: unknown): Pick<WorkflowSet, "turned" | "turnSaid"> {
+  const given = Object.entries(v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+  const turns = given.filter(([at, t]) => /^\d+$/.test(at) && Array.isArray(t) && t.length === 4 && t.every(isNum));
+  return turns.length ? { [key]: Object.fromEntries(turns) as Record<number, Turn3D> } : {};
 }
 
 function membersIn(v: unknown): Member[] | undefined {
@@ -94,11 +101,9 @@ function readSet(v: unknown): WorkflowSet | null {
       return members ? { members } : {};
     })(),
     // (how its molecules in 3D were turned as it was laid out for them, by their places: those that read - of one that does not, none, as of a set saved before sets kept them)
-    ...(() => {
-      const given = Object.entries(b.turned && typeof b.turned === "object" ? (b.turned as Record<string, unknown>) : {});
-      const turned = given.filter(([at, t]) => /^\d+$/.test(at) && Array.isArray(t) && t.length === 4 && t.every(isNum));
-      return turned.length ? { turned: Object.fromEntries(turned) as Record<number, Turn3D> } : {};
-    })(),
+    //  (and what came in said of those turned by hand, alike)
+    ...turnsIn("turned", b.turned),
+    ...turnsIn("turnSaid", b.turnSaid),
     // (the core its series shares, by its atoms' places: a result set's alone)
     ...(() => {
       const core = made ? coreIn(b.core) : undefined;
@@ -197,6 +202,15 @@ function broughtNothing(r: { nothing?: unknown; stopped?: unknown; kind?: unknow
   return r.nothing === true || (!r.results && ((r.stopped === true && r.kind !== "repeat") || (Array.isArray(r.unaccounted) && r.unaccounted.length > 0)));
 }
 
+/** Who did a run and how it was set, in words, as a file keeps them (store/types `StepRan.doer`): short lines, or none of it; a file of before they were kept has none. */
+function readDoer(v: unknown): DoerKept | undefined {
+  const { name, how, looks } = (v ?? {}) as { name?: unknown; how?: unknown; looks?: unknown };
+  const line = (x: unknown, most: number): x is string => typeof x === "string" && !!x.trim() && x.length <= most;
+  if (!line(name, 200)) return undefined;
+  const of = Array.isArray(looks) ? looks.filter((l): l is string => line(l, 200) && l.includes("@")) : [];
+  return { name, ...(line(how, HOW_KEPT) ? { how } : {}), ...(of.length ? { looks: of } : {}) };
+}
+
 function readRan(v: unknown): StepRan | undefined {
   const r = v as { at?: unknown; ok?: unknown; said?: unknown; input?: unknown; stopped?: unknown; took?: unknown; jobs?: unknown; kind?: unknown; options?: unknown; kept?: unknown; keep?: unknown } | undefined;
   if (!r || !isNum(r.at) || typeof r.ok !== "boolean" || typeof r.said !== "string" || typeof r.input !== "string") return undefined;
@@ -229,6 +243,10 @@ function readRan(v: unknown): StepRan | undefined {
     ...readAccounting(r),
     ...(KINDS.some((k) => k.kind === r.kind) ? { kind: r.kind as StepKind } : {}),
     ...(Object.keys(options).length ? { options } : {}),
+    ...(() => {
+      const doer = readDoer((r as { doer?: unknown }).doer);
+      return doer ? { doer } : {};
+    })(),
     // (a run the chemist keeps: never dropped while kept)
     ...(r.keep === true ? { keep: true as const } : {}),
     // (the questions it left waiting, and those it met answered: each whole, or left out)

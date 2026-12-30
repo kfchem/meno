@@ -133,3 +133,30 @@ describe("what a menu's row puts down", () => {
     expect(cam.position.x).toBeCloseTo(12.4, 6);
   });
 });
+
+describe("what is pasted where the pointer is", () => {
+  it("larger than the view, has it ease out till all of it is seen, and stay there", async () => {
+    for (const cover of [0, 320]) {
+      const { cam, ask } = await page(cover);
+      await ask((s) => s.requestShow({ x0: -10, x1: 50, y0: -4, y1: 4 }, true));
+      // (48 px kept clear either side, its middle in the middle of what the column leaves)
+      const zoom = (800 - cover - 96) / 60;
+      const goal = viewGoalOf(cam)!;
+      expect(goal.zoom).toBeCloseTo(zoom, 6);
+      expect(goal.x).toBeCloseTo(20 + cover / 2 / zoom, 6);
+      expect(goal.y).toBeCloseTo(0, 6);
+    }
+  });
+
+  it("no larger than the view, moves nothing, though some of it lies outside", async () => {
+    const { cam, ask } = await page();
+    await ask((s) => s.requestShow({ x0: 10, x1: 45, y0: -3, y1: 3 }, true));
+    expect(viewGoalOf(cam)).toBeUndefined();
+    // (tall, beside the column)
+    const beside = await page(320);
+    await beside.ask((s) => s.requestShow({ x0: 0, x1: 23, y0: -14, y1: 14 }, true));
+    expect(viewGoalOf(beside.cam)).toBeUndefined();
+    await beside.ask((s) => s.requestShow({ x0: 0, x1: 25, y0: -14, y1: 14 }, true));
+    expect(viewGoalOf(beside.cam)!.zoom).toBeCloseTo(384 / 25, 6);
+  });
+});

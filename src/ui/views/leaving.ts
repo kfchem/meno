@@ -10,7 +10,7 @@
 import type { State, TabInstance } from "../../lib/core";
 import type { DocumentStore } from "../../lib/doc";
 import { quietlyAmended } from "../../lib/doc/document";
-import { allWritten, namesBeingWritten, saveUnderWay } from "../../lib/doc/beingWritten";
+import { allWritten, namesBeingWritten, saveUnderWay, watchWriting } from "../../lib/doc/beingWritten";
 import { closingOf, closingSaid, TAB_WAIT_SAID, tabGoesSaid, WAIT_SHOWN_AFTER_MS, waitSaid, writingSaid, type Closing, type Goes } from "../../lib/doc/closing";
 import { saverOf } from "../../lib/doc/savers";
 import { turnsOf } from "../../lib/doc/saveTurns";
@@ -77,11 +77,11 @@ export function leavingOf(shell: LeavingShell): Leaving {
   };
   const labelOf = (id: string, none: string) => shell.tabs().tabsById[id]?.meta.label ?? none;
   // The tabs with unsaved changes - one just saved is none, as its document
-  // says before the tab is drawn so; a structure from a document has none:
-  // its document has them already.
+  // says before the tab is drawn so; so is a structure from an Office
+  // document, once that has taken the last change.
   const unsaved = (): string[] =>
     Object.values(shell.tabs().tabsById)
-      .filter((t) => t.meta.dirty && (shell.documentOf(t.meta.id)?.doc.history().dirty ?? true) && officeIdOf(t) == null)
+      .filter((t) => t.meta.dirty && (shell.documentOf(t.meta.id)?.doc.history().dirty ?? true))
       .map((t) => t.meta.id);
   // The jobs a tab's workspace has waiting or running (docs/WORKFLOWS.md,
   // *When Meno closes*): they go on without Meno - but a workspace closed
@@ -137,8 +137,19 @@ export function leavingOf(shell: LeavingShell): Leaving {
     sameUnsent(then, now) && (!!now.onlyUnsent || (!then.onlyUnsent && (Object.is(quietlyAmended(then.state), now.state) || onlyJobs(now.id, then.state, now.state))));
   // (what is asked or waited for now: a tab's wait takes away its own card alone)
   let shown: Leave | null = null;
+  // (while a tab's question stands: saved since, its name still asked for as that came up, there is nothing left to ask, and it closes)
+  let savedSince: (() => void) | undefined;
   const show = (what: Leave | null) => {
     shown = what;
+    savedSince = void savedSince?.();
+    if (what?.kind === "tab")
+      savedSince = watchWriting(() => {
+        if (goesWith(what.id)) return;
+        show(null);
+        if (!shell.tabs().tabsById[what.id]) return;
+        if (saveUnderWay(what.id)) void closeOnceSaved(what.id);
+        else closeSaved(what.id);
+      });
     shell.show(what);
   };
   // (the tabs that close once they are saved, each by the asking: called off, it is there no more)
@@ -222,6 +233,13 @@ export function leavingOf(shell: LeavingShell): Leaving {
     if (g && !g.had && !(g.onlyUnsent && then && sameUnsent(then, g))) return show({ kind: "tab", id, after: "asked" });
     if (!lastAsWritten(id)) shell.close(id);
   };
+  /** A structure from an Office document, changed since that was last given it: sent what is still to go, then closed, nothing asked; asked about where the document did not take it. */
+  const sendThenClose = async (id: string) => {
+    const sent = (await saverOf(id)?.()) ?? false;
+    if (!shell.tabs().tabsById[id]) return;
+    if (goesWith(id)) return show({ kind: "tab", id, after: sent ? "asked" : "failed" });
+    closeSaved(id);
+  };
   /** Tab `id` let go of as it is now, its jobs stopped; asked about again where it was changed while they were, and nothing else is lost: a file begun to be written is waited for, where Meno goes with the tab. What was changed since its save began let go of, that save is waited for: `asked`, what the question was about. */
   const discardThenClose = async (id: string, asked: Goes | undefined) => {
     show(null);
@@ -248,7 +266,7 @@ export function leavingOf(shell: LeavingShell): Leaving {
     lastAsWritten,
     anyUnsent: () => Object.keys(shell.tabs().tabsById).some((id) => unsentIn(id).length > 0),
     closeTab: (id) => {
-      if (goesWith(id)) return show({ kind: "tab", id });
+      if (goesWith(id)) return officeIdOf(shell.tabs().tabsById[id]) == null ? show({ kind: "tab", id }) : void sendThenClose(id);
       if (saveUnderWay(id)) return void closeOnceSaved(id);
       closeSaved(id);
     },

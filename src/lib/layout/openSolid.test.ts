@@ -8,6 +8,7 @@ import { forgetLaidOut, layout2D } from "./engine";
 import { formFaults } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { perceive } from "./perceive";
+import { misreadCentres } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
 
@@ -21,6 +22,10 @@ const GLUCOSE = "OCC1OC(O)C(O)C(O)C1O";
 const PAEONIFLORIN = "C[C@]12C[C@@]3([C@@H]4C[C@]1([C@@]4([C@H](O2)O3)COC(=O)C5=CC=CC=C5)O[C@H]6[C@@H]([C@H]([C@@H]([C@H](O6)CO)O)O)O)O";
 const HUPERZINE_A = "C/C=C/1\\[C@@H]2CC3=C([C@]1(CC(=C2)C)N)C=CC(=O)N3";
 const PICROTOXININ = "CC(=C)[C@@H]1[C@@H]2[C@@H]3[C@@]4([C@]([C@H]1C(=O)O2)(C[C@@H]5[C@]4(O5)C(=O)O3)O)C";
+const CAMPHOR_GIVEN = "CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2";
+const SCOPOLAMINE = "CN1[C@@H]2C[C@H](C[C@H]1[C@H]3[C@@H]2O3)OC(=O)[C@H](CO)c4ccccc4";
+/** Whether `smiles` is drawn with a ring system seen in space. */
+const inSpace = (smiles: string) => layout2D(fromSmiles(smiles)).solid.some(Boolean);
 /** `smiles` with every centre's configuration taken out. */
 const open = (smiles: string) => smiles.replace(/@+/g, "");
 
@@ -57,8 +62,35 @@ describe("a structure typed with no configuration: its systems drawn flat", () =
     expect(deep(`${open(ACONITINE)}.C[C@H](N)C(=O)O`, 46)).toBe(0);
   }, 60000);
 
-  it("a lone cage is drawn as its solid whatever is given: camphor 11 atoms with a depth, norbornane 7, cocaine typed without its centres 11", () => {
-    expect([deep(CAMPHOR), deep(NORBORNANE), deep(open(COCAINE))]).toEqual([11, 7, 11]);
+  it("a lone cage is drawn as its solid where every centre in it is given, or none can be: camphor, cocaine, scopolamine; norbornane, adamantane, cubane, tropinone", () => {
+    const TROPINONE = "CN1C2CCC1CC(=O)C2";
+    expect([CAMPHOR_GIVEN, COCAINE, SCOPOLAMINE, NORBORNANE, "C1C2CC3CC1CC(C2)C3", "C12C3C4C1C5C2C3C45", TROPINONE].map(inSpace)).toEqual([true, true, true, true, true, true, true]);
+  });
+
+  it.each([
+    ["camphor", CAMPHOR],
+    ["cocaine", open(COCAINE)],
+    ["tropine", "CN1C2CCC1CC(O)C2"],
+    ["alpha-pinene", "CC1=CCC2CC1C2(C)C"],
+    ["bicyclo[2.2.1]heptan-2-ol", "OC1CC2CCC1C2"],
+    ["scopolamine", open(SCOPOLAMINE)],
+    // (some of the cage's centres given and one open, and one given that is not the cage's)
+    ["borneol, its alcohol's centre open", "CC1(C)[C@@H]2CC[C@@]1(C)C(O)C2"],
+    ["cocaine, its ester's centre open", "CN1[C@H]2CC[C@@H]1C([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC"],
+    ["scopolamine, its acid's centre given alone", "CN1C2CC(CC1C3C2O3)OC(=O)[C@H](CO)c4ccccc4"],
+  ])("a lone cage with a centre left open is drawn flat, what is given read back as given: %s", (_, smiles) => {
+    expect(inSpace(smiles)).toBe(false);
+    const input = fromSmiles(smiles);
+    const mol = perceive(input);
+    const out = layout2D(input);
+    expect(misreadCentres(input, out)).toEqual([]);
+    // (no atom, label or bond of it on something not its own: scopolamine's methyl lay on the carbon across its ring)
+    const at = new Map(input.atoms.map((_, a) => [a, { x: out.x[a], y: out.y[a] }]));
+    expect(openFlatFaults(mol, mol.pieces[0], at, mol.systems[0].atoms).faults).toBe(0);
+  });
+
+  it("an open cage with no flat drawing that reads keeps its solid: epibatidine, its NH on the bonds of the ring round it", () => {
+    expect(inSpace("Clc1ccc(cn1)C1CC2CCC1N2")).toBe(true);
   });
 
   it("glucose typed without its centres stays flat, no chair", () => {

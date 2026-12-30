@@ -5,7 +5,8 @@ import { letViewGoalGo, setViewGoal, viewGoalOf } from "../components/viewGoal";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
-import { placeRow, type Box, type Turned } from "../chem/make3d";
+import { placeRow, type Turned } from "../chem/make3d";
+import type { Box } from "../chem/blocks3d";
 import { madeRoom } from "./fitExtent";
 
 // (a canvas 1000 by 600 pixels at a zoom of 10: 100 by 60 of the page, its middle at the origin)

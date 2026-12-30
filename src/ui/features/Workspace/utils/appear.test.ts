@@ -604,3 +604,28 @@ describe("what came onto the page with a structure (broughtWith)", () => {
     expect(broughtWith(was, pageOf(page), pageOf(page, [arrow(2, 5)]))).toBe(was);
   });
 });
+
+describe("a page not seen yet (`made` Infinity)", () => {
+  it("has all that was put down there at once: one just put down, one held for its letters, one on its way", () => {
+    const appeared = { 1: 500, 2: 490, 3: 480 };
+    const seen = new Map([[480, 990]]);
+    const holding = new Set([490]);
+    const on = appearedOnClock(appeared, seen, 1000, Infinity, new Set([490]), holding);
+    expect(on.appeared).toEqual({ 1: 1000 - APPEAR_MS, 2: 1000 - APPEAR_MS, 3: 1000 - APPEAR_MS });
+    expect([on.fresh, [...on.held], [...holding]]).toEqual([[], [], []]);
+    expect(stillAppearing(on.appeared, 1000)).toBe(false);
+    // (seen from now on: none of them comes again, and one put down since does)
+    const then = appearedOnClock({ ...appeared, 4: 1010 }, seen, 1016, 0, new Set(), holding);
+    expect(then.fresh).toEqual([1010]);
+    expect(stillAppearing({ 1: then.appeared[1], 2: then.appeared[2], 3: then.appeared[3] }, 1016)).toBe(false);
+  });
+
+  it("has all that left it gone at once, one on its way too", () => {
+    const [now, onItsWay] = [500, 480].map((at) => ({ atoms: [{ id: at }], bonds: [], at, from: 1 }));
+    const seen = new WeakMap([[onItsWay, { at: 990, from: 1 }]]);
+    const { left, fresh } = leftOnClock([now, onItsWay], seen, 1000, Infinity, () => undefined);
+    expect(left.map((l) => l.at)).toEqual([1000 - LEAVE_MS, 1000 - LEAVE_MS]);
+    expect(fresh).toEqual([]);
+    expect(leftOnClock([now, onItsWay], seen, 1016, 0, () => undefined).left.map((l) => l.at)).toEqual([1000 - LEAVE_MS, 1000 - LEAVE_MS]);
+  });
+});

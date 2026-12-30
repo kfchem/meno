@@ -12,7 +12,7 @@ import { WRITERS } from "../../../lib/io/writers";
 import { valuesOf } from "../../../lib/options";
 import { mmOfPx, namedSaid } from "../../../lib/picture/askedWidth";
 import ExportSize from "./ExportSize";
-import { pictureDrawn, seenDrawingSvg } from "./fileActions";
+import { pictureDrawn, seenDrawingSvg } from "./exportMade";
 import { drawnPng, PNG_TOO_LARGE } from "./picture";
 import type { Drawn } from "./store/types";
 import { tooLarge } from "./utils/pictureTooLarge";

@@ -12,8 +12,9 @@ import { ARRANGEMENT_SAID, arrangementAs } from "../utils/arrangement";
 import { cleanUp } from "./cleanUp";
 import { drawingOf } from "./drawing";
 import { smilesToCopy } from "./drawnSmiles";
-import { nextFree } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({

@@ -1353,7 +1353,7 @@ export function readsAsNothing(label: string): boolean {
   const nothing =
     !TABLE.some((e) => e.symbol === label) &&
     label !== "R#" &&
-    !/^R\d+$/.test(label) &&
+    !/^R\^?\d+(?:,\d+)*$/.test(label) &&
     !GENERIC_SYMBOLS.has(label) &&
     !VARIABLE_NAMES.has(label) &&
     // (a metal with its ligands not stated - LnPd, MgX - is the metal: ./ligandsNotStated)

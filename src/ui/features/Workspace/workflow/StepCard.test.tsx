@@ -80,7 +80,9 @@ describe("an open step's runs", () => {
     if (Array.isArray(n)) return n.flatMap(buttons);
     if (!n || typeof n !== "object" || !("props" in n)) return [];
     const e = n as ReactElement<{ onClick: () => void; children: ReactNode }>;
-    return [...(e.type === "button" ? [e] : []), ...buttons(e.props.children)];
+    // (its options are given by a function: what they are while the card is open)
+    const inner = e.props.children as ReactNode | ((held: object, leaving: boolean) => ReactNode);
+    return [...(e.type === "button" ? [e] : []), ...buttons(typeof inner === "function" ? inner({}, false) : inner)];
   };
 
   it("are each kept and shown by its own buttons, the run that is shown with none to show it", () => {
@@ -110,5 +112,43 @@ describe("an open step's runs", () => {
     });
     for (const b of buttons(drawn).filter((x) => ["Keep", "Kept", "Show"].includes(String(x.props.children)))) b.props.onClick();
     expect(pressed).toEqual([["keep", -1, true], ["keep", 0, true], ["show", 0], ["keep", 1, false], ["show", 1]]);
+  });
+});
+
+describe("an opened card on a page given to be looked at", () => {
+  const info = kindInfo("energy-window");
+  const nothing = () => {};
+  const card = (more: object) =>
+    renderToString(
+      <StepCard
+        step={{ id: 1, kind: "energy-window", x: 0, y: 0 } as WorkflowStep} info={info} who="Meno" how="" state="done" open inputs={[]}
+        optionList={info.options!} options={{ within: "3" }} kinds={[{ kind: "energy-window", name: "Energy window" }, { kind: "rank", name: "Rank" }]}
+        runs={[{ at: 2, name: "now", said: "2 kept", how: "", index: -1, keep: false }, { at: 1, name: "before", said: "3 kept", how: "", index: 0, keep: true }]} drops="1 run"
+        onClose={nothing} onOptions={nothing} onKind={nothing} onShowRun={nothing} onKeepRun={nothing} onCardDown={nothing} onContextMenu={nothing} onHover={nothing}
+        {...more}
+      />,
+    );
+  const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]).filter((b) => /^(Keep|Kept|Show|Close)$/.test(b));
+
+  it("reads its options and its runs, and has nothing to press that would change them", () => {
+    const html = card({ looked: true });
+    expect(html).toMatch(/<fieldset disabled=""/);
+    expect(html).toContain("3 kept");
+    expect(html).not.toContain("Calculation");
+    expect(buttons(html)).toEqual(["Close"]);
+  });
+
+  it("is said to have no options, but where how it was set is known by its run alone, and said in its line", () => {
+    expect(card({ optionList: [] })).toContain("No options");
+    expect(card({ optionList: [], setAs: true, how: "2400 px" })).not.toContain("No options");
+  });
+
+  it("edited, as in the app, has all of it; and what running again would drop only where it can run", () => {
+    const html = card({});
+    expect(html).not.toMatch(/<fieldset disabled/);
+    expect(html).toContain("Calculation");
+    expect(buttons(html)).toEqual(["Keep", "Kept", "Show", "Close"]);
+    expect(html).toContain("Running again drops 1 run");
+    expect(card({ runsNothing: true })).not.toContain("Running again");
   });
 });

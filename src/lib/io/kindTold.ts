@@ -1,7 +1,8 @@
 /** Meno's own kinds of file, and what a file is told to be among the kinds given: ./kinds, which gives these on, says how, and holds the kinds the plugins added bring. */
 import { CUBE_MARK } from "../calc/cube";
 import { recordName, RECORD_NAMES } from "../chem/pdb";
-import { folded, markAt, type GrammarDecl, type Mark } from "../plugins/manifest";
+import { folded, markAt } from "../plugins/declared";
+import type { GrammarDecl, Mark } from "../plugins/manifest";
 
 /** How much of a file's start is looked at to tell what it is. */
 export const MARK_REACH = 64 * 1024;

@@ -14,7 +14,7 @@
  * once that save is written, and a save that is not - it fails, or asks
  * something first - was not let go of with it.
  */
-import { allWritten, namesBeingWritten, watchUnwritten, type Ended, type SaveUnderWay, type Unwritten } from "./beingWritten";
+import { allWritten, namesBeingWritten, watchUnwritten, watchWriting, type Ended, type SaveUnderWay, type Unwritten } from "./beingWritten";
 import type { WindowClosing } from "../update";
 
 /** How long a file is waited for before that is shown, in ms, a default chosen here: most are written by then. */
@@ -105,10 +105,23 @@ export function closingOf(w: ClosingWindow): Closing {
   };
   // (while the question stands: a file it says is still being saved that then is not is a question of its own, which names it)
   let stands: ReturnType<typeof watchUnwritten> | undefined;
+  // (and one whose name was still asked for as it came up, saved since: with nothing left to ask about, Meno goes on to close, as asked)
+  let savedSince: (() => void) | undefined;
   const show = (what: "ask" | "wait" | null, anew = false) => {
-    if (what === "ask") stands ??= watchUnwritten(() => show("ask", true));
-    else stands = void stands?.stop();
+    if (what === "ask") {
+      stands ??= watchUnwritten(() => show("ask", true));
+      savedSince ??= watchWriting(goOn);
+    } else {
+      stands = void stands?.stop();
+      savedSince = void savedSince?.();
+    }
     w.show(what, anew);
+  };
+  const goOn = () => {
+    if (!stands || open().length) return;
+    const mine = next();
+    show(null);
+    void leave(answered ? "saved" : "none", mine);
   };
   /** What is still to be asked about: what would go and was not let go of - where only its jobs went on, not once Meno is closing for all else. */
   const open = () =>

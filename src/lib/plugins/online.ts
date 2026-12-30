@@ -9,9 +9,10 @@
  */
 import { askToConnect, useNetwork, type ConsentRequest } from "../net/network";
 import { acceptCatalogue, CATALOGUE_HOSTS, CATALOGUE_PURPOSE, type CatalogueEntry } from "./catalogue";
-import { refreshPlugins, setListedNames } from "./known";
+import { refreshPlugins } from "./inPlace";
+import { setListedNames } from "./known";
 import { acceptManifest } from "./manifest";
-import { onlineEntry, useOnline, type Online } from "./listed";
+import { getsBy, onlineEntry, useOnline, type Online } from "./listed";
 import { ofPlugins, type OfPlugins } from "./ofPlugins";
 
 export { onlineEntry, useOnline, type Online };
@@ -135,6 +136,9 @@ export async function getPlugin(entry: CatalogueEntry, files: PluginFiles = PLUG
   await files.commit(stage);
   await files.reload();
 }
+
+// (what adds one asks for its files by the entry it has: ./listed)
+getsBy((entry) => getPlugin(entry));
 
 /**
  * A plugin's files taken away, where it is here and not added (Meno's

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { identityOfDrawn } from "../chem/identityOf";
-import { blocksOf } from "../chem/make3d";
+import { blocksOf } from "../chem/blocks3d";
 import type { Atom, Bond, Model } from "../store/types";
 import { editorModelOf } from "../utils/io";
 import { chairDrawing, seenPlaces } from "./chair";

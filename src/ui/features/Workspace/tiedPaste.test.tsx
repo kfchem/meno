@@ -8,6 +8,7 @@ import { useClipboardActions } from "./clipboardActions";
 import { readRecord } from "./utils/copyPaste";
 import { dragSelection } from "./utils/dragSelection";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
+import "../../../testing/exportingThere";
 
 // Words that belong to a structure through the page's own copy and paste (the hook as the page runs it, the clipboard
 // Meno holds outside the app), then everything that reads their tie: a drag of the pasted copy, deletes, undo and redo.
@@ -180,5 +181,24 @@ describe("a paste with the pointer in a conversation's frame", () => {
       if (inIt) expect(things.every((a) => a.x > x0 && a.x < x1 && a.y > y0 && a.y < y1)).toBe(true);
       else expect([Math.max(...things.map((a) => a.x)) < x0 || Math.min(...things.map((a) => a.x)) > x1 || Math.max(...things.map((a) => a.y)) < y0 || Math.min(...things.map((a) => a.y)) > y1, st.showRequest!.n > shown]).toEqual([true, true]);
     }
+  });
+});
+
+describe("a paste with the pointer on the page", () => {
+  it("lies about the pointer, and asks for the view to take it in where it is larger than the view", async () => {
+    const { doc, store, clip } = await mounted();
+    drawn(store);
+    // (a structure 150 long)
+    doc.edit("long", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a, k) => (k === 2 ? { ...a, x: a.x + 150 } : a)) } }) as never);
+    store.getState().selectStructure(store.getState().model.atoms[0].id);
+    await act(async () => void (await clip.copy()));
+    const shown = store.getState().showRequest?.n ?? 0;
+    await act(async () => void (await clip.paste({ x: 0, y: 400 })));
+    const st = store.getState();
+    const xs = st.model.atoms.slice(3).map((a) => a.x);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(0, 0);
+    expect(st.showRequest).toMatchObject({ n: shown + 1, larger: true });
+    expect(st.showRequest!.box.x0).toBeLessThanOrEqual(Math.min(...xs));
+    expect(st.showRequest!.box.x1).toBeGreaterThanOrEqual(Math.max(...xs));
   });
 });

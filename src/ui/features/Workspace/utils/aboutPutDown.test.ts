@@ -5,7 +5,8 @@ import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { cleanUp } from "../chem/cleanUp";
-import { OPEN_NOT_TOLD, smilesArriving, smilesSaid, withoutStereoOpen, type OpenTold } from "../chem/fromSmiles";
+import { smilesArriving } from "../chem/fromSmiles";
+import { OPEN_NOT_TOLD, smilesSaid, withoutStereoOpen, type OpenTold } from "../chem/openSaid";
 import { aboutPutDown, opensSaid } from "./opensSaid";
 import { tiedAfter, tiedTo } from "./tiedSaying";
 

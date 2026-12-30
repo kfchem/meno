@@ -7,7 +7,7 @@
 import type { EditorStore } from "../store";
 import { sayOfWorkspace } from "../../../notices";
 import type { Held } from "./guiding";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import { newmanTurn, newmansIn, turnOf } from "../projections/newman";
 import { hostOf } from "../../../../lib/page/host";
 

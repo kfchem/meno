@@ -116,8 +116,9 @@ describe("a structure from its SMILES, read by Meno itself", () => {
   });
 
   it("reads a carbene as the singlet it is where an N, an O, an S or a halogen stands beside it, and says it is not given where nothing does", async () => {
-    const { structureFromSmiles, smilesSaid, withoutStereoOpen } = await import("./fromSmiles");
-    const { blockOf } = await import("./make3d");
+    const { structureFromSmiles } = await import("./fromSmiles");
+    const { smilesSaid, withoutStereoOpen } = await import("./openSaid");
+    const { blockOf } = await import("./blocks3d");
     const { speciesOf } = await import("../../../../lib/io/writers");
     const { undrawnHydrogens } = await import("./drawing");
     // (its multiplicity as a calculation is given it: of its atoms, hydrogens and all)
@@ -154,8 +155,9 @@ describe("a structure from its SMILES, read by Meno itself", () => {
   });
 
   it("gives a carbon that lends its pair to a metal no unpaired electron and no hydrogen more, typed or pasted, cleaned up, and written and read again", async () => {
-    const { structureFromSmiles, withoutStereoOpen } = await import("./fromSmiles");
-    const { blockOf } = await import("./make3d");
+    const { structureFromSmiles } = await import("./fromSmiles");
+    const { withoutStereoOpen } = await import("./openSaid");
+    const { blockOf } = await import("./blocks3d");
     const { laidOut: cleaned } = await import("./cleanUp");
     const { drawnSmiles } = await import("./drawnSmiles");
     const { undrawnHydrogens } = await import("./drawing");
@@ -188,7 +190,8 @@ describe("a structure from its SMILES, read by Meno itself", () => {
   }, 60_000);
 
   it("keeps a configuration only an isotope makes, and draws it: each hand its own", { timeout: 120000 }, async () => {
-    const { structureFromSmiles, withoutStereoOpen } = await import("./fromSmiles");
+    const { structureFromSmiles } = await import("./fromSmiles");
+    const { withoutStereoOpen } = await import("./openSaid");
     const { identityOfDrawn } = await import("./identityOf");
     for (const [one, other] of [
       ["C[C@H]([2H])CC", "C[C@@H]([2H])CC"],
@@ -293,7 +296,7 @@ describe("a SMILES given alone, as the MOL block of Meno's drawing of it (smiles
 
 describe("what is said of a structure read from a SMILES as it goes onto the page (smilesSaid)", () => {
   it("the stereo it leaves open, that it came as drawn, and each sentence of what its marks state that the drawing does not show - in that order", async () => {
-    const { smilesSaid } = await import("./fromSmiles");
+    const { smilesSaid } = await import("./openSaid");
     expect(smilesSaid({})).toBe("");
     const unshown = ["Its 2nd atom, [As@TB1], is marked with the arrangement of a trigonal bipyramid, which the drawing does not show."];
     expect(smilesSaid({ unshown })).toBe(unshown[0]);

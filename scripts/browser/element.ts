@@ -7,7 +7,8 @@
  * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); steps: of a workflow that has been run (./stepsShown.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts); cleaning: of Clean-up, as it comes (./cleaningFetched.ts); dragged: of a drag that parts of the page come under (./draggedMeanwhile.ts); any: of it in any author's page (./anyPage.ts); left: of its page as a visitor finds and leaves it (./asItIsLeft.ts)
+ *   npm run browser-element -- steps slow=8 rounds=5   # the page's own thread as much slower, and a part named gone through as often, each round told
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -23,17 +24,24 @@ import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { asItIsLeft, ETHANE } from "./asItIsLeft";
 import { partsFetched } from "./partsFetched";
 import { IN_THE_PICTURE, picturePage, pictureRead } from "./pictureRead";
+import { comesWhole, comesWholePage } from "./comesWhole";
 import { slidesFetched, slidesPages } from "./slidesFetched";
 import { stylesOpened, stylesPage } from "./stylesOpened";
 import { textsFetched, textsPages } from "./textsFetched";
+import { cleaningFetched, cleaningPages } from "./cleaningFetched";
+import { exportingFetched, exportingPages } from "./exportingFetched";
+import { pluginsFetched, pluginsPages } from "./pluginsFetched";
+import { draggedMeanwhile, draggedPages } from "./draggedMeanwhile";
 import { workflowFetched, workflowPages } from "./workflowFetched";
+import { anyPages, inAnyPage } from "./anyPage";
 import { columnHere } from "./columnHere";
 import { heardHere } from "./heardHere";
 import { filesHere, wholeFiles } from "./filesHere";
+import { stepsShown } from "./stepsShown";
 import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
-import { errorsHeard, served, until } from "./served";
+import { came, errorsHeard, served, until } from "./served";
 import { pageFilesHeld, readFetched } from "./pageFiles";
 
 const ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -53,6 +61,8 @@ const KEPT = { "cache-control": "max-age=3600" };
 const twice = (asked: readonly string[]) => [...new Set(asked.filter((a, i) => asked.indexOf(a) !== i))];
 
 const failed: string[] = [];
+/** A number given by its name, as `slow=8`. */
+const given = (name: string) => Number(process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1) ?? 1);
 
 function held(what: string, holds: boolean): void {
   if (!holds) failed.push(`it does not hold that ${what}`);
@@ -293,9 +303,12 @@ async function lookedOver(page: Page, asked: string[]): Promise<void> {
     await rest(80);
   };
   await page.send("Browser.setPermission", { permission: { name: "clipboard-read" }, setting: "granted" });
+  const copies = () => asked.some((a) => /\/editing\/exporting-/.test(a));
+  const before = copies();
   await key("c", 67, 2);
   const words = await page.evaluate<string>(`(async () => { for (let i = 0; i < 100; i++) { const text = await navigator.clipboard.readText().catch(() => ""); if (text) return text; await new Promise((go) => setTimeout(go, 50)); } return ""; })()`);
   held(`with nothing selected the Copy key copies the whole (${words})`, words === (await page.evaluate<string>(`document.getElementById("one").get("smiles")`)));
+  held("what makes a copy's picture is asked for by that copy, and by nothing looked at before it", !before && copies());
   await page.send("Browser.resetPermissions");
   await key("a", 65, 2);
   const chosen = await inkIn(page, within(one));
@@ -347,7 +360,8 @@ function torsionOf([a, b, c, d]: number[][]): number {
 }
 
 /** What is held of molecules in 3D in an element: each on the app's page, seen by itself with no press, turned, gone through, measured; and with `edit` its values set. */
-async function inSpace(page: Page): Promise<void> {
+/** `beforeEdit`: called before the first of them is edited, and a menu of one that offers more than looking opened. */
+async function inSpace(page: Page, beforeEdit: () => void): Promise<void> {
   await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2, button: "none" });
   await page.evaluate(`(async () => {
     document.activeElement.blur();
@@ -405,6 +419,7 @@ async function inSpace(page: Page): Promise<void> {
   held(`the torsion angle measured is the one its places give by hand, a right angle (${await words("peroxide")})`, (await words("peroxide")).includes("90.0°"));
   const places = async () => (await page.evaluate<string>(`document.getElementById("peroxide").get("sdf")`)).split("\n").slice(4, 8).map((l) => l.trim().split(/ +/).slice(0, 3).map(Number));
   held("nothing given was changed by it, and no change is told", torsionOf(await places()).toFixed(1) === "90.0" && (await page.evaluate<number>("window.told.length")) === 0);
+  beforeEdit();
   await page.evaluate(`document.getElementById("peroxide").edit = "on"`);
   await mouse("mouseMoved", { x: 2, y: 2 });
   await reach("peroxide");
@@ -577,10 +592,27 @@ async function edited(page: Page): Promise<void> {
   await click({ x: box.x + 12, y: box.y + 12 });
   await key("z", 2);
   held("the undo key pressed in it takes the bond back", await page.evaluate<boolean>(`${el}.smiles === "CC"`));
-  await page.evaluate(`${el}.redo()`);
 
-  await page.evaluate(`${el}.edit = "off"`);
-  await until("the picture of what was drawn", () => page.evaluate<boolean>(`${el}.shadowRoot.querySelectorAll(".frame > svg").length === 1 && !${el}.shadowRoot.querySelector(".page.shown")`));
+  // (at once after a change, which is told a frame later, once the picture is there: on a slow machine any switch comes so; the undo told first, as the two in one frame are no change)
+  await page.evaluate(`(async () => {
+    await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
+    const el = ${el}, root = el.shadowRoot, told = window.told.length;
+    window.picturesSeen = [];
+    let after = 0;
+    const look = () => {
+      if (!root.querySelector(".page.shown")) window.picturesSeen.push(root.querySelectorAll(".frame > svg").length);
+      if (window.told.slice(told).some(([name]) => name === "change")) after++;
+      window.switchedOff = after > 3 && !root.querySelector(".page.shown");
+      if (!window.switchedOff) requestAnimationFrame(look);
+    };
+    window.switchedOff = false;
+    el.redo();
+    el.edit = "off";
+    requestAnimationFrame(look);
+  })()`);
+  await until("the picture of what was drawn, and the change told", () => page.evaluate<boolean>("window.switchedOff"));
+  const seen = await page.evaluate<number[]>("window.picturesSeen");
+  held(`switched off as it was changed, one picture is seen in every frame from the page's last on, and none fades into itself (${seen.join(" ")})`, seen.length > 0 && seen.every((n) => n === 1));
   held("switched off it shows the picture of what was drawn, and gives it", (await page.evaluate<string>(`${el}.get("smiles")`)) === "CCC" && (await page.evaluate<number>(`${el}.shadowRoot.querySelectorAll(".frame > svg line").length`)) === 2);
   await page.evaluate(`${el}.edit = "on"`);
   await mouse("mouseMoved", { x: 2, y: 2 });
@@ -590,6 +622,28 @@ async function edited(page: Page): Promise<void> {
   held("each switch is told, and no error", await page.evaluate<boolean>(`JSON.stringify(window.told.filter(([name]) => name !== "change")) === '[["editchange",{"edit":"off"}],["editchange",{"edit":"on"}]]'`));
   await page.evaluate(`${el}.clear()`);
   held("cleared it is empty, one step to undo", await page.evaluate<boolean>(`(() => { const none = ${el}.smiles; ${el}.undo(); return !none && ${el}.smiles === "CC"; })()`));
+
+  // (changed while the picture waits for its letters, held back here till the change is told)
+  await mouse("mouseMoved", { x: 2, y: 2 });
+  await page.evaluate(`(async () => {
+    const el = Object.assign(document.createElement("${NAME}"), { id: "edited" });
+    el.setAttribute("smiles", "CCO");
+    el.setAttribute("edit", "on");
+    document.getElementById("more").replaceChildren(el);
+    await el.ready;
+    el.focus();
+  })()`);
+  await until("the page of a drawing with a letter", () => page.evaluate<boolean>(`!!${el}.shadowRoot.querySelector(".page.shown") && ${el}.smiles === "CCO"`));
+  await page.evaluate(`(() => {
+    const el = ${el}, fonts = document.fonts, load = fonts.load;
+    const told = new Promise((go) => el.addEventListener("change", () => requestAnimationFrame(go), { once: true }));
+    fonts.load = async (...of) => { await told; return load.apply(fonts, of); };
+    void told.then(() => { delete fonts.load; });
+    el.edit = "off";
+    el.clear();
+  })()`);
+  await until("the page put by", () => page.evaluate<boolean>(`!${el}.shadowRoot.querySelector(".page.shown")`));
+  held("changed while its picture is yet to come, the picture follows", await came(() => page.evaluate<boolean>(`${el}.empty && !${el}.shadowRoot.querySelector(".frame > svg line")`), 3000));
 }
 
 /** What is held of the switch between the picture and the page: the frames at the moment each takes the other's place, with nothing of the element's own drawn over either. */
@@ -906,6 +960,15 @@ async function keysAndFingers(page: Page): Promise<void> {
   await key("c", CTRL);
   held("nor is its Copy taken", await has(`!window.stopped.some(([, , kept]) => kept) && !getSelection().isCollapsed`));
   await page.evaluate("getSelection().removeAllRanges()");
+
+  // A press on a picture that goes before the button comes up, as one given anew does while it fades: the browser tells of no click then
+  await page.evaluate(`document.getElementById("left").shadowRoot.addEventListener("pointerdown", (e) => (window.pressedOn = e.target), { capture: true, once: true })`);
+  const on = await middle("left");
+  await Promise.all([page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...on, button: "none" }), page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...on, button: "left", clickCount: 1 })]);
+  const gone = await page.evaluate<boolean>(`!!pressedOn.closest(".frame > *") && (pressedOn.closest(".frame > *").remove(), true)`);
+  await shown("left");
+  await mouse("mouseReleased", on, { button: "left", clickCount: 1 });
+  held("a press on a picture that is gone before the button comes up gives it the keys all the same", gone && (await came(() => has(keyed("left")), 2000)));
 }
 
 /** The clipboard by the keys: what is copied in one element pasted into another as it was drawn, what other programs have of it, and what is brought from elsewhere. */
@@ -1288,9 +1351,11 @@ async function main(): Promise<number> {
     writeFileSync(join(out, "form/index.html"), FORM_PAGE);
     mkdirSync(join(out, "pictures"));
     writeFileSync(join(out, "pictures/index.html"), picturePage(NAME));
+    mkdirSync(join(out, "whole"));
+    writeFileSync(join(out, "whole/index.html"), comesWholePage(NAME));
     mkdirSync(join(out, "styles"));
     writeFileSync(join(out, "styles/index.html"), stylesPage(NAME));
-    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME) })) {
+    for (const [folder, html] of Object.entries({ ...textsPages(NAME), ...workflowPages(NAME), ...slidesPages(NAME), ...cleaningPages(NAME), ...exportingPages(NAME), ...pluginsPages(NAME), ...draggedPages(NAME), ...(await anyPages(ROOT, out, NAME)) })) {
       mkdirSync(join(out, folder));
       writeFileSync(join(out, folder, "index.html"), html);
     }
@@ -1303,19 +1368,33 @@ async function main(): Promise<number> {
       "true",
       async (page) => {
         await errorsHeard(page, errors);
-        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held) };
+        await page.send("Emulation.setCPUThrottlingRate", { rate: given("slow") });
+        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held), steps: () => stepsShown(page, readFileSync(join(out, "files/steps.meno")), read, held) };
         const heard = () => heardHere(page, at.url, read, held);
-        const one = Object.entries({ ...alone, heard, fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, held), slides: () => slidesFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
+        const dragged = () => draggedMeanwhile(page, at.url, NAME, readFileSync(join(out, "files/steps.meno")), read, held);
+        const one = Object.entries({ ...alone, heard, dragged, left: () => asItIsLeft(page, held), any: () => inAnyPage(page, at.url, NAME, errors, held), parts: () => partsFetched(page, { looked: [], asked: [] }, built, held), keys: () => keysAndFingers(page), pasted: () => copiedAndPasted(page), whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), copied: () => exportingFetched(page, at.url, NAME, errors, held), plugins: () => pluginsFetched(page, at.url, NAME, errors, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {
-          await page.send("Page.navigate", { url: at.url });
-          await until("the page and its elements", () => page.evaluate<boolean>(`document.readyState === "complete" && !!customElements.get("${NAME}")`));
-          return await one[1]();
+          for (let round = 1, fallen = 0; round <= given("rounds"); round++) {
+            const before = failed.length + errors.length;
+            // (a page of its own to each round, whatever the last left on it)
+            await page.send("Page.navigate", { url: `${at.url}?${round}` });
+            try {
+              await until("the page and its elements", () => page.evaluate<boolean>(`location.search === "?${round}" && document.readyState === "complete" && !!customElements.get("${NAME}")`));
+              await one[1]();
+            } catch (e) {
+              errors.push(e instanceof Error ? e.message : String(e));
+            }
+            const said = [...failed, ...errors].length - before;
+            if (said) fallen++;
+            if (given("rounds") > 1) console.log(`round ${round}: ${said ? "fell" : "held"} (${fallen} fallen of ${round})`);
+          }
+          return;
         }
         const own = await checked(page, at.url, asked);
         await lookedOver(page, asked);
-        await inSpace(page);
+        let looked: readonly string[] = [];
+        await inSpace(page, () => (looked = [...asked]));
         await asItIsLeft(page, held);
-        const looked = [...asked];
         for (const each of Object.values(alone)) await each();
         await edited(page);
         await switched(page);
@@ -1328,9 +1407,15 @@ async function main(): Promise<number> {
         await pictureRead(page, `${at.url}pictures/`, NAME, await made(IN_THE_PICTURE), errors, held);
         readFetched(asked.slice(before), built, held);
         await stylesOpened(page, `${at.url}styles/`, NAME, held);
+        await comesWhole(page, `${at.url}whole/`, NAME, held);
         await textsFetched(page, at.url, NAME, errors, held);
-        await workflowFetched(page, at.url, NAME, errors, held);
+        await workflowFetched(page, at.url, NAME, errors, read, held);
         await slidesFetched(page, at.url, NAME, errors, held);
+        await cleaningFetched(page, at.url, NAME, errors, held);
+        await exportingFetched(page, at.url, NAME, errors, held);
+        await pluginsFetched(page, at.url, NAME, errors, held);
+        await dragged();
+        await inAnyPage(page, at.url, NAME, errors, held);
         await heard();
         await laidOutAnyway(page, out, own, errors, built);
         await pageFilesHeld(page, { out, url: at.url, name: NAME, built, headers: KEPT, held });

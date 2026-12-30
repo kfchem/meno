@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { setInstalled, usePluginsHere } from "./known";
+import { usePluginsHere } from "./known";
+import { setInstalled } from "./inPlace";
 import { removeFiles } from "./online";
 
 describe("the plugins in place, taken anew", () => {

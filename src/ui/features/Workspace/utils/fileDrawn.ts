@@ -57,6 +57,8 @@ export function editorModelOf(mdl: { atoms: any[]; bonds: any[] }): Model {
     ...(a.map ? { numberShown: "map" as const } : {}),
     // (of a stack of drawings, its stack and record: utils/stacks)
     ...(a.stack ? { stack: a.stack } : {}),
+    // (the way a label at a metal reads, clear of what is round it: ./io `clearAtMetals`)
+    ...(a.reads ? { reads: a.reads } : {}),
   }));
   // (an H the file did not place, put where another atom could have carried it: said over the atom while it is as read - the maintainer, 2026-10-22)
   mdl.atoms.forEach((a, i) => {

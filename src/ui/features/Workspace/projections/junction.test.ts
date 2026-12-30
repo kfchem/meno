@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { identityInputOf, identityOfDrawn } from "../chem/identityOf";
-import { blockOf } from "../chem/make3d";
+import { blockOf } from "../chem/blocks3d";
 import { blocksRead } from "../chem/menoIsomers";
 import { marksOnly as marksOnlyOf } from "../configuration/kept";
 import type { Atom, Bond, Model } from "../store/types";
@@ -370,7 +370,7 @@ describe("the chemist's own route: a chair drawn from a flat cyclohexane, a chai
     const { centredAt } = await import("../utils/copyPaste");
     const { chairFromFlat } = await import("./fromFlat");
     const { projectionOffered } = await import("./ringMenu");
-    const { fragmentOf } = await import("../chem/cleanUp");
+    const { fragmentOf } = await import("../chem/pieces");
     const doc = createWorkspaceDocument();
     const store = createEditorStore(doc);
     connectStoreToDocument(store, doc);

@@ -1,5 +1,5 @@
 /** How a workflow's wires are led past one another and eased as what they join moves, and the room a card's parts take on the glass: asked by what draws a workflow alone. Where a set, a step and a wire are is `look`'s, which the page keeps. */
-import { PX, PORT_PAGE_PX, PORT_SHARE, BETWEEN, type Pt, type Side, WIRE_ROOM, DENSE, type WireEnds, lengthOf, byTurn, type Run, nearWire, rounded } from "./look";
+import { PX, PORT_PAGE_PX, PORT_SHARE, BETWEEN, type Pt, type Side, WIRE_ROOM, DENSE, type WireEnds, lengthOf, byTurn, type Run, laneKey, nearWire, rounded } from "./look";
 
 /** drei's Html, drawing a pixel as `PX` world units (it draws one as distanceFactor / 400). */
 export const HTML_DISTANCE = PX * 400;
@@ -454,7 +454,7 @@ export function framesHash(fs: readonly (Side | undefined)[]): number {
  * near it, moved.
  */
 export const wireKey = (p: Pt, q: Pt, ends: WireEnds | undefined, around: number): string =>
-  `${p.x},${p.y},${q.x},${q.y},${framesHash([ends?.from, ends?.to, ...(ends?.words ?? []), ...(ends?.names ?? []), ...(ends?.above ?? [])])},${ends?.lead ?? 0},${around}`;
+  `${p.x},${p.y},${q.x},${q.y},${framesHash([ends?.from, ends?.to, ends?.within, ...(ends?.words ?? []), ...(ends?.names ?? []), ...(ends?.above ?? [])])},${ends?.lead ?? 0},${laneKey(ends?.lane)},${ends?.right ? laneKey(ends.right.lane) : ""},${around}`;
 
 /** A wire going round's path through its corners (`WireRouted` `corners`, moved into lanes or not): each turn rounded a bond wide (`WIRE_ROOM`), as `wireRoute` draws it. */
 export const roundedWay = (corners: readonly Pt[]): Pt[] => rounded(corners, WIRE_ROOM, DENSE);

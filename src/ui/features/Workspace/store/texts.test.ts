@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument, isBlankDocument } from "../document";
@@ -146,7 +148,12 @@ describe("a double-click on empty space", () => {
   });
 });
 
-describe("New text", () => {
+describe("New text file", () => {
+  it("is what the page's menu calls the row that makes one in the column of texts", () => {
+    const page = readFileSync(join(process.cwd(), "src/ui/features/Workspace/Workspace.tsx"), "utf8");
+    expect([...page.matchAll(/name: "([^"]+)"[^\n]*\.newText\(/g)].map((m) => m[1])).toEqual(["New text file"]);
+  });
+
   it("makes an empty text, shows it in the column and marks it to be given the keys there - once", () => {
     const doc = createWorkspaceDocument();
     const store = createEditorStore(doc);

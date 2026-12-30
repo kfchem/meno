@@ -12,9 +12,12 @@ import { holdSteps, takeSteps } from "../../../lib/doc/takeSteps";
 import { decidingWaited } from "../../../lib/chem/isomers";
 import type { IdentityInput } from "../../../lib/chem/identity";
 import { jobsWaiting } from "../../../lib/work/keptWorker";
-import { OPEN_NOT_TOLD_SAID, smilesArriving, withoutStereoOpen } from "./chem/fromSmiles";
+import { smilesArriving } from "./chem/fromSmiles";
+import { OPEN_NOT_TOLD_SAID, withoutStereoOpen } from "./chem/openSaid";
 import { putDownFound } from "./utils/quickAddSmiles";
 import { measured } from "../../../testing/timeouts";
+import "../../../testing/cleaningThere";
+import "../../../testing/exportingThere";
 
 // A SMILES pasted is on the page as soon as it is laid out, whatever is done there meanwhile - other drawings edited or deleted, the page
 // wiped - unless an undo takes the paste itself back, or the page is closed; and what stereo it leaves open is said once it is worked out,

@@ -32,9 +32,9 @@ import { movedBy } from "../utils/renumbered";
 import { cornersOf } from "../utils/selection";
 import { cardRect } from "../pageGl/conversationFrame";
 import { drawnIn, inside, recordNumber, structuresOf, setMembers, type Frame } from "./entries";
-import { BETWEEN, CARD_H, CARD_W, LEAST_W, SET_PAD, SET_TOP } from "./look";
+import { BETWEEN, CHIP, CARD_H, CARD_W, LEAST_W, SET_PAD, SET_TOP } from "./look";
 import { exitsOf } from "./kinds";
-import { fitSet, moveSet, resizeSet } from "./model";
+import { fitSet, holdTurned, moveSet, resizeSet } from "./model";
 import { unseenSets } from "./onPage";
 import type { RunWith } from "./run";
 import { keepExitsUnder, NUMBER_ROOM, roomOf } from "./setsLaid";
@@ -120,10 +120,10 @@ export function structureBox(model: Model, byId: ReadonlyMap<number, Atom>, ids:
   return box;
 }
 
-/** A molecule's room on the page where it is: its reach, turned as `turn` says - as its coordinates have it, where it says nothing - and its frames chip below it. */
-function moleculeBox(m: Molecule3D, extentOf: Reach, turn?: Turn3D): Frame {
+/** A molecule's room on the page where it is: its reach, turned as `turn` says - as its coordinates have it, where it says nothing - and its frames chip below it, or its stack's (`stacked`: it stands in one). */
+function moleculeBox(m: Molecule3D, extentOf: Reach, turn?: Turn3D, stacked = false): Frame {
   const r = roomOf(m, extentOf(m, turn));
-  return { x0: m.at.x + r.x0, x1: m.at.x + r.x1, y0: m.at.y + r.y0 - r.chip, y1: m.at.y + r.y1 };
+  return { x0: m.at.x + r.x0, x1: m.at.x + r.x1, y0: m.at.y + r.y0 - (stacked ? CHIP : r.chip), y1: m.at.y + r.y1 };
 }
 
 /** The box round a picture, as it is turned. */
@@ -140,10 +140,16 @@ type Boxes = { structure: (ids: readonly number[]) => Frame; note: (ids: readonl
 function boxesOn(doc: WorkspaceDocument, extentOf: Reach): Boxes {
   let byId: Map<number, Atom> | undefined;
   const atomOf = () => (byId ??= new Map(doc.model.atoms.map((a) => [a.id, a])));
+  // (a stack standing in one place, of several still, has a chip below the one it shows: utils/stacks)
+  const stackedDrawing = (a: Atom) => !!a.stack && !a.stack.spread && doc.model.atoms.some((b) => b.stack?.id === a.stack!.id && b.stack.record !== a.stack!.record);
+  const stackedMolecule = (m: Molecule3D) => !!m.stack && !m.stack.spread && (doc.molecules3d ?? []).some((o) => o.id !== m.id && o.stack?.id === m.stack!.id);
   return {
-    structure: (ids) => structureBox(doc.model, atomOf(), ids),
+    structure: (ids) => {
+      const b = structureBox(doc.model, atomOf(), ids);
+      return stackedDrawing(atomOf().get(ids[0])!) ? { ...b, y0: b.y0 - CHIP } : b;
+    },
     note: (ids) => noteRoom(ids.map((id) => atomOf().get(id)!)),
-    molecule: (m, turn) => moleculeBox(m, extentOf, turn),
+    molecule: (m, turn) => moleculeBox(m, extentOf, turn, stackedMolecule(m)),
     picture: pictureBox,
   };
 }
@@ -461,6 +467,25 @@ export function framesSettled(doc: WorkspaceDocument, down: WorkspaceDocument | 
   const fitted = framesFitted(doc, undefined, extentOf);
   // (sets pushed clear first: what a pushed frame comes to lie over is then eased out of it, as of any frame that moved)
   return down ? cardsCleared(pushedOut(framesCleared(fitted, down), down, extentOf), down, extentOf) : fitted;
+}
+
+/**
+ * `doc` as the pointer is let go (`down`: as it was when it was pressed), each chemist's set keeping how the molecules in 3D it has come to
+ * hold since are turned now (`turns`, by id; `WorkflowSet.turned`), as a step's set keeps how its own were as it was laid out: its frame
+ * is fitted to them as they are seen, and one turned by hand after moves nothing. One it held already is as it was kept.
+ */
+export function turnsKept(doc: WorkspaceDocument, down: WorkspaceDocument, turns: Readonly<Record<number, Turn3D>>): WorkspaceDocument {
+  let out = doc;
+  for (const set of doc.sets ?? []) {
+    if (set.made || !set.members?.some((m) => "molecule" in m)) continue;
+    const prior = down.sets?.find((b) => b.id === set.id);
+    if (prior?.members === set.members) continue;
+    const had = new Set(prior ? setMembers(down, prior).molecules : []);
+    const now = setMembers(doc, set).molecules;
+    if (now.every((id) => had.has(id))) continue;
+    out = holdTurned(out, set.id, now, now.map((id) => (had.has(id) ? set.turned?.[id] : turns[id])));
+  }
+  return out;
 }
 
 /** `p` and `q` overlap by more than a rounding in both directions. */

@@ -533,7 +533,7 @@ Taken on 2026-10-07:
 
 - **Texts.** A workspace is a tab, and a tab is a workspace: text no
   longer opens in a tab of its own. A text file opened, or dropped on the
-  canvas, a molecule's output shown and a new text (*New text*, on the
+  canvas, a molecule's output shown and a new text (*New text file*, on the
   menu on empty space) are held in the workspace in front - one
   of its own where none is in front - and shown in a column on the
   canvas's right (the maintainer chose the column over a window inside
@@ -576,7 +576,7 @@ Taken on 2026-10-10 (menus and gestures):
   is Select all and a right-click, as for any selection: *Clean up all*
   and *3D structures* went with the menu. Save is a button in the title
   bar, by Settings (and Ctrl/Cmd+S); Export is the selection's; a SMILES
-  is drawn from Quick Add; Open…, Save As…, New text and what concerns the
+  is drawn from Quick Add; Open…, Save As…, New text file and what concerns the
   view - fitting, R/S and E/Z, the texts, the drawing style - and *Run all*
   are on the right-click menu on empty space, with their keys. (Open… and
   Save As… are on the save icon's menu since: *Saving*, above.)
@@ -803,6 +803,10 @@ Taken on 2026-10-13:
   - The document holds its first round as soon as it is shown, its
     *Rounds* line saying it was cut short - what it is, should the search
     end with nothing more written - and the page shows it searching on.
+    A molecule whose search never came to its end - deleted meanwhile and
+    back by an undo, or read from a file saved meanwhile - says so in its
+    mark (*A thing's notice*), in grey, not in a set; one whose search
+    *Stop* ended does not.
     Saved while it searches, the file holds what came so far, said cut
     short; opened again, the search is not taken up again.
   - Each stereoisomer's search is judged in a worker of its own, kept
@@ -1386,8 +1390,12 @@ Each result says what it belongs to, and Meno puts it there:
   own; so is a charged one's where there is no centre to take it about.
 - **A list's row can point at atoms, a frame or a motion.** Pointed at,
   its atoms are marked; chosen, its frame is shown, or the molecule moves
-  in it. Vibrations are a list whose rows move the molecule - no arrows
-  and no spectrum. Its columns are those the output holds: the reduced
+  in it. A conformer set's vibrations are those of the conformer in sight:
+  another brought in sight, the motion eases over to the same row of its
+  own list, and one that none were worked out for stands still, its menu
+  naming none. Vibrations are a list whose rows move the molecule - no arrows
+  and no spectrum; its chip, the list under it and the mark of its notes
+  stand still meanwhile, placed by its atoms at rest. Its columns are those the output holds: the reduced
   masses, IR intensities and Raman activities where it gives them, and
   no empty column where it does not (2026-10-14). These are what Meno can do with a row, and more come
   as Meno learns them: a surface, for an orbital's row.
@@ -1700,7 +1708,7 @@ what it converts, the style's place and its card, and the molecules in
   |---|---|---|
   | A structure in 2D, a stack's records, abbreviations, electron arrows | its places in units kept: by the ratio; its labels and lines are the style's own | the bond is the unit |
   | A molecule in 3D | its place, height and turn kept: by the ratio | 1.5 Å is a drawn bond in every style |
-  | A reaction arrow | its place, length and bends kept: by the ratio; its head, weight and stroke are the style's as it is drawn, or its own where it was given them | it is as many bonds long as it was |
+  | A reaction arrow | its place, length and bends kept: by the ratio; its head, weight and stroke are the style's as it is drawn, or its own where it was given them; drawn out for its words, it is as long for them as before, and they are in the lines they were in - by a little longer or shorter where the new style's typeface is wider or narrower | it is as many bonds long as it was, and the gaps on either side of it are |
   | A "+", a cycle, an arrow between atoms, an orbital | kept: by the ratio | part of the scheme |
   | Words, captions, compounds' numbers, a table | their place, the width given them and a table's columns kept: by the ratio; their size in pt times the ratio (below) | they fill as much of their arrow or their column as before |
   | A shape | its corners kept: by the ratio; a rectangle's rounded corners, held in pt, times the ratio; a line 1 or 2 pt wide stays so, one as wide as the bonds is as wide as the new style's | the scheme's box fits it as before; a line's width is a pen, as the bonds' is |
@@ -3445,8 +3453,10 @@ in a band, a pill or a line of words under or over it (the maintainer,
     trans leaves its molecule in 3D as it was, unsaid); what a calculation
     changed of its bonding, *H moved from N to O*, its bonds still drawn as
     they were given (WORKFLOWS.md, *Bonds that changed in a calculation*);
-    in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
-    its frames are entries.
+    in grey, *Edited from conformer 7* (*Editing in 3D*), how many of
+    its frames are entries, and *Its search for conformers was cut short: 1
+    round, 20 tried*, where it may have more than it shows (*As its search
+    goes on*).
   - A structure in 2D, words, an arrow, a shape, handwriting or an arrow on
     the atoms read from a file as something near what the file has: *From <file>: 2 half arrows as plain
     arrows.*, with the warning sign, a line to each and the rest counted
@@ -4690,24 +4700,34 @@ whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens; a drawing's file from a plugin's reader
-with its words and arrows, however far to one side (`keepFit`). Such a file
+with its words and arrows, however far to one side (`keepFit`). A record of
+Meno's own opened is seen too, the view eased to it no further than shows
+it, on an empty page as on any other. A drawing's file from a reader
 opened or dropped onto a page that holds something is shown as a structure's
 file is, its words, arrows and shapes in the box the view eases to; dropped
 where all of it is seen, it leaves the view.
 Quick Add and a paste put what they make where the pointer is, in view
-already (the maintainer, 2026-10-18).
+already (the maintainer, 2026-10-18), and leave the view as it is - but a
+paste larger than the view, a page of a PDF or a long scheme, has it ease
+out till all of it is seen, and stay there (`utils/arrivalView`
+`pastedSeen`). One no larger moves nothing, though some of it lies past the
+edge.
 
 **With no place pointed at, it covers nothing**, by one rule
 (`utils/freePlace` `roomByItself`): it goes to the middle of the view, just
 there where it touches nothing on the page; else to the nearest place a
 bond's length clear of all there is - structures, molecules in 3D, arrows,
 words, pictures, PDFs, sheets, sets, steps' cards and shapes, the inside of
-a box or a circle too - and outside every conversation's frame. So go a
+a box or a circle too - and outside every conversation's frame. What comes
+is one block with all it carries, so that no part of it lies over what is
+there: its molecules in 3D with their chips and notes, its shapes, pictures,
+PDFs, sheets, slides, cycles, sets and steps' cards (`pointedFoot`). So go a
 drawing's file opened; whatever is pasted with the pointer off the drawing,
 a structure, words, a table, a picture, a PDF or another file; and what is
 typed in Space's field and goes to the middle of the view
 (docs/EDITOR-2D.md, *Quick Add's field by Space*). A slide, and a catalytic
-cycle's circle, are places to put such a thing on. A place the person points
+cycle's circle, are places to put such a thing on - a slide not for another
+slide: one pasted or brought by a record so goes clear of those there. A place the person points
 at - a paste under the pointer, a drop, Quick Add double-clicked open - is
 theirs: a shape there is in the way of nothing, and what is pasted or
 dropped lies over what is there too.

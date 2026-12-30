@@ -6,7 +6,7 @@ import type { Box } from "./extent";
 import { pageBoxes, pointedFoot, pointedPlace, roomByItself } from "./freePlace";
 
 /** What a thing put down may be, by the page's lists (a conversation's frame shows itself: store/slices/conversationsSlice). */
-const LISTS = ["molecules3d", "arrows", "pluses", "captions", "pictures", "pdfs", "texts", "slides", "shapes", "cycles", "inks", "sets", "steps"] as const;
+const LISTS = ["molecules3d", "arrows", "pluses", "captions", "pictures", "pdfs", "texts", "slides", "shapes", "cycles", "inks", "relations", "sets", "steps"] as const;
 
 /** The room of all that is on `now`'s page and was not on `was`'s, as one box; none where nothing came. */
 export function arrivedRoom(was: EditorState, now: EditorState): Box | null {
@@ -36,12 +36,22 @@ export function putAndShown<R>(store: Pick<EditorStore, "getState">, put: () => 
   return made;
 }
 
+/**
+ * What has come since `was`, pasted where the pointer is, is seen whole where it is larger than the view: the view eases out to take it
+ * in. One no larger leaves the view as it is; one shown already, as it went elsewhere (`putAndShown`), is left to that.
+ */
+export function pastedSeen(store: Pick<EditorStore, "getState">, was: EditorState): void {
+  const now = store.getState();
+  const room = now.showRequest === was.showRequest ? arrivedRoom(was, now) : null;
+  if (room) now.requestShow(room, true);
+}
+
 /** `drawn` put down centred at the point `at` the person pastes or drops it at (./freePlace `pointedPlace`), as one step to undo; seen, where it went elsewhere - or wherever it went (`given`: a drawing a reader gave of a file dropped, as a structure's file is). `unpointed`: a file's, pasted with the pointer off the drawing, `at` the middle of the view: over nothing there (./freePlace `roomByItself`), and seen. */
 export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string, given = false, unpointed = false): void {
   const st = store.getState();
   const style = styleOf(st.docStyle);
   const foot = pointedFoot(st, drawnInStyle(centredAt(drawn, at), st.docStyle), at, style, unpointed);
-  const to = (unpointed ? roomByItself : pointedPlace)(st, foot, at, style);
+  const to = unpointed ? roomByItself(st, foot, at, style, [], drawn) : pointedPlace(st, foot, at, style);
   const put = () => st.pasteModel(centredAt(drawn, to), step);
   if (to === at && !given && !unpointed) put();
   else putAndShown(store, put);

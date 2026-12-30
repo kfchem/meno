@@ -21,6 +21,7 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { useTypefaces } from "../../../fonts/typefaces";
 import Labels2D, { WholeTexts2D } from "./Labels2D";
 import { TextBatch } from "./textBatch";
+import { PageSeenContext, usePageShown } from "./pageSeen";
 import { WholeFrame } from "./wholeFrame";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -110,12 +111,15 @@ function Page({ words, front, whole }: { words: string; front: boolean; whole?: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: made anew as a typeface's letters come in
   }, [fonts, letters]);
   const items = useMemo(() => wordsSet({ text: words, x: 0, y: 3 }, drawn.opts, labelSetOf(drawn.opts), { x: 0, y: 0 }).items, [words, drawn]);
+  const shown = usePageShown(whole, front);
   return (
-    <DrawnLayoutContext.Provider value={drawn}>
-      <Labels2D />
-      <WholeTexts2D texts={items} />
-      {whole && <WholeFrame active={front} drawn={whole} />}
-    </DrawnLayoutContext.Provider>
+    <PageSeenContext.Provider value={shown.seen}>
+      <DrawnLayoutContext.Provider value={drawn}>
+        <Labels2D />
+        <WholeTexts2D texts={items} fadeIn />
+        {shown.drawn && <WholeFrame active={front} drawn={shown.drawn} />}
+      </DrawnLayoutContext.Provider>
+    </PageSeenContext.Provider>
   );
 }
 
@@ -123,7 +127,7 @@ async function mount(whole?: () => void) {
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
   const doc = createWorkspaceDocument();
-  const page = (words: string, front: boolean) => (
+  const page = (words: string, front: boolean, whole?: () => void) => (
     <EditorProvider tabId="t" document={doc}>
       <DrawnZoomContext.Provider value={drawnZoomOf(1)}>
         <Page words={words} front={front} whole={whole} />
@@ -135,7 +139,9 @@ async function mount(whole?: () => void) {
   const state = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { advance(t: number): void } } }>).get(canvas)!.store.getState();
   let clock = 0;
   return {
-    type: (words: string, front = true) => act(async () => void root.render(page(words, front))),
+    type: (words: string, front = true, told = whole) => act(async () => void root.render(page(words, front, told))),
+    /** Put by and brought in front again, for `told` to be told, before it is drawn in between. */
+    putByAndBack: (words: string, told: () => void) => act(async () => [false, true].forEach((front) => root.render(page(words, front, front ? told : whole)))),
     frame: () => act(async () => state.advance((clock += 16))),
   };
 }
@@ -207,5 +213,40 @@ describe("the first whole frame of a page", () => {
     await type("CH2Cl2, 0 ");
     await frame();
     expect(told).toHaveLength(2);
+  }, 60_000);
+
+  it("is told to who shows it again before it was drawn put by, and once", async () => {
+    let [first, again] = [0, 0];
+    const { type, frame, putByAndBack } = await mount(() => first++);
+    await type("CH2Cl2, 0 ");
+    await vi.waitFor(async () => {
+      await lettersSet();
+      await frame();
+      expect(first).toBe(1);
+    }, { timeout: 20_000 });
+    await putByAndBack("CH2Cl2, 0 ", () => again++);
+    for (let i = 0; i < 5; i++) await frame();
+    expect([first, again]).toEqual([1, 1]);
+  }, 60_000);
+
+  it("waits for no letter's easing in, which nobody would see: it is whole at the frame after the last is set", async () => {
+    let told = 0;
+    const { type, frame } = await mount(() => told++);
+    await type("CH2Cl2, 0 ");
+    await vi.waitFor(async () => {
+      await frame();
+      expect(setting.length).toBeGreaterThan(0);
+    }, { timeout: 20_000 });
+    let frames = 0;
+    await vi.waitFor(async () => {
+      await lettersSet();
+      expect(setting).toHaveLength(0);
+      expect(seen()).toHaveLength(2);
+    }, { timeout: 8000 });
+    while (!told && frames < 60) {
+      await frame();
+      frames++;
+    }
+    expect(frames).toBe(1);
   }, 60_000);
 });

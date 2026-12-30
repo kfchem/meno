@@ -1,7 +1,7 @@
 // The halides, oxides and salts of the metals of groups 1 and 2 by their formula: ions, as K2CO3 is; on a bond, and for beryllium, the
 // other metals and the organometallics, the metal with its halides on it (docs/CTFILE.md, *A label on its bonds*).
 import { describe, expect, it } from "vitest";
-import { partFormula } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { resolve } from "./resolve";
 import { drawnFromSmiles } from "./testdata/identityCases";

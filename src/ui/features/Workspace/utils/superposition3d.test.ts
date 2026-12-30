@@ -15,7 +15,7 @@ import { CHAIN_COLOURS } from "./ribbon";
 import { inDocument } from "./shownAs";
 import { clipItems, readRecord, recordText } from "./copyPaste";
 import { writtenOf } from "./written";
-import { pdbFileText } from "../fileActions";
+import { pdbFileText } from "../exportMade";
 import { carriedOf, readWorkspace, workspaceText } from "./workspace";
 import { selectionCarried } from "./dragSelection";
 import { thingsSelected } from "./lineUp";

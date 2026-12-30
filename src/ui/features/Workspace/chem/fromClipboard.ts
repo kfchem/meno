@@ -3,13 +3,12 @@ import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
 import { isCommonCompound } from "../../../../lib/chem/reagents";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { readClipboard, readDrop, type ClipItem, type Flavor } from "../../../../lib/clipboard";
-import { structureInPicture } from "../picture";
+import { structureInPicture } from "../structureInPicture";
 import type { Drawn } from "../store/types";
 import { readRecord, readMarkedSmiles } from "../utils/copyPaste";
 import { drawnOf, processFileContent } from "../utils/io";
 import { drawingOfFile } from "../utils/drawingFiles";
 import { joinedSmiles, looksLikeSmiles, plainlyNoSmiles } from "../utils/looksLikeSmiles";
-import { namedArriving } from "../utils/quickAddSmiles";
 import { noCompoundSaid, readsAsName } from "../utils/readsAsName";
 import { templateDrawing, templateNamed } from "../utils/templates";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
@@ -17,7 +16,8 @@ import { compoundBeforeSmiles, isLetterLine, isPeptideLine, wholeByName } from "
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
-import { opensDrawn, smilesArriving, type Arrived } from "./fromSmiles";
+import { namedArriving, opensDrawn, smilesArriving } from "./cleaningAsked";
+import type { Arrived } from "./openSaid";
 
 /**
  * The structure on the clipboard, if there is one, from the first of:

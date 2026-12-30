@@ -898,7 +898,9 @@ against the width it will have in print, and is written at that width.
   a paper's, and is cut there in what is written: the column grows no wider
   for it nor higher at its top, and nothing is made smaller. Export's card
   says so before a picture of it is written: "Cut at the column's edge: a
-  structure and words." (`presenting/columnPicture` `cutSaid`).
+  structure and words." (`presenting/columnPicture` `cutSaid`). Where the
+  column leaves the card no room beside it, the card stands beside what is
+  cut, so that it can be seen (`utils/besideExported`).
 - **A paper made a column** keeps its middle from side to side, and its top
   edge goes 3 mm over the topmost thing that lay on it.
 - **Exported** (*Export…* on its menu) as SVG, PNG or PDF, it is its own

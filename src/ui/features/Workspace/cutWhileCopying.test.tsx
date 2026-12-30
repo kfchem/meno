@@ -9,10 +9,11 @@ import { addMolecule3d, createWorkspaceDocument, type WorkspaceDocument } from "
 import { readRecord } from "./utils/copyPaste";
 import { partTaken } from "./utils/partTaken";
 import { ringsOf } from "./utils/rings";
-import { signatureOf } from "./chem/make3d";
+import { signatureOf } from "./utils/drawnLink";
 import type { ArrowAtomMap } from "./store/types";
 import { structuresOf } from "./workflow/entries";
 import { selectionMover, selectionMoving } from "./utils/dragSelection";
+import "../../../testing/exportingThere";
 
 // A cut takes off the page only what the clipboard was given (docs/EDITOR-2D.md, *Copy, cut and paste*). The known answer of each case is
 // what is on the page and what the clipboard holds: nothing cut is on neither. The hook mounted in a renderer that draws nothing, as the

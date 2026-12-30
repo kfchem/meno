@@ -10,7 +10,7 @@ import { createWorkspaceDocument } from "../document";
 import { sameAsKept } from "../projections/flatAgain";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { DrawnRecord, Model } from "../store/types";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { drawnHash, setMembers } from "../workflow/entries";
 import { runMenoDrawn } from "../workflow/meno";
 import { readWorkspace, workspaceText } from "./workspace";

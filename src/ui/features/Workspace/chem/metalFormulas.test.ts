@@ -12,8 +12,9 @@ import { STYLE_PRESETS } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
-import { namedArriving } from "../utils/quickAddSmiles";
-import { cleanUp, partFormula } from "./cleanUp";
+import { namedArriving } from "./namedArriving";
+import { cleanUp } from "./cleanUp";
+import { partFormula } from "./formulasWritten";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { compoundBeforeSmiles, resolve } from "./resolve";
 

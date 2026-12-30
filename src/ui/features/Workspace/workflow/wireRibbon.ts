@@ -3,7 +3,7 @@
  * name has (inputNames `inputBacks`) is left out of the wire itself. Nothing is painted over it there, so a drawing, a set or words
  * under the name are seen whole.
  */
-import { lineCrosses, stretchWithin } from "./look";
+import { lineCrosses, PX, stretchWithin } from "./look";
 
 type Pt = { x: number; y: number };
 type Room = { x0: number; x1: number; y0: number; y1: number };
@@ -11,12 +11,15 @@ type Room = { x0: number; x1: number; y0: number; y1: number };
 /** A ribbon's points, each of the wire's twice, one to either side of it by its unit normal; how far along the wire each is; and its triangles. */
 export type Ribbon = { positions: number[]; normals: number[]; along: number[]; index: number[] };
 
-/** The rooms of `rooms` that the wire through `pts` passes behind. */
+/** The letters themselves in the room a name has: short of the page kept clear beside them, over them and under them (exitNames `NAME_CLEAR`). */
+const lettersOf = (f: Room): Room => ({ x0: f.x0 + 2 * PX, x1: f.x1 - 2 * PX, y0: f.y0 + 2 * PX, y1: f.y1 - 2 * PX });
+
+/** The rooms of `rooms` that the wire through `pts` passes behind: those whose letters it runs through. One that only grazes the room about them is drawn whole. */
 export function behindNames(pts: readonly Pt[], rooms: readonly Room[]): Room[] {
   if (!rooms.length || !pts.length) return [];
   const [x0, x1, y0, y1] = pts.reduce((b, p) => [Math.min(b[0], p.x), Math.max(b[1], p.x), Math.min(b[2], p.y), Math.max(b[3], p.y)], [Infinity, -Infinity, Infinity, -Infinity]);
   // (most names are nowhere near it)
-  return rooms.filter((f) => f.x1 > x0 && f.x0 < x1 && f.y1 > y0 && f.y0 < y1 && lineCrosses(pts, f));
+  return rooms.filter((f) => f.x1 > x0 && f.x0 < x1 && f.y1 > y0 && f.y0 < y1 && lineCrosses(pts, lettersOf(f)));
 }
 
 /** The stretches of the line from `a` to `b` (0 to 1) that lie in none of `rooms`. */

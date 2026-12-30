@@ -206,12 +206,17 @@ export const theSaid = (kind: string): string => `the ${(READ_KIND[kind] ?? "a t
 
 export { asSentence };
 
+/** Why a change is refused where the conversation may not propose any, as the model is told it; and as the person reads it, whose switch it is. */
+export const MAY_NOT_PROPOSE = "This conversation may not propose changes: \"May propose changes there\" is off. The person turns it on in the column, which a double-click on the conversation's card or tab opens";
+const SWITCH_OFF = '"May propose changes there" is off. Double-click this conversation\'s card or tab to turn it on';
+
 /**
  * A refusal as the person reads it: what was wrong, without the form that works after it - a call written out, which is the model's
  * alone (docs/CONVERSATIONS.md, *Seven tools, one table of commands*). Where the form ends a sentence of its own ("Write the label
  * anew: {...}"), that sentence goes with it.
  */
 export function refusalSaid(why: string): string {
+  if (why === MAY_NOT_PROPOSE) return SWITCH_OFF;
   // (what is quoted in it - a name, a label - is no part of its sentences: a "{" or a ". " in one is no form, nor a sentence's end)
   const bare = why.replace(/"(?:[^"\\]|\\.)*"/g, (q) => "-".repeat(q.length));
   const at = bare.indexOf("{");

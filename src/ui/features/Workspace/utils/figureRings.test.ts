@@ -10,7 +10,7 @@ import { EVEN_RING, figureBond, UNEVEN_LINE } from "../../../../lib/figure/read"
 import { BOLD_BAR, LONG_OPEN, WEDGE_OPEN } from "../../../../lib/figure/structure";
 import { figureOfSvg, letterAt } from "../../../../testing/drawnFigure";
 import { measured } from "../../../../testing/timeouts";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { identityOfDrawn } from "../chem/identityOf";
 import { emptyWorkspaceDocument } from "../document";
 import { drawingSvg } from "../fileActions";

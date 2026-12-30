@@ -3,7 +3,7 @@
 // data folder of no computer's - before any test reads them. Meno carries no plugin. And what reads files filled in as
 // the app has it (lib/calc/readingHere), loaded only by the test that reads one.
 import { fillReading, type Reading } from "../lib/calc/reading";
-import { setInstalled } from "../lib/plugins/known";
+import { setInstalled } from "../lib/plugins/inPlace";
 
 const manifests = import.meta.glob<string>("/src/test/plugins/*/manifest.json", { eager: true, query: "?raw", import: "default" });
 const grammars = import.meta.glob<string>("/src/test/plugins/*/*.grammar", { eager: true, query: "?raw", import: "default" });

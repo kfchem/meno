@@ -39,7 +39,7 @@ built* below.
 
 | Way in | Kind decided by | Read by, where | Becomes |
 | --- | --- | --- | --- |
-| **Open** (Cmd/Ctrl+O; `<input type=file>`, `App.tsx`) | `openedAs` (`ui/views/openFile.ts`) tells a kind from text, from the extension, `detectFormat` and `outputKindOf`; the canvas then decides again (`processFileContent`, `Workspace/utils/io.ts`) | see the formats below | added to the workspace in front as a drop adds it (`ui/views/files.ts`, `openFilesAt`), in free space near the middle of the view (`utils/freePlace.ts`: clear of all on the page, a workflow's sets and steps' cards too, and each molecule in 3D's frames chip under it and notes over it, `shownBeside`), one step to undo. A molecule in 3D a file brings is first seen along its principal axes (2026-10-24, `utils/align3d` `principalTurn`, set as it is added: modelSlice `shownTurns`, by the one rule of `utils/firstTurn` that a workflow's results are first seen by too) in the frame it is first shown at (`firstFrame`: a calculation's output at its last geometry, the one on screen as it opens; a file of several geometries that names no such frame at its first) - its longest extent across the screen, its least towards the viewer: HCN side-on, not end-on as one ball, a planar molecule face-on - its coordinates as the file has them, only the view turned; one tied to a drawing as the drawing lies. The same molecule is always seen the same way, whatever noise its coordinates carry: each axis pointing the way the lowest-numbered atom off it lies, and a symmetric top's axes (benzene, methane: their spread alike two or three ways, within 2%) taken through the lowest-numbered atoms off the rest. *Reset turn* goes back to that first view - for an output of several geometries, for now, along its converged geometry where it has a single entry, else along its first, not the frame it opened at (the frame a file opened at is the view's, not kept in the workspace). An undo of a file opened over the canvas puts the molecules it replaced back turned as they were - by hand, or as first seen - and a redo the file's own (the turns go with the step: store/turnJournal) - only a `.meno` opens a tab of its own (the maintainer, 2026-10-13), untouched, beside the workspace in front where other files are opened with it; one that cannot be read says so there, and no tab is made; text, a text in its column (`ui/views/texts.ts`). With no workspace in front (Settings, say), the one last in front is brought forward; with none at all, a canvas is opened for it |
+| **Open** (Cmd/Ctrl+O; `<input type=file>`, `App.tsx`) | `openedAs` (`ui/views/openFile.ts`) tells a kind from text, from the extension, `detectFormat` and `outputKindOf`; the canvas then decides again (`processFileContent`, `Workspace/utils/io.ts`) | see the formats below | added to the workspace in front as a drop adds it (`ui/views/files.ts`, `openFilesAt`), in free space near the middle of the view (`utils/freePlace.ts`: clear of all on the page, a workflow's sets and steps' cards too, and each molecule in 3D's frames chip under it and notes over it, `shownBeside`), one step to undo. A molecule in 3D a file brings is first seen along its principal axes (2026-10-24, `utils/align3d` `principalTurn`, set as it is added: modelSlice `shownTurns`, by the one rule of `utils/firstTurn` that a workflow's results are first seen by too) in the frame it is first shown at (`firstFrame`: a calculation's output at its last geometry, the one on screen as it opens; a file of several geometries that names no such frame at its first) - its longest extent across the screen, its least towards the viewer: HCN side-on, not end-on as one ball, a planar molecule face-on - its coordinates as the file has them, only the view turned; one tied to a drawing as the drawing lies. The same molecule is always seen the same way, whatever noise its coordinates carry: each axis pointing the way the lowest-numbered atom off it lies, and a symmetric top's axes (benzene, methane: their spread alike two or three ways, within 2%) taken through the lowest-numbered atoms off the rest; such a molecule, where it is symmetric, is then turned so that no atom of it hides another (docs/WORKFLOWS.md, `utils/atomsApart`). *Reset turn* goes back to that first view - for an output of several geometries, for now, along its converged geometry where it has a single entry, else along its first, not the frame it opened at (the frame a file opened at is the view's, not kept in the workspace). An undo of a file opened over the canvas puts the molecules it replaced back turned as they were - by hand, or as first seen - and a redo the file's own (the turns go with the step: store/turnJournal) - only a `.meno` opens a tab of its own (the maintainer, 2026-10-13), untouched, beside the workspace in front where other files are opened with it; one that cannot be read says so there, and no tab is made; text, a text in its column (`ui/views/texts.ts`). With no workspace in front (Settings, say), the one last in front is brought forward; with none at all, a canvas is opened for it |
 | **A file dropped** on the canvas (`dropAppend`, `useStructureEvents.ts`) | the extension first (`STRUCTURE_FILE`), to know whether to look at the drag's clipboard flavours; then as Open | as Open; a `.meno` opened as Open opens it, in a tab of its own (the maintainer, 2026-10-12) | added to the page; a `.meno`, a tab; text (`opensAsText`), to the column. Several files dropped or pasted: each read, one beside the other; molecules in 3D of the same atoms in the same order asked about, every time - each on its own, or as one molecule's frames, the files whose atoms are bonded otherwise named (`utils/framesOfFiles.ts`; the maintainer, 2026-12-02). While it is read, a small mark turns where it was dropped - coming after a moment, so that a quick one shows none - and fades as what it brings is placed, or as the card saying why not takes its place |
 | **An Office picture or object dragged** in | the drag's flavours, in order: Meno record or embedded object, Mac Office object, GVML, PNG, RXN, MOL (`fromClipboard.ts`); read by Rust (`drag_read`; on Windows an overlay window, `drop.rs`) | the record Meno put in it (EMF comment, PNG text chunk, OLE stream) | pasted |
 | **Paste** (`clipboardActions.ts`) | the clipboard's flavours, in the order above, then plain text that looks like a molfile, then SMILES (`fromClipboard.ts`; Rust `clipboard_read`) | the record; CTfiles in TS; SMILES by Meno's own reader (`lib/chem/smiles.ts`), text after a space ignored; a list of them, one to a line, shown first (docs/EDITOR-2D.md, *A list of SMILES pasted*) | pasted; a list, as a set or as text |
@@ -54,7 +54,7 @@ built* below.
 
 | Format | Read by, where | Written | Notes |
 | --- | --- | --- | --- |
-| MOL (V2000/V3000) | `readSDfile` (`lib/chem/ctfile.ts`) via `parseSDF`, main thread | Save, Copy (`molWriter.ts`) | 3D when it says so or spreads in depth; written with no coordinates - every atom at one point - laid out as the file is read (`laidOutWhereUnplaced`), as large as its SMILES is drawn where nothing in the file has places; any other flat one sized so that its bonds with no metal in them are one bond long in the mean, and a complex with no others, as cisplatin, so that a metal's bonds are the 1.4 they are drawn at (`computeScaleForMols`; an SD or RXN file the same); a chair from the Projections tool (docs/EDITOR-2D.md) is written as a flat drawing, wedges for what its depth says, a z of 0 throughout, the .meno keeping it as drawn |
+| MOL (V2000/V3000) | `readSDfile` (`lib/chem/ctfile.ts`) via `parseSDF`, main thread | Save, Copy (`molWriter.ts`) | 3D when it says so or spreads in depth; written with no coordinates - every atom at one point - laid out as the file is read (`laidOutWhereUnplaced`), as large as its SMILES is drawn where nothing in the file has places, and the labels round its metals clear of what is round them as Clean-up has them (`utils/io` `clearAtMetals`; an RXN file's are not yet); any other flat one sized so that its bonds with no metal in them are one bond long in the mean, and a complex with no others, as cisplatin, so that a metal's bonds are the 1.4 they are drawn at (`computeScaleForMols`; an SD or RXN file the same); a chair from the Projections tool (docs/EDITOR-2D.md) is written as a flat drawing, wedges for what its depth says, a z of 0 throughout, the .meno keeping it as drawn |
 | SDF | the same | Save (each structure of a set as one record, the rest of the drawing as one, each molecule in 3D as one) each record with no coordinates laid out, the same; of a record in 3D, three data items are read - `Energy (Eh)`, `Charge`, `Multiplicity` (*An SD file*, below) - and its title line, where it is not empty, is its molecule's name, else the file's name |
 | RXN (V2000/V3000) | `readRxnfile` via `buildEditorModelFromRXN` | Save, Copy a molecule with no coordinates laid out, the same, before the scheme is |
 | XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å; a metal's to what binds it: *Bonds by distance*, below), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
@@ -1137,12 +1137,22 @@ How these behave:
   - A workspace opened from a `.meno` file is saved back to it.
   - Anything else asks for a name the first time, so the file it was
     opened from is never overwritten.
+  - In a canvas opened from an Office document (`hooks/useOfficeLink`),
+    Save sends the document what it has not been given yet, at once, and
+    asks nothing: each change goes there by itself 0.25 s after the drawing
+    settles. Save As makes a workspace file of it. The tab is marked as
+    changed until the document has the change, and what it does not take is
+    said. A document holds the drawing and its molecules in 3D: with steps,
+    sets, texts, PDFs, pictures, slides or conversations on the canvas the
+    tab stays marked, and Save says that Save As keeps those.
   - The workspace keeps, for each output, where it was as well as its
     SHA-256. A promise is asked for from there when the file is still
     there and unchanged, and Meno may still read it. Otherwise it asks
     for the file, as now.
 - **Closing a tab with unsaved changes** asks, with Cancel, *Close
-  without saving* and Save.
+  without saving* and Save. One opened from an Office document is sent what
+  is still to go and closed, and asked about only where the document did
+  not take it.
 - **Export…** (on the selection's menu since 2026-10-10: what is
   selected, Select all first for the whole page) offers every kind a
   writer added writes, each written by the one assigned:
@@ -1327,6 +1337,11 @@ How these behave:
     "Large.meno was not saved.", "Large.meno is not saved yet: its save asks
     something first." - for all that its tab holds would go by now. It comes in
     anew and takes no press for a moment, as one that comes after an answer.
+  - A save begun while the question stands - its name was still being asked
+    for as the window was asked to close - may leave nothing to ask about:
+    the question goes then, and Meno closes once that is written, as asked.
+    Where another tab still has changes, the question stays, about that. A
+    tab asked about does the same.
   - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once, or as the window
     could not be closed: `goes_now`, `quitask.rs`), its back end sees to what is still being written, for a page that has stopped
     or a computer shutting down asks nothing: each write is given a moment to
@@ -1510,7 +1525,7 @@ As this part of step 5 was built (#155, from main beside step 3):
     drawn's record, and the export says so: read back, a second `Charge`
     would be taken for the species. A property whose value is a table - a
     conformer's vibrations, one row for each - is not written, here or in
-    a record: on one line it passes the 200 characters an SD data line
+    a record, nor are the displacements that go with it: on one line it passes the 200 characters an SD data line
     may hold at about 20 atoms. The export counts and names them ("3
     properties not written, "vibrations": an SD file does not hold a
     table"); the imaginary frequencies item above still says what they
@@ -2356,6 +2371,27 @@ opens: it is converted to the form this build saves as it is read, once.
   (`workflow/drawnTaken`), so that the step is done still once *Clean up*
   has drawn the same compounds another way. One that had changed, or failed,
   is given none.
+
+  A run of a step a plugin did also keeps who did it and with what, in the
+  words its card said (`steps[].ran.doer` and `steps[].runs[].doer`,
+  `workflow/doneBy`; docs/WORKFLOWS.md, *A plugin not here*): the plugin's
+  name (`name`), the options in a line (`how`), and, of a Render step's look
+  and studio, the plugins added that they are of, each with its version
+  (`looks`). They are for a card where that plugin is not, and are never
+  asked where it is. A field a file may hold or not: a file saved before has
+  none, opens and says what it did, and is not changed by being opened.
+  Left out of the line is an option whose value has the form of a path, of a
+  host's name or address, of a person at one, or of a long key
+  (`workflow/doneBy` `saysPlace`). That keeps it off the card, not out of the
+  file: the run beside it holds its options as they were typed
+  (`steps[].ran.options`), as the step does. It goes by form alone, so a
+  folder in a folder and no more (`one/two`), which is written as a method and
+  its basis set are, is said.
+
+  A run a plugin did, however it ended, keeps every option it ran with
+  (`options`), those the step held no value of its own for among them. In a
+  file saved before, one that failed, was stopped or ran at once may hold the
+  step's own alone.
 
   A map between two structures (`structureMaps`) also keeps the catalytic
   cycle it was made on, by the `id` the cycle has in the file (`cycle`,

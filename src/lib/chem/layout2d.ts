@@ -1,7 +1,7 @@
 import "./fonts";
 import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
-import { bracketLine, groupBrackets, lastBracket, UNIT_HALF, UNIT_HALF_MOST } from "./brackets";
+import { bracketLine, END_CLEAR, groupBrackets, lastBracket, UNIT_HALF, UNIT_HALF_MOST } from "./brackets";
 import { segmentsCross } from "../layout/geometry";
 import { labelFont, letterPlaces, THICKENED, type Cut as LetterCut, type LabelFont } from "./labelFonts";
 import { doubleBondSides } from "./doubleSides";
@@ -29,7 +29,7 @@ import { chargedBrackets } from "./formula";
 import { lentMore } from "./perception/hydrogens";
 import { plainPairs } from "./perception/plainPair";
 import { readUnits } from "./abbreviations";
-import { raisedRuns, rNumbersIn } from "./rNumbers";
+import { hydrogensAfter, raisedRuns, rNumbersIn, writtenWay } from "./rNumbers";
 import { factsOf } from "./perception/facts";
 import { runsOf } from "./perception/stereo/runs";
 import { groupsAlike, identity, type IdentityInput } from "./identity";
@@ -88,6 +88,11 @@ export type Atom = AtomChem & {
    * bonds and over `reads`. Unset, they decide.
    */
   labelSide?: LabelSide;
+  /**
+   * How the label of an atom written with what it carries is set meanwhile, in place of what the bonds beside it say: on its way from one
+   * drawing to another, over which it changes once (components/DrawnLayout). A side set by hand stands over it. Unset, they decide.
+   */
+  rows?: LabelRows;
   /** The colour its label is drawn in - its charge with it - where it is given one (as CSS: "#d55e00"). */
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is: drawn in it exactly. */
@@ -105,6 +110,8 @@ export type Atom = AtomChem & {
    */
   writing?: Writing;
 };
+/** How the label of an atom written with what it carries - CHPh, NBoc - is set: on a row, or the rest of it on a line over or under its symbol. */
+export type LabelRows = "row" | "above" | "below";
 /**
  * What an atom's bonds stop short of while a label is written over it:
  * `items`, the letters as they are written there, about the atom - or,
@@ -2787,8 +2794,9 @@ type SpecialLabel = { runs: TextRun[]; anchor: number; chargeAt?: number; own?: 
 
 /**
  * An atom's label as `specialLabel` sets it, each number of an R atom behind it raised with its R (./rNumbers): R(2) of R2N one unit,
- * whichever way the label is turned, and never two R's. Such a label Meno does not read is turned round by what is behind it, NR2 as R(2)N,
- * where it begins with the one atom it is bonded by and does not end with one alike. `text`: the label as its charge is read from it.
+ * whichever way the label is turned, and never two R's. Such a label Meno does not read is turned round where the atom its bond is at is known
+ * (./rNumbers `writtenWay`): NR(2) is R(2)N with its bond on the right, and R(2)N NR(2) with it on the left, the N at the bond. `text`: the
+ * label as its charge is read from it.
  */
 function groupLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[]): (SpecialLabel & { text: string }) | null {
   const r = rNumbersIn(a.el, a.abbrev);
@@ -2796,14 +2804,14 @@ function groupLabel(a: Atom, fromRight: boolean, orders: number, held: (text: st
     const set = specialLabel(a, fromRight, orders, held);
     return set && { ...set, text: a.el };
   }
-  const { atoms, attach } = a.abbrev!;
-  const by = attach.length && attach.every((k) => k === attach[0]) ? atoms[attach[0]]?.el : undefined;
-  const units = labelUnits(chargeWritten(r.el)?.body ?? r.el);
-  const fromFirst = !!by && units[0] === by && units[units.length - 1].replace(/\d+$/, "") !== by;
-  const set = specialLabel({ ...a, el: r.el }, fromRight, orders, held, fromFirst);
+  const body = chargeWritten(r.el)?.body ?? /^(.+)[+\u2212-]$/.exec(r.el)?.[1] ?? r.el;
+  const units = labelUnits(body);
+  const way = orders > 0 ? writtenWay(units, a.abbrev) : null;
+  const el = way === "toward" && !fromRight ? hydrogensAfter(reversedUnits(body), units).join("") + r.el.slice(body.length) : r.el;
+  const set = specialLabel({ ...a, el }, fromRight, orders, held, way === "from");
   if (!set) return null;
   const { runs, at } = raisedRuns(set.runs, r.numbers);
-  return { runs, anchor: at(set.anchor), ...(set.chargeAt != null ? { chargeAt: at(set.chargeAt) } : {}), ...(set.own ? { own: [at(set.own[0]), at(set.own[1])] } : {}), text: r.el };
+  return { runs, anchor: at(set.anchor), ...(set.chargeAt != null ? { chargeAt: at(set.chargeAt) } : {}), ...(set.own ? { own: [at(set.own[0]), at(set.own[1])] } : {}), text: el };
 }
 
 /**
@@ -3411,14 +3419,14 @@ export function buildTextLabels(
   let bondsAt: Map<number, Bond[]> | null = null;
   /**
    * An atom written with what it carries - CHPh, CMe2, NBoc, CO2Me - on the line set for it by hand (`labelSidesFree`), over or under
-   * its symbol. None set, and between bonds on both sides of it: its row where that lies clear of
+   * its symbol, or as it is set on its way (`Atom.rows`). None set, and between bonds on both sides of it: its row where that lies clear of
    * the bonds beside it, else its symbol on the atom and the rest on a line of its own, as a CH's H is set there (`lineBetween`). A piece
    * of a chain, OCH2O, has its other end's bond at the end of its row: always the row.
    */
   const offTheBonds = (row: TextItem, a: Atom, i: number, centred: { centreSymbol?: boolean }): TextItem => {
     const here = ways.get(i) ?? [];
-    const side = sideOf(a, i);
-    if (side === "left" || side === "right") return row;
+    const side = sideOf(a, i) ?? a.rows;
+    if (side === "left" || side === "right" || side === "row") return row;
     if (!side && (opts.units !== "world" || !leftward.has(i) || !rightward.has(i) || rowClearer(here.map((w) => w.dir)))) return row;
     const symbol = overOrUnder(a, here.map((w) => ({ order: w.order, to: atoms[w.to] })));
     if (!symbol || !row.runs![row.anchorRun!].text.startsWith(symbol)) return row;
@@ -6402,8 +6410,9 @@ function bondLengthOf(atoms: readonly Atom[], bonds: readonly Bond[], font: numb
  */
 export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, zoom: number, groups = groupsOf(atoms), labels?: readonly TextItem[]): BracketedGroup[] {
   if (!groups.size) return [];
-  const boxes = lazily(() => inkBoxes(labels ?? buildTextLabels([...atoms], opts, [...bonds]), toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts)));
+  const labelled = lazily(() => labels ?? buildTextLabels([...atoms], opts, [...bonds]));
   const font = toWorld(opts.fontPx, zoom, opts.units);
+  const boxes = lazily(() => inkBoxes(labelled(), font, labelSetOf(opts)));
   // (as large as every note beside an atom or a bond is)
   const small = opts.fontPx * ANNOTATION_SIZE * labelSetOf(opts).subscriptSize;
   const L = bondLengthOf(atoms, bonds, font);
@@ -6416,8 +6425,13 @@ export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], 
       if (b.endpoints?.length || within === members.has(b.a2)) return [];
       return [{ inside: atoms[within ? b.a1 : b.a2], outside: atoms[within ? b.a2 : b.a1] }];
     });
+    // (left by one bond: what its own labels take, which the bracket past its far end stands clear of)
+    const taken =
+      out.length === 1
+        ? inkBoxes(labelled().filter((t) => members.has(t.atom ?? t.markOf ?? -1)), font, labelSetOf(opts)).flatMap((b) => [b.minX, b.maxX].flatMap((x) => [b.minY, b.maxY].map((y) => ({ x, y }))))
+        : [];
     const reaching = (half?: number) => {
-      const brackets = groupBrackets(out, at, L, L * 0.4 + font * 0.5, round, half);
+      const brackets = groupBrackets(out, at, L, L * END_CLEAR + font * 0.5, round, half, taken);
       const last = lastBracket(brackets);
       const words = (text: string, end: "lower" | "upper") => (last && text ? bracketWords(text, last[end], { x: -last.inward.x, y: -last.inward.y }, small, opts, zoom) : null);
       return {
@@ -6454,8 +6468,9 @@ export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], 
  * The brackets of a file's polymer and other bracketed Sgroups (CTfile
  * Formats' SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN),
  * worked out from where their atoms are: one across each bond out of the
- * group, at its middle, its ends turned in towards the group - or, for a
- * group with no bond out, one either side of it - in square brackets or
+ * group, at its middle, its ends turned in towards the group - a second past
+ * its far end where that is one bond alone, or, for a group with no bond out,
+ * one either side of it - in square brackets or
  * parentheses as the file has them, with what the group is set small at the
  * lower outside end of its last bracket (an SRU's n), and its connectivity
  * (hh, ht) at the upper. A data Sgroup's data is set small beneath its atoms.

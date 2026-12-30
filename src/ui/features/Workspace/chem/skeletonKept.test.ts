@@ -11,7 +11,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { cleanUp, SKELETON_KEPT } from "./cleanUp";
 import { cleanUpRowsAt } from "./cleanUpRows";
-import { sameStereo } from "./engineLayout";
+import { sameStereo } from "./sameStereo";
 import { structureFromSmiles } from "./fromSmiles";
 import { liesOnItself } from "./namedWhereCrossed";
 import { groupsOnSkeleton, skeletonOf } from "./skeletonKept";

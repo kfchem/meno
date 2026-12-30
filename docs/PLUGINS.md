@@ -233,7 +233,7 @@ alone.
   puts them there (`src-tauri/src/installed.rs`): the page may not write
   in `plugins/`. It gives the page each plugin in place - its manifest and
   grammars - as Meno starts and again after one changes
-  (`plugins_installed`; `lib/plugins/known.ts`), and checks every path a
+  (`plugins_installed`; read by `lib/plugins/inPlace.ts`, kept in `known.ts`), and checks every path a
   job or a worker names against the version in use: a lock, a worker, a
   job's plugin. No code of Meno's names one.
 - **Meno carries none.** Each is got from the plugins online (*Plugins
@@ -1069,7 +1069,7 @@ A render plugin declares its looks in its role's `looks`, each as an object; Men
 |---|---|
 | `id` | The look's id: lowercase letters, digits and hyphens. `meno` is the canvas's look, and `glossy`, `matte`, `glass`, `metal`, `cartoon` and `lineart` are Meno's own looks made of its parts alone (docs/RENDER.md): no manifest declares them, and a declared look of one of those ids is not offered twice. A renderer's own looks are those it makes with materials and light of its own (`own`); a bundle of Meno's parts alone is Meno's to offer, not a plugin's (the boundary, 2026-10-31). |
 | `label` | What the Look choice calls it. |
-| `description` | A short sentence saying what it is. |
+| `description` | A short sentence saying what it is: one of more than 300 characters ends at its last whole word before that, with an ellipsis. |
 | `parts` | A bundle of Meno's own parts, each optional: `molecules` (`meno`, `glossy`, `metal`, `glass`, `matte`, `clay`, `white`) and `surfaces` (`meno`, `glass`, `glossy`, `matte`) - what the scene's file is written with; `shading` (`lit`, `toon`) and `band`; `outlines` (`none`, `thin`, `outer`, `mixed`), `outline` (width) and `outline_colour`; `sticks` (`shown`, `stopped`), where a look sees through. Those left out are the plain ones. |
 | `own` | `true` for a look the plugin makes with materials and light of its own: the molecules are left as the scene's file has them, and the plugin is sent the look's id. |
 | `seeThrough` | `true` where what is inside a ball shows: the card then offers where the sticks stop. |
@@ -1084,7 +1084,7 @@ A render plugin declares the motions it makes of a film in its role's `motions`,
 |---|---|
 | `id` | The motion's id: lowercase letters, digits and hyphens; none of Meno's own (`turn`, `frames`, `vibration`, `several`). |
 | `label` | What the card's *Moving* calls it. |
-| `description` | A short sentence saying what it is. |
+| `description` | A short sentence saying what it is: one of more than 300 characters ends at its last whole word before that, with an ellipsis. |
 | `shortest` | How short a film of it can be and still be read, in seconds, from 0 to 600: `film`, a whole film's; `loop`, a Loop's, where that is longer; `change`, each change's, for a motion that changes one molecule into the next. Meno counts the changes - one fewer than the molecules, or as many in a Loop - and asks no film shorter (docs/RENDER.md, *How long a film can be*). |
 
 | `fixed` | The choices it is always made with, whatever was chosen: each `{id, value, why}` - an option of the role's, or Render's own, its value, and why, which the card says under it (`"This motion is made with light traced"`). The card offers that choice alone (docs/RENDER.md, *The card's parts*). |
@@ -1871,7 +1871,9 @@ Both hold for the atoms and bonds of an abbreviation's group too.
 "R2N", with the group in `abbrev`: an N and an atom `R#` with `rgroups` [2].
 Meno draws the number raised, R²N, because that atom is behind the label.
 Given without it the label is an N with two R's, R₂N, another compound; so a
-reader that knows which R atoms a label holds gives them. The label's words
+reader that knows which R atoms a label holds gives them. One that knows only
+that the figure is raised says that in the letters, `^` before it: `el`
+"R^2N", with or without `abbrev`. It is drawn the same. The label's words
 name every numbered R atom behind it, each as often as it is there
 ((R1O)2CH: R¹ twice), or no number is raised.
 
@@ -1882,7 +1884,8 @@ since how far they run is known only in the typeface and size they are set
 in, which are the workspace's: Meno works the middle out as it puts them
 down (`lib/chem/captions` `wordsStart`). `start` is the same point however
 the lines are aligned: of words centred or to the right, the left end of
-the first line as it lies, not of the widest one. The lines after it lie
+the first line as it lies, not of the widest one - any spaces the line
+begins with before its first letter counted. The lines after it lie
 below. With both places the start is dropped and counted; with neither the
 caption is left out.
 
@@ -2425,7 +2428,8 @@ comes in its own pull request.
   add: got, then set up as any plugin is, asking first. (The plugin for
   stereoisomers is named only for a drawing that leaves a configuration
   open: ethanol, or a drawing with its wedges, needs the one that makes
-  structures in 3D alone.) Where the list is
+  structures in 3D alone; where neither is here, that one is named first,
+  whatever is drawn.) Where the list is
   not here yet, it offers to list them, asking first too; offline, it says
   the list needs the network. The list is fetched only with the
   chemist's consent - asked first, or already given for the list, when it

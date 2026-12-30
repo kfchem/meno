@@ -33,8 +33,8 @@ export function filesApart(built: readonly Built[]): Record<string, number> {
 /** A built module: its file, and those it imports as it loads, both under the build's folder. */
 export type Built = { fileName: string; imports: readonly string[] };
 
-/** What every page asks for of the part that edits, looked at or edited: the page, what lays out and what shades a molecule in their workers, and what it fetches as it is mounted. */
-const THE_PAGE = ["editing/editor", "editing/layoutWorker", "editing/occlusionWorker", "editing/opentype", "editing/server.browser"];
+/** What every page asks for of the part that edits, looked at or edited: the page, what shades a molecule in its worker, and what it fetches as it is mounted. */
+const THE_PAGE = ["editing/editor", "editing/occlusionWorker", "editing/opentype", "editing/server.browser"];
 
 /** The parts a page asks for, by what is in it, and of a part built apart the files; each brings what it imports. A worker built with the page's files takes them from the page's. */
 export const PAGES: Readonly<Record<string, readonly string[]>> = {
@@ -42,12 +42,14 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a molfile": ["element", "picture", "reader"],
   "a SMILES": ["element", "picture", "layout", "layoutWorker"],
   "a SMILES, no worker let start": ["element", "picture", "layout"],
-  "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker"],
+  "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker", "writer"],
   "the app's page by itself, no part fetched": ["editing/editor"],
   "a structure looked at": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a drawing edited": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
+  "a drawing cleaned up": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE, "editing/cleaning", "editing/layOut"],
+  "a drawing copied or exported": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE, "editing/exporting"],
   "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/menoAlone"],
-  "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/pictureReading", "editing/pictureWorker"],
+  "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/pictureReading", "editing/pictureWorker", "editing/structuresWorker"],
 };
 
 /** The files a page of `asked` parts fetches of `built`, each once. */

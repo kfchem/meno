@@ -19,6 +19,9 @@ export async function wholeFiles(root: string, dir: string): Promise<Made["read"
   const vite = await createServer({ root, server: { middlewareMode: true, hmr: false, watch: null }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
   try {
     const { whole, read } = (await vite.ssrLoadModule("/scripts/browser/page/whole.ts")) as Made;
+    await vite.ssrLoadModule("/src/test/pluginsInPlace.ts");
+    const { withSteps } = (await vite.ssrLoadModule("/scripts/browser/page/steps.ts")) as { withSteps(): Promise<Uint8Array> };
+    writeFileSync(join(dir, "steps.meno"), await withSteps());
     writeFileSync(join(dir, "whole.meno"), await whole(false));
     writeFileSync(join(dir, "with-pdf.meno"), await whole(true));
     // (one of an address that does not say what it is)
@@ -46,9 +49,26 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   })()`);
 
   // ---- by its address
+  // (once before: its parts are here then, and its page comes at once; and on a slowed machine: so a first frame drawn at another width is seen)
+  await put({ before: { src: "/files/whole.meno" } });
+  await until("the first page", () => has("before", `!!root.querySelector(".page.shown")`));
+  await page.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  // (where the column of its text stands in each frame its page is seen in)
+  await page.evaluate(`(() => {
+    const places = (window.columnSeen = new Set());
+    const look = () => {
+      const root = document.getElementById("looked")?.shadowRoot;
+      const column = root?.querySelector(".page.shown") && root.querySelector("[data-column-text]");
+      if (!window.columnSeen) return;
+      if (column) places.add(Math.round(column.getBoundingClientRect().x - root.host.getBoundingClientRect().x));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  })()`);
   await put({ looked: { src: "/files/whole.meno" }, unnamed: { src: "/files/whole" } });
   for (const id of ["looked", "unnamed"]) await until(`"${id}" to be shown`, () => has(id, `!!root.querySelector(".page.shown")`));
   held(`a workspace's file given by its address stands on its page, whatever the address is called (${await said("looked")}; ${await said("unnamed")})`, await page.evaluate<boolean>(`[...document.querySelectorAll("#more > ${NAME}")].every((el) => !el.empty && el.shadowRoot.querySelector(".mark").hidden)`));
+  await page.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await enter("looked");
   const at = await corner("looked");
   // (over the page, beside the column its text is open in)
@@ -63,8 +83,10 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   await rest(300);
   held("looked at, its save and open keys are the site's, and nothing is written", await page.evaluate<boolean>(`window.wrote.length === 0 && window.keysHeard.filter(([key, taken]) => "so".includes(key) && !taken).length === 2`));
   await page.evaluate(`document.getElementById("looked").setAttribute("edit", "on")`);
+  const places = await page.evaluate<number[]>("((seen) => ((window.columnSeen = null), seen))([...window.columnSeen])");
+  held(`the column of its text stands from the first frame its page is seen in where it stays (${places.join(", ")} px in)`, places.length === 1);
   const after = await save("looked");
-  held(`looked at, dragged over and its keys pressed, it is what was given (differs: ${differs(given, after.holds)})`, told(after.holds) === told(given));
+  held(`looked at, dragged over and its keys pressed, it is what was given (differs: ${differs(given, after.holds)}; its text ${given.textShown}, now ${after.holds.textShown})`, told(after.holds) === told(given));
   held(`saved, it is a workspace's file of the name it came by, downloaded where the browser asks nowhere (${after.name}, ${after.by})`, after.name === "whole.meno" && after.by === "download");
 
   // ---- exported, by the menu of what is selected, written the same way
@@ -159,6 +181,8 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
     const before = choosers.length;
     await button("open");
     await until("the browser's chooser, by the site's button", async () => choosers.length > before);
+    // (a person takes their time over it, and the browser meanwhile lets go of what nothing holds: the field the answer comes to stays)
+    await page.send("HeapProfiler.collectGarbage");
     return choosers[choosers.length - 1].backendNodeId;
   };
   const { object } = await page.send<{ object: { objectId: string } }>("DOM.resolveNode", { backendNodeId: await asked() });

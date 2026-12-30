@@ -12,7 +12,7 @@
  */
 import { locants } from "../../../../lib/chem/perception/locants";
 import { heavyOrbits, NUMBERING_ATOMS_BUDGET } from "../chem/atomMap";
-import { fragmentsHolding } from "../chem/cleanUp";
+import { fragmentsHolding } from "../chem/pieces";
 import { identityInputOf } from "../chem/identityOf";
 import type { Atom, Model } from "../store/types";
 

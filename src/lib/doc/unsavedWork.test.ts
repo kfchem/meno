@@ -4,12 +4,8 @@ import { anyUnsavedTab, tellLeavingAtOnce, tellUnsavedWork } from "./unsavedWork
 describe("unsaved work told to the app", () => {
   it("is unsaved when any tab has unsaved work", () => {
     expect(anyUnsavedTab([])).toBe(false);
-    expect(anyUnsavedTab([{ dirty: false, office: false }, { dirty: undefined, office: false }])).toBe(false);
-    expect(anyUnsavedTab([{ dirty: false, office: false }, { dirty: true, office: false }])).toBe(true);
-  });
-
-  it("does not count a tab held for an Office document", () => {
-    expect(anyUnsavedTab([{ dirty: true, office: true }])).toBe(false);
+    expect(anyUnsavedTab([{ dirty: false }, { dirty: undefined }])).toBe(false);
+    expect(anyUnsavedTab([{ dirty: false }, { dirty: true }])).toBe(true);
   });
 
   it("sends the answer under the command's name", () => {

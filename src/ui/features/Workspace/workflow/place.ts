@@ -12,15 +12,15 @@ import { ASKED_GAP, ASKED_W, askedHigh, checkCardAt, CHECK_HIGH, FOOT, proposedH
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { conversationRooms, cycleRooms } from "../utils/conversationRooms";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";
+import { cardHighOf, exitPlace, exitsOf, inputAt, inputPlace, ONE_EXIT, rightInputs, type StepKind } from "./kinds";
 import { isHeld, unseenSets } from "./onPage";
 import { emptyAt, setsAside, TO_CHECK } from "./flow";
 import { gapPast } from "./exitNames";
-import { intoNamed } from "./inputNames";
-import { BETWEEN, CARD_H, CARD_TALL, CARD_W, checkGives, GAP, givesAt, nearWire, setGives, setTakes, stepGives, stepTakes, wirePath, type WireEnds } from "./look";
+import { inputRoomsOf, intoNamed } from "./inputNames";
+import { BETWEEN, CARD_H, CARD_TALL, CARD_W, checkGives, GAP, givesAt, nearWire, PORT_DOWN, setGives, setTakes, stepGives, wirePath, type WireEnds } from "./look";
 
 /** A frame `w` by `h`, its top left at (x, y). */
 export const frameAt = (x: number, y: number, w: number, h: number): Frame => ({ x0: x, x1: x + w, y0: y - h, y1: y });
@@ -110,6 +110,55 @@ export function wireStart(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
 export const givenAbove = <T extends Frame & Pick<WorkflowSet, "made">>(shown: readonly T[], by: Pick<WorkflowStep, "id" | "kind">, exit: string): T[] =>
   shown.filter((b) => b.made?.step === by.id && exitPlace(by.kind, b.made.exit) < exitPlace(by.kind, exit));
 
+/**
+ * Which lane the line from step `by` to its set `set` turns up or down in, from the left, where the lines to others of its sets `shown`
+ * turn in the same room beside the card (look `WireEnds` `lane`): of those going down, the lower exit's further left, of those going up,
+ * the higher's - so that none runs on another, through its end, or across it. The room is one for them all: from the card's right side -
+ * from that of what stands under the card and out past it, of `around`, where they go down beside it: its questions - to the nearest of the
+ * sets. A set level with its exit, whose line turns nowhere, keeps its lane, so that the others stay where they are as it is dragged past.
+ * None where it is the only one.
+ */
+export function exitLane(shown: readonly (Frame & Pick<WorkflowSet, "id" | "made">)[], by: Pick<WorkflowStep, "id" | "x" | "y" | "kind">, set: Pick<WorkflowSet, "id">, around: readonly Frame[]): Pick<WireEnds, "lane"> {
+  const turning = shown
+    .filter((b) => b.made?.step === by.id)
+    .map((b) => ({ id: b.id, k: exitPlace(by.kind, b.made!.exit), p: exitStart(by, b.made!.exit), q: setTakes(b) }))
+    .filter(({ p, q }) => q.x > p.x)
+    .map((l) => ({ ...l, up: l.q.y > l.p.y }))
+    .sort((a, b) => Number(b.up) - Number(a.up) || (a.up ? a.k - b.k : b.k - a.k));
+  const k = turning.findIndex((l) => l.id === set.id);
+  if (k < 0 || turning.length < 2) return {};
+  const x1 = Math.min(...turning.map((l) => l.q.x));
+  const foot = Math.min(...turning.map((l) => l.q.y));
+  const beside = around.filter((f) => f.x0 <= by.x + CARD_W && f.x1 > by.x + CARD_W && f.x1 < x1 && f.y1 < by.y - PORT_DOWN && f.y1 > foot);
+  return { lane: { k, of: turning.length, x0: Math.max(by.x + CARD_W, ...beside.map((f) => f.x1)), x1 } };
+}
+
+/**
+ * What a line out of the port `row` down the right side of step `by`'s card, or into it, keeps to there (look `WireEnds`), of what is `around`: the names
+ * beside the card, its exits' `words` - and, where inputs stand under its exits (kinds `StepPort.right`: a Repeat's *Again* and *Done*, `wires` into each),
+ * theirs too, and a lane for each port's lines, whichever way they go: the lowest port's the nearest the card, so that none runs on another's there, those that
+ * go down cross none, and none runs through a name under its port. They share the room from the names to what stands beside the card, half a bond each at most.
+ * No lane for a card with none, or with something dragged up against its names.
+ */
+export function besideCard(by: Pick<WorkflowStep, "id" | "x" | "y" | "kind">, row: number, around: readonly Frame[], words: WireEnds["words"], wires: (port: string) => number): Pick<WireEnds, "words" | "lane"> {
+  const right = rightInputs(by.kind);
+  if (!right) return words ? { words } : {};
+  const card = cardFrameOf(by);
+  const names = [...(words ?? []), ...inputRoomsOf(by, wires).filter((f) => f.x0 > card.x1)];
+  const past = Math.max(...names.map((f) => f.x1));
+  const of = exitsOf(by.kind).length + right;
+  const x1 = Math.min(past + of * BETWEEN, ...around.filter((f) => f.x0 > card.x1 && f.y1 > card.y0 - BETWEEN && f.y0 < card.y1 + BETWEEN).map((f) => f.x0));
+  if (x1 <= past) return { words: names };
+  // (the first where the names end, each next as far on: look `laneIn`)
+  return { words: names, lane: { k: of - 1 - row, of, x0: past - (x1 - past) / of, x1, kept: true } };
+}
+
+/** The frame of the Repeat a wire stays in (look `WireEnds` `within`): the one that holds the step it goes into - or, into `port` on its card's right side (kinds `StepPort.right`), that Repeat itself -, where what step `from` gives comes from inside it too: *This pass*, or another of its steps. None else. */
+export function withinRepeat(steps: readonly WorkflowStep[], from: number | undefined, to: number, port?: string): Pick<WireEnds, "within"> {
+  const r = steps.find((s) => s.kind === "repeat" && s.frame && (s.id === to ? port != null && inputPlace(s.kind, port).right : s.holds?.includes(to)));
+  return r?.frame && from != null && (from === r.id || r.holds!.includes(from)) ? { within: frameAt(r.x, r.y, r.frame.w, r.frame.h) } : {};
+}
+
 /** A step's card, shut: where it stands on the page, as tall as its kind's ports make it (kinds `cardHighOf`) - what wires go round, and where a step's text flies from (utils/textBody). */
 export const cardFrameOf = (s: { x: number; y: number; kind: StepKind }): Frame => frameAt(s.x, s.y, CARD_W, cardHighOf(s.kind));
 
@@ -119,7 +168,7 @@ const routed = (p: Pt, q: Pt, e: WireEnds, round: readonly Frame[]) => wirePath(
 
 type Pt = { x: number; y: number };
 /** What a frame keeps clear of: frames - a card's with its step, and its own step's questions, which it may stand `beside` - and points; and the lines its own wires would be, each with the card at its far end, which it meets. */
-type Taken = { frames: (Frame & { card?: number; beside?: true })[]; round: Frame[]; points: Pt[]; from?: { step: number; at: Pt; card: Frame }; to: { step: number; at: Pt; card: Frame; into: Pick<WireEnds, "lead" | "names"> }[] };
+type Taken = { frames: (Frame & { card?: number; beside?: true })[]; round: Frame[]; points: Pt[]; from?: { step: number; at: Pt; card: Frame }; to: { step: number; at: Pt; card: Frame; into: Pick<WireEnds, "lead" | "names" | "right"> }[] };
 
 /** How far a structure's ink may reach past its atoms, about: its labels' letters - "OSiPh2tBu" written out from its O. A structure whose atoms lie further than this from where a frame is looked for cannot reach it. */
 const INK_REACH = 8 * NOMINAL_BOND_LENGTH;
@@ -179,7 +228,6 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
   const own = (id: number) => id === self?.set || !!self?.sets?.has(id);
   const sets = new Map((doc.sets ?? []).map((b) => [b.id, b]));
   const steps = new Map((doc.steps ?? []).map((s) => [s.id, s]));
-  const takes = (s: { x: number; y: number; kind: Parameters<typeof inputsOf>[0] }, port: string) => stepTakes(s, Math.max(0, inputsOf(s.kind).findIndex((p) => p.id === port)));
   // (into a card that names its inputs: in level under the name, as Workflow2D draws it)
   const lead = (s: WorkflowStep, port: string) => intoNamed(s, port, (id) => (doc.wires ?? []).filter((w) => w.to.step === s.id && w.to.port === id).length);
   // (a set drawn nowhere lies nowhere: held off the page, or an exit's for what its step sets aside, holding nothing - workflow/held)
@@ -199,11 +247,11 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
     const s = steps.get(w.to.step);
     if (!b || !s) continue;
     const by = b.made ? steps.get(b.made.step) : undefined;
-    if (b.id === self?.set && !by) to.push({ step: s.id, at: takes(s, w.to.port), card: cardFrameOf(s), into: lead(s, w.to.port) });
+    if (b.id === self?.set && !by) to.push({ step: s.id, at: inputAt(s, w.to.port), card: cardFrameOf(s), into: lead(s, w.to.port) });
     else if (by || !own(b.id)) {
       const e = { ...(by ? { from: cardFrameOf(by), above: givenAbove(shown, by, b.made!.exit) } : { from: b }), to: cardFrameOf(s), ...lead(s, w.to.port) };
       const p = wireStart(steps, b, w.from.exit);
-      const q = takes(s, w.to.port);
+      const q = inputAt(s, w.to.port);
       points.push(...wirePath(p, q, e, nearWire(p, q, e, round)));
     }
   }

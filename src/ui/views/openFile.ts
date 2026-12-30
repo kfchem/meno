@@ -1,5 +1,7 @@
 import type { TabKind } from "../../lib/core";
 import { cataloguedKinds, kindOf, kinds, MARK_REACH, MENO_KINDS, textKinds, type Kind } from "../../lib/io/kinds";
+import { doorFor } from "../features/Workspace/parts/asked";
+import { part, type Doors } from "../features/Workspace/parts/registry";
 import { opensAsText } from "../features/Workspace/utils/io";
 import { keptNamedIn, workspaceProblem } from "../features/Workspace/utils/workspace";
 import { holdOutputsOf } from "../../lib/calc/asks";
@@ -9,7 +11,7 @@ import { heldJobByPage, holdJobFilesOf, type OpenedFrom } from "../features/Work
 import { isMenoFile, JOB_FILE_MEDIA, menoKindOf, NotMenoFile, readMenoFile, readStyleFile } from "../../lib/doc/menoFile";
 import { readStyleFileText, type StyleFile } from "../../lib/chem/styleFile";
 import { useNotices } from "../notices";
-import { listOnline, onlineEntry, useOnline } from "../../lib/plugins/online";
+import { onlineEntry, useOnline } from "../../lib/plugins/listed";
 import type { CatalogueEntry } from "../../lib/plugins/catalogue";
 import { anyPluginById, type Plugin } from "../../lib/calc/catalog";
 import { addPlugin } from "../../lib/calc/workers";
@@ -46,60 +48,69 @@ function shownAsItIs(name: string, head: string): boolean {
  * in its place, what each now told is and which plugin reads it, with Add:
  * the plugin added - got first, where it is on offer online - and the file
  * read again as what it is (`again`). One shown as what it is
- * (`shownAsItIs`, by its name and its start, `headOf`) is not said.
+ * (`shownAsItIs`, by its name and its start, `headOf`) is not said. What lists
+ * them is fetched by that press where it is still to come
+ * (Workspace/parts/plugins); where it cannot be had, the mark of the page
+ * whose store is `on` says so, and the notice has its button again.
  */
-export function sayNoneTold(names: readonly string[], again: (told: string[]) => void, tell: (name: string) => Promise<Kind | null>, headOf: (name: string) => string = () => ""): void {
+export function sayNoneTold(names: readonly string[], again: (told: string[]) => void, tell: (name: string) => Promise<Kind | null>, headOf: (name: string) => string = () => "", on: object | null = null): void {
   const said = names.filter((n) => !shownAsItIs(n, headOf(n)));
   if (!said.length || useOnline.getState().state === "listed") return;
   const notices = useNotices.getState();
   const id = "none-told";
   const title = "Opened as text";
-  notices.show({
-    id,
-    title,
-    text: `No plugin added reads ${said.join(", ")}.`,
-    stays: true,
-    action: {
-      label: "List the plugins online",
-      keeps: true,
-      run: () => {
-        notices.show({ id, title, text: "Listing the plugins online…", stays: true });
-        void listOnline(true).then(async () => {
-          const s = useOnline.getState();
-          if (s.state !== "listed") return notices.show({ id, title, text: s.problem ?? `No plugin added reads ${said.join(", ")}.` });
-          const offers = (await Promise.all(said.map(async (name) => ({ name, kind: await tell(name) })))).flatMap(({ name, kind }) => {
-            const by = kind ? whoWouldRead(kind) : null;
-            return kind && by ? [{ name, kind, by }] : [];
-          });
-          if (!offers.length) return notices.show({ id, title, text: `No plugin online reads ${said.join(", ")}.` });
-          // (each file told with the plugin that reads it: the first in the notice's place, the others beside it)
-          offers.forEach(({ name, kind, by }, k) => {
-            const its = k === 0 ? id : `${id} ${name}`;
-            notices.show({
-              id: its,
-              title,
-              text: `${name} is ${kind.name}: the ${by.name} plugin reads it.`,
-              stays: true,
-              action: {
-                label: `Add ${by.name}`,
-                keeps: true,
-                run: () => {
-                  notices.show({ id: its, title, text: `Adding ${by.name}…`, stays: true });
-                  (by.plugin ? addPlugin(by.plugin) : addOnline(by.entry!)).then(
-                    () => {
-                      notices.dismiss(its);
-                      again([name]);
-                    },
-                    (e: unknown) => notices.show({ id: its, title, text: e instanceof Error ? e.message : String(e) }),
-                  );
+  const list = (door: Doors["plugins"]) =>
+    void door.listOnline(true).then(async () => {
+      const s = useOnline.getState();
+      if (s.state !== "listed") return notices.show({ id, title, text: s.problem ?? `No plugin added reads ${said.join(", ")}.` });
+      const offers = (await Promise.all(said.map(async (name) => ({ name, kind: await tell(name) })))).flatMap(({ name, kind }) => {
+        const by = kind ? whoWouldRead(kind) : null;
+        return kind && by ? [{ name, kind, by }] : [];
+      });
+      if (!offers.length) return notices.show({ id, title, text: `No plugin online reads ${said.join(", ")}.` });
+      // (each file told with the plugin that reads it: the first in the notice's place, the others beside it)
+      offers.forEach(({ name, kind, by }, k) => {
+        const its = k === 0 ? id : `${id} ${name}`;
+        notices.show({
+          id: its,
+          title,
+          text: `${name} is ${kind.name}: the ${by.name} plugin reads it.`,
+          stays: true,
+          action: {
+            label: `Add ${by.name}`,
+            keeps: true,
+            run: () => {
+              notices.show({ id: its, title, text: `Adding ${by.name}…`, stays: true });
+              (by.plugin ? addPlugin(by.plugin) : addOnline(by.entry!)).then(
+                () => {
+                  notices.dismiss(its);
+                  again([name]);
                 },
-              },
-            });
-          });
+                (e: unknown) => notices.show({ id: its, title, text: e instanceof Error ? e.message : String(e) }),
+              );
+            },
+          },
         });
+      });
+    });
+  const offer = () =>
+    notices.show({
+      id,
+      title,
+      text: `No plugin added reads ${said.join(", ")}.`,
+      stays: true,
+      action: {
+        label: "List the plugins online",
+        keeps: true,
+        run: () => {
+          notices.show({ id, title, text: "Listing the plugins online…", stays: true });
+          const there = part("plugins");
+          if (there) list(there);
+          else void doorFor("plugins", on).then((door) => (door ? list(door) : offer()));
+        },
       },
-    },
-  });
+    });
+  offer();
 }
 
 /** The plugin that reads a kind only plugins not added read: the first it names (lib/io/kinds `offeredKinds`) - here, or on offer online. */

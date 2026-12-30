@@ -47,12 +47,13 @@ export function matchedOn(entries: readonly Entry[], others: readonly Entry[], n
 }
 
 /**
- * Where no entry of an input has the property `name` at all - mistyped, or a data item of an SD file, which is not read as one
- * (docs/CTFILE.md) - which input it is, and what gives an entry one to match on, for the line of the step: nothing can be matched, and
- * each entry's own why, on the card of what was set aside, does not say that it is so of all. Null where each input has one, or holds none.
+ * Where no entry of an input has the property `name` at all - mistyped, or a data item of an SD file, of which only the energy, the charge
+ * and the multiplicity of a record in 3D are read (docs/CTFILE.md) - which input it is, and what gives an entry one to match on, for the
+ * line of the step: nothing can be matched, and each entry's own why, on the card of what was set aside, does not say that it is so of
+ * all. Null where each input has one, or holds none.
  */
 export function noneHasSaid(inputs: readonly { called: string; entries: readonly Entry[] }[], name: string): string | null {
   const without = inputs.filter(({ entries }) => entries.length > 0 && !entries.some((e) => e.properties[name])).map((i) => i.called);
   if (!without.length) return null;
-  return `no entry of ${without.join(" or ")} has ${propertyWords(name)}. Put a Tag before ${without.length > 1 ? "each" : "it"} and match on its ID; data items of an SD file are not read`;
+  return `no entry of ${without.join(" or ")} has ${propertyWords(name)}. Put a Tag before ${without.length > 1 ? "each" : "it"} and match on its ID; of an SD file's data items only energy, charge and multiplicity are read`;
 }

@@ -31,7 +31,7 @@ import { cardKeepsOff, placeCard } from "../../workflow/place";
 import { proceduresSaved } from "../../workflow/procedures";
 import type { RunWith } from "../../workflow/run";
 import { fitResultSets, placeAsSet } from "../../workflow/setsLaid";
-import { framesSettled, setSized } from "../../workflow/fitFrames";
+import { framesSettled, setSized, turnsKept } from "../../workflow/fitFrames";
 import type { Side } from "../../pageGl/hits";
 import { placedRecord, structureIdAt, type Frame } from "../../workflow/entries";
 import type { DrawnModel, DrawnRecord, EditorState, Molecule3D, WireEnd, WorkflowView } from "../types";
@@ -180,10 +180,10 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         window.removeEventListener("pointercancel", release, true);
       };
     },
-    settleFrames: (down: WorkspaceDocument) => {
+    settleFrames: (down: WorkspaceDocument, inLast = false) => {
       // (the state an undo or a redo came to - a press on a button of the history, let go - is one that was settled when it was made: nothing is eased, and what is to redo stays)
       if (doc.travelled()) return;
-      doc.edit("fit frames", (d) => framesSettled(d, down, extentIn(d)), { joinTop: true });
+      doc.edit("fit frames", (d) => framesSettled(turnsKept(d, down, get().turns3d), down, extentIn(d)), { joinTop: true, ...(inLast ? { onto: doc.getState() } : {}) });
     },
     moveSet: (id: number | readonly number[], dx: number, dy: number, gesture?: string) =>
       doc.edit("move set", (d) => wf.moveSet(d, id, dx, dy), coalesce("set-move", typeof id === "number" ? id : (id[0] ?? 0), gesture)),

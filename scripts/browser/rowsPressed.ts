@@ -35,15 +35,15 @@ export function rowsPressed(page: Page, root: string) {
   };
 }
 
-/** Each request for the part `name` held back, waiting for what the check does with it: those so far. `end` lets all through from then on. */
-export async function heldBack(page: Page, name: string): Promise<{ asked: string[]; end: () => Promise<void> }> {
+/** Each request for one of the parts `names` held back, waiting for what the check does with it: those so far. `end` lets all through from then on. */
+export async function heldBack(page: Page, ...names: string[]): Promise<{ asked: string[]; end: () => Promise<void> }> {
   const asked: string[] = [];
   await page.send("Network.setCacheDisabled", { cacheDisabled: true });
   page.on("Fetch.requestPaused", (p) => {
     const { requestId, request } = p as { requestId: string; request: { url: string } };
-    if (request.url.includes(`/editing/${name}-`)) asked.push(requestId);
+    if (names.some((name) => request.url.includes(`/editing/${name}-`))) asked.push(requestId);
   });
-  await page.send("Fetch.enable", { patterns: [{ urlPattern: `*/editing/${name}-*` }] });
+  await page.send("Fetch.enable", { patterns: names.map((name) => ({ urlPattern: `*/editing/${name}-*` })) });
   return {
     asked,
     end: async () => {

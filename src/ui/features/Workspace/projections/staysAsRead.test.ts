@@ -7,7 +7,7 @@ import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { measured } from "../../../../testing/timeouts";
 import { drawingOf } from "../chem/drawing";
-import { stereoOf } from "../chem/engineLayout";
+import { stereoOf } from "../chem/stereoOf";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { chairsIn } from "./chair";
@@ -64,7 +64,8 @@ describe("what must stay as read, each drawn by Clean-up (what main does)", () =
 
   it.each([
     ["Cocaine", { depth: 11, wedges: 0, centres: 4, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 4, otherWithout: 0, chairs: 1, projection: false, flip: null }],
-    ["Camphor", { depth: 11, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
+    // (no configuration given: drawn flat, its near bridge over the bond behind)
+    ["Camphor", { depth: 9, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["Norbornane", { depth: 7, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["DABCO", { depth: 8, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["Quinine", { depth: 10, wedges: 1, centres: 4, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 3, otherWithout: 0, chairs: 0, projection: false, flip: null }],

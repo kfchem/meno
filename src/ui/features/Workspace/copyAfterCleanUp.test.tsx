@@ -9,7 +9,8 @@ import { useClipboardActions } from "./clipboardActions";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom } from "./chem/cipMarks";
 import { cleanUp } from "./chem/cleanUp";
 import { drawnSmiles } from "./chem/drawnSmiles";
-import { structureFromSmiles, withoutStereoOpen } from "./chem/fromSmiles";
+import { structureFromSmiles } from "./chem/fromSmiles";
+import { withoutStereoOpen } from "./chem/openSaid";
 import { dragSelection } from "./utils/dragSelection";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
@@ -17,6 +18,7 @@ import { styleOf } from "../../../lib/chem/style";
 import bench from "../../../../scripts/layout/molecules.json";
 import heldout from "../../../../scripts/layout/heldout.json";
 import { measured } from "../../../testing/timeouts";
+import "../../../testing/exportingThere";
 
 // Select all, Clean-up, then Copy, Cut, Copy as SMILES or a drag: every stereocentre drawn on the page is in what is taken and stays
 // with what is moved (docs/EDITOR-2D.md, *Clean-up*). Each structure is drawn first without H's, its centres told by wedges in its

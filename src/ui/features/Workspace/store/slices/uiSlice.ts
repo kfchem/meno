@@ -23,6 +23,7 @@ import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviati
 import { alkeneTyped } from "../../chem/eta";
 import { undrawnHydrogens } from "../../../../../lib/layout/drawingOf";
 import { hydrogensKept } from "../../../../../lib/chem/labelOnBonds";
+import { rAtomTyped } from "../../../../../lib/chem/rNumbers";
 import { ELEMENTS } from "../../../../../lib/chem/elements";
 import { twoWays } from "../../../../../lib/chem/labelTurned";
 import { residueBegins } from "../../../../../lib/chem/residueTable";
@@ -156,8 +157,8 @@ export function createUiSlice(
                 ...(written ? { shown: true as const } : {}),
               }
             : // R1, R2: an Rgroup, drawn R¹ (IUPAC GR-9.1)
-              /^R\d+$/.test(read.el)
-              ? { el: "R#", rgroups: [Number.parseInt(read.el.slice(1), 10)] }
+              rAtomTyped(read.el)
+              ? { el: "R#", rgroups: rAtomTyped(read.el)! }
               : { el: typedOutward(d.model, at.id, read.el) };
       // (what was typed, where it is read as something else: to be had back from the atom's menu)
       // (and an NH3 or an OH2 with no bond yet, drawn as the atom it is: what a bond to a metal then keeps, document `addBond`)
@@ -416,8 +417,8 @@ export function createUiSlice(
       set((prev: EditorState) => ({ ...prev, fitNonce: prev.fitNonce + 1 })),
     keepFit: () => set((prev: EditorState) => ({ ...prev, fitKept: prev.fitNonce })),
 
-    requestShow: (box: ShowBox) =>
-      set((prev: EditorState) => ({ ...prev, showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1 } })),
+    requestShow: (box: ShowBox, larger?: true) =>
+      set((prev: EditorState) => ({ ...prev, showRequest: { box, n: (prev.showRequest?.n ?? 0) + 1, ...(larger ? { larger } : {}) } })),
     requestPan: (dx: number, dy: number) => set((prev: EditorState) => ({ ...prev, panRequest: { dx, dy, n: (prev.panRequest?.n ?? 0) + 1 } })),
     requestPanBack: () => set((prev: EditorState) => ({ ...prev, panRequest: { dx: 0, dy: 0, back: true, n: (prev.panRequest?.n ?? 0) + 1 } })),
 

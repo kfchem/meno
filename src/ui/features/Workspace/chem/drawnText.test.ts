@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import sampleRxn from "../../../../samples/diels-alder.rxn?raw";
 import { measured } from "../../../../testing/timeouts";
 import { shownFrom } from "../../../../web/workspace/element";
-import { structureFileText } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import type { Drawn } from "../store/types";
 import { PLACED_MOL } from "../testdata/picturedStructures";
 import { drawnText } from "./drawnText";

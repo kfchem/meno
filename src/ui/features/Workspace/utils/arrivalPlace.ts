@@ -5,7 +5,7 @@ import type { QuickAddChoice } from "../QuickAdd";
 import type { Drawn, EditorState } from "../store/types";
 import { conversationRooms, outOfRooms, touching } from "./conversationRooms";
 import type { Box } from "./extent";
-import { drawnFoot, roomByItself, roomInFrame, shapeRooms, standing } from "./freePlace";
+import { pointedFoot, roomByItself, roomInFrame, shapeRooms, standing } from "./freePlace";
 import { centredAt, drawnInStyle } from "./copyPaste";
 
 type Pt = { x: number; y: number };
@@ -79,7 +79,7 @@ export function unpointedPaste(st: EditorState, middle: Pt, drawn?: Drawn, again
   const rooms = conversationRooms(st);
   if (!drawn) return outOfRooms(rooms, about(1), middle);
   const style = styleOf(st.docStyle);
-  const foot = drawnFoot(drawnInStyle(centredAt(drawn, middle), st.docStyle), middle, style, true);
+  const foot = pointedFoot(st, drawnInStyle(centredAt(drawn, middle), st.docStyle), middle, style, true);
   const step = again ? outOfRooms(rooms, foot, middle) : null;
-  return step && !touching(shapeRooms(st, style), foot, step) ? step : roomByItself(st, foot, middle, style);
+  return step && !touching(shapeRooms(st, style), foot, step) ? step : roomByItself(st, foot, middle, style, [], drawn);
 }

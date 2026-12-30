@@ -3,13 +3,15 @@ import { ArrowPathIcon, CheckCircleIcon, ClockIcon, ExclamationCircleIcon, StopC
 import type { ComponentProps, CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { DURATION, EASE, LEAVE } from "../../../theme/motion";
+import { Leaving } from "../../../theme/leaving";
 import OptionsForm from "../../../options/OptionsForm";
 import type { Option, OptionValues } from "../../../../lib/options";
 import type { JobSeen, WorkflowStep } from "../store/types";
 import { finished } from "../../../../lib/jobs";
 import type { StepState } from "./flow";
 import { StepGlyph } from "./icons";
-import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
+import { cardHighOf, inputPlace, type KindInfo, type StepKind } from "./kinds";
+import { EXIT_NAME_RISE } from "./exitNames";
 import { CARD_W, countRoom, INPUT_NAME_OUT, PORT_STEP, portDown, PX, COUNT_PX } from "./look";
 import { portSize } from "./wireLanes";
 import { cardState, runningFor, type CardState, type PassUnderWay } from "./cardState";
@@ -107,7 +109,7 @@ export function Port({
  * their place among those waiting; where they run, since when, how many of
  * how many have ended, and what the log says last.
  */
-export type RunView = { place?: number; since?: number; ended: number; total: number; /** How many of its jobs wait their turn still. */ waiting?: number; /** Of a Repeat, the pass it is in. */ pass?: PassUnderWay; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
+export type RunView = { /** Saved while it ran, and not to be looked at here: that it was running is all there is to say (runViews). */ left?: true; place?: number; since?: number; ended: number; total: number; /** How many of its jobs wait their turn still. */ waiting?: number; /** Of a Repeat, the pass it is in. */ pass?: PassUnderWay; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
 
 /**
  * How far a run's jobs are, as a share - where a running one says how far
@@ -155,6 +157,10 @@ function RunFor({ since }: { since: number }) {
 }
 
 export type StepCardProps = {
+  /** On a page given to be looked at: its options and runs are read, and nothing that would change them can be pressed. */
+  looked?: boolean;
+  /** Whether nothing can run where it is shown: what running again would drop is not said. */
+  runsNothing?: boolean;
   step: WorkflowStep;
   info: KindInfo;
   /** Who does it - a plugin, or Meno - by name: its title. */
@@ -180,6 +186,8 @@ export type StepCardProps = {
   /** The options it takes, as who does it declares them; and their values. */
   optionList: readonly Option[];
   options: OptionValues;
+  /** None to show, who declares them not being here, though how it was set is known and said in its line (workflow/doerKept): not said to have none. */
+  setAs?: boolean;
   /** The kinds of step who does it fills: another of them can be chosen in it. */
   kinds: readonly { kind: StepKind; name: string }[];
   /** Its runs, newest first - the one shown first: when, what it said, how it was set, whether it is kept; an earlier one can be shown again. */
@@ -199,16 +207,26 @@ export type StepCardProps = {
   /** A run kept, or no longer: the one shown at -1, an earlier one by its place among them. */
   onKeepRun: (index: number, keep: boolean) => void;
   onCardDown: (e: ReactPointerEvent) => void;
+  /** Whether a press on its head now leaves the keys in the field that has them (cardOpen `opensStill`). */
+  keepsKeys?: () => boolean;
   onContextMenu: (e: ReactMouseEvent) => void;
   onHover: (on: boolean) => void;
 };
+
+/** Where the name of an input stands beside its port, or its count, `out` px from the card: as its shut card has it (workflow/inputNames `inputNameAt`). */
+function besidePort(kind: StepKind, port: string, out: number): CSSProperties {
+  const { k, right } = inputPlace(kind, port);
+  const top = right ? portDown(k) / PX - EXIT_NAME_RISE : (portDown(k) - PORT_STEP / 2) / PX;
+  return { [right ? "left" : "right"]: `calc(100% + ${out}px)`, top, transform: "translateY(-50%)" };
+}
 
 /**
  * A step's card (docs/WORKFLOWS.md, *What is on the page*), drawn as
  * Meno's cards are: who does it - a plugin, or Meno - with the icon of
  * what it does; what it does and how; and what state it is in, in words
  * and an icon - running several jobs, a thin bar saying how many have
- * ended. It takes on its left edge and gives on its right.
+ * ended. It takes on its left edge and gives on its right - a Repeat takes
+ * what its own steps give under what it gives (kinds `StepPort.right`).
  * Clicked, it opens in place to what it does - another of the kinds who
  * does it fills - and its options.
  */
@@ -243,7 +261,7 @@ export default function StepCard(p: StepCardProps) {
         className={clsx("rounded-xl bg-white shadow-sm transition-shadow duration-150 ease-meno", HAIR_LINE)}
         style={{ padding: HAIR, cursor: "default", ["--tw-inset-ring-color" as string]: hairInk(p.selected ? "var(--color-accel-base)" : "var(--color-gh-line)") }}
       >
-        <div className="grid">
+        <div className="grid" onMouseDown={(e) => p.keepsKeys?.() && e.preventDefault()}>
           {/* (two columns: the icons - what it does, and its state - and the words beside them; its first line level with its ports) */}
           <div className="grid items-start gap-x-2 px-3 pt-2 pb-2.5" style={{ gridArea: "1 / 1", gridTemplateColumns: "16px minmax(0, 1fr)", minHeight: high }}>
             <span className="flex h-5 items-center text-gh-gray">
@@ -317,8 +335,11 @@ export default function StepCard(p: StepCardProps) {
         {/* (its options open and shut as a card does, never at a jump: the card grows and shrinks with them) */}
         <AnimatePresence initial={false}>
         {p.open && (
+          // (shut, it gives up the keys as it goes: what is typed in a field of it is set)
+          <Leaving key="options">
+          {(held) => (
           <motion.div
-            key="options"
+            {...held}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0, transition: LEAVE }}
@@ -327,7 +348,7 @@ export default function StepCard(p: StepCardProps) {
           >
           <div className="px-3 py-2.5" style={{ paddingTop: `calc(10px + ${HAIR})`, boxShadow: `inset 0 ${HAIR} ${hairInk("var(--color-gh-line)")}` }} onPointerDown={(e) => e.stopPropagation()}>
             {/* (another kind its doer fills to switch to - none for a kind not among them, a Repeat's: no empty choice) */}
-            {p.kinds.length > 1 && p.kinds.some((k) => k.kind === p.step.kind) && (
+            {!p.looked && p.kinds.length > 1 && p.kinds.some((k) => k.kind === p.step.kind) && (
               <div className="mb-3">
                 <OptionsForm
                   options={[{ id: "kind", label: "Calculation", type: "choice", choices: p.kinds.map((k) => ({ value: k.kind, label: k.name })), default: p.step.kind }]}
@@ -337,8 +358,10 @@ export default function StepCard(p: StepCardProps) {
               </div>
             )}
             {p.optionList.length ? (
-              <OptionsForm options={p.optionList} values={p.options} onChange={p.onOptions} choosing={p.choosing} onChoose={p.onChoose} asks={p.asks} binds={p.binds} />
-            ) : (
+              <fieldset disabled={p.looked} className="contents">
+                <OptionsForm options={p.optionList} values={p.options} onChange={p.onOptions} choosing={p.choosing} onChoose={p.onChoose} asks={p.asks && !p.looked} binds={p.binds} />
+              </fieldset>
+            ) : p.setAs ? null : (
               <div className="text-xs text-gh-gray">No options</div>
             )}
             {p.runs.some((r) => r.index >= 0) && (
@@ -359,17 +382,17 @@ export default function StepCard(p: StepCardProps) {
                           </div>
                         )}
                       </div>
-                      <button
+                      {!p.looked && <button
                         onClick={() => p.onKeepRun(r.index, !r.keep)}
                         aria-pressed={r.keep}
                         title={r.keep ? "Kept until this is pressed again" : "Keep this run: running again never drops it"}
                         className={clsx("h-6 shrink-0 rounded-md border px-2 text-[11px] transition-colors duration-150 ease-meno", r.keep ? "border-accel-base bg-accel-base/5 text-accel-base" : "border-gh-line bg-white text-gh-black hover:bg-gh-base")}
                       >
                         {r.keep ? "Kept" : "Keep"}
-                      </button>
+                      </button>}
                       {r.index < 0 ? (
                         <span className="shrink-0 text-[11px] leading-6 text-gh-gray">Shown</span>
-                      ) : (
+                      ) : p.looked ? null : (
                         <button
                           onClick={() => p.onShowRun(r.index)}
                           className="h-6 shrink-0 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
@@ -380,38 +403,41 @@ export default function StepCard(p: StepCardProps) {
                     </div>
                   ))}
                 </div>
-                {p.drops && <div className="mt-1.5 text-[11px] leading-4 text-gh-gray">{`Running again drops ${p.drops} from this workspace`}</div>}
+                {p.drops && !p.runsNothing && <div className="mt-1.5 text-[11px] leading-4 text-gh-gray">{`Running again drops ${p.drops} from this workspace`}</div>}
               </div>
             )}
             <div className="mt-3 flex justify-end">
-              <button onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
+              {/* (pressed, a field typed in keeps the keys till the click: set as they left it, its value could make the card taller, and this go from under the press) */}
+              <button onMouseDown={(e) => e.preventDefault()} onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
                 Close
               </button>
             </div>
           </div>
           </motion.div>
+          )}
+          </Leaving>
         )}
         </AnimatePresence>
       </div>
-      {/* (an input's name, where there is more than one: outside the card, half a port's step above its port - between its wire, coming in level with the port, and the one above: through neither) */}
+      {/* (an input's name, where there is more than one: outside the card, half a port's step above its port - between its wire, coming in level with the port, and the one above: through neither; on the right side as an exit's name stands there) */}
       {p.inputs.length > 1 &&
-        p.inputs.map((input, k) => (
+        p.inputs.map((input) => (
           <div
             key={`n${input.id}`}
             className="pointer-events-none absolute select-none whitespace-nowrap text-right text-[10px] leading-none text-gh-gray"
-            style={{ right: `calc(100% + ${INPUT_NAME_OUT + countRoom(input.wires ?? 1)}px)`, top: (portDown(k) - PORT_STEP / 2) / PX, transform: "translateY(-50%)" }}
+            style={besidePort(p.step.kind, input.id, INPUT_NAME_OUT + countRoom(input.wires ?? 1))}
           >
             {input.name}
           </div>
         ))}
       {/* (and how many wires come into it, where several do: as its shut card has it, between the name and the card - pageGl/ports `portCount`) */}
       {p.inputs.length > 1 &&
-        p.inputs.map((input, k) =>
+        p.inputs.map((input) =>
           (input.wires ?? 1) > 1 ? (
             <div
               key={`c${input.id}`}
               className="pointer-events-none absolute select-none whitespace-nowrap text-right font-medium leading-none text-gh-gray"
-              style={{ right: `calc(100% + ${INPUT_NAME_OUT}px)`, top: (portDown(k) - PORT_STEP / 2) / PX, transform: "translateY(-50%)", fontSize: COUNT_PX }}
+              style={{ ...besidePort(p.step.kind, input.id, INPUT_NAME_OUT), fontSize: COUNT_PX }}
             >
               {input.wires}
             </div>

@@ -60,6 +60,13 @@ Then (`asItIsLeft.ts`) a grey molecule is left and come back to: the frame kept 
 colour of a light or a mark, is as large as it was in an element of another size and lies
 within the corners given; a press that comes with the pointer, or a finger's, turns the
 molecule or moves the view, never both; and `turning` begins and ends as it should.
+Alone: `npm run browser-element -- left`. A part named alone can be gone through as on a
+slow machine, and more than once: `-- left slow=8 rounds=5` has the page's own thread
+eight times slower and says of each round whether it held. What a line waits for is the
+thing itself, never a time guessed: a picture that stands still or goes on being drawn
+otherwise (`comesToRest`, `goesOn` in `ink.ts`), or a sign on the page (`until`).
+`-- keys` and `-- pasted` are the elements' keys and clipboard alone; `-- parts` reads each part of the page in on a page that has nothing of Meno's yet, so that
+all it needs comes with it: what the longest hold of a page is reckoned from.
 Then (`filesHere.ts`; alone: `npm run browser-element -- files`) a workspace's file with one of
 each kind of thing, made and read back by the app's own code run in Node (`page/whole.ts`), is
 given by its address, chosen in the browser's chooser and dropped, looked at, saved both ways a
@@ -76,12 +83,21 @@ site's till the element has the keys. These share a visitor's hands (`hands.ts`)
 On a page with a form, elements are its fields: what is sent, before and after a bond
 is drawn, reset, disabled by their fieldset, filled in again as the page is gone back
 to, and sent to the site.
+Then (`anyPage.ts`; alone: `-- any`) it is put into a page as authors do: by a library that sets
+properties, before its script has come, moved while it is drawn, under a transform and `zoom` - where
+it is held to one as large by itself -, among every style that comes down to an element, as the
+browser itself lists them, taken out for good, when it must be freed, put back, and without WebGL.
 Then (`heardHere.ts`; alone: `-- heard`) what a press in one is taken for, which the
 window is told of as one on the element: an icon rested on says its name; words are put
 down, typed and pressed among; a bond is made double by its key, the pointer on it; an
 electron-pushing arrow is drawn by two presses, and a pen writes; an arrow drawn out by its
 end and back is no step; and, the browser saying it is a Mac's, a press with Ctrl is the
 right one. What came of each is read from the file saved.
+Then (`comesWhole.ts`; alone: `-- whole`) the clock of a page is stopped as it is
+reached into: it comes all the same, as it waits for no easing.
+Then (`draggedMeanwhile.ts`; alone: `-- dragged`) a step's result is dragged by its tab
+while four parts of the page, held back till then, come one after the other: it goes on
+with the pointer to where it is let go.
 Then the files are served from another site, and a page's policy forbids
 workers: the SMILES is laid out all the same, to the byte.
 Last (`pageFiles.ts`), each worker of the app's page is started from its built file and

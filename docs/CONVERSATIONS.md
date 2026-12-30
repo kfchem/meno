@@ -610,8 +610,8 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
   - *Discard* of a change set with a running step of its own asks the person;
   - a structure put beside a label (`conversation/putClear.test.ts`): NH2, OH, CO2Me, Boc and NMe3+ at either end of a chain, in each of the five styles, are kept clear of by a gap from their letters; fluoroethane beside an NH2, as it was once put against it;
-  - *Discard* where the page has changed since (`conversation/takenBack.test.ts`): two conversations at once, their sets made in either order, the first discarded, the second, or both in either order - what the other did stays to the byte, and both discarded give the page as it was; one undo brings a set back, one redo takes it again; an atom taken away, words, an arrow, a step with its wire and a table's words put back; refused, the page untouched and the set still offered, where its things were moved, something was put in its frame, an atom outside was bonded to it, words were tied to it, or the other conversation built on it; and a refused set told along with the next;
-  - what waits while the page changes otherwise (`conversation/waiting.test.ts`): two sessions and the person, in the orders A B A, A B A B, A person A, and A, the person inside A's frame, A - all of A's waits, lit and counted; *Discard* takes it back as one step, undone and redone as one, and both discarded give the page as it was, to the byte; *Keep* keeps it all; after the person's change inside the frame the older is refused, with why, and still offered; one undone waits no more; one whose step a full history has let go waits on; a molecule in 3D turned twice turns back, and with undo and redo; several counted together;
+  - *Discard* where the page has changed since (`conversation/takenBack.test.ts`): two conversations at once, their sets made in either order, the first discarded, the second, or both in either order - what the other did stays to the byte, and both discarded give the page as it was; one undo brings a set back, one redo takes it again; dropped as the newest step, no redo brings it back, the person's own step undone after it or not; an atom taken away, words, an arrow, a step with its wire and a table's words put back; refused, the page untouched and the set still offered, where its things were moved, something was put in its frame, an atom outside was bonded to it, words were tied to it, or the other conversation built on it; and a refused set told along with the next;
+  - what waits while the page changes otherwise (`conversation/waiting.test.ts`): two sessions and the person, in the orders A B A, A B A B, A person A, and A, the person inside A's frame, A - all of A's waits, lit and counted; *Discard* takes it back as one step, undone and redone as one, and both discarded give the page as it was, to the byte; *Keep* keeps it all; after the person's change inside the frame the older is refused, with why, and still offered; one undone waits no more; a *Discard* undone, all it took back waits again as it did, in its order, and redone waits no more; one whose step a full history has let go waits on; a molecule in 3D turned twice turns back, and with undo and redo; several counted together;
   - on a page of a conformer and transition-state search:
     - after a *Frequencies* that is done, the conversation adds *Rank* and *Ensemble* and wires them, and nothing runs until the person clicks *Run*;
     - it places an *Optimise* with valid options and nothing runs; an option out of range or unknown is refused in words;
@@ -1778,10 +1778,17 @@ on its card:
 - *Keep* lets the light and the faint drawing go, eased out; *Discard*
   takes every change back - each thing deleted back by its own name, an
   arrow between atoms with it - and they go with it. Kept, one undo does the
-  same. Talking, lit and drawn faint are the view's, never saved.
+  same. A structure that comes back goes from faint to whole where it
+  stands, at its size, with what came with it, over the time a put-down
+  takes; till its letters are set the faint drawing is drawn on, so that it
+  is in view in every frame (`fromFaint` in `components/DrawnLayout`,
+  `components/backFromFaint.test.tsx`). Talking, lit and drawn faint are
+  the view's, never saved.
 - **Discard, where the page has changed since**
   (`conversation/takenBack`). Where the change set is the newest step, it
-  is dropped from the history. Where others came after it - another
+  is dropped from the history, and nothing is left to redo: what the
+  person did after it and undid was drawn with it on the page. Where others
+  came after it - another
   conversation's changes, the person's elsewhere on the page - it is taken
   back by an edit of its own, one step to undo: what the set made goes,
   what it changed or took away is back as it was, and what others did
@@ -1813,6 +1820,10 @@ on its card:
     it.
   - A set the person undid waits no more, and is not refused: there is
     nothing of it to take back. Put back by redo, it waits as before.
+  - A *Discard* the person undid (`conversation/discarded`), one made by an
+    edit of its own: what it took back is on the page again, neither kept
+    nor discarded, so it waits as it did - lit, counted, with *Keep* and
+    *Discard*. Redone, it waits no more; and kept meanwhile, it stays kept.
   - **A new message** the person sends the conversation takes what waits as
     kept, as *Keep* does, whatever came between - as it was before this
     rule, which is of changes only. A set whose *Discard* was refused waits

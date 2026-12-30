@@ -7,7 +7,7 @@ import { NOTICE_MS, noticesWith, useNotices } from "../../notices";
 import { CORNER_GAP, usePageCorner } from "../../pageCorner";
 import { usePresentingWindow } from "../../presenting";
 import { useTextMenu, type TextMenuTarget } from "../TextEditor/textMenu";
-import { useProtonationMark } from "./chem/protonate";
+import { useMarkedHere, useProtonationMark } from "./chem/protonate";
 import { mountedOn } from "./components/pageMounted.fixture";
 import { createWorkspaceDocument } from "./document";
 import { followPageEdge } from "./followPageEdge";
@@ -129,7 +129,7 @@ describe("what the tabs of a window share", () => {
       refusedLabel(one);
       letGo = followPageEdge("tab 1", { getBoundingClientRect: () => ({ left: 0, right: 1000 }) } as Element, one.store);
       useTextMenu.getState().open(7, 8, {} as TextMenuTarget);
-      useProtonationMark.getState().mark({ id: 5, atoms: [1] });
+      useProtonationMark.getState().mark({ id: 5, atoms: [1], on: one.store });
       sayDropRefused(one.store, "Refused.");
     });
     const same = [["Not read"], 292, 7, 5, "Refused.", true];
@@ -143,6 +143,26 @@ describe("what the tabs of a window share", () => {
     const after = [["Not read"], CORNER_GAP, 7, 5, "Refused.", true];
     expect(heard).toEqual({ window: after, one: after, two: after });
     expect(stop).toHaveBeenCalledTimes(1);
+    await page.unmount();
+  });
+
+  it("the atoms a card points at are lit in its own tab alone: a molecule of the same number in another is another molecule", async () => {
+    const [one, two] = [tab(), tab()];
+    const lit: Record<string, unknown> = {};
+    const Tab = ({ who }: { who: string }) => {
+      lit[who] = useMarkedHere(useEditorStore())?.atoms ?? null;
+      return null;
+    };
+    const page = await mountedOn(() => (
+      <>
+        <EditorProvider tabId="tab 1" document={one.doc}><Tab who="one" /></EditorProvider>
+        <EditorProvider tabId="tab 2" document={two.doc}><Tab who="two" /></EditorProvider>
+      </>
+    ));
+    await page.does(() => useProtonationMark.getState().mark({ id: 1, atoms: [0, 2], on: one.store }));
+    expect(lit).toEqual({ one: [0, 2], two: null });
+    await page.does(() => useProtonationMark.getState().mark({ id: 1, atoms: [3], on: two.store }));
+    expect(lit).toEqual({ one: null, two: [3] });
     await page.unmount();
   });
 });

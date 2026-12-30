@@ -10,7 +10,7 @@ import { readTracedPicture } from "../../../../lib/figure/tracedRead";
 import { figureOfSvg } from "../../../../testing/drawnFigure";
 import { painted } from "../../../../testing/paintedFigure";
 import { measured } from "../../../../testing/timeouts";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { unsureOf } from "../chem/drawing";
 import { identityOfDrawn } from "../chem/identityOf";
 import { emptyWorkspaceDocument } from "../document";

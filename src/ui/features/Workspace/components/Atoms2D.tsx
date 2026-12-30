@@ -24,6 +24,7 @@ import { labelReach } from "../workflow/selectionSet";
 import { atomLitAt, setLabelReach } from "../utils/labelHits";
 import { hapticStars } from "../chem/eta";
 import { atomLevels } from "../utils/pageOrder";
+import type { HitThingOf } from "../utils/pageEvents";
 import { useHost } from "../../../../lib/page/host";
 
 // The hit area is world-fixed, the size of the hover ring
@@ -550,13 +551,19 @@ export function Atoms2D() {
     },
   });
 
+  /** The atom at `idx` under the pointer, for its light to go out by itself alone once the pointer has left it (utils/pageEvents). */
+  const hitThing: HitThingOf = (idx) => {
+    const id = idx == null ? undefined : model.atoms[idx]?.id;
+    return id == null ? undefined : { name: `atom ${id}`, left: () => void (store.getState().hovered.atomId === id && clearAtomHover()) };
+  };
+
   return (
     <>
     <instancedMesh
       ref={inst}
       key={remountKey}
       args={[undefined as any, undefined as any, countCap]}
-      userData={{ pageLevelOf: (hit?: number) => levelOf(hit) }}
+      userData={{ hitThing, pageLevelOf: (hit?: number) => levelOf(hit) }}
       {...atomEvents((hit) => hit)}
     >
       <circleGeometry args={[1, 48]} />
@@ -577,7 +584,7 @@ export function Atoms2D() {
       ref={labels}
       key={`labels-${labelled.length}`}
       args={[undefined as any, undefined as any, Math.max(labelled.length, 1)]}
-      userData={{ pageLevelOf: (hit?: number) => levelOf(hit == null ? undefined : labelled[hit]?.idx) }}
+      userData={{ hitThing: (hit?: number) => hitThing(hit == null ? undefined : labelled[hit]?.idx), pageLevelOf: (hit?: number) => levelOf(hit == null ? undefined : labelled[hit]?.idx) }}
       {...atomEvents((hit) => (hit == null ? undefined : labelled[hit]?.idx))}
     >
       <planeGeometry args={[1, 1]} />

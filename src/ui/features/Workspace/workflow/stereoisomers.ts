@@ -6,7 +6,7 @@ import { anyGroup, anyOpen, halvesMade, openStereo, StereoNotRead, stereoisomers
 import { onBondSaid } from "../chem/groupHalves";
 import type { DrawnAnswer, DrawnAsked, DrawnValue } from "./programs";
 import { ASK } from "./asked";
-import { stereoOpenSaid } from "../chem/fromSmiles";
+import { stereoOpenSaid } from "../chem/openSaid";
 import { STEREO_OPTIONS } from "./stereoOptions";
 
 /** Whether an option holds a number: one emptied is not said. */

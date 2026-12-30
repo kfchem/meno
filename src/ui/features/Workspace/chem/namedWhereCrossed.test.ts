@@ -4,13 +4,16 @@ import { describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { styleOf } from "../../../../lib/chem/style";
-import { appendModel, createWorkspaceDocument, type WrittenAsLabel } from "../document";
+import { appendModel, createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation, type WrittenAsLabel } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { ARRANGEMENT_SAID } from "../utils/arrangement";
 import { namedDrawn } from "../utils/quickAddSmiles";
-import { cleanUp, complexPlaced, fragmentsOf, partOf } from "./cleanUp";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { cleanUp, complexPlaced } from "./cleanUp";
+import { fragmentsOf } from "./pieces";
+import { partOf } from "./structuresIn";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
 import { measured } from "../../../../testing/timeouts";
@@ -50,6 +53,9 @@ const out: [string, string, Record<string, number>][] = [
   ["XPhos Pd G3", `${XPHOS}->[Pd]%11(OS(C)(=O)=O)c%12ccccc%12-c%13ccccc%13[NH2]->%11`, {}],
   ["(cinnamyl)PdCl(PPh3)", "c1ccccc1[CH]2[CH]3[CH2][Pd]23(Cl)P(c4ccccc4)(c5ccccc5)c6ccccc6", {}],
   ["(1,1-diphenylallyl)PdCl(PPh3)", "c3ccccc3[C]1(c4ccccc4)[CH]2[CH2][Pd]12(Cl)P(c5ccccc5)(c6ccccc6)c7ccccc7", { PPh3: 1 }],
+  // (its CO between two phenyls, 0.54 of a bond from both, though nothing touches; a chloride between two ends where they begin)
+  ["IrCl(CO)(PPh3)2, with no arrangement given", `Cl[Ir](<-[C-]#[O+])(<-${PPh3})<-${PPh3}`, { PPh3: 2 }],
+  ["trans-IrCl(CO)(PPh3)2", `Cl[Ir@SP2](<-[C-]#[O+])(<-${PPh3})<-${PPh3}`, { PPh3: 2 }],
 ];
 
 describe("a complex put down from a SMILES", () => {
@@ -58,6 +64,19 @@ describe("a complex put down from a SMILES", () => {
     expect(names(m)).toEqual(want);
     expect(liesOnItself(m)).toEqual([]);
   }, measured(2500));
+  it("the phosphines beside a squeezed CO are named where they stand, across from each other, and one drawn out again is the PPh3 it was", async () => {
+    const m = await typed(`Cl[Ir](<-[C-]#[O+])(<-${PPh3})<-${PPh3}`);
+    const [ir, p, q] = [m.atoms.find((a) => a.el === "Ir")!, ...m.atoms.filter((a) => a.el === "PPh3")];
+    const [u, v] = [p, q].map((a) => [a.x - ir.x, a.y - ir.y]);
+    expect((u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]))).toBeCloseTo(-1, 3);
+    const open = expandAbbreviation({ ...emptyWorkspaceDocument(), model: m, nextId: 5000 }, p.id).model;
+    expect(open.atoms.filter((a) => a.el === "PPh3").length).toBe(1);
+    expect(open.atoms.filter((a) => a.el === "C").length).toBe(19);
+    // (and the compound typed by its name is the trans one still, its names drawn out)
+    const said = (x: Model) => identityOfDrawn(labelsDrawnOut(x)).text;
+    expect(said(await complexPlaced(namedDrawn("Vaska's complex")))).toBe(said(await typed(`Cl[Ir@SP2](<-[C-]#[O+])(<-${PPh3})<-${PPh3}`)));
+  });
+
   it("a given cis and trans are both shown, and are two compounds", async () => {
     const [cis, trans] = [await typed(out[1][1]), await typed(out[0][1])];
     expect([notGiven(cis), notGiven(trans)]).toEqual([false, false]);
@@ -123,6 +142,7 @@ describe("a complex put down and then cleaned up", () => {
     ["(1,1-diphenylallyl)PdCl(PPh3)", DIPHENYLALLYL, { PPh3: 1 }],
     ["cis-PdCl2(PPh3)2", `Cl[Pd@SP1](Cl)(<-${PPh3})<-${PPh3}`, { PPh3: 2 }],
     ["XPhos Pd G2", `${XPHOS}->[Pd]%11(Cl)c%12ccccc%12-c%13ccccc%13[NH2]->%11`, { Cy: 2 }],
+    ["IrCl(CO)(PPh3)2", `Cl[Ir](<-[C-]#[O+])(<-${PPh3})<-${PPh3}`, { PPh3: 2 }],
     ["a cinnamyl with a hand on it", "O[C@H](C)c1ccccc1[CH]2[CH]3[CH2][Pd]23(Cl)P(C)(C)C", {}],
   ] as [string, string, Record<string, number>][])("is one drawing, and cleaned twice is cleaned once: %s", async (_, smiles, want) => {
     const put = await typed(smiles);
@@ -208,6 +228,20 @@ describe("where a drawing lies on itself", () => {
     expect([0.09, 0.11].map((d) => liesOnItself(beside(d, 1)))).toEqual([on, off]);
     expect([0.05, 0.11, 0.18, 0.2].map((d) => liesOnItself(beside(d, 2)))).toEqual([on, on, on, off]);
     expect([0.05, 0.11, 0.27, 0.29].map((d) => liesOnItself(beside(d, 3)))).toEqual([on, on, on, off]);
+  });
+  it("a ligand of two atoms between the rings of two others counts where both are nearer than a bond to both its atoms, one of one atom does not", () => {
+    // (a carbon with an oxygen on a palladium, and a benzene ring on either side, its near edge `apart` bonds away and level with the two)
+    const between = (apart: number, two: boolean) => {
+      const h = Math.sqrt(3) / 2;
+      const ring = (side: 1 | -1) => [[0, -0.5], [0, 0.5], [h, 1], [2 * h, 0.5], [2 * h, -0.5], [h, -1]].map(([x, y]): [string, number, number] => ["C", side * (apart + x) * L, (1.5 + y) * L]);
+      const joined = [0, 1, 2, 3, 4, 5].map((i): [number, number] => [i, (i + 1) % 6]);
+      const own: [string, number, number][] = two ? [["Pd", 0, 0], ["C", 0, L], ["O", 0, 2 * L]] : [["Pd", 0, 0], ["Cl", 0, L]];
+      const n = own.length;
+      return made([...own, ...ring(1), ...ring(-1)], [[0, 1], ...(two ? [[1, 2] as [number, number]] : []), ...joined.map(([a, b]): [number, number] => [n + a, n + b]), ...joined.map(([a, b]): [number, number] => [n + 6 + a, n + 6 + b])]);
+    };
+    expect(liesOnItself(between(0.95, true)).map((ids) => ids.slice(0, 2))).toEqual([[1, 2]]);
+    expect(liesOnItself(between(1.05, true))).toEqual([]);
+    expect(liesOnItself(between(0.95, false))).toEqual([]);
   });
   it("a label's letters on a bond count, its atom clear of the bond's line", () => {
     const by = (off: number) => made([["Pd", 0, 0], ["C", 10 * L, 0], ["C", 11 * L, 0], ["N", 10.5 * L, off * L]], [[1, 2]]);

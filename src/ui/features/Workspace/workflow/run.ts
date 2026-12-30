@@ -12,6 +12,7 @@ import { levelOf } from "../../../../lib/calc/output";
 import { turnAfter, turnOver } from "../utils/align3d";
 import { firstTurn } from "../utils/firstTurn";
 import { energiesFrom, lowestKept } from "../utils/lowest";
+import { motionsFitting } from "../utils/motions";
 import { copiesOf } from "./copies";
 import { countsAlike } from "./forms";
 import { compoundLetter, entryOfSet, holdsOf, setMembers, setMolecules, setEntries, frameXyz, framesOf, keptOf, imaginaryOf, unlikeMade, drawingKey, LARGE_SET, plainAmong, type Frame, type SetEntry } from "./entries";
@@ -40,7 +41,7 @@ import type { OptionValues } from "../../../../lib/options";
 import { beside3dSaid, clear3dNamed } from "./beside3d";
 import { ontoStructures } from "./ontoStructures";
 import { measuredSet, modeOnAtomsSet, torsionsSet } from "./structureSteps";
-import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, holdTurned, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
+import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, holdTurned, holdTurnSaid, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
 import { rmsd } from "../../../../lib/chem/rigidFit";
 import { drawnModel, keptByExit } from "./runGave";
 import { placePictures } from "./renderStep";
@@ -65,6 +66,8 @@ export type RunWith = {
   now: number;
   /** How a step's results will be turned, where the caller knows (the store, by the views of what came in): their room in the set is made for them so turned. */
   turnsOf?: (doc: WorkspaceDocument, id: number, kind: StepKind, results: RunResults) => readonly (Turn3D | undefined)[] | undefined;
+  /** Of a turn `turnsOf` gave that was made by hand and is kept (`followed`), how the molecule's source says it is turned. */
+  turnSaid?: (turn: Turn3D) => Turn3D | undefined;
 };
 /** What each kind of set is called, where a step says what it takes. */
 const SET_NAMES: Record<ValueKind, string> = { structures: "structures drawn", molecules: "molecules in 3D", conformers: "conformer sets", table: "a table", number: "a number" };
@@ -213,7 +216,7 @@ export function ranAs(doc: WorkspaceDocument, id: number, outcome: Outcome, key:
   // (its room made for each molecule as it will be turned - as what it came from is, where it passed through: the caller's `turnsOf`)
   const turns = w.turnsOf?.(doc, id, step.kind, resultsOf(outcome, step.kind));
   const named = clear3dNamed(step, inputOf(doc, id)?.molecules ?? []);
-  return setRan(withResults(keepRun(doc, step), step, outcome, w, turns), id, { at: w.now, ok: true, said: withWiresSaid(doc, step, outcome.said), ...(named ? { named } : {}), input: key, ...as });
+  return setRan(holdTurnSaid(withResults(keepRun(doc, step), step, outcome, w, turns), id, w.turnSaid), id, { at: w.now, ok: true, said: withWiresSaid(doc, step, outcome.said), ...(named ? { named } : {}), input: key, ...as });
 }
 /**
  * What a step that ran says, and of each of its inputs that several wires
@@ -710,7 +713,23 @@ export function laidOver(
  */
 export const firstSeen = (m: Parameters<typeof firstTurn>[0]): Turn3D | undefined => firstTurn(m);
 /** How a molecule a step gives again is turned on the page, turned by hand or not, and unturned too (`asItStood`). */
-type Stood = { turn: Turn3D | undefined };
+type Stood = { turn: Turn3D | undefined; /** How what came in said it is turned, as its step last ran (`WorkflowSet.turnSaid`, else `turned`): none, unturned. */ said?: Turn3D };
+const UNTURNED: Turn3D = [0, 0, 0, 1];
+/** Whether two turns are one, to about a twentieth of a degree: a turn worked out again from the same places differs in its last digits. */
+const sameTurn = (a: Turn3D = UNTURNED, b: Turn3D = UNTURNED): boolean => Math.abs(a.reduce((sum, v, i) => sum + v * b[i], 0)) > 1 - 1e-7;
+/**
+ * How a molecule is turned that what came in says the turn `says` of: so - but, given again as it stands on the page (`stood`), and its
+ * source not turned since its step last ran, as it stands: a turn by hand is kept until the source is turned, and then follows it. What
+ * the source says beside a turn so kept is put into `kept`, by that turn, for its set to remember (model `holdTurnSaid`).
+ */
+function followed(says: Turn3D | undefined, stood: Stood | undefined, kept?: TurnsKept): Turn3D | undefined {
+  if (!stood || !sameTurn(says, stood.said) || sameTurn(says, stood.turn)) return says;
+  const turn: Turn3D = [...(stood.turn ?? UNTURNED)];
+  kept?.set(turn, says ?? UNTURNED);
+  return turn;
+}
+/** What the source says of each molecule whose turn by hand is kept, by that turn (`followed`). */
+export type TurnsKept = { set: (turn: Turn3D, says: Turn3D) => unknown };
 /**
  * Of each of the `molecules` step `id` gives, the one its sets on the page hold already with its atoms where they are, as that is turned
  * now (`turnOf`) - none where it is new, or its geometry another: a molecule nothing that came in says the turn of keeps the one it has
@@ -724,15 +743,15 @@ export function asItStood(
 ): (Stood | undefined)[] {
   const onPage = new Map((doc.molecules3d ?? []).map((m) => [m.id, m]));
   const there = (doc.sets ?? []).flatMap((set) =>
-    set.made?.step !== id ? [] : (set.members ?? []).flatMap((x) => ("molecule" in x && onPage.has(x.molecule) ? [onPage.get(x.molecule)!] : [])),
+    set.made?.step !== id ? [] : (set.members ?? []).flatMap((x) => ("molecule" in x && onPage.has(x.molecule) ? [{ m: onPage.get(x.molecule)!, said: set.turnSaid?.[x.molecule] ?? set.turned?.[x.molecule] }] : [])),
   );
   if (!there.length) return [];
-  const were = there.map((m) => ({ atoms: m.atoms, xyz: frameXyz(m, framesOf(m) - 1) }));
-  return keptFrom(molecules, were).map((k) => (k < 0 ? undefined : { turn: turnOf(there[k].id) }));
+  const were = there.map(({ m }) => ({ atoms: m.atoms, xyz: frameXyz(m, framesOf(m) - 1) }));
+  return keptFrom(molecules, were).map((k) => (k < 0 ? undefined : { turn: turnOf(there[k].m.id), said: there[k].said }));
 }
-/** Each of `molecules` turned as `turns` says (`laidOver`, `viewKept`), and where that says nothing, as it stands on the page (`asItStood`), or, new there, as it is first seen (`firstSeen`). */
-export const seenAs = (molecules: readonly Parameters<typeof firstTurn>[0][], turns?: readonly (Turn3D | undefined)[], stood?: readonly (Stood | undefined)[]): (Turn3D | undefined)[] =>
-  molecules.map((m, i) => turns?.[i] ?? (stood?.[i] ? stood[i].turn : firstSeen(m)));
+/** Each of `molecules` turned as `turns` says (`laidOver`, `viewKept`; by hand since, `followed`), and where that says nothing, as it stands on the page (`asItStood`), or, new there, as it is first seen (`firstSeen`). */
+export const seenAs = (molecules: readonly Parameters<typeof firstTurn>[0][], turns?: readonly (Turn3D | undefined)[], stood?: readonly (Stood | undefined)[], kept?: TurnsKept): (Turn3D | undefined)[] =>
+  molecules.map((m, i) => (turns?.[i] ? followed(turns[i], stood?.[i], kept) : undefined) ?? (stood?.[i] ? stood[i].turn : firstSeen(m)));
 /** How near, in angstroms, a result's atoms are to an entry's to be where they were: a step that passed it through, not one that moved it. */
 const KEPT_AT = 1e-6;
 /**
@@ -756,8 +775,9 @@ export function viewKeptOrFirst(
   entries: readonly SetEntry[],
   turnOf: (e: SetEntry) => Turn3D | undefined,
   stood?: readonly (Stood | undefined)[],
+  kept?: TurnsKept,
 ): (Turn3D | undefined)[] {
-  return keptFrom(molecules, entries).map((k, i) => (k >= 0 ? turnOf(entries[k]) : stood?.[i] ? stood[i].turn : firstSeen(molecules[i])));
+  return keptFrom(molecules, entries).map((k, i) => (k >= 0 ? followed(turnOf(entries[k]), stood?.[i], kept) : stood?.[i] ? stood[i].turn : firstSeen(molecules[i])));
 }
 /** Of each molecule, the place of the entry it was passed through from, its atoms where they were - -1, none (`viewKept`). */
 function keptFrom(molecules: readonly Pick<Molecule3D, "atoms" | "frames">[], entries: readonly Pick<SetEntry, "atoms" | "xyz">[]): number[] {
@@ -1030,7 +1050,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
   }
   const groups = new Map<number, SetEntry[]>();
   for (const e of outcome.kept) pushTo(groups, e.compound, e);
-  return [...groups.values()].map((g) => {
+  const made = [...groups.values()].map((g) => {
     const first = g[0];
     const alike = unlikeMade(g) == null;
     const energies = alike && g.every((e) => e.energy != null) ? g.map((e) => e.energy!) : undefined;
@@ -1042,13 +1062,20 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     const symmetry = g.every((e) => e.symmetryNumber != null) ? g.map((e) => e.symmetryNumber!) : undefined;
     // (each conformer's properties, as it came, and what its own calculation read - its free energy, its vibrations - which
     //  the molecule's one calculation below cannot keep for each (entriesMade `calcProperties`): an empty map where it had none)
-    const carried = g.map((e) => ({ ...e.properties, ...calcProperties(e) }));
+    //  - but the displacements of a set of one, which keeps its calculation whole (`own` below)
+    const alone = g.length === 1 && !(first as Worked).path?.length;
+    const carried = g.map((e) => {
+      const { modes, ...found } = calcProperties(e);
+      return { ...e.properties, ...found, ...(modes && !alone ? { modes } : {}) };
+    });
     const properties = carried.some((p) => Object.keys(p).length) ? carried : undefined;
     // (what the calculation was, where a program worked them out - each conformer's results its own, not the
     //  compound's - only where all were made alike, and of what they keep, what all keep alike: else no
     //  calculation, nor energies of different calculations in one list. Meno's As conformers refuses such a set
     //  first, saying why)
     const calc = alike ? (first as Worked).calc : undefined;
+    // (a set of one: its calculation is its own, kept whole as a molecule's of one geometry is - its vibrations to be asked for - but with a way there, whose frames its results count)
+    const own = alone;
     // (what they were made from, where all were made from the same: a compound's conformers, of one structure drawn)
     const madeOf = first.madeOf?.length && g.every((e) => JSON.stringify(e.madeOf ?? []) === JSON.stringify(first.madeOf)) ? first.madeOf : undefined;
     const named = g.some((e) => e.name !== first.name);
@@ -1071,7 +1098,7 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
       // (what the calculation found of the first alone - its results, its imaginary frequencies - not the compound's; but a
       //  search's results, which programs conformersWorked keeps with the first, are of its run, the compound's: how it
       //  took conformers as one, as its program said - kept)
-      ...(calc ? { calc: { ...calc, results: search ? calc.results : undefined, source: undefined, imaginary: undefined } } : speciesKept(first)),
+      ...(calc ? { calc: own ? calc : { ...calc, results: search ? calc.results : undefined, source: undefined, imaginary: undefined } } : speciesKept(first)),
       conformerSet: true,
       // (a part of a search's conformers where any of them was - As conformers grouping one with others too: its shares not shown unless a Populations step worked them out)
       ...(g.some((e) => e.partOf) ? { partOf: true as const } : {}),
@@ -1089,4 +1116,6 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
       ...alikeKept,
     };
   });
+  // (their motions, as many as a file takes: utils/motions)
+  return motionsFitting(made);
 }

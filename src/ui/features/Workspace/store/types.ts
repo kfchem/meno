@@ -1210,9 +1210,19 @@ export type WorkflowSet = {
    * was laid out, by the molecule's id - none, one laid out as its
    * coordinates have it, as every one of a set saved before sets kept this.
    * Its frame is fitted to them so turned (workflow/fitFrames
-   * `memberBoxes`), however they are turned by hand since.
+   * `memberBoxes`), however they are turned by hand since. A chemist's set:
+   * how each was turned as the set was put round it, or it was brought in
+   * (workflow/fitFrames `turnsKept`).
    */
   turned?: Record<number, Turn3D>;
+  /**
+   * Of those turned otherwise than what came in said when their step ran - by
+   * hand -, how that said each is turned, by the molecule's id. While what
+   * came in says the same as the step runs again, the turn by hand is kept;
+   * once it says another, its source turned since, the molecule follows it
+   * (workflow/run `followed`). None, one turned as `turned` has it.
+   */
+  turnSaid?: Record<number, Turn3D>;
   /** A result set of a series made from one template: the core its structures share, by their atoms' places (`SeriesCore`). */
   core?: SeriesCore;
   /**
@@ -1366,6 +1376,8 @@ export type StepRan = {
   adopted?: Record<string, number>;
   kind?: StepKind;
   options?: OptionValues;
+  /** The plugin that did it, and how it was set, in the words its card said: for a card where that plugin is not (workflow/doerKept). None where Meno did it, nor in a file of before they were kept. */
+  doer?: DoerKept;
   /** What a workspace's file kept of each of its jobs, as it was opened (workflow/keptJobs): written afresh each save from the jobs' folders where they are on this computer. */
   kept?: KeptJob[];
   /** A run the chemist keeps (docs/WORKFLOWS.md, *Earlier runs*): never dropped while kept. */
@@ -1381,6 +1393,8 @@ export type StepRan = {
   /** The structures it ran on, by their places among those that came in, from 1, that an earlier version of Meno read otherwise as it ran, or whose values are of such a reading: its results stand, and it has changed (workflow/flow `stateOf`). */
   anew?: RanAnew[];
 };
+/** Who did a run, by name; its options in words, where they say anything; and, of a Render step's look and studio, the plugins added that they are of, each `id@version` (workflow/doneBy). */
+export type DoerKept = { name: string; how?: string; looks?: string[] };
 /** One of a run's structures read otherwise now (`StepRan.anew`): its place among those that came in, and how it is read now and was then (lib/entry `ReadAnew`). */
 export type RanAnew = ReadAnew & { structure: number };
 /**
@@ -2649,9 +2663,10 @@ export type EditorState = {
    * Every frame its members' room, and what no set holds eased out of the
    * frames it lies over (workflow/fitFrames `framesSettled`), as the pointer
    * is let go: `down`, the document as it was when it was pressed. One edit that
-   * joins the gesture's step to undo, never a step of its own after one.
+   * joins the gesture's step to undo, never a step of its own after one;
+   * with `inLast` it joins the last step, whatever made that.
    */
-  settleFrames: (down: WorkspaceDocument) => void;
+  settleFrames: (down: WorkspaceDocument, inLast?: boolean) => void;
   /** Settles frames (`settleFrames`) as each pointer is let go; the call that stops it. */
   watchFrames: () => () => void;
   /**
@@ -2798,11 +2813,12 @@ export type EditorState = {
   /**
    * What was just put down on the page, to be shown (utils/viewShow): the
    * view moved along to take it in, or out as little as needed - each
-   * request its own number.
+   * request its own number. `larger`: only where it is larger than the
+   * view, as what is pasted where the pointer is.
    */
-  showRequest: { box: ShowBox; n: number } | null;
+  showRequest: { box: ShowBox; n: number; larger?: true } | null;
   /** The view to show `box`, as what was just put down is shown (`showRequest`). */
-  requestShow: (box: ShowBox) => void;
+  requestShow: (box: ShowBox, larger?: true) => void;
   /** The page slid on the screen by so many px, right and down where positive: a menu opened past the canvas's edge (menuAt) - or, `back`, the view gone back to where it was before menus moved it, every one of them shut (menuRoom). */
   panRequest: { dx: number; dy: number; back?: boolean; n: number } | null;
   requestPan: (dx: number, dy: number) => void;
@@ -2887,6 +2903,8 @@ export type EditorState = {
      * by MovePreview2D so other layers - the label, for one - can follow it.
      */
     preview?: { x: number; y: number } | null;
+    /** Where that preview is on its way to - the place it snaps to, or the pointer -, published with it: what the labels beside it are set for (utils/rowsOnWay). */
+    to?: { x: number; y: number } | null;
     /**
      * A bond dragged by itself (docs/EDITOR-2D.md, *A bond dragged*): `atomId`
      * is one of its atoms, previewed at `preview`, and `with` the other, laid
@@ -3215,7 +3233,7 @@ export type EditorState = {
     pointer?: { x: number; y: number } | null,
   ) => void;
   updateMovePointer: (x: number, y: number) => void;
-  setMoveDragPreview: (x: number, y: number) => void;
+  setMoveDragPreview: (x: number, y: number, to?: { x: number; y: number }) => void;
   /** A bond dragged by itself begins (`moveDrag.bond`): the pointer took it at `from`, on the page. Nothing is moved until it is let go. */
   beginBondDrag: (bondId: number, from: { x: number; y: number }) => void;
   /** Shift, and the key that holds the guides off, as held now during a bond's drag. */

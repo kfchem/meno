@@ -65,11 +65,48 @@ async function fetchedOnce(page: Page, out: string, name: string, built: readonl
   }
 }
 
+/** That a page of one element its author keeps a picture and one that goes on to the page fetches what both show by once, and that the first goes on as well once it may. */
+async function sharedByBoth(page: Page, out: string, name: string, headers: Readonly<Record<string, string>>, held: Held): Promise<void> {
+  const folder = join(out, "kept-and-not");
+  mkdirSync(folder);
+  cpSync(join(out, "meno"), join(folder, "meno"), { recursive: true });
+  const structure = 'smiles="CC(=O)Oc1ccccc1C(=O)O" style="display: block; width: 500px; height: 300px"';
+  writeFileSync(join(folder, "index.html"), pageWith(name, structure).replace("<body>", `<body><${name} id="kept" parts="picture" ${structure}></${name}>`));
+  const asked: string[] = [];
+  const { server, url }: { server: Server; url: string } = await served(folder, asked, headers);
+  try {
+    await page.send("Page.navigate", { url });
+    await until("a picture kept and one that is not", () => page.evaluate<boolean>(`location.origin + "/" === "${url}" && !!document.getElementById("el")?.shadowRoot && Promise.all(["kept", "el"].map((id) => document.getElementById(id).ready)).then(() => true)`));
+    const over = async (id: string) => {
+      const { x, y } = await page.evaluate<{ x: number; y: number }>(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.getElementById("${id}").getBoundingClientRect())`);
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none" });
+    };
+    const shown = (id: string) => page.evaluate<boolean>(`!!document.getElementById("${id}").shadowRoot.querySelector(".page.shown:not([inert])")`);
+    const picture = (id: string) => page.evaluate<string>(`document.getElementById("${id}").shadowRoot.querySelector(".frame > svg").outerHTML`);
+    const alike = (await picture("kept")) === (await picture("el"));
+    await over("el");
+    await until("the page of the one that may have it", () => shown("el"));
+    await over("kept");
+    held("beside an element that goes on to its page, one with parts=\"picture\" stays the same picture", alike && !(await came(() => shown("kept"), 800)));
+    await page.evaluate('document.getElementById("kept").removeAttribute("parts"); document.getElementById("kept").ready');
+    await over("el");
+    await over("kept");
+    held("and goes on to its own page once its author lets it", await came(() => shown("kept"), 20_000));
+    const scripts = asked.filter((a) => a.endsWith(".js"));
+    const again = scripts.filter((file, i) => scripts.indexOf(file) !== i);
+    held(`the two fetch each of their ${scripts.length} files once${again.length ? `; again: ${again.join(", ")}` : ""}`, scripts.some((file) => file.includes("/editing/editor-")) && !again.length);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
 /** That a structure read out of a picture brings the worker that reads it and nothing its size is not reckoned from, but for what the page's menu may ask for ahead meanwhile. `asked`: what was asked for meanwhile, the page's own files being had from the pages before. */
 export function readFetched(asked: readonly string[], built: readonly Built[], held: Held): void {
   const reckoned = fetchedFor(PAGES["a structure read out of a picture"], built);
   const fetched = asked.filter((a) => a.endsWith(".js")).map((a) => a.replace("/meno/", ""));
-  const ahead = fetchedFor(OFFERED_BY_THE_PAGE, built);
+  // (a way to start the layout's worker is looked for as Clean-up's part is fetched)
+  const ahead = fetchedFor([...OFFERED_BY_THE_PAGE, "editing/layOut", "layoutWorker"], built);
   const more = fetched.filter((file) => !reckoned.includes(file) && !ahead.includes(file));
   held(`a structure read out of a picture fetches its worker, and nothing but the ${reckoned.length} files its size is reckoned from${more.length ? `; more: ${more.join(", ")}` : ""}`, fetched.some((file) => file.startsWith("editing/pictureWorker-")) && !more.length);
 }
@@ -78,7 +115,7 @@ export function readFetched(asked: readonly string[], built: readonly Built[], h
 async function eachWorkerAsked(page: Page, out: string, url: string, built: readonly Built[], held: Held): Promise<void> {
   // (their questions are the app's own modules, some of which hold files as a build puts them in: loaded as a build loads them)
   const { WORKERS, askedInPage, answeredRight } = (await runnerImport<typeof import("./workers")>(join(ROOT, "scripts/browser/workers.ts"), { configFile: false, root: ROOT, logLevel: "error" })).module;
-  const files = new Map(built.flatMap(({ fileName }) => [...fileName.matchAll(/^editing\/(\w+)Worker-[\w-]{8}\.js$/g)].map(([file, name]) => [name, file] as const)));
+  const files = new Map(built.flatMap(({ fileName }) => [...fileName.matchAll(/^(?:editing|parts)\/(\w+)Worker-[\w-]{8}\.js$/g)].map(([file, name]) => [name, file] as const)));
   held(`the ${files.size} workers built are those with a question here`, [...files.keys()].sort().join() === Object.keys(WORKERS).sort().join());
   mkdirSync(join(out, "workers"));
   writeFileSync(join(out, "workers/index.html"), '<!doctype html><title>A page with no element</title><link rel="icon" href="data:,">');
@@ -95,4 +132,5 @@ async function eachWorkerAsked(page: Page, out: string, url: string, built: read
 export async function pageFilesHeld(page: Page, { out, url, name, built, headers, held }: { out: string; url: string; name: string; built: readonly Built[]; headers: Readonly<Record<string, string>>; held: Held }): Promise<void> {
   await eachWorkerAsked(page, out, url, built, held);
   await fetchedOnce(page, out, name, built, headers, held);
+  await sharedByBoth(page, out, name, headers, held);
 }

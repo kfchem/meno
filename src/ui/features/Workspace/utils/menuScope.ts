@@ -1,4 +1,4 @@
-import { fragmentsHolding } from "../chem/cleanUp";
+import { fragmentsHolding } from "../chem/pieces";
 import type { EditorState } from "../store/types";
 import { freeSelected } from "./orbitals";
 

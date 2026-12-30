@@ -1,5 +1,6 @@
 import type { StepRunKept, WorkflowStep } from "../store/types";
 import { shownOptions } from "../../../../lib/options";
+import { goneFrom } from "./doerKept";
 import { byOf, optionsFor } from "./doers";
 import { namesOf } from "./earlierRuns";
 import { kindInfo, optionsOf } from "./kinds";
@@ -13,14 +14,15 @@ const notRead = (r: StepRunKept) => unreadIn(r.results);
 /** How many letters of a line a row of the card shows at the least: two lines alike so far read as one. */
 const READ = 12;
 
-type Run = Pick<StepRunKept, "kind" | "options">;
+type Run = Pick<StepRunKept, "kind" | "options" | "doer">;
 
 /**
  * How each of a step's `runs` was set, done by `by`: what differs from its other runs of the same kind by name (`apart`: each option that
  * is not the same in all of them), and the rest in a line (kindSaid `howOf`). A kind that Meno says in words of its own is said so whole, and
- * what differs besides only where those words begin alike.
+ * what differs besides only where those words begin alike. Where its plugin is not here, each as it kept itself said (doerKept).
  */
 function howEach(runs: readonly Run[], by: string): { apart?: string; how: string }[] {
+  if (goneFrom(by)) return runs.map((r) => ({ how: r.doer?.how ?? "" }));
   const own = (kind: Run["kind"]) => (by === "meno" ? kindSaid(kind).how : undefined);
   const lines = runs.map((r) => howOf(optionsFor(r.kind, by), r.options, own(r.kind)));
   return runs.map((r, i) => {
@@ -45,7 +47,7 @@ function howEach(runs: readonly Run[], by: string): { apart?: string; how: strin
  * first what differs from the others (`howEach`). A step pasted has not run: none is shown, and its first row is an earlier run.
  */
 export function runRows(s: WorkflowStep): RunRow[] {
-  const all: Run[] = [...(s.ran ? [{ kind: s.ran.kind ?? s.kind, options: s.ran.options ?? s.options }] : []), ...(s.runs ?? [])];
+  const all: Run[] = [...(s.ran ? [{ kind: s.ran.kind ?? s.kind, options: s.ran.options ?? s.options, ...(s.ran.doer ? { doer: s.ran.doer } : {}) }] : []), ...(s.runs ?? [])];
   const set = howEach(all, byOf(s)).map(({ apart, how }, i) => ({ ...(apart ? { apart } : {}), how: [all[i].kind !== s.kind ? kindInfo(all[i].kind).name : "", how].filter(Boolean).join(" \u00b7 ") }));
   // (each named by when it was, to the second where two were in one minute)
   const names = namesOf([...(s.ran ? [s.ran.at] : []), ...(s.runs ?? []).map((r) => r.at)]);

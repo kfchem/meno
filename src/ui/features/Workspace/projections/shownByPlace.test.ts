@@ -263,7 +263,9 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
   }, measured(1500));
 
   it("leaves a centre that was open before, and mattered, open", () => {
-    const open = drawnFromSmiles("CC1CCC2CCC1C2");
+    // (in space, as one drawn there by hand: its three centres left open)
+    const given = drawnFromSmiles("C[C@H]1CC[C@@H]2CC[C@H]1C2");
+    const open = { ...given, atoms: given.atoms.map((a, i) => ([1, 4, 7].includes(i) ? { ...a, stereoCentre: false } : a)) };
     const drawn = methyl(open, 3, "equatorial");
     expect([...centresOf(drawn).keys()]).toEqual([3]);
     expect(shownIn(drawn)).toEqual([3]);

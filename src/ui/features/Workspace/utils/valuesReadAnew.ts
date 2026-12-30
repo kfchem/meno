@@ -7,7 +7,7 @@
  */
 import { electronsAsFiled, groupsAsFiled, pairsAsFiled, type SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import type { ReadAnew } from "../../../../lib/entry";
 import { mayBeReadAnew, readAnew } from "../chem/readSince";
 import type { Model } from "../store/types";

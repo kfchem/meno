@@ -1,7 +1,7 @@
 /** Sets laid on the page, and which of a step's runs still stand (docs/WORKFLOWS.md): what the page asks without running anything (./run). */
 import { addMolecules3d, appendModel, moveMolecules3d, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, StepRan, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { movedBy, numberedApart } from "../utils/renumbered";
 import { drawnEntries, setMembers, structureMember, recordNumber, placedRecord, structureIdAt, type DrawnEntry, type Frame } from "./entries";
@@ -13,7 +13,7 @@ import { stepValues } from "./doers";
 import { BETWEEN, SET_PAD, SET_TOP, CHIP, drawnShown, LEAST_W, PX, ROW_MOST } from "./look";
 import { clearOf, columnWidth, frameAt, placeAgain, placeBelow } from "./place";
 import { answeredOnes, answersRan, asks } from "./asked";
-import { addSet, heldPut, holdMembers, holdRest, holdTurned, moveSet, resizeSet } from "./model";
+import { addSet, heldPut, holdMembers, holdRest, holdTurnedAgain, moveSet, resizeSet } from "./model";
 import { countIn, heldByExit, keptByExit, resultsByExit, runHolds } from "./runGave";
 import { recordsWithRoles } from "./schemeRoles";
 import type { RunWith, RunResults, PassesOver } from "./run";
@@ -365,7 +365,7 @@ export function fitResultSets(
     let lay = laidOut(rooms, least);
     if (!clearOf(doc, frameOf(lay), { set: set.id, molecules: member, sets: siblings, step: set.made.step })) lay = laidOut(rooms, least, Math.max(least, ...rooms.map((r) => r.x1 - r.x0)));
     doc = moveMolecules3d(doc, ms.map((m, i) => ({ id: m.id, at: { x: set.x0 + lay.at[i].x, y: set.y1 + lay.at[i].y } })));
-    doc = holdTurned(resizeSet(doc, set.id, frameOf(lay)), set.id, ms.map((m) => m.id), ms.map((m) => turnOf(m.id)));
+    doc = holdTurnedAgain(resizeSet(doc, set.id, frameOf(lay)), set.id, ms.map((m) => m.id), ms.map((m) => turnOf(m.id)));
     const step = doc.steps?.find((s) => s.id === set.made!.step);
     if (step) doc = keepExitsUnder(doc, step);
   }

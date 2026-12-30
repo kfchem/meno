@@ -4,8 +4,9 @@
  * one press does one thing, though the pointer came with it. The molecule is all grey: a mark, or a light round it, is the only colour there.
  */
 import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
+import { LONG_PRESSES } from "../../src/ui/features/Workspace/constants";
 import type { Page } from "../figure/still/browser";
-import { inkIn, type Box, type Ink } from "./ink";
+import { comesToRest, goesOn, inkIn, otherwise, pictureIn, type Box, type Ink } from "./ink";
 import { until } from "./served";
 
 /** Ethane, in three frames, its middle bond longer in each: its middle is the middle of what is seen, however it is turned. */
@@ -20,6 +21,14 @@ export const ETHANE = [1.5, 1.54, 1.58]
 const EDGE = 6;
 const ROUND = 40;
 const SITE = "rgb(200, 220, 255)";
+/** How much of an element's height, from a little below its top, is the molecule's: what is under it is its frames' chip. */
+const ABOVE_CHIP = 0.55;
+/** From how much of a molecule's ink seen otherwise it has been turned. */
+const TURNED = 0.1;
+/** Up to how much of it seen otherwise it is the same picture: a light round it that is still going, however pale, is more. */
+const SAME = 0.005;
+/** How long a pointer that has dragged a molecule is held still before it is let go: longer than one that turns on by itself then (coastFrom), so that it stands as the drag turned it on any machine. */
+const HELD_STILL = 250;
 
 export async function asItIsLeft(page: Page, held: (what: string, holds: boolean) => void): Promise<void> {
   const rest = (ms: number) => new Promise((go) => setTimeout(go, ms));
@@ -29,17 +38,23 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   /** What the element's page has to be seen in: within its edge. */
   const boxOf = (id: string) => page.evaluate<Box>(`(({ x, y, width, height }) => ({ x: x + ${EDGE}, y: y + ${EDGE}, width: width - ${2 * EDGE}, height: height - ${2 * EDGE} }))(document.getElementById("${id}").getBoundingClientRect())`);
   /** The molecule's own part of it: over its frames' chip, off the corners. */
-  const ofMolecule = async (id: string): Promise<Ink> => {
+  const partOf = async (id: string): Promise<Box> => {
     const b = await boxOf(id);
-    return inkIn(page, { x: b.x + 30, y: b.y + 20, width: b.width - 60, height: b.height * 0.6 });
+    return { x: b.x + 30, y: b.y + 20, width: b.width - 60, height: b.height * ABOVE_CHIP };
   };
+  const ofMolecule = async (id: string) => inkIn(page, await partOf(id));
+  const picture = (id: string) => async () => pictureIn(page, await partOf(id));
   const middle = async (id: string, dy = -14) => {
     const b = await boxOf(id);
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 + dy };
   };
-  const reach = async (id: string) => {
+  /** The pointer on nothing of its page. */
+  const aside = async (id: string) => {
     const b = await boxOf(id);
     await mouse("mouseMoved", { x: b.x + 60, y: b.y + 8 });
+  };
+  const reach = async (id: string) => {
+    await aside(id);
     await until(`the page of "${id}"`, () => has(id, `!!root.querySelector(".page.shown:not([inert])")`));
     await rest(500);
   };
@@ -61,11 +76,14 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   })()`);
   for (const id of ["looked", "edited", "last"]) await until(`"${id}" to be shown in its turn`, () => has(id, `!!root.querySelector(".page.shown")`));
   await rest(1500);
+  let bare: Ink | undefined;
   for (const id of ["looked", "edited"]) {
     const kept = await ofMolecule(id);
     await reach(id);
     const live = await ofMolecule(id);
-    held(`"${id}": the frame kept is of the page come to rest, as it is once reached into, nothing on it lit or marked (coloured ${kept.coloured} ${kept.first}, then ${live.coloured}; ink ${kept.sum.toFixed(0)}, then ${live.sum.toFixed(0)})`, kept.sum > 1000 && !kept.coloured && !live.coloured && Math.abs(kept.sum - live.sum) < 0.02 * live.sum);
+    const apart = await otherwise(page, live, kept);
+    bare = live;
+    held(`"${id}": the frame kept is of the page come to rest, as it is once reached into, nothing on it lit or marked (coloured ${kept.coloured} ${kept.first}, then ${live.coloured}; ink ${kept.sum.toFixed(0)}, then ${live.sum.toFixed(0)}, ${apart.toFixed(3)} of it otherwise)`, kept.sum > 1000 && !kept.coloured && !live.coloured && apart <= SAME);
   }
 
   // Selected by a press held on it, let go by one on nothing
@@ -92,7 +110,8 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await until(`the page of "last"`, () => has("last", `!!root.querySelector(".page.shown:not([inert])")`));
   await rest(800);
   const left = await ofMolecule("edited");
-  held(`left for another in one move, the light the molecule had under the pointer is gone from the frame kept (coloured ${lit.coloured}, then ${left.coloured})`, lit.coloured > 0 && !left.coloured);
+  const [withLight, without] = [await otherwise(page, bare!, lit), await otherwise(page, bare!, left)];
+  held(`left for another in one move, the light the molecule had under the pointer is gone from the frame kept (coloured ${lit.coloured}, then ${left.coloured}; ${withLight.toFixed(3)}, then ${without.toFixed(3)} of its ink otherwise)`, lit.coloured > 0 && withLight > SAME && !left.coloured && without <= SAME);
 
   // Within the corners
   const corner = await page.evaluate<Box>(`(({ x, y }) => ({ x, y, width: 60, height: 60 }))(document.getElementById("looked").getBoundingClientRect())`);
@@ -107,7 +126,7 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     await rest(ms);
     const b = await boxOf("looked");
     // (as large a part of it, about its middle)
-    seen.push(await inkIn(page, { x: b.x + (b.width - was.box.width) / 2 + 30, y: b.y + (b.height - was.box.height) / 2 + 20, width: was.box.width - 60, height: was.box.height * 0.6 }));
+    seen.push(await inkIn(page, { x: b.x + (b.width - was.box.width) / 2 + 30, y: b.y + (b.height - was.box.height) / 2 + 20, width: was.box.width - 60, height: was.box.height * ABOVE_CHIP }));
   }
   const off = (a: Ink) => Math.max(...(["x0", "y0", "x1", "y1"] as const).map((k) => Math.abs(a[k] - was.ink[k])));
   held(`an element made larger while it shows its last frame shows it as large as it was, about the middle, at once and after (off by ${seen.map((a) => off(a).toFixed(1)).join(", ")} px)`, seen.every((a) => off(a) <= 1));
@@ -115,30 +134,52 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await rest(500);
 
   // One press, one thing: come with the pointer, and dragged at once
+  // (what is pressed and dragged at once can come to the page of a slow machine as a press held first, a long press, which does another
+  //  thing: the page says how long it was, by the events' own times, and such a press is no answer, but made again)
+  await page.evaluate(`(() => {
+    window.pressHeard = [];
+    for (const type of ["pointerdown", "pointermove"]) addEventListener(type, (e) => e.buttons && pressHeard.push([type, e.timeStamp]), true);
+  })()`);
+  const heldFor = () => page.evaluate<number>(`((down, move) => (down && move ? move[1] - down[1] : 0))(pressHeard.find(([type]) => type === "pointerdown"), pressHeard.find(([type]) => type === "pointermove"))`);
   const pressed = async (id: string, press: (from: { x: number; y: number }, by: number) => Promise<unknown>, dy?: number) => {
-    const before = await ofMolecule(id);
-    await press(await middle(id, dy), 60);
-    await rest(60);
-    const then = await ofMolecule(id);
-    await rest(1500);
+    let before = await ofMolecule(id);
+    for (let tries = 1; ; tries++) {
+      await page.evaluate("pressHeard.length = 0");
+      await press(await middle(id, dy), 60);
+      const ms = await heldFor();
+      if (ms < LONG_PRESSES.normal - 40) break;
+      if (tries === 5) throw new Error(`five presses on "${id}" came to the page held, the last for ${ms.toFixed(0)} ms: none was dragged at once`);
+      await rest(1500);
+      before = await ofMolecule(id);
+    }
+    // (seen with the pointer where it was, no light of its own on the molecule)
+    await aside(id);
+    await comesToRest(page, picture(id));
     const last = await ofMolecule(id);
-    return { turned: [then, last].some((a) => Math.abs(before.x1 - before.x0 - (a.x1 - a.x0)) > 3 || Math.abs(before.sum - a.sum) > 0.02 * before.sum), moved: Math.max(Math.abs(last.x - before.x), Math.abs(then.x - before.x)) };
+    const apart = await otherwise(page, before, last);
+    // (nor any mark on it: one that did not turn, held, is selected, and is seen otherwise for that)
+    return { apart, turned: apart > TURNED && !last.coloured, moved: Math.abs(last.x - before.x) };
   };
   const STEPS = [0.25, 0.5, 0.75, 1];
-  const byMouse = (from: { x: number; y: number }, by: number) =>
-    Promise.all([
-      mouse("mousePressed", from, { button: "left", clickCount: 1 }),
-      ...STEPS.map((k) => mouse("mouseMoved", { x: from.x + k * by, y: from.y }, { button: "left", buttons: 1 })),
-      mouse("mouseReleased", { x: from.x + by, y: from.y }, { button: "left", clickCount: 1 }),
-    ]);
+  const byMouse = async (from: { x: number; y: number }, by: number) => {
+    await Promise.all([mouse("mousePressed", from, { button: "left", clickCount: 1 }), ...STEPS.map((k) => mouse("mouseMoved", { x: from.x + k * by, y: from.y }, { button: "left", buttons: 1 }))]);
+    await rest(HELD_STILL);
+    await mouse("mouseReleased", { x: from.x + by, y: from.y }, { button: "left", clickCount: 1 });
+  };
   const byFinger = async (from: { x: number; y: number }, by: number) => {
     const touch = (type: string, x?: number) => page.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y: from.y }] });
-    await Promise.all([touch("touchStart", from.x), ...STEPS.map((k) => touch("touchMove", from.x + k * by)), touch("touchEnd")]);
+    await Promise.all([touch("touchStart", from.x), ...STEPS.map((k) => touch("touchMove", from.x + k * by))]);
+    await rest(HELD_STILL);
+    await touch("touchEnd");
   };
   await page.evaluate("document.activeElement.blur()");
   await reach("looked");
+  // (the chip first, and the view taken back by it: it hangs as low as the molecule reaches, so once that is turned no one knows where)
+  const byChip = await pressed("looked", byMouse, 46);
+  held(`pressed on its frames' chip as the pointer comes onto it and dragged at once, the view moves, as by one on nothing, and nothing turns (moved ${byChip.moved.toFixed(1)} px, ${byChip.apart.toFixed(3)} of its ink otherwise)`, byChip.apart <= SAME && Math.abs(byChip.moved - 60) < 4);
+  await pressed("looked", (from) => byMouse({ x: from.x + 60, y: from.y }, -60), 46);
   const turned = await pressed("looked", byMouse);
-  held(`pressed as the pointer comes onto it and dragged at once, a molecule turns and the view stays (moved ${turned.moved.toFixed(1)} px)`, turned.turned && turned.moved < 4);
+  held(`the same on the molecule turns it, and the view stays (moved ${turned.moved.toFixed(1)} px, ${turned.apart.toFixed(3)} of its ink otherwise)`, turned.turned && turned.moved < 4);
   const after = await ofMolecule("looked");
   await mouse("mouseMoved", await middle("looked", -40));
   await mouse("mouseMoved", await middle("looked", -60));
@@ -147,8 +188,6 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await rest(500);
   const free = await ofMolecule("looked");
   held(`let go, it follows the pointer no more, and nothing is lit (ink ${after.sum.toFixed(0)}, then ${free.sum.toFixed(0)}, coloured ${free.coloured})`, Math.abs(after.sum - free.sum) < 0.03 * after.sum && !free.coloured);
-  const byChip = await pressed("looked", byMouse, 46);
-  held(`the same on its frames' chip moves the view, as one on nothing does, and turns nothing (moved ${byChip.moved.toFixed(1)} px)`, !byChip.turned && Math.abs(byChip.moved - 60) < 4);
   await page.evaluate(`document.getElementById("looked").shadowRoot.activeElement?.blur()`);
   await reach("last");
   const tap = await middle("last", -70);
@@ -156,7 +195,7 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await until("the keys of the one tapped", () => has("last", "!!root.activeElement"));
   await rest(500);
   const touched = await pressed("last", byFinger);
-  held(`a finger's drag that begins on a molecule turns it, and the view stays (moved ${touched.moved.toFixed(1)} px)`, touched.turned && touched.moved < 4);
+  held(`a finger's drag that begins on a molecule turns it, and the view stays (moved ${touched.moved.toFixed(1)} px, ${touched.apart.toFixed(3)} of its ink otherwise)`, touched.turned && touched.moved < 4);
 
   // Turning by itself, where its author asks
   await away();
@@ -167,25 +206,21 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     window.requestAnimationFrame = (f) => (window.asked++, ask(f));
     for (const el of document.querySelectorAll("#more > *")) el.setAttribute("turning", "on");
   })()`);
-  /** Whether it is seen to turn, half a second on. */
-  const turns = async (id: string) => {
-    const one = await ofMolecule(id);
-    await rest(500);
-    const two = await ofMolecule(id);
-    return Math.abs(one.sum - two.sum) > 0.001 * one.sum;
-  };
+  /** Whether it is seen to turn, and whether to stand: each waited for, so that a machine slow to draw is not taken for one or the other. */
+  const turns = (id: string) => goesOn(picture(id));
+  const stands = (id: string) => comesToRest(page, picture(id));
   await reach("last");
-  held("with turning, one touched before stays as it is", !(await turns("last")));
+  held("with turning, one touched before stays as it is", await stands("last"));
   await page.evaluate(`(() => { const el = document.getElementById("last"); el.replaceWith(el.cloneNode()); })()`);
   await away();
   await until("the one put in anew", () => has("last", `!!root.querySelector(".page.shown")`));
   await rest(500);
-  held("one not touched turns by itself, the others as they were left", (await turns("last")) && !(await turns("edited")) && !(await turns("looked")));
+  held("one not touched turns by itself, the others as they were left", (await turns("last")) && (await stands("edited")) && (await stands("looked")));
   await reach("looked");
   held("and goes on turning beside one that is reached into", await turns("last"));
   await away();
   await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  held("not where the visitor asks for less motion", !(await turns("last")));
+  held("not where the visitor asks for less motion", await stands("last"));
   await page.send("Emulation.setEmulatedMedia", { features: [] });
   held("and on again where they do not", await turns("last"));
   await page.evaluate("scrollTo(0, 3000)");
@@ -199,13 +234,21 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   const on = await boxOf("last");
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, { x: on.x + 60, y: on.y + 8 }, { button: "left", clickCount: 1 });
   await rest(300);
-  const stopped = !(await turns("last"));
+  const stopped = await stands("last");
   await page.evaluate("document.activeElement.blur()");
   await reach("looked");
   await reach("last");
-  held("a press in it stops it, for good: left and come back to, it stands", stopped && !(await turns("last")));
+  held("a press in it stops it, for good: left and come back to, it stands", stopped && (await stands("last")));
   await away();
   await page.evaluate(`(() => { document.activeElement.blur(); scrollTo(0, 0); document.getElementById("more").style.cssText = ""; })()`);
+
+  // Put by and reached into again in one go, as on a machine that has not drawn the one before the other comes
+  await reach("looked");
+  await page.evaluate(`((el) => { el.setAttribute("edit", "on"); el.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" })); })(document.getElementById("looked"))`);
+  await until("the page of one switched to editing with the pointer on it", () => has("looked", `!!root.querySelector(".page.shown:not([inert])")`));
+  held("switched to editing with the pointer on it, its page is there to be worked on", true);
+  await page.evaluate(`document.getElementById("looked").removeAttribute("edit")`);
+  await away();
 
   // Cut short as its page was coming: those after it are shown all the same, and so is it where it is still there
   await away();
@@ -213,11 +256,19 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     page.evaluate<boolean>(`(async () => {
       const made = (id) => Object.assign(document.getElementById("looked").cloneNode(), { id });
       const [one, next] = [made("one"), made("next")];
+      // (the moment its canvas is there, told before anything else is done: looked for now and then, a slow machine may have shown it since)
+      const canvas = new Promise((go) => {
+        const seen = new MutationObserver(() => {
+          if (!one.shadowRoot.querySelector(".page canvas")) return;
+          seen.disconnect();
+          const coming = !one.shadowRoot.querySelector(".page.shown");
+          ${how};
+          go(coming);
+        });
+        seen.observe(one.shadowRoot, { childList: true, subtree: true });
+      });
       document.getElementById("more").replaceChildren(document.getElementById("looked"), one, next);
-      while (!one.shadowRoot.querySelector(".page canvas")) await new Promise((go) => setTimeout(go));
-      const coming = !one.shadowRoot.querySelector(".page.shown");
-      ${how};
-      return coming;
+      return canvas;
     })()`);
   const shown = (id: string) => until(`"${id}" to be shown after one was cut short`, () => has(id, `!!root.querySelector(".page.shown")`));
   held("one taken away as its page comes keeps none after it waiting", (await cutShort("one.remove()")) && (await shown("next"), true));

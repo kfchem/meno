@@ -11,7 +11,7 @@ import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "../../../.
 import { readFigure } from "../../../../lib/figure/read";
 import { readDrawnLabel } from "../../../../lib/figure/structure";
 import { readTracedPicture } from "../../../../lib/figure/tracedRead";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { identityOfDrawn } from "../chem/identityOf";
 import { figureLabels, pictureResult } from "./figures";
 import { drawnFromSmiles } from "./smilesDrawn";

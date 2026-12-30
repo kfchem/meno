@@ -7,7 +7,7 @@ import { acsWorldOptions, NOMINAL_BOND_LENGTH } from "./acs";
 import { buildTextLabels, labelSetOf, placeLabel, runsWidth, type Atom, type Bond, type TextRun } from "./layout2d";
 import type { AbbreviationStructure } from "./molecule";
 import { writeMolfile } from "./molWriter";
-import { labelRunsOver, rNumbersIn } from "./rNumbers";
+import { labelRunsOver, raisedTyped, rAtomTyped, rNumbersIn } from "./rNumbers";
 import { countedDrawn } from "./writtenOut";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../utils/importers";
 
@@ -31,21 +31,26 @@ const drawn = (el: string, behind: AbbreviationStructure | undefined, end: "righ
 describe("the number of an R atom behind a label", () => {
   // (as typed; what is behind it, from the atom bonded; at a bond's right end; at its left end)
   const CASES: readonly [string, AbbreviationStructure, string, string][] = [
-    ["R2N", group("N", [2]), "R^2N", "R^2N"],
+    ["R2N", group("N", [2]), "NR^2", "R^2N"],
     ["NR2", group("N", [2]), "NR^2", "R^2N"],
+    // (its H after its atom where it was so before, and before it where it was so)
+    ["R2NH", group("N", [2]), "NHR^2", "R^2NH"],
+    ["R2HN", group("N", [2]), "NHR^2", "R^2HN"],
+    ["R1OCH2", group("C", "O", [1]), "CH_2OR^1", "R^1OCH_2"],
+    ["R2N+", group("N", [2]), "NR^2^+", "R^2N^+"],
     ["NHR2", group("N", [2]), "NHR^2", "R^2HN"],
     // several, each its own
-    ["R1R2N", group("N", [1], [2]), "R^1R^2N", "R^1R^2N"],
+    ["R1R2N", group("N", [1], [2]), "NR^2R^1", "R^1R^2N"],
     ["NR1R2", group("N", [1], [2]), "NR^1R^2", "R^2R^1N"],
     // (beside a count of another atom: CO2R(1), read R(1)O2C from the right)
-    ["R1O2C", group("C", "O", "O", [1]), "R^1O_2C", "R^1O_2C"],
+    ["R1O2C", group("C", "O", "O", [1]), "CO_2R^1", "R^1O_2C"],
     ["CO2R1", group("C", "O", "O", [1]), "CO_2R^1", "R^1O_2C"],
     // a number of two digits, and an R atom of several
     ["NR12", group("N", [12]), "NR^12", "R^12N"],
     ["NR1,2", group("N", [1, 2]), "NR^1,2", "R^1,2N"],
     ["NR1,2", group("N", [2, 1]), "NR^1,2", "R^1,2N"],
     // a count and a number side by side: R(1)O twice, R(1) twice, R(12) twice, R(1) or R(2) three times
-    ["(R1O)2CH", group("C", "O", "O", [1], [1]), "(R^1O)_2CH", "(R^1O)_2CH"],
+    ["(R1O)2CH", group("C", "O", "O", [1], [1]), "CH(OR^1)_2", "(R^1O)_2CH"],
     ["CH(OR1)2", group("C", "O", "O", [1], [1]), "CH(OR^1)_2", "(R^1O)_2HC"],
     ["NR12", group("N", [1], [1]), "NR^1_2", "R^1_2N"],
     ["NR122", group("N", [12], [12]), "NR^12_2", "R^12_2N"],
@@ -91,12 +96,13 @@ describe("the number of an R atom behind a label", () => {
     expect(runsWidth(t.runs!, OPTIONS.fontPx, set)).toBeCloseTo(runsWidth(labelRuns("NR2"), OPTIONS.fontPx, set), 12);
   });
 
-  it("keeps the letter on the atom: the N of NR2 at either end, the R of R2N at a right end", () => {
-    expect(drawn("NR2", group("N", [2])).atom[0]).toBe("N");
-    expect(drawn("NR2", group("N", [2]), "left").atom).toBe("N");
-    expect(drawn("R2N", group("N", [2]), "left").atom).toBe("N");
+  it("keeps the atom bonded at the bond: the N of NR2 and of R2N at either end", () => {
+    for (const el of ["NR2", "R2N"]) for (const end of ["right", "left"] as const) expect(drawn(el, group("N", [2]), end).atom[0], `${el} ${end}`).toBe("N");
     // (a label that ends as it begins is not turned: its letter at either end is that atom's)
-    expect(drawn("OCHR1O", group("O", "C", [1], "O"), "left").set).toBe("OCHR^1O");
+    for (const end of ["right", "left"] as const) expect(drawn("OCHR1O", group("O", "C", [1], "O"), end).set).toBe("OCHR^1O");
+    // (nor one alone on the page, bonded to nothing)
+    const alone = buildTextLabels([{ id: 1, x: 0, y: 0, el: "R2N", abbrev: group("N", [2]) }] as Atom[], OPTIONS, [])[0];
+    expect(written(alone.runs!)).toBe("R^2N");
   });
 
   it("goes with its R on the line over the N, set there by hand between two bonds", () => {
@@ -125,12 +131,59 @@ describe("the number of an R atom behind a label", () => {
     expect(text).toMatch(/^M {2}RGP {2}1 +3 +2$/m);
     const again = moleculesToEditorModel(readMoleculesFromText(text, "mol")).model.atoms.find((x) => x.el === "R2N")!;
     expect(again.abbrev!.atoms.map((x) => [x.el, x.rgroups])).toEqual([["N", undefined], ["R#", [2]]]);
-    expect(drawn("R2N", again.abbrev).set).toBe("R^2N");
+    expect(drawn("R2N", again.abbrev).set).toBe("NR^2");
   });
 
   it("in the order typed, as the letters are written over the atom", () => {
     expect(written(labelRunsOver("R2N", group("N", [2])))).toBe("R^2N");
     expect(written(labelRunsOver("(R1O)2CH", group("C", "O", "O", [1], [1])))).toBe("(R^1O)_2CH");
     expect(written(labelRunsOver("R2N", undefined))).toBe("R_2N");
+  });
+});
+
+describe("the number of an R atom that a label's own letters raise, with nothing behind it", () => {
+  // (as typed or handed over; at a bond's right end; at its left end)
+  const CASES: readonly [string, string, string][] = [
+    ["R^2N", "NR^2", "R^2N"],
+    ["NR^2", "NR^2", "R^2N"],
+    ["NHR^2", "NHR^2", "R^2HN"],
+    ["R^1R^2N", "NR^2R^1", "R^1R^2N"],
+    ["R^1O2C", "CO_2R^1", "R^1O_2C"],
+    ["(R^1O)2CH", "CH(OR^1)_2", "(R^1O)_2CH"],
+    ["CO2R^12", "CO_2R^12", "R^12O_2C"],
+    ["NR^1,2", "NR^1,2", "R^1,2N"],
+    // (a figure not raised is a count, whatever stands beside it; and a sign behind the number is the label's, as over a group)
+    ["R2NCHR^1", "R_2NCHR^1", "R_2NCHR^1"],
+    ["NR^2-", "NR^2^\u2212", "R^2N^\u2212"],
+    // (which end is bonded is not said by the letters: in the order typed)
+    ["R^1NR^2", "R^1NR^2", "R^1NR^2"],
+    ["MeR^1", "MeR^1", "MeR^1"],
+  ];
+  it.each(CASES)("%s", (el, right, left) => {
+    expect(drawn(el, undefined).set).toBe(right);
+    expect(drawn(el, undefined, "left").set).toBe(left);
+  });
+
+  it("is drawn as the same number behind the label is: letter for letter in the same place", () => {
+    for (const end of ["right", "left"] as const) expect(drawn("R^2N", undefined, end).item.runs).toEqual(drawn("R2N", group("N", [2]), end).item.runs);
+    // (and with the group behind it too)
+    expect(drawn("R^2N", group("N", [2])).set).toBe("NR^2");
+  });
+
+  it("leaves a charge written so a charge, and R2N an N with two R's", () => {
+    expect(drawn("SO4^2-", undefined).set).toBe("SO_4^2\u2212");
+    expect(drawn("R2N", undefined).set).toBe("R_2N");
+  });
+
+  it("an R atom alone is typed with its number or numbers, raised or not", () => {
+    expect(["R1", "R^1", "R12", "R1,2", "R^1,2", "R", "R1,", "R2N", "Ar1"].map(rAtomTyped)).toEqual([[1], [1], [12], [1, 2], [1, 2], null, null, null, null]);
+  });
+
+  it("is typed with a keyboard's own raised figures too, straight after an R", () => {
+    expect(raisedTyped("R\u00b2N")).toBe("R^\u00b2N");
+    expect(raisedTyped("\u00b9", "NR")).toBe("^\u00b9");
+    // (none after another letter, nor after the number's first figure)
+    expect(raisedTyped("sp\u00b2")).toBe("sp\u00b2");
+    expect(raisedTyped("\u00b2", "R^1")).toBe("\u00b2");
   });
 });

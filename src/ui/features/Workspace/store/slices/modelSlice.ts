@@ -18,7 +18,7 @@ import { centredAt, drawnInStyle } from "../../utils/copyPaste";
 import { chairDrawing, FIRST_FORM } from "../../projections/chair";
 import { projectionBond } from "../../projections/extend";
 import { CHAIR_CHANGED, withChair } from "../../projections/fromFlat";
-import { sameStereo } from "../../chem/engineLayout";
+import { sameStereo } from "../../chem/sameStereo";
 import { HAWORTH_SCALE, haworthDrawing } from "../../projections/haworth";
 import { withDoubleHydrogens } from "../../configuration/doubleHydrogens";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
@@ -53,7 +53,8 @@ import { atomsTaken, bondsAmong, drawingHeld, marksAtOf, turnedOver, turnedOverA
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
 import { placesIn } from "../../utils/partTaken";
-import { fragmentOf, selectionAdded } from "../../chem/cleanUp";
+import { fragmentOf } from "../../chem/pieces";
+import { selectionAdded } from "../../chem/partSelected";
 import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
 import { drawnDeleted, flowCut } from "../../utils/drawnDeleted";
@@ -790,7 +791,8 @@ export const createModelSlice = (
     const { labels } = laid;
     const { model: before, sel } = get();
     const ready = madeAhead.get(laid);
-    const edited = ready?.on === doc.getState() ? doc.edit("clean up", () => ready.out, { settled: true }) : doc.edit("clean up", (d) => relaid(d, laid));
+    const flat = laid.step === "draw flat";
+    const edited = ready?.on === doc.getState() ? doc.edit(flat ? "draw flat" : "clean up", () => ready.out, { settled: true }) : doc.edit(flat ? "draw flat" : "clean up", (d) => relaid(d, laid));
     if (!edited) return;
     if (labels.length) forgetDeleted(set);
     // (what it draws anew on what is selected, an H to carry a wedge, selected with it)

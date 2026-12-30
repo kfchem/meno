@@ -14,8 +14,9 @@ import { CHAIR_PLACE_TOLERANCE } from "../../../../lib/chem/perception/projectio
 import { chair, flipped } from "../../../../lib/chem/perception/projection/solids";
 import { drawn } from "../../../../lib/chem/perception/projection/views";
 import * as ownMath from "../../../../lib/ownMath";
-import { fragmentOf, partOf } from "../chem/cleanUp";
-import { sameStereo } from "../chem/engineLayout";
+import { fragmentOf } from "../chem/pieces";
+import { partOf } from "../chem/structuresIn";
+import { sameStereo } from "../chem/sameStereo";
 import { identityInputOf, identityOfDrawn, readBefore, withGroups } from "../chem/identityOf";
 import type { Atom, Bond, FlatKept, FlatKeptBond, Model } from "../store/types";
 import { withChair, type FromFlat } from "./fromFlat";

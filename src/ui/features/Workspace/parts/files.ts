@@ -21,12 +21,19 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
       `${W}parts/calculations.ts`,
       `${W}store/slices/stepRuns.ts`,
       `${W}chem/mapProducts.ts`,
-      ...["beside3d", "checkOff", "enumerateChecks", "enumerateOff", "heldRows", "hydrogensAsked", "matchAsked", "meno", "mirrorImage", "ontoStructures", "programs", "repeatRun", "run", "runTime", "structureSteps", "valueSteps"].map((name) => `${W}workflow/${name}.ts`),
+      ...["beside3d", "checkOff", "doneBy", "enumerateChecks", "enumerateOff", "heldRows", "hydrogensAsked", "matchAsked", "meno", "mirrorImage", "ontoStructures", "programs", "repeatRun", "run", "runTime", "structureSteps", "valueSteps"].map((name) => `${W}workflow/${name}.ts`),
     ],
     // (the acts of a run, there whether or not it is; and what the page asks of the files a run is made of, each kept apart from it)
     page: [`${W}store/slices/runs.ts`, ...["checkOptions", "compoundKeys", "programsKept", "setsLaid"].map((name) => `${W}workflow/${name}.ts`)],
     // (the worker products are enumerated in, made by the app as it begins)
     window: ["main.tsx"],
+  },
+  cleaning: {
+    // (what lays out and makes, and all it is made of, conversations and steps ask too: `OFF_THE_PAGE`)
+    own: [`${W}parts/cleaning.ts`, `${W}chem/namedArriving.ts`, `${W}projections/flatBeside.ts`],
+    // (what is asked of a drawing before, or said after, and what asks the door)
+    page: ["blocks3d", "cleaningAsked", "cleanUpSaid", "formulaSaid", "hydrogensFolded", "mappedSteps", "meanwhile", "openSaid", "partSelected", "piecesAsked", "sameStereo", "unreadWedges"].map((name) => `${W}chem/${name}.ts`),
+    window: [],
   },
   column: {
     own: [
@@ -57,8 +64,15 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
       `${W}pageGl/conversationScroll.ts`,
       "ui/features/SettingsPanel/ConversationSettings.tsx",
     ],
-    page: ["ops", "saved", "scope", "selected", "sentence", "trial", "types", "waits"].map((name) => `${W}conversation/${name}.ts`),
+    page: ["discarded", "ops", "saved", "scope", "selected", "sentence", "trial", "types", "waits"].map((name) => `${W}conversation/${name}.ts`),
     window: ["App.tsx", "ui/features/SettingsPanel/", "ui/views/leaving.ts"],
+  },
+  exporting: {
+    // (what makes a picture or a file, talks, prints and conversations ask too: `OFF_THE_PAGE`)
+    own: [`${W}parts/exporting.ts`, `${W}ExportCard.tsx`],
+    // (what a copy holds for Meno, a drawing as a file's text, and the structure in a picture pasted)
+    page: ["clipboardActions", "copiedPng", "copyForms", "fileActions", "structureInPicture"].map((name) => `${W}${name}.ts`),
+    window: [],
   },
   looks: {
     own: [`${W}parts/looks.ts`, ...["ArrowStylePanel", "DocumentStylePanel", "Styles3DPart", "components/Shown3D"].map((name) => `${W}${name}.tsx`), "ui/features/StyleEditor/"],
@@ -66,9 +80,16 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     window: ["App.tsx", "ui/features/SettingsPanel/"],
   },
   pictureReading: {
-    own: [`${W}parts/pictureReading.ts`, "lib/figure/", ...["figures", "pageStructures", "pictureOff", "pictureWorker", "readFigure", "structuresRead", "structuresWorker", "tracedPicture"].map((name) => `${W}utils/${name}.ts`)],
+    own: [`${W}parts/pictureReading.ts`, "lib/figure/", ...["askedOff", "figures", "pageStructures", "pictureOff", "pictureWorker", "readFigure", "structuresRead", "structuresWorker", "tracedPicture"].map((name) => `${W}utils/${name}.ts`)],
     page: ["lib/figure/letters.ts"],
     window: [],
+  },
+  plugins: {
+    // (the setting up of chemistry as Meno first starts, and of what was set up before, is the app's own window's)
+    own: [`${W}parts/plugins.ts`, ...["catalogue", "firstSetUp", "inPlace", "manifest", "online", "usedBefore"].map((name) => `lib/plugins/${name}.ts`)],
+    // (what is asked of a manifest or of the list once it is read, and how far a set-up has come)
+    page: ["declared", "known", "listed", "offers", "setUpCard"].map((name) => `lib/plugins/${name}.ts`),
+    window: ["App.tsx", "main.tsx", "ui/features/SettingsPanel/", "ui/network/"],
   },
   presenting: {
     own: [
@@ -107,18 +128,25 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
 };
 
 /**
- * Files of more than one part and of no page: what a step says of itself (`kindSaid`), what a run makes of a set's entries, and the work of
+ * Files of more than one part and of no page: what a step says of itself (`kindSaid`), what a run makes of a set's entries, the work of
  * the steps whose card says it in their own words, with the lib's behind them. What a page keeps, copies and saves a step by stands apart
  * from each, in files the page has (`kinds`, `entries`, `positions`, `lib/steps/numbering` ...). And what a talk makes of its slides'
  * steps, and what becomes something else in one (`pairs`, `morphs`), which the slides' part and the list of steps in the column both ask.
  */
 export const OFF_THE_PAGE: readonly string[] = [
+  ...["exportMade", "picture", "render3d", "solidsOnLevels"].map((name) => `${W}${name}.ts`),
+  ...["binary/cfb", "chem/emf", "chem/pdbSaid", "chem/pdbWriter", "office/gvml"].map((name) => `lib/${name}.ts`),
   ...["morphs", "pairs", "stepThings", "stepsOnStacks", "talk", "talkMotion"].map((name) => `${W}presenting/${name}.ts`),
   ...["atomsSharedOff", "laidOver3d"].map((name) => `${W}utils/${name}.ts`),
-  ...["addStep", "barrierStep", "checkStructures", "convergedSaid", "ensembleStep", "entriesMade", "enumerate", "joinStep", "kindSaid", "pairs", "setAside", "stepNeeds", "stereoKept", "stereoisomers", "structuresTable", "substituents", "takeFrames", "wireLanes"].map((name) => `${W}workflow/${name}.ts`),
+  ...["addStep", "barrierStep", "cardOptions", "checkStructures", "convergedSaid", "doerKept", "ensembleStep", "entriesMade", "enumerate", "joinStep", "kindSaid", "pairs", "setAside", "stepNeeds", "stereoKept", "stereoisomers", "structuresTable", "substituents", "takeFrames", "wireLanes"].map((name) => `${W}workflow/${name}.ts`),
   ...["add", "base", "ensemble", "filter", "group", "join", "match", "tag"].map((name) => `lib/nodes/${name}.ts`),
   ...["compareBonding", "restraints", "species"].map((name) => `lib/steps/${name}.ts`),
   ...["calc/expansionDrawn", "calc/wfx", "energyDiagram"].map((name) => `lib/${name}.ts`),
+  // (Clean-up, the laying out of what is read from text, and the making of 3D: ./cleaning, conversations and steps)
+  ...["alikeAcross", "besides", "chelatePairs", "chelatesRoom", "cleanUp", "complexesApart", "complexesKept", "conformerRounds", "engineLayout", "facesMade", "formulaRead", "formulaReadOff", "fromSmiles", "givenKept", "growing", "guestsKept", "heldPieces", "hydrogensAsked", "insideRings", "ionsBeside", "keptClear", "keptMatched", "labelsAtMetals", "layOut", "make3d", "namedWhereCrossed", "pageConformers", "partsAlone", "partsApart", "projectionKept", "roundsJudge", "settle", "shapesLaid", "shownConformers", "smilesLaidOut", "tiedTo", "toShape"].map((name) => `${W}chem/${name}.ts`),
+  `${W}utils/smilesDrawn.ts`,
+  "lib/chem/metalHolds.ts",
+  ...["around", "arylAmine", "foldToward", "heldRest", "many", "smilesInput"].map((name) => `lib/layout/${name}.ts`),
 ];
 
 /** Whether `module` is of the part `name` alone. */

@@ -3,6 +3,7 @@
  * pasted, the Clean-up key pressed on it once and again, however badly it was drawn, a file that gives it no places, a molecule in 3D drawn as a formula -
  * lying on itself nowhere but where a long bond crosses the ring, and each centre of a corrin of vitamin B12's read back as it was given.
  */
+import "../parts/all";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { identity } from "../../../../lib/chem/identity";
@@ -16,7 +17,8 @@ import type { Model } from "../store/types";
 import { processFileContent } from "../utils/io";
 import { cleanUp } from "./cleanUp";
 import { smilesToCopy } from "./drawnSmiles";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { formulaOf } from "./make3d";
 import { liesOnItself } from "./namedWhereCrossed";
@@ -136,6 +138,28 @@ describe("a corrole and a corrin on the page", () => {
       expectLooksAlike(m, model as Model, `${name}, from 3D`);
     }
   }, measured(600));
+
+  it("vitamin B12 read from a file that gives no places has its cyanide clear of the amide beside it, as the key has it", async () => {
+    const m = put["vitamin B12"];
+    const flat = { atoms: m.atoms.map((a) => ({ ...a, x: 0, y: 0 })), bonds: m.bonds.map((b) => ({ ...b, stereo: "none" as const })) } as Model;
+    const bare = writeMolfile(flat, { version: "V3000" });
+    const read = (await processFileContent("a.mol", bare)).model as Model;
+    const cobalt = read.atoms.find((a) => a.el === "Co")!.id;
+    const crossed = liesOnItself(read);
+    expect(crossed.length).toBe(LONG["vitamin B12"]);
+    for (const ids of crossed) expect(ids).toContain(cobalt);
+    // (the way each label reads too: a press of the key changes nothing)
+    const key = await keyPressed(read);
+    expectOneDrawing(read, key, "read, and cleaned up");
+    const reading = (x: Model) => x.atoms.filter((a) => a.reads).map((a) => [a.id, a.el, a.reads]);
+    expect(reading(read)).toHaveLength(1);
+    expect(reading(key)).toEqual(reading(read));
+    // (beside it in one file, the same drawing with its places: as that record draws it, its amide's label on the cyanide)
+    const drawn = writeMolfile({ atoms: read.atoms.map(({ reads: _, ...a }) => a), bonds: read.bonds } as Model, { version: "V3000" });
+    const both = (await processFileContent("b.sdf", `${bare}$$$$\n${drawn}$$$$\n`)).model as Model;
+    expect(both.atoms).toHaveLength(2 * read.atoms.length);
+    expect(both.atoms.flatMap((a, i) => (a.reads ? [i] : []))).toEqual(read.atoms.flatMap((a, i) => (a.reads ? [i] : [])));
+  });
 
   it("vitamin B12's corrin: each of its centres, and the tail's, read back from the drawing as given", () => {
     for (const name of Object.keys(TEXTS).filter((n) => /^(cob|dicyano|vitamin|methyl|adenosyl)/.test(n))) {

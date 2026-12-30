@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readStructures } from "../../../../lib/io/structures";
 import type { FrameRecords } from "../../../../lib/chem/entryRecords";
-import { structureFileText } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import type { Molecule3D } from "../store/types";
 import { asFrames } from "./asConformers";
 import { readRecord, recordText } from "./copyPaste";

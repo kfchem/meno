@@ -9,7 +9,8 @@ import { currentForm, RECORD } from "../../../lib/fileForms";
 import { kindOfFile, outputKindIn } from "../../../lib/calc/probe";
 import { DRAWING_LIMITS } from "../../../lib/io/drawingGiven";
 import { registerKinds } from "../../../lib/io/kinds";
-import { MANIFESTS, setInstalled } from "../../../lib/plugins/known";
+import { MANIFESTS } from "../../../lib/plugins/known";
+import { setInstalled } from "../../../lib/plugins/inPlace";
 import { bondPtOf, labelPtOf } from "./restyle";
 import { useNotices } from "../../notices";
 import { openGiven, putOpened, putSeveral, readOne } from "./utils/readEach";
@@ -20,7 +21,7 @@ import { notAsInFile } from "./utils/drawingFiles";
 import { H_CHOSEN_SAID } from "./utils/fileDrawn";
 import type { Drawn } from "./store/types";
 import { buildTextLabels, labelSetOf, placeLabel } from "../../../lib/chem/layout2d";
-import { wordsLabelSet, wordsSet, wordsFontPx } from "../../../lib/chem/captions";
+import { wordSpace, wordsLabelSet, wordsSet, wordsFontPx } from "../../../lib/chem/captions";
 import { ACS_1996, styleOf } from "../../../lib/chem/style";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { writeMolfile } from "../../../lib/chem/molWriter";
@@ -161,11 +162,11 @@ describe("a file of a kind whose reader gives a drawing", () => {
     expect(await drawnSide("OMe", false)).toBeUndefined();
   });
 
-  it("with an R atom behind a label, R2N over an N with R(2), is drawn with that number raised, and stays so typed again, copied, saved and drawn out", async () => {
+  it("with an R atom behind a label, R2N over an N with R(2), is drawn with that number raised, the N at its bond, and stays so typed again, copied, saved and drawn out", async () => {
     const behind = { atoms: [{ x: 0, y: 0, el: "N" }, { x: 1.8, y: 0, el: "R#", rgroups: [2] }], bonds: [{ a1: 0, a2: 1, order: 1 }], attach: [0] };
-    const given = (abbrev?: object) => drawing({
+    const given = (abbrev?: object, el = "R2N") => drawing({
       captions: [], arrows: [], shapes: [], relations: [],
-      atoms: [{ id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: 1.8, y: 0, el: "R2N", ...(abbrev ? { abbrev } : {}) }],
+      atoms: [{ id: 1, x: 0, y: 0, el: "C" }, { id: 2, x: 1.8, y: 0, el, ...(abbrev ? { abbrev } : {}) }],
       bonds: [{ id: 1, a: 1, b: 2, order: 1 }],
     });
     const runs = (d: Pick<Drawn, "atoms" | "bonds">, el = "R2N") => {
@@ -173,17 +174,23 @@ describe("a file of a kind whose reader gives a drawing", () => {
       const t = buildTextLabels(d.atoms.map((a) => layoutAtomOf(a)), editorLayoutOptions(ACS_1996), layoutBonds(d.bonds, index)).find((x) => d.atoms[x.atom!].el === el)!;
       return t.runs!.map((r) => (r.sub ? "_" : r.sup ? "^" : "") + r.text).join("");
     };
-    const opened = async (abbrev?: object) => {
+    const opened = async (abbrev?: object, el = "R2N") => {
       const { store, st } = editor();
-      answer = { drawing: given(abbrev) };
+      answer = { drawing: given(abbrev, el) };
       putOpened(store, await recordOf(), { x: 0, y: 0 }, true);
-      return { st, id: st().model.atoms.find((a) => a.el === "R2N")!.id };
+      return { st, id: st().model.atoms.find((a) => a.el === el)!.id };
     };
     const { st, id } = await opened(behind);
     expect(notices()).toEqual([]);
-    expect(runs(st().model)).toBe("R^2N");
+    expect(runs(st().model)).toBe("NR^2");
     // (its letters alone: an N with two R's)
     expect(runs((await opened()).st().model)).toBe("R_2N");
+    // (and given with the number raised in its letters, nothing behind it: the one R atom's)
+    const said = (await opened(undefined, "R^2N")).st;
+    expect(runs(said().model, "R^2N")).toBe("NR^2");
+    said().selectAll();
+    expect(runs(readRecord(recordText(partTaken(said())!.part))!, "R^2N")).toBe("NR^2");
+    expect(runs(readWorkspace(workspaceText(said()))!.drawn, "R^2N")).toBe("NR^2");
     const model = st().model;
     // (opened to be edited, it says what a person types; closed as it was, or typed again, nothing is written)
     for (const how of ["closed", "typed"] as const) {
@@ -195,8 +202,8 @@ describe("a file of a kind whose reader gives a drawing", () => {
     }
     // (as it is copied, and as it is saved)
     st().selectAll();
-    expect(runs(readRecord(recordText(partTaken(st())!.part))!)).toBe("R^2N");
-    expect(runs(readWorkspace(workspaceText(st()))!.drawn)).toBe("R^2N");
+    expect(runs(readRecord(recordText(partTaken(st())!.part))!)).toBe("NR^2");
+    expect(runs(readWorkspace(workspaceText(st()))!.drawn)).toBe("NR^2");
     // (drawn out: the N and the R atom, its number raised as ever)
     st().expandAbbreviation(id);
     expect(st().model.atoms.map((a) => a.el)).toEqual(["C", "N", "R#"]);
@@ -472,6 +479,25 @@ describe("words given by where they start, on the page", () => {
     const right = (await linesOf({ text: "Made\nup words here", align: "right" }, bondPt)).lines;
     expect(right[1].x).toBeLessThan(4 - 1);
     expect(notices()).toEqual([]);
+  });
+
+  it("a line that begins with spaces begins as far in, on the page, in a copy and in a saved workspace alike", async () => {
+    const bondPt = same(editor().st());
+    const text = "e. CrCl2\n    CHI3";
+    const { c, st, lines } = await linesOf({ text, align: "left" }, bondPt);
+    const opts = editorLayoutOptions(styleOf(st().docStyle));
+    const space = wordSpace(wordsFontPx(c, opts), wordsLabelSet(c, labelSetOf(opts)));
+    near(lines[0], 4, 3);
+    expect(lines[1].x).toBeCloseTo(4 + 4 * space, 6);
+    // (the first line itself begun so: its spaces where the file begins them, its letters after them)
+    const first = await linesOf({ text: "  CHI3\nTHF", align: "left" }, bondPt);
+    near(first.lines[0], 4 + 2 * space, 3);
+    expect(first.lines[1].x).toBeCloseTo(4, 6);
+    st().selectAll();
+    const inks = (d: Pick<Drawn, "captions">) => wordsSet(d.captions![0], opts, labelSetOf(opts)).items.map((t) => t.x - d.captions![0].x);
+    const page = inks(st());
+    expect(inks(readRecord(recordText(partTaken(st())!.part))!)).toEqual(page.map((x) => expect.closeTo(x, 9)));
+    expect(inks(readWorkspace(workspaceText(st()))!.drawn)).toEqual(page.map((x) => expect.closeTo(x, 9)));
   });
 
   it("from a file whose bond is printed longer: at the same place among its parts, its size by the same ratio", async () => {

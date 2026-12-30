@@ -11,7 +11,7 @@ import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { kin } from "../../../../lib/layout/testdata/kin";
 import { asSeen, shuffled } from "../../../../lib/layout/testdata/shuffled";
 import { cleanUp } from "../chem/cleanUp";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom } from "../store/types";

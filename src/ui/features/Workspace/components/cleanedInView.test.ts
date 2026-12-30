@@ -10,8 +10,8 @@ import { heard } from "./pressHeld";
 
 /** How many structures' boxes were worked out. */
 const boxes = vi.hoisted(() => ({ made: 0 }));
-vi.mock("../chem/make3d", async (original) => {
-  const real = await original<typeof import("../chem/make3d")>();
+vi.mock("../chem/blocks3d", async (original) => {
+  const real = await original<typeof import("../chem/blocks3d")>();
   return { ...real, boxOf: (...of: Parameters<typeof real.boxOf>) => (boxes.made++, real.boxOf(...of)) };
 });
 
