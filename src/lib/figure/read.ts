@@ -8,6 +8,7 @@
  * the likeliest way, and said (`unsure`).
  */
 import { areaOf, shapeLetters, sureEnough, type GlyphShape, type ShapeLetter } from "./glyphs";
+import { withWedgesWhole } from "./brokenWedge";
 import { chargeMarks, circledSigns, signsWithin, withoutMarks } from "./charges";
 import { withCurves, withoutCharts } from "./charts";
 import { endingNear } from "./near";
@@ -426,7 +427,10 @@ export function sizedOutlines(shapes: Shapes, letters: readonly FigureLetter[] =
   const lined = usual ? { ...ends, strokes: ends.strokes.filter((s) => s.w <= BAND * usual) } : ends;
   const { shapes: drawn, charts } = withoutCharts(outlineChains(lined, barBond(lined, letters)), letters);
   const curved = withCurves(drawn);
-  return { ...withRounds(curved, (s) => bondOf(s, letters), jointPieces(curved), letters), ...(charts ? { charts } : {}) };
+  const rounded = withRounds(curved, (s) => bondOf(s, letters), jointPieces(curved), letters);
+  // (a wedge broken where a bond passes in front of it, whole again before an arrow's head is looked for among the filled shapes)
+  const whole = rounded.wedges.length || rounded.blobs.length ? withWedgesWhole(rounded, bondOf(rounded, letters)) : rounded;
+  return { ...whole, ...(charts ? { charts } : {}) };
 }
 
 /**

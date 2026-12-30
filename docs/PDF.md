@@ -1942,6 +1942,11 @@ it where it lies out of view.
     (`lib/figure/waves`), and are taken so before any of them is left out
     as lying on another line. A bow turns once and an S twice: neither is
     one, unless a single step of it crosses from side to side;
+  - a wedge broken where another bond passes in front of it is one wedge
+    (`lib/figure/brokenWedge`): its narrow piece, and past a gap of nine
+    twentieths of a bond at most a filled shape on the same line, no
+    narrower where it goes on and wider at its far end, that other bond
+    crossing the gap. With no bond there the two are left apart;
   - a bond broken where another passes in front of it - a line, or a wedge
     (a perspective drawing's near edge is often one) - a bridge's, a
     cage's back edge, a double bond's two lines - is joined again, however
@@ -2211,7 +2216,9 @@ it where it lies out of view.
   across most of it, with nothing else there: a letter O, a zero, a D or
   an o has nothing in its hole, and a "+" set beside a ring or over its
   edge is not in it. It goes to the nearest atom within 1.2 bonds, as a
-  ring of pieces does; one farther from every atom is no atom's and no
+  ring of pieces does - where that is a label that writes its own charge
+  (Fe2+), to another label the ring touches or nearly, if there is one: a
+  porphyrin's N under its metal; one farther from every atom is no atom's and no
   letter. A ring within a label, a letter of its line close on either side
   (Me3N+H2C, CH(NH3+)CO2-), is a letter of that label (`signsWithin`), and
   the label turned round is read outward from its bond: Me3N+H2C is
