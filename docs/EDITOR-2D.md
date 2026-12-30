@@ -4056,6 +4056,27 @@ All hover-based, as above.
     input method on Windows gives every key, "Process" with the key
     pressed in its code, nothing being composed (pageField `enterKey`) -
     and one that confirms what an input method composes is not.
+  - **A CH with what it carries, in the middle of a chain.** CHOH, CHPh,
+    CHOMe or CHCO2Me - any label whose atom has an H of its own, SiHMe
+    too - reads wrong wherever it is parted, so it is never set on two
+    lines but by hand (*Label side*). Typed on an atom with bonds on its
+    left and on its right, where its row would lie on one of the bonds
+    beside it (docs/LAYOUT-2D.md, `offTheBonds`), it is drawn out as a
+    branch as it is kept, however it is kept: the atom the plain corner,
+    and what it carries on a bond of its own, up at a peak and down in a
+    valley - OH, NH2 or Cl as that atom, any other as its label (Ph, OMe,
+    CO2Me; document `branchDrawnOut`, laid out by `expandAbbreviation`, as
+    *Expand abbreviation* is). It is a step of its own: Undo gives the
+    letters back as typed, in one row on the bond, and they stay so;
+    another gives the atom as it was. An Enter straight after the one that
+    kept it draws the branch's label out in its turn, Ph its ring. Typed
+    on several atoms at once, each that stands so is drawn out, in the one
+    step. The compound is the same: a label that takes more bonds or fewer
+    than its atom has (CHPh2 in a chain), or that is words (CHR), stays as
+    typed, one row. So does one at a chain's end, in an upright chain, or
+    whose row lies clear. One not typed - in a file, read off a figure,
+    pasted, written by a conversation - stays one row as well, until
+    Clean-up draws it out.
   - **A metal with its H.** The H typed on an element that is given none
     by the drawing - a metal, or tin - are kept with it, a label as CuMe
     is one: CuH, ZnH, PdH2, SnH3, NaH. On any other they are what the

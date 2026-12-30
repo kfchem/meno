@@ -4,9 +4,12 @@ import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } fro
 import type { Layout2D } from "../../../../lib/layout/engine";
 import { isMetal } from "../../../../lib/layout/perceive";
 import { openAtLabel } from "../../../../lib/chem/openAtLabel";
-import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
+import { abbreviationStructure, isOwnLabel } from "../../../../lib/chem/abbreviations";
 import { elementBeside } from "../../../../lib/chem/labelOnBonds";
-import type { GroupStructure } from "../../../../lib/chem/ligands";
+import { sameStructure, type GroupStructure } from "../../../../lib/chem/ligands";
+import { labelOnBonds, labelRead } from "../../../../lib/chem/labelRead";
+import { carriedPastH } from "../../../../lib/chem/layout2d";
+import { chargeWritten } from "../../../../lib/chem/chargeWritten";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
@@ -52,9 +55,11 @@ export const asBold = (a: Pick<Atom, "weight">): Pick<Atom, "weight"> => (a.weig
  * `aloneInput`). `onward`: on the end atom of a chain, the group goes on
  * in the chain's zigzag, whichever way that is (utils/zigzag), as one
  * typed there and one drawn out by the label's menu do; one held as it was
- * drawn lies as it was drawn.
+ * drawn lies as it was drawn. A `group` that is what the label itself says
+ * (`ofLabel`: `branchDrawnOut`) keeps what was set at the label, as the
+ * label drawn out does.
  */
-export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style), alone?: Layout2D, onward = false): WorkspaceDocument {
+export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure & { ofLabel?: true }, style: DrawingStyle = styleOf(doc.style), alone?: Layout2D, onward = false): WorkspaceDocument {
   const atoms = doc.model.atoms;
   const a = atoms.find((x) => x.id === id);
   if (!a) return doc;
@@ -106,7 +111,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       return { x: h.x + x * ownMath.cos(t.turn) - y * ownMath.sin(t.turn), y: h.y + x * ownMath.sin(t.turn) + y * ownMath.cos(t.turn) };
     });
   })();
-  const look = group ? {} : { ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}) };
+  // (one of its own in the label's place)
+  const another = !!group && !group.ofLabel;
+  const look = another ? {} : { ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}) };
   const atomOf = (k: number, placed: typeof laid): Atom => {
     const { x: _x, y: _y, z, stereoCentre, arrangementOpen: _open, ...chem } = s.atoms[k];
     return {
@@ -116,7 +123,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       r: a.r,
       el: chem.el,
       // (a charge set at the label is its first atom's)
-      ...(k === head && !group ? setAtLabel(a, !a.abbrev && all.length > 0) : {}),
+      ...(k === head && !another ? setAtLabel(a, !a.abbrev && all.length > 0) : {}),
       ...chemistry(chem),
       // (in the repeat units its label is in, whichever atom of the group it is: lib/chem/repeatCount)
       ...unitsOnto(chem.sgroups, a.sgroups),
@@ -124,9 +131,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(z != null ? { z } : {}),
       ...(stereoCentre != null ? { stereoCentre } : {}),
       ...look,
-      ...(group ? {} : asBold(a)),
-      ...(k === head && !group && a.numberShown ? { numberShown: a.numberShown } : {}),
-      ...(!group && a.joined != null ? { joined: a.joined } : {}),
+      ...(another ? {} : asBold(a)),
+      ...(k === head && !another && a.numberShown ? { numberShown: a.numberShown } : {}),
+      ...(!another && a.joined != null ? { joined: a.joined } : {}),
     };
   };
   const atomsAt = (placed: typeof laid) => [...atoms.map((x) => (x.id === id ? atomOf(head, placed) : takes.has(x.id) ? takenByLine(x, takes.get(x.id)!) : x)), ...s.atoms.flatMap((_, k) => (k !== head ? [atomOf(k, placed)] : []))];
@@ -175,6 +182,59 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   const opened = a.abbrev && !group ? openWhereInLine(drawn, new Set(ids)) : touching.length > 1 ? drawn : openAtLabel(drawn, touching.map((b) => b.id));
   const untold = new Set(ids.filter((_, k) => (!a.abbrev || group ? !s.arranged?.includes(k) : a.abbrev.atoms[k].arrangementOpen)));
   return { ...doc, nextId, model: labelsMarked(opened, untold), expanded: ids };
+}
+
+/**
+ * A label whose atom has an H of its own - CHOH, CHPh, CHCO2Me -, bonded on both sides, drawn as a branch: that atom the corner, and what it
+ * carries on a bond of its own, still a label (Ph, CO2Me), where *Expand abbreviation* (`expandAbbreviation`, which lays it out here too) goes
+ * on and draws that out as well. One atom is that atom (OH, NH2, Cl), and a carbon typed with its H is written with them. What the letters
+ * after the H do not say alone as they do in the label is drawn out with it. The document as it was where the label is no such one, holds
+ * a group as it was drawn or is a name of the chemist's own, or where the bonds there are more or fewer than it takes: no bond, no charge
+ * and no hydrogen is changed. `branch`: the atom at the branch's end of the new bond.
+ */
+export function branchDrawnOut(doc: WorkspaceDocument, id: number): { doc: WorkspaceDocument; branch: number | null } {
+  const same = { doc, branch: null };
+  const a = doc.model.atoms.find((x) => x.id === id);
+  const letters = a && !a.abbrev && !isOwnLabel(a.el) ? carriedPastH(a.el) : null;
+  if (!a || !letters) return same;
+  const ways = standingBeside(doc.model)(id);
+  const read = labelOnBonds(a, ways);
+  if (!read || read.takes !== ways.reduce((sum, w) => sum + (w.order ?? 1), 0)) return same;
+  const { group, carried } = withBranch(read.s, letters);
+  const out = expandAbbreviation(doc, id, group, undefined, undefined, true);
+  if (out === doc) return same;
+  const bond = out.model.bonds.find((b) => b.id >= doc.nextId && (b.a === id || b.b === id));
+  const branch = bond ? (bond.a === id ? bond.b : bond.a) : null;
+  if (!carried || branch == null) return { doc: out, branch };
+  const end = out.model.atoms.find((x) => x.id === branch)!;
+  // (a carbon typed with its H is written out, as one typed on an atom is; a group named as an element is - Ac, Pr, Ts - holds the group)
+  const held = isElementSymbol(carried) ? placedAbbreviation(carried, { x: a.x - end.x, y: a.y - end.y }, NOMINAL_BOND_LENGTH) : null;
+  const written = CARBON_WITH_H.test(carried) ? { ...end, el: "C", shown: true as const } : held ? { ...end, el: carried, abbrev: held } : end;
+  return { doc: written === end ? out : { ...out, model: { ...out.model, atoms: out.model.atoms.map((x) => (x === end ? written : x)) } }, branch };
+}
+
+const CARBON_WITH_H = /^(CH3|H3C)$/;
+
+/** What a label says, `s`, with what its first atom carries as one atom labelled `letters`: `carried`, that label; null where it stays atoms (`branchDrawnOut`). */
+function withBranch(s: GroupStructure, letters: string): { group: GroupStructure & { ofLabel: true }; carried: string | null } {
+  const [head, ...more] = s.attach;
+  const out = s.bonds.filter((b) => b.a1 === head || b.a2 === head);
+  const all = { group: { ...s, ofLabel: true as const }, carried: null };
+  const at = out.length === 1 && out[0].order === 1 ? (out[0].a1 === head ? out[0].a2 : out[0].a1) : null;
+  if (at == null || more.length || s.haptic?.length || s.axes?.length || s.arrangements?.length || s.atoms[head].tetra) return all;
+  if (s.atoms.length === 2 && s.atoms[at].el !== "C") return all;
+  // (its letters: out of the parentheses that hold all of them, and without a charge that is its first atom's)
+  const own = s.atoms[head].charge ? (chargeWritten(letters)?.body ?? letters) : letters;
+  const carried = /^\([^()]*\)$/.test(own) ? own.slice(1, -1) : own;
+  const from = s.atoms.map((_, i) => i).filter((i) => i !== head);
+  const to = new Map(from.map((i, k) => [i, k]));
+  const part: GroupStructure = { atoms: from.map((i) => s.atoms[i]), bonds: s.bonds.flatMap((b) => (out.includes(b) ? [] : [{ ...b, a1: to.get(b.a1)!, a2: to.get(b.a2)! }])), attach: [to.get(at)!] };
+  if (!CARBON_WITH_H.test(carried)) {
+    const alone = labelRead(carried, [{ x: 0, y: -1, order: 1, to: { el: s.atoms[head].el } }]);
+    if (!alone || !sameStructure(alone, part)) return all;
+  }
+  // (a group named as an element is - Ac, Pr - laid out as any group: no bond to an actinium, which is a longer one)
+  return { group: { atoms: [s.atoms[head], { el: isElementSymbol(carried) ? "Ph" : carried }], bonds: [{ a1: 0, a2: 1, order: 1 }], attach: [0], ofLabel: true }, carried };
 }
 
 /** A label drawn out by a Clean-up before it judges it (chem/cleanUp `drawnAfresh`): the label's atom, and the first id its atoms and bonds took. */

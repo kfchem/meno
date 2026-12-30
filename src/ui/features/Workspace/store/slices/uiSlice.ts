@@ -274,6 +274,8 @@ export function createUiSlice(
       // for an Enter after it; what was typed, read as it was typed, where it is given)
       const unchanged = !!labelEdit.quiet && (typed ?? labelEdit.value).trim() === (labelEdit.opened?.value ?? "").trim();
       const changed = !unchanged && !!value && !!atom && get().writeLabel(ids, value, { typed, untouched });
+      // (a CHOH or a CHPh in the middle of a chain, where its row would lie on the next bond: a branch, in a step of its own)
+      const branch = changed ? get().drawBranchesOut(ids) : null;
       set((prev: EditorState) => ({
         ...prev,
         labelEdit: { active: false, atomId: null, value: "" },
@@ -281,8 +283,8 @@ export function createUiSlice(
         // (written anew: drawn as written until the drawing's own label is)
         labelLeft: changed && labelEdit.n != null ? { atomId: id, n: labelEdit.n, text: value } : prev.labelLeft,
         // (kept by Enter - changed or as it was: a label typed over one that already said it, as a structure read from a
-        // figure has its groups - an Enter straight after draws it out; the drawing and its selection as they are now, to tell nothing came between)
-        labelKept: byEnter && atom && !unchanged ? { atomId: id, model: prev.model, sel: prev.sel } : null,
+        // figure has its groups - an Enter straight after draws it out, or its branch's label; the drawing and its selection as they are now, to tell nothing came between)
+        labelKept: byEnter && atom && !unchanged ? { atomId: branch ?? id, model: prev.model, sel: prev.sel } : null,
       }));
     },
 

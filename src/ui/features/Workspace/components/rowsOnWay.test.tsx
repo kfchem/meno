@@ -11,7 +11,7 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { STYLE_PRESETS } from "../../../../lib/chem/style";
 import type { Drawn } from "../store/types";
 
-// A label in a chain - CHPh - is one row or two, by where the bonds beside it lie (lib/chem/layout2d `offTheBonds`). While an atom beside it
+// A label in a chain - CMe2 - is one row or two, by where the bonds beside it lie (lib/chem/layout2d `offTheBonds`). While an atom beside it
 // eases to its place each frame is laid out as it is, and between the two ways there may be places where a third is the clear one: the label
 // changes once on its way all the same, from as it was to as it is at the end. Told frame by frame, by the real provider.
 
@@ -130,7 +130,7 @@ describe("a label in a chain as the atom beside it eases to its place", () => {
 
   it.each(STYLE_PRESETS.map((p) => p.id))("changes once at the most in %s, to what it is at rest there", async (preset) => {
     let changed = 0;
-    for (const el of ["CHPh", "NBoc"]) {
+    for (const el of ["CMe2", "NBoc"]) {
       const w = await page(el, preset);
       for (const from of FROM)
         for (const to of TO) {
@@ -150,8 +150,8 @@ describe("a label in a chain as the atom beside it eases to its place", () => {
     expect(changed).toBeGreaterThan(8);
   });
 
-  it("stays as it is while the bonds beside it have it so, and is never drawn a third way: CHPh from under to a row, with no line over it between", async () => {
-    const w = await page("CHPh", "meno");
+  it("stays as it is while the bonds beside it have it so, and is never drawn a third way: CMe2 from under to a row, with no line over it between", async () => {
+    const w = await page("CMe2", "meno");
     await w.put(-90);
     await w.frame(30);
     expect(ways(w.frames)).toEqual(["below", "row"]);
@@ -160,20 +160,20 @@ describe("a label in a chain as the atom beside it eases to its place", () => {
   });
 
   it("changes once where the place is given again at every step, as a drag gives it", async () => {
-    const w = await page("CHPh", "rsc");
+    const w = await page("CMe2", "rsc");
     for (let i = 0; i < 8; i++) {
       await w.put(-60);
       await w.frame();
     }
     await w.frame(30);
-    expect(ways(w.frames)).toEqual(["below", "row"]);
+    expect(ways(w.frames)).toEqual(["below", "above"]);
   });
 
   it("changes once for each place the dragged atom snaps to, going past places with a third way between: under, a row for a frame, under again, over", async () => {
     let changed = 0;
     for (const { id } of STYLE_PRESETS)
       for (const steps of [20, 60]) {
-        const w = await page("CHPh", id);
+        const w = await page("CMe2", id);
         const seen = await w.dragged({ x: 0, y: -2.5 * L }, steps);
         for (const to of new Set(seen.map((s) => s.to))) {
           const i = seen.findIndex((s) => s.to === to);
@@ -185,5 +185,16 @@ describe("a label in a chain as the atom beside it eases to its place", () => {
         expect(ways(seen.map((s) => s.form)).slice(0, 2), id).toEqual(["below", "above"]);
       }
     expect(changed).toBeGreaterThanOrEqual(10);
+  });
+
+  it("stays one row all the way where its atom has an H of its own: CHPh, whatever the bonds beside it", async () => {
+    for (const { id } of STYLE_PRESETS) {
+      const w = await page("CHPh", id);
+      for (const to of [-90, 60, -30, 0]) {
+        await w.put(to);
+        await w.frame(30);
+      }
+      expect(ways(w.frames), id).toEqual(["row"]);
+    }
   });
 });

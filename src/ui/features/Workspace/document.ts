@@ -97,7 +97,7 @@ import { asBold, expandAbbreviation, type LabelDrawnOut, type WrittenAsLabel } f
 
 // (what laying a structure out edits a drawing by, and an empty page, each in a file of its own that reaches no store and no shell)
 export { endpointsHeld } from "./chem/endpointsHeld";
-export { expandAbbreviation, writtenAsLabels, type LabelDrawnOut, type WrittenAsLabel } from "./chem/labelsWritten";
+export { branchDrawnOut, expandAbbreviation, writtenAsLabels, type LabelDrawnOut, type WrittenAsLabel } from "./chem/labelsWritten";
 export { relayout, type Relayout } from "./chem/relayout";
 export { emptyWorkspaceDocument } from "./emptyDocument";
 
