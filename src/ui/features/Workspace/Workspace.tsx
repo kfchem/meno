@@ -203,7 +203,7 @@ import { askedAtMenu, askedByKey, keyCleansSet, setsSelected, structuresOfSet } 
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportedDrawn, exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
-import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
+import { setDocumentSend, setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
 import { doorFor, doWith, onceThere, saidOn, undoOfWaiting } from "./parts/asked";
 import { frameOfSelection, putAroundSelection, selectionMadeSet } from "./parts/askedAbout";
 import type { Doors } from "./parts/registry";
@@ -4501,7 +4501,7 @@ function TabFiles({
 }) {
   // Save and export. Ctrl/Cmd+S belongs to the tab in front, like undo.
   const files = useFileActions(nameTab, tabId);
-  const { save, saveAs } = files;
+  const { save, saveAs, documentSend } = files;
   const given = usePartsGiven();
   const edited = usePageUse() === "edited";
   const saves = ownTab && given.has("files");
@@ -4511,6 +4511,8 @@ function TabFiles({
   useEffect(() => (saves ? setSaver(tabId, save) : undefined), [saves, tabId, save]);
   // (and saved under a name asked for, from the save icon's menu at the top right)
   useEffect(() => (saves ? setSaverAs(tabId, saveAs) : undefined), [saves, tabId, saveAs]);
+  // (and, opened from an Office document and saved to a file since, sent to that document alone as its tab is closed)
+  useEffect(() => (saves ? setDocumentSend(tabId, documentSend) : undefined), [saves, tabId, documentSend]);
   const store = useEditorStore();
   // (its conversations may be joined to a session outside Meno while it is shown in its tab; each pair ended, each code taken away, as it goes)
   useEffect(() => {
