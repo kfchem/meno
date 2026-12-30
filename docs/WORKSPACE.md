@@ -4704,7 +4704,11 @@ opened or dropped onto a page that holds something is shown as a structure's
 file is, its words, arrows and shapes in the box the view eases to; dropped
 where all of it is seen, it leaves the view.
 Quick Add and a paste put what they make where the pointer is, in view
-already (the maintainer, 2026-10-18).
+already (the maintainer, 2026-10-18), and leave the view as it is - but a
+paste larger than the view, a page of a PDF or a long scheme, has it ease
+out till all of it is seen, and stay there (`utils/arrivalView`
+`pastedSeen`). One no larger moves nothing, though some of it lies past the
+edge.
 
 **With no place pointed at, it covers nothing**, by one rule
 (`utils/freePlace` `roomByItself`): it goes to the middle of the view, just

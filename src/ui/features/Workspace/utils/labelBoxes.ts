@@ -1,4 +1,4 @@
-import { buildTextLabels, labelHulls, labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
+import { bracketedGroups, buildTextLabels, labelHulls, labelSetOf, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { chemistry } from "../../../../lib/chem/molecule";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { isName } from "../../../../lib/layout/names";
@@ -17,21 +17,40 @@ export const labelBoxes = (model: Model, style: DrawingStyle): Box[] => labelBox
 
 /** The same, in the layout's own options. */
 export function labelBoxesIn(model: Pick<Model, "atoms" | "bonds">, opts: LayoutOptions): Box[] {
+  const { atoms, bonds } = laid(model);
+  return buildTextLabels(atoms, opts, bonds).flatMap((t) => lettersBox(t, opts.fontPx, opts));
+}
+
+/** How far the brackets round a drawing's groups reach, with what is written at them: the one past a chain's end stands clear of its last atom. */
+export function groupBoxes(model: Pick<Model, "atoms" | "bonds">, style: DrawingStyle): Box[] {
+  if (!model.atoms.some((a) => a.sgroups?.length)) return [];
+  const { atoms, bonds } = laid(model);
+  const opts = editorLayoutOptions(style);
+  return bracketedGroups(atoms, bonds, opts, 1).flatMap((g) => [
+    ...g.lines.map((line) => ({ x0: Math.min(...line.map((q) => q.x)), y0: Math.min(...line.map((q) => q.y)), x1: Math.max(...line.map((q) => q.x)), y1: Math.max(...line.map((q) => q.y)) })),
+    ...[g.text, g.connect].flatMap((t) => (t ? lettersBox(t, t.fontPx, opts) : [])),
+  ]);
+}
+
+/** A drawing's atoms and bonds as the layout takes them. */
+function laid(model: Pick<Model, "atoms" | "bonds">) {
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const atoms = model.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.labelSide ? { labelSide: a.labelSide } : {}), ...(a.numberText ? { numberText: a.numberText } : {}) }));
-  const set = labelSetOf(opts);
-  return buildTextLabels(atoms, opts, layoutBonds(model.bonds, index)).flatMap((t) => {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const hull of labelHulls(t, opts.fontPx, set, false)) {
-      for (const q of hull) {
-        x0 = Math.min(x0, t.x + q.x);
-        y0 = Math.min(y0, t.y + q.y);
-        x1 = Math.max(x1, t.x + q.x);
-        y1 = Math.max(y1, t.y + q.y);
-      }
+  return { atoms, bonds: layoutBonds(model.bonds, index) };
+}
+
+/** The box round one label's letters as they are set. */
+function lettersBox(t: TextItem, fontPx: number, opts: LayoutOptions): Box[] {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const hull of labelHulls(t, fontPx, labelSetOf(opts), false)) {
+    for (const q of hull) {
+      x0 = Math.min(x0, t.x + q.x);
+      y0 = Math.min(y0, t.y + q.y);
+      x1 = Math.max(x1, t.x + q.x);
+      y1 = Math.max(y1, t.y + q.y);
     }
-    return x0 <= x1 ? [{ x0, y0, x1, y1 }] : [];
-  });
+  }
+  return x0 <= x1 ? [{ x0, y0, x1, y1 }] : [];
 }
 
 /**

@@ -16,7 +16,7 @@ import { boxFitted, eyeOf, middleAfterPan } from "../utils/page";
 import { besideColumn, letViewGoalGo, setViewGoal, setViewOpened, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
 import { canvasSeen } from "../utils/seenFrom";
 import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
-import { viewToShow } from "../utils/viewShow";
+import { largerThanView, viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
 import { pageAsLaid } from "../utils/arrowWords";
 import { wordsSet } from "../../../../lib/chem/captions";
@@ -366,6 +366,7 @@ export default function FitToContent2D({
     const st = store.getState();
     const cover = columnAhead(st, size.width);
     const at = { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 };
+    if (showRequest.larger && !largerThanView((viewGoalOf(cam) ?? at).zoom, { w: size.width, h: size.height, cover }, showRequest.box)) return;
     const from = (view: ViewAt) => viewToShow(view, { w: size.width, h: size.height, cover, coverNow: st.cover }, showRequest.box, paddingPx);
     // (put down by a menu's row, the view moved for the menu: shown from where the view goes back to as the menu shuts - and it goes back
     //  there at once where that shows it and the view as it stands does not)

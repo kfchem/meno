@@ -183,3 +183,22 @@ describe("a paste with the pointer in a conversation's frame", () => {
     }
   });
 });
+
+describe("a paste with the pointer on the page", () => {
+  it("lies about the pointer, and asks for the view to take it in where it is larger than the view", async () => {
+    const { doc, store, clip } = await mounted();
+    drawn(store);
+    // (a structure 150 long)
+    doc.edit("long", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a, k) => (k === 2 ? { ...a, x: a.x + 150 } : a)) } }) as never);
+    store.getState().selectStructure(store.getState().model.atoms[0].id);
+    await act(async () => void (await clip.copy()));
+    const shown = store.getState().showRequest?.n ?? 0;
+    await act(async () => void (await clip.paste({ x: 0, y: 400 })));
+    const st = store.getState();
+    const xs = st.model.atoms.slice(3).map((a) => a.x);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(0, 0);
+    expect(st.showRequest).toMatchObject({ n: shown + 1, larger: true });
+    expect(st.showRequest!.box.x0).toBeLessThanOrEqual(Math.min(...xs));
+    expect(st.showRequest!.box.x1).toBeGreaterThanOrEqual(Math.max(...xs));
+  });
+});

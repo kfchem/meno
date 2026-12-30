@@ -1,5 +1,5 @@
 import { unpointedPaste } from "./utils/arrivalPlace";
-import { putAndShown, putPointed } from "./utils/arrivalView";
+import { pastedSeen, putAndShown, putPointed } from "./utils/arrivalView";
 import { putPasted, putPictures } from "./utils/putRows";
 import { pastedOver } from "./utils/wordsTyped";
 import type { Box } from "./utils/extent";
@@ -368,6 +368,9 @@ export function useClipboardActions(
       let at = unpointed ? unpointedPaste(store.getState(), place) : place;
       // (and the view eases to it, where it is not seen: utils/arrivalView)
       const shown = <R,>(put: () => R): R => (unpointed ? putAndShown(store, put) : put());
+      // (where the pointer is: the view left, but for what is larger than it)
+      let was = store.getState();
+      const seenWhole = () => void (unpointed || pastedSeen(store, was));
       const mine = beginPaste();
       const { signal, made } = mine;
       // (its layout said on the page while it takes longer than a moment, with Stop: ./layingOut - one line a paste, however often a
@@ -387,7 +390,7 @@ export function useClipboardActions(
         if (files.length && openFiles) {
           pastes.current = now;
           await openFiles(files, at, unpointed);
-          return;
+          return seenWhole();
         }
         // (a SMILES laid out in the drawing's style, as Clean-up lays it out)
         mine.waits();
@@ -423,9 +426,10 @@ export function useClipboardActions(
           const html = several ? undefined : (await readClipboard(["html"]).catch(() => null))?.text;
           const onPage = (words: Exclude<TextPut, { why: string }>) => {
             pastes.current = now;
-            const st = store.getState();
+            const st = (was = store.getState());
             // (with the pointer on a reaction arrow, that arrow's words: utils/wordsTyped)
             const id = (unpointed ? null : pastedOver(st, words, at)) ?? putPasted(store, words, unpointed ? place : at, unpointed, seen?.());
+            seenWhole();
             st.clearSel();
             st.selectCaptions([id]);
           };
@@ -447,15 +451,17 @@ export function useClipboardActions(
           const picture = png ? await pictureToAdd(png[0] === 0xff && png[1] === 0xd8 ? "Pasted picture.jpg" : "Pasted picture.png", png) : null;
           if (picture) {
             pastes.current = now;
+            was = store.getState();
             putPictures(store, [picture], unpointed ? place : at, unpointed);
-            return;
+            return seenWhole();
           }
           if (put && "text" in put) return onPage(put);
           onError(put ? put.why : given.has("pictures") ? NOTHING_TO_PASTE : NOTHING_DRAWN_TO_PASTE);
           return;
         }
         pastes.current = now;
-        const had = new Set(store.getState().model.atoms.map((a) => a.id));
+        was = store.getState();
+        const had = new Set(was.model.atoms.map((a) => a.id));
         // (over a reaction arrow's line: a step put in there - utils/stepPutIn)
         if (unpointed) {
           at = unpointedPaste(store.getState(), place, found, now.count > 1);
@@ -468,6 +474,7 @@ export function useClipboardActions(
           if (unpointed) shown(() => store.getState().pasteModel(placed));
           else putPointed(store, placed, at);
         }
+        seenWhole();
         for (const p of next) p.begun!.here();
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)

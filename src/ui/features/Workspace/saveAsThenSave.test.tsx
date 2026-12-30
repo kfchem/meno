@@ -12,6 +12,7 @@ import { createRoot, extend } from "@react-three/fiber";
 import { EditorProvider, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useFileActions, type FileActions } from "./fileActions";
+import { setOfficeSend } from "./officeSend";
 import { allWritten, namesBeingWritten, saveUnderWay, tabsBeingWritten } from "../../../lib/doc/beingWritten";
 
 await (await import("../../../test/appsFiles")).appsFiles();
@@ -190,5 +191,31 @@ describe("Save with a structure that lies nowhere on the page", () => {
     await act(async () => void (await tab.files().save()));
     expect(io.written).toHaveLength(3);
     expect(tab.files().error).toBeNull();
+  });
+});
+
+describe("Save in a canvas opened from an Office document", () => {
+  it("sends it to the document and asks for no name, after a Save As too, which makes a workspace of it; what the document does not take is said", async () => {
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    store.getState().addAtom(0, 0, "C");
+    let sent = 0;
+    let refuses = false;
+    const off = setOfficeSend(store, async () => {
+      if (refuses) throw new Error("made up: the document is closed");
+      return ++sent > 0;
+    });
+    const tab = await tabOf(doc);
+    io.picked = "C:\\w\\run.meno";
+    await act(async () => expect(await tab.files().save()).toBe(true));
+    expect([sent, io.asked.length, io.written]).toEqual([1, 0, []]);
+    await act(async () => expect(await tab.files().saveAs()).toBe(true));
+    expect([sent, io.asked.length, io.written]).toEqual([1, 1, ["C:\\w\\run.meno"]]);
+    await act(async () => expect(await tab.files().save()).toBe(true));
+    expect([sent, io.asked.length, io.written.length]).toEqual([2, 1, 1]);
+    refuses = true;
+    await act(async () => expect(await tab.files().save()).toBe(false));
+    expect(tab.files().error).toBe("Save failed: made up: the document is closed");
+    off();
   });
 });
