@@ -14,7 +14,9 @@ import { mountedOn } from "./pageMounted.fixture";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 vi.mock("./WarmShaders3D", () => ({ default: () => null }));
-vi.mock("./PageHtml", () => ({ default: () => null }));
+/** What the page's HTML is given: nothing of it is drawn here. */
+const html = vi.hoisted(() => ({ given: [] as { style?: { pointerEvents?: string }; children: { props: { className?: string; children: { props: { style: { pointerEvents?: string } } } } } }[] }));
+vi.mock("./PageHtml", () => ({ default: (props: (typeof html.given)[number]) => (html.given.push(props), null) }));
 vi.mock("../utils/occlusions", async (actual) => ({ ...(await actual<object>()), askOcclusion: () => new Promise(() => undefined) }));
 vi.mock("../pageGl/PageShapes", async (whole) => ({ ...(await whole<object>()), default: () => null }));
 vi.mock("../pageGl/PageTexts", () => ({ default: () => null }));
@@ -92,6 +94,10 @@ it("each conformer moves in its own vibration, one's easing out and the next's i
   const first = await frames(80);
   expect(reach(first, 1)).toBeGreaterThan(0.95 * both);
   expect(reach(first, 0)).toBeLessThan(1e-3);
+  // (its chip is pressed meanwhile, to go to another: what the list hangs in lies over half of it, and takes no press but on the list)
+  const list = html.given.filter((h) => h.children.props.className?.includes("meno-control-chip"));
+  expect(list.length).toBeGreaterThan(0);
+  expect(new Set(list.map((h) => `${h.style?.pointerEvents} ${h.children.props.children.props.style.pointerEvents}`))).toEqual(new Set(["none auto"]));
 
   await show(1);
   const over = [first[79], ...(await frames(120))];

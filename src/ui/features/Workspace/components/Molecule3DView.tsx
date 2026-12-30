@@ -2383,9 +2383,10 @@ function Molecule3DView(props: Molecule3DViewProps) {
         <group ref={pill}>
           {/* (one of a stack: its stack's chip says which, not its own - StackChip3D; one called by a name of its own says it) */}
           {/* (what goes under the chip - a list of results - in HTML of its own, below the chip WebGL draws, as far down as it is
-              tall now: its controls not yet drawn by WebGL) */}
+              tall now: its controls not yet drawn by WebGL. What holds it lies from the chip's middle on, over half of it, and takes no
+              press: the list alone does) */}
           {chipThere && props.list && (
-            <PageHtml zIndexRange={chip.raised ? CHIP_RAISED_Z : [30, 20]}>
+            <PageHtml zIndexRange={chip.raised ? CHIP_RAISED_Z : [30, 20]} style={{ pointerEvents: "none" }}>
               <div className="meno-control-chip flex flex-col items-center" style={{ transform: `translate(-50%, ${pagePx(FRAMES_CHIP_GAP + chip.heightPx)})` }}>
                 <div className="flex flex-col items-center" style={{ ...SIZED_TOP, pointerEvents: "auto" }}>
                   {props.list}
