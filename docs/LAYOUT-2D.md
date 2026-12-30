@@ -1560,7 +1560,12 @@ they hang from.
   (3,6-dimethyl-3,4,5-octatriene), it stays level. **A carbon with two ends on it**
   carries a chain of eight carbons or more on in its zigzag, its two ends
   60 degrees apart on the wider side (`mainChain.ts` `endsOnChain`), as the
-  same carbon is drawn where its configuration is given. A part laid out
+  same carbon is drawn where its configuration is given. An N or a Si with
+  two methyls carries it on alike (`chainCarries`): didodecyldimethylammonium,
+  dimethyldioctylsilane. So does a carbon with one end and one small group,
+  of three atoms at most and in no ring - a CH2OH, a cyano, a carboxyl -
+  the two of them on the wider side; three long chains on one carbon are
+  left as they were. A part laid out
   alone, whose chain goes on past it, is told by the whole structure
   whether it is such a carbon (`LayoutAtom.longChain`), so that a part
   cleaned up with the rest held is drawn as the whole is. A chain of
@@ -2249,7 +2254,16 @@ made after could put an H that was clear into something (`squareUp` in
     and each label, its H where one is written, nearer than 0.8 of a bond to
     a bond of a proline's ring - as near as two labels crowd - weighs what
     an atom on a bond does, and the side chain is turned the other way or
-    away (`prolineRoom.ts` `crowdingProlines`). The two bonds the chain
+    away (`prolineRoom.ts` `crowdingProlines`). A ring hung by one CH2 -
+    phenylalanine's, tyrosine's, histidine's - drawn on toward the C end
+    stands a bond straight above the next residue's N, that N's H between
+    the two, and as far from the next C=O; toward the N end it stands so
+    over the C=O before it. The residue at the N end has none before it, so
+    its ring is turned there, over the bond it hangs by, where that gives
+    it at least 0.4 of a bond more room and adds no fault
+    (`ringsClearOfChain.ts`; Leu-enkephalin's tyrosine 1.00 to 1.73). A
+    residue inside the chain has no freer side and stands as it did, a bond
+    from the N. The two bonds the chain
     leaves the pentagon by lie 24 degrees off its bisectors so, by rule,
     and the bisector instrument does not read a proline's N and alpha
     carbon where the main chain runs through them, the chain's bond the
@@ -3544,6 +3558,31 @@ round, as elements either).
 - **A metal's bonds are long.** A bond between a metal and a ligand is
   drawn 1.4 bond lengths long (Pd-P is 2.3 Å against C-C's 1.5 Å), which
   gives the ligands room - but in a chelate's ring, which is drawn regular.
+- **A ring of nine whose three donors hold one metal of six bonds** -
+  1,4,7-triazacyclononane, 1,4,7-trithiacyclononane, a group on each donor or
+  none - caps one face of it and is too small to go round it: it is drawn
+  as a crown over the metal, seen from the side
+  (`chem/crownOnMetal.ts`, on every path, before the metal's donors are
+  asked how they lie: `chelatesRoom.ts` `crownsRoom`). The metal
+  keeps its three lines: the ring's donors on the three neighbouring spokes
+  above, 1.7 bonds out, and each of the other three below, across from the
+  donor it is drawn across from, or, where nobody has drawn it, the one the
+  layout sets it across from; or a second such ring, turned half round. Every bond
+  of the ring is one long. Two of its bridges stand over the spokes they
+  join; the third crosses the bond to the donor in the middle, and the one
+  behind is drawn broken there: the bridge, or, where the wedges of a stated
+  arrangement bring the two donors it joins nearer than the third, that bond
+  (`crownBehind`). Which donor is in the middle is told by the structure
+  alone. A ring whose carbons carry something, or a metal whose other donors
+  are a chelate's, is laid out as before.
+- **Two metals bound to each other with four ligands of one atom on each**
+  - octachlorodirhenate, [Re2Cl8]2- - are drawn as the symmetric thing they
+  are (`chem/metalPairEven.ts`, after the layout, on every path): the bond
+  between them level and 1.9 bonds long, each metal's four bonds, 1.25
+  long, in one fan away from the other metal at 90 and 150 degrees from it
+  above and below, and the one half the mirror image of the other. Two
+  metals whose four differ, or that other ligands hold, are laid out as
+  before.
 - **A metal with six bonds is drawn as the text draws an octahedron**
   (Brecher 2006, ST-2.11; its own samples, SF6 and PCl6-): three lines
   through it, 60 degrees apart, one of them upright, plain bonds - the
