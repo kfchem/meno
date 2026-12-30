@@ -20,7 +20,7 @@ export const CHOICE_AT = { row: ASKED.drawing + 8, all: 20 } as const;
 export const ANSWERS = { drawing: 72, line: 16, words: 24, size: 11, side: 4, gap: 4, called: 12, pair: 96 } as const;
 
 /** How wide it is: wider than its step's card, short of the set the step gives beside it. */
-export const ASKED_W = CARD_W + GAP - 8 * PX;
+export const ASKED_W = CARD_W + GAP - BETWEEN;
 /** How far under its step's card it stands. */
 export const ASKED_GAP = BETWEEN / 2;
 

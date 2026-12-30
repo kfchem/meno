@@ -12,7 +12,7 @@ import { inputsOf } from "../kinds";
 import { setTakes, stepTakes, wireRoute, type WireEnds, type WireRouted } from "../look";
 import { goneRound, roundedWay, wireLanes } from "../wireLanes";
 import { unseenSets } from "../onPage";
-import { cardFrameOf, givenAbove, wireStart, wiresPass } from "../place";
+import { cardFrameOf, exitLane, givenAbove, wireStart, wiresPass, withinRepeat } from "../place";
 
 export type Pt = { x: number; y: number };
 
@@ -35,11 +35,11 @@ export function wiresDrawn(doc: Pick<WorkspaceDocument, "sets" | "steps" | "wire
     const inputs = inputsOf(to.kind);
     const k = Math.max(0, inputs.findIndex((x) => x.id === w.to.port));
     const lead = intoNamed(to, inputs[k].id, (port) => (doc.wires ?? []).filter((x) => x.to.step === to.id && x.to.port === port).length);
-    route(wireStart(steps, from, w.from.exit), stepTakes(to, k), { ...(by ? { from: cardFrameOf(by), words: words.get(by.id), above: givenAbove(onPage, by, from.made!.exit) } : { from }), to: cardFrameOf(to), ...lead }, by ? undefined : from);
+    route(wireStart(steps, from, w.from.exit), stepTakes(to, k), { ...(by ? { from: cardFrameOf(by), words: words.get(by.id), above: givenAbove(onPage, by, from.made!.exit) } : { from }), to: cardFrameOf(to), ...lead, ...withinRepeat(steps, by?.id, to.id) }, by ? undefined : from);
   }
   for (const b of onPage) {
     const by = b.made && steps.find((s) => s.id === b.made!.step);
-    if (by) route(wireStart(steps, b), setTakes(b), { from: cardFrameOf(by), to: b, words: words.get(by.id) }, b);
+    if (by) route(wireStart(steps, b), setTakes(b), { from: cardFrameOf(by), to: b, words: words.get(by.id), ...exitLane(onPage, by, b, around) }, b);
   }
   const round = routes.filter((r) => r.corners);
   const laned = wireLanes(round.map((r) => r.corners!), around);
