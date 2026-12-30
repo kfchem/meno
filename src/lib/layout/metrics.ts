@@ -17,7 +17,7 @@ import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import type { Tetrahedral } from "./stereo";
 import { levelStretchOf } from "./assemble";
-import { chainAtBranches, endsOnChain, hungFrom, mainChains } from "./mainChain";
+import { chainAtBranches, chainCarries, endsOnChain, hungFrom, mainChains } from "./mainChain";
 import { ringsAlike, smallestRings, type Edge } from "./rings";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { drawnRegular, type RingDouble } from "./macrocycle";
@@ -1567,7 +1567,7 @@ function openPartsOf(g: Geometry, s: Pick<Structure, "rings" | "neighbours" | "i
   // An atom of four single bonds that a long chain runs through with two ends on it (./mainChain `endsOnChain`)
   const chain = {
     neighbours,
-    carbon: (b: number) => g.elements?.[b] === "C",
+    carbon: (b: number) => chainCarries((c) => g.elements?.[c], neighbours, b),
     inRing,
     heavy: (b: number) => g.elements?.[b] !== "H",
     straight: (b: number) => neighbours[b].some((c) => orderAt(b, c) === 3),
@@ -1596,7 +1596,7 @@ function openPartsOf(g: Geometry, s: Pick<Structure, "rings" | "neighbours" | "i
   };
 
   // chains: runs of atoms in no ring, each with two bonds - and on through the branch points of a main chain (./mainChain)
-  const mains = g.elements ? mainChains({ neighbours, carbon: (a) => g.elements![a] === "C", inRing, rings, ringsAt: (a) => s.ringsAt[a].length, double: (a, b) => orderAt(a, b) === 2 }) : [];
+  const mains = g.elements ? mainChains({ neighbours, carbon: (a) => chainCarries((b) => g.elements![b], neighbours, a), inRing, rings, ringsAt: (a) => s.ringsAt[a].length, double: (a, b) => orderAt(a, b) === 2 }) : [];
   // (a chain hung on a ring by its end lies as the ring sends it - a prostaglandin's two, beside each other)
   const free = mains.filter((chain) => ![chain[0], chain[chain.length - 1]].some((a) => neighbours[a].some((b) => inRing.has(b) && !chain.includes(b))));
   const passed = chainAtBranches(neighbours, free);

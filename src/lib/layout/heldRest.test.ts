@@ -115,6 +115,10 @@ describe("a part cleaned up with the rest held where it is", () => {
       ["CCCCC(C)(C)CCCC", [4, 5, 6], 4, [3, 7], undefined, 120, zigzag],
       ["CCCCC(C)(C)CCCC", [0, 1, 2, 3, 4, 5, 6], 4, [3, 7], undefined, 120, zigzag],
       ["CCCCCCCCC(C)(O)CCCCCCC", [6, 7, 8, 9, 10, 11, 12], 8, [7, 11], undefined, 120, zigzag],
+      ["CCCCCCCC[N+](C)(C)CCCCCCCC", [8, 9, 10], 8, [7, 11], undefined, 120, zigzag],
+      ["CCCCCCCC[Si](C)(C)CCCCCCCC", [6, 7, 8, 9, 10, 11, 12], 8, [7, 11], undefined, 120, zigzag],
+      ["CCCCCCCCC(C)(CO)CCCCCCCC", [8, 9, 10, 11], 8, [7, 12], undefined, 120, zigzag],
+      ["CCCCCCCCC(C)(CO)CCCCCCCC", [6, 7, 8, 9, 10, 11, 12, 13], 8, [7, 12], undefined, 120, zigzag],
       // (long in the part, but on a ring past it)
       ["CCCCCC(C)(C)CCCCc1ccccc1", [0, 1, 2, 3, 4, 5, 6, 7, 8], 5, [4, 8], undefined, 180, square],
       ["CCCCCC(C)(C)CCCCc1ccccc1", [5, 6, 7], 5, [4, 8], undefined, 180, square],
