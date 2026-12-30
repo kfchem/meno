@@ -430,6 +430,44 @@ to, what was drawn comes back as it lay, but not its undo: the browser is given 
 molfile, or an RXN file of a reaction, to keep, and nothing of an element that was not
 changed.
 
+### Steps and results in any page
+
+A workspace's file with a workflow that has been run stands on an element's page as
+it was left: its sets, wires and cards, the tables, energy diagrams, lists, molecules
+and pictures its steps gave. Nothing is run there: a page in a browser has no jobs, so
+the part `calculations` is not there, and with it no Run, Stop or Adopt, nor *Show files*, which
+opens a folder.
+
+- **What a step says.** Whether what comes into a step is still what it ran on is told by
+  a key (`workflow/flow.ts` `inputKey`), and its options are in it, whose defaults its
+  plugin says. Where no plugin can be had (`workflow/doers.ts` `beyondReach`: the shell
+  has none, and the step's is not known) they are taken from its run, which keeps
+  them all however it ended, with the step's own over them; one of its own that the run
+  has not is one its plugin no longer takes. So a step done, failed or stopped says so
+  still, and one set otherwise, or given another input, says that it has changed. Two
+  runs have no key to be made again (`keyTells`): one in a file saved before runs kept
+  every option, and one of a step made from its plugin alone or from seeds, whose key
+  has the plugin's version in it. They go by what the run does keep, its options and
+  the structures drawn that came in, and say nothing has changed that these do not
+  tell. In a shell that has plugins nothing of this holds.
+- **Looked at**, a card is opened, its options and its runs read, and shut. What would
+  change them cannot be pressed (`StepCard` `looked`), as the store would do nothing.
+- **Who did it and with what** are said as the card said them in the app: each run
+  keeps the plugin's name and its options in words, and a picture rendered with a
+  look from a plugin that plugin's version, so that it is still what it ran on
+  (`workflow/doneBy`; docs/FILE-IO.md). The options themselves are not shown, since
+  nothing there says what they may be. In a file saved before these were kept, the card says what
+  the app says of a plugin it does not know, and such a picture is said to have changed.
+- **A log** is offered (*Show log*) only where the file kept it (`workflow/keptJobs`
+  `logHad`), and is read out of what the page holds of the file; saved again, the file
+  keeps the job files it had, and a job it had nothing of is left so. A step saved while it ran says
+  *Running*, with nothing turning: whether it runs still is not known there.
+- **A table is opened**, sorted and scrolled, a diagram's level pressed and conformers gone through and shown
+  together whether or not the page may be changed. What opens in the column is offered where the column is (the part `texts`).
+- Parts left out leave the document whole: it is drawn and saved with its steps and results.
+
+`npm run browser-element -- steps` opens such a file, looked at and edited.
+
 ### A structure looked at in any page
 
 Looking is the app's own page too, with `use="looked at"` (*The parts of the page*):

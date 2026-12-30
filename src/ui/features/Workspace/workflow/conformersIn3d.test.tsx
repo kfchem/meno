@@ -80,10 +80,12 @@ describe("a Conformers step on molecules in 3D", () => {
     }
   });
 
-  it("is so on its card (Workflow2D): its options, what it still needs, and its own window kept", () => {
-    const layer = readFileSync(join(__dirname, "../components/Workflow2D.tsx"), "utf8");
-    expect(layer).toMatch(/const once = searchesSolids\(flow, s\);/);
-    expect(layer).toMatch(/: once \? askedOnce\(stepOptions\(s\)\) : stepOptions\(s\);/);
+  it("is so on its card (cardOptions, Workflow2D): its options, what it still needs, and its own window kept", () => {
+    const read = (name: string) => readFileSync(join(__dirname, name), "utf8");
+    const layer = read("../components/Workflow2D.tsx");
+    expect(read("cardOptions.ts")).toMatch(/const once = searchesSolids\(flow, s\);/);
+    expect(read("cardOptions.ts")).toMatch(/: once \? askedOnce\(stepOptions\(s\)\) : stepOptions\(s\);/);
+    expect(layer).toMatch(/onDrawn, once \} = cardOptions\(flow, s\);/);
     expect(layer).toMatch(/notReadyFor\(s, once\)/);
     expect(layer).toMatch(/asks=\{!!optionsNeed\(s, once\)\}/);
     expect(layer).toMatch(/onDrawn \|\| once \? \{ \.\.\.s\.options, \.\.\.values \}/);

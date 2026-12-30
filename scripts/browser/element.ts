@@ -7,7 +7,7 @@
  * worker is started and asked (pageFiles.ts). Ends with status 0 only where all of it held and the page's console had no error.
  *
  *   npm run browser-element
- *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts); cleaning: of Clean-up, as it comes (./cleaningFetched.ts)
+ *   npm run browser-element -- files        # what is held of files alone (./filesHere.ts); talk: of talks (./talkHere.ts); column: of texts and their column (./columnHere.ts); heard: of what a press in one is taken for (./heardHere.ts); steps: of a workflow that has been run (./stepsShown.ts); fetched: of the part they are of, as it comes (./textsFetched.ts); workflow: of what draws one, as it comes (./workflowFetched.ts); whole: of a page that comes with no easing waited for (./comesWhole.ts); slides: of what draws them and gives a talk, as it comes (./slidesFetched.ts); cleaning: of Clean-up, as it comes (./cleaningFetched.ts)
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -32,6 +32,7 @@ import { workflowFetched, workflowPages } from "./workflowFetched";
 import { columnHere } from "./columnHere";
 import { heardHere } from "./heardHere";
 import { filesHere, wholeFiles } from "./filesHere";
+import { stepsShown } from "./stepsShown";
 import { talkHere } from "./talkHere";
 import { inkIn, type Ink } from "./ink";
 import { sameAs } from "./read";
@@ -1348,7 +1349,7 @@ async function main(): Promise<number> {
       "true",
       async (page) => {
         await errorsHeard(page, errors);
-        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held) };
+        const alone = { files: () => filesHere(page, join(out, "files"), read, held), talk: () => talkHere(page, read, asked, held), column: () => columnHere(page, read, held), steps: () => stepsShown(page, readFileSync(join(out, "files/steps.meno")), read, held) };
         const heard = () => heardHere(page, at.url, read, held);
         const one = Object.entries({ ...alone, heard, whole: () => comesWhole(page, `${at.url}whole/`, NAME, held), fetched: () => textsFetched(page, at.url, NAME, errors, held), workflow: () => workflowFetched(page, at.url, NAME, errors, read, held), slides: () => slidesFetched(page, at.url, NAME, errors, held), cleaning: () => cleaningFetched(page, at.url, NAME, errors, held) }).find(([name]) => process.argv.includes(name));
         if (one) {

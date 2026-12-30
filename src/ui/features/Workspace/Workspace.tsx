@@ -108,6 +108,7 @@ import ConfirmDiscard from "../../layouts/ConfirmDiscard";
 import OverCanvas from "../../layouts/OverCanvas";
 import NameDialog from "../../layouts/NameDialog";
 import { ErrorBoundary, StoppedCard } from "../../layouts/ErrorBoundary";
+import { logHad } from "./workflow/keptJobs";
 import { flowOf, partsBounds, procedureParts, type FlowParts } from "./workflow/parts";
 import { procedureNeeds, proceduresSaved, saveProcedure, suggestedName } from "./workflow/procedures";
 import { pluginWriters, WRITERS, type Writer } from "../../../lib/io/writers";
@@ -3135,7 +3136,8 @@ function WorkspaceContent({
             return {
               // (its jobs under way or being asked for, Meno's own working in turns, a Repeat going round: Stop)
               ...(canStop(st, s.id) ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(wholeFlow(st), s.id) }),
-              ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
+              ...(jobs && logHad(s) ? { onShowLog: () => void st.showStepLog(s.id) } : {}),
+              ...(jobs ? { onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)
                       .then((said) => said && sayOfWorkspace({ id: `show-files:${s.id}`, title: "Some files were not written out", text: said }, tabId, store))

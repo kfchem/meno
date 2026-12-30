@@ -21,6 +21,8 @@ export function readRefused(raw: unknown, count: number): Refusal[] {
 }
 /** The most structures a step on structures drawn makes of one. */
 export const MADE_OF_ONE = 64;
+/** The most characters of a run's options in words (`StepRan.doer`) a page keeps: a card shows four short lines of it. */
+export const HOW_KEPT = 600;
 /** The most characters of what a step names where its line is pointed at (`StepRan.named`) a saved page keeps (workflow/saved). */
 export const NAMED_KEPT = 4000;
 /** How long, as a clock says it: 0:42, 12:03, 1:02:03. */

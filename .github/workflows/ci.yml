@@ -44,8 +44,9 @@ jobs:
       # The elements for a page that is not Meno's: each part's size under its
       # ceiling (src/web/sizes.json), and all of it worked in such a page.
       - run: npm run web-sizes
+      # Some 390 things are looked at one after another: about five minutes here.
       - run: npm run browser-element
-        timeout-minutes: 5
+        timeout-minutes: 10
 
   frontend-tests:
     name: Frontend tests on ${{ matrix.system.name }}, part ${{ matrix.part }} of 6

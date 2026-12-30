@@ -138,6 +138,17 @@ describe("on a page looked at", () => {
     expect([2, 3, 4].map((n) => ofAtoms(n).filter((line) => /^(Measure|Set) /.test(line)))).toEqual([["Measure distance"], ["Measure angle"], ["Measure torsion angle"]]);
   });
 
+  it("a table is opened looked at too, and what opens in the column is offered where the column is, a job's folder where jobs are", () => {
+    const names = (parts: PageParts, kind: "set" | "step", more: Partial<Menu>, use: PageUse = "edited") => menu(parts, kind, "none", more, use).map((line) => line.split(" | ")[0]);
+    const table = { onOpenAsTable: none };
+    const jobs = { step: { onRunFrom: none, onShowLog: none, onShowFiles: none } as never };
+    expect(looked("set", "none", table)).toEqual(["Open as a table", "Export…"]);
+    expect(names(["steps", "texts"], "set", table)).toContain("Open as a table");
+    expect(names(["steps"], "set", table)).not.toContain("Open as a table");
+    const shown = (parts: PageParts) => names(parts, "step", jobs).filter((n) => n.startsWith("Show"));
+    expect([shown(["steps", "results", "texts"]), shown(["steps", "results"]), shown(["steps", "results", "calculations"])]).toEqual([["Show log"], [], ["Show files"]]);
+  });
+
   it("a rule stands between two groups that both have something left, though what began one is left out, and nowhere else", () => {
     const rows = (rules: string) => [...rules].map((c, k) => ({ name: String(k), changes: c === "x" || c === "X", divider: c === "X" || c === "O" }));
     const left = (rules: string) => withRules(offeredWithRules(rows(rules), (i) => !i.changes)).map((i) => (i.divider ? "|" : "") + i.name).join("");
