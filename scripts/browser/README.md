@@ -71,7 +71,8 @@ comes of itself is waited for by its own sign; a pause (`rest`) is only what a h
 between two things; one in which nothing is to happen, or that is itself what is done - a
 key held, a pointer held still -, is `nothingFor`, which keeps its length; and a button that
 goes down and up, or down and on, is sent as one (`clicked`, `draggedOn` in `hands.ts`). The
-lines that measure a time are not affected: the page takes it itself.
+lines that measure a time are not affected by these two, the page taking it itself; on a
+page slowed (`slow=6`) what a part may hold it is as many times as long.
 `-- keys` and `-- pasted` are the elements' keys and clipboard alone; `-- parts` reads each part of the page in on a page that has nothing of Meno's yet, so that
 all it needs comes with it: what the longest hold of a page is reckoned from.
 Then (`filesHere.ts`; alone: `npm run browser-element -- files`) a workspace's file with one of

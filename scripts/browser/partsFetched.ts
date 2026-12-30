@@ -1,9 +1,10 @@
 /** The parts of the page with a door of their own (src/ui/features/Workspace/parts; docs/ARCHITECTURE.md, *A part fetched when it is needed*): that a page asked for none it had no need of, and how long one holds the page as it is read in. */
 import { PART_FILES } from "../../src/ui/features/Workspace/parts/files";
 import type { Page } from "../figure/still/browser";
+import { given } from "./pace";
 
-/** The longest a part may hold the page as it comes, in ms: a frame or two missed would be seen in a view moved meanwhile. Wide, for a busy machine. */
-export const HOLD_MOST = 100;
+/** The longest a part may hold the page as it comes, in ms: a frame or two missed would be seen in a view moved meanwhile. Wide, for a busy machine; as many times as long on a page slowed (`slow=6`). */
+export const HOLD_MOST = 100 * given("slow", 1);
 
 /** The parts the page's own menu, a selection's port or its menu asks for ahead, by what it offers, and a file with a text, a set or a slide in it: not had where a structure or a molecule is only looked at, and held by a check of its own where they are needed (stylesOpened.ts, textsFetched.ts, workflowFetched.ts). */
 export const OFFERED_BY_THE_PAGE: readonly string[] = ["calculations", "cleaning", "column", "exporting", "looks", "presenting", "workflow"];
