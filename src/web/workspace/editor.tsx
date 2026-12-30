@@ -49,7 +49,8 @@ import { exportPxPerWorld } from "../../ui/features/Workspace/flatLayout";
 import { panelOpen } from "../../ui/features/Workspace/usePanelEscape";
 import { PAGE_ITSELF, pageHasKeys } from "../../ui/features/Workspace/utils/spaceTwice";
 import { turnedByItself } from "../../ui/features/Workspace/utils/turnedByItself";
-import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom, type OnScreen, type SeenFrom } from "../../ui/features/Workspace/utils/seenFrom";
+import { fitsScreen, ownBox } from "../../ui/features/Workspace/utils/fitsScreen";
+import { laidOver, liesAt, partPictured, seeFrom, seenAsIn, seenFrom, type SeenFrom } from "../../ui/features/Workspace/utils/seenFrom";
 import { COLORS } from "../../ui/theme/colors";
 import { DURATION, EASE } from "../../ui/theme/motion";
 import { forgetFiles, giveFiles } from "../../ui/views/files";
@@ -175,16 +176,6 @@ function looks(): CSSStyleSheet[] {
   }
   return sheets;
 }
-
-/** How many of the screen's pixels one of `el`'s own is, where the site shows what is round it larger or smaller (a transform, `zoom`); 1 where that cannot be told. `el` has no edge of its own. */
-function scaleOf(el: HTMLElement): number {
-  const scale = el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).width);
-  // (a layout's widths are whole 64ths of a pixel)
-  return scale > 0 && scale < Infinity && Math.abs(scale - 1) > 0.002 ? scale : 1;
-}
-
-/** The browser's next two frames, begun: the first lays out what was changed and tells what has another size. */
-const laidOut = () => new Promise<void>((go) => requestAnimationFrame(() => requestAnimationFrame(() => go())));
 
 /** `inner`, all that the page draws, kept within the corners its author gives `el`: as round as they are inside its edge, `scale` pixels of the page's to one of its own. What stands out of the page - a menu, a tip - lies in the layer beside it, and is not cut off. */
 function keepWithin(el: HTMLElement, inner: HTMLElement, scale: number): void {
@@ -419,48 +410,14 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   /** What draws the page, and what it hears: there from when it is shown till the element is out of the site's page. */
   let there: { react: Root; turned: ReturnType<typeof turnedByItself>; off(): void } | null = null;
   const touch = { touched: false };
-  /** Where it was seen from as what draws it was let go. */
-  let left: SeenFrom | null = null;
-  /** How many of the screen's pixels one of the element's own is, as the page was last laid out (`fit`); and where the page goes to be seen from as that has changed. */
-  let scale = 1;
-  let goes: SeenFrom | null = null;
-  /** The layer of menus from the window's own corner, where they are placed from: what a site moves, scales or blurs has a corner of its own for all that is fixed in it. */
-  let corner = { x: 0, y: 0 };
-  const overWindow = () => {
-    const { left: x, top: y } = layer.getBoundingClientRect();
-    if (Math.abs(x) < 0.01 && Math.abs(y) < 0.01) return;
-    corner = { x: corner.x - x, y: corner.y - y };
-    layer.style.transform = `translate(${corner.x}px, ${corner.y}px)`;
-  };
-  /**
-   * The page laid out in the screen's own pixels, whatever the site scales what is round the element by: as large as it is seen, and scaled
-   * back to the element's box. So all the app reads of the screen - where the pointer is, how large a canvas is, where a menu goes - is in
-   * the page's own pixels, as in a window of the app's, and a menu's words are as large as anywhere. What is seen of it stays.
-   */
-  const fit = async (): Promise<void> => {
-    const now = scaleOf(place.parentElement!);
-    const by = now / scale;
-    if (by === 1) return overWindow();
-    scale = now;
-    const size = now === 1 ? "" : `${100 * now}%`;
-    Object.assign(place.style, { inset: size && "0 auto auto 0", width: size, height: size, transform: size && `scale(${1 / now})`, transformOrigin: size && "0 0" });
-    keepWithin(root.host as HTMLElement, inner, now);
-    overWindow();
-    if (left) left = { ...left, zoom: left.zoom * by };
-    const from = goes ?? (there && seenFrom(store));
-    if (!from) return;
-    const mine = (goes = { ...from, zoom: from.zoom * by });
-    // (once the canvas has its new size: the view follows that, as if a panel beside it had moved)
-    await laidOut();
-    if (goes !== mine) return;
-    goes = null;
-    seeFrom(store, mine);
-  };
+  /** Where it was seen from as what draws it was let go, and at which scale. */
+  let left: (SeenFrom & { scale: number }) | null = null;
+  const onScreen = fitsScreen(place, layer, store, (scale) => keepWithin(root.host as HTMLElement, inner, scale));
   const mounted = () => {
     if (there) return there;
     const unkeyed = keysOf(place, host, store, (e) => stepByKey(e, doc), copyWhole);
     host.addEventListener("blur", keysGone);
-    const fits = () => void fit();
+    const fits = () => void onScreen.fit();
     // (a site scales its page to the window's size once it has heard of it)
     const later = () => requestAnimationFrame(fits);
     const heard = ["pointermove", "pointerdown"] as const;
@@ -485,8 +442,9 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
   const away = () => {
     if (inFront === root.host) inFront = null;
     if (!there) return;
-    left = goes ?? seenFrom(store) ?? left;
-    goes = drawnNow = null;
+    const from = seenFrom(store);
+    if (from) left = { ...from, scale: onScreen.scale() };
+    drawnNow = null;
     waited();
     const { off } = there;
     there = null;
@@ -553,11 +511,11 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       openKeyOff();
       if (takesFiles && to === "edited") openKeyOff = hearOpenKey(pageKeysOf(host), () => void choose());
       const { turned } = mounted();
-      const before = scale;
-      const fitted = fit();
+      const fitted = onScreen.fit();
+      const scale = onScreen.scale();
       keepSize(root.host as HTMLElement, frame, scale);
       keepWithin(root.host as HTMLElement, inner, scale);
-      if (scale !== before) await fitted;
+      if (fitted) await fitted;
       // (put by meanwhile)
       if (turn !== turns) return;
       const made = picture(1);
@@ -565,7 +523,7 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
       // (as it was left, where it is still seen so; what came as a file is seen whole)
       if (!place.hasAttribute(STILL_KEPT) && !more())
         seeFrom(store, part && shown ? seenAsIn(part, shown.getBoundingClientRect(), place.getBoundingClientRect()) : { x: 0, y: 0, zoom: exportPxPerWorld(style2d()) * zoom * scale });
-      else if (left) seeFrom(store, left);
+      else if (left) seeFrom(store, { ...left, zoom: (left.zoom * scale) / left.scale });
       left = null;
       return new Promise((go) => {
         waited = go;
@@ -592,9 +550,8 @@ export async function editorIn(place: HTMLElement, given: Given, preset: string,
           const part = made && partPictured(made.svg);
           if (!shown || !part || !from) return;
           // (in the element's own pixels, which its picture is moved by)
-          const own = ({ left, top, width, height }: OnScreen): OnScreen => ({ left: left / scale, top: top / scale, width: width / scale, height: height / scale });
           const box = shown.getBoundingClientRect();
-          const way = laidOver(part, own(box), own(liesAt(part, from, place.getBoundingClientRect())));
+          const way = laidOver(part, ownBox(box, onScreen.scale()), ownBox(liesAt(part, from, place.getBoundingClientRect()), onScreen.scale()));
           if (!way || !box.width) return;
           // (over the page till that has faded, then to its own place)
           const there = { transform: way, transformOrigin: "0 0", easing: `cubic-bezier(${EASE.join()})` };

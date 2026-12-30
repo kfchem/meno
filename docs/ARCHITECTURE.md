@@ -748,7 +748,7 @@ holds each (`npm run browser-element -- any`).
   is out of the page is drawn there; what was on its way as it was moved is begun again.
 - **Scaled by what is round it.** Under a `transform` or `zoom` a pixel of the element's is not one
   of the screen's, and the app reads both. The page is laid out as large as it is seen and scaled
-  back into its box (`editor.tsx` `fit`), so that in it the two are one: the pointer, the canvas and
+  back into its box (`utils/fitsScreen.ts`), so that in it the two are one: the pointer, the canvas and
   the menus agree as in the app's window, a drawing is as sharp as it is large, and a menu's letters
   are as large as anywhere. What is fixed to the window is fixed to a corner of the site's there, so
   the layer of menus is moved to the window's. The scale is read as the page is shown, at each move
