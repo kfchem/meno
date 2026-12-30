@@ -13,7 +13,7 @@
     "presenting": 43700,
     "renders": 21700,
     "workflow": 36000,
-    "editorWorkers": 1056000,
+    "editorWorkers": 1061000,
     "copying": 599500,
     "picture": 294500,
     "reader": 16500,
@@ -36,7 +36,7 @@
     "a drawing cleaned up": 2492000,
     "a drawing copied or exported": 2484000,
     "a molecule looked at": 2415000,
-    "a structure read out of a picture": 2671000
+    "a structure read out of a picture": 2681000
   },
   "files": {
     "editing": 131,
