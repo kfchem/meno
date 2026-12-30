@@ -158,13 +158,13 @@ export async function inAnyPage(page: Page, url: string, name: string, errors: s
     await shown("late");
     await ev(`${el("late")}.clear()`);
     await rest(300);
-    await ev(`${el("late")}.parentNode.append(${el("late")})`);
+    // (the pointer off it first: moved under it, it is reached into again, which it is to be)
     await mouse("mouseMoved", { x: 999, y: 799 });
-    await rest(600);
-    held("one moved before a visitor reached into it is worked in after, and cleared then and moved, its picture is what it holds", await has("late", 'el.empty && !root.querySelector(".page.shown") && !root.querySelector(".frame > svg :is(text, line)")'));
+    await ev(`${el("late")}.parentNode.append(${el("late")})`);
+    const left = () => has("late", 'el.empty && !root.querySelector(".page.shown") && !root.querySelector(".frame > svg :is(text, line)")');
+    held("one moved before a visitor reached into it is worked in after, and cleared then and moved, its picture is what it holds", await came(left, 10_000));
     await ev(`${el("late")}.undo()`);
-    await rest(600);
-    held("a step taken back after the move is in its picture", (await gives("late")) === "CCO" && (await has("late", '!!root.querySelector(".frame > svg text")')));
+    held("a step taken back after the move is in its picture", await came(async () => (await gives("late")) === "CCO" && (await has("late", '!!root.querySelector(".frame > svg text")')), 10_000));
   });
 
   // (as one is that nothing scales, and that is as large by itself)
