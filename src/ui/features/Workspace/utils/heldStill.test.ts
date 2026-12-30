@@ -102,9 +102,9 @@ describe("what comes and goes of a molecule", () => {
   });
 
   it("comes and goes where it is, hanging on none or on two as near", () => {
-    expect([...partsOver(as(ethanol), without(ethanol, [1]), true).into].at(-1)).toBe(-1);
+    expect(partsOver(as(ethanol), without(ethanol, [1]), true).into[8]).toBe(-1);
     const salt = { ...ethanol, atoms: [...ethanol.atoms, { el: "Na", x: 5, y: 5, z: 5 }] } as Molecule3D;
-    expect([...partsOver(as(salt), without(salt, [9]), true).into].at(-1)).toBe(-1);
+    expect(partsOver(as(salt), without(salt, [9]), true).into[9]).toBe(-1);
   });
 
   it("is let go of once it has gone, and the molecule is drawn as it is: the same lists", () => {
