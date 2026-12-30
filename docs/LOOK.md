@@ -141,14 +141,17 @@ source of its measures):
   (0.6), radius 0.26 of a bond, swelling in (`AtomsHoverRings2D`); **a
   bond**: a band 0.16 of a bond wide (`HoverOverlay2D`).
 - **Moved or drawn out** - an atom or a bond dragged, a bond drawn out of
-  an atom or the one a click with Option would draw, a chain's trail: thin
+  an atom or the one a click with Option would draw: thin
   lines as wide as the drawing's own, and a small disc (radius 0.09 of a
   bond) at their ends, of the same `highlight` at the same 0.6, however many
   lines there are. Lines and discs come in and go out together, in 0.12 s
   each way, as the pointed-at atom's disc does (`components/dragLines`,
   the one place they are drawn; `components/ringTiming`). The arc of a bond
   at 120 degrees and an electron-pushing arrow that has no end yet are of
-  that blue too.
+  that blue too. The trail the pointer leaves as a chain is traced holds
+  nothing, and is fainter: a line one pixel of the screen wide, of
+  `highlight` at 0.35, with no discs, gone with the chain
+  (`components/ChainGuide2D`).
 - **Where these meet** - a line over a disc, two lines at an atom - the blue
   is no darker, and while one goes out as another comes in the stronger is
   seen whole: one material for all of them, blended into each pixel once
