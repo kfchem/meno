@@ -62,7 +62,7 @@ const holdsMore = (s: EditorState): boolean => [s.steps, s.sets, s.pdfs, s.texts
 export const HOLDS_MORE_SAID = "the document has the drawing, but holds no steps, sets, files, pictures, slides or conversations. Save As keeps them in a workspace";
 
 /** What the document is given of a workspace. (How a molecule in 3D is turned goes there too, and is no change to be saved.) */
-const GIVEN = ["model", "arrows", "structureMaps", "pluses", "captions", "shapes", "inks", "relations", "ringFills", "molecules3d", "style", "aromaticEnabled", "aromaticRings"] as const satisfies readonly (keyof WorkspaceDocument)[];
+const GIVEN = ["model", "arrows", "structureMaps", "pluses", "captions", "shapes", "inks", "relations", "ringFills", "cycles", "molecules3d", "style", "aromaticEnabled", "aromaticRings"] as const satisfies readonly (keyof WorkspaceDocument)[];
 
 /** Whether the document, given `was`, has what `now` holds for it. */
 const sameGiven = (was: WorkspaceDocument, now: WorkspaceDocument): boolean => {
