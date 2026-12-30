@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { createServer } from "vite";
 import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
 import type { Page } from "../figure/still/browser";
-import { CTRL, differs, handsOn, SHIFT } from "./hands";
-import { rest } from "./pace";
+import { CTRL, differs, draggedOn, handsOn, SHIFT } from "./hands";
+import { nothingFor, rest } from "./pace";
 import { came, until } from "./served";
 
 type Made = { whole(pdf: boolean): Promise<Uint8Array>; read(bytes: Uint8Array): Record<string, unknown> };
@@ -73,15 +73,14 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   await enter("looked");
   const at = await corner("looked");
   // (over the page, beside the column its text is open in)
-  await mouse("mousePressed", { x: at.x + 4, y: at.y + 110 }, { button: "left", clickCount: 1 });
-  for (let i = 1; i <= 6; i++) await mouse("mouseMoved", { x: at.x + 4 + 5 * i, y: at.y + 110 }, { button: "left", buttons: 1 });
+  await draggedOn(page, { x: at.x + 4, y: at.y + 110 }, [1, 2, 3, 4, 5, 6].map((i) => ({ x: at.x + 4 + 5 * i, y: at.y + 110 })));
   await mouse("mouseReleased", { x: at.x + 34, y: at.y + 110 }, { button: "left", clickCount: 1 });
   for (const [name, more] of [["a", CTRL], ["Delete", 0], ["Escape", 0]] as const) await key(name, more);
   await enter("looked");
   await page.evaluate("void window.keysHeard.splice(0)");
   await key("s", CTRL);
   await key("o", CTRL);
-  await rest(300);
+  await nothingFor(300);
   held("looked at, its save and open keys are the site's, and nothing is written", await page.evaluate<boolean>(`window.wrote.length === 0 && window.keysHeard.filter(([key, taken]) => "so".includes(key) && !taken).length === 2`));
   await page.evaluate(`document.getElementById("looked").setAttribute("edit", "on")`);
   const places = await page.evaluate<number[]>("((seen) => ((window.columnSeen = null), seen))([...window.columnSeen])");
@@ -113,12 +112,12 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
   page.on("Page.fileChooserOpened", (p) => void choosers.push(p as never));
   await key("o", CTRL);
   await key("s", CTRL);
-  await rest(300);
+  await nothingFor(300);
   held("with the keys in no element, none opens or saves", choosers.length === 0 && (await page.evaluate<boolean>("window.wrote.length === 0")));
   await enter("bare");
   await key("o", CTRL);
   await key("s", CTRL);
-  await rest(300);
+  await nothingFor(300);
   held("nor does one without the part", choosers.length === 0 && (await page.evaluate<boolean>("window.wrote.length === 0")));
   await enter("chosen");
   await key("o", CTRL);

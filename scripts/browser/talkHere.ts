@@ -5,8 +5,8 @@
  */
 import type { Page } from "../figure/still/browser";
 import { CTRL, differs, handsOn, SHIFT } from "./hands";
-import { rest } from "./pace";
-import { came, until } from "./served";
+import { nothingFor, rest } from "./pace";
+import { came, once, until } from "./served";
 
 export async function talkHere(page: Page, read: (bytes: Uint8Array) => Record<string, unknown>, asked: readonly string[], held: (what: string, holds: boolean) => void): Promise<void> {
   const { has, press, key, corner, enter, pressOn, put, catchFiles, saved } = handsOn(page);
@@ -34,8 +34,7 @@ export async function talkHere(page: Page, read: (bytes: Uint8Array) => Record<s
     const before = await lies(id);
     await key("Enter", CTRL | SHIFT);
     await until(`the talk in "${id}" on the whole screen`, async () => (await talking(id)) && (await full(id)));
-    await rest(600);
-    const at = await lies(id);
+    const at = await once(() => lies(id), (at) => at.width === screen.width && at.height === screen.height && at.canvas === at.width);
     held(
       `"${id}": a talk has the screen for the element alone, to its edges, its author's border and corners gone (${JSON.stringify(at)} of ${JSON.stringify(screen)})`,
       at.width === (await page.evaluate<number>("innerWidth")) && at.height === (await page.evaluate<number>("innerHeight")) && at.canvas === at.width && (await has(id, `getComputedStyle(el).borderTopWidth === "0px" && getComputedStyle(root.querySelector(".page > *")).borderTopLeftRadius === "0px"`)),
@@ -48,7 +47,7 @@ export async function talkHere(page: Page, read: (bytes: Uint8Array) => Record<s
     // (the browser's own way out: an Escape no page hears)
     else await page.evaluate("document.exitFullscreen()");
     held(`"${id}": it is over by ${id === "talk" ? "Escape" : "the browser's own way out of full screen"}`, await over(id));
-    const after = await lies(id);
+    const after = await once(() => lies(id), (after) => asItWas(before, after));
     held(`"${id}": the site's page is as it was, and as far down (${JSON.stringify(before)}, then ${JSON.stringify(after)})`, asItWas(before, after));
     held(`"${id}": it has the keys still, and its author's border`, await has(id, `!!root.activeElement && getComputedStyle(el).borderTopWidth === "6px"`));
   }
@@ -62,7 +61,8 @@ export async function talkHere(page: Page, read: (bytes: Uint8Array) => Record<s
   const box = await lies("talk");
   await key("Enter", CTRL | SHIFT);
   await until("the talk in the element's box", () => talking("talk"));
-  await rest(1500);
+  // (its box stays the one it was)
+  await nothingFor(1500);
   held("refused the screen, the talk is given in the element's own box", (await slide("talk", "1 / 2")) && asItWas(box, await lies("talk")) && !(await page.evaluate<boolean>("!!document.fullscreenElement")));
   await key("ArrowRight");
   held("and goes on there", await slide("talk", "2 / 2"));

@@ -11,6 +11,7 @@ import { runnerImport } from "vite";
 import type { Page } from "../figure/still/browser";
 import { fetchedFor, PAGES, type Built } from "../web/parts";
 import { OFFERED_BY_THE_PAGE } from "./partsFetched";
+import { asOne, draggedOn } from "./hands";
 import { nothingFor } from "./pace";
 import { came, served, until } from "./served";
 
@@ -49,9 +50,9 @@ async function fetchedOnce(page: Page, out: string, name: string, built: readonl
       await until(`the page of ${what}`, () => page.evaluate<boolean>(`!!document.getElementById("el").shadowRoot.querySelector(".page.shown:not([inert])")`));
       if (attributes.includes("edit")) {
         // (a bond drawn on empty page)
-        await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x + 160, y: y + 140, button: "left", buttons: 1, clickCount: 1 });
-        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 200, y: y + 150, button: "left", buttons: 1 });
-        await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x + 200, y: y + 150, button: "left", clickCount: 1 });
+        const to = { x: x + 200, y: y + 150 };
+        await draggedOn(page, { x: x + 160, y: y + 140 }, [to]);
+        await asOne(page, [["mouseReleased", to, { button: "left", clickCount: 1 }]]);
       }
       const scripts = () => asked.filter((a) => a.endsWith(".js")).map((a) => a.replace("/meno/", ""));
       const reckoned = fetchedFor(PAGES[what], built);

@@ -6,7 +6,7 @@
  */
 import type { Page } from "../figure/still/browser";
 import { PAGE_PX } from "../../src/ui/features/Workspace/utils/pageScale";
-import { CTRL, differs, handsOn, type At } from "./hands";
+import { CTRL, differs, draggedOn, handsOn, type At } from "./hands";
 import { inkIn } from "./ink";
 import { rest } from "./pace";
 import { came, until } from "./served";
@@ -164,8 +164,7 @@ export async function stepsShown(page: Page, bytes: Uint8Array, read: Read, held
   const tabAt = await place("worked", chart.x0, chart.y1, 24, 9);
   const to = { x: tabAt.x + 120, y: tabAt.y + 60 };
   await mouse("mouseMoved", tabAt);
-  await mouse("mousePressed", tabAt, { button: "left", clickCount: 1 });
-  for (const k of [0.25, 0.5, 0.75, 1]) await mouse("mouseMoved", { x: tabAt.x + 120 * k, y: tabAt.y + 60 * k }, { button: "left", buttons: 1 });
+  await draggedOn(page, tabAt, [0.25, 0.5, 0.75, 1].map((k) => ({ x: tabAt.x + 120 * k, y: tabAt.y + 60 * k })));
   await rest(100);
   await mouse("mouseReleased", to, { button: "left", clickCount: 1 });
   await rest(700);
@@ -184,8 +183,9 @@ export async function stepsShown(page: Page, bytes: Uint8Array, read: Read, held
   await rest(500);
   const finger = async (from: At, by: number) => {
     const touch = (type: string, dy?: number) => page.send("Input.dispatchTouchEvent", { type, touchPoints: dy === undefined ? [] : [{ x: from.x, y: from.y + dy }] });
-    await touch("touchStart", 0);
-    for (let i = 1; by && i <= 8; i++) await touch("touchMove", (by * i) / 8);
+    // (as one till it is a drag: a finger that stays is one held)
+    await Promise.all([touch("touchStart", 0), ...(by ? [1, 2] : []).map((i) => touch("touchMove", (by * i) / 8))]);
+    for (let i = 3; by && i <= 8; i++) await touch("touchMove", (by * i) / 8);
     await rest(60);
     await touch("touchEnd");
     await rest(700);

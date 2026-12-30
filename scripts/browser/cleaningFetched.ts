@@ -7,6 +7,7 @@
 import type { Page } from "../figure/still/browser";
 import { HOLD_MOST, ticking } from "./partsFetched";
 import { heldBack } from "./rowsPressed";
+import { asOne, clicked } from "./hands";
 import { came, until } from "./served";
 
 const el = 'document.getElementById("clean")';
@@ -36,7 +37,8 @@ export async function cleaningFetched(page: Page, url: string, name: string, err
     await until("the page of a drawing askew", () => page.evaluate<boolean>(`!window.gone && location.pathname === "/clean/" && document.readyState === "complete" && !!customElements.get("${name}")`));
     await page.evaluate(`(${el}.value = ${JSON.stringify(MOLFILE)}, ${el}.ready)`);
     const at = await page.evaluate<{ x: number; y: number }>(`((b) => ({ x: b.x + 60, y: b.y + 60 }))(${el}.getBoundingClientRect())`);
-    for (const [type, buttons] of [["mouseMoved", 0], ["mousePressed", 1], ["mouseReleased", 1]] as const) await page.send("Input.dispatchMouseEvent", { type, ...at, button: buttons ? "left" : "none", buttons, clickCount: buttons });
+    await asOne(page, [["mouseMoved", at]]);
+    await clicked(page, at);
     await until("the page reached into", () => page.evaluate<boolean>(`${el}.molfile !== null && !!${root}.querySelector(".page.shown")`));
   };
   const drawn = () => page.evaluate<string>(`${el}.molfile`);

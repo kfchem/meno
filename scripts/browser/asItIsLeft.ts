@@ -7,8 +7,8 @@ import { WORKSPACE_ELEMENT as NAME } from "../../src/web/workspace/element";
 import { LONG_PRESSES } from "../../src/ui/features/Workspace/constants";
 import type { Page } from "../figure/still/browser";
 import { comesToRest, goesOn, inkIn, otherwise, pictureIn, type Box, type Ink } from "./ink";
-import { rest } from "./pace";
-import { until } from "./served";
+import { nothingFor, rest } from "./pace";
+import { once, until } from "./served";
 
 /** Ethane, in three frames, its middle bond longer in each: its middle is the middle of what is seen, however it is turned. */
 export const ETHANE = [1.5, 1.54, 1.58]
@@ -75,11 +75,13 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     }
   })()`);
   for (const id of ["looked", "edited", "last"]) await until(`"${id}" to be shown in its turn`, () => has(id, `!!root.querySelector(".page.shown")`));
-  await rest(1500);
   let bare: Ink | undefined;
   for (const id of ["looked", "edited"]) {
+    // (a frame kept while something was still coming is another when that has come: the one that stays is looked at)
+    await comesToRest(page, picture(id));
     const kept = await ofMolecule(id);
     await reach(id);
+    await comesToRest(page, picture(id));
     const live = await ofMolecule(id);
     const apart = await otherwise(page, live, kept);
     bare = live;
@@ -93,22 +95,21 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
     if (nothing) on.x -= 130;
     await mouse("mouseMoved", on);
     await mouse("mousePressed", on, { button: "left", clickCount: 1 });
-    await rest(nothing ? 50 : 900);
+    await nothingFor(nothing ? 50 : 900);
     await mouse("mouseReleased", on, { button: "left", clickCount: 1 });
-    await rest(600);
-    const { coloured } = await ofMolecule("edited");
+    const { coloured } = await once(() => ofMolecule("edited"), ({ coloured }) => (nothing ? !coloured : coloured > 1500));
     held(nothing ? `a press on nothing lets it go (coloured ${coloured})` : `held under the pointer it is selected (coloured ${coloured})`, nothing ? !coloured : coloured > 1500);
   }
 
   // Straight from the molecule to another's page: its light goes with the pointer
   await mouse("mouseMoved", await middle("edited"));
-  await rest(300);
+  await comesToRest(page, picture("edited"));
   const lit = await ofMolecule("edited");
   await page.evaluate("document.activeElement.blur()");
   const b = await boxOf("last");
   await mouse("mouseMoved", { x: b.x + 60, y: b.y + 8 });
   await until(`the page of "last"`, () => has("last", `!!root.querySelector(".page.shown:not([inert])")`));
-  await rest(800);
+  await comesToRest(page, picture("edited"));
   const left = await ofMolecule("edited");
   const [withLight, without] = [await otherwise(page, bare!, lit), await otherwise(page, bare!, left)];
   held(`left for another in one move, the light the molecule had under the pointer is gone from the frame kept (coloured ${lit.coloured}, then ${left.coloured}; ${withLight.toFixed(3)}, then ${without.toFixed(3)} of its ink otherwise)`, lit.coloured > 0 && withLight > SAME && !left.coloured && without <= SAME);
@@ -123,7 +124,7 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await page.evaluate(`Object.assign(document.getElementById("looked").style, { width: "640px", height: "300px" })`);
   const seen: Ink[] = [];
   for (const ms of [0, 60, 700]) {
-    await rest(ms);
+    await nothingFor(ms);
     const b = await boxOf("looked");
     // (as large a part of it, about its middle)
     seen.push(await inkIn(page, { x: b.x + (b.width - was.box.width) / 2 + 30, y: b.y + (b.height - was.box.height) / 2 + 20, width: was.box.width - 60, height: was.box.height * ABOVE_CHIP }));
@@ -163,13 +164,13 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   const STEPS = [0.25, 0.5, 0.75, 1];
   const byMouse = async (from: { x: number; y: number }, by: number) => {
     await Promise.all([mouse("mousePressed", from, { button: "left", clickCount: 1 }), ...STEPS.map((k) => mouse("mouseMoved", { x: from.x + k * by, y: from.y }, { button: "left", buttons: 1 }))]);
-    await rest(HELD_STILL);
+    await nothingFor(HELD_STILL);
     await mouse("mouseReleased", { x: from.x + by, y: from.y }, { button: "left", clickCount: 1 });
   };
   const byFinger = async (from: { x: number; y: number }, by: number) => {
     const touch = (type: string, x?: number) => page.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y: from.y }] });
     await Promise.all([touch("touchStart", from.x), ...STEPS.map((k) => touch("touchMove", from.x + k * by))]);
-    await rest(HELD_STILL);
+    await nothingFor(HELD_STILL);
     await touch("touchEnd");
   };
   await page.evaluate("document.activeElement.blur()");
@@ -183,9 +184,9 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   const after = await ofMolecule("looked");
   await mouse("mouseMoved", await middle("looked", -40));
   await mouse("mouseMoved", await middle("looked", -60));
-  await rest(300);
-  await mouse("mouseMoved", { x: (await boxOf("looked")).x + 60, y: (await boxOf("looked")).y + 8 });
-  await rest(500);
+  await nothingFor(300);
+  await aside("looked");
+  await comesToRest(page, picture("looked"));
   const free = await ofMolecule("looked");
   held(`let go, it follows the pointer no more, and nothing is lit (ink ${after.sum.toFixed(0)}, then ${free.sum.toFixed(0)}, coloured ${free.coloured})`, Math.abs(after.sum - free.sum) < 0.03 * after.sum && !free.coloured);
   await page.evaluate(`document.getElementById("looked").shadowRoot.activeElement?.blur()`);
@@ -224,8 +225,8 @@ export async function asItIsLeft(page: Page, held: (what: string, holds: boolean
   await page.send("Emulation.setEmulatedMedia", { features: [] });
   held("and on again where they do not", await turns("last"));
   await page.evaluate("scrollTo(0, 3000)");
-  await rest(300);
-  const asked = await page.evaluate<number>(`(async () => { const from = window.asked; await new Promise((go) => setTimeout(go, 700)); return window.asked - from; })()`);
+  // (the browser tells it that it is out of sight a while after: what goes on turning asks in each of these)
+  const asked = await once(() => page.evaluate<number>(`(async () => { const from = window.asked; await new Promise((go) => setTimeout(go, 700)); return window.asked - from; })()`), (asked) => asked === 0);
   await page.evaluate("scrollTo(0, 0)");
   await rest(300);
   held(`out of sight it asks nothing of the browser (${asked} frames in 0.7 s), and seen again it goes on`, asked === 0 && (await turns("last")));
