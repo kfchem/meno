@@ -8,7 +8,7 @@ import { CHIP, chipLine } from "../pageGl/chips";
 import type { Drawn } from "../pageGl/PagePlaced";
 import { textWidth, type PageText } from "../pageGl/texts";
 import { pagePx } from "../pageGl/units";
-import { exitsOf } from "./kinds";
+import { exitsOf, inputsOf, rightInputs } from "./kinds";
 import { CARD_W, GAP, portDown, PX, WORD_TURN, type WireEnds } from "./look";
 
 type Room = NonNullable<WireEnds["words"]>[number];
@@ -126,11 +126,13 @@ export function exitWords(names: readonly PageText[]): Map<number, NonNullable<W
   return of;
 }
 
-/** How far to the right of a step's card what its exit `exit` gives is put: `GAP` - and more, where the names of the exits under it are longer than leaves its wire room to turn down past them (`WORD_TURN`). */
+/** How far to the right of a step's card what its exit `exit` gives is put: `GAP` - and more, where the names of the exits under it are longer than leaves its wire room to turn down past them (`WORD_TURN`) - and, where inputs stand under them, theirs too, with a lane as wide for each port's wires (place `besideCard`). */
 export function gapPast(kind: WorkflowStep["kind"], exit?: string): number {
   const exits = exitsOf(kind);
   const under = exits.slice(Math.max(0, exits.findIndex((x) => x.id === exit)) + 1);
-  return Math.max(GAP, ...under.map((x) => (EXIT_NAME_OUT + textWidth(x.name, EXIT_NAME_PX) + NAME_CLEAR.side) * PX + WORD_TURN));
+  const right = rightInputs(kind);
+  const names = [...under, ...inputsOf(kind).filter((p) => p.right)];
+  return Math.max(GAP, ...names.map((x) => (EXIT_NAME_OUT + textWidth(x.name, EXIT_NAME_PX) + NAME_CLEAR.side) * PX + (right ? exits.length + right : 1) * WORD_TURN));
 }
 
 /**

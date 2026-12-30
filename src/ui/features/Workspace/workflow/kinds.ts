@@ -7,7 +7,7 @@
 import { CHECK_OPTIONS } from "./checkOptions";
 import { STEREO_OPTIONS } from "./stereoOptions";
 import { MOST_PAIRS } from "./mostPairs";
-import { cardHigh } from "./look";
+import { cardHigh, stepGives, stepTakes, type Pt } from "./look";
 import type { Option, OptionValues } from "../../../../lib/options";
 import { REPEAT_IN, REPEAT_OPTIONS, REPEAT_OUT } from "./repeat";
 import type { SetKind, StepKind, ValueKind } from "../../../../lib/plugins/steps";
@@ -64,6 +64,8 @@ export type StepPort = {
    * never this one.
    */
   optional?: true;
+  /** It stands on the card's right side, under the kind's exits (`inputAt`), and its wires come in from the right: what the steps inside a Repeat's frame give, whose left edge is its card's. */
+  right?: true;
   /** Another optional port's id, wired with it or not at all - a saddle point's two sides: both, or neither. */
   together?: string;
 };
@@ -1239,8 +1241,8 @@ export const KINDS: readonly KindInfo[] = [
     apart: true,
     inputs: [
       { id: REPEAT_IN, name: "In", takes: ["molecules", "conformers"] },
-      { id: "again", name: "Again", takes: ["molecules", "conformers"], optional: true },
-      { id: "done", name: "Done", takes: ["molecules", "conformers"], optional: true },
+      { id: "again", name: "Again", takes: ["molecules", "conformers"], optional: true, right: true },
+      { id: "done", name: "Done", takes: ["molecules", "conformers"], optional: true, right: true },
     ],
     others: [{ id: REPEAT_OUT, name: "Out", gives: "same" }],
     options: REPEAT_OPTIONS,
@@ -1348,8 +1350,25 @@ export function exitOf(kind: StepKind, exit: string): StepExit {
   return exits.find((e) => e.id === exit) ?? exits[0];
 }
 
-/** How tall a card of `kind` is closed (look `cardHigh`): as many port rows as it has inputs down its left or exits down its right, the more of the two. */
-export const cardHighOf = (kind: StepKind): number => cardHigh(Math.max(inputsOf(kind).length, exitsOf(kind).length));
+/** How many of a kind's inputs stand on its card's right side, under its exits (`StepPort.right`). */
+export const rightInputs = (kind: StepKind): number => inputsOf(kind).filter((p) => p.right).length;
+
+/** How tall a card of `kind` is closed (look `cardHigh`): as many port rows as it has inputs down its left, or exits and inputs down its right, the more of the two. */
+export const cardHighOf = (kind: StepKind): number => cardHigh(Math.max(inputsOf(kind).length - rightInputs(kind), exitsOf(kind).length + rightInputs(kind)));
+
+/** Where an input stands: how many ports down its side of the card, from 0, and whether that side is the right one, under the kind's exits (`StepPort.right`). Its first input's place, where `port` is none of its own. */
+export function inputPlace(kind: StepKind, port?: string): { k: number; right: boolean } {
+  const inputs = inputsOf(kind);
+  const p = inputs.find((x) => x.id === port) ?? inputs[0];
+  const k = inputs.filter((x) => !x.right === !p?.right).indexOf(p);
+  return p?.right ? { k: exitsOf(kind).length + k, right: true } : { k: Math.max(0, k), right: false };
+}
+
+/** Where step `s`'s input `port` takes (look `stepTakes`, `stepGives`): down its card's left side, or its right (`inputPlace`). */
+export function inputAt(s: { x: number; y: number; kind: StepKind }, port?: string): Pt {
+  const { k, right } = inputPlace(s.kind, port);
+  return right ? stepGives(s, k) : stepTakes(s, k);
+}
 
 /** Where `exit` is among its kind's exits, from 0 - its port's place down the card's right side (look `stepGives`): the first's, where the kind has no such exit, as `exitOf` takes it. */
 export const exitPlace = (kind: StepKind, exit: string): number => Math.max(0, exitsOf(kind).findIndex((e) => e.id === exit));

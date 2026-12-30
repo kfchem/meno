@@ -47,6 +47,13 @@ function coreIn(v: unknown): SeriesCore | undefined {
   return bonds.length === c.bonds.length && Object.keys(attach).length ? { atoms: c.atoms as number[], bonds, attach } : undefined;
 }
 
+/** Turns of a set's molecules in 3D by their places, under `key`: those that read; nothing, where none does. */
+function turnsIn(key: "turned" | "turnSaid", v: unknown): Pick<WorkflowSet, "turned" | "turnSaid"> {
+  const given = Object.entries(v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+  const turns = given.filter(([at, t]) => /^\d+$/.test(at) && Array.isArray(t) && t.length === 4 && t.every(isNum));
+  return turns.length ? { [key]: Object.fromEntries(turns) as Record<number, Turn3D> } : {};
+}
+
 function membersIn(v: unknown): Member[] | undefined {
   if (!Array.isArray(v)) return undefined;
   return readEach(v, (x): Member | null => {
@@ -94,11 +101,9 @@ function readSet(v: unknown): WorkflowSet | null {
       return members ? { members } : {};
     })(),
     // (how its molecules in 3D were turned as it was laid out for them, by their places: those that read - of one that does not, none, as of a set saved before sets kept them)
-    ...(() => {
-      const given = Object.entries(b.turned && typeof b.turned === "object" ? (b.turned as Record<string, unknown>) : {});
-      const turned = given.filter(([at, t]) => /^\d+$/.test(at) && Array.isArray(t) && t.length === 4 && t.every(isNum));
-      return turned.length ? { turned: Object.fromEntries(turned) as Record<number, Turn3D> } : {};
-    })(),
+    //  (and what came in said of those turned by hand, alike)
+    ...turnsIn("turned", b.turned),
+    ...turnsIn("turnSaid", b.turnSaid),
     // (the core its series shares, by its atoms' places: a result set's alone)
     ...(() => {
       const core = made ? coreIn(b.core) : undefined;

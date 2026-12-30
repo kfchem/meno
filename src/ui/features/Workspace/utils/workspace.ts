@@ -197,7 +197,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
   // (the atoms a step put on the page, of those written: one not written - a set kept out of the file - could be another's once the file is opened and numbering goes on)
   const written = new Set((state.fullModel ?? state.model).atoms.map((a) => a.id));
   // (a held set's molecules' ids on the page this session are its own: not written - workflow/held)
-  const savedSets = (state.sets ?? []).map(({ members, collection, drawnCollection, put, turned, heldIds: _held, shown: _shown, ...set }) => {
+  const savedSets = (state.sets ?? []).map(({ members, collection, drawnCollection, put, turned, turnSaid, heldIds: _held, shown: _shown, ...set }) => {
     const putWritten = put?.filter((id) => written.has(id));
     const b = putWritten?.length ? { ...set, put: putWritten } : set;
     if (b.keep === false && b.made) return { ...b, notKept: { count: collection?.length ?? (members?.length ?? 0) + (drawnCollection?.length ?? 0), hash: collectionHash(page, { ...b, members, collection, drawnCollection }) } };
@@ -210,9 +210,10 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       return pictureAt.has(m.picture) ? [{ picture: pictureAt.get(m.picture)! }] : [];
     });
     // (how its molecules in 3D were turned as it was laid out for them: each by its place, as its members are)
-    const turns = Object.entries(turned ?? {}).flatMap(([id, turn]) => (moleculeAt.has(Number(id)) ? [[moleculeAt.get(Number(id))!, turn] as const] : []));
+    const byPlace = (of: WorkflowSet["turned"]) => Object.entries(of ?? {}).flatMap(([id, turn]) => (moleculeAt.has(Number(id)) ? [[moleculeAt.get(Number(id))!, turn] as const] : []));
+    const [turns, said] = [byPlace(turned), byPlace(turnSaid)];
     // (structures drawn it holds off the page - those it does not show - each as it holds it, beside those on the page among its members)
-    return { ...(members ? { ...b, members: saved } : b), ...(turns.length ? { turned: Object.fromEntries(turns) } : {}), ...(drawnCollection ? { drawnCollection } : {}) };
+    return { ...(members ? { ...b, members: saved } : b), ...(turns.length ? { turned: Object.fromEntries(turns) } : {}), ...(said.length ? { turnSaid: Object.fromEntries(said) } : {}), ...(drawnCollection ? { drawnCollection } : {}) };
   });
   const molecules3d = carriedOf(state).map((m) => outputKept(m, kept));
   const pdfShown = state.textsOpen && state.pdfShown != null ? (state.pdfs?.findIndex((p) => p.id === state.pdfShown) ?? -1) : -1;
@@ -644,7 +645,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   // (a set saved with none - in a file of the first form - has them found from its frame as it opens: store/slices/modelSlice `openWorkspace`)
   // (and how its molecules were turned as it was laid out, by the same ids: none of one not read)
   const turnedAsOpened = (turned: NonNullable<WorkflowSet["turned"]>) => Object.fromEntries(Object.entries(turned).flatMap(([at, turn]) => (places.molecules3d.includes(Number(at)) ? [[places.molecules3d.indexOf(Number(at)) + 1, turn]] : [])));
-  const workflow = read ? { ...read, sets: read.sets.map((b) => (b.members ? { ...b, members: b.members.flatMap(asOpened), ...(b.turned ? { turned: turnedAsOpened(b.turned) } : {}) } : b)) } : read;
+  const workflow = read ? { ...read, sets: read.sets.map((b) => (b.members ? { ...b, members: b.members.flatMap(asOpened), ...(b.turned ? { turned: turnedAsOpened(b.turned) } : {}), ...(b.turnSaid ? { turnSaid: turnedAsOpened(b.turnSaid) } : {}) } : b)) } : read;
   const texts: SavedText[] = [];
   // (each text by its place in the file's list: the one shown is said by it - never another's, where one before it does not read)
   const textAt = new Map<number, number>();

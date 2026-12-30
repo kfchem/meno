@@ -13,7 +13,8 @@ import type { Bound } from "../../../../lib/boundOptions";
 import { inside, lyingTogether, membersOf, middleOfAtoms, placesOf, readingOrder, setMembers, memberRecord, recordOn, structureMember, type Frame } from "./entries";
 import { CHART_PX, NAME_DOWN, PX, SET_PAD, SET_TOP, TABLE_PX, tableBodyPx } from "./look";
 import { canWire, inputKey, ranOn, resultOf, sameEnd, wireRefusal, wiresInto } from "./flow";
-import { cardHighOf, exitsOf, inputsOf, ONE_INPUT, type StepKind } from "./kinds";
+import { cardHighOf, exitsOf, inputPlace, ONE_INPUT, rightInputs, type StepKind } from "./kinds";
+import { gapPast } from "./exitNames";
 import { byOf, inputsFor } from "./doers";
 import { CARD_H, CARD_W, GAP, BETWEEN, PORT_DOWN, portDown } from "./look";
 import { frameAt, placeBelow, placeCard, placeNearest, selfOfWire } from "./place";
@@ -55,13 +56,30 @@ export function addTableSet(doc: WorkspaceDocument, at: { x: number; y: number }
 
 /** A set's members, as given: a step's result set holding what the step made, in its order - on the page, so no collection of its own; and how many of them did not read, where some did not (`WorkflowSet.unread`). */
 export function holdMembers(doc: WorkspaceDocument, id: number, members: Member[], unread?: number): WorkspaceDocument {
-  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, heldIds: _h, turned: _t, ...b }) => ({ ...b, members, ...(unread ? { unread } : {}) }));
+  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, heldIds: _h, turned: _t, turnSaid: _s, ...b }) => ({ ...b, members, ...(unread ? { unread } : {}) }));
 }
 
 /** `doc` with set `id` keeping how the molecules in 3D it was laid out for were turned then (`WorkflowSet.turned`): `turns` by the place of each in `ids`, none where none is said. */
 export function holdTurned(doc: WorkspaceDocument, id: number, ids: readonly number[], turns: readonly (Turn3D | undefined)[] | undefined): WorkspaceDocument {
   const turned = Object.fromEntries(ids.flatMap((m, i) => (turns?.[i] ? [[m, turns[i]]] : []))) as Record<number, Turn3D>;
   return withSet(doc, id, ({ turned: _t, ...b }) => (Object.keys(turned).length ? { ...b, turned } : b));
+}
+
+/** `doc`, step `step` just run, with its sets keeping how what came in says each molecule is turned that is turned by hand and stays so (`WorkflowSet.turnSaid`): `said` by the turn it was put down with. */
+export function holdTurnSaid(doc: WorkspaceDocument, step: number, said: ((turn: Turn3D) => Turn3D | undefined) | undefined): WorkspaceDocument {
+  if (!said) return doc;
+  for (const b of (doc.sets ?? []).filter((x) => x.made?.step === step && x.turned)) {
+    const turnSaid = Object.fromEntries(Object.entries(b.turned!).flatMap(([m, turn]) => (said(turn) ? [[m, said(turn)!]] : []))) as Record<number, Turn3D>;
+    if (Object.keys(turnSaid).length) doc = withSet(doc, b.id, (x) => ({ ...x, turnSaid }));
+  }
+  return doc;
+}
+
+/** `holdTurned` for a set laid out again as it stands: what came in said of each as its step ran (`WorkflowSet.turnSaid`) kept, for those turned by hand since. */
+export function holdTurnedAgain(doc: WorkspaceDocument, id: number, ids: readonly number[], turns: readonly (Turn3D | undefined)[]): WorkspaceDocument {
+  const was = doc.sets?.find((b) => b.id === id);
+  const turnSaid = Object.fromEntries(ids.map((m) => [m, was?.turnSaid?.[m] ?? was?.turned?.[m] ?? [0, 0, 0, 1]]).filter(([, t], i) => String(t) !== String(turns[i] ?? [0, 0, 0, 1]))) as Record<number, Turn3D>;
+  return withSet(holdTurned(doc, id, ids, turns), id, ({ turnSaid: _s, ...b }) => (b.made && Object.keys(turnSaid).length ? { ...b, turnSaid } : b));
 }
 
 /**
@@ -85,7 +103,7 @@ export function holdCollection(
   held: { collection: NonNullable<WorkflowSet["collection"]> } | { drawnCollection: NonNullable<WorkflowSet["drawnCollection"]> },
   unread?: number,
 ): WorkspaceDocument {
-  return withSet(doc, id, ({ unread: _u, collection: _c, drawnCollection: _d, heldIds: _h, turned: _t, ...b }) => ({ ...b, members: [], ...held, ...(unread ? { unread } : {}) }));
+  return withSet(doc, id, ({ unread: _u, collection: _c, drawnCollection: _d, heldIds: _h, turned: _t, turnSaid: _s, ...b }) => ({ ...b, members: [], ...held, ...(unread ? { unread } : {}) }));
 }
 
 /** How large a set holding a chart is made, on the page: its axes, labels and points. */
@@ -101,7 +119,7 @@ export function holdNumber(doc: WorkspaceDocument, id: number, number: NumberVal
 
 /** A step's result set holding nothing: no members, and no chart, table, number or molecules held in it - as a step that had nothing to work on leaves it (run `ranEmpty`). */
 export function holdNothing(doc: WorkspaceDocument, id: number): WorkspaceDocument {
-  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, chart: _h, table: _t, number: _n, turned: _w, ...b }) => ({ ...b, members: [] }));
+  return withSet(doc, id, ({ collection: _c, drawnCollection: _d, unread: _u, chart: _h, table: _t, number: _n, turned: _w, turnSaid: _s, ...b }) => ({ ...b, members: [] }));
 }
 
 /** A step's result set holding a chart it made (`WorkflowSet.chart`): nothing on the page among its members, and no molecules of its own. */
@@ -239,8 +257,8 @@ export function addStepFrom(doc: WorkspaceDocument, kind: StepKind, from: WireEn
   const bare: WorkspaceDocument = { ...doc, nextWorkflowId: id + 1, steps: [...(doc.steps ?? []), { id, kind, x, y, ...(by ? { by } : {}) }] };
   const port = connect(bare, from, id).wires?.find((w) => w.to.step === id)?.to.port;
   // (the wire ends where it was let go: the card as far down as its input is below the first)
-  const down = port ? portDown(Math.max(0, inputsOf(kind).findIndex((p) => p.id === port))) - PORT_DOWN : 0;
-  const at = port ? placeNearest(doc, x, y + down, selfOfWire(doc, from)) : placeCard(doc, x, y, { x, y });
+  const input = inputPlace(kind, port);
+  const at = port ? placeNearest(doc, input.right ? x - CARD_W : x, y + portDown(input.k) - PORT_DOWN, selfOfWire(doc, from)) : placeCard(doc, x, y, { x, y });
   const added = addStep(doc, kind, at.x, at.y, options, by, outside);
   return port ? connect(added, from, id, port) : added;
 }
@@ -263,6 +281,8 @@ export function withExits(doc: WorkspaceDocument, stepId: number, outside = fals
   if (!step) return doc;
   let next = doc;
   let top = step.y;
+  // (beside a card with inputs under its exits, past their names and a lane for each port's wires: exitNames `gapPast`)
+  const gap = rightInputs(step.kind) ? gapPast(step.kind) : GAP;
   for (const exit of exitsOf(step.kind)) {
     const high = exit.of ? CARD_H / 2 : CARD_H;
     const was = resultOf(next, step.id, exit.id);
@@ -270,8 +290,8 @@ export function withExits(doc: WorkspaceDocument, stepId: number, outside = fals
     //  from its own exit's port: place `lineFrom`)
     if (!was) {
       const setId = next.nextWorkflowId ?? 1;
-      next = holdMembers(addSet(next, frameAt(step.x + CARD_W + GAP, top, CARD_W, high), { step: step.id, exit: exit.id }), setId, []);
-      const frame = placeBelow(next, step.x + CARD_W + GAP, top, CARD_W, high, { step: step.id, set: setId, outside, within: { x: step.x + CARD_W / 2, y: step.y - cardHighOf(step.kind) / 2 } });
+      next = holdMembers(addSet(next, frameAt(step.x + CARD_W + gap, top, CARD_W, high), { step: step.id, exit: exit.id }), setId, []);
+      const frame = placeBelow(next, step.x + CARD_W + gap, top, CARD_W, high, { step: step.id, set: setId, outside, within: { x: step.x + CARD_W / 2, y: step.y - cardHighOf(step.kind) / 2 } });
       next = resizeSet(next, setId, frame);
       top = frame.y0 - BETWEEN;
     } else top = was.y0 - BETWEEN;

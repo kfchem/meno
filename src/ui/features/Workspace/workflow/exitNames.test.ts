@@ -185,8 +185,9 @@ describe("the wires of a card past the names beside its ports (docs/WORKFLOWS.md
 
   it("is so on the page: each wire out of a step's exit, and each line to its result set, given the names beside that card (Workflow2D)", () => {
     const layer = readFileSync(join(__dirname, "../components/Workflow2D.tsx"), "utf8");
-    expect(layer).toMatch(/by \? \{ from: cardFrame\(by\), words: words\.get\(by\.id\) \}/);
-    expect(layer).toMatch(/\{ from: cardFrame\(s\), to: shownOf\(b\), words: words\.get\(s\.id\), \.\.\.exitLane\(gaveBeside\.get\(s\.id\) \?\? \[\], s, b, around\) \}/);
+    expect(layer).toMatch(/by \? \{ from: cardFrame\(by\), \.\.\.beside\(by, exitPlace\(by\.kind, from!\.made!\.exit\)\) \}/);
+    expect(layer).toMatch(/const beside = [^\n]* besideCard\(s, row, around, words\.get\(s\.id\), /);
+    expect(layer).toMatch(/\{ from: cardFrame\(s\), to: shownOf\(b\), \.\.\.exitLane\(gaveBeside\.get\(s\.id\) \?\? \[\], s, b, around\), \.\.\.beside\(s, exitPlace\(s\.kind, b\.made!\.exit\)\) \}/);
     expect(layer).toMatch(/wireRoute\(it\.p, it\.q, it\.ends && \{[^}]*words: it\.ends\.words \}/);
   });
 

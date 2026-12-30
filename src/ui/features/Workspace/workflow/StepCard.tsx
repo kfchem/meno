@@ -10,7 +10,8 @@ import type { JobSeen, WorkflowStep } from "../store/types";
 import { finished } from "../../../../lib/jobs";
 import type { StepState } from "./flow";
 import { StepGlyph } from "./icons";
-import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
+import { cardHighOf, inputPlace, type KindInfo, type StepKind } from "./kinds";
+import { EXIT_NAME_RISE } from "./exitNames";
 import { CARD_W, countRoom, INPUT_NAME_OUT, PORT_STEP, portDown, PX, COUNT_PX } from "./look";
 import { portSize } from "./wireLanes";
 import { cardState, runningFor, type CardState, type PassUnderWay } from "./cardState";
@@ -212,12 +213,20 @@ export type StepCardProps = {
   onHover: (on: boolean) => void;
 };
 
+/** Where the name of an input stands beside its port, or its count, `out` px from the card: as its shut card has it (workflow/inputNames `inputNameAt`). */
+function besidePort(kind: StepKind, port: string, out: number): CSSProperties {
+  const { k, right } = inputPlace(kind, port);
+  const top = right ? portDown(k) / PX - EXIT_NAME_RISE : (portDown(k) - PORT_STEP / 2) / PX;
+  return { [right ? "left" : "right"]: `calc(100% + ${out}px)`, top, transform: "translateY(-50%)" };
+}
+
 /**
  * A step's card (docs/WORKFLOWS.md, *What is on the page*), drawn as
  * Meno's cards are: who does it - a plugin, or Meno - with the icon of
  * what it does; what it does and how; and what state it is in, in words
  * and an icon - running several jobs, a thin bar saying how many have
- * ended. It takes on its left edge and gives on its right.
+ * ended. It takes on its left edge and gives on its right - a Repeat takes
+ * what its own steps give under what it gives (kinds `StepPort.right`).
  * Clicked, it opens in place to what it does - another of the kinds who
  * does it fills - and its options.
  */
@@ -410,25 +419,25 @@ export default function StepCard(p: StepCardProps) {
         )}
         </AnimatePresence>
       </div>
-      {/* (an input's name, where there is more than one: outside the card, half a port's step above its port - between its wire, coming in level with the port, and the one above: through neither) */}
+      {/* (an input's name, where there is more than one: outside the card, half a port's step above its port - between its wire, coming in level with the port, and the one above: through neither; on the right side as an exit's name stands there) */}
       {p.inputs.length > 1 &&
-        p.inputs.map((input, k) => (
+        p.inputs.map((input) => (
           <div
             key={`n${input.id}`}
             className="pointer-events-none absolute select-none whitespace-nowrap text-right text-[10px] leading-none text-gh-gray"
-            style={{ right: `calc(100% + ${INPUT_NAME_OUT + countRoom(input.wires ?? 1)}px)`, top: (portDown(k) - PORT_STEP / 2) / PX, transform: "translateY(-50%)" }}
+            style={besidePort(p.step.kind, input.id, INPUT_NAME_OUT + countRoom(input.wires ?? 1))}
           >
             {input.name}
           </div>
         ))}
       {/* (and how many wires come into it, where several do: as its shut card has it, between the name and the card - pageGl/ports `portCount`) */}
       {p.inputs.length > 1 &&
-        p.inputs.map((input, k) =>
+        p.inputs.map((input) =>
           (input.wires ?? 1) > 1 ? (
             <div
               key={`c${input.id}`}
               className="pointer-events-none absolute select-none whitespace-nowrap text-right font-medium leading-none text-gh-gray"
-              style={{ right: `calc(100% + ${INPUT_NAME_OUT}px)`, top: (portDown(k) - PORT_STEP / 2) / PX, transform: "translateY(-50%)", fontSize: COUNT_PX }}
+              style={{ ...besidePort(p.step.kind, input.id, INPUT_NAME_OUT), fontSize: COUNT_PX }}
             >
               {input.wires}
             </div>

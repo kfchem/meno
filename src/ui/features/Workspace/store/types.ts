@@ -1215,6 +1215,14 @@ export type WorkflowSet = {
    * (workflow/fitFrames `turnsKept`).
    */
   turned?: Record<number, Turn3D>;
+  /**
+   * Of those turned otherwise than what came in said when their step ran - by
+   * hand -, how that said each is turned, by the molecule's id. While what
+   * came in says the same as the step runs again, the turn by hand is kept;
+   * once it says another, its source turned since, the molecule follows it
+   * (workflow/run `followed`). None, one turned as `turned` has it.
+   */
+  turnSaid?: Record<number, Turn3D>;
   /** A result set of a series made from one template: the core its structures share, by their atoms' places (`SeriesCore`). */
   core?: SeriesCore;
   /**
