@@ -10,7 +10,8 @@ import type { Molecule3D } from "../store/types";
 import { smilesUnplaced } from "../utils/smilesDrawn";
 import { structureFromSmiles } from "./fromSmiles";
 import { unplacedOf } from "./formulaRead";
-import { chargeWords, doubtfulWords, formulaOf, unreadWords, unsaidWords } from "./make3d";
+import { formulaOf, unreadWords, unsaidWords } from "./make3d";
+import { chargeWords, doubtfulWords } from "./formulaSaid";
 import { drawingOf as drawingOfModel } from "./drawing";
 import { noPlugin, seedIn3d } from "./testdata/flatSeed";
 

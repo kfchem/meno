@@ -9,8 +9,10 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { arrangementMarked } from "../utils/arrangement";
 import { cleanUp } from "./cleanUp";
-import { layoutJob, nextFree } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { layoutJob } from "./engineLayout";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { apart, same } from "./testdata/oneDrawing";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)

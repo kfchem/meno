@@ -20,8 +20,10 @@ import { H_KEPT, hKeptStands } from "../utils/layoutMarks";
 import { layoutNoteLines, layoutNotesKey, layoutNotesOf, structureNoteSays, structureNotesOf } from "../utils/layoutNotes";
 import { readMarks } from "../utils/readMarks";
 import { cleanUp } from "./cleanUp";
-import { nextFree, stereoOf } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { stereoOf } from "./stereoOf";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({

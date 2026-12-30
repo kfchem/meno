@@ -70,7 +70,7 @@ describe("a held set opened and closed (docs/WORKFLOWS.md, *Held results*)", () 
     // (the ports are drawn by WebGL, an opened card's own in HTML: read as written - a click on one asks the store, its menu is the set's,
     //  what the port says gone first)
     const layer = readFileSync(join(__dirname, "../components/Workflow2D.tsx"), "utf8");
-    expect(layer).toMatch(/if \(!moved\) \{\s*st\.exitPortClicked\(from\.set\);\s*return;/);
+    expect(readFileSync(join(__dirname, "../components/wireDrawn.ts"), "utf8")).toMatch(/if \(!moved\) \{\s*st\.exitPortClicked\(from\.set\);\s*return;/);
     expect(layer).toMatch(/const onPort: HitHandlers = \{[\s\S]*?"exit" in of\) \{\s*const b = exitSet\(of\.exit\);\s*if \(b\) drawFrom\(asPress\(e\), \{ set: b\.id \}\);/);
     expect(layer).toMatch(/const onPort: HitHandlers = \{[\s\S]*?menu: \(key, _part, e\) => \{[\s\S]*?st\.exitPortHovered\(b\.id, false\);\s*st\.setWorkflowView\(\{ workflowMenu: \{ kind: "set", id: b\.id,/);
     expect(layer).toMatch(/exitsOf\(s\.kind\)\.map\([\s\S]*?onContextMenu=\{\(e\) => \{\s*\/\/[^\n]*\n\s*store\.getState\(\)\.exitPortHovered\(b\.id, false\);\s*menuOf\("set", b\.id\)\(e\);/);

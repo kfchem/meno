@@ -11,7 +11,7 @@ import ring from "../../../../lib/fileForms/testdata/ringNamedOfForm5.json?raw";
 import { RECORD, inCurrentForm, electronsAsFiled, groupsAsFiled, pairsAsFiled } from "../../../../lib/fileForms";
 import { readDrawn } from "../utils/copyPaste";
 import { structuresOf } from "../workflow/entries";
-import { partOf } from "./cleanUp";
+import { partOf } from "./structuresIn";
 import { readAnew } from "./readSince";
 
 /** How each structure of a page is read otherwise, by its first atom's id; null where it is not. */

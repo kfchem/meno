@@ -9,7 +9,8 @@ import { setName } from "../doers";
 import { exitNames, exitWords } from "../exitNames";
 import { intoNamed } from "../inputNames";
 import { inputsOf } from "../kinds";
-import { goneRound, roundedWay, setTakes, stepTakes, wireLanes, wireRoute, type WireEnds, type WireRouted } from "../look";
+import { setTakes, stepTakes, wireRoute, type WireEnds, type WireRouted } from "../look";
+import { goneRound, roundedWay, wireLanes } from "../wireLanes";
 import { unseenSets } from "../onPage";
 import { cardFrameOf, givenAbove, wireStart, wiresPass } from "../place";
 

@@ -8,7 +8,7 @@ import { lettersTall, textHad, textOf, type PageText } from "../../../../lib/pdf
 import { documentOf, useEditor, useEditorStore } from "../store";
 import type { CompoundSource, DrawnRecord, Model, WorkflowSet } from "../store/types";
 import { drawingSvg } from "../fileActions";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
 import { pagesSaid, PDF_GONE, regionOf, rowNumbers, rowPages, rowPdfs, rowsCopied } from "../utils/compoundSet";
@@ -19,7 +19,7 @@ import { captionSize, lensDpi, lensPictureOf } from "../utils/lensPicture";
 import { setName } from "./doers";
 import { drawingKey, setMembers } from "./entries";
 import { chooseRows } from "./setTable";
-import { STEREO_NOT_WRITTEN } from "./structuresTable";
+import { STEREO_NOT_WRITTEN } from "./stereoColumn";
 import { COMPOUND_ORDER, compoundOrder, orderPressed, type CompoundColumn, type CompoundOrder } from "./compoundOrder";
 import SortChevron from "./SortChevron";
 

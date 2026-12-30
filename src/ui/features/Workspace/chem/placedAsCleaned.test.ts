@@ -10,7 +10,8 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { cleanUp } from "./cleanUp";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 
 const PPH3 = "P(c1ccccc1)(c1ccccc1)c1ccccc1";
 

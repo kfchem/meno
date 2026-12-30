@@ -10,7 +10,8 @@
 import type { Molecule3D } from "../store/types";
 import { readRef } from "../../../../lib/chem/reference";
 import { WINDOW_3D, useAppSettings } from "../../../../lib/settings/appSettings";
-import { askWords, asksFirst, bareAtomsOf, bareWords, blocksOf, boxOf, conformersOnPage, moleculeOf, openIn, pageRounds, takenOnPage, turnedOver, withinWindow, type Box } from "../chem/make3d";
+import { conformersOnPage, moleculeOf, pageRounds, turnedOver, withinWindow } from "../chem/make3d";
+import { askWords, asksFirst, bareAtomsOf, bareWords, blocksOf, boxOf, openIn, takenOnPage, type Box } from "../chem/blocks3d";
 import { placeBeside } from "../chem/besideDrawings";
 import { isomersToMake } from "../chem/openStereo";
 import { isProjection, onlyStandardSugarChairs } from "../projections/projection";

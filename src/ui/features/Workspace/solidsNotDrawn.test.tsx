@@ -17,6 +17,7 @@ import { PICTURE_NOT_COPIED } from "./copyForms";
 import { PICTURE_NOT_MADE } from "./picture";
 import { WRITERS } from "../../../lib/io/writers";
 import { readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
+import "../../../testing/slidesThere";
 
 await (await import("../../../test/appsFiles")).appsFiles();
 

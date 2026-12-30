@@ -9,6 +9,7 @@ import type { FieldAim } from "./fieldAim";
 import { enterDoes, fieldReadings, fieldRows, readingSaid, type GroupReading } from "../quickAddSmiles";
 import { resolve, ringReading } from "../chem/resolve";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import "../../../../testing/cleaningThere";
 
 const L = NOMINAL_BOND_LENGTH;
 

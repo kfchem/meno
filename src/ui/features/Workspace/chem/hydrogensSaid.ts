@@ -9,7 +9,7 @@ import { hydrogenSaidOf, pairedOn, RAISED_TO, type HydrogenSaid } from "../../..
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import type { Model } from "../store/types";
 import { cipAnswersOf, cipJobsOf, type CipAnswer, type CipJob } from "./cipMarks";
-import { fragmentsHolding } from "./cleanUp";
+import { fragmentsHolding } from "./pieces";
 import { keepsAny, keptFrom } from "../configuration/kept";
 import { readingOf } from "../configuration/changes";
 

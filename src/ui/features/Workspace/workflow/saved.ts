@@ -10,7 +10,7 @@ import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member,
 import { readCarried3D, readDrawn, readPicture } from "../utils/copyPaste";
 import { numberIn, tableIn } from "../../../../lib/table";
 import { chartIn } from "../../../../lib/chart";
-import { diagramIn } from "../../../../lib/energyDiagram";
+import { diagramIn } from "../../../../lib/energyDiagramKept";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import type { KeptRole } from "../../../../lib/jobs";
@@ -18,7 +18,7 @@ import { KINDS, type SetHolds, type SetKind, type StepKind } from "./kinds";
 import { readAnswered, readAnswers, readAsked, readProposed } from "./asked";
 import { SET_KINDS } from "../../../../lib/plugins/steps";
 import { readDrawnRecord, structureMember } from "./entries";
-import { NAMED_KEPT, readRefused } from "./programs";
+import { NAMED_KEPT, readRefused } from "./programsKept";
 import { leftOut, readEach } from "../utils/readNotes";
 import { isJobKey } from "../../../../lib/jobKeys";
 

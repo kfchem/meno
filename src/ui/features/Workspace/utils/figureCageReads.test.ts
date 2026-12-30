@@ -21,7 +21,7 @@ import type { FigureDrawn, FigureLetter } from "../../../../lib/figure/drawn";
 import { readDrawnLabel } from "../../../../lib/figure/structure";
 import { readTracedPicture } from "../../../../lib/figure/tracedRead";
 import type { Model } from "../store/types";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { identityOfDrawn } from "../chem/identityOf";
 import { figureFrom, figureLabels, pictureResult } from "./figures";
 import { drawnFromSmiles } from "./smilesDrawn";

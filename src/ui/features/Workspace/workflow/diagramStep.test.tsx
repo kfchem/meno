@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
-import { diagramIn, frequenciesSaid, pointedSaid, type DiagramValue } from "../../../../lib/energyDiagram";
+import { frequenciesSaid, pointedSaid, type DiagramValue } from "../../../../lib/energyDiagram";
+import { diagramIn } from "../../../../lib/energyDiagramKept";
 import { readTable } from "../../../../lib/table";
 import { factor } from "../../../../lib/units";
 import type { Property } from "../../../../lib/entry";
@@ -10,11 +11,12 @@ import { countOf, MARKS_UNREAD } from "./entries";
 import { canWire, inputKey, resultOf, stateOf } from "./flow";
 import { addSet, addStep, addTableSet, connect, updateStep } from "./model";
 import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "./diagramOptions";
-import { howOf, kindInfo } from "./kinds";
+import { howOf, kindSaid } from "./kindSaid";
 import { stepOptions } from "./doers";
 import { runStep, whyNot, type RunWith } from "./run";
 import { readWorkflow } from "./saved";
 import { DiagramBody, NAME_RISE } from "./ValueBody";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 const KCAL = factor("Eh", "kcal/mol");
@@ -317,10 +319,10 @@ describe("an Energy diagram of outputs opened, its levels as its card lists them
     // (put down blank - its levels as they come, relative to the first - the card shows them listed, the first picked, and says which)
     const blank = diagramValues(options, { ...s.options, quantity: "energy", levels: "", reference: "" });
     expect([blank.levels, blank.reference, blank.quantity]).toEqual(["P\nR\nTS", "P", "energy"]);
-    expect(howOf(options, blank, kindInfo("energy-diagram").how)).toBe("ΔE, relative to P");
+    expect(howOf(options, blank, kindSaid("energy-diagram").how)).toBe("ΔE, relative to P");
     // (one its list no longer has: its list's default; one it has, as it is - by the name it is shown by)
     expect(diagramValues(listed, { reference: "R.out", levels: "R = HCN\nTS\nP" }).reference).toBe("R");
-    expect(howOf(listed, diagramValues(listed, { reference: "R", levels: "R = HCN\nTS\nQ\nTS" }), kindInfo("energy-diagram").how)).toBe("ΔE, relative to HCN");
+    expect(howOf(listed, diagramValues(listed, { reference: "R", levels: "R = HCN\nTS\nQ\nTS" }), kindSaid("energy-diagram").how)).toBe("ΔE, relative to HCN");
     // (Levels changed alone: the reference left as shown, blank, stays blank - the first as they are now listed - never P, as it stood)
     const shown = diagramValues(options, { quantity: "energy", levels: "", reference: "" });
     expect(diagramKept({ ...shown, levels: "R = HCN\nTS\nP" }, shown, { quantity: "energy", levels: "", reference: "" })).toEqual({ quantity: "energy", levels: "R = HCN\nTS\nP", reference: "", levelsBy: "", joinedBy: "", conformers: "" });

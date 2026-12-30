@@ -19,6 +19,7 @@ import { placePictures } from "../workflow/renderStep";
 import { entryMark } from "../workflow/sameEntry";
 import { placeResults, ranEmpty, showRun, keepRun, type RunResults, type RunWith } from "../workflow/run";
 import type { DrawnModel, DrawnRecord, Molecule3D, SlideStep, Thing, ThingKind } from "./types";
+import "../../../../testing/runsThere";
 
 const extentOf: RunWith["extentOf"] = () => ({ x0: -2, x1: 2, y0: -2, y1: 2 });
 const W: RunWith = { extentOf, byOf: () => "meno", now: 1 };

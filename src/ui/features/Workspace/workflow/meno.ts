@@ -7,10 +7,10 @@
  */
 import { speciesOf as speciesBy } from "../../../../lib/io/writers";
 import { stereoIdentity } from "../../../../lib/entry";
-import { constitutionGroupKey, constitutionOf } from "../../../../lib/nodes/group";
-import { identityAsked, identityKnown } from "../chem/identityOff";
+import { identityAsked } from "../chem/identityOff";
 import type { OptionValues } from "../../../../lib/options";
-import { compoundLetter, drawnAsEntry, entryOfSet, recordOfSet, entryState, FINISHED, freeEnergyOf, imaginaryOf, madeFrom, MARKS_UNREAD, notWeighed, weighedOnce, STATE_FINISHED, numberedRecord, recordNumber, shadowedIn, unlikeMade, type DrawnEntry, type SetEntry } from "./entries";
+import { compoundLetter, entryOfSet, entryState, FINISHED, imaginaryOf, MARKS_UNREAD, recordNumber, type DrawnEntry, type SetEntry } from "./entries";
+import { drawnAsEntry, freeEnergyOf, madeFrom, notWeighed, weighedOnce, STATE_FINISHED, numberedRecord, shadowedIn } from "./entriesMade";
 import { structureInputOf } from "../chem/identityOf";
 import { identity, type Identity } from "../../../../lib/chem/identity";
 import { LetGo } from "../../../../lib/work/keptWorker";
@@ -19,21 +19,22 @@ import { alikeIn, entries as countEntries, PROPERTY, symmetryHeld, workedOutAs, 
 import { enumerated, type Enumerated } from "./enumerate";
 import type { EnumerateAsked } from "./enumerateOff";
 import { matchAsks, type Asking, type LeftAsked } from "./matchAsked";
-import { combinedSet, comparedSet, displacedSet, measuredSet, fewerSideSet, mergedSet, atomMapSet, rebondedSet, restrainedSet, SET_ASIDE, speciesSet, taggedSet, comparedTorsionsSet, withSaid } from "./structureSteps";
+import { combinedSet, comparedSet, displacedSet, measuredSet, fewerSideSet, mergedSet, atomMapSet, rebondedSet, restrainedSet, speciesSet, taggedSet, comparedTorsionsSet, withSaid } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
 import type { Table } from "../../../../lib/table";
-import { positionIds, substituted } from "./substituents";
+import { substituted } from "./substituents";
+import { positionIds } from "./positions";
 import { whyCounted } from "../../../../lib/whyCounted";
 import { stateOfText } from "../../../../lib/chem/ligandsNotStated";
 import { rankedSet, valueKeysOf } from "./valueSteps";
 import { joinedSet } from "./joinStep";
 import { barrierSet } from "./barrierStep";
-import { asFirstInTurns, matchedSaid, noneMatched } from "./renumbered";
 import { ensembleSet } from "./ensembleStep";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { DrawnRecord, SeriesCore } from "../store/types";
-import { displaceRead, kindInfo, optionsOf, WINDOW_NEEDED, type Holds3D, type StepKind } from "./kinds";
+import { kindInfo, optionsOf, type Holds3D, type StepKind } from "./kinds";
+import { displaceRead, WINDOW_NEEDED } from "./kindSaid";
 import { rmsd } from "../../../../lib/chem/rigidFit";
-import { NEW_GEOMETRY } from "./copies";
 import { entryWeights, weighedSaid, withSymmetry } from "./forms";
 import { AlikeWhereTheyStand, cappedSaid, openSaid, SAME_CONFORMER, Sameness } from "./sameConformer";
 import { MirrorImages } from "./mirrorImage";
@@ -46,11 +47,12 @@ import { imaginaryWords, levelOf, type CalcInfo } from "../../../../lib/calc/out
 import { numberText } from "../../../../lib/calc/results";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { FAILURE_WORDS } from "./failures";
-import { convergedOf, heldWhy } from "./converged";
+import { convergedOf } from "./converged";
+import { heldWhy } from "./convergedSaid";
+import { plural, pushTo, asConformers, asConformersInTurns, SOMETIMES, never } from "./compoundKeys";
 
 /** Kilocalories per mole in a hartree (Meno's units table). */
 const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
-
 /** What a step did: the entries it kept - with their shares, where it found them - and those it set aside, as a set that holds `holds`; or why it could not. */
 export type Outcome = Outcome3D | DrawnOutcome;
 /** What a step did on molecules in 3D (`Outcome`). */
@@ -59,12 +61,8 @@ export type Outcome3D =
   | { ok: false; said: string };
 /** What a step did on structures drawn: those it kept and those it set aside, each as drawn (`DrawnEntry`); or why it could not. */
 export type DrawnOutcome = { ok: true; holds: "structures"; kept: DrawnEntry[]; aside: DrawnEntry[]; said: string; core?: SeriesCore } | { ok: false; said: string };
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 /** A molecule's calculation as far as its energies' level goes: its program, method, basis and solvation (run `energyLevels`). */
 export type CalcLevel = Pick<CalcInfo, "program" | "method" | "basis" | "solvation">;
-
 /** A Meno step of `kind` on `entries`, of a set that holds `holds`, with its options (over its kind's defaults) - and what their energies are, where it ranks by them (`energiesBy`), and each molecule's, by id, where it compares them across molecules (`energyLevels`). */
 export function runMeno(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, levels?: ReadonlyMap<number, CalcLevel>): Outcome3D {
   if (!entries.length) return { ok: false, said: "Nothing came in" };
@@ -110,10 +108,8 @@ export function runMeno(kind: StepKind, entries: readonly SetEntry[], holds: Hol
       return { ok: false, said: "Meno does not do this itself" };
   }
 }
-
 /** The kinds Meno does on two inputs, each a set's entries (workflow/structureSteps, workflow/joinStep): *Merge*, *Re-bond*, *Compare bonding*, *Compare torsions*, *Join*, *Atom map* and *Barrier*. */
 export const PAIRED: readonly StepKind[] = ["merge", "fewer-side", "rebond", "compare-bonding", "compare-torsions", "join", "atom-map", "barrier"];
-
 /** A Meno step of two inputs, `kind`, on what came into each - its first input's, `a`, and its second's, `b` - with its options (over its kind's defaults). */
 export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; holds: Holds3D }, b: { entries: readonly SetEntry[]; holds: Holds3D }, own?: OptionValues, asking?: Asking): Outcome3D {
   const o = optionsOf(kindInfo(kind).options ?? [], own);
@@ -163,7 +159,6 @@ export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; h
       return { ok: false, said: "Meno does not do this itself on two inputs" };
   }
 }
-
 /**
  * A Meno step of `kind` on structures drawn, each as drawn, with its
  * options (over its kind's defaults) - laid out in the workspace's `style`
@@ -191,7 +186,6 @@ export function runMenoDrawn(kind: StepKind, entries: readonly DrawnEntry[], own
       return { ok: false, said: "Meno does not do this itself on structures drawn" };
   }
 }
-
 /** What Enumerate is asked, from what came in and its options (`runMenoDrawn`), or why it cannot run. */
 export function enumerateAsked(entries: readonly DrawnEntry[], own?: OptionValues, style?: StyleChoice): EnumerateAsked | { ok: false; said: string } {
   if (entries.length > 1) return { ok: false, said: `Enumerate takes one structure drawn, its template: ${entries.length} came in` };
@@ -200,7 +194,6 @@ export function enumerateAsked(entries: readonly DrawnEntry[], own?: OptionValue
     ? { way: "substituents", template: entries[0].drawn, positions: positionIds(String(options.positions ?? "")), text: String(options.groups ?? ""), combine: options.combine === "together" ? "together" : "one", style }
     : { way: "lists", template: entries[0].drawn, text: String(options.lists ?? ""), style };
 }
-
 /** Enumerate's outcome from its products (`enumerated`, `substituted`): each with its record, made from its template's. */
 export function enumerateOutcome(r: Enumerated, entries: readonly DrawnEntry[], said: readonly string[]): DrawnOutcome {
   if (!r.ok) return { ok: false, said: r.problems.join(" \u00b7 ") };
@@ -218,8 +211,6 @@ export function enumerateOutcome(r: Enumerated, entries: readonly DrawnEntry[], 
   const valence = said.length ? said : ["Valence not checked", "Configurations left open not looked for"];
   return { ok: true, holds: "structures", kept: r.made.map((m) => as(m)), aside: r.aside.map((m) => as(m, m.why)), said: [...r.said, ...valence].join(" \u00b7 "), core: r.core };
 }
-
-
 /**
  * `runMeno`, Duplicates and As conformers done in turns that let the page
  * go on between them - thousands of conformers alike, or hundreds whose
@@ -234,7 +225,6 @@ export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[
   const options = optionsOf(kindInfo(kind).options ?? [], own);
   return inTurns((due) => duplicates(entries, holds, mirrorsOf(options), due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels), how);
 }
-
 /**
  * Duplicates on structures drawn done in turns, as on molecules in 3D
  * (`runMenoInTurns`): a thousand a model sampled take seconds. Each
@@ -248,9 +238,7 @@ export async function runDuplicatesDrawnInTurns(entries: readonly DrawnEntry[], 
   if (!asked) return null;
   return inTurns((due) => duplicatesDrawn(entries, due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, asked), how);
 }
-
 type Read = Pick<Identity, "text" | "complete"> & { unread: readonly number[] };
-
 /** Each of `entries`' identities, read off its drawing in turns and asked of the worker; null where it is stopped. */
 async function identitiesOfDrawn(entries: readonly DrawnEntry[], how: Turns): Promise<Read[] | null> {
   const inputs = await inTurns(
@@ -276,34 +264,10 @@ async function identitiesOfDrawn(entries: readonly DrawnEntry[], how: Turns): Pr
     clearInterval(watch);
   }
 }
-
 const readHere = (e: DrawnEntry): Read => {
   const { input, unread } = structureInputOf(e.drawn);
   return { ...identity(input), unread };
 };
-
-/**
- * An entry's compound as *Group* by constitution keys it (lib/nodes/group `constitutionGroupKey`): the same atoms, bonded the
- * same way, however numbered - a ring in either of its Kekule structures one (lib/chem/identity `constitutionKey`) - and of the
- * same charge and spin, as the programs are told them, so that a triplet is never a conformer of its singlet. Its
- * constitution's key as kept (chem/identityOff), asked first where a caller may wait (`compoundKeysAsked`): one not yet known
- * is worked out here where it is small, else asked of the worker - undefined, until its answer lands, and where none came.
- */
-export function compoundKey(e: SetEntry): string | undefined {
-  const record = recordOfSet(e);
-  const found = identityKnown(constitutionOf(record), "constitution");
-  return found && !found.late ? constitutionGroupKey(record, found.text) : undefined;
-}
-
-/**
- * Each entry's constitution's key (`compoundKey`) asked off the drawing thread (chem/identityOff `identityAsked`): a large
- * structure's takes several frames to work out, which the page does not wait on. Left where `signal` aborts: a key nobody waits for
- * is not worked out to its end.
- */
-export function compoundKeysAsked(entries: readonly SetEntry[], signal?: AbortSignal): Promise<void> {
-  return Promise.all(entries.map((e) => identityAsked(constitutionOf(recordOfSet(e)), "constitution", signal).catch(() => undefined))).then(() => undefined);
-}
-
 /**
  * An entry's charge and spin multiplicity, as the programs are told them
  * (lib/io/writers `speciesOf`): what a calculation it was read from said,
@@ -316,87 +280,14 @@ function speciesOf(e: Pick<SetEntry, "atoms" | "charge" | "multiplicity" | "skel
   const species = speciesBy({ atoms, bonds: [], ...(e.skeleton ? { skeleton: true } : {}) }, e);
   return species ? `${species.charge} ${species.multiplicity}` : "skeleton";
 }
-
-/**
- * `value` added to the group of `key` in `groups`, in place, and the groups
- * given back: grouping thousands of entries copied each group again for
- * every entry put in it, and took seconds at 20,000.
- */
-export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]> {
-  const group = groups.get(key);
-  if (group) group.push(value);
-  else groups.set(key, [value]);
-  return groups;
-}
-
-/** Why which stereoisomer an entry is is not known; none, where it is. */
-export function isomerUnknown({ stereo }: Pick<SetEntry, "stereo">): string | null {
-  if (stereoIdentity(stereo) != null) return null;
-  return !stereo ? "it has not been asked" : !stereo.perceived ? stereo.why : "a centre or double bond of it is left unspecified";
-}
-
-/** `asConformersInTurns`, done at once. */
-export const asConformers = (entries: readonly SetEntry[]): Outcome3D => drained(asConformersInTurns(entries, never));
-
-/**
- * A compound set as a conformer set: entries of the same constitution, as
- * *Group* by constitution takes it (`compoundKey`, its key asked before it
- * runs), and the same stereoisomer (lib/entry `stereoIdentity`, from each one's own
- * geometry, asked before it runs: kinds `perceives`) as conformers of one
- * compound, numbered in the order they came - where each compound's
- * entries were made alike (entries `unlikeMade`): one calculation's
- * energies in one list, what made them said once. Else not at all, and
- * why: an entry whose stereoisomer is not known - not asked, not
- * perceived, or a centre left unspecified - is no conformer of a known
- * compound; constitution alone would sum diastereomers. A conformer set has
- * one atom order, its first's: an entry whose atoms are listed in another -
- * another program's, another drawing's - is renumbered as its compound's
- * first (lib/chem/atomOrder `orderedAs`, ./renumbered), all it keeps by atom
- * with it, and counted - of its equal atoms, each the one that lays it
- * nearest the first, or said that a nearer could be missed (`matchedSaid`);
- * where which atom is which is not certain, not at all, and why. Those of
- * `past`, which the chemist is asked about, are passed over, the others
- * numbered as they came in.
- */
-function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean, past?: ReadonlySet<SetEntry>): Generator<number, Outcome3D> {
-  const unknown = entries.findIndex((e) => !past?.has(e) && isomerUnknown(e) != null);
-  if (unknown >= 0) return { ok: false, said: `Which stereoisomer entry ${unknown + 1} is is not known: ${isomerUnknown(entries[unknown])}` };
-  const keys = entries.map((e) => (past?.has(e) ? "" : compoundKey(e)));
-  const none = keys.findIndex((k) => k == null);
-  if (none >= 0) return { ok: false, said: `Which compound entry ${none + 1} is was not worked out in time` };
-  const groups = new Map<string, SetEntry[]>();
-  entries.forEach((e, i) => past?.has(e) || pushTo(groups, `${keys[i]}|${stereoIdentity(e.stereo)}`, e));
-  const kept: SetEntry[] = [];
-  const matched = noneMatched();
-  for (const [compound, came] of [...groups.values()].entries()) {
-    const through = kept.length;
-    const turns = asFirstInTurns(came, due);
-    let turn = turns.next();
-    for (; !turn.done; turn = turns.next()) yield through + turn.value;
-    const one = turn.value;
-    if ("why" in one) return { ok: false, said: `Compound ${compoundLetter(compound)}: which atom of entry ${entries.indexOf(came[one.at]) + 1} is which of entry ${entries.indexOf(came[0]) + 1} is not certain: ${one.why}` };
-    const unlike = unlikeMade(one.entries);
-    if (unlike) return { ok: false, said: `Compound ${compoundLetter(compound)}: ${unlike}` };
-    for (const key of ["moved", "cut", "kept", "unlike"] as const) matched[key] += one.matched[key];
-    kept.push(...one.entries.map((e, i) => ({ ...e, ...NEW_GEOMETRY, compound, number: i + 1 })));
-  }
-  const said = [plural(groups.size, "compound"), String(kept.length), ...(matched.moved ? [`atoms of ${matched.moved} put in the first's order`] : []), ...matchedSaid(matched)];
-  return { ok: true, holds: "conformers", kept, aside: [], said: said.join(" \u00b7 ") };
-}
-
 /** The entries of each compound, in the order they came. */
 function byCompound(entries: readonly SetEntry[]): SetEntry[][] {
   const out = new Map<number, SetEntry[]>();
   for (const e of entries) pushTo(out, e.compound, e);
   return [...out.values()];
 }
-
-/** Meno's names on an entry in 3D that say something where none has one - that no run failed, that no frequencies were worked out, that there is no second imaginary one - and so are never refused as no property any has. */
-export const SOMETIMES: readonly string[] = ["name", "failure", "converged", "mirror", "degeneracy", "imaginary", "imaginary.first", "imaginary.second"];
-
 /** The properties a Filter's condition reads: its own, and the one it is compared with where it is another of the entry's. */
 const namesOf = (c: Condition): string[] => ("its" in c ? [c.property, c.its] : [c.property]);
-
 /**
  * Entries kept by conditions on their properties (lib/nodes `filter`), read
  * as each is an entry (`entryOfSet`): those that meet them, the rest set
@@ -430,10 +321,8 @@ function filtered(entries: readonly SetEntry[], holds: Holds3D, text: string, ma
   const back = (es: readonly { id: string }[]) => es.map((e) => entries[Number(e.id)]);
   return { ok: true, holds, kept: back(out.exits.kept), aside: back(out.exits.rest), said: out.said };
 }
-
 /** Why Duplicates refuses a set of structures drawn and molecules in 3D together: one comparison is not the other's. */
 export const DRAWN_AND_3D = "Structures drawn and molecules in 3D together: compare them in separate steps";
-
 /**
  * *Duplicates* on structures drawn (docs/WORKFLOWS.md, *Duplicates on
  * structures drawn*): alike is the same structure by Meno's identity -
@@ -498,7 +387,6 @@ function* duplicatesDrawn(entries: readonly DrawnEntry[], due: () => boolean, gr
     (without ? ` \u00b7 ${without} without ${by}, compared among themselves` : "");
   return { ok: true, holds: "structures", kept, aside, said };
 }
-
 /**
  * *Filter* on structures drawn (lib/nodes `filter`): each read by its
  * record alone - the properties a step gave it (Descriptors' molecular
@@ -550,7 +438,6 @@ function filteredDrawn(entries: readonly DrawnEntry[], text: string, match: "all
   });
   return { ok: true, holds: "structures", kept, aside, said: out.said };
 }
-
 /** Where compounds have one conformer each, so that a window or shares over them can do nothing: how many, said after a step's line - none where none has. */
 function onesSaid(entries: readonly SetEntry[]): string {
   const groups = byCompound(entries);
@@ -559,12 +446,9 @@ function onesSaid(entries: readonly SetEntry[]): string {
   if (ones === groups.length) return groups.length === 1 ? " · the compound has one conformer" : " · each compound has one conformer";
   return ` · ${ones === 1 ? "1 compound has" : `${ones} compounds have`} one conformer`;
 }
-
 const NO_ENERGY: Outcome3D = { ok: false, said: "Not every entry has an energy" };
-
 /** Whether an entry has an energy: one that is a number - NaN or an infinite one is none. */
 export const hasEnergy = (e: SetEntry): boolean => e.energy != null && Number.isFinite(e.energy);
-
 /**
  * The energy a window or shares are worked out on (docs/WORKFLOWS.md,
  * *Which energy*): the free energy G, where every entry has one (entries
@@ -581,7 +465,6 @@ export type Basis = {
   free: boolean;
   words: string;
 };
-
 /**
  * What an entry's energy is, in the words Meno says it in elsewhere: where
  * what made it names what its energies are from - a force field's, as a
@@ -594,13 +477,11 @@ export function energyWords(e: SetEntry): string {
   if (from) return `energies from ${from}`;
   return e.calc?.program || e.calc?.method ? "electronic energies" : "energies";
 }
-
 /** What entries' energies are (`energyWords`): their one kind, where all are of it - else energies alone, never one kind for all. */
 export const energiesWords = (entries: readonly SetEntry[]): string => {
   const kinds = new Set(entries.filter(hasEnergy).map(energyWords));
   return kinds.size === 1 ? [...kinds][0] : "energies";
 };
-
 export function basisOf(entries: readonly SetEntry[], kelvin?: number, groups: readonly { said: string; entries: readonly SetEntry[] }[] = byCompound(entries).map((c) => ({ said: `compound ${compoundLetter(c[0].compound)}'s`, entries: c }))): Basis {
   const name = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
   const electronic = (why?: string): Basis => ({
@@ -635,10 +516,8 @@ export function basisOf(entries: readonly SetEntry[], kelvin?: number, groups: r
   const of = (e: SetEntry) => g.get(e) ?? freeEnergyOf(e)!;
   return { energy: (e) => of(e).value as number, held: (e) => symmetryHeld(PROPERTY.freeEnergy, of(e)), free: true, words };
 }
-
 /** Entries as a part of their compound's conformers (`SetEntry.partOf`). */
 const asPart = (g: readonly SetEntry[]): SetEntry[] => g.map((e) => (e.partOf ? e : { ...e, partOf: true as const }));
-
 /**
  * Each compound's conformers within `kcal` of its lowest; the rest set
  * aside. A compound split between the two, a part of it in each
@@ -668,15 +547,11 @@ function energyWindow(entries: readonly SetEntry[], kcal: number, holds: Holds3D
   }
   return { ok: true, holds: "conformers", kept, aside, said: `${kept.length} of ${entries.length} kept, on ${basis.words}${onesSaid(entries)}` };
 }
-
 const NO_WINDOW: Outcome3D = { ok: false, said: "The window must be 0 kcal/mol or more" };
-
 /** An Energy window's window as its options hold it, a number - none (NaN) where there is none, never an empty text read as 0. */
 const windowOf = (v: string | number | boolean | undefined): number => (typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : Number.NaN);
-
 /** Why a window cannot be used: none given - the chemist's to give, there being no default - or one below 0 or past any number; else none. */
 const windowRefused = (kcal: number): Outcome3D | null => (Number.isNaN(kcal) ? { ok: false, said: WINDOW_NEEDED } : Number.isFinite(kcal) && kcal >= 0 ? null : NO_WINDOW);
-
 /** What an entry is, as its frequencies say: a saddle point where it has an imaginary one, a minimum where they were worked out with none, else not known (entries `imaginaryOf`). */
 const kindOf = (e: SetEntry): "minimum" | "saddle point" | "not known" => {
   const im = imaginaryOf(e);
@@ -684,7 +559,6 @@ const kindOf = (e: SetEntry): "minimum" | "saddle point" | "not known" => {
 };
 /** An entry as a step's line names it: its compound's letter and its number ("b #2"). */
 const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
-
 /**
  * Entries within `kcal` of the lowest of those with the same value of
  * `name` (*Within: Each value of a property* - a path, a product): each
@@ -750,11 +624,9 @@ function energyWindowByValue(entries: readonly SetEntry[], holds: Holds3D, kcal:
   const kinds = unknown ? ` · ${unknown === groups.size ? "whether minima or saddle points not known" : `${unknown} of ${groups.size} ${name}s: whether minima or saddle points not known`} (no frequencies)` : "";
   return { ok: true, holds, kept: keptOut, aside, said: `${keptOut.length} of ${countEntries(entries.length)} kept, on ${basis.words}${rest}${kinds}` };
 }
-
 /** How Duplicates takes a conformer's mirror image, in an achiral molecule: kept apart (the default), or counted in its twin. */
 type Mirrors = "apart" | "counted";
 const mirrorsOf = (options: OptionValues): Mirrors => (options.mirrors === "counted" ? "counted" : "apart");
-
 /**
  * Each entry unlike the others kept: an entry that is the same conformer as
  * one kept before it (workflow/sameConformer: all atoms within 0.01 Å, over
@@ -971,10 +843,8 @@ function* duplicates(entries: readonly SetEntry[], holds: Holds3D, mirrors: Mirr
   const first = asCame ? ` · where one of those alike has no energy, the first kept` : "";
   return { ok: true, holds, kept: keptOnes.map(part), aside, said: `${keptOnes.length} of ${countEntries(entries.length)} kept${rest}${first}${twins}${cap}${kinds}` };
 }
-
 /** Why those alike across compounds are set aside, before how their energies differ (`levelsOf`): the line counts them under one reason. */
 const LOWER_UNKNOWN = "alike, but which is lower is not known";
-
 /**
  * How entries' energies were worked out, where Duplicates keeps the lower
  * of those alike across compounds: their free energies, where each has one
@@ -1005,12 +875,10 @@ function levelsOf(g: readonly SetEntry[], levels?: ReadonlyMap<number, CalcLevel
   if (k >= 0) return { unlike: `energies differ in level, ${said(g[0])} (${named(g[0])}) and ${said(g[k])} (${named(g[k])})` };
   return { energy: (e) => e.energy! };
 }
-
 const atomsOf = (e: SetEntry) => e.atoms.map((a) => a.el).join(" ");
 /** An entry's atoms by what each is - element and isotope - in no order: what entries numbered each their own way are first grouped by. */
 const formulaOf = (e: SetEntry) => e.atoms.map((a) => `${a.isotope ?? ""}${a.el}`).sort().join(" ");
 const bondsOf = (e: SetEntry) => e.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}:${orderSaid(b)}`).sort().join(" ");
-
 /**
  * Of `order` - entries of the same atoms in the same order - those kept,
  * each unlike every one kept before it: its RMSD after the best fit to
@@ -1024,10 +892,6 @@ const bondsOf = (e: SetEntry) => e.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${M
 export function keptApart(order: readonly SetEntry[], most: number, measure: (p: readonly number[], q: readonly number[]) => number = rmsd): SetEntry[] {
   return drained(keptApartInTurns(order, most, measure, never));
 }
-
-/** A turn that is never over: work done at once. */
-const never = () => false;
-
 /** `keptApart`, in turns, each over once it is `due`: after each, how many of `order` it has been through. */
 function* keptApartInTurns(order: readonly SetEntry[], most: number, measure: (p: readonly number[], q: readonly number[]) => number, due: () => boolean): Generator<number, SetEntry[]> {
   // (bounds worked out in floating point, given a hair's room: one alike by a hair is never passed over)
@@ -1060,7 +924,6 @@ function* keptApartInTurns(order: readonly SetEntry[], most: number, measure: (p
   }
   return out;
 }
-
 /** A geometry's atoms' distances from its middle, in their order, and its radius of gyration. */
 function shapeOf(xyz: readonly number[]): { radii: Float64Array; rg: number } {
   const n = xyz.length / 3;
@@ -1084,14 +947,12 @@ function shapeOf(xyz: readonly number[]): { radii: Float64Array; rg: number } {
   }
   return { radii, rg: n ? Math.sqrt(sum / n) : 0 };
 }
-
 /** The least RMSD two geometries could have after any fit, from their atoms' distances from their middles: each atom at least as far from its fellow as their distances differ. */
 function apartAtLeast(p: Float64Array, q: Float64Array): number {
   let sum = 0;
   for (let i = 0; i < p.length; i++) sum += (p[i] - q[i]) ** 2;
   return p.length ? Math.sqrt(sum / p.length) : 0;
 }
-
 /**
  * Why `entries` cannot be weighed against one another by their energies,
  * where one is no result to stand on or no minimum: every one that failed,
@@ -1115,7 +976,6 @@ export function notAllMinima(entries: readonly SetEntry[]): string | null {
   if (!saddles.length) return null;
   return saddles.length === 1 ? `${saddles[0]}: it is no minimum - take it out first` : `${saddles.join("; ")}: they are no minima - take them out first`;
 }
-
 /**
  * Of entries a value is read from as a result - an energy diagram's levels
  * - those that are none: one that failed, by any kind (not converged,
@@ -1131,14 +991,12 @@ export function notAllMinima(entries: readonly SetEntry[]): string | null {
  */
 /** The condition that keeps only the entries that are results to stand on, as a Filter is given it (entries `entryState`, `STATE_FINISHED`). */
 export { STATE_FINISHED };
-
 export function notResults(entries: readonly SetEntry[], name: (k: number) => string): string | null {
   const bad = entries.flatMap((e, k) =>
     e.failed ? [`${name(k)} #${e.number} ${FAILURE_WORDS[e.failed.kind] ?? e.failed.kind}`] : e.marksUnread ? [`${name(k)} #${e.number}: ${MARKS_UNREAD}`] : [],
   );
   return bad.length ? `Not every entry is a result to stand on: ${bad.join("; ")} - take ${bad.length === 1 ? "it" : "them"} out first (a Filter on "${STATE_FINISHED}")` : null;
 }
-
 /**
  * Each conformer's Boltzmann population within its compound at `kelvin`.
  * Of a part of a search's conformers (`partOf`), shares over those given,
@@ -1183,7 +1041,6 @@ function populations(given: readonly SetEntry[], kelvin: number): Outcome3D {
     said: `${plural(groups.length, "compound")} at ${kelvin} K, from ${basis.words}${onesSaid(entries)}${over}${weighedSaid(entries, basis.held)}`,
   };
 }
-
 /**
  * One conformer of each compound, chosen on purpose (docs/WORKFLOWS.md,
  * *Kinds of step*): its lowest in energy - or, given `number`, the one of
@@ -1212,4 +1069,3 @@ function chooseOne(entries: readonly SetEntry[], number: number | null, by?: str
     groups.length === 1 ? `#${kept[0].number} of ${entries.length}, ${which}` : `${plural(groups.length, "compound")}, each its ${number == null ? "lowest" : `#${number}`}`;
   return { ok: true, holds: "molecules", kept, aside, said: by && number == null ? `${said} · ${by}` : said };
 }
-

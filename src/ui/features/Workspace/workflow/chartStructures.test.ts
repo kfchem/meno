@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { Property } from "../../../../lib/entry";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord } from "../store/types";
-import { BEFORE_THE_EDIT, STATE_FINISHED } from "./entries";
+import { BEFORE_THE_EDIT } from "./entries";
+import { STATE_FINISHED } from "./entriesMade";
 import { inputKey, resultOf } from "./flow";
 import { addStep, connect, setRan } from "./model";
 import { placeResults, runStep, type RunWith } from "./run";
 import { takes } from "./kinds";
 import { notFinishedRows } from "./structuresTable";
 import { DRAWN_ON_PAGE } from "./look";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 

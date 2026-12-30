@@ -13,7 +13,8 @@
  * its own drawing is free.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import type { Box, Turned } from "./make3d";
+import type { Turned } from "./make3d";
+import type { Box } from "./blocks3d";
 
 /** The room between a drawing and the molecule in 3D that rises out of it, and between molecules. */
 export const GAP = 1.5 * NOMINAL_BOND_LENGTH;

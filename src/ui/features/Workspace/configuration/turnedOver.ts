@@ -6,9 +6,9 @@
  */
 import { sameConfiguration } from "../../../../lib/layout/drawn";
 import type { Tetrahedral } from "../../../../lib/chem/perception/stereo/types";
-import { fragmentsHolding } from "../chem/cleanUp";
+import { fragmentsHolding } from "../chem/pieces";
 import { wedgesStating, wedgesTurned, withWedgeChange, type WedgeChange } from "../chem/drawing";
-import { stereoOf } from "../chem/engineLayout";
+import { stereoOf } from "../chem/stereoOf";
 import type { Bond, Model } from "../store/types";
 import type { TurnedBond } from "../utils/selection";
 import { atomsKeeping } from "./kept";

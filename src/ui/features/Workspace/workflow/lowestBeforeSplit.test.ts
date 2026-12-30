@@ -18,6 +18,7 @@ import { addSet, addStep, connect } from "./model";
 import { isFailure, workedOf } from "./programs";
 import { resultsOf, runStep, type RunWith } from "./run";
 import { aboveSaid, framesMolecule, tableRows } from "./setTable";
+import "../../../../testing/runsThere";
 
 /*
  * docs/WORKFLOWS.md, *One lowest*. Six conformers of one compound, made up,

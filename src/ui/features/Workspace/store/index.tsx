@@ -57,6 +57,7 @@ import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
 import { sayOfWorkspace } from "../../../notices";
 import { standsOn, usePage } from "../../../page";
 import { usePageUse } from "../pageParts";
+import { drawnFrom } from "../parts/asked";
 import { putToUse } from "./lookedAt";
 
 // Re-export types for backward compatibility
@@ -611,8 +612,8 @@ export function createEditorStore(
     ...createCaptionsSlice(doc, set),
     ...createPdfsSlice(doc, set, get),
     ...createPicturesSlice(doc, set),
-    ...createWorkflowSlice(doc, set, get),
-    ...createSlidesSlice(doc, set, get),
+    ...createWorkflowSlice(doc, set, get, () => store),
+    ...createSlidesSlice(doc, set, get, () => store),
     ...createShapesSlice(doc, set),
     ...createCyclesSlice(doc, set),
     ...createConversationsSlice(doc, set, get, trialOf),
@@ -638,6 +639,7 @@ export function storeOf(doc: DocumentStore<WorkspaceDocument>): EditorStore {
     store = createEditorStore(doc);
     storesOf.set(doc, store);
     docsOf.set(store, doc);
+    drawnFrom(store, doc);
   }
   return store;
 }

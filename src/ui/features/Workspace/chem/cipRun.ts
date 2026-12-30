@@ -8,7 +8,7 @@
 import { keptWorker, LetGo } from "../../../../lib/work/keptWorker";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, type CipAnswer, type CipJob, type CipMarks } from "./cipMarks";
 import type { Model } from "../store/types";
-import { fragmentsHolding } from "./cleanUp";
+import { fragmentsHolding } from "./pieces";
 import { ownNames } from "../configuration/names";
 import { hydrogenJobsOf, hydrogensSaidFrom } from "./hydrogensSaid";
 import type { HydrogenSaid } from "../../../../lib/chem/hydrogenSaid";

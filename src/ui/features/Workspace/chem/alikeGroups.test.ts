@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import type { Model } from "../store/types";
 import { alikeIn } from "./alikeGroups";
-import { sameStereo, stereoOf } from "./engineLayout";
+import { stereoOf } from "./stereoOf";
+import { sameStereo } from "./sameStereo";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 
 const atom = (id: number, x: number, y: number, el = "C") => ({ id, x, y, r: 0.9, el });

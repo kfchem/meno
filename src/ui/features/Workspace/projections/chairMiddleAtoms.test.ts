@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { cipMarksOf } from "../chem/cipMarks";
-import { blockOf } from "../chem/make3d";
+import { blockOf } from "../chem/blocks3d";
 import { blocksRead, leftByMeno } from "../chem/menoIsomers";
 import type { Atom, Bond, Model } from "../store/types";
 import { dropOutcome } from "../utils/dropOutcome";

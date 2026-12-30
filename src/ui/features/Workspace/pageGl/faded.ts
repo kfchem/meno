@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef } from "react";
+import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import { fading, presenceAt, presentAt, type Present } from "./presence";
 
 /**
@@ -66,4 +67,9 @@ export function useEasedValues(targets: ReadonlyMap<string, number>, ms = 150): 
     return () => cancelAnimationFrame(id);
   });
   return out;
+}
+
+/** A look's value (0..1, moving linearly toward `to`) as it is drawn: coming with `EASE`, going with `EASE_LEAVE` as a highlight does (docs/LOOK.md), so it arrives softly either way. */
+export function lookShaped(x: number, to: 0 | 1): number {
+  return to === 1 ? eased(EASE, x) : 1 - eased(EASE_LEAVE, 1 - x);
 }

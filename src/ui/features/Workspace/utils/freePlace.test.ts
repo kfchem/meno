@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { footOf, freePlace, labelBoxes, labelledPart, pageBoxes, shownBeside, takenBy3d } from "./freePlace";
-import { blocksOf, boxOf } from "../chem/make3d";
+import { blocksOf, boxOf } from "../chem/blocks3d";
 import { placeBeside } from "../chem/besideDrawings";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";

@@ -4,7 +4,8 @@ import { conformersSoughtOf, MOST_CONFORMERS } from "../../../../lib/chem/confor
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { blocksOf, conformersGrowing, pageRounds, partRounds, type PageRounds } from "./make3d";
+import { conformersGrowing, pageRounds, partRounds, type PageRounds } from "./make3d";
+import { blocksOf } from "./blocks3d";
 import { partsAlone } from "./partsAlone";
 
 // Each part of a structure of several parts is searched in rounds of its own: its first round, where the chemist has chosen none, the

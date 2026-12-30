@@ -10,7 +10,7 @@ import { identity } from "../../../../lib/chem/identity";
 import type { SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import type { Model } from "../store/types";
 import { drawingKey, hash, keyText, structureInputOf } from "../workflow/entries";
 import { noting } from "./readNotes";

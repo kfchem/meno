@@ -43,7 +43,7 @@ import { frameWords, wordsReach } from "./frameWords";
 import { styleOf } from "../../../../lib/chem/style";
 import { surfaceOf } from "../utils/surfaces";
 import { carriedOf } from "../utils/workspace";
-import { readPrepared } from "../workflow/programs";
+import { readPrepared } from "../workflow/programPrepared";
 import { progressOf, renderer, SCENE } from "./renderer";
 import { renderScene, type RenderAsk, type Shown3D } from "./renderScene";
 

@@ -2,13 +2,17 @@
 
 import { PART_FILES } from "../../src/ui/features/Workspace/parts/files";
 
+/** What a part with a door shares with a worker, a file beside the door's own: the part, by that file's name. */
+const BESIDE_A_DOOR: Readonly<Record<string, keyof typeof PART_FILES>> = { structuresRead: "pictureReading" };
+
 /** The part a built file is of, by its name without its mark: the entry and what loads with it are one, the element; all the files of what edits, those it loads later too, are one, the editor, and all of what copies; the workers of each are another. */
 export function partOf(file: string): string {
   const apart = /^(editing|copying)[\\/]/.exec(file)?.[1];
   // (a part of the app's page with a door of its own, by its door: src/ui/features/Workspace/parts)
   const door = apart === "editing" && apartName(file)?.slice("editing/".length);
   if (door && door in PART_FILES) return door;
-  if (apart) return (apart === "editing" ? "editor" : apart) + (/worker-[\w-]{8}\.js$/i.test(file) ? "Workers" : "");
+  if (door && door in BESIDE_A_DOOR) return BESIDE_A_DOOR[door];
+  if (apart) return (apart === "editing" ? "editor" : apart) + (/worker(whole)?-[\w-]{8}\.js$/i.test(file) ? "Workers" : "");
   const name = file.split(/[\\/]/).pop()!.replace(/\.js$/, "");
   return name === "meno-workspace" ? "element" : name.replace(/-[\w-]{8}$/, "");
 }
@@ -29,8 +33,8 @@ export function filesApart(built: readonly Built[]): Record<string, number> {
 /** A built module: its file, and those it imports as it loads, both under the build's folder. */
 export type Built = { fileName: string; imports: readonly string[] };
 
-/** What every page asks for of the part that edits, looked at or edited: the page, what lays out and what shades a molecule in their workers, and what it fetches as it is mounted. */
-const THE_PAGE = ["editing/editor", "editing/layoutWorker", "editing/occlusionWorker", "editing/opentype", "editing/server.browser"];
+/** What every page asks for of the part that edits, looked at or edited: the page, what shades a molecule in its worker, and what it fetches as it is mounted. */
+const THE_PAGE = ["editing/editor", "editing/occlusionWorker", "editing/opentype", "editing/server.browser"];
 
 /** The parts a page asks for, by what is in it, and of a part built apart the files; each brings what it imports. A worker built with the page's files takes them from the page's. */
 export const PAGES: Readonly<Record<string, readonly string[]>> = {
@@ -38,11 +42,13 @@ export const PAGES: Readonly<Record<string, readonly string[]>> = {
   "a molfile": ["element", "picture", "reader"],
   "a SMILES": ["element", "picture", "layout", "layoutWorker"],
   "a SMILES, no worker let start": ["element", "picture", "layout"],
-  "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker"],
+  "a SMILES, and its molfile taken": ["element", "picture", "layout", "layoutWorker", "writer"],
   "the app's page by itself, no part fetched": ["editing/editor"],
   "a structure looked at": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
   "a drawing edited": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE],
+  "a drawing cleaned up": ["element", "picture", "layout", "layoutWorker", ...THE_PAGE, "editing/cleaning", "editing/layOut"],
   "a molecule looked at": ["element", "picture", ...THE_PAGE, "editing/builtinWorker", "editing/menoAlone"],
+  "a structure read out of a picture": ["element", "picture", ...THE_PAGE, "editing/pictureReading", "editing/pictureWorker"],
 };
 
 /** The files a page of `asked` parts fetches of `built`, each once. */

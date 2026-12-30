@@ -57,6 +57,7 @@ import StrokeStart2D from "./StrokeStart2D";
 import ThingWays2D from "./ThingWays2D";
 import UnitBrackets2D from "./UnitBrackets2D";
 import Wedges2D from "./Wedges2D";
+import SelectionPort2D from "./SelectionPort2D";
 import Workflow2D from "./Workflow2D";
 
 /** The components mounted, by name, `m` the structure put down: those told what to draw are told all of it. */
@@ -102,6 +103,7 @@ export const DRAWN_PARTS: Record<string, (m: Model) => ReactNode> = {
   Captions2D: () => <Captions2D />,
   ThingWays2D: () => <ThingWays2D />,
   Workflow2D: () => <Workflow2D />,
+  SelectionPort2D: () => <SelectionPort2D />,
   Guides2D: () => <Guides2D />,
   StackSwap2D: () => <StackSwap2D />,
   StackChips2D: () => <StackChips2D />,

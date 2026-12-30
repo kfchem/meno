@@ -9,11 +9,13 @@ import { DEFAULT_STYLE_CHOICE, MENO, type DrawingStyle } from "../../../../lib/c
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Model } from "../store/types";
-import { namedArriving } from "../utils/quickAddSmiles";
-import { cleanUp, complexOf, labelJudged } from "./cleanUp";
+import { namedArriving } from "./namedArriving";
+import { cleanUp, complexOf } from "./cleanUp";
+import { labelJudged } from "./piecesAsked";
 import { complexesKept, keptIdentity, unpacked, type KeptComplex } from "./complexesKept";
 import { fourForms } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import * as layOut from "./layOut";
 import { measured } from "../../../../testing/timeouts";
 

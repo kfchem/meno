@@ -5,11 +5,12 @@ import type { DrawnModel } from "../store/types";
 import { inside, type Frame } from "./entries";
 import { resultOf } from "./flow";
 import { exitPlace, inputsOf } from "./kinds";
-import { BETWEEN, WIRE_ROOM, byTurn, CARD_H, CARD_TALL, CARD_W, framesHash, pointsFor, wirePath, wireRoute, type WireWay, GAP, inputLead, nearWire, PORT_DOWN, PORT_STEP, PX, setGives, setTakes, stepGives, stepTakes, WIRE_TURNS, wireCurve, wireToward, shapeMoved, FrameBudget, wireKey, doublesBack, WireEasing, wireLanes } from "./look";
+import { BETWEEN, WIRE_ROOM, byTurn, CARD_H, CARD_TALL, CARD_W, wirePath, wireRoute, type WireWay, GAP, inputLead, nearWire, PORT_DOWN, PORT_STEP, PX, setGives, setTakes, stepGives, stepTakes, WIRE_TURNS, wireCurve, doublesBack } from "./look";
+import { framesHash, pointsFor, wireToward, shapeMoved, FrameBudget, wireKey, WireEasing, wireLanes } from "./wireLanes";
 import { addStep, connect } from "./model";
 import { askedFrame, clearOf, placeCard } from "./place";
 import { setsOnPage } from "./onPage";
-import { boxOf } from "../chem/make3d";
+import { boxOf } from "../chem/blocks3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { placeResults, type RunResults, type RunWith } from "./run";
 

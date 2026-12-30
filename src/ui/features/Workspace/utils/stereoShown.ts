@@ -11,7 +11,7 @@
  * "Show". The words name only the kinds the target has: R/S, E/Z, or both.
  */
 import { candidatesDrawn } from "../chem/candidatesDrawn";
-import { partOf } from "../chem/cleanUp";
+import { partOf } from "../chem/structuresIn";
 import { stereoShownOf } from "../document";
 import type { Model, Molecule3D } from "../store/types";
 

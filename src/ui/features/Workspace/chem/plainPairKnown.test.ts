@@ -20,7 +20,7 @@ import { laidOut } from "./cleanUp";
 import { undrawnHydrogens, valenceTakenAt } from "./drawing";
 import { drawnSmiles } from "./drawnSmiles";
 import { identityOfDrawn } from "./identityOf";
-import { blockOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 import { openStereo } from "./openStereo";
 
 type Atom = Model["atoms"][number];

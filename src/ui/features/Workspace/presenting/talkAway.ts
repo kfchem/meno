@@ -12,9 +12,9 @@ import { useEditorStoreIfAny } from "../store";
 import type { EditorState, Model } from "../store/types";
 import { refPageOf } from "../utils/relations";
 import { thingGroupsOf } from "../utils/thingWays";
-import { structureNames } from "./slideSteps";
+import { sameAway, structureNames } from "./slideSteps";
 import type { OnItsWay } from "./moleculesBetween";
-import { sameAway, type Away } from "./talkMotion";
+import type { Away } from "./talkMotion";
 
 /** The things not there, asked as a drawing needs: by a thing's key (a "+": `plus:3`), or a structure's by any of its atoms. */
 export type AwayNow = {

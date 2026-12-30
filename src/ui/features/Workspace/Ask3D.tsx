@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect, useRef } from "react";
-import { askWords, type Open } from "./chem/make3d";
+import { askWords, type Open } from "./chem/blocks3d";
 import { useInFront } from "../../layouts/inFront";
 import { useHost } from "../../../lib/page/host";
 

@@ -14,10 +14,11 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { COMPLEXES } from "./arrowsTyped.fixtures";
 import { cleanUp } from "./cleanUp";
 import { smilesToCopy } from "./drawnSmiles";
-import { nextFree } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityOfStructure } from "./identityOf";
-import { blocksOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({

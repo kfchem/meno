@@ -378,9 +378,11 @@ notices*). It comes in parts, each fetched when something given needs it:
 - the picture (`picture.ts`): what draws. Nothing that reads a file or lays a
   structure out.
 - the reader (`reader.ts`): a molfile or an RXN file, read.
-- the layout (`layout.ts`): a SMILES, or a file with no places; and the structure
-  as text, whose writers read labels by the layout. The engine is a file of its
-  own beside it, which the layout's worker takes too.
+- the layout (`layout.ts`): a SMILES, or a file with no places. The engine is a
+  file of its own beside it, which the layout's worker takes too, and so is what
+  the app's page has of it from the first (`layoutShared`).
+- the writer (`writer.ts`): the structure as text, fetched where its text is asked
+  for, by `get` or by the form it is a field of.
 
 The engine runs in the app's own layout worker (`Workspace/chem/layOut.ts`). A
 browser starts one only from the page's own site, and a page's policy may forbid
@@ -603,17 +605,41 @@ another time is not there with any.
   picture only once `Workspace` has told `wholeDrawn`: the first frame drawn since it
   came in front with nothing on its way and every letter set
   (`components/wholeFrame.tsx`; what waits for its letters says so in its
-  `userData`). Given back, the picture written anew is laid under the page atom on
+  `userData`). Till then the page is not seen (`components/pageSeen.ts`), and nothing
+  on it eases: letters, structures and the lines of tables stand there as they are
+  given, and what is taken off is gone, so that no easing is waited for. From then on
+  all of it eases as in the app, whose page is seen from the start. Given back, the picture written anew is laid under the page atom on
   atom, the page fades off it, and only then does the picture go to its own place,
   where the page had been panned or zoomed. The element keeps its size throughout.
-- **Built apart.** `vite.web.config.ts` builds it by itself into `dist-web/editing/`,
-  its workers with it, which have a ceiling of their own (`editorWorkers`).
-  Each worker is built whole, as in the app: a file it shared with the page would hold
-  all the page calls of it, so that the worker took in more than it runs, and started
-  later. A new worker gets a question in `scripts/browser/workers.ts`, by which
-  `browser-element` starts each and holds its answer.
-  Built with the parts that show, the modules both run on would carry what only the
-  editor calls of them, to every page that only shows a structure.
+- **Built with the picture's parts, each module they share cut in two.** What only the
+  page asks for is in `dist-web/editing/`, its workers with it, which have a ceiling of
+  their own (`editorWorkers`); the parts in `parts/` that showed the picture are the
+  page's too, and no visitor fetches them twice. A bundler keeps a module in one file,
+  with all that anyone calls of it, so every page that shows a structure would fetch what
+  only the editor calls of the modules both run on. `vite.shared.ts` therefore cuts each,
+  between its statements, as the build reads it: what the picture calls, with all that
+  calls and all that is done as the module loads, and the rest, which imports that. Each
+  statement is in one of the two, as it was written, so what a module keeps is kept once
+  for the picture and the page. The sources, and the app's build, know nothing of it.
+  What the picture calls comes first, so a constant of the rest may be worked out after a
+  statement written below it: where one of the two reads what the other changes, by the
+  names said there, the build stops and names the module and the constant (`outOfOrder`).
+  What a function called there reads or changes is not followed.
+  The one helper of the bundler's that the picture's parts call is written into each: in a
+  file of its own, which the page asks for too, a picture would wait for one more answer
+  from the site. What copies a structure only looked at is still built by itself.
+- **Its workers' files, cut otherwise than the app's.** The source is one; the two builds
+  put it in files each for where it is run. The app reads its files off the disk, so each
+  of its workers is built whole: a file shared with the page holds all the page calls of
+  it, and the worker would take in more than it runs and answer later, for nothing. A
+  visitor fetches them over a line, so there the four largest workers (what lays out, what
+  a molecule is read by, what drafts a conversation's rewrite, what reads the structures
+  of a PDF's figures) import the page's files, for some 400 kB each not fetched a second time,
+  and each is a thread of its own as before. The others stay whole there too, for little
+  to fetch, or because they would answer later by more than the fetch takes:
+  `vite.workers.ts` names every worker, with the reason. The build ends at one it does not
+  name. A new worker gets a question in `scripts/browser/workers.ts` as well, by which
+  `browser-element` starts each as built and holds its answer.
 - **One page drawn at a time.** The app's pages share one renderer (`pageRenderer.ts`),
   so of several elements the one reached into last has its page; the others show the
   picture of what they hold, their documents, undo and selection kept. So however
@@ -718,6 +744,24 @@ import: `part(name)`, the door or null and never a promise; `usePart(name)`, the
 `need(name)`, which fetches it, once however many ask; `whenThere(name, act, lost)`, a gesture done at once where the part is there, else
 kept and done in its order as it comes. Those with a door:
 
+- `calculations`, what runs a workflow's steps: a step's run from its start to what it gave put on the page (`store/slices/stepRuns.ts`),
+  the work of Meno's own steps (`workflow/meno`, `structureSteps`, `run`) and the reading of what a program gave (`workflow/programs`). A
+  document needs it for a run under way alone, and in a browser, which runs no job, for nothing: there a job a file names is neither
+  looked at nor stopped, and only an earlier run asked to be shown fetches it. The store has the acts of a run from its making
+  (`store/slices/runs.ts`), each kept till the part has come. The page keeps what a step is and what it gave, how a set is laid and which
+  runs still stand (`workflow/setsLaid`), what makes two structures one compound (`compoundKeys`), and what a file and a card ask of a
+  program's answer (`programsKept`);
+- `cleaning`, what lays structures out and makes them in 3D: Clean-up and *Draw flat*, a structure read from a SMILES, a MOL block, a name or a
+  ring's size laid out, molecules in 3D made from a drawing and a drawing from one. All go by the one door (`chem/cleaningAsked`), so a
+  structure is drawn the same whichever way it is asked for. It is no part by name, and no document needs it: what it makes is a drawing or
+  a molecule like any other. In a browser it is asked for as Quick Add, or the menu of the page, of what is drawn or of a molecule in 3D,
+  opens, by a SMILES pasted, by the key and by the element's `cleanUp()`; a way to start the layout's workers that the page lets be is
+  looked for with it, so a page only looked at starts none. Asked before it has come, a Clean-up is done as it comes, of the structures
+  still as they were: one edited meanwhile, undone or taken away is let go of, as one edited while it is laid out is, and one drawn since
+  is none of them. The page keeps what
+  draws, what reads what a drawing states, and what is asked before: which structures a Clean-up is of (`chem/piecesAsked`,
+  `partSelected`, `mappedSteps`), what of a drawing a 3D structure is made of (`chem/blocks3d`), whether two drawings say the same
+  (`chem/sameStereo`), and the engine itself where a label's group is placed by it (`lib/chem/abbreviationPlace`);
 - `column`, the texts and their column: the column at the page's side with all it shows (texts, PDFs, sets' tables, the slides' steps), what
   the canvas draws of it, the texts' sheets on the page, and the grammars both are read by. In a browser a document that holds a text, or a
   PDF read in the column, is shown once it is there; else it is asked for as a menu that offers a text, a table or the slides' steps opens,
@@ -738,7 +782,31 @@ kept and done in its order as it comes. Those with a door:
   way with their frames (`render/renders`). What it makes is a picture, which no document needs it for. The page keeps which plugin renders
   and how far a job is said to be (`render/renderer`), and what may be asked of one, a step's options among them (`render/renderOptions`,
   `presets`, `filmSteps`). It is asked for as a menu that offers *Render* opens, or by a step that renders; where no plugin renders, as in a
-  browser today, never.
+  browser today, never;
+- `workflow`, what draws a workflow on the page (`components/Workflow2D`): its sets' frames, its steps' cards, the wires and ports between
+  them, what a step asks, and what a pointer does with each. In a browser a document that holds a set or a step is shown once it is there;
+  else it is asked for as the pointer comes onto a selection's port or a selection's menu opens, by a step, a procedure or a table put down,
+  or by a copy pasted that holds one. It is no part by name: a workflow is drawn on a page given without `steps` too. The page keeps what a
+  set, a step and a wire are, and the port that makes a selection an input, with a wire pulled out of it (`components/SelectionPort2D`,
+  `wireDrawn`): pulled before the part has come, the set is made and the wire let go where it was, as it comes; Escape, or the window
+  left, ends the wire and not the set;
+- `presenting`, the slides and print frames as they lie on the page, the talk given from them with its fades, morphs and the presenter's
+  view, what a slide's steps are worked out by as one is added (`presenting/pairs`, `morphs`, `stepThings`), and what is written for paper:
+  a frame's print, the slides' PDF, Export's PDF and columns. In a browser a document that holds a slide is shown once it is there; else it
+  is asked for as the pointer comes onto one of Quick Add's icons for slides and print, as a selection's menu opens where the drawing is
+  edited, or by a copy pasted that holds one. It is no part by name: `slides` in `pageParts.ts` says whether a page offers them, and they are
+  drawn on a page given without it too. The page keeps what a slide and its steps are, how they are put down, moved, reordered, deleted and
+  copied (`presenting/slideSteps`, `printFrames`). A talk asked for before the part has come begins as it comes, once, and not where a key,
+  a press or a scroll came meanwhile (`present` in the store's slides).
+
+What a step says of itself is of `calculations` and `workflow` alike: how it does its work and what it still needs of its options, each kind's in words of
+its own (`workflow/kindSaid`, `stepNeeds`), and the files those words come from (`barrierStep`, `substituents`, `lib/nodes`,
+`lib/energyDiagram` ...). A card says it and a run refuses by it; a page with no step asks for none of it, and the store asks it of the door
+as a step is put down (`optionsNeed`). The page keeps the record of each kind (`workflow/kinds`: what it takes and gives, its name, its
+options), by which a step is copied, saved and read back. A file goes to a page whole or not at all, so what the page asks of such a file
+stands in one of its own: `entries` beside `entriesMade` (what a run makes of a set's entries), `converged` beside `convergedSaid`,
+`checkOptions`, `stereoOptions`, `positions`, `enumerateRead`, `stereoColumn`, `lib/steps/numbering`, `lib/nodes/constitution`,
+`lib/energyDiagramKept`. A new kind's words go in `kindSaid`, never in its record.
 
 How they are kept:
 
@@ -753,18 +821,27 @@ How they are kept:
 - **Nothing comes later than the rest.** `parts/needs.ts` says which parts a document needs to be shown, those that draw what it holds, and
   the element mounts its page once all of them are there: till then its picture stands. One that does not come is a fault of the element's,
   `part`, as its file's not coming is, and the page is not shown.
-- **A gesture whose part is still coming is kept** and done as it comes (`parts/asked.ts`: `doWith` for one act, `doorFor` for what waits
-  anyway; `toCome(name)` says that a part is fetched here and not there yet, never so in the app). `useAhead` asks for a part before the
+- **A gesture whose part is still coming is kept** and done as it comes (`parts/asked.ts`: `doWith` for one act, `onceThere` for one
+  that only puts down what the part draws, `doorFor` for what waits anyway; `toCome(name)` says that a part is fetched here and not there yet, never so in the app). `useAhead` asks for a part before the
   gesture, once, where what is drawn offers something that needs it.
+- **What is kept so comes out as it would have with the part there** (`onceThere`; of the selection, `onceThereAbout` in
+  `parts/askedAbout.ts`). It is kept with the things it was asked about, by their ids: the place it takes is worked out from them as they
+  stand when the part comes, what is gone of them left out, and with none left nothing is done. The same asked again while it waits is
+  done once. It lets go of the selection, and takes the keys, only where the person has not gone on to something else. It goes on the page
+  between two of their steps, and is one step to undo with the frames it fits and what those move. While it waits, an undo with nothing done
+  since takes back that alone, as it would have with the part there; any other undo or redo lets go of all that waits, since done
+  afterwards it would put out of the history what is to be redone.
 - **One that does not come** is let go: what was kept for it is never done, and the page says so by its notice mark, one mark for a part
   however many gestures waited; the next need asks for it anew. `npm run browser-element` refuses the part of a picture's reading once and
   holds all of this (`scripts/browser/pictureRead.ts`), and holds the styles' panel back to see it slide open whole once it comes
-  (`stylesOpened.ts`), and the texts' part, for a new text and for a file that holds one (`textsFetched.ts`).
+  (`stylesOpened.ts`), and the texts' part, for a new text and for a file that holds one (`textsFetched.ts`), and the workflow's,
+  for a wire pulled out of a selection, twice, and for a file that holds a set (`workflowFetched.ts`), and the slides', for one put down from Quick Add and for a file that holds
+  some (`slidesFetched.ts`).
 - **Work stays where it was.** A part's workers are started by the part as before, and nothing of theirs runs on the page's thread.
   `npm run browser-element` prints the longest a part holds the page as it is read in, and holds it under 100 ms.
 - **Kept apart by tests.** `parts/files.ts` names each part's own files, and those in its folders that are the page's.
   `parts/apart.test.ts` holds that what the element loads with the page reaches none of a part's own, and that nothing outside a part
-  imports a file inside it; the app's own window (`App.tsx`, Settings) is named there. `src/web/sizes.json` has a ceiling for each part
+  imports a file inside it; files of more than one part, which no page may load, are listed there too (`OFF_THE_PAGE`); the app's own window (`App.tsx`, `main.tsx`, Settings) is named there. `src/web/sizes.json` has a ceiling for each part
   and one for the page by itself.
 
 ### What is laid over a page
@@ -2011,7 +2088,7 @@ not taken from either.
   is looked at the same way, and picks them up. What a plugin sends and
   reads back is checked as data (`workflow/programs.ts`). A step keeps
   the run before its last and every run kept, with what each gave
-  (`keepRun`, `dropsOnRun`, `keptRun`, `showRun` in `workflow/run.ts`), as
+  (`keepRun`, `keptRun`, `showRun` in `workflow/run.ts`, `dropsOnRun` in `setsLaid.ts`), as
   a new run's results come in. What a run would drop is said before it
   (`workflow/earlierRuns.ts`).
 - **A workflow's parts in the selection** (`selFlow`, beside `sel` and

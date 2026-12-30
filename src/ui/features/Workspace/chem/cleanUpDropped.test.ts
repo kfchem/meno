@@ -9,10 +9,11 @@ import { layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { drawnFlatOn } from "../projections/flatBeside";
 import { chairsOn } from "../projections/onRings";
 import { ringsOf } from "../utils/rings";
-import { cleanUp, CleanUpStopped, CleanUpSuperseded, failureSaid } from "./cleanUp";
+import { cleanUp, CleanUpStopped, CleanUpSuperseded } from "./cleanUp";
+import { failureSaid } from "./cleanUpSaid";
 import { molblockArriving } from "./fromSmiles";
 import { LAYOUT_MOST_MS } from "./layOut";
-import { blockOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 
 // A Clean-up whose drawing the chemist edits meanwhile: what it asked of the layout's worker is dropped with it, and nothing goes on
 // being laid out that nobody waits for; so with one stopped, and with *Draw flat*. Beside an edit elsewhere it goes on. One that takes minutes comes; and one not laid out in

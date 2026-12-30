@@ -26,7 +26,8 @@ import { geometryKey, type Property } from "../../../../lib/entry";
 import { partValue, propertyWords, workedOutDiffer } from "../../../../lib/nodes/base";
 import { R_GAS } from "../../../../lib/nodes/standardState";
 import { convert, isUnit, sameDimension, type Unit } from "../../../../lib/units";
-import { convergedOf, heldWhy } from "./converged";
+import { convergedOf } from "./converged";
+import { heldWhy } from "./convergedSaid";
 import { compoundLetter, entryOfSet, imaginaryOf, THERMO_PROPERTIES, type SetEntry } from "./entries";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
@@ -41,9 +42,6 @@ export type BarrierOptions = { energy: BarrierEnergy; free: string; pairs: Pairi
 
 /** The property a barrier is written under. */
 export const BARRIER = "barrier";
-/** The free energy Meno reads of a calculation (entries `THERMO_PROPERTIES`), a G unless another is named. */
-export const FREE_ENERGY = "thermo.free-energy";
-
 const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
 /** How a saddle point may have ended converged: optimised to one, or a path's point refined. */
 const SADDLE_HOW: readonly string[] = ["saddle point optimisation", "highest point refined"];

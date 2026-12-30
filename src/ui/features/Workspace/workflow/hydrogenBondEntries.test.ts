@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { blocksOf, drawnBlocksOf } from "../chem/make3d";
+import { drawnBlocksOf } from "../chem/make3d";
+import { blocksOf } from "../chem/blocks3d";
 import type { Atom, Bond, Model } from "../store/types";
 import { drawnEntries, drawnHash, setMembers, structuresOf } from "./entries";
 import { runMenoDrawn } from "./meno";

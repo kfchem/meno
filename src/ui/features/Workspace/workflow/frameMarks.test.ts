@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Molecule3D } from "../store/types";
 import { sharesOf } from "../utils/molecule3d";
 import { factor } from "../../../../lib/units";
-import { MARKS_UNREAD, PARTS_ALONE_REFUSED, setEntries } from "./entries";
+import { MARKS_UNREAD, setEntries } from "./entries";
+import { PARTS_ALONE_REFUSED } from "./entriesMade";
 import { addMolecule3d, emptyWorkspaceDocument } from "../document";
 import { addSet, addStep, connect } from "./model";
 import { inputKey } from "./flow";
@@ -14,7 +15,7 @@ import { framesMolecule } from "./setTable";
 
 // Each frame's marks - why it failed, its imaginary frequencies, whether its
 // marks did not read - come through every place that makes a molecule of
-// some frames or entries (workflow/entries `marksOf`): never a frame that is
+// some frames or entries (workflow/entriesMade `marksOf`): never a frame that is
 // no minimum, or not known to be one, made to look like one.
 
 const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");

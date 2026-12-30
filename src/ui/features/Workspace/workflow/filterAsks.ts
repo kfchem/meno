@@ -11,8 +11,8 @@ import type { DrawnRecord, Molecule3D, WorkflowStep } from "../store/types";
 import { byOf, stepValues } from "./doers";
 import { entryOfSet, FINISHED, setEntries } from "./entries";
 import { findSet, inputOf, stateOf, stepOf, wiresInto } from "./flow";
-import { filterHow } from "./kinds";
-import { SOMETIMES } from "./meno";
+import { filterHow } from "./kindSaid";
+import { SOMETIMES } from "./compoundKeys";
 
 type Flow = Parameters<typeof inputOf>[0];
 

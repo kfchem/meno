@@ -28,10 +28,12 @@ import { resultOf } from "./flow";
 import { asideExit, exitsOf, inputsOf, isSetKind, KINDS, ONE_EXIT, type SetHolds, type SetKind, type StepKind } from "./kinds";
 import { setRan } from "./model";
 import { partsOf, procedureParts } from "./parts";
-import { dropsOnRun, firstSeen, keepRun, placeResults, showRun, type RunWith } from "./run";
+import { firstSeen, keepRun, placeResults, showRun, type RunWith } from "./run";
+import { dropsOnRun } from "./setsLaid";
 import { keptByExit, resultsByExit, runHolds, type ByExit } from "./runGave";
 import { runRows } from "./runRows";
 import { readWorkflow } from "./saved";
+import "../../../../testing/runsThere";
 
 const extentOf: RunWith["extentOf"] = () => ({ x0: -1, x1: 1, y0: -1, y1: 1 });
 

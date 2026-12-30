@@ -2,7 +2,7 @@
  * *Flip chair* on a page (docs/EDITOR-2D.md, *Projections*): the ring flip of a chair of the tool's as a change to make, guarded - the compound is
  * the same after it, or nothing is moved and Meno says so. Pure: the model in, the places out.
  */
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import type { Model } from "../store/types";
 import { chairDrawing, chairOf, chairsIn, flipChairMoves, groupsByFace, placeHeld, ringAlone, seenPlaces, type Moves } from "./chair";
 import { linkHeld } from "./fromFlat";

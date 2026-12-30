@@ -12,7 +12,7 @@ import { betweenStructures } from "../../../../lib/chem/reactionScheme";
 import { SALT_APART_BONDS, saltsTold } from "../../../../lib/chem/salts";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Arrow, Atom, Model, Plus } from "../store/types";
-import { partOf } from "./cleanUp";
+import { partOf } from "./structuresIn";
 import { labelsDrawnOut, structureInputOf } from "./identityOf";
 import { identityKnown } from "./identityOff";
 

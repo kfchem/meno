@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "../../../../testing/cleaningThere";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument, GROUP_STEP } from "../document";
 import type { EditorState, Model } from "../store/types";

@@ -38,6 +38,7 @@ import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { Elapsed } from "../../controls/Elapsed";
 import { useHost } from "../../../lib/page/host";
 import { useOffered, type OfPart } from "./pageParts";
+import { ahead } from "./parts/registry";
 
 /** What Quick Add puts down where it was opened. */
 export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "print" | "column" | "pen" | "conversation" | "chair" | "haworth" | "newman";
@@ -595,7 +596,8 @@ export default function QuickAdd({
                   // (the table itself, taken by a press, as a shape is)
                   <RowIcon key={c.id} name={c.name} icon={c.icon} onPointerDown={(e) => e.button === 0 && onTable?.(e)} />
                 ) : (
-                  <RowIcon key={c.id} name={c.name} icon={c.icon} onClick={() => onChoose(c.id as QuickAddChoice)} />
+                  // (what draws a slide or a print frame, asked for as the pointer comes onto it)
+                  <RowIcon key={c.id} name={c.name} icon={c.icon} onPointerEnter={c.part === "slides" ? () => ahead("presenting") : undefined} onClick={() => onChoose(c.id as QuickAddChoice)} />
                 ),
               )}
             </div>
@@ -1352,6 +1354,7 @@ function RowIcon({
   shown,
   onClick,
   onPointerDown,
+  onPointerEnter,
 }: {
   name: string;
   tip?: string;
@@ -1360,11 +1363,13 @@ function RowIcon({
   shown?: boolean;
   onClick?: (e: React.MouseEvent) => void;
   onPointerDown?: (e: React.PointerEvent) => void;
+  onPointerEnter?: () => void;
 }) {
   return (
     <button
       aria-label={name}
       data-tip={tip ?? name}
+      onPointerEnter={onPointerEnter}
       aria-expanded={shown}
       onClick={onClick}
       onPointerDown={onPointerDown}

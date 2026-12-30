@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Molecule3D } from "../store/types";
 import { geometryKey, type Property } from "../../../../lib/entry";
-import { convergedAt } from "./converged";
-import { entryOfSet, foundOf, frameXyz, setEntries } from "./entries";
+import { convergedAt } from "./convergedSaid";
+import { entryOfSet, frameXyz, setEntries } from "./entries";
+import { foundOf } from "./entriesMade";
 import { aboveSaid, chooseRows, chosenMolecules, foundColumns, MARKS_NOT_READ, rowMolecule, sortedBy, sortRows, tableRows } from "./setTable";
 import { headOf } from "./tableText";
 import { sharesOf } from "../utils/molecule3d";

@@ -11,7 +11,7 @@ import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { readOf } from "../workflow/checkStructures";
 import { undrawnHydrogens } from "./drawing";
 import { drawnSmiles } from "./drawnSmiles";
-import { blockOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 import { formulaByHand, Hand } from "./testdata/handDrawn";
 
 type Order = 1 | 2 | 3;

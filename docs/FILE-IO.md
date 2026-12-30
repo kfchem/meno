@@ -233,7 +233,7 @@ it holds, shown first in a card - each its name, which can be changed, its
 atoms, its formula, its notes and what looks wrong - and those ticked
 placed in 3D as a set of their own, laid out as a step's results are, in
 free space nearest where they were asked for, one step to undo
-(`placeAsSet`, `workflow/run.ts`). The set is named for where they came
+(`placeAsSet`, `workflow/setsLaid.ts`). The set is named for where they came
 from - the PDF's name and its page or pages (*made-up-si.pdf, p. 2*), the
 text's name, or *Pasted structures* - and can be renamed as a chemist's
 set is (docs/WORKFLOWS.md). Each molecule is bonded by distance, its bonds'
@@ -1665,7 +1665,7 @@ As this part of step 5 was built (#155, from main beside step 3):
     set holds in its frame - of a selection those selected, of a slide those
     lying on it - is said in the same notice, by kind and count: "A PDF, 2 texts
     and a workflow on the page." (`notInSvg`; Export's PDF says it in the
-    same words, `presenting/usePrintFrame` `leftOutOfPrint`). That notice is
+    same words, `presenting/printFrame` `leftOutOfPrint`). That notice is
     one, of the last way out taken: the next print, export or copy puts its
     own in its place, or, leaving nothing out, lets it go
     (`presenting/notInSaid`). A slide's Export takes the pictures lying on it. A copy's pictures for
@@ -2066,7 +2066,7 @@ work.meno (zip)
     failure and imaginary frequencies, goes with its frames wherever a
     molecule is made of some of them - a step's results (*Remove duplicates*,
     *Choose one*'s two exits, *Energy window*'s rest, *As conformers*) and
-    rows of a set's table taken out (workflow/entries `marksOf`).
+    rows of a set's table taken out (workflow/entriesMade `marksOf`).
   - **Nothing more is left out than what does not read.** A conformer or
     frame that does not read is left out with its own energy, number, share,
     degeneracy and symmetry number. Every other frame keeps its own, and its results of

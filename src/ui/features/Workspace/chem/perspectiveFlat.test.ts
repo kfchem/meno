@@ -15,9 +15,13 @@ import { createWorkspaceDocument, emptyWorkspaceDocument, relayout } from "../do
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Arrow, Model } from "../store/types";
 import { relayoutTurnedOver } from "./alikeAcross";
-import { cleanUp, CleanUpRefused, NotAllAsAsked } from "./cleanUp";
-import { layoutJob, nextFree, stereoOf } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { cleanUp } from "./cleanUp";
+import { CleanUpRefused, NotAllAsAsked } from "./cleanUpSaid";
+import { layoutJob } from "./engineLayout";
+import { stereoOf } from "./stereoOf";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { NOT_DRAWN_FLAT, ringsAskedFlat, withRingsAsAsked } from "./perspectiveAsked";
 import { schemeOf } from "./testdata/reactionStep";
 import { atomsInDepth } from "./wayRound";

@@ -15,6 +15,7 @@ import { wireRefusal, resultsOf } from "../workflow/flow";
 import { inputsOf, kindInfo, MENO_DOES, type StepKind } from "../workflow/kinds";
 import { connectStoreToDocument, createEditorStore } from ".";
 import type { Molecule3D } from "./types";
+import "../../../../testing/runsThere";
 
 /** A molecule in 3D by hand: "C 0 0 0; O 1.4 0 0" and its bonds from 0, "0-1 1=2". */
 function in3d(name: string, atoms: string, bonds = "", more: Partial<Molecule3D> = {}): Omit<Molecule3D, "id"> {

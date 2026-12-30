@@ -14,7 +14,7 @@ import { recordsIn, withEach } from "../../../../lib/chem/entryRecords";
 import { ASK_COPIES } from "../workflow/copies";
 import { energiesFrom, lowestKept, lowestKnown, ownLowest } from "./lowest";
 import { frameBondsOf } from "./molecule3d";
-import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/meno";
+import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/compoundKeys";
 import { frameXyz, howUnlike, recordOfSet, setEntries } from "../workflow/entries";
 import { countMatched, matchedSaid, noneMatched, orderedLike } from "../workflow/renumbered";
 import { inOneOrder } from "../../../../lib/chem/atomOrder";

@@ -12,6 +12,7 @@ import { style3dOf } from "../style3dOf";
 import { reachOverFrames } from "../utils/molecule3d";
 import { asItStood, firstSeen, seenAs, viewKept, viewKeptOrFirst } from "../workflow/run";
 import type { SetEntry } from "../workflow/entries";
+import "../../../../testing/runsThere";
 
 /** Two waters in a set, wired into a Filter that keeps both; the first turned to be seen face-on. */
 function page() {

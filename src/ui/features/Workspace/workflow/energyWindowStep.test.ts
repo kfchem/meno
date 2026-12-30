@@ -9,10 +9,12 @@ import { setChipRuns } from "../utils/chipSaid";
 import { lowestElsewhere } from "../utils/lowest";
 import { sharesOf } from "../utils/molecule3d";
 import { resultOf } from "./flow";
-import { howOf, kindInfo, madeName, needsOf, WINDOW_GUIDE } from "./kinds";
+import { kindInfo, madeName, WINDOW_GUIDE } from "./kinds";
+import { howOf, needsOf, kindSaid } from "./kindSaid";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
+import "../../../../testing/runsThere";
 
 // docs/WORKFLOWS.md, *Energy window*: within a window of each compound's
 // lowest, or of the lowest of those with one value of a property - each
@@ -98,8 +100,8 @@ describe("Energy window, of the lowest in each value of a property", () => {
 
   it("says on its card the window and what it is of, and what it still needs", () => {
     const info = kindInfo("energy-window");
-    expect(howOf(info.options!, { window: 3 }, info.how)).toBe("within 3 kcal/mol of each compound's lowest");
-    expect(howOf(info.options!, { window: 10, within: "each value", groupBy: "product" }, info.how)).toBe("within 10 kcal/mol of each product's lowest");
+    expect(howOf(info.options!, { window: 3 }, kindSaid(info.kind).how)).toBe("within 3 kcal/mol of each compound's lowest");
+    expect(howOf(info.options!, { window: 10, within: "each value", groupBy: "product" }, kindSaid(info.kind).how)).toBe("within 10 kcal/mol of each product's lowest");
     expect(needsOf({ kind: "energy-window", options: { window: 3, within: "each value" } })).toBe("Name the property whose values are the groups");
     expect(info.takes).toEqual(["conformers", "molecules"]);
   });
@@ -120,7 +122,7 @@ describe("Energy window, of the lowest in each value of a property", () => {
     // (none given, one that is no number, one below 0: each needs a window, and the card says so in place of how it works)
     const given: (Record<string, string | number> | undefined)[] = [undefined, {}, { window: "" }, { window: Number.NaN }, { window: -1 }];
     for (const options of given) expect(needsOf({ kind: "energy-window", options })).toBe("Give the window, in kcal/mol");
-    expect(howOf(info.options!, {}, info.how)).toBe("Give the window, in kcal/mol");
+    expect(howOf(info.options!, {}, kindSaid(info.kind).how)).toBe("Give the window, in kcal/mol");
     expect(needsOf({ kind: "energy-window", options: { window: 0 } })).toBeUndefined();
     // (what it makes named by its kind until then, never by a window that is none; then by its window)
     expect(madeName("energy-window", info.options!, {})).toBe("Energy window");

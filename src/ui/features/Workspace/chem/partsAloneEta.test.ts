@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { blocksOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 import { partsAlone } from "./partsAlone";
 
 // A structure of several parts one of which holds a ring bound through all its atoms to a metal is searched whole, as before.

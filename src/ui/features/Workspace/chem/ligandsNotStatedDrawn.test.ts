@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
-import { bareAtomsOf, bareWords, blocksOf, notStatedIn, standsForMolecule } from "./make3d";
+import { notStatedIn } from "./notStatedIn";
+import { bareAtomsOf, bareWords, blocksOf, standsForMolecule } from "./blocks3d";
 import { figureLabels } from "../utils/figures";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { writeMolfile } from "../../../../lib/chem/molWriter";

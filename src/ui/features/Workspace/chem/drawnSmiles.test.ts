@@ -7,7 +7,7 @@ import { readSmiles } from "../../../../lib/chem/smiles";
 import { identity } from "../../../../lib/chem/identity";
 import { measured } from "../../../../testing/timeouts";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
-import { namedArriving } from "../utils/quickAddSmiles";
+import { namedArriving } from "./namedArriving";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 
 // Drawings in a structure's own coordinates, y up, bonds about 1.5 long.

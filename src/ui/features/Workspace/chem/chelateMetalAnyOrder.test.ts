@@ -9,7 +9,8 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { cleanUp } from "./cleanUp";
 import { fourForms } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,

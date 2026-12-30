@@ -13,6 +13,7 @@ import { conditionsIn } from "../../src/lib/nodes/filter";
 import { roundsAsked, soughtNumber } from "../../src/lib/chem/conformersSought";
 import type { Unit } from "../../src/lib/units";
 import { measured } from "../../src/testing/timeouts";
+import "../../src/testing/runsThere";
 
 // Meno's own steps of the template, run on made entries that stand in for what the plugins give (no plugin is run): the path results' validity
 // filters and the energy diagram's levels, with the recipe's own options. What a plugin's output carries from step to step is read in

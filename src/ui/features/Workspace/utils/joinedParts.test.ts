@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { fragmentOf, fragmentsHolding, fragmentsOf, partOf } from "../chem/cleanUp";
+import { fragmentOf, fragmentsHolding, fragmentsOf } from "../chem/pieces";
+import { partOf } from "../chem/structuresIn";
 import { identityOfDrawn } from "../chem/identityOf";
 import * as ops from "../document";
 import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import type { Atom, Bond, Model } from "../store/types";
 import { structuresOf } from "../workflow/entries";
-import { blocksOf } from "../chem/make3d";
+import { blocksOf } from "../chem/blocks3d";
 import { freshJoined, joinedAdded, joinedStructures, joinsSettled, partsOffered, separatedStructures } from "./joinedParts";
 import { cleanUp } from "../chem/cleanUp";
 import { connectStoreToDocument, createEditorStore } from "../store";

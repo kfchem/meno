@@ -30,6 +30,7 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
 import { connectStoreToDocument, documentOf, storeOf } from ".";
 import { createWorkspaceDocument } from "../document";
 import { template } from "../workflow/testdata/enumerationCases";
+import "../../../../testing/runsThere";
 
 /** A phenyl R1 of the chemist's (or the template `smiles`), wired into Enumerate with `lists`. */
 function page(lists: string, smiles = "*c1ccccc1") {

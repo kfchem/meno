@@ -4,10 +4,12 @@ import { addMolecule3d, emptyWorkspaceDocument, type WorkspaceDocument } from ".
 import type { Molecule3D } from "../store/types";
 import { setMolecules } from "./entries";
 import { resultOf } from "./flow";
-import { howOf, kindInfo, madeName, needsOf } from "./kinds";
+import { kindInfo, madeName } from "./kinds";
+import { howOf, needsOf, kindSaid } from "./kindSaid";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 
@@ -121,8 +123,8 @@ describe("a Rank step", () => {
 
   it("says on its card what it does, and what it still needs before it can run", () => {
     const info = kindInfo("rank");
-    expect(howOf(info.options!, {}, info.how)).toBe("the lowest 1 by energy in each group");
-    expect(howOf(info.options!, { keep: 64, within: "each value", groupBy: "species" }, info.how)).toBe("the lowest 64 by energy in each species");
+    expect(howOf(info.options!, {}, kindSaid(info.kind).how)).toBe("the lowest 1 by energy in each group");
+    expect(howOf(info.options!, { keep: 64, within: "each value", groupBy: "species" }, kindSaid(info.kind).how)).toBe("the lowest 64 by energy in each species");
     expect(needsOf({ kind: "rank", options: { property: " " } })).toBe("Name the property to rank by");
     expect(needsOf({ kind: "rank", options: { within: "each value" } })).toBe("Name the property whose values are the groups");
     expect([info.name, info.made, info.others?.map((o) => o.name)]).toEqual(["Rank", "The first {keep}", ["The rest"]]);

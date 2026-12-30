@@ -9,7 +9,7 @@ import { carriedIn, join } from "../../../../lib/nodes/join";
 import { entryOfSet, entryState, FINISHED, MENO_OWN, type SetEntry } from "./entries";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
 
 /** The core's words for the second input, in the port's name: "no entry of From has its path, p". */
 const inPorts = (said: string) => said.replace(/\bthe other input\b/g, "From");

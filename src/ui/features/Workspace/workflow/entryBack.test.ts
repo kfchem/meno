@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convergedAt } from "./converged";
+import { convergedAt } from "./convergedSaid";
 import { geometryKey, type Entry } from "../../../../lib/entry";
 import { structureKey } from "../../../../lib/steps/restructure";
 import { rebonded } from "../../../../lib/steps/rebond";

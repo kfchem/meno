@@ -2,9 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
-import { changeBetween, doneOn, talkMoves, talkSteps, thereNow, thingsAway } from "../presenting/talk";
+import { talkMoves } from "../presenting/printFrames";
+import { changeBetween, doneOn, talkSteps, thereNow, thingsAway } from "../presenting/talk";
 import { workspaceText } from "../utils/workspace";
 import type { Atom, SlideStep, Thing } from "./types";
+import "../../../../testing/slidesThere";
 
 const C = (id: number, x: number, y = 0): Atom => ({ id, el: "C", x, y, r: 0.3 });
 const plus = (id: number, x: number, y = 0) => ({ id, x, y });

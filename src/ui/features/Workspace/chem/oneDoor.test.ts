@@ -23,8 +23,9 @@ import type { Model } from "../store/types";
 import { layRing } from "../utils/quickAddSmiles";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { cleanUp, laidOut } from "./cleanUp";
-import { nextFree } from "./engineLayout";
-import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { nextFree } from "./pieces";
+import { structureFromSmiles } from "./fromSmiles";
+import { withoutStereoOpen } from "./openSaid";
 import { identityInputOf, identityOfDrawn } from "./identityOf";
 import { forFlatReaders } from "./drawing";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
@@ -34,6 +35,7 @@ import { formulaOf } from "./make3d";
 import { noPlugin, seedIn3d } from "./testdata/flatSeed";
 import { apart, same } from "./testdata/oneDrawing";
 import { measured } from "../../../../testing/timeouts";
+import "../../../../testing/cleaningThere";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemWorker: async () => ({

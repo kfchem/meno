@@ -30,6 +30,7 @@ import { runMenoPair } from "./meno";
 import { rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS } from "./structureSteps";
 import { runStep, type RunWith } from "./run";
 import type { SetEntry } from "./entries";
+import "../../../../testing/runsThere";
 
 /**
  * Triphenylphosphine in 3D, made up: P, three rings of six carbons, each with five hydrogens - 34 atoms, past what the drawing

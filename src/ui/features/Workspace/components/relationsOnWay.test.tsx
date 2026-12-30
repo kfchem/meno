@@ -24,6 +24,7 @@ import { becomingOf, standsAt } from "../utils/becoming";
 import Lobes2D from "./Lobes2D";
 import PushArrows2D from "./PushArrows2D";
 import RelationsOnWay from "./RelationsOnWay";
+import "../../../../testing/slidesThere";
 
 vi.mock("./pictureTextures", () => ({ playFilm: () => {}, restartFilm: () => {}, filmPlaying: () => null }));
 

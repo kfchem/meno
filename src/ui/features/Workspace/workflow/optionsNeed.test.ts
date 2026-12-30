@@ -1,11 +1,13 @@
 /**
- * What a step still needs of its options before it can run, in its card's words (doers `optionsNeed`): what opens its
+ * What a step still needs of its options before it can run, in its card's words (stepNeeds `optionsNeed`): what opens its
  * card as it is put down, its field focused - never a program found nowhere (`missingFor`), which no option gives.
  */
+import "../parts/all";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { notReadyFor, optionsNeed, stepRole } from "./doers";
+import { stepRole } from "./doers";
+import { notReadyFor, optionsNeed } from "./stepNeeds";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 
 const putDown = (kind: Parameters<ReturnType<ReturnType<typeof createEditorStore>["getState"]>["addStep"]>[0], by = "meno") => {

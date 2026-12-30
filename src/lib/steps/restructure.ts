@@ -15,7 +15,7 @@
 import type { Entry, Property } from "../entry";
 import { constitutionKey, constitutionKeyBefore } from "../chem/identity";
 import { metal } from "../chem/perception/elements";
-import { constitutionOf } from "../nodes/group";
+import { constitutionOf } from "../nodes/constitution";
 
 /**
  * An entry's structure as a key (`Property.of`): its atoms, their isotopes

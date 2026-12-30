@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { emptyWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { addStep } from "./model";
-import { laidOut, placeResults, ROW_MOST, rowMost, SET_ASPECT, type RunWith } from "./run";
+import { placeResults, ROW_MOST, type RunWith } from "./run";
+import { laidOut, rowMost, SET_ASPECT } from "./setsLaid";
 
 /** A molecule `w` ångströms wide and `h` tall, as a generator gives one - each a little different. */
 const room = (w: number, h: number) => ({ x0: -w / 2, x1: w / 2, y0: -h / 2, y1: h / 2, chip: 0 });

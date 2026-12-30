@@ -8,6 +8,7 @@ import { ROOM_MM } from "../presenting/columnFrame";
 import { columnAt, mmPt } from "../presenting/printFrames";
 import { pointOfStyle } from "../restyle";
 import type { ColumnFrame } from "../store/types";
+import "../../../../testing/slidesThere";
 import { besideExported } from "./besideExported";
 import { noneSelected } from "./guiding";
 

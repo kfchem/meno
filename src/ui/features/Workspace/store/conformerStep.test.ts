@@ -6,8 +6,8 @@
  * configuration never chosen for it; and the search is the one *3D structures* makes,
  * with the options chosen in Settings, Chemistry, on its 3D card.
  */
-import { openWhy } from "./slices/stepRuns";
-import { stereoOpenOf } from "../chem/fromSmiles";
+import { openWhy, bareLeft, notMade, ONE_ROUND_AS_JOBS, oneRoundAsJobs, partsLeft, stereoFree, stereoOpen } from "./slices/stepRuns";
+import { stereoOpenOf, structureFromSmiles } from "../chem/fromSmiles";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { computerCores } from "../../../../lib/jobs";
@@ -118,19 +118,21 @@ import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Atom, Drawn, DrawnRecord, Model } from "./types";
 import { structureFileText } from "../fileActions";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
-import { structureFromSmiles, withoutStereoOpen } from "../chem/fromSmiles";
+import { withoutStereoOpen } from "../chem/openSaid";
 import { styleOf } from "../../../../lib/chem/style";
 import { answerOf, frameOf, handsIn } from "../chem/testdata/madeIn3d";
 import { josiphos, mirrored, pair } from "../chem/testdata/planarChiral";
 import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { notReadyFor, optionsFor, roundsNeed, stepRole, stepValues } from "../workflow/doers";
+import { optionsFor, stepRole, stepValues } from "../workflow/doers";
+import { notReadyFor, roundsNeed } from "../workflow/stepNeeds";
 import { FEW_CONFORMERS, WITHIN_NEEDED } from "../../../../lib/chem/conformersSought";
 import { kindInfo } from "../workflow/kinds";
-import { entryOfSet, setEntries, setMembers, structureLineage } from "../workflow/entries";
+import { entryOfSet, setEntries, setMembers } from "../workflow/entries";
+import { structureLineage } from "../workflow/entriesMade";
 import { readWorkspace, workspaceText } from "../utils/workspace";
-import { bareLeft, notMade, ONE_ROUND_AS_JOBS, oneRoundAsJobs, partsLeft, stereoFree, stereoOpen } from "./slices/stepRuns";
+import "../../../../testing/runsThere";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 

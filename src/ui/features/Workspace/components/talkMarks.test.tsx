@@ -14,6 +14,7 @@ import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } f
 import NotesMark3D from "./NotesMark3D";
 import OpenStereo2D from "./OpenStereo2D";
 import { mountedOn } from "./pageMounted.fixture";
+import "../../../../testing/slidesThere";
 
 vi.mock("../pageGl/PageIcons", () => ({ default: (p: { items: readonly { icon: string; opacity?: number }[] }) => <group name="signs" userData={{ items: p.items }} /> }));
 vi.mock("./PageHtml", () => ({ default: () => null }));

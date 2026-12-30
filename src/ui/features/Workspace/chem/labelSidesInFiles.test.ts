@@ -13,7 +13,7 @@ import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { drawnSmiles } from "./drawnSmiles";
 import { forFlatReaders } from "./drawing";
 import { identityOfDrawn } from "./identityOf";
-import { blockOf } from "./make3d";
+import { blockOf } from "./blocks3d";
 
 // (each asking for open double bonds noted by how many atoms it is about)
 const asked = vi.hoisted((): number[] => []);

@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { reached, runsOn, SRC } from "../../../../testing/importsReached";
 import { measured } from "../../../../testing/timeouts";
-import { isOf, PART_FILES } from "./files";
+import { isOf, OFF_THE_PAGE, PART_FILES } from "./files";
 import type { PartName } from "./registry";
 
 const NAMES = Object.keys(PART_FILES) as PartName[];
@@ -23,7 +23,7 @@ const importsOf = (file: string): string[] =>
     .map((at) => named([at, `${at}.ts`, `${at}.tsx`, join(at, "index.ts")].find((p) => /\.[a-z]+$/i.test(p) && existsSync(p)) ?? at));
 
 it("what a page that is not Meno's loads with the page has nothing of a part with a door", () => {
-  const { apart, modules } = reached("web/workspace/editor.tsx", (m) => NAMES.some((name) => isOf(name, m)) || m === `${PARTS_AT}all.ts`, true);
+  const { apart, modules } = reached("web/workspace/editor.tsx", (m) => NAMES.some((name) => isOf(name, m)) || OFF_THE_PAGE.includes(m) || m === `${PARTS_AT}all.ts`, true);
   expect(apart).toEqual([]);
   expect(modules).toContain(`${PARTS_AT}onNeed.ts`);
   // (nor a grammar: a text's kind is told, and its words kept, without one)
@@ -48,7 +48,7 @@ it("a door is opened by the two lists alone, and nothing outside a part imports 
 }, measured(3_000));
 
 it("each file named as a part's, or as the page's of one, is there", () => {
-  for (const name of NAMES) for (const at of [...PART_FILES[name].own, ...PART_FILES[name].page, ...PART_FILES[name].window]) expect(existsSync(join(SRC, at)), at).toBe(true);
+  for (const at of [...OFF_THE_PAGE, ...NAMES.flatMap((name) => [...PART_FILES[name].own, ...PART_FILES[name].page, ...PART_FILES[name].window])]) expect(existsSync(join(SRC, at)), at).toBe(true);
 });
 
 it("the app begins with every part, and the page that is not Meno's with none", () => {

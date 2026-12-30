@@ -31,6 +31,24 @@ it("a document needs the parts that draw what it holds, of those the page has", 
   expect(needsOf({ ...bare, texts: [{ id: 1, name: "a.txt", text: "a", at: { x: 0, y: 0 } }] }, new Set(["drawing"]))).toEqual(["column"]);
   const pdf = { id: 1, name: "a.pdf", sha256: "a", pages: [[600, 800]], page: 0, x: 0, y: 0 } as unknown as NonNullable<typeof bare.pdfs>[number];
   expect([needsOf({ ...bare, pdfs: [pdf] }, EVERY_PART), needsOf({ ...bare, pdfs: [{ ...pdf, reading: { at: 0, zoom: 1 } }] }, EVERY_PART)]).toEqual([[], ["column"]]);
+  // (a set or a step, on a page given without the steps too: it is drawn there)
+  const flowed = (() => {
+    const doc = createWorkspaceDocument();
+    const st = createEditorStore(doc).getState();
+    st.addSet({ x0: 0, y0: -8, x1: 8, y1: 0 });
+    const set = doc.getState();
+    st.addStep("filter", "meno", 20, 0);
+    return [set, { ...doc.getState(), sets: [] }];
+  })();
+  expect(flowed.map((d) => [d.sets!.length, d.steps?.length ?? 0])).toEqual([[1, 0], [0, 1]]);
+  for (const doc of flowed) expect(needsOf(doc, new Set(["drawing"]))).toEqual(["workflow"]);
+  // (a slide or a print frame, on a page given without the slides too: it is drawn there)
+  const framed = [{}, { paper: { size: "a4" as const } }].map((of) => {
+    const doc = createWorkspaceDocument();
+    createEditorStore(doc).getState().addSlide({ x: 0, y: 0, w: 32, h: 18, ...of });
+    return doc.getState();
+  });
+  for (const doc of framed) expect(needsOf(doc, new Set(["drawing"]))).toEqual(["presenting"]);
   // (a browser's page has no conversations: kept, not drawn, and nothing asked for)
   expect(needsOf(talked, partsHere("all", page()))).toEqual([]);
   expect(needsOf(talked, partsHere("drawing"))).toEqual([]);
