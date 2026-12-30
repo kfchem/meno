@@ -75,6 +75,8 @@ export type StructureRead = {
   molecules3d?: FileMolecule3D[];
   /** A file's several records drawn flat - an SD file's: each one's atoms in the drawing, by id, and its title where it gives one. */
   records?: { atoms: number[]; title?: string }[];
+  /** The structures drawn flat that a MOL or an SD file gives no places, laid out as they were read (./unplaced): each one's atoms, by id. */
+  laidOut?: number[][];
   /** The text that belongs to a structure drawn flat - an SD record's `Caption` item (`SD_CAPTION`) - with its atoms, by id; of a file of one structure a record, not of a stack's. */
   captions?: { atoms: number[]; text: string }[];
   /**
@@ -132,6 +134,7 @@ export function checkedStructures(raw: unknown, name: string): StructureRead {
   if (s!.records != null && !(Array.isArray(s!.records) && s!.records.every((r) => Array.isArray(r?.atoms) && r.atoms.every((id) => ids.has(id)) && (r.title == null || typeof r.title === "string")))) {
     throw bad("a record of its drawing holds atoms it does not have");
   }
+  if (s!.laidOut != null && !(Array.isArray(s!.laidOut) && s!.laidOut.every((at) => Array.isArray(at) && at.every((id) => ids.has(id))))) throw bad("a structure laid out holds atoms it does not have");
   for (const m of s!.molecules3d ?? []) {
     const n = m?.atoms?.length ?? 0;
     if (!n || !m.atoms.every((a) => isPoint(a) && finite(a.z) && typeof a.el === "string")) throw bad("a molecule in 3D is not placed");

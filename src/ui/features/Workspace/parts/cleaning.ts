@@ -5,7 +5,7 @@
  * it makes is a drawing or a molecule like any other. The page keeps all that draws them, edits them and reads what they state, and what
  * is asked of them before (chem/piecesAsked, blocks3d, partSelected). It is asked through chem/cleaningAsked.
  */
-import { cleanUp, drawnAfresh, drawnModel } from "../chem/cleanUp";
+import { cleanUp, drawnAfresh, drawnModel, labelsCleared } from "../chem/cleanUp";
 import { molblockArriving, opensAt, opensDrawn, smilesArriving, smilesBlock } from "../chem/fromSmiles";
 import { conformersGrowing, conformersOnPage, formulaOf, formulaPlace, growOn, moleculeOf, pageRounds, rowFrom, turnedOver, withinWindow } from "../chem/make3d";
 import { namedArriving } from "../chem/namedArriving";
@@ -15,6 +15,8 @@ export const cleaning = {
   /** What is drawn, laid out afresh: Clean-up, and *Draw flat* on some rings of a structure. */
   cleanUp,
   drawnFlatOn,
+  /** The labels round a drawing's metals, clear as Clean-up has them. */
+  labelsCleared,
   /** A structure not drawn yet, laid out: read from a SMILES, a MOL block or a name, or a ring by its size; and what it leaves open. */
   smilesArriving,
   molblockArriving,
