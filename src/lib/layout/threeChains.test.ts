@@ -5,7 +5,7 @@ import { layout2D, type LayoutInput } from "./engine";
 /** A carbon with a chain of carbons of each length, and one atom of `el` more. */
 function carbinol(lengths: readonly number[], el: string): LayoutInput {
   const atoms = [{ el: "C" }];
-  const bonds: LayoutInput["bonds"] = [];
+  const bonds: LayoutInput["bonds"][number][] = [];
   for (const n of lengths) {
     for (let i = 0; i < n; i++) {
       atoms.push({ el: "C" });
