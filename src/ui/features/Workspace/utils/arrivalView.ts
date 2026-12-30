@@ -36,6 +36,16 @@ export function putAndShown<R>(store: Pick<EditorStore, "getState">, put: () => 
   return made;
 }
 
+/**
+ * What has come since `was`, pasted where the pointer is, is seen whole where it is larger than the view: the view eases out to take it
+ * in. One no larger leaves the view as it is; one shown already, as it went elsewhere (`putAndShown`), is left to that.
+ */
+export function pastedSeen(store: Pick<EditorStore, "getState">, was: EditorState): void {
+  const now = store.getState();
+  const room = now.showRequest === was.showRequest ? arrivedRoom(was, now) : null;
+  if (room) now.requestShow(room, true);
+}
+
 /** `drawn` put down centred at the point `at` the person pastes or drops it at (./freePlace `pointedPlace`), as one step to undo; seen, where it went elsewhere - or wherever it went (`given`: a drawing a reader gave of a file dropped, as a structure's file is). `unpointed`: a file's, pasted with the pointer off the drawing, `at` the middle of the view: over nothing there (./freePlace `roomByItself`), and seen. */
 export function putPointed<D extends Drawn>(store: Pick<EditorStore, "getState">, drawn: D, at: { x: number; y: number }, step?: string, given = false, unpointed = false): void {
   const st = store.getState();

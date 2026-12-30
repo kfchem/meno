@@ -959,7 +959,8 @@ which loses its configuration through the free amine - but one whose
 amine's N keeps its configuration by Meno's rule on lone pairs (a small
 cage's bridgehead, an N-chloroaziridine's N) is a candidate as its
 amine's is (Meno's rule, no text's - a P+ or As+ with an H is a
-candidate); planar and helical
+candidate), and so is one bonded to a metal, which is no protonated
+amine but an amine's N on the metal; planar and helical
 chirality; a metal's own geometry. Each candidate says why it is one, and
 a place asked of that is none says why not, in the words the page shows.
 No reader, step or mark takes them yet: each will, in its own change.
@@ -982,7 +983,16 @@ of their three bridges about each opposite (the other way, in,out, no
 bridge of three atoms or fewer can take). So each set of tied
 bridgeheads is one place: norbornan-2-ol has four, camphor two, twistane
 two, adamantane one, cubane one, Troeger's base two (its two N), sparteine
-six. A fused bicycle counts its cis and trans forms; a small one,
+six. The donors of a small ring on one side of its metal are tied the
+same way (docs/CIP.md, *Open places*): the bis complex of
+1,4,7-triazacyclononane is one stereoisomer, and so is DOTA's on
+gadolinium. A centre held in a cage only by its metal, with no tie to
+follow, is counted where it is no open place (the N of a tren or an EDTA
+complex); where it is one, none is counted, as for a cage left open.
+A donor that is no place but for how a drawing says its metal's donors
+stand is left ungiven, and adds no stereoisomer. Two ligands of one
+metal are counted each by itself.
+A fused bicycle counts its cis and trans forms; a small one,
 bicyclo[m.n.0] with m + n of four or fewer ([1.1.0], [2.1.0], [2.2.0],
 [3.1.0]), whose rings can only be joined cis, its cis form alone. Two
 centres side by side can be tied by the rings through their bond.

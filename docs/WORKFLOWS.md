@@ -1490,7 +1490,10 @@ any option can name - *Options from a property*).
   stands at its frame's top left. *In* is its input from outside. Inside
   its frame, *This pass* is the set its first steps take, and *Again* and
   *Done* are the inputs what its steps give lands on: *Again* to go round
-  once more, *Done* when an entry is finished. Outside, *Out* holds what
+  once more, *Done* when an entry is finished. They stand on the card's
+  right side, under *This pass* and *Out* (kinds `StepPort.right`): its
+  left side is the frame's edge, and a wire into them from inside would
+  have to leave the frame to come in there. Outside, *Out* holds what
   reached *Done* over all its passes.
 - **The steps it holds** are those whose cards' middles lie inside its
   frame, in reading order: a step dragged in joins it, one dragged out
@@ -3525,12 +3528,16 @@ one molecule are each turned as their own source was. The set keeps how
 each was turned as it was laid out (`WorkflowSet.turned`, saved with
 it), and its frame is fitted to them so turned at every edit after
 (workflow/fitFrames `memberBoxes`): no molecule lies on the set's name.
-Turned by hand, a molecule moves nothing, then or later. As its step runs
-again, one that what came in says the turn of - passed through, or laid
-over what it was worked out from - is turned as that is now; any other
-the step gives again with its atoms where they were - the same conformers,
-searched for again - stays turned as it is then, by hand or not, and the
-set is laid out for it so (run `asItStood`). A larger look or size lays the
+Turned by hand, a molecule moves nothing, then or later, and stays so
+turned as its step runs again and gives it with its atoms where they were:
+one that what came in says the turn of - passed through, or laid over what
+it was worked out from - until that is turned, and then it is turned as
+that is (run `followed`); any other - the same conformers, searched for
+again - always (run `asItStood`). The set is laid out for it so, and keeps,
+beside a turn made by hand, what its source said then
+(`WorkflowSet.turnSaid`, saved with it), to know a source turned since. A
+run adds no turn of its own to what Undo takes back: undone, what stood
+there before stands as it was turned. A larger look or size lays the
 set out again for each as it is turned then (run `fitResultSets`). A room for
 every turn - the ball about the molecule's middle - would make a set of
 one long molecule two to five times as high (a decane's three), so the
@@ -3954,7 +3961,8 @@ port is that exit's set's.
   fit on a card shut, as three inputs do. A kind of four inputs -
   *Optimise to a saddle point*, its *Restraints* the fourth - has a card
   one port's step taller (look `cardHigh`, kinds `cardHighOf`; 2026-11-11):
-  its inputs a plain list down its left edge, each on the card and named,
+  its inputs a plain list down its left edge, each on the card and named -
+  so has a *Repeat*'s, for the four ports on its right side -
   and its card's frame as tall wherever a card is measured - placing,
   wires going round it, fitting the page, choosing by a box.
 - **The line to an exit's set** leaves from that exit's port (place
@@ -4675,8 +4683,15 @@ page could not be read after one run.
     turn outside it, it turns between the frame's edge and the names beside
     its input, half a bond in at most, and less where a card or a set lies
     there. Where every such way would go through one, it runs as it would
-    without the frame. *Done* is on the card's left side, which is the frame's edge:
-    a wire into it comes in from the left, as into any input.
+    without the frame. So too a wire into *Again* or *Done*: it comes in from
+    the right, under its port's name, at a level no higher than its port.
+  - **Beside a Repeat's card** each of the four ports on its right side has a
+    lane of its own (place `besideCard`), whichever way its lines go: the
+    lowest port's nearest the card, past the names there, so that no line runs
+    on another port's or through a name. They share the room from the names to
+    what stands beside the card, half a bond each at most. *This pass* and
+    *Out*, first put down, stand far enough from the card for that; put down
+    before, they stay where they are, and the lanes are closer.
   - **The lines to a step's own sets** beside it, one under another, each
     turn up or down in a lane of their own (place `exitLane`): of those going
     down, the lower exit's further left, so that none runs on another,

@@ -51,6 +51,7 @@ import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside
 import { tieRenumbered } from "./utils/tiedCaptions";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 import { notInSvg, picturesInSvg } from "./utils/pictureShown";
+import { officeSendOf } from "./officeSend";
 import { doorFor } from "./parts/asked";
 import { part as partThere } from "./parts/registry";
 import { EVERYWHERE, leftOutOf, notDrawnOn } from "./presenting/notDrawn";
@@ -818,8 +819,10 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
     [attempt, store, written],
   );
 
-  /** The canvas saved where it was saved last, or else where the chemist says; whether it was. */
+  /** The canvas saved where it was saved last, or else where the chemist says - or, opened from an Office document, sent to that; whether it was. */
   const saveNow = useCallback(async () => {
+    const toOffice = officeSendOf(store);
+    if (toOffice) return (await attempt("Save", toOffice)) === true;
     const { savedPath: path } = store.getState();
     if (path && isWorkspaceFile(path)) return (await attempt("Save", () => written(path))) === true;
     return saveAsNow();

@@ -51,3 +51,34 @@ describe("a repeat unit's count beside a label", () => {
     expect(texts.find((t) => t.text === "3")).toMatchObject({ x: group.text!.x, y: group.text!.y });
   });
 });
+
+describe("a repeat unit left by one bond, at a chain's end", () => {
+  // A zigzag chain of `n`, its last three the unit, running `s` way, the last atom `el`.
+  const ending = (el: string, s: 1 | -1) => {
+    const mark = { id: 1, type: "SRU", label: "2" };
+    const atoms = [0, 1, 2, 3, 4].map((k) => ({ x: s * k * L * Math.cos(Math.PI / 6), y: k % 2 ? L / 2 : 0, el: k === 4 ? el : "C", ...(k > 1 ? { sgroups: [mark] } : {}) })) as Atom[];
+    const bonds = [0, 1, 2, 3].map((k) => ({ a1: k, a2: k + 1, order: 1 })) as Bond[];
+    const { texts } = layoutMolecule(atoms, bonds, opts, 1);
+    const [group] = bracketedGroups(atoms, bonds, opts, 1);
+    const label = texts.find((t) => t.atom === 4);
+    const size = (t: TextItem) => labelBox(t, t.fontPx ?? opts.fontPx, labelSetOf(opts));
+    return { group, label: label && { x0: label.x - size(label).left, x1: label.x + size(label).right }, atoms };
+  };
+  const xs = (l: { x: number }[]) => l.map((p) => p.x);
+
+  it("is closed by a second bracket past its far end, the count at the right one whichever way the chain runs", () => {
+    for (const s of [1, -1] as const)
+      for (const el of ["C", "OMe", "NHBoc"]) {
+        const { group, label, atoms } = ending(el, s);
+        expect(group.lines, `${el} ${s}`).toHaveLength(2);
+        const [bond, end] = group.lines;
+        const far = label ? (s > 0 ? label.x1 : -label.x0) : s * atoms[4].x;
+        const near = Math.min(...xs(end).map((x) => s * x));
+        // clear of the last atom, or of its label, its turned-in ends too, and by it
+        expect(near - far, `${el} ${s}`).toBeGreaterThan(0.1 * L);
+        expect(near - far, `${el} ${s}`).toBeLessThan(0.8 * L);
+        const right = Math.max(...xs(s > 0 ? end : bond));
+        expect(group.text!.x, `${el} ${s}`).toBeGreaterThan(right - 1e-9);
+      }
+  });
+});

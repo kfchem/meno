@@ -1215,6 +1215,14 @@ export type WorkflowSet = {
    * (workflow/fitFrames `turnsKept`).
    */
   turned?: Record<number, Turn3D>;
+  /**
+   * Of those turned otherwise than what came in said when their step ran - by
+   * hand -, how that said each is turned, by the molecule's id. While what
+   * came in says the same as the step runs again, the turn by hand is kept;
+   * once it says another, its source turned since, the molecule follows it
+   * (workflow/run `followed`). None, one turned as `turned` has it.
+   */
+  turnSaid?: Record<number, Turn3D>;
   /** A result set of a series made from one template: the core its structures share, by their atoms' places (`SeriesCore`). */
   core?: SeriesCore;
   /**
@@ -2805,11 +2813,12 @@ export type EditorState = {
   /**
    * What was just put down on the page, to be shown (utils/viewShow): the
    * view moved along to take it in, or out as little as needed - each
-   * request its own number.
+   * request its own number. `larger`: only where it is larger than the
+   * view, as what is pasted where the pointer is.
    */
-  showRequest: { box: ShowBox; n: number } | null;
+  showRequest: { box: ShowBox; n: number; larger?: true } | null;
   /** The view to show `box`, as what was just put down is shown (`showRequest`). */
-  requestShow: (box: ShowBox) => void;
+  requestShow: (box: ShowBox, larger?: true) => void;
   /** The page slid on the screen by so many px, right and down where positive: a menu opened past the canvas's edge (menuAt) - or, `back`, the view gone back to where it was before menus moved it, every one of them shut (menuRoom). */
   panRequest: { dx: number; dy: number; back?: boolean; n: number } | null;
   requestPan: (dx: number, dy: number) => void;

@@ -62,12 +62,12 @@ import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
 import { droppedBy, outGoingRound, resultsFrom } from "../workflow/earlierRuns";
 import { filterAsks } from "../workflow/filterAsks";
-import { cardHighOf, exitsOf, inputsOf, kindInfo, optionsOf } from "../workflow/kinds";
+import { cardHighOf, exitPlace, exitsOf, inputAt, inputPlace, kindInfo, optionsOf } from "../workflow/kinds";
 import { howOf, kindSaid } from "../workflow/kindSaid";
-import { cardFrameOf, exitLane, exitStart, givenAbove, wiresPass, withinRepeat } from "../workflow/place";
+import { besideCard, cardFrameOf, exitLane, exitStart, givenAbove, wiresPass, withinRepeat } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
-import { CARD_H, CARD_W, checkGives, countRoom, givesAt, NAME_DOWN, portDown, PORT_PAGE_PX, PX, setTakes, stepTakes as portTakes, byTurn, wireRoute, type WireEnds, type WireRouted } from "../workflow/look";
+import { CARD_H, CARD_W, checkGives, countRoom, givesAt, NAME_DOWN, portDown, PORT_PAGE_PX, PX, setTakes, byTurn, wireRoute, type WireEnds, type WireRouted } from "../workflow/look";
 import { framesHash, HTML_DISTANCE, goneRound, onLayer, shuttingCard, underCard, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireKey } from "../workflow/wireLanes";
 import { openTableWidth } from "../workflow/heldView";
 import { byOf, inputsFor, installedFor, kindsOf, setName, takesNothingBy } from "../workflow/doers";
@@ -123,11 +123,9 @@ const DASH_SPEED = 12;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Where a step's input `port` takes - its first, where it has no such input (look `stepTakes`). */
-const stepTakes = (s: Pick<WorkflowStep, "x" | "y" | "kind">, port?: string): Pt => portTakes(s, Math.max(0, inputsOf(s.kind).findIndex((p) => p.id === port)));
 
 /** What a wire leaves and comes into - a set's frame, a step's card - and the page's other sets and cards, for it to go round (look `wireCurve`). */
-type Ends = { from?: Frame; to?: Frame; lead?: number; lane?: WireEnds["lane"]; within?: WireEnds["within"]; words?: WireEnds["words"]; names?: WireEnds["names"]; above?: WireEnds["above"]; around?: readonly Frame[]; aroundKey?: number };
+type Ends = { from?: Frame; to?: Frame; lead?: number; lane?: WireEnds["lane"]; within?: WireEnds["within"]; words?: WireEnds["words"]; names?: WireEnds["names"]; above?: WireEnds["above"]; right?: WireEnds["right"]; around?: readonly Frame[]; aroundKey?: number };
 /** How far a wire's point may move at once, in screen pixels, and be drawn there straight away: further, it is eased there (`useEasedPoints`). */
 const WIRE_JUMP_PX = 4;
 
@@ -208,7 +206,7 @@ function useWirePoints(items: readonly WireItem[], frames: readonly Frame[], zoo
     // (the way it went before, kept while it still can - so that a card dragged past something makes its wires flip neither way, look
     //  `wireRoute` - but only while it is dragged: let go, or undone, worked out anew)
     const was = dragged.current ? routed.current.get(it.key)?.route.way : undefined;
-    const route = wireRoute(it.p, it.q, it.ends && { from: it.ends.from, to: it.ends.to, lead: it.ends.lead, names: it.ends.names, above: it.ends.above, lane: it.ends.lane, within: it.ends.within, words: it.ends.words }, it.ends?.around ?? [], was);
+    const route = wireRoute(it.p, it.q, it.ends && { from: it.ends.from, to: it.ends.to, lead: it.ends.lead, names: it.ends.names, above: it.ends.above, right: it.ends.right, lane: it.ends.lane, within: it.ends.within, words: it.ends.words }, it.ends?.around ?? [], was);
     routed.current.set(it.key, { key: keyOf(it), p: it.p, q: it.q, route });
     WIRES_BUDGET.spend(performance.now() - t);
   };
@@ -1100,10 +1098,11 @@ export default function Workflow2D() {
     if (!wireDrag) return null;
     if (wireDrag.from) {
       const p = gives(wireDrag.from);
-      return p ? { p, q: wireDrag.at } : null;
+      return p ? { p, q: wireDrag.at, ends: undefined } : null;
     }
     const s = wireDrag.to != null ? stepById.get(wireDrag.to.step) : undefined;
-    return s && wireDrag.to ? { p: wireDrag.at, q: stepTakes(s, wireDrag.to.port) } : null;
+    // (into a port on the card's right side it comes from the right, as the wire will)
+    return s && wireDrag.to ? { p: wireDrag.at, q: inputAt(s, wireDrag.to.port), ...(inputPlace(s.kind, wireDrag.to.port).right ? { ends: { to: cardFrameOf(s), right: {} } } : {}) } : null;
   })();
 
   // (a step's result set folds into its exit's port as it is held off the page, and grows out of it as it is shown again: about
@@ -1203,6 +1202,7 @@ export default function Workflow2D() {
           named: s.ran?.named,
           selected: selFlow.steps.has(s.id),
           inputs: inputs.length > 1 && !under ? inputs.map((p) => p.name) : [],
+          inputPlaces: inputs.map((p) => inputPlace(s.kind, p.id)),
           inputRooms: inputs.map((p) => (countsIn.get(takeKey(s.id, p.id)) ?? 0) * countRoom(Math.max(2, wiredFrom.get(takeKey(s.id, p.id))?.length ?? 0))),
           high: cardHighOf(s.kind) / PX,
         });
@@ -1250,14 +1250,14 @@ export default function Workflow2D() {
             onHover={(on) => (on ? hover({ hoveredStep: s.id }) : unhover("hoveredStep", s.id))}
           />
           {/* (its inputs' ports over it, as the page's other ports are over the cards: a wire drawn into it while it is open) */}
-          {inputsFor(s.kind, byOf(s)).map((p, k, all) => (
+          {inputsFor(s.kind, byOf(s)).map((p, _, all) => (
             <Port
               key={`take:${p.id}`}
               look={portLook("take", { step: s.id, port: p.id })}
               label={all.length > 1 ? `${p.name} into ${info.name}` : `Into ${info.name}`}
               data={{ "data-take": `${s.id}:${p.id}` }}
               onPointerDown={(e) => drawInto(e, s.id, p.id)}
-              style={{ left: 0, top: portDown(k) / PX }}
+              style={{ left: inputPlace(s.kind, p.id).right ? CARD_W / PX : 0, top: portDown(inputPlace(s.kind, p.id).k) / PX }}
               of={CARD_H / PX}
             />
           ))}
@@ -1509,9 +1509,10 @@ export default function Workflow2D() {
   for (const s of steps) {
     const ports = inputsFor(s.kind, byOf(s));
     const name = kindInfo(s.kind).name;
-    ports.forEach((p, k) => {
+    ports.forEach((p) => {
+      const at = inputAt(s, p.id);
       // (the opened card's own: on it, in its HTML - WebGL draws under the page's HTML)
-      if (s.id !== over && !underOpened({ x: s.x, y: s.y - portDown(k) })) portList.push({ key: takeKey(s.id, p.id), x: s.x, y: s.y - portDown(k), ofPx: CARD_H / PX, ...(ports.length > 1 ? { label: `${p.name} into ${name}`, named: true } : { label: `Into ${name}` }) });
+      if (s.id !== over && !underOpened(at)) portList.push({ key: takeKey(s.id, p.id), ...at, ofPx: CARD_H / PX, ...(ports.length > 1 ? { label: `${p.name} into ${name}`, named: true, right: inputPlace(s.kind, p.id).right } : { label: `Into ${name}` }) });
     });
     const exits = exitsOf(s.kind);
     exits.forEach((x, k) => {
@@ -1604,7 +1605,12 @@ export default function Workflow2D() {
   };
   // (into a card that names its inputs: in level under the name, through none of them - workflow/inputNames)
   const wiresAt = (step: number, port: string) => wiredFrom.get(takeKey(step, port))?.length ?? 1;
-  const leadInto = (s: WorkflowStep, port: string) => intoNamed(s, port, (id) => wiresAt(s.id, id));
+  // (and what a line out of a port down a card's right side, or into one there, keeps to beside it: workflow/place `besideCard`)
+  const beside = (s: WorkflowStep, row: number) => besideCard(s, row, around, words.get(s.id), (id) => wiresAt(s.id, id));
+  const leadInto = (s: WorkflowStep, port: string) => {
+    const into = intoNamed(s, port, (id) => wiresAt(s.id, id));
+    return into.right ? { ...into, right: { lane: beside(s, inputPlace(s.kind, port).k).lane } } : into;
+  };
   /**
    * A press on a wire: a click selects it, as a click selects anything (docs/WORKFLOWS.md, *Wires*); Ctrl (⌘) with it adds it to the
    * selection or takes it out; held still, it is taken hold of. A drag from it moves the view, as on the page beside it - selected
@@ -1638,8 +1644,8 @@ export default function Workflow2D() {
         {
           key: `w${w.id}`,
           p,
-          q: stepTakes(s, w.to.port),
-          ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by), words: words.get(by.id) } : from ? { from: shownOf(from) } : {}), ...(by ? { above: givenAbove(onPage, by, from!.made!.exit) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port), ...withinRepeat(steps, by?.id, s.id) }, by ? undefined : from),
+          q: inputAt(s, w.to.port),
+          ends: endsNear(p, inputAt(s, w.to.port), { ...(by ? { from: cardFrame(by), ...beside(by, exitPlace(by.kind, from!.made!.exit)) } : from ? { from: shownOf(from) } : {}), ...(by ? { above: givenAbove(onPage, by, from!.made!.exit) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port), ...withinRepeat(steps, by?.id, s.id, w.to.port) }, by ? undefined : from),
           ...wireLook({ running: !!s.running, lit: hoveredWire === w.id || !!selFlow.wires?.has(w.id), failed }, { wire: WIRE, lit: COLORS.highlight, failed: ATTENTION }),
           onHover: (on: boolean) => (on ? hover({ hoveredWire: w.id }) : unhover("hoveredWire", w.id)),
           onPress: (ev: PointerEvent) => pressWire(w.id, ev),
@@ -1649,14 +1655,14 @@ export default function Workflow2D() {
     ...onPage.flatMap((b) => {
       const s = b.made ? stepById.get(b.made.step) : undefined;
       const p = exitGives(b);
-      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b), words: words.get(s.id), ...exitLane(gaveBeside.get(s.id) ?? [], s, b, around) }, b), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
+      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b), ...exitLane(gaveBeside.get(s.id) ?? [], s, b, around), ...beside(s, exitPlace(s.kind, b.made!.exit)) }, b), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
     }),
   ];
   const shownWires = usePresence(wireParts, (w) => w.key);
   // (the piece of the page under each input's name, and each exit's while it is said - none in a talk -, left out of the wires alone: one with no room to turn short of it passes behind it)
   const talking = useEditor((s) => s.presenting != null);
   const behind = [...inputBacks(steps, wiresAt), ...(talking ? [] : nameBacks(names))];
-  const wirePoints = useWirePoints([...wireParts, ...(drawn ? [{ key: "drawn", p: drawn.p, q: drawn.q }] : [])], around, zoom, shownWires.map((w) => w.key), moving);
+  const wirePoints = useWirePoints([...wireParts, ...(drawn ? [{ key: "drawn", ...drawn }] : [])], around, zoom, shownWires.map((w) => w.key), moving);
 
   return (
     <group>
