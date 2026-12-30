@@ -8,6 +8,8 @@ import { calcOf, frameReads, marksOf, type CalcSource, type ReaderOutput } from 
 import { atomsTogether, bondsByDistance } from "../../../../utils/structureParsers";
 import { reading } from "../../../../lib/calc/reading";
 import type { StructureRead } from "../../../../lib/io/structures";
+import { metal } from "../../../../lib/chem/perception/elements";
+import { askedOf } from "../parts/asked";
 import { alignedRecords, stackedRecords } from "./stacks";
 import { useNotices } from "../../../notices";
 import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
@@ -93,8 +95,26 @@ export async function processFileContent(
   const { show } = useNotices.on(on).getState();
   if (read.recordsLeftOut?.length) show({ id: `left-out ${name}`, title: "Part of the file left out", text: recordsLeftOutSaid(name, read.recordsLeftOut) });
   if (read.itemsNotTaken?.length) show({ id: `not-taken ${name}`, title: "Part of the file not taken", text: itemsNotTakenSaid(name, read.itemsNotTaken) });
-  const { itemsNotTaken: _, ...rest } = read;
-  return stackedRead(rest);
+  const { itemsNotTaken: _, laidOut, ...rest } = read;
+  return stackedRead({ ...rest, model: await clearAtMetals(rest.model, laidOut) });
+}
+
+/**
+ * `model`, a file's, with the labels round each metal of its structures laid out as they were read, for want of places (`laidOut`, their
+ * atoms), clear of each other and of the other ligands' bonds, as Clean-up has them (chem/labelsAtMetals): each such structure on its own.
+ * Those the file places stay as they are drawn there; all as they were read where the part that does it cannot be had.
+ */
+async function clearAtMetals(model: EditorModel, laidOut: readonly (readonly number[])[] = []): Promise<EditorModel> {
+  const metals = new Set(model.atoms.flatMap((a) => (metal.has(a.el) ? [a.id] : [])));
+  const clear = new Map<number, EditorModel["atoms"][number]>();
+  for (const ids of laidOut) {
+    if (!ids.some((id) => metals.has(id))) continue;
+    const mine = new Set(ids);
+    const part = editorModelOf({ atoms: model.atoms.filter((a) => mine.has(a.id)), bonds: model.bonds.filter((b) => mine.has(b.a)) });
+    const { atoms } = await askedOf("cleaning", (door) => door.labelsCleared(part)).catch(() => part);
+    for (const { id, x, y, reads } of atoms) clear.set(id, { x, y, ...(reads ? { reads } : {}) } as EditorModel["atoms"][number]);
+  }
+  return clear.size ? { ...model, atoms: model.atoms.map((a) => ({ ...a, ...clear.get(a.id) })) } : model;
 }
 
 /** What is said of the data items of file `name` not taken as it was read (lib/io/structures `itemsNotTaken`): each by its record, its name and why - five at most, then how many more. */

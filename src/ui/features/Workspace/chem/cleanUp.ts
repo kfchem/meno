@@ -1964,8 +1964,7 @@ export async function laidOut(
 }
 
 /**
- * A structure Meno has drawn without the door - a dictionary's (utils/quickAddSmiles `namedDrawn`), a file's given no places
- * (lib/io/unplaced) - as it is put down: as it is, but a complex whose drawing lies on itself somewhere, which is laid out as any other is
+ * A structure Meno has drawn without the door, a dictionary's (utils/quickAddSmiles `namedDrawn`), as it is put down: as it is, but a complex whose drawing lies on itself somewhere, which is laid out as any other is
  * (`laidOut`) where that lies on itself at fewer places; and the labels at its metal clear of each other and of the other ligands' bonds, as
  * Clean-up has them (./labelsAtMetals). Dropped with `signal`.
  */
@@ -1977,6 +1976,9 @@ export async function complexPlaced(drawn: Model, style?: DrawingStyle, signal?:
   });
   return liesOnItself(laid).length < liesOnItself(drawn).length ? laid : inPageTurns(labelsClearing(drawn, style), signal);
 }
+
+/** A file's structure given no places, as it was laid out as the file was read (lib/io/unplaced), with the labels at its metals clear as Clean-up has them (./labelsAtMetals), in every one of Meno's styles. */
+export const labelsCleared = (drawn: Model): Promise<Model> => inPageTurns(labelsClearing(drawn));
 
 /**
  * A compound typed (utils/quickAddSmiles `namedArriving`), its drawing by the dictionary `placed` (`complexPlaced`), as the key lays it out: once more through the door, as a SMILES' drawing is (`laidOutOnce`) - its groups drawn out where the key writes their names,

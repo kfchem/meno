@@ -1075,7 +1075,7 @@ src/
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
                           drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
-                          *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). It imports nothing outside the core.
+                          *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). cageModels.ts reads the centres of a cage drawn any way from which bond passes in front (docs/PDF.md). It imports nothing outside the core.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
   ui/layouts/TopBar       custom title bar: tabs, "+" (a new workspace), online/offline, Save (the workspace in front), Settings,
@@ -1799,7 +1799,7 @@ kept for one kind of job goes by one rule, written once
 | `utils/atomsSharedWorker.ts` | which atoms two structures share, as the one becomes the other in a talk | 10 s | the talk over; the row of the list closed | the two fade; the row says nothing of what they share |
 | `utils/occlusionWorker.ts` | the shade in a molecule in 3D | 30 s | the molecule gone, its look changed | drawn without it |
 | `utils/surfaceWorker.ts` | a grid's surface | 60 s | the molecule gone | no surface is drawn |
-| `utils/pictureWorker.ts`, `utils/structuresWorker.ts` | a figure read from a picture; the structures in a PDF's figure | 60 s | - (a PDF's kept for the next look at it) | the column says it was not read; the pointer shows none |
+| `utils/pictureWorker.ts`, `utils/structuresWorker.ts` | a figure read from a picture; the structures in a PDF's figure, and the one *Read as structure* asks for (`utils/askedOff.ts`) | 60 s | - (a PDF's kept for the next look at it) | the column says it was not read; the pointer shows none |
 | `lib/pdf/decodeWorker.ts` | a tile of a PDF's page | 10 s | - | that one tile is decoded on the drawing thread: a page is never left without its pictures |
 | `lib/doc/menoFileWorker.ts` | the workspace file written | 5 min | - | the save fails, saying why; the file on disk as it was |
 | `lib/calc/builtinWorker.ts` | a calculation's output read | 10 min | - | the reading fails, saying why |
@@ -3009,6 +3009,10 @@ closing quits Meno once they have been asked to stop.
 | Command | Called from | Purpose |
 | --- | --- | --- |
 | `log_page` | `lib/log.ts` | A line of the page's errors or warnings into Meno's log (`logfile.rs`), cut at 4000 bytes. |
+| `log_spot` | `ui/features/SettingsPanel/LogSettings.tsx` | Where the log is, for Settings, *General*, to show: the log itself, else its folder, made first (`logfile.rs`). |
+| `edit_menu_state` | `lib/doc/editMenu.ts` | macOS: which of Undo and Redo can do anything, and the step each would take, for the Edit menu (`editmenu.rs`). |
+| `close_menu_state` | `lib/doc/editMenu.ts` | macOS: how many tabs the window has, so that the menu's item with the key says what it closes (`editmenu.rs`). |
+| `unsaved_state` | `lib/doc/unsavedWork.ts` | Whether any tab has unsaved work, or a file is being written, told as it changes, for the asking as Meno is quit (`quitask.rs`). |
 | `py_env_python_path_uv` | `lib/platform/app/plugins.ts` | Resolve the venv's Python path under app data. |
 | `py_env_setup_uv` | `lib/platform/app/plugins.ts` | Create the venv and install the lock file with `uv`. |
 | `py_env_setup_uv_here` | `lib/platform/app/plugins.ts` | Create the venv of a plugin whose lock names no package out of the `uv` and the Python already in the data folder, `uv` told to use no network; says whether it did, and touches nothing where either is missing. |
@@ -3019,6 +3023,9 @@ closing quits Meno once they have been asked to stop.
 | `catalogue_get` | `lib/platform/app/plugins.ts` | The catalogue of the plugins online: fetched and checked (`fetch`), or the one kept; the one kept, saying why, where a fetch fails (`catalogue.rs`). |
 | `plugin_stage`, `plugin_commit`, `plugin_discard` | `lib/platform/app/plugins.ts` | A plugin's files from the catalogue: fetched, checked and unpacked into a stage; taken into use as its version, `current` naming it; or thrown away (`catalogue.rs`). |
 | `plugin_files_remove` | - | A plugin's files taken away: `current` first, then its folder (`catalogue.rs`). |
+| `plugins_installed` | `lib/platform/app/plugins.ts` | The plugins in place, each with its manifest and its grammars (`installed.rs`). |
+| `plugins_set_up_before` | `lib/platform/app/plugins.ts` | The plugins whose environments an earlier Meno, which carried its plugins, had set up here, by id (`installed.rs`). |
+| `plugin_jobs_running` | - | Whether a job of a plugin waits or runs in any of the jobs' folders: asked before a version no longer in use is taken away. |
 | `ext_spawn_sidecar` | `lib/platform/app/plugins.ts` | Spawn a process with piped stdio; returns an id. |
 | `ext_stdin` | `lib/platform/app/plugins.ts` | Write to a sidecar's stdin: to a model plugin's worker, whole lines alone, each a JSON object and none a converse (`model.rs`). |
 | `ext_kill` | `lib/platform/app/plugins.ts` | Kill a sidecar and emit `ext:exit`; `takenBack`: because the person took back what it was on. |
@@ -3032,6 +3039,10 @@ closing quits Meno once they have been asked to stop.
 | `entrance_reset` | `lib/platform/app/entrance.ts` | The asking window's codes and pairs ended, as its page loads (the backend does so too as any page starts loading, and as a window closes). |
 | `pdf_hold_path`, `pdf_hold_bytes` | `lib/platform/app/pdf.ts` | A PDF held in Meno's cache by its SHA-256; its pages' sizes (`pdf.rs`). |
 | `pdf_bytes` | `lib/platform/app/pdf.ts` | A PDF held, as its bytes, for a workspace's file. |
+| `pdf_unlock` | `lib/platform/app/pdf.ts` | A PDF locked with a password opened with the one given, which is kept in memory alone, as long as Meno runs. |
+| `pdf_make` | `lib/platform/app/pdf.ts` | A new PDF made from pages of PDFs held - which, in what order, how turned, how numbered - and held as one opened is (`pdfmake.rs`). |
+| `pdf_printing` | `lib/platform/app/pdf.ts` | What the PDF's author allows of printing it: `full`, `low` or `no`. |
+| `pdf_print_window` | `lib/platform/app/pdf.ts` | The system's own print dialog, over the pages the reader laid out for the printer. |
 | `pdf_render` | `lib/platform/app/pdf.ts` | A part of a page drawn by PDFium, as a PNG. |
 | `pdf_links` | `lib/platform/app/pdf.ts` | A page's links: where each lies, and where it goes. |
 | `pdf_text` | `lib/platform/app/pdf.ts` | A page's letters, each with its box and whether it is set bold. |
@@ -3039,12 +3050,26 @@ closing quits Meno once they have been asked to stop.
 | `pdf_figure` | `lib/platform/app/pdf.ts` | What a figure within a box is drawn with: its paths' steps, its letters, its pictures' boxes. |
 | `pdf_figure_raw` | `lib/platform/app/pdf.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
 | `kept_apart` | `lib/defaultApps.ts` | Whether what this Meno writes in its folders is kept in another app's, which it was started from (Windows; `apart.rs`). |
+| `defaults_state` | `lib/defaultApps.ts` | Which formats Meno can be made the default app for here, and what opens each now (`defaults.rs`). |
+| `defaults_use` | `lib/defaultApps.ts` | macOS: Meno, or the app it replaced, made the default for a format. |
+| `defaults_offer` | `lib/defaultApps.ts` | Windows: Meno offered for a format in Default apps, and its page there opened. |
+| `defaults_open_settings` | `lib/defaultApps.ts` | Windows: Meno's page in Default apps opened. |
+| `defaults_withdraw` | `lib/defaultApps.ts` | Windows: Meno no longer offered for a format. |
 | `write_document` | `lib/platform/app/documents.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
+| `true_path_of` | `lib/platform/app/documents.ts` | The one true path of a file picked in a dialog, or saved (`truepath.rs`). |
+| `file_now` | `lib/platform/app/documents.ts` | A file's size and when it was written, as it is now; none where it is not there, or is none the page could have read (`keptjobs.rs`). |
+| `page_saving` | `lib/platform/app/documents.ts` | A workspace file's save begun, by its name: the token its write is sent with (`pagestop.rs`). |
+| `page_saved` | `lib/platform/app/documents.ts` | That save ended, as the page saw it. |
+| `page_files` | `lib/platform/app/documents.ts` | The workspace files the page's tabs hold, kept to be opened again if the page stops: of those given, the ones it may read. |
+| `page_hold_opens` | `lib/platform/app/documents.ts` | Of the files the page is to open, those it opens now: one still being saved as the page stopped is opened once that has ended. |
+| `page_came_back` | `lib/platform/app/documents.ts` | What a page started again after it stopped is told at once: once, and nothing at any other start. |
+| `page_came_back_later` | `lib/platform/app/documents.ts` | What it is told once a save under way as it stopped has ended (`page-came-back` as one has), one at a time. |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `leave_at_once` | `lib/doc/unsavedWork.ts` | `yes`: *Leave at once* pressed as Meno closes: the documents still being written are given up as it goes, not waited for; else that was called off (`underway.rs`; docs/FILE-IO.md, *Not closed on a file being written*). |
 | `opened_kept` | `lib/platform/app/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
 | `font_families` | `lib/platform/app/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
 | `font_file` | `lib/platform/app/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
+| `label_fonts_installed` | `ui/features/SettingsPanel/PictureSettings.tsx` | Whether Meno's label fonts are installed for Office, for Settings, *Copied pictures* (`labelfonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/platform/app/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). HTML, beside the text of a table: `public.html` on a Mac, "HTML Format" on Windows, its header of byte offsets written and read by `to_html_format` and `from_html_format`; a header that says what cannot be, more than 4,000,000 bytes, and a writing not known are as no HTML. |
 | `clipboard_file_names`, `clipboard_file` | `lib/platform/app/clipboard.ts` | The files copied in the Finder or Explorer: their names, in order, and one's bytes by its place - the page names no path. |
 | `open_workspaces_from` | `lib/platform/app/drops.ts` | The workspace files the clipboard holds, or that were just dropped (`board`), opened by their paths as one opened from the system is - saved back to where they lie - and how many there were (`clipboard.rs`, `opened.rs`; none of a drop on Windows, whose files are read from their bytes). |
@@ -3063,10 +3088,25 @@ closing quits Meno once they have been asked to stop.
 | `window_seen` | `lib/platform/app/window.ts` | Whether the main window can be seen now - not where its own state says it is minimised or hidden (`windowseen.rs`; `window:seen` as it changes): the page's running marks ask no frames while it cannot. |
 | `job_start` | `lib/platform/app/jobs.ts` | A job's folder made, its input written, its runner started; returns its id. |
 | `program_where` | `lib/platform/app/plugins.ts` | Where a plugin's program installed separately is, as a job would take it - where the chemist located it (that alone, `exact`, for one just picked), where the system finds programs, or where it is usually installed - with its version and, where it is too old for Meno, why; none, where it is found nowhere. |
+| `program_stamp` | `lib/platform/app/jobs.ts` | A program's true path, its size and when it was written, as one text: another one where the program has changed. |
+| `worker_awake` | `lib/platform/app/plugins.ts` | The computer held awake while a plugin's worker is at work, or let go. |
 | `job_state`, `jobs_list` | `lib/platform/app/jobs.ts` | A job's record, or every job's - *gone* where its runner went without saying how it ended. |
 | `job_log`, `job_files`, `job_read`, `job_folder` | `lib/platform/app/jobs.ts` | A job's log from a byte on; the files in its folder, one read; where they are. |
 | `jobs_stop`, `job_remove`, `jobs_clear_finished` | `lib/platform/app/jobs.ts` | Jobs asked to stop, together; a finished job's folder taken away, or every finished one's. |
+| `job_stop_alone` | `lib/platform/app/jobs.ts` | One job of a step stopped alone, the step going on without it. |
+| `job_digest` | `lib/platform/app/jobs.ts` | What a job gave, as one digest, its files read through the hash and never held whole. |
 | `job_trim`, `jobs_finished_bytes` | `lib/platform/app/jobs.ts` | What a finished job made taken out of its folder, its log and input kept; the bytes every finished job's folder holds. |
+| `computer_resources` | `lib/platform/app/jobs.ts` | This computer's cores and memory, for Settings to say what jobs may use of them. |
+| `jobs_limits` | `lib/platform/app/jobs.ts` | What this computer's jobs may use at once, as Settings says; those waiting take it up as it is set. |
+| `jobs_folder` | `lib/platform/app/jobs.ts` | The working folder jobs are made in, whether it is Meno's own, and whether it is missing. |
+| `jobs_folder_choose` | `lib/platform/app/jobs.ts` | That folder chosen, or Meno's own again; only while no job waits or runs. |
+| `job_kept` | `lib/platform/app/jobs.ts` | A job's files a workspace may keep, and those that could not be read; none where its folder is not on this computer (`keptjobs.rs`). |
+| `job_files_where` | `lib/platform/app/jobs.ts` | Where Meno finds the job files a save keeps whose job's folder the page did not find, so that the page sends only those found nowhere. |
+| `kept_files_where` | `lib/platform/app/jobs.ts` | The same of a workspace's own files a save keeps, and whether the file last saved to may hold something of those found nowhere. |
+| `job_file_staged` | `lib/platform/app/jobs.ts` | One file sent for a save, with its SHA-256, set down until the save is written. |
+| `job_files_unstaged` | `lib/platform/app/jobs.ts` | The files set down for a save that was not written, taken away. |
+| `job_write_back` | `lib/platform/app/jobs.ts` | A file a workspace kept of a job written out again, in Meno's local data folder, where the job's own folder is not on this computer. |
+| `job_clear_saved` | `lib/platform/app/jobs.ts` | After a save, the folders of the finished jobs it holds whole - read back and checked - moved to the system's Trash. |
 
 Events: `uv:log`, `uv:err` (plain strings); `ext:stdout`, `ext:stderr`,
 `ext:exit` (JSON strings `{ id, line? }`). `ext:exit` is emitted exactly once
