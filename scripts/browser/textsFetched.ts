@@ -8,7 +8,7 @@ import type { Page } from "../figure/still/browser";
 import { heldBack, rowsPressed } from "./rowsPressed";
 import { came, until } from "./served";
 
-const ROW = "New text";
+const ROW = "New text file";
 const el = 'document.getElementById("texts")';
 const root = `${el}.shadowRoot`;
 const COLUMN = `${root}?.querySelector("aside[aria-label=Texts]")`;
