@@ -30,13 +30,13 @@
     "a SMILES": 593000,
     "a SMILES, no worker let start": 592500,
     "a SMILES, and its molfile taken": 619500,
-    "the app's page by itself, no part fetched": 2280500,
-    "a structure looked at": 2453500,
-    "a drawing edited": 2453500,
-    "a drawing cleaned up": 2494500,
-    "a drawing copied or exported": 2486000,
-    "a molecule looked at": 2417000,
-    "a structure read out of a picture": 2681000
+    "the app's page by itself, no part fetched": 2291500,
+    "a structure looked at": 2465500,
+    "a drawing edited": 2465500,
+    "a drawing cleaned up": 2502500,
+    "a drawing copied or exported": 2498000,
+    "a molecule looked at": 2428500,
+    "a structure read out of a picture": 2691000
   },
   "files": {
     "editing": 131,
