@@ -116,7 +116,6 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   Salicin: { C11: [161, "chair"], C12: [161, "chair"] },
   // accepted: a cage in perspective
   Cocaine: { N1: [158, "perspective"] },
-  Scopolamine: { N1: [158, "perspective"], C4: [158, "perspective"] },
   Ibogaine: { N8: [174, "perspective"] },
   Aconitine: { C15: [165, "perspective"] },
   Picrotoxinin: { C4: [159, "perspective"] },
@@ -128,6 +127,8 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   // known: where a large ring or many rings meet
   Ingenol: { C8: [154, "junction"] },
   Strychnine: { N2: [172, "junction"] },
+  // (laid flat, a centre of its cage left open: the epoxide on the five-membered ring under the bridge, 60 + 108)
+  Scopolamine: { C2: [168, "junction"], C6: [168, "junction"] },
   Vinblastine: { C4: [178, "junction"], N11: [180, "junction"] },
   // known: an atom of a ring of nine or more
   "Epothilone B": { C6: [180, "large ring"] },

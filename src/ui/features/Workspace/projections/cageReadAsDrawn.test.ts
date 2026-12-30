@@ -174,7 +174,7 @@ describe("a natural product whose cage is drawn in space", () => {
   // cage, or with its group half way between its two places. Clean-up marks each of them, and no other's reading leans on a mark
   it.each([
     { name: "cocaine", smiles: COCAINE, open: [] },
-    { name: "scopolamine", smiles: "CN1[C@@H]2CC(C[C@H]1[C@H]3[C@@H]2O3)OC(=O)[C@H](CO)C4=CC=CC=C4", open: [] },
+    { name: "scopolamine", smiles: "CN1[C@@H]2C[C@H](C[C@H]1[C@H]3[C@@H]2O3)OC(=O)[C@H](CO)C4=CC=CC=C4", open: [] },
     { name: "quinine", smiles: "COC1=CC2=C(C=CN=C2C=C1)[C@H]([C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)O", open: [] },
     { name: "the quinuclidine of quinupristin", smiles: "CS[C@@H]1CN2CCC1CC2", open: [] },
     { name: "ibogaine", smiles: "CC[C@H]1C[C@@H]2C[C@@H]3[C@H]1N(C2)CCC4=C3NC5=C4C=C(C=C5)OC", open: [6] },
@@ -337,7 +337,7 @@ describe("a cage already drawn, and what a chemist does to it", () => {
 
   it("bicyclo[4.3.1]decane and 6,8-dioxabicyclo[3.2.1]octane: a methyl led to either place of a CH2 is one epimer, led to the other the other", () => {
     let asked = 0;
-    for (const smiles of ["C1CCC2CCCC(C1)C2", "C1CC2COC(C1)O2"]) {
+    for (const smiles of ["C1CC[C@H]2CCC[C@@H](C1)C2", "C1C[C@H]2OC[C@@H](C1)O2"]) {
       const m = drawnFromSmiles(smiles);
       const { atoms } = drawingOf(m);
       atoms.forEach((a, i) => {
@@ -445,7 +445,7 @@ describe("a ring closed by hand over a cage", () => {
   }, measured(500));
 
   it("over the bridge of five of bicyclo[5.3.1]undecane, in no ring under eight atoms, it may be trans, as in trans-cyclooctene's oxide", () => {
-    const m = drawnFromSmiles("C1CCCC2CCCC(C1)C2");
+    const m = drawnFromSmiles("C1CCC[C@H]2CCC[C@@H](C1)C2");
     const all = edges(m).flatMap(([i, j]) => HIGHS.map((high) => ({ i, j, is: cis(epoxideOn(m, i, j, high), i, j) })));
     const trans = all.filter((x) => x.is === false);
     expect(trans.length).toBeGreaterThan(0);

@@ -167,10 +167,10 @@ describe("a flat drawing with a bridge across it is not one in perspective", () 
 
 describe("Perspective Flat, with Reaction Alike across the arrow", () => {
   // an acid esterified with tropine: the product's cage is in the part the reaction changes, laid out anew beside the skeleton held
-  const TROPINE = "OC3C[C@H]4CC[C@@H](C3)N4C";
+  const TROPINE = "O[C@H]3C[C@H]4CC[C@@H](C3)N4C";
   const steps: [string, string, number, number][] = [
-    ["naproxen", "COc1ccc2cc(ccc2c1)[C@H](C)C(=O)", 17, 3],
-    ["phenylalanine", "N[C@@H](Cc1ccccc1)C(=O)", 12, 3],
+    ["naproxen", "COc1ccc2cc(ccc2c1)[C@H](C)C(=O)", 17, 4],
+    ["phenylalanine", "N[C@@H](Cc1ccccc1)C(=O)", 12, 4],
   ];
   for (const [name, acyl, mapped, centres] of steps)
     it(`${name}'s ester with tropine: no atom of its cage left in space, its ${centres} centres read from its marks alone`, async () => {
