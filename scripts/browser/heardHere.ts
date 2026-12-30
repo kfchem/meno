@@ -6,7 +6,7 @@
  */
 import type { Page } from "../figure/still/browser";
 import { CTRL, draggedOn, handsOn, type At } from "./hands";
-import { inkIn } from "./ink";
+import { comesToRest, inkIn, pictureIn } from "./ink";
 import { nothingFor, rest } from "./pace";
 import { came, once, until } from "./served";
 
@@ -127,7 +127,8 @@ export async function heardHere(page: Page, url: string, read: Read, held: (what
   });
   await rest(900);
   await drag(first, { x: first.x + 50, y: first.y });
-  await rest(700);
+  // (taken hold of again a sixth of a second after it was let go, it is come back to a hair shorter, and that is a step: a hand's next drag is later)
+  await comesToRest(page, () => pictureIn(page, box));
   const longer = await arrow();
   const end = endOf(longer);
   await drag(end, { x: end.x + 50, y: end.y }, {}, async () => {

@@ -142,7 +142,8 @@ export async function filesHere(page: Page, dir: string, read: Made["read"], hel
 
   const over = await corner("dropped");
   const data = { items: [], files: [join(dir, "whole.meno")], dragOperationsMask: 1 };
-  for (const type of ["dragEnter", "dragOver", "drop"]) await page.send("Input.dispatchDragEvent", { type, x: over.x + 100, y: over.y + 100, data });
+  // (as one: a hand that drags goes on telling where it is, and without that a browser drops nothing on what has changed since)
+  await Promise.all(["dragEnter", "dragOver", "drop"].map((type) => page.send("Input.dispatchDragEvent", { type, x: over.x + 100, y: over.y + 100, data })));
   await shown("dropped");
   await stands("dropped");
   held("a file dropped on one is not opened by the browser in the site's place", await page.evaluate<boolean>(`document.querySelectorAll("#more > ${NAME}").length === 3`));

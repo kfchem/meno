@@ -797,8 +797,7 @@ async function keysAndFingers(page: Page): Promise<void> {
     const text = name === "Enter" ? "\r" : name.length === 1 && modifiers < 2 ? name : undefined;
     // (what the browser itself does of the key, where nothing on the page keeps it from it: told by name, as keys sent this way have no menu behind them)
     const commands = modifiers === CTRL ? ({ a: ["selectAll"], c: ["copy"] } as Record<string, string[]>)[name] : undefined;
-    await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...code, ...(text ? { text } : {}), ...(commands ? { commands } : {}) });
-    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...code });
+    await Promise.all([page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...code, ...(text ? { text } : {}), ...(commands ? { commands } : {}) }), page.send("Input.dispatchKeyEvent", { type: "keyUp", ...code })]);
     await frames();
   };
   /** `scrolls`: that the site is to be scrolled by it, which comes a while after; else so long is waited for nothing to come. */
@@ -882,8 +881,8 @@ async function keysAndFingers(page: Page): Promise<void> {
   await key("a", CTRL);
   await key("Escape");
   held("Escape with something selected lets that go, and the keys stay", await has(`${keyed("left")}`));
-  await key(" ");
-  await key(" ");
+  // (as one: so far apart as a slow machine may take them they are two, not one twice)
+  await Promise.all([key(" "), key(" ")]);
   await until("Space twice to open the field", () => has(`!!left.shadowRoot.activeElement?.matches("input, textarea")`));
   await key("Escape");
   await until("the keys back on the page as the field is gone", () => has(`left.shadowRoot.activeElement === left.shadowRoot.querySelector(".page")`));
@@ -936,7 +935,9 @@ async function keysAndFingers(page: Page): Promise<void> {
     return page.evaluate<string>(`document.getElementById("left").molfile`);
   };
   held("an atom dragged is moved, and Escape in the middle of the drag takes it back, the keys staying", (await dragged(false)) !== ethane && (await dragged(true)) === ethane && (await has(keyed("left"))));
-  await click(await corner("left"));
+  // (not where the drawing was begun anew by a press a moment ago: on nothing twice in one place, words are to be typed there)
+  const empty = await corner("left");
+  await click({ x: empty.x + 60, y: empty.y });
   await key("Escape");
   await until("the keys given back", () => has(`document.activeElement === left && !left.shadowRoot.activeElement`));
 
