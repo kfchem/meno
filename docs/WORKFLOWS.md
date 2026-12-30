@@ -333,7 +333,8 @@ pointer does; put back by an undo, they glide back.
   The room is each member's box as it is drawn - a structure's labels,
   its record's number below it (Enumerate's #n), a molecule's frames chip
   below it and a stack's included, a molecule in 3D of a step's result set turned
-  as the set was laid out for it (*Results*) - and half a bond about
+  as the set was laid out for it (*Results*), one of a set made by hand as it was
+  seen when the set was put round it or it was brought in - and half a bond about
   them, with room for the name above and never narrower than a name needs
   (`workflow/fitFrames`). A frame's sides and corners are dragged to size
   it, as a conversation's frame is - the pointer over an edge says so, and

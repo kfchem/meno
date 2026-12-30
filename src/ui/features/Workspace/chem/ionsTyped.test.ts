@@ -11,7 +11,10 @@ import { ACS_1996 } from "../../../../lib/chem/style";
 import { labelTextOf, readLabel } from "../utils/labelTyping";
 import { namedArriving } from "./namedArriving";
 import { writtenLetters } from "../utils/writtenLetters";
-import { readingParts } from "../quickAddSmiles";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FormulaText } from "../../../abbreviations/FormulaText";
+import { readingParts, readingSaid } from "../quickAddSmiles";
 import type { Model } from "../store/types";
 import { smilesToCopy } from "./drawnSmiles";
 import { labelRuns } from "../../../../lib/chem/abbreviations";
@@ -113,6 +116,16 @@ describe("an ion typed", () => {
     expect(shown("N3-")).toEqual(["N3-", true]);
     expect(shown("N(3-)")).toEqual(["nitride", false]);
     for (const t of ["Fe", "Na", "NH2+", "OH2-"]) expect(resolve(t, "molecule").readings.filter((x) => x.as === "label"), t).toEqual([]);
+  });
+
+  it("is a row whose formula has its charge too, and says it once where the label is that formula", () => {
+    const said = (text: string) => readingSaid(resolve(text, "molecule").readings[0] as Parameters<typeof readingSaid>[0]);
+    expect(["Cl-", "Fe3+", "O2-", "N(3-)"].map(said)).toEqual(["chloride \u00b7 Cl-", "iron(3+) \u00b7 Fe+3", "oxide \u00b7 O-2", "nitride \u00b7 N-3"]);
+    expect(["[NH4+]", "CC(=O)[O-]", "[Na+].[Cl-]"].map(said)).toEqual(["SMILES \u00b7 H4N+", "SMILES \u00b7 C2H3O2-", "SMILES \u00b7 ClNa"]);
+    for (const l of ["N3-", "SO42-", "Cr2O72-", "BF4-"]) expect(said(l)).toBe(l);
+    // (each formula's charge set high, a figure before its sign)
+    const parts = readingParts(resolve("Fe3+", "molecule").readings[0] as Parameters<typeof readingParts>[0]);
+    expect(renderToStaticMarkup(createElement(FormulaText, { text: parts.formula!, counts: true })).replace(/<[^>]*>/g, "")).toBe("Fe3+");
   });
 
   it("C60 has no charge, and C60- is a cage with one, no carbon with sixty", () => {

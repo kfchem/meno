@@ -74,7 +74,7 @@ describe("a group's ion typed at an empty place", () => {
   });
 
   it("another group is drawn whole there as ever, with an H where its bond was - TMS as the compound it names -, and none has an unpaired electron", () => {
-    for (const [text, row] of [["Ph", "Ph \u00b7 C6H6"], ["TES", "TES \u00b7 C6H16Si"], ["TMS", "tetramethylsilane \u00b7 C4H12Si"], ["CO2-", "CO2- \u00b7 CHO2"], ["CH2NMe3+", "CH2NMe3+ \u00b7 C4H12N"], ["*[N+](C)(C)C", "SMILES \u00b7 C3H10N"]]) {
+    for (const [text, row] of [["Ph", "Ph \u00b7 C6H6"], ["TES", "TES \u00b7 C6H16Si"], ["TMS", "tetramethylsilane \u00b7 C4H12Si"], ["CO2-", "CO2- \u00b7 CHO2-"], ["CH2NMe3+", "CH2NMe3+ \u00b7 C4H12N+"], ["*[N+](C)(C)C", "SMILES \u00b7 C3H10N+"]]) {
       const p = page();
       const opened = openedBySpace(p.st(), R, toWorld, OFF)!;
       p.st().setQuickAdd(opened);
