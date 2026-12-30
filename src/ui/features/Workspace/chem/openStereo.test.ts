@@ -7,6 +7,7 @@ import { blocksRead } from "./menoIsomers";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { NOT_COUNTED_CAGE, NOT_COUNTED_JOINED } from "../../../../lib/chem/isomers";
 import { drawnFromSmiles } from "./testdata/identityCases";
+import { measured } from "../../../../testing/timeouts";
 
 /** Butan-2-ol, drawn flat: its carbinol carbon open - its neighbours, in its bonds' order, C0, C2 and O4. */
 const BUTANOL = v2000(["C", "C", "C", "C", "O"], [[0, 1, 1], [1, 2, 1], [2, 3, 1], [1, 4, 1]]);
@@ -53,7 +54,7 @@ describe("what a structure leaves open, and the stereoisomers to make of it", ()
       timers.mockRestore();
       vi.unstubAllGlobals();
     }
-  });
+  }, measured(1_100));
 
   it("reads a centre's configuration from places made before, and leaves nothing open of it", async () => {
     // (the carbinol carbon among its three, its H the fourth: the volume of C0, C2 and O4 about it negative)

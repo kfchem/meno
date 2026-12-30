@@ -4,6 +4,7 @@ import { abbreviationOf, abbreviationStructure } from "./abbreviations";
 import { NOMINAL_BOND_LENGTH as L } from "./acs";
 import { sameStructure, structureFormula, type GroupStructure } from "./ligands";
 import { smilesStructure } from "./reagents";
+import { measured } from "../../testing/timeouts";
 
 /** The atoms of a structure, each by the number of the piece it is in. */
 function pieces(s: GroupStructure): number[] {
@@ -141,7 +142,7 @@ describe("a formula of one compound that does not say what holds its metals", ()
     }
     // (two of a compound are no formula: its count is not read)
     expect(abbreviationStructure("2 Mo(OAc)2")).toBeNull();
-  });
+  }, measured(1_100));
 
   it("is no lantern with a halide at an end, three carboxylates, or a carbonate", () => {
     for (const label of ["Rh2(OAc)4Cl2", "Rh2(OAc)3Cl", "Rh2(OBoc)4", "Rh2(OAc)4(dppe)"]) expect(abbreviationStructure(label)?.untold ?? true, label).toBe(true);

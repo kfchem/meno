@@ -25,6 +25,7 @@ import Lobes2D from "./Lobes2D";
 import PushArrows2D from "./PushArrows2D";
 import RelationsOnWay from "./RelationsOnWay";
 import "../../../../testing/slidesThere";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("./pictureTextures", () => ({ playFilm: () => {}, restartFilm: () => {}, filmPlaying: () => null }));
 
@@ -228,7 +229,7 @@ describe.each(KINDS)("%s on a structure that becomes another", (_, kind) => {
     const [gone, come] = [await along(e, first, 2000, 3000, 25), await along(f, second, 2000, 3000, 25)];
     goesAndComes(gone, come, 40);
     expect(Math.max(steepest(gone), steepest(come))).toBeLessThan(gently(400, 25));
-  });
+  }, measured(2_200));
 
   it("the same the way back", async () => {
     const [e, f] = [await talk({}), await talk({})];
@@ -241,7 +242,7 @@ describe.each(KINDS)("%s on a structure that becomes another", (_, kind) => {
     const [come, gone] = [await along(e, first, 4000, 4250, 6.25), await along(f, second, 4000, 4250, 6.25)];
     goesAndComes(gone, come, 40);
     expect(Math.max(steepest(gone), steepest(come))).toBeLessThan(gently(100, 6.25));
-  });
+  }, measured(1_850));
 
   it.each([["by a fade", 1, 1000], ["by the view's move", undefined, 250]] as const)("the same as the next slide comes, %s", async (_, fade, ms) => {
     const [e, f] = [await talk({ by: "change", fade }), await talk({ by: "change", fade })];
@@ -249,7 +250,7 @@ describe.each(KINDS)("%s on a structure that becomes another", (_, kind) => {
     const [gone, come] = [await along(e, first, 2000, 2000 + ms * 0.975, ms / 40), await along(f, second, 2000, 2000 + ms, ms / 40)];
     goesAndComes([...gone, 0], come, 40);
     expect(Math.max(steepest(gone), steepest(come))).toBeLessThan(gently(ms * 0.4, ms / 40));
-  });
+  }, measured(1_650));
 
   it.each([200, 700])("in what is left of the way, cut short by a click after %i ms: never at once", async (cut) => {
     for (const id of [first, second]) {
@@ -262,7 +263,7 @@ describe.each(KINDS)("%s on a structure that becomes another", (_, kind) => {
       expect(steepest(after)).toBeLessThan(gently((0.4 / (1 - cut / 1000)) * 100, 2.5));
       expect(after[after.length - 1]).toBeCloseTo(id === first ? 0 : 1, 6);
     }
-  });
+  }, measured(2_600));
 });
 
 describe("what stands on a structure that becomes another", () => {

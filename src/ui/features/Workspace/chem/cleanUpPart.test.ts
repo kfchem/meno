@@ -15,6 +15,7 @@ import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import benchmark from "../../../../../scripts/layout/molecules.json";
 import { chair } from "../../../../lib/layout/testdata/projections";
 import { identityOfDrawn } from "./identityOf";
+import { measured } from "../../../../testing/timeouts";
 
 const k = NOMINAL_BOND_LENGTH;
 const atom = (id: number, x: number, y: number, el = "C") => ({ id, x, y, r: 0.9, el });
@@ -271,7 +272,7 @@ describe("Clean-up of a selected part", () => {
       const { after } = await cleanedPart(before, part);
       expect(after).not.toEqual(before);
       expectRestHeld(before, after, part);
-    });
+    }, measured(1_150));
   });
 
   it("puts back a part that is already clean: every atom of it where it was, every bond of it and to the rest as it looked", async () => {

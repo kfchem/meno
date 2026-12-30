@@ -4,6 +4,7 @@ import { partsOf } from "../../../../lib/chem/perception/parts";
 import { acrossIn, arrangementsIn, mirrored, type Polyhedral, type Shape } from "../../../../lib/chem/perception/polyhedral";
 import { readSmiles, SmilesError } from "../../../../lib/chem/smiles";
 import { smilesUnplaced } from "../utils/smilesDrawn";
+import { measured } from "../../../../testing/timeouts";
 
 // How many compounds a complex of six or five donors is, donors only (a ligand's own centres aside), counted over every mark its SMILES can
 // carry: the isomers of octahedral and trigonal-bipyramidal complexes as the textbooks count them.
@@ -101,7 +102,7 @@ describe("a complex and its mirror image, and the isomers of five donors, are to
     };
     const bridged = "[OH]1[Co+2]2345[OH][Co+2]1678[NH2]CC[NH2]6.[NH2]2CC[NH2]3.[NH2]4CC[NH2]5.[NH2]7CC[NH2]8";
     expect(both(bridged, "Co", (x, g) => !acrossIn(x).some(([p, q]) => near(g, x.metal, p, q))).size).toBe(3);
-  });
+  }, measured(1_300));
 
   it("a hand that sets nothing leaves the identity it has with only its donors across given", () => {
     for (const smiles of [

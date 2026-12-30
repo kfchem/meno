@@ -12,6 +12,7 @@ import type { Atom, Bond, Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { chairDrawing, seenPlaces } from "./chair";
 import { haworthDrawing } from "./haworth";
+import { measured } from "../../../../testing/timeouts";
 
 const docOf = (model: Model) => ({ ...emptyWorkspaceDocument(), model, nextId: 9000 });
 const centresOf = (m: Model) => {
@@ -108,7 +109,7 @@ describe("a group of a cage, led round its atom", () => {
     const kinds = runs.map(([s]) => s).filter((s, k, all) => k > 0 || s !== all[all.length - 1]);
     expect([...kinds].sort()).toEqual(["open", "open", "other", "same"]);
     for (const [s, from, to] of runs) if (s === "open" && from > -180 && to < 176) expect(to - from).toBeGreaterThanOrEqual(20);
-  });
+  }, measured(1_550));
 
   it.each([
     NORBORNEOL,
@@ -121,7 +122,7 @@ describe("a group of a cage, led round its atom", () => {
     expect(new Set(runs.map(([s]) => s))).toEqual(new Set(["same", "open"]));
     const [, from, to] = runs.find(([s]) => s === "same")!;
     expect(to - from).toBeGreaterThan(120);
-  });
+  }, measured(1_100));
 
   it("moved as a selection: as it goes nothing is said, let go it is open; one step back; led on in small steps it never turns over", () => {
     const m = drawnFromSmiles(NORBORNEOL[1]);
@@ -179,5 +180,5 @@ describe("a group of a cage, led round its atom", () => {
     }
     expect(led1).toBeGreaterThan(8);
     expect(opened).toEqual([]);
-  });
+  }, measured(2_200));
 });

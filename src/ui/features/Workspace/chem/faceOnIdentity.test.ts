@@ -14,6 +14,7 @@ import { drawingOf } from "./drawing";
 import { labelsDrawnOut, structureInputOf } from "./identityOf";
 import { FaceOnHand as Hand, CP, metallocene, ONES, typed, type How } from "./testdata/faceOnHand";
 import { CASES, inEachRing, mirrored, pair, turned } from "./testdata/planarChiral";
+import { measured } from "../../../../testing/timeouts";
 
 const style = styleOf(createWorkspaceDocument().getState().style);
 const placed = async (smiles: string) => withoutStereoOpen(await structureFromSmiles(smiles, style)) as Model;
@@ -135,7 +136,7 @@ describe("a ligand bound face-on, one compound however it is drawn", () => {
       const drawn = await placed(smiles);
       expect([name, textOf(byLines(drawn)) === textOf(drawn)]).toEqual([name, true]);
     }
-  });
+  }, measured(3_500));
 });
 
 describe("what stays apart, where a ligand is bound face-on", () => {

@@ -133,6 +133,7 @@ import { entryOfSet, setEntries, setMembers } from "../workflow/entries";
 import { structureLineage } from "../workflow/entriesMade";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import "../../../../testing/runsThere";
+import { measured } from "../../../../testing/timeouts";
 
 useReaders.setState({ state: Object.fromEntries(PLUGINS.map((p) => [p.id, "added" as const])), problem: {} });
 
@@ -692,5 +693,5 @@ describe("a structure drawn with its metal on one face of a ring, in the step", 
     const none = await run(both, [-1, -1]);
     expect(none.hands).toEqual([]);
     expect(none.ran.said).toMatch(/structure 1 of 1 could not be made in 3D$/);
-  });
+  }, measured(1_900));
 });

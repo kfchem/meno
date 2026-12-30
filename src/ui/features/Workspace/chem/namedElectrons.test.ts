@@ -11,6 +11,7 @@ import { namedDrawn } from "../utils/quickAddSmiles";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { drawnHash } from "../workflow/entries";
 import { undrawnHydrogens } from "./drawing";
+import { measured } from "../../../../testing/timeouts";
 
 const marked = (m: Model) => m.atoms.flatMap((a) => (a.radical ? [`${a.el}:${a.radical}`] : []));
 const keyOf = (m: Model) => drawnHash(m, m.atoms.map((a) => a.id));
@@ -43,7 +44,7 @@ describe("a complex put down by its name", () => {
     const m = namedDrawn(name);
     expect([marked(m), hydrogens(m)]).toEqual([[], count]);
     expect(writeMolfile(m)).not.toMatch(/M {2}RAD| RAD=/);
-  });
+  }, measured(3_200));
 
   it("is the compound drawn by hand", () => {
     for (const [name, , byHand] of NAMED) if (byHand) expect([name, keyOf(namedDrawn(name))]).toEqual([name, keyOf(drawnFromSmiles(byHand, "flat", true))]);

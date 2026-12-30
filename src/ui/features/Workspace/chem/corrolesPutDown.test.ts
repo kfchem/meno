@@ -159,7 +159,7 @@ describe("a corrole and a corrin on the page", () => {
     const both = (await processFileContent("b.sdf", `${bare}$$$$\n${drawn}$$$$\n`)).model as Model;
     expect(both.atoms).toHaveLength(2 * read.atoms.length);
     expect(both.atoms.flatMap((a, i) => (a.reads ? [i] : []))).toEqual(read.atoms.flatMap((a, i) => (a.reads ? [i] : [])));
-  });
+  }, measured(1_550));
 
   it("vitamin B12's corrin: each of its centres, and the tail's, read back from the drawing as given", () => {
     for (const name of Object.keys(TEXTS).filter((n) => /^(cob|dicyano|vitamin|methyl|adenosyl)/.test(n))) {

@@ -17,6 +17,7 @@ import { structureOnClipboard } from "./fromClipboard";
 import { smilesArriving } from "./fromSmiles";
 import { resolve } from "./resolve";
 import "../../../../testing/cleaningThere";
+import { measured } from "../../../../testing/timeouts";
 
 // (no plugin at hand: a name is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", async (original) => ({
@@ -303,5 +304,5 @@ describe("the dictionary's names", () => {
         expect([name, r && "formula" in r && r.formula]).toEqual([name, own && "formula" in own && own.formula]);
         expect(own, label).toBeDefined();
       }
-  });
+  }, measured(3_950));
 });

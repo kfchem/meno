@@ -18,6 +18,7 @@ import Fills2D from "./Fills2D";
 import Lobes2D from "./Lobes2D";
 import PushArrows2D from "./PushArrows2D";
 import Selection2D from "./Selection2D";
+import { measured } from "../../../../testing/timeouts";
 
 // Everything a structure is drawn with, and all that stands by it, comes with it and goes with it: its lines, its ring's circle and its
 // ring's fill, the shade of its selection, the handle it is turned by, the button that makes it in 3D and its port - each as strong at every frame
@@ -411,7 +412,7 @@ describe("the arrows and orbitals on a structure come and go with it", () => {
     const again = await inksAfter(() => doc.redo(), 16);
     for (let n = 0; n < 14; n++) as(again[n], full, going(n), leaveLevel(0, n * step), n);
     expect(again[14]).toEqual({ arrows: [], orbitals: [] });
-  });
+  }, measured(1_750));
 
   it("brought back while they leave, each is drawn once", async () => {
     const { doc, store, st, at, full, inksAfter } = await withArrows();
@@ -437,7 +438,7 @@ describe("the arrows and orbitals on a structure come and go with it", () => {
       for (const i of fainter) expect(i.strength).toBeCloseTo(going(n), 4);
     }
     expect(gone[14].arrows.every((i) => i.strength === 1)).toBe(true);
-  });
+  }, measured(1_400));
 
   it("an arrow laid otherwise with nothing else on its way asks for each frame of it, and for none after", async () => {
     const { st, after } = await withArrows();

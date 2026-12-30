@@ -158,7 +158,7 @@ describe("a molecule shown by the page's kind of camera", () => {
     expect(cam.zoom).toBeCloseTo(fitFor("primary"), 6);
     const at = middleOf(w.balls());
     expect([at.x, at.y]).toEqual([0, 0]);
-  });
+  }, measured(1_900));
 
   it("comes to no more than the most it is given", async () => {
     const w = await shown(() => flat("primary", { view: { kind: "orthographic", mostZoom: 5 } }));

@@ -15,6 +15,7 @@ import { structureFromSmiles } from "./fromSmiles";
 import { withoutStereoOpen, type Arrived } from "./openSaid";
 import { identityOfStructure } from "./identityOf";
 import "../../../../testing/cleaningThere";
+import { measured } from "../../../../testing/timeouts";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -57,7 +58,7 @@ describe("a compound copied as SMILES and pasted", () => {
     const again = await paste(copied);
     expect(again && identityOfStructure(again).text).toBe(identityOfStructure(first).text);
     expect(smilesToCopy(again!).smiles).toBe(copied);
-  });
+  }, measured(2_800));
 
   it("of more rings open at once than one digit counts, and of more letters than most, is it too", async () => {
     // (a metal of six chelates written with their rings' numbers first: twelve open at once)

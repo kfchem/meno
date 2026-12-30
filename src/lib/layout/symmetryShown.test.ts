@@ -7,6 +7,7 @@ import { perceive } from "./perceive";
 import { notAsGiven } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { drawsAlikeInAnyOrder } from "./testdata/inAnyOrder";
+import { measured } from "../../testing/timeouts";
 
 const laid = (smiles: string) => {
   const input = fromSmiles(smiles);
@@ -221,7 +222,7 @@ describe("a long chain's symmetry shown with the chain level", () => {
     const d = laid(smiles);
     expect(span(d, chain)).toBeLessThan(0.55);
     expect(offHalfTurn(d, ...middle)).toBeLessThan(0.05);
-  });
+  }, measured(1_700));
 
   drawsAlikeInAnyOrder("long chains of two halves alike", [...LEVEL.map(([name, smiles]) => ({ name, smiles })), { name: "hexadecane", smiles: "CCCCCCCCCCCCCCCC" }, { name: "hexadecanedioic acid", smiles: "OC(=O)CCCCCCCCCCCCCCC(=O)O" }], 700);
 

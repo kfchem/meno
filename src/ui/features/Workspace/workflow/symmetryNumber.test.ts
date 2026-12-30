@@ -328,5 +328,5 @@ describe("The turns found from a conformer's places are those its atoms' own way
         const shaken: Shape = { ...s, atoms: s.atoms, bonds: s.bonds, xyz: s.xyz.map(([x, y, z]): V => [x + 2 * d * next(), y + 2 * d * next(), z + 2 * d * next()]) };
         expect(number(shaken)).toBe(byEveryWay(shaken));
       }
-  });
+  }, measured(1_050));
 });

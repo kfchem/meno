@@ -4,6 +4,7 @@ import type { Model } from "../store/types";
 import { namedArriving } from "./namedArriving";
 import { partFormula } from "./formulasWritten";
 import { labelsDrawnOut } from "./identityOf";
+import { measured } from "../../../../testing/timeouts";
 
 const typed = (label: string): Promise<Model> => namedArriving(label, STYLE_PRESETS[0].style);
 
@@ -25,7 +26,7 @@ describe("a compound of two metals typed", () => {
       const bond = m.bonds.find((b) => metals.has(b.a) && metals.has(b.b));
       expect(bond ? (bond.quadruple ? "quadruple" : bond.order) : null, label).toBe(between);
     }
-  });
+  }, measured(1_300));
 
   it("is put down as its words, its formula known, where the formula does not say what holds its metals", async () => {
     for (const [label, formula] of [["Fe3(CO)12", "C12Fe3O12"], ["Ru2(OAc)4Cl", "C8H12ClO8Ru2"], ["Pd2(dba)3", "C51H42O3Pd2"]]) {

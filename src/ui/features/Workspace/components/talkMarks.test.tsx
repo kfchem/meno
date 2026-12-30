@@ -15,6 +15,7 @@ import NotesMark3D from "./NotesMark3D";
 import OpenStereo2D from "./OpenStereo2D";
 import { mountedOn } from "./pageMounted.fixture";
 import "../../../../testing/slidesThere";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../pageGl/PageIcons", () => ({ default: (p: { items: readonly { icon: string; opacity?: number }[] }) => <group name="signs" userData={{ items: p.items }} /> }));
 vi.mock("./PageHtml", () => ({ default: () => null }));
@@ -79,5 +80,5 @@ describe("in a talk", () => {
     expect(await seen()).toEqual({ rings: 0, open: 0, signs: 0 });
     await page.does(() => page.store.getState().endPresenting());
     expect(await seen()).toEqual(all);
-  });
+  }, measured(1_650));
 });

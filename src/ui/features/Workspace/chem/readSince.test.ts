@@ -13,6 +13,7 @@ import { readDrawn } from "../utils/copyPaste";
 import { structuresOf } from "../workflow/entries";
 import { partOf } from "./structuresIn";
 import { readAnew } from "./readSince";
+import { measured } from "../../../../testing/timeouts";
 
 /** How each structure of a page is read otherwise, by its first atom's id; null where it is not. */
 function anewOn(text: string) {
@@ -47,7 +48,7 @@ describe("a structure as version 0.1.37 read it", () => {
 
   it("a ligand bound face-on by its name, and an open shell, as they are", () => {
     for (const [, anew] of [...Object.entries(anewOn(named)), ...Object.entries(anewOn(openShell))]) expect(anew).toBeNull();
-  });
+  }, measured(3_100));
 
   it("a pair lent to a metal by a plain bond, and a covalent bond to one as it is", () => {
     const got = anewOn(lent);

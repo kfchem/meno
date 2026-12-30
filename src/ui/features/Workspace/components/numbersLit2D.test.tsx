@@ -16,6 +16,7 @@ import { labelSetOf, type TextItem } from "../../../../lib/chem/layout2d";
 import { placesAbout } from "../utils/numbersLit";
 import Captions2D from "./Captions2D";
 import { POINTED_SHADE } from "./selectionShade";
+import { measured } from "../../../../testing/timeouts";
 
 const io = vi.hoisted(() => ({ drawn: [] as string[] }));
 // (what is set, where it is drawn: told drawn at once)
@@ -225,7 +226,7 @@ describe("compounds and their numbers in words, lit together", () => {
     // (each a few times at most - the pointer off it, on it, its light in place - and none of the other 298)
     expect(io.drawn.length).toBeGreaterThan(0);
     expect(io.drawn.length).toBeLessThanOrEqual(6);
-  });
+  }, measured(1_200));
 });
 
 describe("compounds' numbers written anew", () => {
@@ -318,5 +319,5 @@ describe("compounds' numbers written anew", () => {
     expect(io.drawn).toEqual([]);
     await p.frames(90);
     expect(p.words.map((id) => p.drawn(id).map((t) => [t.text, t.strength]))).toEqual(p.words.map(() => [["from 1 to 3", 1]]));
-  });
+  }, measured(1_500));
 });

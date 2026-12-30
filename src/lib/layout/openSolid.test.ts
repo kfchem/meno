@@ -65,7 +65,7 @@ describe("a structure typed with no configuration: its systems drawn flat", () =
   it("a lone cage is drawn as its solid where every centre in it is given, or none can be: camphor, cocaine, scopolamine; norbornane, adamantane, cubane, tropinone", () => {
     const TROPINONE = "CN1C2CCC1CC(=O)C2";
     expect([CAMPHOR_GIVEN, COCAINE, SCOPOLAMINE, NORBORNANE, "C1C2CC3CC1CC(C2)C3", "C12C3C4C1C5C2C3C45", TROPINONE].map(inSpace)).toEqual([true, true, true, true, true, true, true]);
-  });
+  }, measured(2_000));
 
   it.each([
     ["camphor", CAMPHOR],
@@ -87,7 +87,7 @@ describe("a structure typed with no configuration: its systems drawn flat", () =
     // (no atom, label or bond of it on something not its own: scopolamine's methyl lay on the carbon across its ring)
     const at = new Map(input.atoms.map((_, a) => [a, { x: out.x[a], y: out.y[a] }]));
     expect(openFlatFaults(mol, mol.pieces[0], at, mol.systems[0].atoms).faults).toBe(0);
-  });
+  }, measured(1_100));
 
   it("an open cage with no flat drawing that reads keeps its solid: epibatidine, its NH on the bonds of the ring round it", () => {
     expect(inSpace("Clc1ccc(cn1)C1CC2CCC1N2")).toBe(true);

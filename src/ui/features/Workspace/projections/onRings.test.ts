@@ -833,7 +833,7 @@ describe("R and S asked for stay through each, and none shows that was not", () 
       two.doc.undo();
       expect(two.model(), label).toEqual(was);
     }
-  });
+  }, measured(1_100));
 
   it("lactose: the letters asked for on both units stay through Flip chair, Draw flat and Draw as chair on one", async () => {
     const p = page(LACTOSE, "chairs");

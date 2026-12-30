@@ -14,6 +14,7 @@ import { nextFree } from "./pieces";
 import { structureFromSmiles } from "./fromSmiles";
 import { withoutStereoOpen } from "./openSaid";
 import { apart, same } from "./testdata/oneDrawing";
+import { measured } from "../../../../testing/timeouts";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -107,7 +108,7 @@ describe("a complex written with its charges", () => {
       expect(near).toHaveLength(2);
       expect(Math.min(...near)).toBeGreaterThan(1);
     }
-  });
+  }, measured(5_050));
 });
 
 describe("a ring bound face-on and bridged, pasted as SMILES and cleaned up", () => {

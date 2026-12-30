@@ -92,7 +92,7 @@ describe("the unpaired electron marked on a carbon its metal has it of", () => {
     const first = file.page.bonds.findIndex((b) => at(b) && !b.endpoints);
     expect(marks(opened({ ...file.page, bonds: file.page.bonds.map((b, k) => (k === first ? { ...b, order: 2 } : b)) }).page)).toEqual([RINGS[0]]);
     expect(marks(opened(with_((a) => (a.id === 104 ? { el: "C" } : {}))).page)).toEqual(RINGS);
-  });
+  }, measured(1_200));
 
   it("and a file this Meno wrote keeps every mark", () => {
     expect(marks(opened({ ...file.page, version: 8 }).page)).toHaveLength(6);
