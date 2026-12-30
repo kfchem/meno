@@ -113,6 +113,13 @@ export default function Arrows2D() {
   // the arrow whose end is being drawn out: its handles stay while it is
   const [reshaping, setReshaping] = useState<number | null>(null);
   const handles = useRef<THREE.Group[]>([]);
+  // (how far beside a handle's point it was pressed: kept through its drag, so that brought back to where it was pressed it is as it was)
+  const grip = useRef({ x: 0, y: 0 });
+  /** Where the point of the handle being dragged is, for the pointer at `m`. */
+  const gripAt = (m: { clientX: number; clientY: number }) => {
+    const p = toWorld(m.clientX, m.clientY);
+    return { x: p.x + grip.current.x, y: p.y + grip.current.y };
+  };
   // how far each arrow's handles are in view: they grow in as it is hovered
   // and shrink out as it is left, rather than appear and vanish
   const handleLevel = useRef(new Map<number, number>());
@@ -391,14 +398,14 @@ export default function Arrows2D() {
     const gesture = `reshape-${performance.now()}`;
     let free = false;
     let pause: number | null = null;
-    let last = toWorld(first.clientX, first.clientY);
+    let last = gripAt(first);
     goesTo.current.delete(id);
     glides.current.set(id, poseOf(a));
     setReshaping(id);
     store.getState().beginPanHold(first.pointerId ?? null);
     const apply = () => store.getState().updateArrow(id, taken(a, last, free), gesture, words, held);
     const onMove = (m: PointerEvent) => {
-      last = toWorld(m.clientX, m.clientY);
+      last = gripAt(m);
       apply();
       // (a pause lets go of the snaps, as an arrow's end does)
       if (pause != null) window.clearTimeout(pause);
@@ -432,7 +439,7 @@ export default function Arrows2D() {
     const gesture = `reshape-${performance.now()}`;
     let free = false;
     let pause: number | null = null;
-    let last = toWorld(first.clientX, first.clientY);
+    let last = gripAt(first);
     glides.current.set(id, poseOf(a));
     setReshaping(id);
     store.getState().beginPanHold(first.pointerId ?? null);
@@ -444,7 +451,7 @@ export default function Arrows2D() {
       store.getState().updateArrow(id, shape, gesture);
     };
     const onMove = (m: PointerEvent) => {
-      last = toWorld(m.clientX, m.clientY);
+      last = gripAt(m);
       apply();
       // (a pause lets go of the steps, as a bond's does)
       if (pause != null) window.clearTimeout(pause);
@@ -500,7 +507,7 @@ export default function Arrows2D() {
     // (where the corner goes for the pointer: level or plumb with what is either side of it where near, until a pause lets it go)
     let free = false;
     let pause: number | null = null;
-    let last = toWorld(first.clientX, first.clientY);
+    let last = gripAt(first);
     const apply = () => {
       const pts = arrowPath(from, to, corners);
       const at = free ? last : levelCorner(pts[index], pts[index + 2], last, LEVEL_NEAR * NOMINAL_BOND_LENGTH);
@@ -511,7 +518,7 @@ export default function Arrows2D() {
     setReshaping(id);
     store.getState().beginPanHold(first.pointerId ?? null);
     const onMove = (m: PointerEvent) => {
-      last = toWorld(m.clientX, m.clientY);
+      last = gripAt(m);
       apply();
       if (pause != null) window.clearTimeout(pause);
       pause = window.setTimeout(() => {
@@ -606,6 +613,9 @@ export default function Arrows2D() {
             // (its drag alone is the handle's, all else of the press the arrow's: `startMove` - and a stretch's middle's only once it is
             //  seen: until then the drag is the arrow's too)
             onPointerDown={(e) => {
+              const { clientX, clientY } = native(e);
+              const p = toWorld(clientX, clientY);
+              grip.current = { x: at.x - p.x, y: at.y - p.y };
               if (!key.startsWith("mid-") || (handleLevel.current.get(a.id) ?? 0) >= SEEN) startMove(a.id, e, drag);
             }}
           >

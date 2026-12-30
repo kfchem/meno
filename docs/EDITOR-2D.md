@@ -925,6 +925,10 @@ grip's drag (`startMove`'s `grip` in `components/Arrows2D`, `onDown`'s in
 `components/Captions2D`, `handle` in `utils/pressSelects`), so the two cannot
 come apart (`components/gripPresses.test`). The corners of a shape, a picture
 or a slide and a cycle's handles show only where it is selected already.
+A handle of a reaction arrow keeps, through its drag, as far beside the pointer
+as it was pressed (`gripAt` in `components/Arrows2D`): brought back to where it
+was pressed, the arrow is as it was, and there is no step
+(`components/arrowHeadsDrag.test`).
 
 **Words being written** do not hold the page: Ctrl+drag (⌘ on a Mac) on empty
 space draws a box beside them, as it does with none written; a drag with no key
