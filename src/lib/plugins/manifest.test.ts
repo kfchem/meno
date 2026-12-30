@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { acceptManifest, CONTRACTS, folded, holdsMark, markAt, newerOf, xyzStepsFile } from "./manifest";
+import { acceptManifest, newerOf } from "./manifest";
+import { CONTRACTS, folded, holdsMark, markAt, xyzStepsFile } from "./declared";
 import { MANIFESTS } from "./known";
 import { isRole, ROLES } from "./roles";
 import { pluginOf, runs } from "../calc/catalog";

@@ -1,7 +1,7 @@
 /** A SMILES read from Quick Add's field (./QuickAdd), plain, to be tested without a page. */
 import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
-import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstSetUp";
+import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/setUpCard";
 import { resolve, sameFormula, type Reading } from "./chem/resolve";
 import type { OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalName, orbitalNamed } from "./utils/orbitals";

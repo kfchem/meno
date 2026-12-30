@@ -114,7 +114,7 @@ import { pluginWriters, WRITERS, type Writer } from "../../../lib/io/writers";
 import { anyPluginById, WRITER_PLUGINS } from "../../../lib/calc/catalog";
 import { addPlugin, useReaders } from "../../../lib/calc/workers";
 import { addOnline } from "../../../lib/calc/addOnline";
-import { useOnline } from "../../../lib/plugins/online";
+import { useOnline } from "../../../lib/plugins/listed";
 import { knownOfMolecules } from "./utils/written";
 import { carriedOf, cutShort } from "./utils/workspace";
 import type { Conformers } from "../../../lib/roles/client";

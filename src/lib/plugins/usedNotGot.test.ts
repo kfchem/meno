@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { anyPluginById, stoppedOf } from "../calc/catalog";
-import { setInstalled, setListedNames } from "./known";
+import { setListedNames } from "./known";
+import { setInstalled } from "./inPlace";
 import { acceptManifest } from "./manifest";
 
 // (the made-up test plugins, as src/test/pluginsInPlace puts them in place - here a few at a time, as a chemist gets them)

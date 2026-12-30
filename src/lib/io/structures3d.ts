@@ -8,7 +8,7 @@
 import { energiesOf, waysOf } from "../../utils/xyzEnergies";
 import { MENO_XYZ_ENERGY, xyzFrameName } from "../chem/xyzWriter";
 import type { XyzWays } from "./kinds";
-import { xyzStepsFile } from "../plugins/manifest";
+import { xyzStepsFile } from "../plugins/declared";
 import { atomsTogether, bondsByDistance, wholeXyzFrames } from "../../utils/structureParsers";
 import type { ParsedAtom, ParsedBond } from "../chem/molecule";
 import { inOneCopy, readPdb, type PdbAtom, type PdbEntry, type PdbLinkEnd, type PdbModel, type PdbUnreadableAtom } from "../chem/pdb";

@@ -7,7 +7,7 @@
  * off a change of state.
  */
 import { onSetUpFailed } from "../lib/calc/workers";
-import { useFirstSetUp } from "../lib/plugins/firstSetUp";
+import { useFirstSetUp } from "../lib/plugins/setUpCard";
 import type { Say } from "../lib/plugins/usedBefore";
 import { useNotices } from "./notices";
 

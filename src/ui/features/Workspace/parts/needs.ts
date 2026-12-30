@@ -22,6 +22,8 @@ const HOLDS: { readonly [N in PartName]: (doc: WorkspaceDocument) => boolean } =
   looks: () => false,
   // (asked for by a gesture alone: what was read is a structure like any other)
   pictureReading: () => false,
+  // (asked for by a gesture alone: what a plugin not here does is offered where it is asked for)
+  plugins: () => false,
   // (a slide's frame or a print frame's, wherever it lies: a talk is given from slides alone)
   presenting: (doc) => !!doc.slides?.length,
   // (what a render made is a picture; one under way is the page's, and in no document)

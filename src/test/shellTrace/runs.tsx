@@ -72,7 +72,7 @@ async function answered<T>(lines: string[], yes: boolean, what: () => Promise<T>
 async function started(): Promise<void> {
   const { installLog } = await import("../../lib/log");
   installLog();
-  const { refreshPlugins } = await import("../../lib/plugins/known");
+  const { refreshPlugins } = await import("../../lib/plugins/inPlace");
   const { beforeFirstDraw } = await import("../../startUp");
   await beforeFirstDraw(() => refreshPlugins());
 }

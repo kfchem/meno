@@ -84,6 +84,13 @@ export const PART_FILES: { readonly [N in PartName]: Files } = {
     page: ["lib/figure/letters.ts"],
     window: [],
   },
+  plugins: {
+    // (the setting up of chemistry as Meno first starts, and of what was set up before, is the app's own window's)
+    own: [`${W}parts/plugins.ts`, ...["catalogue", "firstSetUp", "inPlace", "manifest", "online", "usedBefore"].map((name) => `lib/plugins/${name}.ts`)],
+    // (what is asked of a manifest or of the list once it is read, and how far a set-up has come)
+    page: ["declared", "known", "listed", "offers", "setUpCard"].map((name) => `lib/plugins/${name}.ts`),
+    window: ["App.tsx", "main.tsx", "ui/features/SettingsPanel/", "ui/network/"],
+  },
   presenting: {
     own: [
       `${W}parts/presenting.ts`,

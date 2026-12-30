@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { listOnline, useOnline } from "../../../lib/plugins/online";
+import { useOnline } from "../../../lib/plugins/listed";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { addOffered, listShown, offeredHere } from "./offerSteps";
+import { doWith } from "./parts/asked";
+import { useEditorStoreIfAny } from "./store";
 
 const BUTTON = "shrink-0 rounded-md border border-gh-line px-2 py-0.5 transition-colors duration-150 ease-meno hover:bg-gh-base disabled:opacity-60";
 
@@ -16,9 +18,10 @@ const BUTTON = "shrink-0 rounded-md border border-gh-line px-2 py-0.5 transition
  */
 export default function RoleOffer({ role, done }: { role: RoleId; done: () => void }) {
   const online = useOnline();
+  const page = useEditorStoreIfAny();
   const [getting, setGetting] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => void listShown(), []);
+  useEffect(() => listShown(), []);
   if (online.state !== "listed" || !online.catalogue) {
     return (
       <>
@@ -26,7 +29,7 @@ export default function RoleOffer({ role, done }: { role: RoleId; done: () => vo
           disabled={online.state === "listing"}
           onClick={(e) => {
             e.stopPropagation();
-            void listOnline(true);
+            doWith("plugins", page, (door) => void door.listOnline(true));
           }}
           className={BUTTON}
         >

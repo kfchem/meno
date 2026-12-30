@@ -18,7 +18,7 @@ import App from "./App";
 // The app's readers of files, filled in before anything is read (lib/calc/reading)
 import "./lib/platform/startReaders";
 import { isTauri } from "@tauri-apps/api/core";
-import { refreshPlugins } from "./lib/plugins/known";
+import { refreshPlugins } from "./lib/plugins/inPlace";
 import { beforeFirstDraw } from "./startUp";
 import { installCursors } from "./ui/theme/cursors";
 import { watchInput } from "./lib/core/calm";

@@ -12,7 +12,7 @@ import SeveralMotions from "./SeveralMotions";
 import { firstList, SEVERAL, stepMotions, stepsAmiss, stepsOf, stepsOffered, type FilmList, type MoleculeName } from "./filmSteps";
 import { ChoicesEasing } from "../MenuChoice";
 import { asTaken, handOff, notOfferedSaid, presetOffer, presetOptionsKey, presetOptionsShown } from "./presets";
-import { PLAIN_STUDIO } from "../../../../lib/plugins/manifest";
+import { PLAIN_STUDIO } from "../../../../lib/plugins/declared";
 import { OPTION_SECTIONS, type OptionSection } from "../../../../lib/options";
 import { useInFront } from "../../../layouts/inFront";
 import { escapeLeft } from "../../../controls/keys";
