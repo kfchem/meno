@@ -200,7 +200,7 @@ describe("the room of a repeat unit at a chain's end", () => {
     const style = styleOf(st.docStyle);
     const last = atoms[5];
     // (known: one bracket across the bond the unit is left by, one past its last atom, the count beside that one)
-    const [group] = bracketedGroups(atoms as never, bonds.map((b, i) => ({ a1: i, a2: i + 1, order: 1 })) as never, editorLayoutOptions(style), 1);
+    const [group] = bracketedGroups(atoms as never, bonds.map((_, i) => ({ a1: i, a2: i + 1, order: 1 })) as never, editorLayoutOptions(style), 1);
     const past = Math.max(...group.lines.flat().map((q) => q.x));
     expect(past).toBeGreaterThan(last.x + L / 2);
     const reach = Math.max(...pageBoxes(st, style).map((b) => b.x1));
