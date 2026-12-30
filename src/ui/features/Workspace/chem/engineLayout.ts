@@ -32,7 +32,9 @@ import { acrossIn, renumbered } from "../../../../lib/chem/perception/polyhedral
 import { shapeDrawn } from "../../../../lib/chem/perception/shapeDrawn";
 import { spokesAt, shapesOfDrawing } from "./shapesOfDrawing";
 import { shapeLaid, type ShapeToLay } from "./shapesLaid";
-import { chelatesRoom } from "./chelatesRoom";
+import { chelatesRoom, crownsRoom } from "./chelatesRoom";
+import { crownBehind } from "./crownOnMetal";
+import { metalPairEven } from "./metalPairEven";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
 import { atOnce, type Steps } from "../utils/inTurns";
@@ -485,8 +487,16 @@ export function* relayingFrom(model: Model, part: Model, job: LayoutJob, given: 
   const shown = new Set((input.arrangements ?? []).flatMap((x) => (x.pairs.length === 2 && shownAcross(bare, x) ? [x.metal] : [])));
   const opposite = shown.size ? new Set(ids.flatMap((_, i) => ((keptAsDrawn?.has(i) ?? true) && !shown.has(i) ? [i] : []))) : keptAsDrawn;
   yield;
-  const lined = octahedraKept(job, opposite && !opposite.size ? bare : oppositesKept(ids.map((id) => byId.get(id)!), input, bare, opposite, labels, job.hydrogenBonds));
-  const shaped = shapesLaid(job, chelatesRoom(input, lined));
+  const places = ids.map((id) => byId.get(id)!);
+  // (a ring that caps a metal, before the rest is asked how it lies: each of its donors across from the one it is drawn across from)
+  const capped = crownsRoom(input, bare, (m, donors) => {
+    if (opposite && !opposite.has(m)) return undefined;
+    if (donors.some((d) => !places[d])) return undefined;
+    const partner = pairingDrawn(donors.map((d) => ownMath.atan2(places[d].y - places[m].y, places[d].x - places[m].x)));
+    return partner ? new Map(donors.map((d, i) => [d, donors[partner[i]]])) : undefined;
+  });
+  const lined = octahedraKept(job, opposite && !opposite.size ? capped : oppositesKept(places, input, capped, opposite, labels, job.hydrogenBonds));
+  const shaped = shapesLaid(job, chelatesRoom(input, metalPairEven(input, lined)));
   const laid = shaped === bare ? given : labelsClear(input, shaped);
   yield;
   // (a six-bond metal with a tridentate - three of its donors in one ligand - laid out other than as three lines through it: the
@@ -906,7 +916,13 @@ function gapsOf(part: Model, job: LayoutJob, change: Relayout, wedges: readonly 
   const asked = crossingsDrawn(bonds, places).filter(({ p, q }) => !(deep(p) && deep(q)) && drawn(p) && drawn(q));
   if (!asked.length) return gaps;
   const mol = perceive(job.input);
-  for (const { back, front } of crossedBehind(mol, places, wedges, byStructure(mol), asked)) gaps.behind.push({ back: id(back)!, front: id(front)! });
+  const said = crossedBehind(mol, places, wedges, byStructure(mol), asked);
+  // (a ring that caps a metal, its one bridge across the bond to the donor in the middle: ./crownOnMetal)
+  const crowns = asked.filter(({ p, q }) => !said.some(({ back, front }) => (back === p && front === q) || (back === q && front === p))).flatMap(({ p, q }) => {
+    const back = crownBehind(job.input, wedges, p, q);
+    return back == null ? [] : [{ back, front: back === p ? q : p }];
+  });
+  for (const { back, front } of [...said, ...crowns]) gaps.behind.push({ back: id(back)!, front: id(front)! });
   return gaps;
 }
 
